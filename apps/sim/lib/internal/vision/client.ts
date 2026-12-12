@@ -15,6 +15,7 @@ import {
 import { VisionOperationError } from '@/lib/internal/vision/errors'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { convertUsageMetadata, extractTextContent } from '@/providers/google/utils'
+import { getModelSuccessor } from '@/providers/models'
 
 const logger = createLogger('VisionClient')
 const MAX_PROVIDER_ERROR_BYTES = 64 * 1024
@@ -239,11 +240,14 @@ async function analyzeWithHttpProvider(
   }
 }
 
+/** A model its provider has retired runs on the successor the catalog names for it. */
 export async function analyzeVision(
   input: VisionClientInput,
   signal?: AbortSignal
 ): Promise<VisionAnalysisResult> {
-  return input.model.startsWith('gemini-')
-    ? analyzeWithGemini(input, signal)
-    : analyzeWithHttpProvider(input, signal)
+  const model = getModelSuccessor(input.model) ?? input.model
+  const request = { ...input, model }
+  return model.startsWith('gemini-')
+    ? analyzeWithGemini(request, signal)
+    : analyzeWithHttpProvider(request, signal)
 }

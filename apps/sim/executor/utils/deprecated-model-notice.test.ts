@@ -10,6 +10,7 @@ vi.mock('@/lib/workflows/notifications/deprecated-model', () => ({
 
 import type { ExecutionContext } from '@/executor/types'
 import { noticeDeprecatedModel } from '@/executor/utils/deprecated-model-notice'
+import { getModelSuccessor } from '@/providers/models'
 
 const DEPRECATED_MODEL = 'claude-sonnet-4-0'
 
@@ -24,6 +25,7 @@ describe('noticeDeprecatedModel', () => {
     expect(mockNotifyDeprecatedModelUsed).toHaveBeenCalledWith({
       workflowId: 'wf-1',
       model: DEPRECATED_MODEL,
+      successor: getModelSuccessor(DEPRECATED_MODEL),
     })
   })
 

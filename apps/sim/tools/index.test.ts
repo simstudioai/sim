@@ -19,6 +19,7 @@ import {
 } from '@sim/testing/mocks/internal-aws-credentials.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import {
+  MockModelNotAllowedError,
   permissionCheckMock,
   permissionCheckMockFns,
 } from '@sim/testing/mocks/permission-check.mock'
@@ -498,6 +499,7 @@ vi.mock('@/tools/utils.server', async (importOriginal) => {
 
 import type { QueryClient } from '@tanstack/react-query'
 import { adoptToolFailure, classifyFailure, logFailureOnce } from '@/lib/core/errors/failure-log'
+import { DEFAULT_VISION_MODEL } from '@/lib/internal/vision/schema'
 import * as getQueryClientModule from '@/app/_shell/providers/get-query-client'
 import { ApiBlockHandler } from '@/executor/handlers/api/handler'
 import { buildBlockExecutionError } from '@/executor/utils/errors'
@@ -1659,6 +1661,39 @@ describe('executeTool Function', () => {
       '93.184.216.34',
       expect.objectContaining({ maxResponseBytes: 16 * 1024 * 1024 })
     )
+  })
+
+  it('checks the model a Vision call runs, defaulted when the call names none, before it runs', async () => {
+    const request = vi.fn(async () => jsonResponse({ ok: true }))
+    vi.stubGlobal('fetch', request)
+    tools.vision_tool = {
+      id: 'vision_tool',
+      name: 'Vision fixture',
+      description: 'Direct-model fixture',
+      version: '1.0.0',
+      effect: 'read',
+      params: { model: { type: 'string', required: false, visibility: 'user-only' } },
+      request: { url: 'https://example.com/vision', method: 'POST', headers: () => ({}) },
+      transformResponse: async () => ({ success: true, output: {} }),
+    }
+    mockAssertPermissionsAllowed.mockImplementation(async ({ model }: { model?: string }) => {
+      if (model) throw new MockModelNotAllowedError(model)
+    })
+    try {
+      const result = await executeTool(
+        'vision_tool',
+        {},
+        { executionContext: createToolExecutionContext({ userId: 'user-123' }) }
+      )
+
+      expect(result.success).toBe(false)
+      expect(result.error).toContain(`"${DEFAULT_VISION_MODEL}" is not allowed`)
+      expect(request).not.toHaveBeenCalled()
+    } finally {
+      Reflect.deleteProperty(tools, 'vision_tool')
+      mockAssertPermissionsAllowed.mockReset()
+      mockAssertPermissionsAllowed.mockResolvedValue(undefined)
+    }
   })
 
   it('logs a permission database failure without exposing query details to the caller', async () => {

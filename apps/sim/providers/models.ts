@@ -129,9 +129,16 @@ interface ModelDefinition {
    * superseded but still callable (amber); `deprecated` — the provider retired
    * it and API calls now fail (red). `deprecated` models are hidden from pickers
    * but stay {@link isKnownModelId} so existing pinned workflows still validate.
+   *
+   * `replacedBy` names the model a `deprecated` one runs on instead
+   * ({@link getModelSuccessor}): a current model of the same provider, so the
+   * workspace's key and BYOK entry still apply. Every `deprecated` model sets it,
+   * to `null` where nothing can stand in: Azure always runs the deployment the
+   * customer's endpoint names, and a deep-research agent has no chat equivalent.
    */
   sunset?: {
     status: 'legacy' | 'deprecated'
+    replacedBy?: string | null
   }
 }
 
@@ -410,21 +417,21 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         pricing: { input: 0.3, output: 1.2, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: false, nativeStructuredOutputs: false },
         contextWindow: 1048000,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/zai-org/GLM-5.3-Flash' },
       },
       {
         id: 'nebius/deepseek-ai/DeepSeek-V4-Flash-0731',
         pricing: { input: 0.14, output: 0.28, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: true },
         contextWindow: 1024000,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/zai-org/GLM-5.3-Flash' },
       },
       {
         id: 'nebius/deepseek-ai/DeepSeek-V4-Pro',
         pricing: { input: 1.75, output: 3.5, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: true },
         contextWindow: 1048576,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/deepseek-ai/DeepSeek-V4-Pro-0813' },
       },
       {
         id: 'nebius/deepseek-ai/DeepSeek-V4-Pro-0813',
@@ -450,14 +457,14 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         pricing: { input: 0.95, output: 4, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: false },
         contextWindow: 262144,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/moonshotai/Kimi-K3' },
       },
       {
         id: 'nebius/moonshotai/Kimi-K2.7-Code',
         pricing: { input: 0.95, output: 4, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: false },
         contextWindow: 262144,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/moonshotai/Kimi-K3' },
       },
       {
         id: 'nebius/moonshotai/Kimi-K3',
@@ -511,14 +518,14 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         pricing: { input: 0.658, output: 1.11, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: false, nativeStructuredOutputs: true },
         contextWindow: 32000,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/zai-org/GLM-5.3-Flash' },
       },
       {
         id: 'nebius/Qwen/Qwen3-235B-A22B-Instruct-2507',
         pricing: { input: 0.2, output: 0.6, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: true },
         contextWindow: 262144,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/Qwen/Qwen3-30B-A3B-Instruct-2507' },
       },
       {
         id: 'nebius/Qwen/Qwen3-30B-A3B-Instruct-2507',
@@ -531,7 +538,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         pricing: { input: 0.6, output: 3.6, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: false },
         contextWindow: 262144,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/Qwen/Qwen3.8-27B' },
       },
       {
         id: 'nebius/Qwen/Qwen3.8-27B',
@@ -545,7 +552,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         pricing: { input: 1.4, output: 4.4, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: true },
         contextWindow: 202752,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/zai-org/GLM-5.3' },
       },
       {
         id: 'nebius/zai-org/GLM-5.2',
@@ -574,7 +581,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     id: 'thinkingmachines',
     name: 'Thinking Machines',
     description: 'Inkling models via Tinker serverless inference',
-    defaultModel: 'thinkingmachines/inkling',
+    defaultModel: 'thinkingmachines/inkling-2-small',
     modelPatterns: [/^thinkingmachines\//],
     icon: ThinkingMachinesIcon,
     color: '#111111',
@@ -590,6 +597,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         capabilities: {},
         contextWindow: 262144,
         releaseDate: '2026-07-16',
+        sunset: { status: 'deprecated', replacedBy: 'thinkingmachines/inkling-2-small' },
       },
       {
         id: 'thinkingmachines/inkling-2-small',
@@ -1262,7 +1270,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1047576,
         releaseDate: '2025-04-14',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-5.6-luna' },
       },
       // GPT-5.6 family
       {
@@ -1589,7 +1597,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 400000,
         releaseDate: '2025-10-06',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-6.2-sol' },
       },
       {
         id: 'gpt-5',
@@ -1610,7 +1618,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 400000,
         releaseDate: '2025-08-07',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-6.2-sol' },
       },
       {
         id: 'gpt-5-mini',
@@ -1631,7 +1639,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 400000,
         releaseDate: '2025-08-07',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-6.1-terra' },
       },
       {
         id: 'gpt-5-nano',
@@ -1652,7 +1660,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 400000,
         releaseDate: '2025-08-07',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-6-luna' },
       },
       {
         id: 'chat-latest',
@@ -1682,7 +1690,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-08-07',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-5.6-sol' },
       },
       // o-series reasoning models
       {
@@ -1701,7 +1709,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-04-16',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-5.6-terra' },
       },
       {
         id: 'o3-pro',
@@ -1715,7 +1723,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-06-10',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-6.2-sol' },
       },
       {
         id: 'o3',
@@ -1733,7 +1741,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-04-16',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-6.2-sol' },
       },
       {
         id: 'o3-mini',
@@ -1751,7 +1759,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-01-31',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-5.6-sol' },
       },
       {
         id: 'o1',
@@ -1769,7 +1777,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 200000,
         releaseDate: '2024-12-17',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-5.6-sol' },
       },
       // Legacy
       {
@@ -2093,7 +2101,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-08-05',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-opus-5-5' },
       },
       {
         id: 'claude-opus-4-0',
@@ -2114,7 +2122,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-05-22',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-opus-5-5' },
       },
       {
         id: 'claude-sonnet-4-5',
@@ -2136,7 +2144,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-09-29',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-sonnet-4-6' },
       },
       {
         id: 'claude-sonnet-4-0',
@@ -2157,7 +2165,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-05-22',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-sonnet-5-5' },
       },
       {
         id: 'claude-haiku-5-5',
@@ -2222,7 +2230,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 200000,
         releaseDate: '2024-03-13',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-haiku-4-5' },
       },
     ],
   },
@@ -2732,7 +2740,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-08-07',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: null },
       },
       {
         id: 'azure/o3',
@@ -2750,7 +2758,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-04-16',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: null },
       },
       {
         id: 'azure/o4-mini',
@@ -2768,7 +2776,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-04-16',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: null },
       },
       {
         id: 'azure/gpt-4.1',
@@ -3157,7 +3165,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-09-29',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: null },
       },
       {
         id: 'azure-anthropic/claude-opus-4-1',
@@ -3178,7 +3186,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-08-05',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: null },
       },
       {
         id: 'azure-anthropic/claude-haiku-4-5',
@@ -3291,6 +3299,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2026-10-13',
+        sunset: { status: 'deprecated', replacedBy: 'gemini-4-carbon' },
       },
       {
         id: 'gemini-3.8-flash',
@@ -3331,7 +3340,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2026-08-13',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gemini-3.8-flash' },
       },
       {
         id: 'gemini-3.6-flash',
@@ -3390,7 +3399,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2026-05-19',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gemini-3.6-flash' },
       },
       {
         id: 'gemini-3.1-pro-preview',
@@ -3484,7 +3493,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2025-03-25',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gemini-3.8-flash' },
       },
       {
         id: 'gemini-2.5-flash',
@@ -3504,7 +3513,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2025-05-20',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gemini-3.5-flash-lite' },
       },
       {
         id: 'gemini-2.5-flash-lite',
@@ -3540,7 +3549,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2025-02-05',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'gemini-3.6-flash' },
       },
       {
         id: 'gemini-2.0-flash-lite',
@@ -3555,7 +3564,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2025-02-25',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'gemini-3.1-flash-lite' },
       },
       {
         id: 'deep-research-pro-preview-12-2025',
@@ -3570,7 +3579,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2025-12-11',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: null },
       },
     ],
   },
@@ -3714,7 +3723,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2026-07-21',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'vertex/gemini-4-hydrogen' },
       },
       {
         id: 'vertex/gemini-3.5-flash-lite',
@@ -3818,7 +3827,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-11-18',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'vertex/gemini-3.1-pro-preview' },
       },
       {
         id: 'vertex/gemini-3-flash-preview',
@@ -3857,7 +3866,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2025-03-25',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'vertex/gemini-3.8-flash' },
       },
       {
         id: 'vertex/gemini-2.5-flash',
@@ -3877,7 +3886,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2025-05-20',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'vertex/gemini-3.5-flash-lite' },
       },
       {
         id: 'vertex/gemini-2.5-flash-lite',
@@ -3898,7 +3907,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         contextWindow: 1048576,
         releaseDate: '2025-06-17',
         speedOptimized: true,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'vertex/gemini-3.5-flash-lite' },
       },
       {
         id: 'vertex/gemini-2.0-flash',
@@ -3913,7 +3922,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2025-02-05',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'vertex/gemini-3.5-flash-lite' },
       },
       {
         id: 'vertex/gemini-2.0-flash-lite',
@@ -3927,7 +3936,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2025-02-25',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'vertex/gemini-3.5-flash-lite' },
       },
       {
         id: 'vertex/deep-research-pro-preview-12-2025',
@@ -3942,7 +3951,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2025-12-11',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: null },
       },
     ],
   },
@@ -4025,7 +4034,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1000000,
         releaseDate: '2026-04-24',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'deepseek-flash' },
       },
       {
         id: 'deepseek-chat',
@@ -4041,7 +4050,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1000000,
         releaseDate: '2024-12-26',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'deepseek-flash' },
       },
       {
         id: 'deepseek-v3',
@@ -4056,7 +4065,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-12-26',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'deepseek-flash' },
       },
       {
         id: 'deepseek-r1',
@@ -4074,7 +4083,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-01-20',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'deepseek-flash' },
       },
       {
         id: 'deepseek-reasoner',
@@ -4096,7 +4105,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-01-20',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'deepseek-flash' },
       },
     ],
   },
@@ -4228,7 +4237,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-07-09',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
       {
         id: 'grok-4-0709',
@@ -4243,7 +4252,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-07-09',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
       {
         id: 'grok-4-1-fast-reasoning',
@@ -4258,7 +4267,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-11-19',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
       {
         id: 'grok-4-1-fast-non-reasoning',
@@ -4273,7 +4282,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-11-19',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
       {
         id: 'grok-4-fast-reasoning',
@@ -4288,7 +4297,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-09-19',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
       {
         id: 'grok-4-fast-non-reasoning',
@@ -4303,7 +4312,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-09-19',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
       {
         id: 'grok-code-fast-1',
@@ -4318,7 +4327,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 256000,
         releaseDate: '2025-08-28',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.5' },
       },
       {
         id: 'grok-4.20-0309-reasoning',
@@ -4402,7 +4411,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-02-17',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
       {
         id: 'grok-3-fast-latest',
@@ -4417,7 +4426,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-02-17',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
     ],
   },
@@ -4476,7 +4485,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         capabilities: {},
         contextWindow: 32768,
         releaseDate: '2024-08-27',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'cerebras/gpt-oss-120b' },
       },
       {
         id: 'cerebras/qwen-3-235b-a22b-instruct-2507',
@@ -4488,7 +4497,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         capabilities: {},
         contextWindow: 131072,
         releaseDate: '2025-07-29',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'cerebras/gpt-oss-120b' },
       },
       {
         id: 'cerebras/zai-glm-4.7',
@@ -4503,7 +4512,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 131072,
         releaseDate: '2025-12-22',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'cerebras/qwen-3.8-27b' },
       },
       {
         id: 'cerebras/gemma-4-31b',
@@ -4518,7 +4527,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 131072,
         releaseDate: '2026-04-02',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'cerebras/qwen-3.8-27b' },
       },
     ],
   },
@@ -4606,7 +4615,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 131072,
         releaseDate: '2025-04-29',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'groq/openai/gpt-oss-120b' },
       },
       {
         id: 'groq/qwen/qwen3.8-27b',
@@ -4642,7 +4651,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 131072,
         releaseDate: '2026-04-21',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'groq/qwen/qwen3.8-27b' },
       },
       {
         id: 'groq/llama-3.1-8b-instant',
@@ -4657,7 +4666,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         contextWindow: 131072,
         releaseDate: '2024-07-23',
         speedOptimized: true,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'groq/openai/gpt-oss-20b' },
       },
       {
         id: 'groq/llama-3.3-70b-versatile',
@@ -4671,7 +4680,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 131072,
         releaseDate: '2024-12-06',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'groq/openai/gpt-oss-120b' },
       },
       {
         id: 'groq/meta-llama/llama-4-scout-17b-16e-instruct',
@@ -4685,7 +4694,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 131072,
         releaseDate: '2025-04-05',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'groq/openai/gpt-oss-120b' },
       },
       {
         id: 'groq/moonshotai/kimi-k2-instruct-0905',
@@ -4697,7 +4706,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         capabilities: {},
         contextWindow: 262144,
         releaseDate: '2025-09-05',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'groq/openai/gpt-oss-120b' },
       },
     ],
   },
@@ -4837,7 +4846,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-10-15',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nvidia/nemotron-3-ultra-550b-a55b' },
       },
       {
         id: 'nvidia/llama-3.1-nemotron-ultra-253b-v1',
@@ -4853,7 +4862,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 131072,
         releaseDate: '2025-04-07',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nvidia/nemotron-3-ultra-550b-a55b' },
       },
       {
         id: 'nvidia/llama-3.3-nemotron-super-49b-v1.5',
@@ -4869,7 +4878,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 131072,
         releaseDate: '2025-07-25',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nvidia/nemotron-3-ultra-550b-a55b' },
       },
       {
         id: 'nvidia/nemotron-3-nano-30b-a3b',
@@ -4886,7 +4895,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         contextWindow: 262144,
         releaseDate: '2025-12-15',
         speedOptimized: true,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nvidia/nemotron-3.5-lightning-30b-a3b' },
       },
       {
         id: 'nvidia/nemotron-3-super-120b-a12b',
@@ -4902,7 +4911,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2026-03-11',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nvidia/nemotron-3-ultra-550b-a55b' },
       },
       {
         id: 'nvidia/nemotron-3-ultra-550b-a55b',
@@ -5455,6 +5464,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1050000,
         releaseDate: '2026-09-22',
+        sunset: { status: 'deprecated', replacedBy: 'kie/gpt-5-6-luna' },
       },
       {
         id: 'kie/gpt-5-6-sol',
@@ -5523,6 +5533,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1050000,
         releaseDate: '2026-04-23',
+        sunset: { status: 'deprecated', replacedBy: 'kie/gpt-6-1-sol' },
       },
       {
         id: 'kie/grok-4-6',
@@ -5989,7 +6000,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1000000,
         releaseDate: '2026-08-06',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'zai-glm-5-3' },
       },
       {
         /** Free preview retires September 30, 2026: https://docs.mistral.ai/resources/changelogs */
@@ -6006,7 +6017,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 256000,
         releaseDate: '2026-06-30',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-small-2603' },
       },
       {
         id: 'mistral-large-latest',
@@ -6062,7 +6073,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 256000,
         releaseDate: '2025-12-09',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'mistral-large-2411',
@@ -6076,7 +6087,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-11-18',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'magistral-medium-latest',
@@ -6090,7 +6101,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-09-18',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'magistral-medium-2509',
@@ -6104,7 +6115,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-09-18',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'magistral-small-latest',
@@ -6118,7 +6129,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-09-18',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-small-2603' },
       },
       {
         id: 'magistral-small-2509',
@@ -6132,7 +6143,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-09-18',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-small-2603' },
       },
       {
         id: 'mistral-medium-latest',
@@ -6174,7 +6185,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-08-12',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'mistral-medium-2505',
@@ -6188,7 +6199,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-05-07',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'mistral-small-latest',
@@ -6215,7 +6226,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-06-20',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-small-2603' },
       },
       {
         id: 'open-mistral-nemo',
@@ -6229,7 +6240,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-07-18',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'ministral-8b-2512' },
       },
       {
         id: 'codestral-latest',
@@ -6269,7 +6280,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 256000,
         releaseDate: '2025-12-09',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'devstral-small-latest',
@@ -6283,7 +6294,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 256000,
         releaseDate: '2025-12-09',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'devstral-small-2507',
@@ -6297,7 +6308,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-07-10',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-small-2603' },
       },
       {
         id: 'devstral-medium-2507',
@@ -6311,7 +6322,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-07-10',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'ministral-14b-latest',
@@ -6969,7 +6980,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-04-30',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'bedrock/amazon.nova-2-lite-v1:0' },
       },
       {
         id: 'bedrock/amazon.nova-pro-v1:0',
@@ -7071,7 +7082,10 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-09-25',
-        sunset: { status: 'deprecated' },
+        sunset: {
+          status: 'deprecated',
+          replacedBy: 'bedrock/meta.llama4-maverick-17b-instruct-v1:0',
+        },
       },
       {
         id: 'bedrock/meta.llama3-2-11b-instruct-v1:0',
@@ -7085,7 +7099,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-09-25',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'bedrock/meta.llama4-scout-17b-instruct-v1:0' },
       },
       {
         id: 'bedrock/meta.llama3-2-3b-instruct-v1:0',
@@ -7099,7 +7113,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-09-25',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'bedrock/meta.llama4-scout-17b-instruct-v1:0' },
       },
       {
         id: 'bedrock/meta.llama3-2-1b-instruct-v1:0',
@@ -7113,7 +7127,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-09-25',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'bedrock/meta.llama4-scout-17b-instruct-v1:0' },
       },
       {
         id: 'bedrock/meta.llama3-1-405b-instruct-v1:0',
@@ -7126,7 +7140,10 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           temperature: { min: 0, max: 1 },
         },
         contextWindow: 128000,
-        sunset: { status: 'deprecated' },
+        sunset: {
+          status: 'deprecated',
+          replacedBy: 'bedrock/meta.llama4-maverick-17b-instruct-v1:0',
+        },
       },
       {
         id: 'bedrock/meta.llama3-1-70b-instruct-v1:0',
@@ -7275,7 +7292,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           temperature: { min: 0, max: 1 },
         },
         contextWindow: 32000,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'bedrock/amazon.nova-pro-v1:0' },
       },
       {
         id: 'bedrock/cohere.command-r-plus-v1:0',
@@ -7288,7 +7305,10 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           temperature: { min: 0, max: 1 },
         },
         contextWindow: 128000,
-        sunset: { status: 'legacy' },
+        sunset: {
+          status: 'deprecated',
+          replacedBy: 'bedrock/mistral.mistral-large-3-675b-instruct',
+        },
       },
       {
         id: 'bedrock/cohere.command-r-v1:0',
@@ -7301,7 +7321,10 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           temperature: { min: 0, max: 1 },
         },
         contextWindow: 128000,
-        sunset: { status: 'legacy' },
+        sunset: {
+          status: 'deprecated',
+          replacedBy: 'bedrock/mistral.mistral-large-3-675b-instruct',
+        },
       },
     ],
   },
@@ -7518,11 +7541,25 @@ export function resolveTuningModelId(modelId: string): string {
 }
 
 const MODEL_SUNSET_STATUS = new Map<string, 'legacy' | 'deprecated'>()
+const MODEL_SUCCESSOR = new Map<string, string>()
 for (const [providerId, provider] of Object.entries(PROVIDER_DEFINITIONS)) {
   if ((DYNAMIC_MODEL_PROVIDERS as readonly string[]).includes(providerId)) continue
   for (const model of provider.models) {
-    if (model.sunset) MODEL_SUNSET_STATUS.set(model.id.toLowerCase(), model.sunset.status)
+    if (!model.sunset) continue
+    MODEL_SUNSET_STATUS.set(model.id.toLowerCase(), model.sunset.status)
+    if (model.sunset.status === 'deprecated' && model.sunset.replacedBy) {
+      MODEL_SUCCESSOR.set(model.id.toLowerCase(), model.sunset.replacedBy)
+    }
   }
+}
+
+/**
+ * The model a retired (`deprecated`) model runs on instead, or `undefined` when
+ * `modelId` is not retired or names no successor. Legacy models are still
+ * callable, so they never resolve.
+ */
+export function getModelSuccessor(modelId: string | undefined | null): string | undefined {
+  return modelId ? MODEL_SUCCESSOR.get(modelId.toLowerCase()) : undefined
 }
 
 /**

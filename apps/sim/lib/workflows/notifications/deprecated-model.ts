@@ -28,7 +28,8 @@ function noticeKey(workflowId: string, model: string): string {
 
 /**
  * Emails a workflow's owner and its workspace admins that the workflow calls a
- * model its provider has retired, at most once per workflow and model per
+ * model its provider has retired, and which model it now runs on when the call
+ * was moved to a successor, at most once per workflow and model per
  * {@link NOTICE_INTERVAL_SECONDS}. The claim is short while sending and only
  * extended once an email is delivered, so an attempt that reaches nobody retries on a
  * later run. The notice is per workflow, not per recipient: once anyone responsible
@@ -40,8 +41,10 @@ function noticeKey(workflowId: string, model: string): string {
 export async function notifyDeprecatedModelUsed(params: {
   workflowId: string
   model: string
+  /** The model the call ran on instead, or null when it still called the retired one. */
+  successor: string | null
 }): Promise<void> {
-  const { workflowId, model } = params
+  const { workflowId, model, successor } = params
   const key = noticeKey(workflowId, model)
   const claimToken = generateShortId()
 
@@ -55,7 +58,7 @@ export async function notifyDeprecatedModelUsed(params: {
 
   let delivered = 0
   try {
-    delivered = await sendNotice(workflowId, model)
+    delivered = await sendNotice(workflowId, model, successor)
   } catch (error) {
     logger.error('Failed to notify deprecated model use', error, { workflowId, model })
   }
@@ -73,7 +76,11 @@ export async function notifyDeprecatedModelUsed(params: {
 }
 
 /** Sends the notice to every recipient and returns how many deliveries succeeded. */
-async function sendNotice(workflowId: string, model: string): Promise<number> {
+async function sendNotice(
+  workflowId: string,
+  model: string,
+  successor: string | null
+): Promise<number> {
   const rows = await db
     .select({
       name: workflow.name,
@@ -112,6 +119,7 @@ async function sendNotice(workflowId: string, model: string): Promise<number> {
         recipientName: recipient.name ?? undefined,
         workflowName: row.name,
         model,
+        successor: successor ?? undefined,
         workflowLink,
       })
       const result = await sendEmail({

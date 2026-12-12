@@ -1,4 +1,5 @@
 import {
+  MockModelNotAllowedError,
   MockToolNotAllowedError,
   permissionCheckMock,
   permissionCheckMockFns,
@@ -108,9 +109,11 @@ import { PiBlockHandler, parsePiReviewMentions } from '@/executor/handlers/pi/ha
 import type { ExecutionContext, StreamingExecution } from '@/executor/types'
 import { readTrustedExecutionCost } from '@/executor/utils/errors'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+import { getModelSuccessor } from '@/providers/models'
 import type { SerializedBlock } from '@/serializer/types'
 
 const mockAssertPermissionsAllowed = permissionCheckMockFns.mockAssertPermissionsAllowed
+const mockValidateModelProvider = permissionCheckMockFns.mockValidateModelProvider
 const mockGetProviderFromModel = providersUtilsMockFns.mockGetProviderFromModel
 
 const block = { id: 'blk', metadata: { id: 'pi' } } as unknown as SerializedBlock
@@ -230,6 +233,53 @@ describe('PiBlockHandler', () => {
     expect(mockRunCloud).not.toHaveBeenCalled()
     expect(mockRunCloudPlan).not.toHaveBeenCalled()
     expect(mockRunCloudReview).not.toHaveBeenCalled()
+  })
+
+  it('refuses a model the permission group denies before credentials or remote setup', async () => {
+    mockValidateModelProvider.mockRejectedValueOnce(new MockModelNotAllowedError('claude'))
+
+    await expect(handler.execute(ctx(), block, localInputs())).rejects.toThrow(
+      MockModelNotAllowedError
+    )
+    expect(mockResolveKey).not.toHaveBeenCalled()
+    expect(mockRunLocal).not.toHaveBeenCalled()
+  })
+
+  it('runs a retired model on its successor when Pi lists the successor', async () => {
+    const successor = getModelSuccessor('claude-opus-4-1')
+    expect(successor).toBeTruthy()
+
+    const output = (await handler.execute(
+      ctx(),
+      block,
+      localInputs({ model: 'claude-opus-4-1' })
+    )) as { model: string }
+
+    expect(output.model).toBe(successor)
+  })
+
+  it('keeps a retired model whose successor Pi does not list, instead of failing the catalog check', async () => {
+    mockResolvePiModelId.mockImplementation((_providerId: string, modelId: string) =>
+      modelId === 'claude-opus-4-1' ? modelId : undefined
+    )
+
+    const output = (await handler.execute(
+      ctx(),
+      block,
+      localInputs({ model: 'claude-opus-4-1' })
+    )) as { model: string }
+
+    expect(output.model).toBe('claude-opus-4-1')
+    expect(mockValidateModelProvider).toHaveBeenCalledWith(
+      'user',
+      'ws',
+      'claude-opus-4-1',
+      expect.anything(),
+      null
+    )
+    expect(mockNotifyDeprecatedModelUsed).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'claude-opus-4-1', successor: null })
+    )
   })
 
   it('adds successful Function tool cost once to a non-streaming Local Dev result', async () => {

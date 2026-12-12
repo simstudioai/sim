@@ -39,6 +39,7 @@ import {
   validateModelProvider,
   validatePublicFileSharing,
 } from '@/ee/access-control/utils/permission-check'
+import { getModelSuccessor, PROVIDER_DEFINITIONS } from '@/providers/models'
 
 const mockIsOrganizationOnEnterprisePlan =
   billingSubscriptionMockFns.mockIsOrganizationOnEnterprisePlan
@@ -376,6 +377,34 @@ describe('validateModelProvider', () => {
     await expect(validateModelProvider('user-123', 'workspace-1', 'gpt-4')).rejects.toBeInstanceOf(
       ModelNotAllowedError
     )
+  })
+
+  it('refuses a retired model whose successor the denylist names, naming both models', async () => {
+    const retired = PROVIDER_DEFINITIONS.anthropic.models.find(
+      (model) => model.sunset?.status === 'deprecated' && model.sunset.replacedBy
+    )
+    const successor = getModelSuccessor(retired?.id)
+    expect(retired && successor).toBeTruthy()
+    queueGroupResolution([{ config: { deniedModels: [successor as string] } }])
+    mockGetProviderFromModel.mockReturnValue('anthropic')
+
+    await expect(
+      validateModelProvider('user-123', 'workspace-1', retired?.id as string)
+    ).rejects.toThrow(`"${retired?.id}" was retired by its provider and now runs on "${successor}"`)
+  })
+
+  it('lets a retired model through when the caller keeps it, even if its successor is denied', async () => {
+    const retired = PROVIDER_DEFINITIONS.anthropic.models.find(
+      (model) => model.sunset?.status === 'deprecated' && model.sunset.replacedBy
+    )
+    const successor = getModelSuccessor(retired?.id)
+    expect(retired && successor).toBeTruthy()
+    queueGroupResolution([{ config: { deniedModels: [successor as string] } }])
+    mockGetProviderFromModel.mockReturnValue('anthropic')
+
+    await expect(
+      validateModelProvider('user-123', 'workspace-1', retired?.id as string, undefined, null)
+    ).resolves.toBeUndefined()
   })
 })
 

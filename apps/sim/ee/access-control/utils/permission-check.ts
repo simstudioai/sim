@@ -30,7 +30,7 @@ import {
   mergeEnvAllowlist,
 } from '@/lib/permission-groups/resolve.server'
 import type { ExecutionContext } from '@/executor/types'
-import { isAutoModel } from '@/providers/models'
+import { getModelSuccessor, isAutoModel } from '@/providers/models'
 import { getProviderFromModel } from '@/providers/utils'
 
 /**
@@ -57,8 +57,13 @@ export class ProviderNotAllowedError extends Error {
 }
 
 export class ModelNotAllowedError extends Error {
-  constructor(model: string) {
-    super(`Model "${model}" is not allowed based on your permission group settings`)
+  /** `retiredModel` is the model the block names, when it now runs on `model` as its successor. */
+  constructor(model: string, retiredModel?: string) {
+    super(
+      retiredModel
+        ? `Model "${retiredModel}" was retired by its provider and now runs on "${model}", which is not allowed based on your permission group settings`
+        : `Model "${model}" is not allowed based on your permission group settings`
+    )
     this.name = 'ModelNotAllowedError'
   }
 }
@@ -304,7 +309,8 @@ interface PermissionSubject {
 function assertModelAllowed(
   config: PermissionGroupConfig,
   model: string,
-  subject: PermissionSubject
+  subject: PermissionSubject,
+  runsOn: string | null = getModelSuccessor(model) ?? null
 ): void {
   /**
    * sim-auto has no provider to allowlist: the model router gates every pool candidate
@@ -322,6 +328,19 @@ function assertModelAllowed(
   if (isModelDenied(config, model)) {
     logger.warn('Model blocked by permission group', { ...subject, model })
     throw new ModelNotAllowedError(model)
+  }
+
+  /**
+   * A retired model runs on its successor, so the successor is what the policy has to
+   * allow. It shares the retired model's provider, so the provider check above covers it.
+   */
+  if (runsOn && isModelDenied(config, runsOn)) {
+    logger.warn('Successor of a retired model blocked by permission group', {
+      ...subject,
+      model: runsOn,
+      retiredModel: model,
+    })
+    throw new ModelNotAllowedError(runsOn, model)
   }
 }
 
@@ -373,11 +392,17 @@ function assertBlockTypeAllowed(
   }
 }
 
+/**
+ * `runsOn` is the model the call runs in place of a retired `model`, judged as well; it defaults
+ * to the catalog successor. A caller that keeps the retired model (Pi, when its catalog lacks the
+ * successor) passes null, so an unused successor cannot block it.
+ */
 export async function validateModelProvider(
   userId: string | undefined,
   workspaceId: string | undefined,
   model: string,
-  ctx?: ExecutionContext
+  ctx?: ExecutionContext,
+  runsOn: string | null = getModelSuccessor(model) ?? null
 ): Promise<void> {
   if (!userId || !workspaceId) {
     return
@@ -388,7 +413,12 @@ export async function validateModelProvider(
     return
   }
 
-  assertModelAllowed(config, model, { userId: governedSubjectUserId(userId, ctx), workspaceId })
+  assertModelAllowed(
+    config,
+    model,
+    { userId: governedSubjectUserId(userId, ctx), workspaceId },
+    runsOn
+  )
 }
 
 export async function validateBlockType(
