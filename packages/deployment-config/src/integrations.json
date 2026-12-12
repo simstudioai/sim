@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-12",
   "integrations": [
     {
       "type": "onepassword",
@@ -2491,7 +2491,7 @@
       "slug": "aws-iam",
       "name": "AWS IAM",
       "description": "Manage AWS IAM users, roles, policies, and groups",
-      "longDescription": "Create and manage users, roles, policies, groups, and access keys.",
+      "longDescription": "Create and manage users, roles, policies, groups, and access keys, and remove everything AWS requires before a user can be deleted.",
       "bgColor": "linear-gradient(45deg, #BD0816 0%, #FF5252 100%)",
       "iconName": "IAMIcon",
       "docsUrl": "https://docs.sim.ai/integrations/iam",
@@ -2591,9 +2591,65 @@
         {
           "name": "Simulate Principal Policy",
           "description": "Simulate whether a user, role, or group is allowed to perform specific AWS actions — useful for pre-flight access checks"
+        },
+        {
+          "name": "List Groups for User",
+          "description": "List the IAM groups a user belongs to"
+        },
+        {
+          "name": "Delete Login Profile",
+          "description": "Remove the console password of an IAM user so they can no longer sign in to the AWS Management Console"
+        },
+        {
+          "name": "List MFA Devices",
+          "description": "List the MFA devices enabled for an IAM user"
+        },
+        {
+          "name": "Deactivate MFA Device",
+          "description": "Deactivate an MFA device and remove it from its IAM user. A virtual device still exists afterwards; delete it with Delete Virtual MFA Device"
+        },
+        {
+          "name": "Delete Virtual MFA Device",
+          "description": "Delete a virtual MFA device. Deactivate it first if it is still assigned to a user"
+        },
+        {
+          "name": "List User Inline Policies",
+          "description": "List the names of the inline policies embedded in an IAM user. Managed policies are listed by List Attached User Policies"
+        },
+        {
+          "name": "Delete User Inline Policy",
+          "description": "Delete an inline policy embedded in an IAM user. Use Detach User Policy for managed policies"
+        },
+        {
+          "name": "List Signing Certificates",
+          "description": "List the X.509 signing certificates of an IAM user"
+        },
+        {
+          "name": "Delete Signing Certificate",
+          "description": "Delete a signing certificate from an IAM user"
+        },
+        {
+          "name": "List SSH Public Keys",
+          "description": "List the SSH public keys of an IAM user (used for AWS CodeCommit)"
+        },
+        {
+          "name": "Delete SSH Public Key",
+          "description": "Delete an SSH public key from an IAM user"
+        },
+        {
+          "name": "List Service-Specific Credentials",
+          "description": "List the service-specific credentials of an IAM user, such as CodeCommit Git credentials. Passwords are never returned"
+        },
+        {
+          "name": "Delete Service-Specific Credential",
+          "description": "Delete a service-specific credential, such as a CodeCommit Git credential, from an IAM user"
+        },
+        {
+          "name": "Get Access Key Last Used",
+          "description": "Get when an access key was last used, and with which service and region. A key never used since IAM began tracking has no date and N/A for service and region"
         }
       ],
-      "operationCount": 24,
+      "operationCount": 38,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -2601,14 +2657,14 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["cloud", "identity"],
-      "updatedAt": "2026-11-09"
+      "updatedAt": "2026-12-12"
     },
     {
       "type": "identity_center_v2",
       "slug": "aws-identity-center",
       "name": "AWS Identity Center",
       "description": "Manage account access in AWS IAM Identity Center",
-      "longDescription": "Assign and revoke access to AWS accounts via IAM Identity Center (SSO). Assign permission sets to users or groups, look up users by email, and list accounts and permission sets for access request workflows.",
+      "longDescription": "Assign and revoke access to AWS accounts via IAM Identity Center (SSO). Assign permission sets to users or groups, create and delete users, add and remove group members, look up users by email, and list accounts and permission sets for access request workflows.",
       "bgColor": "linear-gradient(45deg, #BD0816 0%, #FF5252 100%)",
       "iconName": "IdentityCenterIcon",
       "docsUrl": "https://docs.sim.ai/integrations/identity_center",
@@ -2676,9 +2732,33 @@
         {
           "name": "List Assignments For Account",
           "description": "List every principal assigned a specific permission set on a specific AWS account. Use for per-account access reviews."
+        },
+        {
+          "name": "List Users",
+          "description": "List the users in an Identity Store"
+        },
+        {
+          "name": "Create User",
+          "description": "Create a user in an Identity Store. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it"
+        },
+        {
+          "name": "Delete User",
+          "description": "Delete a user from an Identity Store. AWS notes that a user with an active session can keep using accounts and applications until that session ends. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it"
+        },
+        {
+          "name": "Add User to Group",
+          "description": "Add a user to an Identity Store group, granting the access assigned to that group. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it"
+        },
+        {
+          "name": "Remove User from Group",
+          "description": "Remove a user from an Identity Store group by membership ID (from List Group Memberships for User). If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it"
+        },
+        {
+          "name": "List Group Memberships For User",
+          "description": "List the Identity Store groups a user belongs to, with the membership ID needed to remove each one"
         }
       ],
-      "operationCount": 16,
+      "operationCount": 22,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -2686,7 +2766,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["cloud", "identity"],
-      "updatedAt": "2026-11-09"
+      "updatedAt": "2026-12-12"
     },
     {
       "type": "secrets_manager_v2",

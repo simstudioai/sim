@@ -1,12 +1,20 @@
 import {
+  CreateGroupMembershipCommand,
+  CreateUserCommand,
+  DeleteGroupMembershipCommand,
+  DeleteUserCommand,
   DescribeGroupCommand,
   DescribeUserCommand,
   type ExternalId,
   GetGroupIdCommand,
   GetUserIdCommand,
+  type GroupMembership,
   IdentitystoreClient,
   ListGroupMembershipsCommand,
+  ListGroupMembershipsForMemberCommand,
   ListGroupsCommand,
+  ListUsersCommand,
+  type User,
 } from '@aws-sdk/client-identitystore'
 import {
   DescribeAccountCommand,
@@ -487,13 +495,143 @@ export async function listGroupMemberships(
     ...(nextToken ? { NextToken: nextToken } : {}),
   })
   const response = await client.send(command, { abortSignal: signal })
-  const memberships = (response.GroupMemberships ?? []).map((membership) => ({
+  const memberships = (response.GroupMemberships ?? []).map((membership) =>
+    mapGroupMembership(membership, groupId)
+  )
+  return { memberships, nextToken: response.NextToken ?? null, count: memberships.length }
+}
+
+function mapGroupMembership(membership: GroupMembership, fallbackGroupId?: string) {
+  return {
     membershipId: membership.MembershipId ?? '',
-    groupId: membership.GroupId ?? groupId,
+    groupId: membership.GroupId ?? fallbackGroupId ?? '',
     userId:
       membership.MemberId && 'UserId' in membership.MemberId
         ? (membership.MemberId.UserId ?? null)
         : null,
-  }))
+  }
+}
+
+export async function listGroupMembershipsForMember(
+  client: IdentitystoreClient,
+  identityStoreId: string,
+  userId: string,
+  maxResults?: number | null,
+  nextToken?: string | null,
+  signal?: AbortSignal
+) {
+  const command = new ListGroupMembershipsForMemberCommand({
+    IdentityStoreId: identityStoreId,
+    MemberId: { UserId: userId },
+    ...(maxResults ? { MaxResults: maxResults } : {}),
+    ...(nextToken ? { NextToken: nextToken } : {}),
+  })
+  const response = await client.send(command, { abortSignal: signal })
+  const memberships = (response.GroupMemberships ?? []).map((membership) =>
+    mapGroupMembership(membership)
+  )
   return { memberships, nextToken: response.NextToken ?? null, count: memberships.length }
+}
+
+function mapUser(user: User) {
+  return {
+    userId: user.UserId ?? '',
+    userName: user.UserName ?? '',
+    displayName: user.DisplayName ?? null,
+    email: user.Emails?.find((entry) => entry.Primary)?.Value ?? user.Emails?.[0]?.Value ?? null,
+    givenName: user.Name?.GivenName ?? null,
+    familyName: user.Name?.FamilyName ?? null,
+    userStatus: user.UserStatus ?? null,
+    title: user.Title ?? null,
+    externalIds: mapExternalIds(user.ExternalIds),
+  }
+}
+
+export async function listUsers(
+  client: IdentitystoreClient,
+  identityStoreId: string,
+  maxResults?: number | null,
+  nextToken?: string | null,
+  signal?: AbortSignal
+) {
+  const command = new ListUsersCommand({
+    IdentityStoreId: identityStoreId,
+    ...(maxResults ? { MaxResults: maxResults } : {}),
+    ...(nextToken ? { NextToken: nextToken } : {}),
+  })
+  const response = await client.send(command, { abortSignal: signal })
+  const users = (response.Users ?? []).map(mapUser)
+  return { users, nextToken: response.NextToken ?? null, count: users.length }
+}
+
+interface CreateUserInput {
+  identityStoreId: string
+  userName: string
+  displayName: string
+  givenName: string
+  familyName: string
+  email?: string | null
+  title?: string | null
+}
+
+export async function createUser(
+  client: IdentitystoreClient,
+  input: CreateUserInput,
+  signal?: AbortSignal
+) {
+  const command = new CreateUserCommand({
+    IdentityStoreId: input.identityStoreId,
+    UserName: input.userName,
+    DisplayName: input.displayName,
+    Name: { GivenName: input.givenName, FamilyName: input.familyName },
+    ...(input.email ? { Emails: [{ Value: input.email, Primary: true }] } : {}),
+    ...(input.title ? { Title: input.title } : {}),
+  })
+  const response = await client.send(command, { abortSignal: signal })
+  return {
+    userId: response.UserId ?? '',
+    identityStoreId: response.IdentityStoreId ?? input.identityStoreId,
+  }
+}
+
+export async function deleteUser(
+  client: IdentitystoreClient,
+  identityStoreId: string,
+  userId: string,
+  signal?: AbortSignal
+) {
+  const command = new DeleteUserCommand({ IdentityStoreId: identityStoreId, UserId: userId })
+  await client.send(command, { abortSignal: signal })
+}
+
+export async function createGroupMembership(
+  client: IdentitystoreClient,
+  identityStoreId: string,
+  groupId: string,
+  userId: string,
+  signal?: AbortSignal
+) {
+  const command = new CreateGroupMembershipCommand({
+    IdentityStoreId: identityStoreId,
+    GroupId: groupId,
+    MemberId: { UserId: userId },
+  })
+  const response = await client.send(command, { abortSignal: signal })
+  return {
+    membershipId: response.MembershipId ?? '',
+    identityStoreId: response.IdentityStoreId ?? identityStoreId,
+  }
+}
+
+export async function deleteGroupMembership(
+  client: IdentitystoreClient,
+  identityStoreId: string,
+  membershipId: string,
+  signal?: AbortSignal
+) {
+  const command = new DeleteGroupMembershipCommand({
+    IdentityStoreId: identityStoreId,
+    MembershipId: membershipId,
+  })
+  await client.send(command, { abortSignal: signal })
 }

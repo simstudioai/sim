@@ -265,3 +265,85 @@ export interface IdentityCenterListGroupMembershipsResponse extends ToolResponse
   }
   error?: string
 }
+
+export interface IdentityCenterListUsersParams extends IdentityCenterConnectionConfig {
+  identityStoreId: string
+  maxResults?: number | null
+  nextToken?: string | null
+}
+
+export interface IdentityCenterListUsersResponse extends ToolResponse {
+  output: {
+    users: Array<{
+      userId: string
+      userName: string
+      displayName: string | null
+      email: string | null
+      givenName: string | null
+      familyName: string | null
+      userStatus: string | null
+      title: string | null
+      externalIds: Array<{ issuer: string; id: string }>
+    }>
+    nextToken: string | null
+    count: number
+  }
+  error?: string
+}
+
+export interface IdentityCenterCreateUserParams extends IdentityCenterConnectionConfig {
+  identityStoreId: string
+  userName: string
+  displayName: string
+  givenName: string
+  familyName: string
+  email?: string | null
+  title?: string | null
+}
+
+export interface IdentityCenterCreateUserResponse extends ToolResponse {
+  output: {
+    message: string
+    userId: string
+    identityStoreId: string
+  }
+  error?: string
+}
+
+export interface IdentityCenterDeleteUserParams extends IdentityCenterConnectionConfig {
+  identityStoreId: string
+  userId: string
+}
+
+export interface IdentityCenterCreateGroupMembershipParams extends IdentityCenterConnectionConfig {
+  identityStoreId: string
+  groupId: string
+  userId: string
+}
+
+export interface IdentityCenterCreateGroupMembershipResponse extends ToolResponse {
+  output: {
+    message: string
+    membershipId: string
+    identityStoreId: string
+  }
+  error?: string
+}
+
+export interface IdentityCenterDeleteGroupMembershipParams extends IdentityCenterConnectionConfig {
+  identityStoreId: string
+  membershipId: string
+}
+
+export interface IdentityCenterListGroupMembershipsForMemberParams
+  extends IdentityCenterConnectionConfig {
+  identityStoreId: string
+  userId: string
+  maxResults?: number | null
+  nextToken?: string | null
+}
+
+export interface IdentityCenterMessageResponse extends ToolResponse {
+  output: { message: string }
+  error?: string
+}

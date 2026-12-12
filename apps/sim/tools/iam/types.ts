@@ -436,3 +436,180 @@ export interface IAMUpdateAccessKeyResponse extends ToolResponse {
   output: { message: string }
   error?: string
 }
+
+export interface IAMListGroupsForUserParams extends IAMConnectionConfig {
+  userName: string
+  maxItems?: number | null
+  marker?: string | null
+}
+
+export interface IAMListGroupsForUserResponse extends ToolResponse {
+  output: {
+    groups: Array<{
+      groupName: string
+      groupId: string
+      arn: string
+      path: string
+      createDate: string | null
+    }>
+    isTruncated: boolean
+    marker: string | null
+    count: number
+  }
+  error?: string
+}
+
+export interface IAMDeleteLoginProfileParams extends IAMConnectionConfig {
+  userName: string
+}
+
+export interface IAMListMfaDevicesParams extends IAMConnectionConfig {
+  userName?: string | null
+  maxItems?: number | null
+  marker?: string | null
+}
+
+export interface IAMListMfaDevicesResponse extends ToolResponse {
+  output: {
+    mfaDevices: Array<{
+      userName: string
+      serialNumber: string
+      enableDate: string | null
+    }>
+    isTruncated: boolean
+    marker: string | null
+    count: number
+  }
+  error?: string
+}
+
+export interface IAMDeactivateMfaDeviceParams extends IAMConnectionConfig {
+  userName: string
+  serialNumber: string
+}
+
+export interface IAMDeleteVirtualMfaDeviceParams extends IAMConnectionConfig {
+  serialNumber: string
+}
+
+export interface IAMListUserPoliciesParams extends IAMConnectionConfig {
+  userName: string
+  maxItems?: number | null
+  marker?: string | null
+}
+
+export interface IAMListUserPoliciesResponse extends ToolResponse {
+  output: {
+    policyNames: string[]
+    isTruncated: boolean
+    marker: string | null
+    count: number
+  }
+  error?: string
+}
+
+export interface IAMDeleteUserPolicyParams extends IAMConnectionConfig {
+  userName: string
+  policyName: string
+}
+
+export interface IAMListSigningCertificatesParams extends IAMConnectionConfig {
+  userName?: string | null
+  maxItems?: number | null
+  marker?: string | null
+}
+
+export interface IAMListSigningCertificatesResponse extends ToolResponse {
+  output: {
+    certificates: Array<{
+      userName: string
+      certificateId: string
+      status: string
+      uploadDate: string | null
+    }>
+    isTruncated: boolean
+    marker: string | null
+    count: number
+  }
+  error?: string
+}
+
+export interface IAMDeleteSigningCertificateParams extends IAMConnectionConfig {
+  userName: string
+  certificateId: string
+}
+
+export interface IAMListSshPublicKeysParams extends IAMConnectionConfig {
+  userName?: string | null
+  maxItems?: number | null
+  marker?: string | null
+}
+
+export interface IAMListSshPublicKeysResponse extends ToolResponse {
+  output: {
+    sshPublicKeys: Array<{
+      userName: string
+      sshPublicKeyId: string
+      status: string
+      uploadDate: string | null
+    }>
+    isTruncated: boolean
+    marker: string | null
+    count: number
+  }
+  error?: string
+}
+
+export interface IAMDeleteSshPublicKeyParams extends IAMConnectionConfig {
+  userName: string
+  sshPublicKeyId: string
+}
+
+export interface IAMListServiceSpecificCredentialsParams extends IAMConnectionConfig {
+  userName?: string | null
+  serviceName?: string | null
+  maxItems?: number | null
+  marker?: string | null
+}
+
+export interface IAMListServiceSpecificCredentialsResponse extends ToolResponse {
+  output: {
+    serviceSpecificCredentials: Array<{
+      userName: string
+      serviceName: string
+      serviceUserName: string | null
+      serviceSpecificCredentialId: string
+      status: string
+      createDate: string | null
+      expirationDate: string | null
+    }>
+    isTruncated: boolean
+    marker: string | null
+    count: number
+  }
+  error?: string
+}
+
+export interface IAMDeleteServiceSpecificCredentialParams extends IAMConnectionConfig {
+  userName: string
+  serviceSpecificCredentialId: string
+}
+
+export interface IAMGetAccessKeyLastUsedParams extends IAMConnectionConfig {
+  accessKeyIdToCheck: string
+}
+
+export interface IAMGetAccessKeyLastUsedResponse extends ToolResponse {
+  output: {
+    userName: string
+    lastUsedDate: string | null
+    serviceName: string
+    region: string
+  }
+  error?: string
+}
+
+export interface IAMMessageResponse extends ToolResponse {
+  output: { message: string }
+  error?: string
+}
