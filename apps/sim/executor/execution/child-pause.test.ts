@@ -27,17 +27,19 @@ function block(id: string, type: string, params: Record<string, unknown> = {}): 
   }
 }
 
-function childGraph(pausing: SerializedBlock): SerializedWorkflow {
+function childGraph(pausing: SerializedBlock, { errorPath = false } = {}): SerializedWorkflow {
   return {
     version: '1.0',
     blocks: [
       block('Start', BlockType.START_TRIGGER, { inputFormat: [] }),
       pausing,
       block('After', BlockType.WAIT, { timeValue: '0.01', timeUnit: 'seconds' }),
+      block('Recover', BlockType.WAIT, { timeValue: '0.01', timeUnit: 'seconds' }),
     ],
     connections: [
       { source: 'Start', target: pausing.id },
       { source: pausing.id, target: 'After' },
+      ...(errorPath ? [{ source: pausing.id, target: 'Recover', sourceHandle: 'error' }] : []),
     ],
     loops: {},
     parallels: {},
@@ -97,5 +99,17 @@ describe('a pause inside a called workflow', () => {
     expect(result?.status).not.toBe('paused')
     expect(String((error as Error | undefined)?.message)).toContain(`Approve: ${REFUSAL}`)
     expect(result?.logs?.some((log) => log.blockId === 'After')).toBe(false)
+  })
+
+  it('fails even when the pausing block has an error path, so the child cannot finish', async () => {
+    const { result, error } = await runAsChild(
+      childGraph(block('Approve', BlockType.HUMAN_IN_THE_LOOP, { operation: 'human' }), {
+        errorPath: true,
+      })
+    )
+
+    expect(result?.status).not.toBe('paused')
+    expect(String((error as Error | undefined)?.message)).toContain(`Approve: ${REFUSAL}`)
+    expect(result?.logs?.some((log) => log.blockId === 'Recover')).toBe(false)
   })
 })

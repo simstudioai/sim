@@ -1,5 +1,5 @@
 import { createLogger, type Logger } from '@sim/logger'
-import { describeError, toError } from '@sim/utils/errors'
+import { describeError, findCause, toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { SYSTEM_SUBBLOCK_IDS } from '@sim/workflow-types/blocks'
@@ -38,6 +38,7 @@ import {
   isWorkflowBlockType,
 } from '@/executor/constants'
 import type { DAGNode } from '@/executor/dag/builder'
+import { isChildWorkflowPauseError } from '@/executor/errors/child-pause'
 import { ChildWorkflowError } from '@/executor/errors/child-workflow-error'
 import { isRetryableBlockError, resolveBlockRetryPolicy } from '@/executor/execution/block-retry'
 import type {
@@ -910,7 +911,9 @@ export class BlockExecutor {
       )
     }
 
-    const hasErrorPort = this.hasErrorPortEdge(node)
+    // A refused pause in a called workflow must fail the run: an error path would let the child,
+    // and then its caller, carry on past the approval or wait.
+    const hasErrorPort = this.hasErrorPortEdge(node) && !findCause(error, isChildWorkflowPauseError)
     if (hasErrorPort) {
       if (blockLog) {
         blockLog.errorHandled = true
