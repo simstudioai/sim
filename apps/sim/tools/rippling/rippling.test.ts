@@ -3,6 +3,7 @@ import { ripplingCreateCustomObjectRecordTool } from '@/tools/rippling/create_cu
 import { ripplingCreateDraftHiresTool } from '@/tools/rippling/create_draft_hires'
 import { ripplingGetCustomObjectFieldTool } from '@/tools/rippling/get_custom_object_field'
 import { ripplingListCustomObjectRecordsTool } from '@/tools/rippling/list_custom_object_records'
+import { ripplingListWorkerChangesTool } from '@/tools/rippling/list_worker_changes'
 import { ripplingUpdateCustomObjectRecordTool } from '@/tools/rippling/update_custom_object_record'
 import type { ToolConfig } from '@/tools/types'
 
@@ -124,5 +125,35 @@ describe('Rippling list pagination', () => {
     )
     const result = await ripplingListCustomObjectRecordsTool.transformResponse?.(response)
     expect(result?.output.nextCursor).toBe('cD0y=')
+  })
+})
+
+describe('Rippling worker changes filter', () => {
+  it('filters on applied_on in the UTC format Rippling compares dates with', () => {
+    const url = new URL(
+      requestUrl(ripplingListWorkerChangesTool, {
+        apiKey: 'key',
+        since: '2026-11-01T09:30:00-08:00',
+        eventType: 'OFFBOARD',
+      })
+    )
+    expect(url.searchParams.get('filter')).toBe(
+      "applied_on ge 2026-11-01T17:30:00 and event_type eq 'OFFBOARD'"
+    )
+  })
+
+  it('rejects a value that would close its quote and add conditions', () => {
+    expect(() =>
+      requestUrl(ripplingListWorkerChangesTool, {
+        apiKey: 'key',
+        workerId: "w1' or worker_id ne '",
+      })
+    ).toThrow(/worker ID/)
+    expect(() =>
+      requestUrl(ripplingListWorkerChangesTool, { apiKey: 'key', fieldKey: "title' or 'a" })
+    ).toThrow(/field key/)
+    expect(() =>
+      requestUrl(ripplingListWorkerChangesTool, { apiKey: 'key', since: 'yesterday' })
+    ).toThrow(/ISO 8601/)
   })
 })

@@ -48,11 +48,13 @@ function createClient(
 }
 
 function workerSummary(worker: WorkdayWorkerSoap) {
+  const managementChainData = worker.Worker_Data?.Management_Chain_Data
   return {
     id: extractRefId(worker.Worker_Reference) ?? null,
     descriptor: worker.Worker_Descriptor ?? null,
     personalData: worker.Worker_Data?.Personal_Data ?? null,
     employmentData: worker.Worker_Data?.Employment_Data ?? null,
+    ...(managementChainData === undefined ? {} : { managementChainData }),
   }
 }
 
@@ -65,12 +67,86 @@ function responseFilterCount(limit: number | undefined): number {
   return Math.min(999, Math.max(1, Math.trunc(limit)))
 }
 
+/**
+ * Workday rejects an `Updated_Through` later than its own clock, so a window ends at most this far
+ * back.
+ */
+const CHANGED_THROUGH_LAG_MS = 60_000
+
+/**
+ * An ISO 8601 date or date-time as the UTC `xsd:dateTime` Workday expects; a value without an
+ * offset is read as UTC. Throws a 400 for anything else.
+ */
+function toWorkdayDateTime(value: string, field: string): string {
+  const trimmed = value.trim()
+  const withZone = /T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(trimmed) ? `${trimmed}Z` : trimmed
+  const date = new Date(withZone)
+  if (!/^\d{4}-\d{2}-\d{2}(T|$)/.test(trimmed) || Number.isNaN(date.getTime())) {
+    throw new WorkdayOperationError(`${field} must be an ISO 8601 date or date-time`, 400)
+  }
+  return date.toISOString()
+}
+
+/**
+ * The Get_Workers request for one page of List Workers. The list filters become `Request_Criteria`,
+ * children in `Worker_Request_Criteria` order (Human_Resources v45.2), left out when none is set.
+ * A changed-since window searches the transaction log by entry time (`Updated_From` and
+ * `Updated_Through`, both required by Workday). The window ends at most a minute ago, and its end
+ * is returned so the next poll, or the next page, can reuse it.
+ */
+function workerListRequest(input: WorkdayListWorkersBody): {
+  changedThrough: string | undefined
+  forPage: (page: number, count: number) => Record<string, unknown>
+} {
+  const criteria: Record<string, unknown> = {}
+  let changedThrough: string | undefined
+  if (input.changedSince || input.changedThrough) {
+    if (!input.changedSince) {
+      throw new WorkdayOperationError('changedSince is required when changedThrough is set', 400)
+    }
+    const changedFrom = toWorkdayDateTime(input.changedSince, 'changedSince')
+    const latest = new Date(Date.now() - CHANGED_THROUGH_LAG_MS).toISOString()
+    if (changedFrom > latest) {
+      throw new WorkdayOperationError('changedSince must be at least one minute in the past', 400)
+    }
+    const requested = input.changedThrough
+      ? toWorkdayDateTime(input.changedThrough, 'changedThrough')
+      : latest
+    changedThrough = requested > latest ? latest : requested
+    if (changedFrom > changedThrough) {
+      throw new WorkdayOperationError('changedSince must not be later than changedThrough', 400)
+    }
+    criteria.Transaction_Log_Criteria_Data = {
+      Transaction_Date_Range_Data: { Updated_From: changedFrom, Updated_Through: changedThrough },
+    }
+  }
+  if (input.activeOnly) criteria.Exclude_Inactive_Workers = true
+  if (input.workerType === 'contingent') criteria.Exclude_Employees = true
+  if (input.workerType === 'employees') criteria.Exclude_Contingent_Workers = true
+  return {
+    changedThrough,
+    forPage: (page, count) => ({
+      Request_Criteria: Object.keys(criteria).length > 0 ? criteria : undefined,
+      Response_Filter: { Page: page, Count: count },
+      Response_Group: {
+        Include_Reference: true,
+        Include_Personal_Information: true,
+        Include_Employment_Information: true,
+        Include_Management_Chain_Data: input.includeManagementChain || undefined,
+      },
+    }),
+  }
+}
+
 export async function executeWorkdayGetWorker(input: WorkdayGetWorkerBody, signal?: AbortSignal) {
   const client = await createClient(input, 'humanResources', signal)
   const [result] = await client.Get_WorkersAsync({
     Request_References: {
       Worker_Reference: {
-        ID: { attributes: { 'wd:type': 'Employee_ID' }, $value: input.workerId },
+        ID: {
+          attributes: { 'wd:type': input.workerIdType ?? 'Employee_ID' },
+          $value: input.workerId,
+        },
       },
     },
     Response_Group: {
@@ -79,6 +155,7 @@ export async function executeWorkdayGetWorker(input: WorkdayGetWorkerBody, signa
       Include_Employment_Information: true,
       Include_Compensation: true,
       Include_Organizations: true,
+      Include_Management_Chain_Data: input.includeManagementChain || undefined,
     },
   })
   signal?.throwIfAborted()
@@ -104,24 +181,25 @@ export async function executeWorkdayListWorkers(
   input: WorkdayListWorkersBody,
   signal?: AbortSignal
 ) {
+  const request = workerListRequest(input)
   const client = await createClient(input, 'humanResources', signal)
   const limit = responseFilterCount(input.limit)
   const offset = input.offset ?? 0
   const page = offset > 0 ? Math.floor(offset / limit) + 1 : 1
-  const [result] = await client.Get_WorkersAsync({
-    Response_Filter: { Page: page, Count: limit },
-    Response_Group: {
-      Include_Reference: true,
-      Include_Personal_Information: true,
-      Include_Employment_Information: true,
-    },
-  })
+  const [result] = await client.Get_WorkersAsync(request.forPage(page, limit))
   signal?.throwIfAborted()
   const workers = normalizeSoapArray(
     result?.Response_Data?.Worker as WorkdayWorkerSoap | WorkdayWorkerSoap[] | undefined
   ).map(workerSummary)
   const total = parseSoapNumber(result?.Response_Results?.Total_Results) ?? workers.length
-  return { success: true as const, output: { workers, total } }
+  return {
+    success: true as const,
+    output: {
+      workers,
+      total,
+      ...(request.changedThrough ? { changedThrough: request.changedThrough } : {}),
+    },
+  }
 }
 
 export async function executeWorkdayCreatePrehire(

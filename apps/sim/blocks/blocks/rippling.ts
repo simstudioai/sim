@@ -9,11 +9,21 @@ import {
 } from '@/blocks/utils'
 
 /** Operations that support the filter query parameter */
-const FILTER_OPS = ['list_workers', 'list_business_partners', 'list_supergroups'] as const
+const FILTER_OPS = [
+  'list_workers',
+  'list_business_partners',
+  'list_supergroups',
+  'list_leave_requests',
+  'list_leave_balances',
+  'list_leave_types',
+] as const
 
 /** Operations that support the expand query parameter */
 const EXPAND_OPS = [
   'list_workers',
+  'list_worker_changes',
+  'list_leave_requests',
+  'list_leave_balances',
   'list_business_partners',
   'list_business_partner_groups',
   'list_companies',
@@ -33,6 +43,9 @@ const EXPAND_OPS = [
 /** Operations that support the order_by query parameter */
 const ORDER_BY_OPS = [
   'list_workers',
+  'list_leave_requests',
+  'list_leave_balances',
+  'list_leave_types',
   'list_business_partners',
   'list_business_partner_groups',
   'list_companies',
@@ -54,6 +67,11 @@ const ORDER_BY_OPS = [
 /** Operations that support cursor pagination */
 const CURSOR_OPS = [
   'list_workers',
+  'list_worker_changes',
+  'list_worker_change_fields',
+  'list_leave_requests',
+  'list_leave_balances',
+  'list_leave_types',
   'list_business_partners',
   'list_business_partner_groups',
   'list_companies',
@@ -87,6 +105,9 @@ const QUERY_PARAM_OPS = [
   ['orderBy', ORDER_BY_OPS],
   ['cursor', CURSOR_OPS],
 ] as const satisfies ReadonlyArray<readonly [string, readonly string[]]>
+
+/** Leave list operations, which take a page size */
+const LEAVE_LIST_OPS = ['list_leave_requests', 'list_leave_balances', 'list_leave_types'] as const
 
 /** Operations that require a resource ID */
 const ID_OPS = [
@@ -248,7 +269,7 @@ export const RipplingBlock: BlockConfig = {
   name: 'Rippling',
   description: 'Manage workers, departments, custom objects, and company data in Rippling',
   longDescription:
-    'Manage workers, users, departments, teams, titles, work locations, business partners, supergroups, custom objects, custom apps, custom pages, custom settings, object categories, reports, and draft hires.',
+    'Manage workers, users, departments, teams, titles, work locations, business partners, supergroups, custom objects, custom apps, custom pages, custom settings, object categories, reports, and draft hires. Read worker change events (hires, changes, offboardings) and leave requests, balances, and types.',
   docsLink: 'https://docs.sim.ai/integrations/rippling',
   category: 'tools',
   integrationType: IntegrationType.HR,
@@ -265,6 +286,20 @@ export const RipplingBlock: BlockConfig = {
           { text: ', sorted by', field: 'orderBy' },
         ],
         get_worker: [{ text: 'Fetch worker', field: 'id', core: true }],
+        list_worker_changes: [
+          'List worker changes',
+          { text: ', saved since', field: 'since' },
+          { text: ', of type', field: 'eventType' },
+          { text: ', for worker', field: 'workerId' },
+        ],
+        list_worker_change_fields: ['List fields tracked by worker changes'],
+        list_leave_requests: [
+          'List leave requests',
+          { text: ', matching', field: 'filter' },
+          { text: ', sorted by', field: 'orderBy' },
+        ],
+        list_leave_balances: ['List leave balances', { text: ', matching', field: 'filter' }],
+        list_leave_types: ['List leave types', { text: ', matching', field: 'filter' }],
         list_users: ['List users', { text: ', sorted by', field: 'orderBy' }],
         get_user: [{ text: 'Fetch user', field: 'id', core: true }],
         list_companies: ['List companies', { text: ', sorted by', field: 'orderBy' }],
@@ -487,6 +522,11 @@ export const RipplingBlock: BlockConfig = {
       options: [
         { label: 'List Workers', id: 'list_workers' },
         { label: 'Get Worker', id: 'get_worker' },
+        { label: 'List Worker Changes', id: 'list_worker_changes' },
+        { label: 'List Worker Change Fields', id: 'list_worker_change_fields' },
+        { label: 'List Leave Requests', id: 'list_leave_requests' },
+        { label: 'List Leave Balances', id: 'list_leave_balances' },
+        { label: 'List Leave Types', id: 'list_leave_types' },
         { label: 'List Users', id: 'list_users' },
         { label: 'Get User', id: 'get_user' },
         { label: 'List Companies', id: 'list_companies' },
@@ -695,8 +735,49 @@ export const RipplingBlock: BlockConfig = {
       title: 'Worker ID',
       type: 'short-input',
       placeholder: 'Enter the worker ID',
-      condition: { field: 'operation', value: 'create_business_partner' },
+      condition: { field: 'operation', value: ['create_business_partner', 'list_worker_changes'] },
       required: { field: 'operation', value: 'create_business_partner' },
+    },
+    {
+      id: 'since',
+      title: 'Saved Since',
+      type: 'short-input',
+      placeholder: 'e.g., 2026-01-01T00:00:00Z',
+      description:
+        'Only changes Rippling saved or approved at or after this time (applied_on, UTC). Includes future-dated changes. Beta: needs the Worker Changes API entitlement from Rippling.',
+      condition: { field: 'operation', value: 'list_worker_changes' },
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate an ISO 8601 date-time in UTC (YYYY-MM-DDTHH:MM:SSZ). Return ONLY the date-time string.',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'eventType',
+      title: 'Event Type',
+      type: 'dropdown',
+      options: [
+        { label: 'All', id: '' },
+        { label: 'Hire', id: 'HIRE' },
+        { label: 'Change', id: 'CHANGE' },
+        { label: 'Scheduled Change', id: 'SCHEDULED_CHANGE' },
+        { label: 'Offboard', id: 'OFFBOARD' },
+        { label: 'Scheduled Offboard', id: 'SCHEDULED_OFFBOARD' },
+        { label: 'Import', id: 'IMPORT' },
+        { label: 'Undo', id: 'UNDO' },
+        { label: 'Effective Date Amendment', id: 'EFFECTIVE_DATE_AMENDMENT' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'list_worker_changes' },
+    },
+    {
+      id: 'fieldKey',
+      title: 'Field Key',
+      type: 'short-input',
+      placeholder: 'e.g., title (from List Worker Change Fields)',
+      condition: { field: 'operation', value: 'list_worker_changes' },
+      mode: 'advanced',
     },
     {
       id: 'domain',
@@ -1072,7 +1153,7 @@ Return ONLY the query expression - no explanations, no extra text.`,
       type: 'short-input',
       placeholder: 'Max results to return',
       mode: 'advanced',
-      condition: { field: 'operation', value: 'query_custom_object_records' },
+      condition: { field: 'operation', value: ['query_custom_object_records', ...LEAVE_LIST_OPS] },
     },
     {
       id: 'filter',
@@ -1167,6 +1248,11 @@ Return ONLY the sort expression - no explanations, no extra text.`,
     access: [
       'rippling_list_workers',
       'rippling_get_worker',
+      'rippling_list_worker_changes',
+      'rippling_list_worker_change_fields',
+      'rippling_list_leave_requests',
+      'rippling_list_leave_balances',
+      'rippling_list_leave_types',
       'rippling_list_users',
       'rippling_get_user',
       'rippling_list_companies',
@@ -1289,6 +1375,12 @@ Return ONLY the sort expression - no explanations, no extra text.`,
         if (params.businessPartnerGroupId != null && params.businessPartnerGroupId !== '')
           mapped.businessPartnerGroupId = params.businessPartnerGroupId
         if (params.workerId != null && params.workerId !== '') mapped.workerId = params.workerId
+        if (op === 'list_worker_changes') {
+          if (params.since != null && params.since !== '') mapped.since = params.since
+          if (params.eventType != null && params.eventType !== '')
+            mapped.eventType = params.eventType
+          if (params.fieldKey != null && params.fieldKey !== '') mapped.fieldKey = params.fieldKey
+        }
 
         if (params.domain != null && params.domain !== '') mapped.domain = params.domain
         if (params.defaultBusinessPartnerId != null && params.defaultBusinessPartnerId !== '')
@@ -1577,6 +1669,12 @@ Return ONLY the sort expression - no explanations, no extra text.`,
       description: 'Business partner group ID',
     },
     workerId: { type: 'string', description: 'Worker ID' },
+    since: {
+      type: 'string',
+      description: 'List worker changes saved at or after this ISO 8601 date-time',
+    },
+    eventType: { type: 'string', description: 'Worker change event type' },
+    fieldKey: { type: 'string', description: 'Worker change field key' },
     domain: { type: 'string', description: 'Business partner group domain' },
     defaultBusinessPartnerId: { type: 'string', description: 'Default business partner ID' },
     streetAddress: { type: 'string', description: 'Street address' },
@@ -1633,6 +1731,14 @@ Return ONLY the sort expression - no explanations, no extra text.`,
     created_at: { type: 'string', description: 'Creation timestamp' },
     updated_at: { type: 'string', description: 'Last update timestamp' },
     workers: { type: 'array', description: 'List of workers' },
+    workerChanges: { type: 'array', description: 'Worker change events' },
+    workerChangeFields: {
+      type: 'array',
+      description: 'Fields that can appear in worker change events',
+    },
+    leaveRequests: { type: 'array', description: 'Leave requests' },
+    leaveBalances: { type: 'array', description: 'Leave balances' },
+    leaveTypes: { type: 'array', description: 'Leave types' },
     users: { type: 'array', description: 'List of users' },
     companies: { type: 'array', description: 'List of companies' },
     departments: { type: 'array', description: 'List of departments' },

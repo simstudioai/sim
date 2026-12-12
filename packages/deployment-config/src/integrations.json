@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-12",
   "integrations": [
     {
       "type": "onepassword",
@@ -24780,7 +24780,7 @@
       "slug": "rippling",
       "name": "Rippling",
       "description": "Manage workers, departments, custom objects, and company data in Rippling",
-      "longDescription": "Manage workers, users, departments, teams, titles, work locations, business partners, supergroups, custom objects, custom apps, custom pages, custom settings, object categories, reports, and draft hires.",
+      "longDescription": "Manage workers, users, departments, teams, titles, work locations, business partners, supergroups, custom objects, custom apps, custom pages, custom settings, object categories, reports, and draft hires. Read worker change events (hires, changes, offboardings) and leave requests, balances, and types.",
       "bgColor": "#502D3C",
       "iconName": "RipplingIcon",
       "docsUrl": "https://docs.sim.ai/integrations/rippling",
@@ -24792,6 +24792,26 @@
         {
           "name": "Get Worker",
           "description": "Get a specific worker by ID"
+        },
+        {
+          "name": "List Worker Changes",
+          "description": "List worker change events (hires, field changes, scheduled changes, offboardings), optionally only those saved since a time. Beta: needs the Worker Changes API entitlement from Rippling and the worker-changes.read scope."
+        },
+        {
+          "name": "List Worker Change Fields",
+          "description": "List the worker fields that can appear in worker change events, with their keys, types, and categories. Beta: needs the Worker Changes API entitlement from Rippling and the worker-change-fields.read scope."
+        },
+        {
+          "name": "List Leave Requests",
+          "description": "List time-off requests with their status, dates, and leave type. Needs the leave-requests.read scope."
+        },
+        {
+          "name": "List Leave Balances",
+          "description": "List the time off each worker has left per leave type. Needs the leave-balances.read scope."
+        },
+        {
+          "name": "List Leave Types",
+          "description": "List the company leave types, such as vacation or sick leave. Needs the leave-types.read scope."
         },
         {
           "name": "List Users",
@@ -25130,7 +25150,7 @@
           "description": "Create bulk draft hires"
         }
       ],
-      "operationCount": 86,
+      "operationCount": 91,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -25138,7 +25158,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-12-12"
     },
     {
       "type": "rocketlane_v2",
@@ -32378,7 +32398,7 @@
         },
         {
           "name": "List Workers",
-          "description": "List or search workers with optional filtering and pagination."
+          "description": "List employees and contingent workers, optionally only active ones or only those changed in a time window (from the Workday transaction log), with pagination."
         },
         {
           "name": "Create Pre-Hire",
@@ -32420,7 +32440,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-12"
     },
     {
       "type": "x",

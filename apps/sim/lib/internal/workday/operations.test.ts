@@ -38,6 +38,7 @@ import {
   executeWorkdayCreatePrehire,
   executeWorkdayGetCompensation,
   executeWorkdayGetOrganizations,
+  executeWorkdayGetWorker,
   executeWorkdayListWorkers,
   executeWorkdayTerminate,
 } from '@/lib/internal/workday/operations'
@@ -207,5 +208,55 @@ describe('Workday operations', () => {
       'Primary_Reason_Reference',
       'Notification_Date',
     ])
+  })
+
+  it('sends list filters as Request_Criteria ahead of Response_Filter, in WSDL order', async () => {
+    const result = await executeWorkdayListWorkers({
+      ...CREDENTIALS,
+      activeOnly: true,
+      workerType: 'contingent',
+      changedSince: '2026-11-01T08:00:00',
+      changedThrough: '2026-11-02',
+    })
+
+    const args = firstCallArgs(clientMocks.Get_WorkersAsync)
+    expect(Object.keys(args)).toEqual(['Request_Criteria', 'Response_Filter', 'Response_Group'])
+    const criteria = args.Request_Criteria as Record<string, unknown>
+    expect(Object.keys(criteria)).toEqual([
+      'Transaction_Log_Criteria_Data',
+      'Exclude_Inactive_Workers',
+      'Exclude_Employees',
+    ])
+    expect(criteria.Transaction_Log_Criteria_Data).toEqual({
+      Transaction_Date_Range_Data: {
+        Updated_From: '2026-11-01T08:00:00.000Z',
+        Updated_Through: '2026-11-02T00:00:00.000Z',
+      },
+    })
+    expect(result.output.changedThrough).toBe('2026-11-02T00:00:00.000Z')
+  })
+
+  it('rejects a changed-since that is not a date instead of listing every worker', async () => {
+    await expect(
+      executeWorkdayListWorkers({ ...CREDENTIALS, changedSince: 'last tuesday' })
+    ).rejects.toThrow(/ISO 8601/)
+    await expect(
+      executeWorkdayListWorkers({ ...CREDENTIALS, changedThrough: '2026-11-02' })
+    ).rejects.toThrow(/changedSince is required/)
+    expect(clientMocks.Get_WorkersAsync).not.toHaveBeenCalled()
+  })
+
+  it('looks up a contingent worker by Contingent_Worker_ID', async () => {
+    await executeWorkdayGetWorker({
+      ...CREDENTIALS,
+      workerId: 'C-100',
+      workerIdType: 'Contingent_Worker_ID',
+    })
+
+    expect(firstCallArgs(clientMocks.Get_WorkersAsync).Request_References).toEqual({
+      Worker_Reference: {
+        ID: { attributes: { 'wd:type': 'Contingent_Worker_ID' }, $value: 'C-100' },
+      },
+    })
   })
 })

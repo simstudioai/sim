@@ -9458,6 +9458,12 @@ const toolIds: string[] = JSON.parse(
 ,\
 "rippling_list_job_functions"\
 ,\
+"rippling_list_leave_balances"\
+,\
+"rippling_list_leave_requests"\
+,\
+"rippling_list_leave_types"\
+,\
 "rippling_list_object_categories"\
 ,\
 "rippling_list_supergroup_exclusion_members"\
@@ -9475,6 +9481,10 @@ const toolIds: string[] = JSON.parse(
 "rippling_list_users"\
 ,\
 "rippling_list_work_locations"\
+,\
+"rippling_list_worker_change_fields"\
+,\
+"rippling_list_worker_changes"\
 ,\
 "rippling_list_workers"\
 ,\
