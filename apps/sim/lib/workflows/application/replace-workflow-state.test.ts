@@ -1,5 +1,5 @@
 import { WorkflowLockedError } from '@sim/platform-authz/workflow'
-import { workflowAuthzMockFns } from '@sim/testing'
+import { envFlagsMockFns, resetEnvFlagsMock, workflowAuthzMockFns } from '@sim/testing'
 import {
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
@@ -19,7 +19,7 @@ import {
   workflowsPersistenceUtilsMockFns,
 } from '@sim/testing/mocks/workflows-persistence-utils.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
@@ -362,6 +362,51 @@ describe('replaceWorkflowState', () => {
         edgeIds: [],
         subflowIds: [],
       })
+    })
+  })
+
+  describe('models ALLOWED_MODEL_PROVIDERS leaves out', () => {
+    afterEach(() => {
+      resetEnvFlagsMock()
+    })
+
+    function replaceWithAgentModel(model: string) {
+      return replaceWorkflowState.execute({
+        principal: sessionPrincipal,
+        input: {
+          ...input,
+          blocks: {
+            [BLOCK.id]: {
+              ...BLOCK,
+              type: 'agent',
+              subBlocks: { model: { id: 'model', type: 'combobox', value: model } },
+            },
+          },
+        },
+      })
+    }
+
+    it('re-saves a workflow that already holds one, and refuses writing a new one', async () => {
+      envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+      mockLoadNormalized.mockResolvedValue({
+        blocks: {
+          [BLOCK.id]: {
+            ...BLOCK,
+            type: 'agent',
+            subBlocks: { model: { id: 'model', type: 'combobox', value: 'claude-sonnet-4-0' } },
+          },
+        },
+        edges: [],
+        loops: {},
+        parallels: {},
+      })
+
+      await expect(replaceWithAgentModel('claude-sonnet-4-0')).resolves.toMatchObject({
+        workflowId: 'workflow-1',
+      })
+      await expect(replaceWithAgentModel('gpt-4o')).rejects.toThrow(
+        'this deployment does not offer openai models'
+      )
     })
   })
 

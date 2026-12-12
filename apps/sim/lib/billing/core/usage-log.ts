@@ -69,7 +69,8 @@ export const COPILOT_USAGE_SOURCES: UsageLogSource[] = [
  * and their value is the token counts in `metadata`, so usage reporting can show
  * volume that the billing ledger has no reason to know about.
  *
- * These are the only categories exempt from {@link recordUsage}'s `cost > 0` filter.
+ * These are the only categories exempt from {@link recordUsage}'s `cost > 0` filter, beside an
+ * entry its payer's plan includes.
  * Every billing aggregate over usage_log is `SUM(cost)`, so zero-cost rows leave
  * every existing total unchanged.
  */
@@ -113,6 +114,11 @@ interface UsageEntry {
   source: UsageLogSource
   description: string
   cost: number
+  /**
+   * Covered by the payer's plan: recorded in its own category at cost 0, which no total counts.
+   * Only such an entry, or an unbilled one, is kept at cost 0.
+   */
+  includedInPlan?: boolean
   eventKey?: string
   sourceReference?: string
   metadata?: UsageLogMetadata
@@ -503,7 +509,7 @@ export async function recordUsage(params: RecordUsageParams): Promise<void> {
   // safety argument is that every billing aggregate is `SUM(cost)` and these rows
   // contribute nothing; a nonzero one would quietly move real money.
   const validEntries = entries.filter((e) =>
-    isUnbilledUsageCategory(e.category) ? e.cost === 0 : e.cost > 0
+    isUnbilledUsageCategory(e.category) || e.includedInPlan ? e.cost === 0 : e.cost > 0
   )
 
   if (validEntries.length === 0) {

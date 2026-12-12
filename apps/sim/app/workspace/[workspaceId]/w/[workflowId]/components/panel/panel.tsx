@@ -186,7 +186,7 @@ export const Panel = memo(function Panel() {
 
   // Hooks
   const userPermissions = useUserPermissionsContext()
-  const { config: permissionConfig } = usePermissionConfig()
+  const { isCapabilityAllowed } = usePermissionConfig()
 
   /**
    * The Chat tab is hidden when the deployment has Chat off, or when the user's
@@ -194,7 +194,7 @@ export const Panel = memo(function Panel() {
    * `hidden`, so a persisted `activeTab: 'copilot'` would hide all of them and
    * paint an empty panel — resolve it to the toolbar instead.
    */
-  const isCopilotTabAvailable = chatEnabled && !permissionConfig.hideCopilot
+  const isCopilotTabAvailable = chatEnabled && isCapabilityAllowed('copilot.use')
   const activeTab: PanelTab =
     storedActiveTab === 'copilot' && !isCopilotTabAvailable ? 'toolbar' : storedActiveTab
   /**

@@ -3,20 +3,32 @@ title: Troubleshooting
 description: Diagnose deployment, network, storage, model, and scheduler failures
 ---
 
-On Compose, start with `npx sim-setup doctor` in the directory holding `.env`; it checks configuration and reachable services and `--fix` repairs what it safely can. See [Run doctor](/platform/self-hosting/verify#sim-setup-doctor). On Helm, start with the pod and migrations logs.
+On Compose, start with [`npx sim-setup doctor`](/platform/self-hosting/verify#sim-setup-doctor) in the directory holding `.env`. On Helm, start with the pod and migrations logs.
+
+| Failure | Check |
+| --- | --- |
+| App does not load | Database connectivity and migrations logs; see [The app does not start](#the-app-does-not-start). |
+| Sign-in loops or is rejected | The public origin and scheme, `TRUSTED_ORIGINS`, and the same `BETTER_AUTH_SECRET` on app and realtime. |
+| Socket unavailable, or edits do not propagate | `/socket.io` routing and the same Redis on every replica; see [Realtime and streaming](#realtime-and-streaming). |
+| Workflow fails on a saved credential | A decryption error means the current `ENCRYPTION_KEY` is not the one that encrypted it; see [Credentials unreadable after a restore](#credentials-unreadable-after-a-restore). |
+| File upload fails | See [File uploads fail](#file-uploads-fail). |
+| Knowledge upload fails | Embedding credentials, model and width, and `vector`; see [Models and knowledge bases](#models-and-knowledge-bases). |
+| Email never arrives | Provider configuration. Without one, Sim reports success and sends nothing; set `LOG_LEVEL=INFO` to see the skipped sends. See [Email](/platform/self-hosting/email#verifying). |
+| OAuth connection fails | Exact callback URI, client credentials, scopes, and provider approval. |
+| Schedule does not run | See [Scheduled workflows and polling triggers never run](#scheduled-workflows-and-polling-triggers-never-run). |
 
 ## The app does not start
 
-**"`<capability>` is partially or incorrectly configured … Run npx sim-setup add `<id>`."** Some variables for a feature (Email, File storage, Remote sandbox, Async jobs, PDF OCR, or Knowledge embeddings) are set and others are missing or malformed. The message names each provider and its missing or invalid variables.
+**"`<capability>` is partially or incorrectly configured … Run npx sim-setup add `<id>`."** Some variables for a feature (Email, File storage, Remote sandbox, Async jobs, PDF OCR, or Knowledge embeddings) are set and others are missing or malformed; the message names them.
 
 - **Compose:** run the printed `npx sim-setup add <id>` beside `.env`, or set or delete the named variables, then `docker compose -f docker-compose.prod.yml up -d`.
-- **Helm:** `sim-setup add` does not edit Helm values. Complete or remove the named variables where you set them (`app.env`, your existing Secret, or `externalSecrets.remoteRefs.app`) and run `helm upgrade`. On Helm, set a key to `null` to remove it; an empty string does not.
+- **Helm:** complete or remove the named variables where you set them (`app.env`, your existing Secret, or `externalSecrets.remoteRefs.app`) and run `helm upgrade`. Set a key to `null` to remove it; an empty string does not.
 
-**`REDIS_URL` is required.** The app and realtime refuse to start without a `redis://` or `rediss://` URL. Compose and Helm wire the bundled Redis; with `redis.enabled: false`, supply `REDIS_URL` through your secret strategy. For a `rediss://` URL with an IPv4 address, the app also needs `REDIS_TLS_SERVERNAME`; see [TLS to an IP address](/platform/self-hosting/redis#tls-to-an-ip-address).
+**`REDIS_URL` is required.** The app and realtime refuse to start without a `redis://` or `rediss://` URL, or with a `rediss://` IPv4 address and no `REDIS_TLS_SERVERNAME`. With `redis.enabled: false`, supply `REDIS_URL` through your secret strategy. See [Redis](/platform/self-hosting/redis).
 
-**Migrations fail.** The app waits for them. Read `docker compose -f docker-compose.prod.yml logs migrations` or `kubectl logs -n simstudio deploy/sim-app -c migrations`, then see [When a migration fails](/platform/self-hosting/upgrades#when-a-migration-fails). `permission denied to create extension "vector"` means the database user cannot create pgvector; the bundled image is `pgvector/pgvector:pg17`, not `postgres`.
+**Migrations fail.** The app waits for them. Read `docker compose -f docker-compose.prod.yml logs migrations` or `kubectl logs -n simstudio deploy/sim-app -c migrations`, then see [When a migration fails](/platform/self-hosting/upgrades#when-a-migration-fails). The bundled database image is `pgvector/pgvector:pg17`, not `postgres`.
 
-**Compose: `required variable POSTGRES_PASSWORD is missing a value`.** Set the password the database volume was created with; installs created before it was required use `postgres`. See [Postgres on Compose](/platform/self-hosting/security#postgres-on-compose).
+**Compose: `required variable POSTGRES_PASSWORD is missing a value`.** Set the password the database volume was created with; installs created before it was required use `postgres`. See [Postgres on Compose](/platform/self-hosting/docker#postgres-on-compose).
 
 **Kubernetes: `ImagePullBackOff` or a pending PostgreSQL pod.** Check that the image tag exists and that a private registry has `global.imagePullSecrets` (and `global.useRegistryForAllImages: true` for mirrors). For a pending database, `kubectl describe pvc -n simstudio`: there is no default StorageClass, no provisioner, or no `ReadWriteOnce` support; set `global.storageClass`.
 
@@ -24,20 +36,20 @@ On Compose, start with `npx sim-setup doctor` in the directory holding `.env`; i
 
 ## Sign-in fails or redirects to the wrong place
 
-The browser's origin must equal `NEXT_PUBLIC_APP_URL`, including scheme and port. Add other origins users reach (apex and `www`, aliases) to `TRUSTED_ORIGINS`. Behind a TLS-terminating proxy, forward `X-Forwarded-Proto`, and set `AUTH_TRUSTED_PROXIES`. A blank page after sign-in usually means the same mismatch; read the browser console. Realtime rejects every socket when its `BETTER_AUTH_SECRET` differs from the app's.
+The browser's origin must equal `NEXT_PUBLIC_APP_URL`, including scheme and port. Add other origins users reach (apex and `www`, aliases) to `TRUSTED_ORIGINS`. Behind a TLS-terminating proxy, forward `X-Forwarded-Proto` and set `AUTH_TRUSTED_PROXIES`. A blank page after sign-in usually means the same mismatch; read the browser console. Realtime rejects every socket when its `BETTER_AUTH_SECRET` differs from the app's.
 
 ## Realtime and streaming
 
 | Symptom | Fix |
 | --- | --- |
 | Socket never connects | Route `/socket.io` to realtime on port 3002 with WebSocket upgrades. A separate realtime host needs `NEXT_PUBLIC_SOCKET_URL`. See [Networking](/platform/self-hosting/networking). |
-| WebSockets drop every 30 seconds | The load balancer's backend timeout. On GKE attach a `BackendConfig`; on AWS raise the ALB idle timeout. |
+| WebSockets drop every 30 seconds | The load balancer's backend timeout. On GKE attach a [`BackendConfig`](/platform/self-hosting/networking#gke-gce-ingress); on AWS raise the ALB idle timeout. |
 | Agent output arrives all at once | The proxy buffers responses: `proxy_buffering off` on Nginx, `flush_interval -1` on Caddy. |
-| Edits do not reach users on other replicas | Every app and realtime replica must use the same `REDIS_URL`. See [Redis](/platform/self-hosting/redis). |
+| Edits do not reach users on other replicas | Every app and realtime replica must use the same `REDIS_URL`. |
 
 ## Chat is unavailable
 
-Requests fail with `401`, or Chat reports it is not configured: `COPILOT_API_KEY` is missing, or is not a key `SIM_AGENT_API_URL` accepts. For the Sim-hosted service, create a key at [sim.ai/selfhost/settings/chat-keys](https://www.sim.ai/selfhost/settings/chat-keys); a Mothership you run expects its `COPILOT_INBOUND_API_KEY`. Recreate the app after setting it. To hide Chat instead, set `NEXT_PUBLIC_CHAT_DISABLED=true`. See [Chat service](/platform/self-hosting/chat).
+Requests fail with `401`, or Chat reports it is not configured: `COPILOT_API_KEY` is missing, or is not a key `SIM_AGENT_API_URL` accepts. For the Sim-hosted service, create a key at [sim.ai/selfhost/settings/chat-keys](https://www.sim.ai/selfhost/settings/chat-keys); a Mothership you run expects its `COPILOT_INBOUND_API_KEY`. Recreate the app after setting it, or hide Chat with `NEXT_PUBLIC_CHAT_DISABLED=true`. See [Chat service](/platform/self-hosting/chat).
 
 ## Certificate errors
 
@@ -73,13 +85,13 @@ Inside a container, `localhost` is the container; use `host.docker.internal`. UR
 
 ## Models and knowledge bases
 
-**Local models missing.** See [Local models](/platform/self-hosting/local-models): the server URL must be reachable from the container, and LM Studio models appear as `vllm/<model>` only while discovery succeeds.
+**Local models missing.** The server URL must be reachable from the container, and LM Studio models appear as `vllm/<model>` only while discovery succeeds. See [Local models](/platform/self-hosting/local-models).
 
 **Knowledge base upload fails.** Configure an [embedding provider](/platform/self-hosting/environment-variables#knowledge-bases) and confirm pgvector. `vector 0 has N unexpected dimensions` means `EMBEDDING_OUTPUT_DIMS` does not match the model's output: set it to the width the message names if that is `384`, `768`, `1024`, `1536`, or `3072`, and recreate the knowledge base; otherwise choose another model.
 
 ## File uploads fail
 
-A CORS error means the bucket does not allow the Sim origin; browsers upload straight to the bucket. If uploads over 50 MiB fail at completion on S3, grant `s3:ListMultipartUploadParts`. On local storage, check proxy body limits. See [Object storage](/platform/self-hosting/object-storage).
+A CORS error means the bucket does not allow the Sim origin; browsers upload straight to the bucket. If uploads over 50 MiB fail at completion on S3, grant `s3:ListMultipartUploadParts`. On local storage, check that upload storage is writable and the proxy body limits. See [Object storage](/platform/self-hosting/object-storage).
 
 ## Scheduled workflows and polling triggers never run
 

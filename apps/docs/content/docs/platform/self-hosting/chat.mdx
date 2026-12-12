@@ -31,11 +31,11 @@ These are set on **Sim**, not on the Mothership.
 2. Set `COPILOT_API_KEY` to it, keep the other defaults, and recreate the app. On Compose, `npx sim-setup add chat` writes it for you.
 3. Remove `NEXT_PUBLIC_CHAT_DISABLED`, or set it to `false`.
 
-Chat attachments also need the Chat attachments bucket; see [Object storage](/platform/self-hosting/object-storage).
+Chat attachments are stored with your other uploads; see [Object storage](/platform/self-hosting/object-storage).
 
 ## Hide Chat
 
-Without a Mothership, set `NEXT_PUBLIC_CHAT_DISABLED=true` on the app. Workspaces then open on their first workflow, with no chats list or editor Chat panel. `npx sim-setup` sets it when you skip the Chat key.
+Without a Mothership, set `NEXT_PUBLIC_CHAT_DISABLED=true` on the app. Workspaces then open on their first workflow, with no chats list or editor Chat panel. Chat is shown when it is unset; `npx sim-setup` sets it when you skip the Chat key.
 
 ## Run the Mothership
 

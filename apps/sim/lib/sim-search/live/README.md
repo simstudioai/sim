@@ -22,6 +22,10 @@ The Search assistant exposes the dedicated search/read tools. It cannot discover
 
 Permission caches are local to a request. Provider failures and bounded/incomplete retrieval are reported as unavailable or partial; empty results do not prove that no matching documents exist. No vector index is consulted by this path.
 
+## First-party sources
+
+Sim Meetings is searched beside the connected accounts but is not one of them: it has no provider catalog entry, account, approval, activity or expert ranking, so a member with nothing connected is still asked to connect something. Its registry is `first-party.ts`. `firstPartyReader` decides from the principal, never from a caller's label, whether a search may include it: a signed-in person, their API key or OAuth app, and their own organization chat may; a workflow, a Slack conversation and a benchmark may not. Plain searches read it; native queries do not. Its document IDs start with `sim:` and are bound to the reader like any other, and a read checks access again.
+
 ## Connectors
 
 ### Google Drive

@@ -19,6 +19,7 @@ import type {
   ResolvedSecretTraceRegistry,
 } from '@/executor/utils/resolved-secret-trace-registry'
 import { resolveProxiedModelCost } from '@/providers/cost-policy'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 import { isAutoModel, SIM_AUTO_MODEL_ID } from '@/providers/models'
 import type { ProviderRequest } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'
@@ -41,7 +42,7 @@ export class EvaluatorBlockHandler implements BlockHandler {
     nodeMetadata?: BlockNodeMetadata
   ): Promise<BlockOutput> {
     const evaluatorConfig = {
-      model: inputs.model || EVALUATOR.DEFAULT_MODEL,
+      model: inputs.model || resolveDeploymentDefaultModel(),
       apiKey: inputs.apiKey,
       vertexProject: inputs.vertexProject,
       vertexLocation: inputs.vertexLocation,
@@ -162,7 +163,7 @@ export class EvaluatorBlockHandler implements BlockHandler {
             (systemPromptObj.systemPrompt.length + processedContent.length) / 4
           ),
         },
-        fallbackModel: EVALUATOR.DEFAULT_MODEL,
+        fallbackModel: resolveDeploymentDefaultModel(),
       })
       model = autoRouting.model
       systemPromptObj.systemPrompt = [SIM_AUTO_SYSTEM_PREAMBLE, systemPromptObj.systemPrompt]

@@ -23699,7 +23699,25 @@
                       "anyOf": [
                         {
                           "type": "string",
-                          "enum": ["claude", "chatgpt", "devin", "command-line", "cursor"]
+                          "enum": [
+                            "claude",
+                            "chatgpt",
+                            "gemini",
+                            "perplexity",
+                            "mistral",
+                            "devin",
+                            "notion",
+                            "antigravity",
+                            "replit",
+                            "lovable",
+                            "dust",
+                            "v0",
+                            "make",
+                            "command-line",
+                            "cursor",
+                            "vscode",
+                            "grok"
+                          ]
                         },
                         {
                           "type": "string",
@@ -24274,7 +24292,25 @@
                       "anyOf": [
                         {
                           "type": "string",
-                          "enum": ["claude", "chatgpt", "devin", "command-line", "cursor"]
+                          "enum": [
+                            "claude",
+                            "chatgpt",
+                            "gemini",
+                            "perplexity",
+                            "mistral",
+                            "devin",
+                            "notion",
+                            "antigravity",
+                            "replit",
+                            "lovable",
+                            "dust",
+                            "v0",
+                            "make",
+                            "command-line",
+                            "cursor",
+                            "vscode",
+                            "grok"
+                          ]
                         },
                         {
                           "type": "string",
@@ -24766,7 +24802,25 @@
                       "anyOf": [
                         {
                           "type": "string",
-                          "enum": ["claude", "chatgpt", "devin", "command-line", "cursor"]
+                          "enum": [
+                            "claude",
+                            "chatgpt",
+                            "gemini",
+                            "perplexity",
+                            "mistral",
+                            "devin",
+                            "notion",
+                            "antigravity",
+                            "replit",
+                            "lovable",
+                            "dust",
+                            "v0",
+                            "make",
+                            "command-line",
+                            "cursor",
+                            "vscode",
+                            "grok"
+                          ]
                         },
                         {
                           "type": "string",
@@ -28516,7 +28570,25 @@
                           "anyOf": [
                             {
                               "type": "string",
-                              "enum": ["claude", "chatgpt", "devin", "command-line", "cursor"]
+                              "enum": [
+                                "claude",
+                                "chatgpt",
+                                "gemini",
+                                "perplexity",
+                                "mistral",
+                                "devin",
+                                "notion",
+                                "antigravity",
+                                "replit",
+                                "lovable",
+                                "dust",
+                                "v0",
+                                "make",
+                                "command-line",
+                                "cursor",
+                                "vscode",
+                                "grok"
+                              ]
                             },
                             {
                               "type": "string",
@@ -31069,7 +31141,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 45,
+            "maxItems": 46,
             "type": "array",
             "items": {
               "type": "object",
@@ -31634,7 +31706,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 45,
+            "maxItems": 46,
             "type": "array",
             "items": {
               "type": "object",

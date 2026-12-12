@@ -418,6 +418,16 @@ describe('executeToolForCaller', () => {
     })
   })
 
+  it('does not require the key when a reference selects the provider the deployment hosts', async () => {
+    environmentUtilsMockFns.mockGetEffectiveDecryptedEnv.mockResolvedValue({
+      IMAGE_PROVIDER: 'falai',
+    })
+
+    await expect(
+      run({ toolId: 'image_generate', input: { provider: '{{IMAGE_PROVIDER}}' } })
+    ).resolves.toMatchObject({ status: 'succeeded' })
+  })
+
   /**
    * AWS tools take inline keys or a saved credential. With a `credentialId` the
    * executor resolves the keys server-side, so the caller must not be asked

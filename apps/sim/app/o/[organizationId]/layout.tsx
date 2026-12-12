@@ -72,7 +72,8 @@ export default async function OrganizationLayout({
     !context.mothershipAvailable &&
     !context.searchAccess.memberScoped &&
     !(await peopleEnabledLookup) &&
-    !(await simLinksEnabledLookup)
+    !(await simLinksEnabledLookup) &&
+    !context.meetingsAvailable
   )
     redirect(WORKSPACE_SETTINGS_PATH)
 
@@ -139,6 +140,7 @@ export default async function OrganizationLayout({
                         benchmarkEnabled={benchmarkEnabled}
                         simLinksEnabled={simLinksEnabled}
                         peopleEnabled={peopleEnabled}
+                        meetingsEnabled={context.meetingsAvailable}
                       />
                     }
                     initialSidebarCollapsed={initialSidebarCollapsed}

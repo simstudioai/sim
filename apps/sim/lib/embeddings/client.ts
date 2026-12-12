@@ -1,5 +1,7 @@
 import {
+  EMBEDDING_PROVIDER_ALLOWLIST_IDS,
   type FallbackFactories,
+  isEmbeddingProviderAllowed,
   KNOWLEDGE_EMBEDDINGS_CAPABILITY,
   wireFallback,
 } from '@sim/deployment-config/env-capabilities'
@@ -10,8 +12,13 @@ import { chunkArray } from '@sim/utils/helpers'
 import { truncate } from '@sim/utils/string'
 import { getBYOKKey } from '@/lib/api-key/byok'
 import { getRotatingApiKey } from '@/lib/core/config/api-keys'
+import { getDefaultBedrockRegion } from '@/lib/core/config/aws'
 import { env, envNumber } from '@/lib/core/config/env'
-import { isHosted } from '@/lib/core/config/env-flags'
+import {
+  getAllowedModelProvidersFromEnv,
+  isBedrockDeploymentCredentialsEnabled,
+  isHosted,
+} from '@/lib/core/config/env-flags'
 import { isQuotaExhaustionBody } from '@/lib/core/errors/provider-quota'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
@@ -20,6 +27,7 @@ import {
   waitForProviderAdmission,
 } from '@/lib/core/rate-limiter/provider-admission'
 import { ProviderCapacityDeferredError } from '@/lib/core/rate-limiter/provider-capacity-error'
+import { validateAwsRegion } from '@/lib/core/security/input-validation'
 import {
   DEFAULT_MAX_ERROR_BODY_BYTES,
   readResponseJsonWithLimit,
@@ -35,7 +43,10 @@ import {
   ollamaEmbeddingModelName,
   resolveDimensions,
 } from '@/lib/embeddings/catalog'
-import { EmbeddingConfigurationError } from '@/lib/embeddings/configuration-error'
+import {
+  EmbeddingConfigurationError,
+  EmbeddingProviderNotAllowedError,
+} from '@/lib/embeddings/configuration-error'
 import { getEmbeddingResponseDiagnostic } from '@/lib/embeddings/error-diagnostics'
 import { resolveProviderKey } from '@/lib/embeddings/keys'
 import { DEFAULT_OPENROUTER_EMBEDDING_MODEL } from '@/lib/embeddings/openrouter-models'
@@ -55,6 +66,7 @@ import type {
   EmbeddingTaskType,
   EmbedOptions,
   EmbedResult,
+  KeyedEmbeddingProvider,
   OpenRouterEmbedOptions,
 } from '@/lib/embeddings/types'
 import {
@@ -328,31 +340,82 @@ function isWorthRetrying(error: unknown): boolean {
 export function isTransientEmbeddingError(error: unknown): boolean {
   if (error instanceof EmbeddingAPIError) {
     if (error.quotaExhausted) return true
-    return error.status === 429 || error.status >= 500
+    return error.status === 408 || error.status === 429 || error.status >= 500
   }
   if (error instanceof Error && error.name === 'AbortError') return true
   return isRetryableError(error)
 }
 
-interface ResolvedProvider {
+/** A provider as the batch pipeline sees it: the vector width belongs to the whole call. */
+interface EmbeddingBatchProvider {
   adapter: EmbeddingProviderAdapter
-  info: EmbeddingModelInfo
   providerId: EmbeddingProviderKind
   quotaCircuitIdentity: EmbeddingQuotaCircuitIdentity
   /** Model name as sent to the provider (an Azure deployment name when Azure is active). */
   modelName: string
-  /** Dimensionality the request will produce, for reporting and billing. */
-  dimensions: number
   isBYOK: boolean
 }
 
+interface ResolvedProvider extends EmbeddingBatchProvider {
+  info: EmbeddingModelInfo
+  /** Dimensionality the request will produce, for reporting and billing. */
+  dimensions: number
+}
+
+/** A provider that authenticates with one API key and takes the catalog model name as is. */
+function resolveKeyedProvider(
+  providerId: KeyedEmbeddingProvider | 'openrouter',
+  model: string,
+  info: EmbeddingModelInfo,
+  dimensions: number,
+  apiKey: string,
+  isBYOK: boolean
+): ResolvedProvider {
+  return {
+    adapter: getAdapterFactory(providerId)({
+      modelName: model,
+      apiKey,
+      nativeDimensions: info.nativeDimensions,
+    }),
+    info,
+    providerId,
+    quotaCircuitIdentity: createEmbeddingQuotaCircuitIdentity(providerId, apiKey),
+    modelName: model,
+    dimensions,
+    isBYOK,
+  }
+}
+
 /**
- * Azure OpenAI takes over for OpenAI models when fully configured, but only
+ * Refuses an embedding provider `ALLOWED_MODEL_PROVIDERS` leaves out, before any key is read or
+ * request sent. `BLACKLISTED_PROVIDERS` does not apply here: it has only ever hidden chat
+ * providers, and applying it now would stop embeddings on a deployment that blacklists the
+ * provider its knowledge bases embed with.
+ */
+export function assertEmbeddingProviderAllowed(provider: EmbeddingProviderKind): void {
+  if (isEmbeddingProviderAllowed(provider, getAllowedModelProvidersFromEnv())) return
+  throw new EmbeddingProviderNotAllowedError(provider, EMBEDDING_PROVIDER_ALLOWLIST_IDS[provider])
+}
+
+/** Whether the deployment configures an Azure OpenAI override for OpenAI embedding models. */
+function isAzureEmbeddingConfigured(): boolean {
+  return Boolean(
+    env.AZURE_OPENAI_API_KEY && env.AZURE_OPENAI_ENDPOINT && env.AZURE_OPENAI_API_VERSION
+  )
+}
+
+/**
+ * Azure OpenAI takes over for OpenAI models when fully configured and allowed, but only
  * when the caller has not supplied its own key. A user-pasted OpenAI key must
  * always go to OpenAI.
  */
-function resolveAzureOverride(info: EmbeddingModelInfo, model: string) {
+function resolveAzureProvider(
+  model: string,
+  info: EmbeddingModelInfo,
+  dimensions: number
+): ResolvedProvider | null {
   if (info.provider !== 'openai') return null
+  if (!isEmbeddingProviderAllowed('azure-openai', getAllowedModelProvidersFromEnv())) return null
   const apiKey = env.AZURE_OPENAI_API_KEY
   const endpoint = env.AZURE_OPENAI_ENDPOINT
   const apiVersion = env.AZURE_OPENAI_API_VERSION
@@ -362,7 +425,67 @@ function resolveAzureOverride(info: EmbeddingModelInfo, model: string) {
    * `KB_OPENAI_MODEL_NAME` is unset — this matches the pre-existing
    * convention where deployments are named after the model they host.
    */
-  return { apiKey, endpoint, apiVersion, deployment: env.KB_OPENAI_MODEL_NAME || model }
+  const deployment = env.KB_OPENAI_MODEL_NAME || model
+  return {
+    adapter: getAdapterFactory('azure-openai')({
+      modelName: deployment,
+      apiKey,
+      nativeDimensions: info.nativeDimensions,
+      endpoint,
+      apiVersion,
+    }),
+    info,
+    providerId: 'azure-openai',
+    quotaCircuitIdentity: createEmbeddingQuotaCircuitIdentity('azure-openai', apiKey),
+    modelName: deployment,
+    dimensions,
+    isBYOK: false,
+  }
+}
+
+/**
+ * Bedrock signs with AWS credentials in an AWS Region. A caller's access keys
+ * sign as the caller, a BYOK credential; without them the request signs with
+ * the deployment's own AWS credentials, which only a self-hosted deployment that
+ * sets `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` lends out (on hosted Sim they are
+ * Sim's), knowledge-base embeddings included. Those are the operator's, like the
+ * Azure OpenAI override or a self-hosted OpenAI key: a rejection reads as a
+ * deployment problem rather than a customer key to replace, and the tokens are
+ * recorded as usage, which is charged only where the operator enables billing.
+ */
+function resolveBedrockProvider(
+  model: string,
+  info: EmbeddingModelInfo,
+  dimensions: number,
+  options: Omit<EmbedOptions, 'projectInputs'>
+): ResolvedProvider {
+  const accessKeys = options.bedrockAccessKeys
+  if (!accessKeys && !isBedrockDeploymentCredentialsEnabled) {
+    throw new EmbeddingConfigurationError()
+  }
+  const region = options.bedrockRegion || getDefaultBedrockRegion()
+  /** The SDK puts the Region into the endpoint hostname, so it is validated first. */
+  const regionValidation = validateAwsRegion(region, 'bedrockRegion')
+  if (!regionValidation.isValid) {
+    throw new Error(`Invalid Bedrock region: ${regionValidation.error}`)
+  }
+  const credentialIdentity = accessKeys
+    ? `${region}:${accessKeys.accessKeyId}:${accessKeys.secretAccessKey}`
+    : `${region}:deployment`
+  return {
+    adapter: getAdapterFactory('bedrock')({
+      modelName: model,
+      nativeDimensions: info.nativeDimensions,
+      region,
+      accessKeys,
+    }),
+    info,
+    providerId: 'bedrock',
+    quotaCircuitIdentity: createEmbeddingQuotaCircuitIdentity('bedrock', credentialIdentity),
+    modelName: model,
+    dimensions,
+    isBYOK: Boolean(accessKeys),
+  }
 }
 
 async function resolveProvider(
@@ -373,25 +496,14 @@ async function resolveProvider(
   const dimensions = resolveDimensions(info, options.dimensions)
 
   if (options.transport === 'openrouter') {
+    assertEmbeddingProviderAllowed('openrouter')
     if (info.provider !== 'openai') {
       throw new Error(`OpenRouter transport does not support catalog provider: ${info.provider}`)
     }
     if (!options.apiKey) {
       throw new EmbeddingConfigurationError()
     }
-    return {
-      adapter: getAdapterFactory('openrouter')({
-        modelName: model,
-        apiKey: options.apiKey,
-        nativeDimensions: info.nativeDimensions,
-      }),
-      info,
-      providerId: 'openrouter',
-      quotaCircuitIdentity: createEmbeddingQuotaCircuitIdentity('openrouter', options.apiKey),
-      modelName: model,
-      dimensions,
-      isBYOK: true,
-    }
+    return resolveKeyedProvider('openrouter', model, info, dimensions, options.apiKey, true)
   }
 
   /**
@@ -405,6 +517,7 @@ async function resolveProvider(
    * would have made this stricter than the selector that offers the models.
    */
   if (info.provider === 'ollama') {
+    assertEmbeddingProviderAllowed('ollama')
     if (!isOllamaReachable()) {
       throw new EmbeddingConfigurationError()
     }
@@ -427,44 +540,22 @@ async function resolveProvider(
     }
   }
 
-  if (!options.apiKey) {
-    const azure = resolveAzureOverride(info, model)
-    if (azure) {
-      return {
-        adapter: getAdapterFactory('azure-openai')({
-          modelName: azure.deployment,
-          apiKey: azure.apiKey,
-          nativeDimensions: info.nativeDimensions,
-          endpoint: azure.endpoint,
-          apiVersion: azure.apiVersion,
-        }),
-        info,
-        providerId: 'azure-openai',
-        quotaCircuitIdentity: createEmbeddingQuotaCircuitIdentity('azure-openai', azure.apiKey),
-        modelName: azure.deployment,
-        dimensions,
-        isBYOK: false,
-      }
-    }
+  if (info.provider === 'bedrock') {
+    assertEmbeddingProviderAllowed('bedrock')
+    return resolveBedrockProvider(model, info, dimensions, options)
   }
 
+  if (!options.apiKey) {
+    const azure = resolveAzureProvider(model, info, dimensions)
+    if (azure) return azure
+  }
+
+  assertEmbeddingProviderAllowed(info.provider)
   const { apiKey, isBYOK } = options.apiKey
     ? { apiKey: options.apiKey, isBYOK: true }
     : await resolveProviderKey(info.provider, options.workspaceId)
 
-  return {
-    adapter: getAdapterFactory(info.provider)({
-      modelName: model,
-      apiKey,
-      nativeDimensions: info.nativeDimensions,
-    }),
-    info,
-    providerId: info.provider,
-    quotaCircuitIdentity: createEmbeddingQuotaCircuitIdentity(info.provider, apiKey),
-    modelName: model,
-    dimensions,
-    isBYOK,
-  }
+  return resolveKeyedProvider(info.provider, model, info, dimensions, apiKey, isBYOK)
 }
 
 function validateEmbeddingBatch(
@@ -512,46 +603,56 @@ function validateEmbeddingBatch(
 
 /** Deployment-managed key rotations share one operating budget and provider pause. */
 function embeddingAdmissionIdentity(
-  provider: Pick<ResolvedProvider, 'providerId' | 'quotaCircuitIdentity' | 'isBYOK'>
+  provider: Pick<EmbeddingBatchProvider, 'providerId' | 'quotaCircuitIdentity' | 'isBYOK'>
 ): EmbeddingQuotaCircuitIdentity {
   return provider.isBYOK
     ? provider.quotaCircuitIdentity
     : { providerId: provider.providerId, credentialFingerprint: `hosted:${provider.providerId}` }
 }
 
-/** `inputs` are already projected and batched by the embedding orchestrator. */
-async function callEmbeddingAPI(
-  inputs: string[],
-  adapter: EmbeddingProviderAdapter,
-  tokenizerProvider: string,
-  taskType: EmbeddingTaskType,
-  providerId: EmbeddingProviderKind,
-  modelName: string,
-  quotaCircuitIdentity: EmbeddingQuotaCircuitIdentity,
+interface EmbeddingRequestOptions {
+  tokenizerProvider: string
+  taskType: EmbeddingTaskType
   /**
    * The caller's explicit reduction, or undefined when none was requested. Kept
-   * distinct from `provider.dimensions` because a model without Matryoshka
+   * distinct from the expected width because a model without Matryoshka
    * support rejects the parameter outright — sending it populated with the
    * native size is a 400, not a no-op.
    */
-  requestedDimensions: number | undefined,
-  expectedDimensions: number | undefined,
-  isBYOK: boolean,
-  signal?: AbortSignal,
+  requestedDimensions: number | undefined
+  /** Undefined only while the first response of an uncatalogued model reveals its width. */
+  expectedDimensions: number | undefined
+  signal?: AbortSignal
   /** Bulk indexing waits briefly and is capped below the credential budget; everything else has a person waiting on it. */
-  bulk = false
+  bulk: boolean
+}
+
+/**
+ * `inputs` are already projected and batched by the embedding orchestrator.
+ *
+ * A credential paused for exhausted quota is refused by `waitForProviderAdmission`,
+ * which checks the same pause before each reservation and again atomically with it.
+ */
+async function callEmbeddingAPI(
+  inputs: string[],
+  provider: EmbeddingBatchProvider,
+  {
+    tokenizerProvider,
+    taskType,
+    requestedDimensions,
+    expectedDimensions,
+    signal,
+    bulk,
+  }: EmbeddingRequestOptions
 ): Promise<{ embeddings: number[][]; totalTokens: number; dimensions: number }> {
+  const { adapter, providerId, modelName, isBYOK } = provider
   const admissionWaitMs = bulk ? KNOWLEDGE_EMBEDDING_ADMISSION_WAIT_MS : EMBEDDING_RETRY_BUDGET_MS
-  const admissionIdentity = embeddingAdmissionIdentity({ providerId, quotaCircuitIdentity, isBYOK })
+  const admissionIdentity = embeddingAdmissionIdentity(provider)
   const operatorOwned = providerId === 'ollama' || providerId === 'azure-openai'
   // egress-direct: Ollama and the Azure OpenAI override are the operator's own deployments
   const requestFetch = operatorOwned ? fetch : outboundFetch
   return retryWithExponentialBackoff(
     async (operationSignal, deadlineAt) => {
-      if (await isEmbeddingQuotaCircuitOpen(admissionIdentity)) {
-        throw new EmbeddingQuotaExhaustedError(providerId, undefined, isBYOK)
-      }
-
       try {
         await waitForProviderAdmission({
           ...admissionIdentity,
@@ -560,6 +661,7 @@ async function callEmbeddingAPI(
             (sum, text) => sum + estimateTokenCount(text, tokenizerProvider).count,
             0
           ),
+          requestCost: adapter.callPerInput ? inputs.length : 1,
           signal: operationSignal,
           maxWaitMs: Math.min(admissionWaitMs, Math.max(0, deadlineAt - Date.now())),
           bulk,
@@ -584,12 +686,14 @@ async function callEmbeddingAPI(
       const timeout = setTimeout(() => controller.abort(), EMBEDDING_REQUEST_TIMEOUT_MS)
 
       try {
-        const response = await requestFetch(request.apiUrl, {
-          method: 'POST',
-          headers: request.headers,
-          body: JSON.stringify(request.body),
-          signal: controller.signal,
-        })
+        const response = adapter.send
+          ? await adapter.send(request, controller.signal)
+          : await requestFetch(request.apiUrl, {
+              method: 'POST',
+              headers: request.headers,
+              body: JSON.stringify(request.body),
+              signal: controller.signal,
+            })
 
         if (!response.ok) {
           const classificationBody = await readEmbeddingErrorBody(response, controller.signal)
@@ -705,15 +809,6 @@ interface EmbeddingInputLimits {
   approximateTokenCount: boolean
 }
 
-function getEmbeddingInputLimits(info: EmbeddingModelInfo): EmbeddingInputLimits {
-  return {
-    maxInputTokens: info.maxInputTokens,
-    maxTokensPerRequest: info.maxTokensPerRequest,
-    tokenizerProvider: info.tokenizerProvider,
-    approximateTokenCount: hasApproximateTokenCount(info),
-  }
-}
-
 function prepareEmbeddingInputs(
   texts: string[],
   model: string,
@@ -796,22 +891,61 @@ async function mapEmbeddingBatches<T, R>(
       )
     if (terminalFailure) throw terminalFailure
     if (failures.length === 1) throw failures[0]
-    throw new AggregateError(failures, 'Embedding batches could not complete')
+    // Still an AggregateError so the quota predicates read every credential's failure.
+    throw new AggregateError(
+      failures,
+      failures.every(isEmbeddingQuotaExhaustion)
+        ? EMBEDDING_QUOTA_EXHAUSTED_MESSAGE
+        : 'Embedding batches could not complete'
+    )
   }
   return results.map((result) => result!.value)
 }
+
+/**
+ * The providers one embed call may use. A chain of one has no fallback; a
+ * longer one comes from {@link resolveKnowledgeFallback}, every provider in it
+ * serving the same model at the same width.
+ */
+interface EmbeddingProviderChain {
+  /** In preference order; the first reports the result's metadata when no batch ran. */
+  readonly providers: readonly EmbeddingBatchProvider[]
+  /** Runs one batch, moving down the providers only when the chain has a fallback. */
+  execute<T>(operation: (provider: EmbeddingBatchProvider) => Promise<T>): Promise<T>
+}
+
+function singleProviderChain(provider: EmbeddingBatchProvider): EmbeddingProviderChain {
+  return { providers: [provider], execute: (operation) => operation(provider) }
+}
+
+/** Everything about one embed call that is the same whichever provider serves a batch. */
+interface EmbeddingBatchPlan {
+  model: string
+  limits: EmbeddingInputLimits
+  pricingId: string
+  taskType: EmbeddingTaskType
+  /** See {@link EmbeddingRequestOptions.requestedDimensions}. */
+  requestedDimensions: number | undefined
+  /** Undefined for an uncatalogued model, whose first response sets the width for the rest. */
+  dimensions: number | undefined
+  projectInputs: EmbedOptions['projectInputs']
+  inputOverflow?: EmbedOptions['inputOverflow']
+  signal?: AbortSignal
+  checkpoints?: EmbeddingBatchCheckpoints
+}
+
+type ProviderBatchResult = EmbeddingBatchResult & { provider: EmbeddingBatchProvider }
 
 /** Checkpoints mark the bulk indexing path; every other caller is interactive. */
 async function callCheckpointedEmbeddingBatch(
   batch: string[],
   batchIndex: number,
   inputHash: string,
-  taskType: EmbeddingTaskType,
-  requestedDimensions: number | undefined,
-  provider: ResolvedProvider,
-  signal?: AbortSignal,
-  checkpoints?: EmbeddingBatchCheckpoints
+  provider: EmbeddingBatchProvider,
+  plan: EmbeddingBatchPlan,
+  dimensions: number
 ): Promise<EmbeddingBatchResult> {
+  const { taskType, requestedDimensions, signal, checkpoints } = plan
   signal?.throwIfAborted()
   const identity = checkpoints
     ? {
@@ -828,80 +962,106 @@ async function callCheckpointedEmbeddingBatch(
               taskType,
               dimensions: requestedDimensions,
             }).apiUrl,
-            dimensions: provider.dimensions,
+            dimensions,
             requestedDimensions,
             taskType,
             isBYOK: provider.isBYOK,
           })
         ),
         itemCount: batch.length,
-        dimensions: provider.dimensions,
+        dimensions,
       }
     : undefined
-  if (identity) {
-    const cached = await checkpoints!.load(identity, signal)
+  if (checkpoints && identity) {
+    const cached = await checkpoints.load(identity, signal)
     signal?.throwIfAborted()
     if (cached) return cached
-    checkpoints!.beforeRequest()
+    checkpoints.beforeRequest()
   }
-  const result = await callEmbeddingAPI(
-    batch,
-    provider.adapter,
-    provider.info.tokenizerProvider,
+  const result = await callEmbeddingAPI(batch, provider, {
+    tokenizerProvider: plan.limits.tokenizerProvider,
     taskType,
-    provider.providerId,
-    provider.modelName,
-    provider.quotaCircuitIdentity,
     requestedDimensions,
-    provider.dimensions,
-    provider.isBYOK,
+    expectedDimensions: dimensions,
     signal,
-    checkpoints !== undefined
-  )
-  if (identity) await checkpoints!.save(identity, result, signal)
+    bulk: checkpoints !== undefined,
+  })
+  if (checkpoints && identity) await checkpoints.save(identity, result, signal)
   return result
 }
 
-async function embedWithProvider(
-  boundedInputs: string[],
-  model: string,
-  taskType: EmbeddingTaskType,
-  requestedDimensions: number | undefined,
-  provider: ResolvedProvider,
-  signal?: AbortSignal,
-  checkpoints?: EmbeddingBatchCheckpoints
+/**
+ * The one batch pipeline behind every embed entry point: project and bound the
+ * inputs, batch them to the tightest item cap in the chain, run the batches with
+ * bounded concurrency (each through the chain's fallback, when it has one), and
+ * bill each batch by the provider that served it.
+ */
+async function embedBatches(
+  texts: string[],
+  chain: EmbeddingProviderChain,
+  plan: EmbeddingBatchPlan
 ): Promise<EmbedResult> {
-  signal?.throwIfAborted()
-  assertEmbeddingAggregateResponseWithinLimit(boundedInputs.length, provider.dimensions)
-  const batches = createEmbeddingBatches(
-    boundedInputs,
+  const { model, limits, signal, checkpoints } = plan
+  const boundedInputs = prepareEmbeddingInputs(
+    texts,
     model,
-    getEmbeddingInputLimits(provider.info),
-    provider.adapter.maxItemsPerRequest,
-    provider.dimensions
+    limits,
+    plan.projectInputs,
+    plan.inputOverflow
   )
+  signal?.throwIfAborted()
 
+  const probeResults: ProviderBatchResult[] = []
+  let dimensions = plan.dimensions
+  if (dimensions === undefined) {
+    const firstInput = boundedInputs[0]
+    if (firstInput === undefined) {
+      throw new EmbeddingResponseValidationError('the response did not contain any vectors')
+    }
+    const probe = await chain.execute(async (provider) => ({
+      ...(await callEmbeddingAPI([firstInput], provider, {
+        tokenizerProvider: limits.tokenizerProvider,
+        taskType: plan.taskType,
+        requestedDimensions: plan.requestedDimensions,
+        expectedDimensions: undefined,
+        signal,
+        bulk: false,
+      })),
+      provider,
+    }))
+    probeResults.push(probe)
+    dimensions = probe.dimensions
+  }
+  const width = dimensions
+  assertEmbeddingAggregateResponseWithinLimit(boundedInputs.length, width)
+
+  const itemLimits = chain.providers.flatMap((provider) =>
+    provider.adapter.maxItemsPerRequest ? [provider.adapter.maxItemsPerRequest] : []
+  )
+  const batches = createEmbeddingBatches(
+    boundedInputs.slice(probeResults.length),
+    model,
+    limits,
+    itemLimits.length > 0 ? Math.min(...itemLimits) : undefined,
+    width
+  )
   const inputHash = checkpoints ? sha256Hex(JSON.stringify(boundedInputs)) : ''
+  // Behind a fallback one batch failure spans several providers, so none is named.
+  const logProviderId = chain.providers.length === 1 ? chain.providers[0].providerId : undefined
   const batchResults = await mapEmbeddingBatches(batches, async (batch, i) => {
     try {
       signal?.throwIfAborted()
-      return await callCheckpointedEmbeddingBatch(
-        batch,
-        i,
-        inputHash,
-        taskType,
-        requestedDimensions,
+      return await chain.execute(async (provider) => ({
+        ...(await callCheckpointedEmbeddingBatch(batch, i, inputHash, provider, plan, width)),
         provider,
-        signal,
-        checkpoints
-      )
+      }))
     } catch (error) {
       const message = `Failed to generate embeddings for batch ${i + 1}/${batches.length}:`
       if (isEmbeddingQuotaExhaustion(error)) {
-        logger.warn(message, { providerId: provider.providerId, quotaExhausted: true })
+        logger.warn(message, { providerId: logProviderId, quotaExhausted: true })
       } else if (isBYOKEmbeddingCredentialRejection(error)) {
         logger.warn(message, {
-          providerId: provider.providerId,
+          providerId: logProviderId,
           outcome: 'customer_configuration',
           status: error.status,
         })
@@ -912,16 +1072,24 @@ async function embedWithProvider(
     }
   })
 
-  const { embeddings, totalTokens } = combineEmbeddingBatches(batchResults)
+  const results = [...probeResults, ...batchResults]
+  const { embeddings, totalTokens } = combineEmbeddingBatches(results)
+  // With no batch to report on, the first provider in the chain speaks for the call.
+  const reportingProviders =
+    results.length > 0 ? results.map((result) => result.provider) : [chain.providers[0]]
+  const modelNames = new Set(reportingProviders.map((provider) => provider.modelName))
 
   return {
     embeddings,
     totalTokens,
-    billableTokens: provider.isBYOK ? 0 : totalTokens,
-    isBYOK: provider.isBYOK,
-    modelName: provider.modelName,
-    pricingId: provider.info.pricingId,
-    dimensions: provider.dimensions,
+    billableTokens: results.reduce(
+      (sum, result) => sum + (result.provider.isBYOK ? 0 : result.totalTokens),
+      0
+    ),
+    isBYOK: reportingProviders.every((provider) => provider.isBYOK),
+    modelName: modelNames.size > 1 ? model : reportingProviders[0].modelName,
+    pricingId: plan.pricingId,
+    dimensions: width,
   }
 }
 
@@ -994,9 +1162,10 @@ export function getEmbeddingAggregateItemLimit(dimensions: number): number {
   )
 }
 
-function combineEmbeddingBatches(
-  batchResults: readonly { embeddings: number[][]; totalTokens: number; dimensions: number }[]
-): { embeddings: number[][]; totalTokens: number; dimensions: number | undefined } {
+function combineEmbeddingBatches(batchResults: readonly EmbeddingBatchResult[]): {
+  embeddings: number[][]
+  totalTokens: number
+} {
   const embeddings: number[][] = []
   let totalTokens = 0
   let dimensions: number | undefined
@@ -1012,7 +1181,36 @@ function combineEmbeddingBatches(
     }
     totalTokens += batch.totalTokens
   }
-  return { embeddings, totalTokens, dimensions }
+  return { embeddings, totalTokens }
+}
+
+type KnowledgeEmbedOptions = Omit<EmbedOptions, 'apiKey' | 'transport'>
+type KnowledgeProviderOptions = Omit<KnowledgeEmbedOptions, 'projectInputs'>
+
+/** The batch plan for a catalog model, whichever provider or chain serves it. */
+function catalogBatchPlan(
+  model: string,
+  info: EmbeddingModelInfo,
+  dimensions: number,
+  options: KnowledgeEmbedOptions
+): EmbeddingBatchPlan {
+  return {
+    model,
+    limits: {
+      maxInputTokens: info.maxInputTokens,
+      maxTokensPerRequest: info.maxTokensPerRequest,
+      tokenizerProvider: info.tokenizerProvider,
+      approximateTokenCount: hasApproximateTokenCount(info),
+    },
+    pricingId: info.pricingId,
+    taskType: options.taskType ?? 'document',
+    requestedDimensions: options.dimensions,
+    dimensions,
+    projectInputs: options.projectInputs,
+    inputOverflow: options.inputOverflow,
+    signal: options.signal,
+    checkpoints: options.checkpoints,
+  }
 }
 
 /**
@@ -1022,23 +1220,11 @@ function combineEmbeddingBatches(
 export async function embed(texts: string[], options: EmbedOptions): Promise<EmbedResult> {
   options.signal?.throwIfAborted()
   const model = options.model ?? DEFAULT_EMBEDDING_MODEL
-  const taskType = options.taskType ?? 'document'
   const provider = await resolveProvider(model, options)
-  const boundedInputs = prepareEmbeddingInputs(
+  return embedBatches(
     texts,
-    model,
-    getEmbeddingInputLimits(provider.info),
-    options.projectInputs,
-    options.inputOverflow
-  )
-  return embedWithProvider(
-    boundedInputs,
-    model,
-    taskType,
-    options.dimensions,
-    provider,
-    options.signal,
-    options.checkpoints
+    singleProviderChain(provider),
+    catalogBatchPlan(model, provider.info, provider.dimensions, options)
   )
 }
 
@@ -1048,109 +1234,74 @@ export async function embedOpenRouter(
   options: OpenRouterEmbedOptions
 ): Promise<EmbedResult> {
   if (texts.length === 0) throw new Error('At least one embedding input is required')
+  assertEmbeddingProviderAllowed('openrouter')
   if (!options.apiKey) throw new Error('OpenRouter API key is required')
   if (!Number.isInteger(options.maxInputTokens) || options.maxInputTokens <= 0) {
     throw new Error('OpenRouter max input tokens must be a positive integer')
   }
 
   const model = options.model ?? DEFAULT_OPENROUTER_EMBEDDING_MODEL
-  const limits: EmbeddingInputLimits = {
-    maxInputTokens: options.maxInputTokens,
-    tokenizerProvider: 'openrouter',
-    approximateTokenCount: true,
-  }
-  const boundedInputs = prepareEmbeddingInputs(texts, model, limits, options.projectInputs)
-  const adapter = getAdapterFactory('openrouter')({
+  const provider: EmbeddingBatchProvider = {
+    adapter: getAdapterFactory('openrouter')({
+      modelName: model,
+      apiKey: options.apiKey,
+      nativeDimensions: options.dimensions ?? 0,
+    }),
+    providerId: 'openrouter',
+    quotaCircuitIdentity: createEmbeddingQuotaCircuitIdentity('openrouter', options.apiKey),
     modelName: model,
-    apiKey: options.apiKey,
-    nativeDimensions: options.dimensions ?? 0,
-  })
-  const quotaCircuitIdentity = createEmbeddingQuotaCircuitIdentity('openrouter', options.apiKey)
-  const callOpenRouterBatch = (
-    batch: string[],
-    expectedDimensions: number | undefined
-  ): Promise<{ embeddings: number[][]; totalTokens: number; dimensions: number }> =>
-    callEmbeddingAPI(
-      batch,
-      adapter,
-      limits.tokenizerProvider,
-      'document',
-      'openrouter',
-      model,
-      quotaCircuitIdentity,
-      options.dimensions,
-      expectedDimensions,
-      true,
-      options.signal
-    )
-
-  let batchResults: { embeddings: number[][]; totalTokens: number; dimensions: number }[]
-  if (options.dimensions === undefined) {
-    const firstInput = boundedInputs[0]
-    if (firstInput === undefined) {
-      throw new EmbeddingResponseValidationError('the response did not contain any vectors')
-    }
-    options.signal?.throwIfAborted()
-    const firstResult = await callOpenRouterBatch([firstInput], undefined)
-    assertEmbeddingAggregateResponseWithinLimit(boundedInputs.length, firstResult.dimensions)
-    const batches = createEmbeddingBatches(
-      boundedInputs.slice(1),
-      model,
-      limits,
-      adapter.maxItemsPerRequest,
-      firstResult.dimensions
-    )
-    const remainingResults = await mapWithConcurrency(batches, MAX_CONCURRENT_BATCHES, (batch) => {
-      options.signal?.throwIfAborted()
-      return callOpenRouterBatch(batch, firstResult.dimensions)
-    })
-    batchResults = [firstResult, ...remainingResults]
-  } else {
-    assertEmbeddingAggregateResponseWithinLimit(boundedInputs.length, options.dimensions)
-    const batches = createEmbeddingBatches(
-      boundedInputs,
-      model,
-      limits,
-      adapter.maxItemsPerRequest,
-      options.dimensions
-    )
-    batchResults = await mapWithConcurrency(batches, MAX_CONCURRENT_BATCHES, (batch) => {
-      options.signal?.throwIfAborted()
-      return callOpenRouterBatch(batch, options.dimensions)
-    })
-  }
-  const result = combineEmbeddingBatches(batchResults)
-
-  const dimensions = result.dimensions
-  if (dimensions === undefined) {
-    throw new EmbeddingResponseValidationError('the response did not contain any vectors')
-  }
-
-  return {
-    embeddings: result.embeddings,
-    totalTokens: result.totalTokens,
-    billableTokens: 0,
     isBYOK: true,
-    modelName: model,
-    pricingId: model,
-    dimensions,
   }
+  return embedBatches(texts, singleProviderChain(provider), {
+    model,
+    limits: {
+      maxInputTokens: options.maxInputTokens,
+      tokenizerProvider: 'openrouter',
+      approximateTokenCount: true,
+    },
+    pricingId: model,
+    taskType: 'document',
+    requestedDimensions: options.dimensions,
+    dimensions: options.dimensions,
+    projectInputs: options.projectInputs,
+    signal: options.signal,
+  })
 }
-
-type KnowledgeEmbedOptions = Omit<EmbedOptions, 'apiKey' | 'transport'>
-type KnowledgeProviderOptions = Omit<KnowledgeEmbedOptions, 'projectInputs'>
 
 function resolveEnvironmentOpenAIKey(): string {
   if (env.OPENAI_API_KEY) return env.OPENAI_API_KEY
   return getRotatingApiKey('openai')
 }
 
+/**
+ * The providers that can embed knowledge with `model` on this deployment: its catalog provider,
+ * and for an OpenAI model the Azure OpenAI override when it is configured and, off hosted Sim
+ * with `OPENROUTER_API_KEY` set, the OpenRouter fallback chain. Knowledge-base creation asks it whether
+ * `ALLOWED_MODEL_PROVIDERS` leaves the model any route.
+ */
+export function knowledgeEmbeddingProviders(
+  model: string,
+  hosted: boolean
+): EmbeddingProviderKind[] {
+  const { provider } = getEmbeddingModelInfo(model)
+  if (provider !== 'openai') return [provider]
+  return [
+    'openai',
+    ...(isAzureEmbeddingConfigured() ? (['azure-openai'] as const) : []),
+    ...(!hosted && env.OPENROUTER_API_KEY ? (['openrouter'] as const) : []),
+  ]
+}
+
 async function resolveKnowledgeFallback(options: KnowledgeProviderOptions, hosted: boolean) {
   const model = options.model ?? DEFAULT_EMBEDDING_MODEL
+  if (!knowledgeEmbeddingProviders(model, hosted).includes('openrouter')) return null
   const info = getEmbeddingModelInfo(model)
-  if (hosted || !env.OPENROUTER_API_KEY || info.provider !== 'openai') return null
   const dimensions = resolveDimensions(info, options.dimensions)
-  const workspaceKey = options.workspaceId ? await getBYOKKey(options.workspaceId, 'openai') : null
+  /** A workspace's OpenAI key is never read when `ALLOWED_MODEL_PROVIDERS` leaves OpenAI out. */
+  const workspaceKey =
+    options.workspaceId && isEmbeddingProviderAllowed('openai', getAllowedModelProvidersFromEnv())
+      ? await getBYOKKey(options.workspaceId, 'openai')
+      : null
   const capabilityValues = {
     ...env,
     /**
@@ -1169,62 +1320,22 @@ async function resolveKnowledgeFallback(options: KnowledgeProviderOptions, hoste
   }
 
   const factories = {
-    'azure-openai': () => {
-      const azure = resolveAzureOverride(info, model)
-      if (!azure) return null
-      return {
-        adapter: getAdapterFactory('azure-openai')({
-          modelName: azure.deployment,
-          apiKey: azure.apiKey,
-          nativeDimensions: info.nativeDimensions,
-          endpoint: azure.endpoint,
-          apiVersion: azure.apiVersion,
-        }),
+    'azure-openai': () => resolveAzureProvider(model, info, dimensions),
+    openai: () =>
+      resolveKeyedProvider(
+        'openai',
+        model,
         info,
-        providerId: 'azure-openai',
-        quotaCircuitIdentity: createEmbeddingQuotaCircuitIdentity('azure-openai', azure.apiKey),
-        modelName: azure.deployment,
         dimensions,
-        isBYOK: false,
-      }
-    },
-    openai: () => {
-      const apiKey = workspaceKey?.apiKey ?? resolveEnvironmentOpenAIKey()
-      return {
-        adapter: getAdapterFactory('openai')({
-          modelName: model,
-          apiKey,
-          nativeDimensions: info.nativeDimensions,
-        }),
-        info,
-        providerId: 'openai',
-        quotaCircuitIdentity: createEmbeddingQuotaCircuitIdentity('openai', apiKey),
-        modelName: model,
-        dimensions,
-        isBYOK: Boolean(workspaceKey),
-      }
-    },
-    openrouter: () => {
-      if (!env.OPENROUTER_API_KEY) return null
-      return {
-        adapter: getAdapterFactory('openrouter')({
-          modelName: model,
-          apiKey: env.OPENROUTER_API_KEY,
-          nativeDimensions: info.nativeDimensions,
-        }),
-        info,
-        providerId: 'openrouter',
-        quotaCircuitIdentity: createEmbeddingQuotaCircuitIdentity(
-          'openrouter',
-          env.OPENROUTER_API_KEY
-        ),
-        modelName: model,
-        dimensions,
-        isBYOK: false,
-      }
-    },
+        workspaceKey?.apiKey ?? resolveEnvironmentOpenAIKey(),
+        Boolean(workspaceKey)
+      ),
+    openrouter: () =>
+      env.OPENROUTER_API_KEY
+        ? resolveKeyedProvider('openrouter', model, info, dimensions, env.OPENROUTER_API_KEY, false)
+        : null,
     /**
-     * Gemini and Ollama are declared on the capability because they serve
+     * Gemini, Ollama, and Bedrock are declared on the capability because they serve
      * knowledge embeddings, but never through this chain: it is built only for
      * OpenAI models (the guard above returns for everything else), and the
      * capability's own family gating marks them inactive here for the same
@@ -1234,6 +1345,7 @@ async function resolveKnowledgeFallback(options: KnowledgeProviderOptions, hoste
      */
     gemini: () => null,
     ollama: () => null,
+    bedrock: () => null,
   } satisfies FallbackFactories<typeof KNOWLEDGE_EMBEDDINGS_CAPABILITY, ResolvedProvider>
 
   return wireFallback<typeof KNOWLEDGE_EMBEDDINGS_CAPABILITY, ResolvedProvider>({
@@ -1295,78 +1407,11 @@ export async function embedKnowledgeForDeployment(
   if (!fallback) return embed(texts, options)
   const model = options.model ?? DEFAULT_EMBEDDING_MODEL
   const info = getEmbeddingModelInfo(model)
-  const dimensions = resolveDimensions(info, options.dimensions)
-  assertEmbeddingAggregateResponseWithinLimit(texts.length, dimensions)
-  const taskType = options.taskType ?? 'document'
-  const boundedInputs = prepareEmbeddingInputs(
+  return embedBatches(
     texts,
-    model,
-    getEmbeddingInputLimits(info),
-    options.projectInputs,
-    options.inputOverflow
+    { providers: fallback.providers, execute: (operation) => fallback.execute(operation) },
+    catalogBatchPlan(model, info, resolveDimensions(info, options.dimensions), options)
   )
-
-  const itemLimits = fallback.providers.flatMap((provider) =>
-    provider.adapter.maxItemsPerRequest ? [provider.adapter.maxItemsPerRequest] : []
-  )
-  const batches = createEmbeddingBatches(
-    boundedInputs,
-    model,
-    info,
-    itemLimits.length > 0 ? Math.min(...itemLimits) : undefined,
-    dimensions
-  )
-  const inputHash = options.checkpoints ? sha256Hex(JSON.stringify(boundedInputs)) : ''
-  const batchResults = await mapEmbeddingBatches(batches, async (batch, i) => {
-    try {
-      options.signal?.throwIfAborted()
-      return await fallback.execute(async (provider) => ({
-        ...(await callCheckpointedEmbeddingBatch(
-          batch,
-          i,
-          inputHash,
-          taskType,
-          options.dimensions,
-          provider,
-          options.signal,
-          options.checkpoints
-        )),
-        provider,
-      }))
-    } catch (error) {
-      const message = `Failed to generate embeddings for batch ${i + 1}/${batches.length}:`
-      if (isEmbeddingQuotaExhaustion(error)) {
-        logger.warn(message, { quotaExhausted: true })
-      } else if (isBYOKEmbeddingCredentialRejection(error)) {
-        logger.warn(message, {
-          outcome: 'customer_configuration',
-          status: error.status,
-        })
-      } else {
-        logger.error(message, error)
-      }
-      throw error
-    }
-  })
-  const { embeddings, totalTokens } = combineEmbeddingBatches(batchResults)
-  const defaultProvider = fallback.providers[0]
-  const usedProviders = batchResults.map((batch) => batch.provider)
-  const metadataProvider = usedProviders[0] ?? defaultProvider
-  const modelNames = new Set(usedProviders.map((provider) => provider.modelName))
-  const billableTokens = batchResults.reduce(
-    (sum, batch) => sum + (batch.provider.isBYOK ? 0 : batch.totalTokens),
-    0
-  )
-
-  return {
-    embeddings,
-    totalTokens,
-    billableTokens,
-    isBYOK: usedProviders.length > 0 ? billableTokens === 0 : metadataProvider.isBYOK,
-    modelName: modelNames.size > 1 ? model : metadataProvider.modelName,
-    pricingId: info.pricingId,
-    dimensions,
-  }
 }
 
 /** Generates KB document/query embeddings with opt-in self-hosted OpenRouter fallback. */

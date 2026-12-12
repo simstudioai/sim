@@ -34,6 +34,7 @@ import {
 import {
   ConnectionNeedsReconnectEmail,
   DeprecatedModelEmail,
+  MeetingSharedEmail,
   PermissionAccessRequestEmail,
   ScheduleDisabledEmail,
   type SubprocessorChange,
@@ -178,6 +179,14 @@ export async function renderPermissionAccessRequestEmail(params: {
   requestLink: string
 }): Promise<string> {
   return await render(PermissionAccessRequestEmail(params))
+}
+
+export async function renderMeetingSharedEmail(params: {
+  ownerName: string
+  meetingTitle: string
+  meetingLink: string
+}): Promise<string> {
+  return await render(MeetingSharedEmail(params))
 }
 
 export async function renderScheduleDisabledEmail(params: {

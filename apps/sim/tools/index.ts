@@ -711,8 +711,9 @@ async function injectHostedKeyIfNeeded(
     }
   }
 
-  if (!(await mayUseHostedKey(workspaceId, billingAttribution))) {
-    throw new HostedKeyRequiresPaidPlanError(tool.name)
+  const { refuseTrials } = tool.hosting
+  if (!(await mayUseHostedKey(workspaceId, billingAttribution, { refuseTrials }))) {
+    throw new HostedKeyRequiresPaidPlanError(tool.name, { refuseTrials })
   }
 
   if (!drawKey) {

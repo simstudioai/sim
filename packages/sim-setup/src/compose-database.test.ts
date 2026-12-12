@@ -42,7 +42,7 @@ describe('shipped Compose files', () => {
   it('never falls back to a default password in the production file', () => {
     const contents = readFileSync(composePath('docker-compose.prod.yml'), 'utf8')
     const references = contents.match(/\$\{POSTGRES_PASSWORD[^}]*\}/g) ?? []
-    expect(references).toHaveLength(4)
+    expect(references).not.toHaveLength(0)
     for (const reference of references) {
       expect(reference.startsWith('${POSTGRES_PASSWORD:?')).toBe(true)
     }

@@ -1,5 +1,8 @@
 import { isIP } from 'node:net'
-import { getRedisConfigurationError } from '@sim/deployment-config/env-capabilities'
+import {
+  getRedisConfigurationError,
+  redisUrlNeedsTlsServername,
+} from '@sim/deployment-config/env-capabilities'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { randomFloat } from '@sim/utils/random'
@@ -18,15 +21,7 @@ const logger = createLogger('Redis')
  * For DNS hosts: no override needed, default verification works.
  */
 function resolveRedisTlsOptions(url: string): { servername: string } | undefined {
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch {
-    return undefined
-  }
-  if (parsed.protocol !== 'rediss:') return undefined
-  const hostIsIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(parsed.hostname)
-  if (!hostIsIp) return undefined
+  if (!redisUrlNeedsTlsServername(url)) return undefined
   if (!env.REDIS_TLS_SERVERNAME) {
     throw new Error(
       'REDIS_TLS_SERVERNAME must be set when REDIS_URL targets an IP over rediss://. ' +

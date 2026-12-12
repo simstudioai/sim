@@ -10,6 +10,7 @@ export interface MockDeploymentShape {
   azureConfigured: boolean
   cohereConfigured: boolean
   registrationMode?: RegistrationMode
+  bedrockDeploymentCredentials?: boolean
   features: EnterpriseFeatureState
 }
 

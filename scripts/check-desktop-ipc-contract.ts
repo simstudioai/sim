@@ -57,6 +57,7 @@ const IPC_SOURCE_PATH = resolve(ROOT, 'apps/desktop/src/main/ipc.ts')
 const PRELOAD_SOURCE_PATHS = [
   resolve(ROOT, 'apps/desktop/src/preload/index.ts'),
   resolve(ROOT, 'apps/desktop/src/preload/browser/index.ts'),
+  resolve(ROOT, 'apps/desktop/src/preload/meetings.ts'),
 ]
 
 const MAIN_SOURCE_DIR = resolve(ROOT, 'apps/desktop/src/main')

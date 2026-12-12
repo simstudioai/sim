@@ -697,7 +697,7 @@ export const WorkflowBlock = memo(function WorkflowBlock({
     isDisabled: isWebhookDisabled,
     webhookId,
     reactivateWebhook,
-  } = useWebhookInfo(id, currentWorkflowId)
+  } = useWebhookInfo(id, currentWorkflowId, workspaceId)
 
   const { scheduleInfo, isLoading: isLoadingScheduleInfo } = useScheduleInfo(
     currentWorkflowId,
@@ -1325,11 +1325,9 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       isWebhookConfigured={isWebhookConfigured}
       isWebhookDisabled={isWebhookDisabled}
       webhookId={webhookId}
-      onReactivateWebhook={() => {
-        if (webhookId) {
-          reactivateWebhook(webhookId)
-        }
-      }}
+      onReactivateWebhook={
+        webhookId && reactivateWebhook ? () => void reactivateWebhook(webhookId) : undefined
+      }
       onSelect={handleClick}
       contentRef={contentRef}
       actionBar={

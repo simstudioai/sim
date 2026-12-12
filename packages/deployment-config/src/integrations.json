@@ -3038,7 +3038,7 @@
       "slug": "azure-ad",
       "name": "Azure AD",
       "description": "Manage identities, licenses, roles, and access in Azure AD (Microsoft Entra ID)",
-      "longDescription": "Create, update, delete, and restore users and groups, invite guests, manage managers, group members, and group owners, assign licenses to users and groups, reset passwords and issue Temporary Access Passes, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, and read registered devices and conditional access policies. Device writes are not supported.",
+      "longDescription": "Create, update, delete, and restore users and groups, invite guests, manage managers, group members, and group owners, assign licenses to users and groups, reset passwords and issue Temporary Access Passes, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, act on risky users, and read registered devices and conditional access policies. Can also trigger a workflow when a user or group changes. Device writes are not supported.",
       "bgColor": "#0078D4",
       "iconName": "AzureIcon",
       "docsUrl": "https://docs.sim.ai/integrations/microsoft_ad",
@@ -3254,11 +3254,29 @@
         {
           "name": "Reprocess License Assignment",
           "description": "Re-apply a user's group-based licenses, for example after fixing a license error or a missing usage location. The signed-in user needs License Administrator, User Administrator or Directory Writers."
+        },
+        {
+          "name": "List Risky Users",
+          "description": "List the users Microsoft Entra ID Protection considers at risk. Requires a Microsoft Entra ID P2 license. A Microsoft account connected before Sim requested risky user permissions must be reconnected, and the signed-in user needs Security Reader, Security Operator, Security Administrator or Global Reader."
+        },
+        {
+          "name": "Dismiss User Risk",
+          "description": "Dismiss the risk of one or more users in Microsoft Entra ID Protection, setting their risk level to none. Requires a Microsoft Entra ID P2 license. A Microsoft account connected before Sim requested risky user permissions must be reconnected, and the signed-in user needs Security Administrator."
+        },
+        {
+          "name": "Confirm User Compromised",
+          "description": "Confirm that one or more users are compromised in Microsoft Entra ID Protection, setting their risk level to high. Risk-based policies can then block them. Requires a Microsoft Entra ID P2 license. A Microsoft account connected before Sim requested risky user permissions must be reconnected, and the signed-in user needs Security Administrator."
         }
       ],
-      "operationCount": 53,
-      "triggers": [],
-      "triggerCount": 0,
+      "operationCount": 56,
+      "triggers": [
+        {
+          "id": "microsoft_ad_poller",
+          "name": "Azure AD Change Trigger",
+          "description": "Triggers when users or groups are created, updated, or deleted in Azure AD (Microsoft Entra ID)"
+        }
+      ],
+      "triggerCount": 1,
       "authType": "oauth",
       "oauthServiceId": "microsoft-ad",
       "category": "tools",
@@ -9115,7 +9133,7 @@
       "slug": "embeddings",
       "name": "Embeddings",
       "description": "Generate embeddings",
-      "longDescription": "Turn text into embedding vectors for semantic search, clustering, and similarity. Supports OpenAI, OpenRouter, Google Gemini, Cohere, and Mistral embedding models, plus embedding models on a self-hosted Ollama.",
+      "longDescription": "Turn text into embedding vectors for semantic search, clustering, and similarity. Supports OpenAI, OpenRouter, Google Gemini, Cohere, Mistral, and AWS Bedrock embedding models, plus embedding models on a self-hosted Ollama.",
       "bgColor": "#7B4DFF",
       "iconName": "EmbeddingsIcon",
       "docsUrl": "https://docs.sim.ai/integrations/embeddings",
@@ -9143,16 +9161,20 @@
         {
           "name": "Ollama Embeddings",
           "description": "Generate embeddings on a self-hosted Ollama server"
+        },
+        {
+          "name": "AWS Bedrock Embeddings",
+          "description": "Generate embeddings with Amazon Titan Text Embeddings V2 on AWS Bedrock"
         }
       ],
-      "operationCount": 6,
+      "operationCount": 7,
       "triggers": [],
       "triggerCount": 0,
       "authType": "api-key",
       "category": "tools",
       "integrationType": "ai",
       "tags": ["llm", "vector-search"],
-      "updatedAt": "2026-10-02"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "enrich_v2",
@@ -11127,9 +11149,89 @@
         {
           "name": "Remove Label",
           "description": "Remove label(s) from a Gmail message"
+        },
+        {
+          "name": "List Labels",
+          "description": "List all labels in a Gmail account"
+        },
+        {
+          "name": "Create Label",
+          "description": "Create a new label in Gmail"
+        },
+        {
+          "name": "Update Label",
+          "description": "Update a Gmail label in place (rename or change visibility) without recreating it"
+        },
+        {
+          "name": "Delete Label",
+          "description": "Delete a label from Gmail"
+        },
+        {
+          "name": "List Drafts",
+          "description": "List all drafts in a Gmail account"
+        },
+        {
+          "name": "Get Draft",
+          "description": "Get a specific draft from Gmail by its ID"
+        },
+        {
+          "name": "Delete Draft",
+          "description": "Delete a specific draft from Gmail"
+        },
+        {
+          "name": "List Threads",
+          "description": "List email threads in a Gmail account"
+        },
+        {
+          "name": "Get Thread",
+          "description": "Get a specific email thread from Gmail, including all messages in the thread"
+        },
+        {
+          "name": "Trash Thread",
+          "description": "Move an email thread to trash in Gmail"
+        },
+        {
+          "name": "Untrash Thread",
+          "description": "Remove an email thread from trash in Gmail"
+        },
+        {
+          "name": "Modify Thread Labels",
+          "description": "Add or remove labels on every message in a Gmail thread"
+        },
+        {
+          "name": "Batch Modify Labels",
+          "description": "Add or remove labels on up to 1000 Gmail messages in one request (e.g., archive by removing INBOX, mark read by removing UNREAD)"
+        },
+        {
+          "name": "Get Attachment",
+          "description": "Download a single attachment from a Gmail message by its attachment ID and return it as a file"
+        },
+        {
+          "name": "Send Draft",
+          "description": "Send an existing Gmail draft to the recipients already on it"
+        },
+        {
+          "name": "List History",
+          "description": "List changes to the mailbox (messages added or deleted, labels added or removed) since a history ID, for incremental sync"
+        },
+        {
+          "name": "Get Profile",
+          "description": "Get the connected Gmail account's email address, message and thread totals, and current history ID"
+        },
+        {
+          "name": "List Filters",
+          "description": "List the message filters configured on the Gmail account"
+        },
+        {
+          "name": "Get Vacation Settings",
+          "description": "Get the Gmail account's vacation auto-reply settings"
+        },
+        {
+          "name": "List Send-As Aliases",
+          "description": "List the addresses the Gmail account can send from (primary address and send-as aliases)"
         }
       ],
-      "operationCount": 13,
+      "operationCount": 33,
       "triggers": [
         {
           "id": "gmail_poller",
@@ -11143,7 +11245,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["google-workspace", "messaging"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "gong_v2",

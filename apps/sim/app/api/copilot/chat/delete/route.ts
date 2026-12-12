@@ -5,6 +5,7 @@ import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { deleteCopilotChat } from '@/lib/mothership/chat/deletion'
+import { isConversation } from '@/lib/mothership/chat/kind'
 import { getAccessibleCopilotChatAuth } from '@/lib/mothership/chat/lifecycle'
 import { chatPubSub } from '@/lib/mothership/chat-status'
 
@@ -36,7 +37,7 @@ export const DELETE = withRouteHandler(async (request: NextRequest) => {
     // Mothership (sidebar) chats are soft-deleted through their own route so
     // they land in Recently Deleted — this legacy hard-delete must not bypass
     // that.
-    if (chat.type === 'mothership') {
+    if (isConversation(chat.type)) {
       return NextResponse.json(
         { success: false, error: 'Use the mothership chat delete endpoint' },
         { status: 400 }

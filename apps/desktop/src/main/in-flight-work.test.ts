@@ -37,6 +37,7 @@ describe('describeInFlightWork', () => {
     computerUseApp: null,
     browserToolRunning: false,
     agentWorkRunning: false,
+    meetingRecording: false,
     downloadCount: 0,
     unsavedWindowCount: 0,
     unresponsiveWindowCount: 0,

@@ -8,7 +8,7 @@ import { isRecordLike, toRecord } from '@sim/utils/object'
 import { claimOrganizationAssistantAction } from '@/lib/assistant-actions/application/admission'
 import { resolveAssistantActionBinding } from '@/lib/assistant-actions/binding'
 import { withAssistantActionExecution } from '@/lib/assistant-actions/execution-scope'
-import { asOrchestrationError, type OrchestrationError } from '@/lib/core/orchestration/types'
+import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { executeCopilotAssistantAction } from '@/lib/mothership/application/assistant-actions'
 import { isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
 import { AsyncToolCallOwnershipError } from '@/lib/mothership/async-runs/errors'
@@ -27,6 +27,7 @@ import {
 } from '@/lib/mothership/async-runs/repository'
 import { hasCopilotResourceAdmission } from '@/lib/mothership/auth/application-delegation'
 import { withToolServiceMeter } from '@/lib/mothership/billing/service-meter'
+import { isToolAllowed, TOOL_NOT_ALLOWED_MESSAGE } from '@/lib/mothership/chat/policy'
 import {
   CLIENT_TOOL_RESULT_TIMEOUT_MS,
   PERMISSION_WAIT_TIMEOUT_MS,
@@ -805,8 +806,11 @@ async function executeToolAndReportInner(
   let executionCall = { ...toolCall, params: structuredClone(toolCall.params ?? {}) }
   const executableName = toolCall.execName ?? toolCall.name
   let assistantAction: AssistantActionBinding | undefined
-  let bindingRefusal: OrchestrationError | null = null
+  let bindingRefusal: OrchestrationError | null = (await isToolAllowed(executableName, execContext))
+    ? null
+    : new OrchestrationError('forbidden', TOOL_NOT_ALLOWED_MESSAGE)
   if (
+    !bindingRefusal &&
     execContext.requestMode === 'assistant' &&
     execContext.organizationId &&
     isAssistantIntegrationTool(getToolMetadata(executableName))

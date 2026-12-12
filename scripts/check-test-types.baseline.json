@@ -1471,8 +1471,7 @@
     "TS2322": 1
   },
   "apps/sim/lib/knowledge/application/documents.test.ts": {
-    "TS2322": 2,
-    "TS2739": 1
+    "TS2322": 2
   },
   "apps/sim/lib/knowledge/application/read-original-document.test.ts": {
     "TS2345": 1
@@ -2478,9 +2477,6 @@
   },
   "apps/sim/tools/enrow-hosting.test.ts": {
     "TS2345": 7
-  },
-  "apps/sim/tools/falai-hosting.test.ts": {
-    "TS2739": 2
   },
   "apps/sim/tools/file-message-operation-security.test.ts": {
     "TS2345": 1

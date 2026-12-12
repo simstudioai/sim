@@ -116,6 +116,7 @@ import { useTablesList } from '@/hooks/queries/tables'
 import { useWorkflows } from '@/hooks/queries/workflows'
 import { useWorkspaceFileAtPath, useWorkspaceFileLookup } from '@/hooks/queries/workspace-files'
 import { useWorkspaceUsageGate } from '@/hooks/queries/workspace-usage'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 
 interface OptionsItemData {
   title: string
@@ -2609,6 +2610,8 @@ function PersonalCredentialLinkDisplay({
 }: CredentialControlProps) {
   const workspaceId = useCredentialWorkspaceId()
   const { canEdit } = useUserPermissionsContext()
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const canAddToken = canEdit && isCapabilityAllowed('credentials.personal')
   const [tokenModalOpen, setTokenModalOpen] = useState(false)
   const provider = data.provider?.trim() ?? ''
   const name = getCredentialProviderDisplayName(provider)
@@ -2618,7 +2621,7 @@ function PersonalCredentialLinkDisplay({
     controlId,
     onConnected,
   })
-  if (!provider || (provider.toLowerCase() === 'gitlab' && !canEdit)) return null
+  if (!provider || (provider.toLowerCase() === 'gitlab' && !canAddToken)) return null
   const Icon = getCredentialIcon(provider) ?? Lock
   const connected = connection.status === 'connected'
   const label = connected
