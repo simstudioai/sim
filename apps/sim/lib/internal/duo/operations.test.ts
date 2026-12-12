@@ -225,7 +225,7 @@ describe('a dry run, which asks nobody', () => {
       params,
       registry: new ResolvedSecretTraceRegistry(),
       describe: () => ({ body: { username: 'ana' } }),
-      echo: duoSendPushTool.dryRunOutput,
+      echo: () => duoSendPushTool.dryRunOutput?.(AUTH) ?? {},
     })
 
     expect(response.output).toHaveProperty('verified', false)
