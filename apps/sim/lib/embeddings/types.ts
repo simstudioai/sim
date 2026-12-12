@@ -180,7 +180,7 @@ export interface EmbedOptions {
   /**
    * AWS access keys for a Bedrock model, from the Embeddings block. Without them
    * a Bedrock model signs with the deployment's own AWS credentials, which only
-   * a self-hosted deployment may use.
+   * a self-hosted deployment that sets `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` lends.
    */
   bedrockAccessKeys?: BedrockEmbeddingAccessKeys
   /** AWS Region for a Bedrock model. Defaults to the deployment's Bedrock Region. */

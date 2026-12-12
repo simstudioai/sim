@@ -228,7 +228,7 @@ function conditionHolds(subBlock: CatalogSubBlock, values: Record<string, unknow
 
 /**
  * `shouldSerializeSubBlock` (serializer/index.ts) over one catalog declaration. Env-gated hiding
- * (`hideWhenHosted` / `hideWhenEnvSet`) is deployment state the catalog does not carry, so it is
+ * (`hideWhenHosted` / `hideWhenDeploymentSupplies`) is deployment state the catalog does not carry, so it is
  * not applied.
  */
 function serializes(subBlock: CatalogSubBlock, inputs: ActivityInputs): boolean {

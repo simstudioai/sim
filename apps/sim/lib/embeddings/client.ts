@@ -12,7 +12,7 @@ import { getBYOKKey } from '@/lib/api-key/byok'
 import { getRotatingApiKey } from '@/lib/core/config/api-keys'
 import { getDefaultBedrockRegion } from '@/lib/core/config/aws'
 import { env, envNumber } from '@/lib/core/config/env'
-import { isHosted } from '@/lib/core/config/env-flags'
+import { isBedrockDeploymentCredentialsEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { isQuotaExhaustionBody } from '@/lib/core/errors/provider-quota'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
@@ -418,8 +418,9 @@ function resolveAzureProvider(
 /**
  * Bedrock signs with AWS credentials in an AWS Region. A caller's access keys
  * sign as the caller, a BYOK credential; without them the request signs with
- * the deployment's own AWS credentials, which only a self-hosted deployment may
- * lend out (on hosted Sim they are Sim's). Those are the operator's, like the
+ * the deployment's own AWS credentials, which only a self-hosted deployment that
+ * sets `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` lends out (on hosted Sim they are
+ * Sim's), knowledge-base embeddings included. Those are the operator's, like the
  * Azure OpenAI override or a self-hosted OpenAI key: a rejection reads as a
  * deployment problem rather than a customer key to replace, and the tokens are
  * recorded as usage, which is charged only where the operator enables billing.
@@ -431,7 +432,7 @@ function resolveBedrockProvider(
   options: Omit<EmbedOptions, 'projectInputs'>
 ): ResolvedProvider {
   const accessKeys = options.bedrockAccessKeys
-  if (!accessKeys && isHosted) {
+  if (!accessKeys && !isBedrockDeploymentCredentialsEnabled) {
     throw new EmbeddingConfigurationError()
   }
   const region = options.bedrockRegion || getDefaultBedrockRegion()

@@ -282,6 +282,13 @@ export const deploymentShapeSchema = z.object({
   invitationsDisabled: z.boolean().optional(),
   publicApiDisabled: z.boolean().optional(),
   /**
+   * Whether a Bedrock call without AWS keys or a saved AWS credential may sign with the
+   * deployment's own AWS credentials (`BEDROCK_USE_DEPLOYMENT_CREDENTIALS`); when true the
+   * Bedrock key fields are hidden while empty. Never true on hosted Sim. Optional for rolling compatibility
+   * with app versions that predate projecting it; readers treat absent as `false`.
+   */
+  bedrockDeploymentCredentials: z.boolean().optional(),
+  /**
    * The model new Agent, Router and Evaluator blocks start on: `DEFAULT_MODEL` once the server
    * has checked it against the catalog and the deployment's blacklists. Projected only by
    * `resolveServerDeploymentShape`, since the catalog is too heavy for the browser's graph.

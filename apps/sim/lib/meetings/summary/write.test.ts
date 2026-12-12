@@ -1,8 +1,9 @@
-import { resetEnvMock, setEnv } from '@sim/testing'
+import { resetEnvFlagsMock, resetEnvMock, setEnv, setEnvFlags } from '@sim/testing'
 import { providersMock, providersMockFns } from '@sim/testing/mocks/providers.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SummaryInput } from '@/lib/meetings/summary/prompt'
 import { writeSummary } from '@/lib/meetings/summary/write'
+import { ProviderError } from '@/providers/types'
 
 vi.mock('@/providers', () => providersMock)
 
@@ -38,11 +39,15 @@ beforeEach(() => {
   })
 })
 
-afterEach(resetEnvMock)
+afterEach(() => {
+  resetEnvMock()
+  resetEnvFlagsMock()
+})
 
 describe('writeSummary model selection', () => {
   it('runs a Bedrock default on the AWS credential chain, within its output limit', async () => {
     setEnv({ DEFAULT_MODEL: 'bedrock/deepseek.v3.2' })
+    setEnvFlags({ isBedrockDeploymentCredentialsEnabled: true })
 
     const summary = await writeSummary(input, services)
 
@@ -67,6 +72,22 @@ describe('writeSummary model selection', () => {
     })
   })
 
+  it('runs the built-in default when the deployment does not lend its AWS credentials to a Bedrock default', async () => {
+    setEnv({
+      DEFAULT_MODEL: 'bedrock/deepseek.v3.2',
+      ANTHROPIC_API_KEY_1: 'anthropic-platform-key',
+    })
+
+    const summary = await writeSummary(input, services)
+
+    expect(requested()).toMatchObject({
+      provider: 'anthropic',
+      model: 'claude-sonnet-5-5',
+      apiKey: 'anthropic-platform-key',
+    })
+    expect(summary.model).toBe('claude-sonnet-5-5')
+  })
+
   it('runs the built-in default when the platform holds no key for the configured model', async () => {
     setEnv({ DEFAULT_MODEL: 'gpt-4.1', ANTHROPIC_API_KEY_1: 'anthropic-platform-key' })
 
@@ -79,5 +100,49 @@ describe('writeSummary model selection', () => {
       maxTokens: 20_000,
     })
     expect(summary.model).toBe('claude-sonnet-5-5')
+  })
+
+  describe('a Bedrock default the deployment credentials cannot sign', () => {
+    beforeEach(() => {
+      setEnv({
+        DEFAULT_MODEL: 'bedrock/deepseek.v3.2',
+        ANTHROPIC_API_KEY_1: 'anthropic-platform-key',
+      })
+      setEnvFlags({ isBedrockDeploymentCredentialsEnabled: true })
+    })
+
+    function bedrockFailure(name: string, httpStatusCode: number): Error {
+      const awsError = Object.assign(new Error('AWS refused the request'), {
+        name,
+        $metadata: { httpStatusCode },
+      })
+      return new ProviderError(
+        awsError.message,
+        { startTime: '', endTime: '', duration: 0 },
+        { cause: awsError }
+      )
+    }
+
+    it.each([
+      ['an unresolvable credential chain', 'CredentialsProviderError', 0],
+      ['rejected credentials', 'UnrecognizedClientException', 403],
+      ['a role without Bedrock access', 'AccessDeniedException', 403],
+      ['expired credentials', 'ExpiredTokenException', 400],
+    ])('falls back to the built-in model on %s', async (_case, name, status) => {
+      execute.mockRejectedValueOnce(bedrockFailure(name, status))
+
+      const summary = await writeSummary(input, services)
+
+      expect(summary.model).toBe('claude-sonnet-5-5')
+      expect(execute.mock.calls.at(-1)?.[0]).toBe('anthropic')
+      expect(execute.mock.calls.at(-1)?.[1]).toMatchObject({ apiKey: 'anthropic-platform-key' })
+    })
+
+    it('fails on any other Bedrock error rather than switching models', async () => {
+      execute.mockRejectedValueOnce(bedrockFailure('ThrottlingException', 429))
+
+      await expect(writeSummary(input, services)).rejects.toThrow('AWS refused the request')
+      expect(execute).toHaveBeenCalledTimes(1)
+    })
   })
 })

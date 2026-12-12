@@ -70,9 +70,9 @@ app:
     NODE_ENV: "production"
     NEXT_TELEMETRY_DISABLED: "1"
 
-    # AWS Bedrock - when using IRSA (see serviceAccount below), the default credential chain
-    # resolves automatically. Setting this hides the credential fields in the Agent block UI.
-    NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS: "true"     # Uncomment if using Bedrock with IRSA
+    # AWS Bedrock - with IRSA (see serviceAccount below), lend the role to Bedrock calls that bring
+    # no access keys or saved AWS credential. This also hides the AWS key fields in the editor.
+    BEDROCK_USE_DEPLOYMENT_CREDENTIALS: "true"          # Remove to make every Bedrock call bring its own AWS credentials
 
     # AWS S3 Cloud Storage Configuration (RECOMMENDED for production)
     # Create S3 buckets in your AWS account and configure IAM permissions

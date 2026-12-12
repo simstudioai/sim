@@ -51,6 +51,7 @@ interface EnvFlagsMockState {
   isOllamaConfigured: boolean
   isAzureConfigured: boolean
   isCohereConfigured: boolean
+  isBedrockDeploymentCredentialsEnabled: boolean
   isPiCloudEnabled: boolean
   isInvitationsDisabled: boolean
   isPublicApiDisabled: boolean
@@ -104,6 +105,7 @@ const defaultEnvFlagsState: EnvFlagsMockState = {
   isOllamaConfigured: false,
   isAzureConfigured: false,
   isCohereConfigured: false,
+  isBedrockDeploymentCredentialsEnabled: false,
   isPiCloudEnabled: false,
   isInvitationsDisabled: false,
   isPublicApiDisabled: false,

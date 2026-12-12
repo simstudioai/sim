@@ -1788,14 +1788,27 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
       /**
        * Signs with the deployment's own AWS credentials (workload identity,
        * environment keys, or the task role), which no environment field can
-       * prove, so the model id is the only requirement. The Region defaults to
-       * `AWS_BEDROCK_REGION`, else a GovCloud `AWS_REGION`, else us-east-1.
+       * prove. What a field can state is that the operator lends them to
+       * Bedrock calls: the app refuses keyless Bedrock calls, these included,
+       * without `BEDROCK_USE_DEPLOYMENT_CREDENTIALS`. The deprecated
+       * `NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS` alias still works at runtime
+       * but is not offered here, so status points operators at the new name.
+       * The Region defaults to `AWS_BEDROCK_REGION`, else a GovCloud
+       * `AWS_REGION`, else us-east-1.
        */
       id: 'bedrock',
       label: 'AWS Bedrock',
       activation: { mode: 'any-present', keys: ['KB_EMBEDDING_MODEL'] },
       activeWhen: embeddingFamilyIs('bedrock'),
-      requires: envField('KB_EMBEDDING_MODEL'),
+      requires: allOf(
+        envField('KB_EMBEDDING_MODEL'),
+        envField('BEDROCK_USE_DEPLOYMENT_CREDENTIALS', {
+          validation: {
+            kind: 'truthy',
+            message: 'must be true so Titan may sign with the deployment AWS credentials',
+          },
+        })
+      ),
       optionalFields: [
         envField('AWS_BEDROCK_REGION'),
         embeddingOutputDimsField(BEDROCK_EMBEDDING_WIDTHS),
