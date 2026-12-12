@@ -7,8 +7,8 @@ import { KnowledgeIsoMark } from '@/app/workspace/[workspaceId]/components/resou
 const KNOWLEDGE_DOCS_URL = 'https://docs.sim.ai/knowledgebase'
 
 interface CreateKnowledgeEmptyStateProps {
-  /** Opens the create-base modal — the same action the header's primary chip runs. */
-  onCreate: () => void
+  /** Opens the create-base modal, as the header's primary chip does. Omit when creating is not allowed. */
+  onCreate?: () => void
   /** Mirrors the header chip's disabled state: no edit rights on the workspace. */
   createDisabled?: boolean
 }
@@ -27,7 +27,7 @@ export function KnowledgeEmptyState(props: KnowledgeEmptyStateProps) {
       }
       action={
         <>
-          {'onCreate' in props ? (
+          {'onCreate' in props && props.onCreate && (
             <Chip
               variant='primary'
               onClick={props.onCreate}
@@ -36,9 +36,8 @@ export function KnowledgeEmptyState(props: KnowledgeEmptyStateProps) {
             >
               New base
             </Chip>
-          ) : (
-            content?.action
           )}
+          {content?.action}
           <EmptyStateDocsLink href={KNOWLEDGE_DOCS_URL} />
         </>
       }

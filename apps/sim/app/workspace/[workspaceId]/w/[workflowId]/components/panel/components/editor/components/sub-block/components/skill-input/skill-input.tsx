@@ -36,7 +36,7 @@ export function SkillInput({
   const activeSearchTarget = useActiveSearchTarget()
   const { workspaceId } = useWorkflowScope()
 
-  const { config: permissionConfig } = usePermissionConfig()
+  const { isCapabilityAllowed } = usePermissionConfig()
   const { data: workspaceSkills = [] } = useSkills(workspaceId)
   const [value, setValue] = useSubBlockValue<StoredSkill[]>(blockId, subBlockId)
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -65,7 +65,7 @@ export function SkillInput({
 
   const selectedIds = useMemo(() => new Set(selectedSkills.map((s) => s.skillId)), [selectedSkills])
 
-  const skillsDisabled = permissionConfig.disableSkills
+  const skillsDisabled = !isCapabilityAllowed('skills.use')
 
   const skillGroups = useMemo((): ComboboxOptionGroup[] => {
     const groups: ComboboxOptionGroup[] = []

@@ -76,6 +76,7 @@ import {
 import { useGitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
+import { RequestMoreAccess } from '@/ee/access-requests/components/request-more-access'
 import { useCreateConnector } from '@/hooks/queries/kb/connectors'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 import { useSourceAccounts } from '@/hooks/queries/source-accounts'
@@ -108,6 +109,8 @@ interface AddConnectorModalProps {
   initialConnectorType?: string | null
   initialAccessMode?: ConnectorAccessSelection['accessMode']
   lockConnectorType?: boolean
+  /** The organization's policy on connecting a new account; a workspace's is read here. */
+  canConnectAccount?: boolean
   /** The entry point has already chosen how this source connects. */
   lockedAccessMode?: 'members' | 'admin'
   initialSyncIntervalMinutes?: number
@@ -126,6 +129,7 @@ export function AddConnectorModal({
   initialConnectorType,
   initialAccessMode = 'workspace',
   lockConnectorType = false,
+  canConnectAccount = true,
   lockedAccessMode,
   initialSyncIntervalMinutes = 1440,
   onCreated,
@@ -133,8 +137,19 @@ export function AddConnectorModal({
   scope: explicitScope,
 }: AddConnectorModalProps) {
   const metadataId = useId()
+  const {
+    isCapabilityAllowed,
+    integrationAvailability,
+    oauthServiceAvailability,
+    isIntegrationAvailabilityReady,
+    isIntegrationAvailabilityFetching,
+    isIntegrationAvailabilityLoading,
+    integrationAvailabilityError,
+    refetchIntegrationAvailability,
+  } = usePermissionConfig()
   const initialType =
     initialConnectorType &&
+    isCapabilityAllowed('knowledge.connectors', initialConnectorType) &&
     (!isSearchIndex || CONNECTOR_META_REGISTRY[initialConnectorType]?.search)
       ? initialConnectorType
       : null
@@ -223,15 +238,6 @@ export function AddConnectorModal({
     connectorConfig?.auth.mode === 'apiKey'
       ? !savedCredentialConfig || useApiKey
       : Boolean(apiKeyConfig && !isMembersMode && useApiKey)
-  const {
-    integrationAvailability,
-    oauthServiceAvailability,
-    isIntegrationAvailabilityReady,
-    isIntegrationAvailabilityFetching,
-    isIntegrationAvailabilityLoading,
-    integrationAvailabilityError,
-    refetchIntegrationAvailability,
-  } = usePermissionConfig()
   const { admin: allowAdmin, members: allowMembers } = connectorConfig
     ? getConnectorAccessAvailability(connectorConfig, integrationAvailability, {
         memberAccessAvailable,
@@ -316,6 +322,8 @@ export function AddConnectorModal({
   const canConnectOAuth =
     connectorConfig?.auth.mode === 'oauth' &&
     isConnectorCredentialTypeAllowed(connectorConfig.auth, access.accessMode, 'oauth')
+  const canAddOAuthAccount =
+    canConnectOAuth && canConnectAccount && isCapabilityAllowed('credentials.personal')
   const effectiveCredentialId =
     selectedCredentialId && credentials.some((credential) => credential.id === selectedCredentialId)
       ? selectedCredentialId
@@ -450,7 +458,7 @@ export function AddConnectorModal({
               value: credential.id,
               label: credential.name || credential.provider,
             })),
-            ...(canConnectOAuth
+            ...(canAddOAuthAccount
               ? [
                   {
                     value: '__connect_new__',
@@ -616,9 +624,10 @@ export function AddConnectorModal({
   }
 
   const term = searchTerm.toLowerCase().trim()
-  const entries = isSearchIndex
-    ? CONNECTOR_ENTRIES.filter(([, config]) => config.search)
-    : CONNECTOR_ENTRIES
+  const entries = CONNECTOR_ENTRIES.filter(
+    ([type, config]) =>
+      (!isSearchIndex || config.search) && isCapabilityAllowed('knowledge.connectors', type)
+  )
   const filteredEntries = term
     ? entries.filter(
         ([, config]) =>
@@ -686,9 +695,14 @@ export function AddConnectorModal({
                   ))}
                   {filteredEntries.length === 0 && (
                     <SettingsEmptyState variant='inline'>
-                      {CONNECTOR_ENTRIES.length === 0 ? 'No sources available' : 'No sources found'}
+                      {entries.length === 0 ? 'No sources available' : 'No sources found'}
                     </SettingsEmptyState>
                   )}
+                  <RequestMoreAccess
+                    scope={scope}
+                    kind='knowledge_connector'
+                    prompt='Need another source?'
+                  />
                 </div>
               </div>
             </div>
@@ -791,7 +805,7 @@ export function AddConnectorModal({
                                 icon: withBrandIcon(connectorConfig.icon),
                               })
                             ),
-                            ...(canConnectOAuth
+                            ...(canAddOAuthAccount
                               ? [
                                   {
                                     label:

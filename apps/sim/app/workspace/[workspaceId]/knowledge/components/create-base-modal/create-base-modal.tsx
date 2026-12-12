@@ -35,6 +35,7 @@ import { formatFileSize, validateKnowledgeBaseFile } from '@/lib/uploads/utils/f
 import { ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
 import { useKnowledgeUpload } from '@/app/workspace/[workspaceId]/knowledge/hooks/use-knowledge-upload'
 import { useCreateKnowledgeBase, useDeleteKnowledgeBase } from '@/hooks/queries/kb/knowledge'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 
 const logger = createLogger('CreateBaseModal')
 
@@ -174,6 +175,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
   const params = useParams()
   const workspaceId = params.workspaceId as string
 
+  const { isCapabilityAllowed } = usePermissionConfig()
   const createKnowledgeBaseMutation = useCreateKnowledgeBase()
   const deleteKnowledgeBaseMutation = useDeleteKnowledgeBase()
 
@@ -493,15 +495,17 @@ export const CreateBaseModal = memo(function CreateBaseModal({
             </ChipModalField>
           )}
 
-          <ChipModalField
-            type='file'
-            title='Upload documents'
-            accept={ACCEPT_ATTRIBUTE}
-            multiple
-            onChange={processFiles}
-            description='PDF, DOC, DOCX, TXT, CSV, XLS, XLSX, MD, PPT, PPTX, HTML, JSONL (max 20 files, 100MB each, 500MB total)'
-            error={fileError}
-          />
+          {isCapabilityAllowed('knowledge.upload') && (
+            <ChipModalField
+              type='file'
+              title='Upload documents'
+              accept={ACCEPT_ATTRIBUTE}
+              multiple
+              onChange={processFiles}
+              description='PDF, DOC, DOCX, TXT, CSV, XLS, XLSX, MD, PPT, PPTX, HTML, JSONL (max 20 files, 100MB each, 500MB total)'
+              error={fileError}
+            />
+          )}
 
           {files.length > 0 && (
             <ChipModalField type='custom' title='Selected files'>

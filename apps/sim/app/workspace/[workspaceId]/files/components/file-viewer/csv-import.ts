@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { CSV_PREVIEW_MAX_ROWS } from '@/lib/api/contracts/workspace-file-table'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { useImportFileAsTable } from '@/hooks/queries/tables'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useImportTrayStore } from '@/stores/table/import-tray/store'
 
 export type CsvImportFileDescriptor = Pick<WorkspaceFileRecord, 'id' | 'key' | 'name'>
@@ -22,6 +23,8 @@ export function useCsvTruncationImport(
   readOnly = false
 ) {
   const router = useRouter()
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const canImport = isCapabilityAllowed('tables.create')
   const importFile = useImportFileAsTable()
 
   // Guards against a double-tap on the toast action kicking off two parallel imports of the same
@@ -69,8 +72,10 @@ export function useCsvTruncationImport(
     if (readOnly || !truncated || notifiedKeyRef.current === file.key) return
     notifiedKeyRef.current = file.key
     toast.warning(`Showing the first ${CSV_PREVIEW_MAX_ROWS.toLocaleString()} rows`, {
-      description: 'Import this file as a table to view all of its rows.',
-      action: { label: 'Import as a table', onClick: importAsTable },
+      ...(canImport && {
+        description: 'Import this file as a table to view all of its rows.',
+        action: { label: 'Import as a table', onClick: importAsTable },
+      }),
     })
-  }, [readOnly, truncated, file.key, importAsTable])
+  }, [readOnly, truncated, file.key, canImport, importAsTable])
 }

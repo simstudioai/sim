@@ -25,6 +25,7 @@ import {
 } from '@/ee/access-requests/components/search-params'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/ee/access-requests/components/status'
 import { ACCESS_REQUEST_MAX_SEARCH_LENGTH } from '@/ee/access-requests/lib/constants'
+import { ACCESS_REQUEST_CATALOG_KINDS } from '@/ee/access-requests/lib/types'
 import {
   ACCESS_REQUEST_PAGE_SIZE,
   useDiscoverAccessRequests,
@@ -48,7 +49,7 @@ export function AccessRequestsSettings({
   const actions = standalone
     ? [{ text: 'Back to Sim', onSelect: () => router.push(APP_ENTRY_PATH) }]
     : undefined
-  const [{ view: selectedView, search, page, requestId }, setParams] = useQueryStates(
+  const [{ view: selectedView, search, page, requestId, kind }, setParams] = useQueryStates(
     accessRequestSettingsSearchParams,
     accessRequestUrlOptions
   )
@@ -66,6 +67,7 @@ export function AccessRequestsSettings({
   const catalog = useDiscoverAccessRequests({
     ...scope,
     search: view === 'catalog' ? debouncedSearch : '',
+    targetKind: view === 'catalog' ? (kind ?? undefined) : undefined,
     state: 'requestable',
     limit: view === 'catalog' ? ACCESS_REQUEST_PAGE_SIZE : 1,
     offset: view === 'catalog' ? offset : 0,
@@ -88,7 +90,13 @@ export function AccessRequestsSettings({
           ]}
           value={view}
           onChange={(value) =>
-            void setParams({ view: value, page: 0, requestId: null, 'request-id': null })
+            void setParams({
+              view: value,
+              page: 0,
+              kind: null,
+              requestId: null,
+              'request-id': null,
+            })
           }
         />
       )}
@@ -112,6 +120,14 @@ export function AccessRequestsSettings({
             <p className='text-[var(--text-muted)] text-sm'>
               Your organization has paused new requests.
             </p>
+          )}
+          {view === 'catalog' && kind && (
+            <div className='flex items-center justify-between gap-2'>
+              <p className='text-[var(--text-muted)] text-sm'>
+                Showing {ACCESS_REQUEST_CATALOG_KINDS[kind]}
+              </p>
+              <Chip onClick={() => void setParams({ kind: null, page: 0 })}>Show all</Chip>
+            </div>
           )}
           {searchPending || currentQuery.isPending ? (
             <SettingsEmptyState variant='inline'>

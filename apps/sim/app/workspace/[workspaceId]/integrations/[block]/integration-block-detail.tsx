@@ -165,16 +165,23 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
   const matchingTemplates = getTemplatesForBlock(integration.type)
   const suggestedSkills = getSuggestedSkillsForBlock(integration.type)
   const oauthService = resolveOAuthServiceForIntegration(integration)
-  const { integrationAvailability, isLoading: permissionConfigLoading } = usePermissionConfig()
+  const {
+    integrationAvailability,
+    isCapabilityAllowed,
+    isLoading: permissionConfigLoading,
+  } = usePermissionConfig()
+  const canConnectPersonal = isCapabilityAllowed('credentials.personal')
   const { chatEnabled } = useDeploymentShape()
   const availability = integrationAvailability.get(integration.type.toLowerCase())
   const oauthAvailable =
-    oauthService?.authType === 'oauth' && (availability?.oauthAvailable ?? true)
+    canConnectPersonal &&
+    oauthService?.authType === 'oauth' &&
+    (availability?.oauthAvailable ?? true)
   const [oauthOpen, setOAuthOpen] = useState(false)
   const [personalTokenOpen, setPersonalTokenOpen] = useState(false)
   const isGitLab = integration.slug === 'gitlab'
   const deploymentAvailable = availability?.state === 'ready' || availability?.state === 'limited'
-  const personalTokenAvailable = isGitLab && deploymentAvailable
+  const personalTokenAvailable = canConnectPersonal && isGitLab && deploymentAvailable
 
   const { data: credentials = [], isPending: credentialsLoading } = useWorkspaceCredentials({
     workspaceId,

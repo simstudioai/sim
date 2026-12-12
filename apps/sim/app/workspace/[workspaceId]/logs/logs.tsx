@@ -101,6 +101,7 @@ import {
 } from '@/hooks/queries/logs'
 import { useWorkflowMap, useWorkflows } from '@/hooks/queries/workflows'
 import { useDebounce } from '@/hooks/use-debounce'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useUrlSort } from '@/hooks/use-url-sort'
 import { useFilterStore } from '@/stores/logs/filters/store'
 import { CORE_TRIGGER_TYPES } from '@/stores/logs/filters/types'
@@ -144,6 +145,8 @@ const LOG_COLUMNS: ResourceColumn[] = [
   { id: 'trigger', header: 'Trigger' },
   { id: 'duration', header: 'Duration' },
 ]
+
+const LOG_COLUMNS_WITHOUT_COST = LOG_COLUMNS.filter((column) => column.id !== 'cost')
 
 interface LogSelectionState {
   selectedLogId: string | null
@@ -320,6 +323,9 @@ export default function Logs() {
     onClear: onClearSort,
   } = useUrlSort(logSortParams, logFilterUrlKeys)
   const userPermissions = useUserPermissionsContext()
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const canExport = isCapabilityAllowed('logs.export')
+  const canViewCost = isCapabilityAllowed('logs.cost')
 
   const [contextMenuOpen, setContextMenuOpen] = useState(false)
   const [contextMenuPosition, setContextMenuPosition] = useState({ x: 0, y: 0 })
@@ -933,8 +939,8 @@ export default function Logs() {
     []
   )
   const suggestionEngine = useMemo(
-    () => new SearchSuggestions(workflowsData, foldersData, triggersData),
-    [workflowsData, foldersData, triggersData]
+    () => new SearchSuggestions(workflowsData, foldersData, triggersData, canViewCost),
+    [workflowsData, foldersData, triggersData, canViewCost]
   )
 
   const handleFiltersChange = useCallback(
@@ -1094,14 +1100,14 @@ export default function Logs() {
       options: [
         { id: 'date', label: 'Date' },
         { id: 'duration', label: 'Duration' },
-        { id: 'cost', label: 'Cost' },
+        ...(canViewCost ? [{ id: 'cost', label: 'Cost' }] : []),
         { id: 'status', label: 'Status' },
       ],
       active: activeSort,
       onSort,
       onClear: onClearSort,
     }),
-    [activeSort, onSort, onClearSort]
+    [activeSort, canViewCost, onSort, onClearSort]
   )
 
   const searchConfig = useMemo<SearchConfig>(
@@ -1140,12 +1146,16 @@ export default function Logs() {
 
   const headerActions = useMemo<ResourceAction[]>(
     () => [
-      {
-        text: 'Export',
-        icon: Download,
-        onSelect: handleExport,
-        disabled: !userPermissions.canEdit || isExporting || !hasExportableLogs,
-      },
+      ...(canExport
+        ? [
+            {
+              text: 'Export',
+              icon: Download,
+              onSelect: handleExport,
+              disabled: !userPermissions.canEdit || isExporting || !hasExportableLogs,
+            },
+          ]
+        : []),
       getLogsRefreshAction({
         newLogCount: isDashboardView ? 0 : newLogCount,
         hasUpdates: !isDashboardView && hasSnapshotUpdates,
@@ -1171,6 +1181,7 @@ export default function Logs() {
       isVisuallyRefreshing,
       handleRefresh,
       handleExport,
+      canExport,
       userPermissions.canEdit,
       isExporting,
       hasExportableLogs,
@@ -1210,7 +1221,7 @@ export default function Logs() {
           <Resource.Table
             apiRef={resourceTableRef}
             virtualized
-            columns={LOG_COLUMNS}
+            columns={canViewCost ? LOG_COLUMNS : LOG_COLUMNS_WITHOUT_COST}
             rows={rows}
             emptyState={showEmptyState ? <LogsEmptyState /> : undefined}
             selectedRowId={selectedLogId}
