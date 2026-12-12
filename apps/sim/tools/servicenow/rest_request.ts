@@ -11,9 +11,9 @@ import {
   readListPaging,
 } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
-import type { ToolConfig } from '@/tools/types'
+import type { HttpMethod, ToolConfig } from '@/tools/types'
 
-const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
+const METHODS: ReadonlySet<string> = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
 
 /** Headers the connection supplies, or that could steer the request somewhere else. */
 const RESERVED_HEADERS = new Set([
@@ -49,10 +49,10 @@ export function restRequestHeaders(value: unknown): Record<string, string> {
   return headers
 }
 
-function methodOf(params: Pick<ServiceNowRestRequestParams, 'method'>): string {
+function methodOf(params: Pick<ServiceNowRestRequestParams, 'method'>): HttpMethod {
   const method = String(params.method || 'GET').toUpperCase()
   if (!METHODS.has(method)) throw new Error('method must be GET, POST, PUT, PATCH or DELETE')
-  return method
+  return method as HttpMethod
 }
 
 export const restRequestTool: ToolConfig<

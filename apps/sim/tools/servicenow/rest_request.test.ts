@@ -9,8 +9,9 @@ const auth = {
   password: 'not-a-real-password',
 }
 
-const urlFor = (path: string, query?: unknown) =>
-  restRequestTool.request.url({ ...auth, path, query } as never) as string
+const buildUrl = restRequestTool.request.url as (params: unknown) => string
+
+const urlFor = (path: string, query?: unknown) => buildUrl({ ...auth, path, query })
 
 describe('a REST request can only reach the connected instance under /api/', () => {
   it.each([
