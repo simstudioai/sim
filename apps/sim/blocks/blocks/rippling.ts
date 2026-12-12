@@ -845,11 +845,20 @@ export const RipplingBlock: BlockConfig = {
       id: 'addressType',
       title: 'Address Type',
       type: 'dropdown',
-      options: [
+      /** Only create seeds Home; an update leads with "No change" so it does not resend a type. */
+      options: ({ values } = { values: {} }) => [
+        ...(values?.operation === 'create_work_location' ? [] : [{ label: 'No change', id: '' }]),
         { label: 'Home', id: 'HOME' },
         { label: 'Work', id: 'WORK' },
         { label: 'Other', id: 'OTHER' },
       ],
+      value: (p) =>
+        p?.operation === 'create_work_location'
+          ? 'HOME'
+          : p?.operation === 'update_work_location'
+            ? ''
+            : undefined,
+      dependsOn: ['operation'],
       mode: 'advanced',
       condition: { field: 'operation', value: [...WORK_LOCATION_WRITE_OPS] },
     },
