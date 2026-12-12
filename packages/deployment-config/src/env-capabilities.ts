@@ -1531,6 +1531,66 @@ export const OCR_CAPABILITY = defineCapability({
 } as const)
 
 /**
+ * `ALLOWED_MODEL_PROVIDERS`: the model provider ids (`bedrock`, `azure-openai`, …) a deployment
+ * limits itself to, trimmed and lowercased, or `null` when the setting is unset or lists no id,
+ * which allows every provider. An id that names no provider stays in the list and matches
+ * nothing, so a list of unknown ids allows no provider at all rather than every one.
+ */
+export function parseAllowedModelProviders(raw: EnvCapabilityValue): string[] | null {
+  if (typeof raw !== 'string') return null
+  const ids = raw
+    .split(',')
+    .map((id) => id.trim().toLowerCase())
+    .filter(Boolean)
+  return ids.length > 0 ? ids : null
+}
+
+/**
+ * The model provider id `ALLOWED_MODEL_PROVIDERS` names each embedding provider by. Gemini
+ * embeddings use the `google` provider's key; Cohere serves only embeddings, so `cohere` is an
+ * id the allowlist takes for them alone.
+ */
+export const EMBEDDING_PROVIDER_ALLOWLIST_IDS = {
+  openai: 'openai',
+  'azure-openai': 'azure-openai',
+  openrouter: 'openrouter',
+  gemini: 'google',
+  cohere: 'cohere',
+  mistral: 'mistral',
+  ollama: 'ollama',
+  bedrock: 'bedrock',
+} as const
+
+type AllowlistedEmbeddingProvider = keyof typeof EMBEDDING_PROVIDER_ALLOWLIST_IDS
+
+/** Whether a parsed `ALLOWED_MODEL_PROVIDERS` lets `provider` serve embeddings. */
+export function isEmbeddingProviderAllowed(
+  provider: AllowlistedEmbeddingProvider,
+  allowed: readonly string[] | null
+): boolean {
+  return allowed === null || allowed.includes(EMBEDDING_PROVIDER_ALLOWLIST_IDS[provider])
+}
+
+/**
+ * Reports a knowledge-embedding provider `ALLOWED_MODEL_PROVIDERS` leaves out, so setup status
+ * shows the same refusal the runtime gives rather than a provider that reads as ready.
+ */
+function validateEmbeddingProviderAllowed(
+  provider: AllowlistedEmbeddingProvider,
+  values: EnvCapabilityValues
+): readonly EnvProviderValidationIssue[] {
+  const allowed = parseAllowedModelProviders(readValue(values, 'ALLOWED_MODEL_PROVIDERS'))
+  if (isEmbeddingProviderAllowed(provider, allowed)) return []
+  return [
+    {
+      kind: 'invalid',
+      fields: ['ALLOWED_MODEL_PROVIDERS'],
+      message: `ALLOWED_MODEL_PROVIDERS does not include ${EMBEDDING_PROVIDER_ALLOWLIST_IDS[provider]}`,
+    },
+  ]
+}
+
+/**
  * Model families a knowledge base can be indexed with.
  *
  * `KB_EMBEDDING_MODEL` names a model rather than a provider, so the family is
@@ -1692,7 +1752,10 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         envField('KB_EMBEDDING_MODEL'),
         embeddingOutputDimsField(OPENAI_EMBEDDING_WIDTHS),
       ],
-      validate: validateEmbeddingModelWidth,
+      validate: (values) => [
+        ...validateEmbeddingModelWidth(values),
+        ...validateEmbeddingProviderAllowed('azure-openai', values),
+      ],
     },
     {
       id: 'openai',
@@ -1712,7 +1775,10 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         envField('KB_EMBEDDING_MODEL'),
         embeddingOutputDimsField(OPENAI_EMBEDDING_WIDTHS),
       ],
-      validate: validateEmbeddingModelWidth,
+      validate: (values) => [
+        ...validateEmbeddingModelWidth(values),
+        ...validateEmbeddingProviderAllowed('openai', values),
+      ],
     },
     {
       id: 'openrouter',
@@ -1729,7 +1795,10 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         envField('KB_EMBEDDING_MODEL'),
         embeddingOutputDimsField(OPENAI_EMBEDDING_WIDTHS),
       ],
-      validate: validateEmbeddingModelWidth,
+      validate: (values) => [
+        ...validateEmbeddingModelWidth(values),
+        ...validateEmbeddingProviderAllowed('openrouter', values),
+      ],
     },
     {
       id: 'gemini',
@@ -1749,7 +1818,10 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         envField('KB_EMBEDDING_MODEL')
       ),
       optionalFields: [embeddingOutputDimsField(GEMINI_EMBEDDING_WIDTHS)],
-      validate: validateEmbeddingModelWidth,
+      validate: (values) => [
+        ...validateEmbeddingModelWidth(values),
+        ...validateEmbeddingProviderAllowed('gemini', values),
+      ],
     },
     {
       /**
@@ -1783,6 +1855,7 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         })
       ),
       optionalFields: [embeddingOutputDimsField(OLLAMA_EMBEDDING_WIDTHS)],
+      validate: (values) => validateEmbeddingProviderAllowed('ollama', values),
     },
     {
       /**
@@ -1813,7 +1886,10 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         envField('AWS_BEDROCK_REGION'),
         embeddingOutputDimsField(BEDROCK_EMBEDDING_WIDTHS),
       ],
-      validate: validateEmbeddingModelWidth,
+      validate: (values) => [
+        ...validateEmbeddingModelWidth(values),
+        ...validateEmbeddingProviderAllowed('bedrock', values),
+      ],
     },
   ],
 } as const)

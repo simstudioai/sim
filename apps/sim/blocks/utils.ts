@@ -296,6 +296,14 @@ interface ModelOption {
   searchTerms?: readonly string[]
 }
 
+/** Whether a sub-block is a model field offering Sim's model catalog, as the model blocks' are. */
+export function isCatalogModelField(subBlock: Pick<SubBlockConfig, 'id' | 'options'>): boolean {
+  return (
+    subBlock.id === 'model' &&
+    (MODEL_OPTION_SOURCES.has(subBlock.options) || subBlock.options === getAgentModelOptions)
+  )
+}
+
 /** Whether a sub-block is a model field whose options offer Auto (Agent, Router, Evaluator). */
 export function offersAutoModel(subBlock: Pick<SubBlockConfig, 'id' | 'options'>): boolean {
   return (

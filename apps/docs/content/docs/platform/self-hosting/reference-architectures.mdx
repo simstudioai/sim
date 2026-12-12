@@ -60,12 +60,13 @@ The same chart runs in `us-gov-west-1` and `us-gov-east-1`. What changes:
 
 **Knowledge-base embeddings.** Set `KB_EMBEDDING_MODEL=amazon.titan-embed-text-v2:0` to embed with Amazon Titan Text Embeddings V2, the text-embedding model Bedrock serves in both GovCloud Regions. Calls sign with the IRSA role in `AWS_BEDROCK_REGION` (or `AWS_REGION`), so they also need `BEDROCK_USE_DEPLOYMENT_CREDENTIALS=true`, and knowledge bases are created at 1,024 dimensions. Bases created before the change keep their original model. Titan takes one chunk per call, so Sim sends several calls at once and backs off when Bedrock throttles. Each call counts against `KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE`. For Bedrock, it and `KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE` default to Titan's Service Quotas defaults, 6,000 calls and 300,000 tokens a minute (see [Embedding admission](/platform/self-hosting/environment-variables#embedding-admission)); to index large documents faster, raise your Titan quota in Service Quotas, then both settings to match.
 
-Without an Anthropic key, new blocks need a default model on Bedrock. Set it, with the role lent to Bedrock calls, in the app's environment:
+**Model providers.** Set `ALLOWED_MODEL_PROVIDERS=bedrock` so Sim sends model data only to Bedrock: every other provider, including providers added in later releases, is hidden and refused for models, embeddings, OCR, reranking, media reads and generation, and AI field generation (see [`ALLOWED_MODEL_PROVIDERS`](/platform/self-hosting/environment-variables) for what each falls back to). It does not configure the Mothership's own models, or integration blocks that call other vendors, which `ALLOWED_INTEGRATIONS` governs. New blocks also need a default model on Bedrock, and keyless Bedrock calls need the role lent to them. Set all three in the app's environment:
 
 ```yaml
 app:
   env:
     BEDROCK_USE_DEPLOYMENT_CREDENTIALS: "true"
+    ALLOWED_MODEL_PROVIDERS: bedrock
     DEFAULT_MODEL: bedrock/anthropic.claude-sonnet-5-5
 ```
 

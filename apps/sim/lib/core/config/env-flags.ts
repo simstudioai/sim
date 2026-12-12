@@ -12,6 +12,7 @@ import {
   isSandboxKindAvailable,
   knowledgeEmbeddingFamily,
   LLM_KEY_POOLS,
+  parseAllowedModelProviders,
 } from '@sim/deployment-config/env-capabilities'
 import {
   getRegistrationPolicy,
@@ -696,6 +697,15 @@ export function getBlacklistedProvidersFromEnv(): string[] {
   return env.BLACKLISTED_PROVIDERS.split(',')
     .map((p) => p.trim().toLowerCase())
     .filter(Boolean)
+}
+
+/**
+ * The model provider ids `ALLOWED_MODEL_PROVIDERS` limits the deployment to, or `null` when it is
+ * unset or empty (every provider allowed). Read it through `isModelProviderHidden`
+ * (`@/lib/core/config/model-providers`), which also applies `BLACKLISTED_PROVIDERS`.
+ */
+export function getAllowedModelProvidersFromEnv(): string[] | null {
+  return parseAllowedModelProviders(env.ALLOWED_MODEL_PROVIDERS)
 }
 
 /**

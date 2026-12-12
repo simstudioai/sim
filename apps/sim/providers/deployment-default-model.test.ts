@@ -69,6 +69,24 @@ describe('resolveDeploymentDefaultModel', () => {
     expect(warn).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps a default on a provider ALLOWED_MODEL_PROVIDERS names', () => {
+    setEnv({ DEFAULT_MODEL: BEDROCK_SONNET })
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    expect(resolveDeploymentDefaultModel()).toBe(BEDROCK_SONNET)
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it.each<[string, string[], string[]]>([
+    ['ALLOWED_MODEL_PROVIDERS leaves its provider out', ['anthropic'], []],
+    ['BLACKLISTED_PROVIDERS hides a provider the allowlist names', ['bedrock'], ['bedrock']],
+  ])('falls back when %s', (_condition, allowed, blocked) => {
+    setEnv({ DEFAULT_MODEL: BEDROCK_SONNET })
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(allowed)
+    envFlagsMockFns.getBlacklistedProvidersFromEnv.mockReturnValue(blocked)
+    expect(resolveDeploymentDefaultModel()).toBe(DEFAULT_BLOCK_MODEL)
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+
   it.each(['bedrock/anthropic.*', BEDROCK_SONNET])(
     'falls back when BLACKLISTED_MODELS hides the model: %s',
     (blacklisted) => {
@@ -82,6 +100,13 @@ describe('resolveDeploymentDefaultModel', () => {
     setEnv({ DEFAULT_MODEL: BEDROCK_SONNET, BLACKLISTED_MODELS: 'gpt-*' })
     expect(resolveDeploymentDefaultModel()).toBe(BEDROCK_SONNET)
     setEnv({ DEFAULT_MODEL: BEDROCK_SONNET, BLACKLISTED_MODELS: 'bedrock/*' })
+    expect(resolveDeploymentDefaultModel()).toBe(DEFAULT_BLOCK_MODEL)
+  })
+
+  it('answers afresh when the allowlist changes', () => {
+    setEnv({ DEFAULT_MODEL: BEDROCK_SONNET })
+    expect(resolveDeploymentDefaultModel()).toBe(BEDROCK_SONNET)
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['openai'])
     expect(resolveDeploymentDefaultModel()).toBe(DEFAULT_BLOCK_MODEL)
   })
 })

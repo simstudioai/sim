@@ -1,10 +1,12 @@
 /**
  * @vitest-environment node
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { envFlagsMockFns, resetEnvFlagsMock, resetEnvMock, setEnv } from '@sim/testing'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   GeminiImageExtractionError,
   requestGeminiImageExtraction,
+  resolveGeminiImageKey,
 } from '@/lib/knowledge/documents/image-extraction-gemini'
 
 const fetchMock = vi.fn<typeof fetch>()
@@ -107,5 +109,19 @@ describe('requestGeminiImageExtraction', () => {
     const failure = await call().catch((error: unknown) => error)
     expect(failure).toMatchObject({ status: 400, detail: 'INVALID_ARGUMENT API_KEY_INVALID' })
     expect(String(failure)).not.toContain('Echoed request content')
+  })
+})
+
+describe('resolveGeminiImageKey', () => {
+  afterEach(() => {
+    resetEnvMock()
+    resetEnvFlagsMock()
+  })
+
+  it('withholds the Gemini key when ALLOWED_MODEL_PROVIDERS leaves Google out', async () => {
+    setEnv({ GEMINI_API_KEY: 'gemini-key' })
+    expect(await resolveGeminiImageKey(null)).toEqual({ apiKey: 'gemini-key', isBYOK: false })
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    expect(await resolveGeminiImageKey(null)).toBeNull()
   })
 })

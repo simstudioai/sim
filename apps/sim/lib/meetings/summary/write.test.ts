@@ -1,4 +1,4 @@
-import { resetEnvFlagsMock, resetEnvMock, setEnv, setEnvFlags } from '@sim/testing'
+import { envFlagsMockFns, resetEnvFlagsMock, resetEnvMock, setEnv, setEnvFlags } from '@sim/testing'
 import { providersMock, providersMockFns } from '@sim/testing/mocks/providers.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SummaryInput } from '@/lib/meetings/summary/prompt'
@@ -102,6 +102,17 @@ describe('writeSummary model selection', () => {
     expect(summary.model).toBe('claude-sonnet-5-5')
   })
 
+  it('sends the transcript nowhere when the built-in default it would fall back to is not allowed', async () => {
+    setEnv({
+      DEFAULT_MODEL: 'bedrock/deepseek.v3.2',
+      ANTHROPIC_API_KEY_1: 'anthropic-platform-key',
+    })
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+
+    await expect(writeSummary(input, services)).rejects.toThrow('ALLOWED_MODEL_PROVIDERS')
+    expect(execute).not.toHaveBeenCalled()
+  })
+
   describe('a Bedrock default the deployment credentials cannot sign', () => {
     beforeEach(() => {
       setEnv({
@@ -136,6 +147,14 @@ describe('writeSummary model selection', () => {
       expect(summary.model).toBe('claude-sonnet-5-5')
       expect(execute.mock.calls.at(-1)?.[0]).toBe('anthropic')
       expect(execute.mock.calls.at(-1)?.[1]).toMatchObject({ apiKey: 'anthropic-platform-key' })
+    })
+
+    it('fails with the AWS error instead of sending the transcript to a provider not allowed', async () => {
+      envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+      execute.mockRejectedValueOnce(bedrockFailure('AccessDeniedException', 403))
+
+      await expect(writeSummary(input, services)).rejects.toThrow('AWS refused the request')
+      expect(execute.mock.calls.map(([provider]) => provider)).toEqual(['bedrock'])
     })
 
     it('fails on any other Bedrock error rather than switching models', async () => {

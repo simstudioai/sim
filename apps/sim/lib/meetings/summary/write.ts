@@ -4,6 +4,7 @@ import { isRecordLike } from '@sim/utils/object'
 import { z } from 'zod'
 import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys'
 import { isBedrockDeploymentCredentialsEnabled } from '@/lib/core/config/env-flags'
+import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 import { SummaryError } from '@/lib/meetings/summary/errors'
 import {
   COMBINE_SYSTEM_PROMPT,
@@ -18,7 +19,7 @@ import { type SummaryAnswer, summarySchema } from '@/lib/meetings/summary/schema
 import { executeProviderRequest } from '@/providers'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
-import { getMaxOutputTokensForModel } from '@/providers/models'
+import { findProviderFromModel, getMaxOutputTokensForModel } from '@/providers/models'
 import type { ProviderResponse } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'
 
@@ -66,7 +67,8 @@ function summaryModelFor(model: string, apiKey: string | undefined): SummaryMode
  * The deployment's default model when this path can sign for it: a platform key pool that
  * holds a key (Google's pool is `gemini`), or Bedrock on the deployment's AWS credentials where
  * `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` lends them. Otherwise the built-in default on its own
- * platform key, as summaries ran before `DEFAULT_MODEL`.
+ * platform key, as summaries ran before `DEFAULT_MODEL`, unless the deployment hides that
+ * model's provider: the transcript is then sent nowhere and the summary fails.
  */
 function selectSummaryModel(): SummaryModel {
   const configured = resolveDeploymentDefaultModel()
@@ -78,7 +80,18 @@ function selectSummaryModel(): SummaryModel {
     const pool = provider === 'google' ? 'gemini' : provider
     if (hasRotatingApiKey(pool)) return summaryModelFor(configured, getRotatingApiKey(pool))
   }
+  if (isBuiltInModelRefused()) {
+    throw new Error(
+      `Meeting summaries have no model to run on: this deployment has no usable credentials for ${configured}, or does not allow it, and its ALLOWED_MODEL_PROVIDERS or BLACKLISTED_PROVIDERS refuses the built-in ${DEFAULT_BLOCK_MODEL}. Set DEFAULT_MODEL to a model of an allowed provider that has a platform key, or to a Bedrock model with BEDROCK_USE_DEPLOYMENT_CREDENTIALS=true.`
+    )
+  }
   return builtInSummaryModel()
+}
+
+/** Whether the deployment hides the built-in default's provider, so no summary may fall back to it. */
+function isBuiltInModelRefused(): boolean {
+  const provider = findProviderFromModel(DEFAULT_BLOCK_MODEL)
+  return provider !== null && isModelProviderHidden(provider)
 }
 
 /** The built-in default on its own platform key, as summaries ran before `DEFAULT_MODEL`. */
@@ -203,9 +216,11 @@ export async function writeSummary(
     /**
      * Lending is the operator's statement that the deployment can sign for Bedrock; when its
      * credentials cannot (a missing role, no model access), the summary still gets written on
-     * the built-in model. Any other failure is the summary's own and is not retried elsewhere.
+     * the built-in model, where the deployment allows its provider. Any other failure is the
+     * summary's own and is not retried elsewhere.
      */
     if (target.provider !== 'bedrock' || !isAwsCredentialFailure(error)) throw error
+    if (isBuiltInModelRefused()) throw error
     logger.warn('Bedrock default model could not sign with the deployment credentials', {
       model: target.model,
     })

@@ -232,9 +232,13 @@
               "type": "string",
               "description": "Region for Bedrock calls that name none, knowledge-base embeddings included. Defaults to AWS_REGION when that is a GovCloud Region, otherwise 'us-east-1'."
             },
+            "ALLOWED_MODEL_PROVIDERS": {
+              "type": "string",
+              "description": "Comma-separated provider IDs to allow, e.g. 'bedrock'. Sim sends model data to no other provider (models, embeddings, OCR, reranking, media reads and generation, AI field generation), including providers added in later releases. Combines with BLACKLISTED_PROVIDERS. Empty allows every provider."
+            },
             "DEFAULT_MODEL": {
               "type": "string",
-              "description": "Model new Agent, Router and Evaluator blocks start on, and that a block with no model runs, e.g. 'bedrock/anthropic.claude-sonnet-5-5'. Empty uses 'claude-sonnet-5-5'; an unknown or blacklisted id falls back to it with a warning."
+              "description": "Model new Agent, Router and Evaluator blocks start on, and that a block with no model runs, e.g. 'bedrock/anthropic.claude-sonnet-5-5'. Empty uses 'claude-sonnet-5-5'; an unknown id, or one BLACKLISTED_PROVIDERS, BLACKLISTED_MODELS or ALLOWED_MODEL_PROVIDERS hides, falls back to it with a warning."
             },
             "AZURE_ACS_CONNECTION_STRING": {
               "type": "string",

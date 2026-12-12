@@ -1,4 +1,4 @@
-import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { envFlagsMockFns, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { embeddingsMock, embeddingsMockFns } from '@sim/testing/mocks/embeddings.mock'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -66,6 +66,18 @@ describe('Bedrock embeddings without AWS keys', () => {
     expect(response.status).toBe(400)
     expect((await response.json()).error).toContain(
       'This deployment does not lend its AWS credentials to Bedrock embeddings'
+    )
+    expect(mockEmbed).not.toHaveBeenCalled()
+  })
+
+  it('names the provider allowlist, not the missing credentials, when Bedrock is not allowed', async () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['openai'])
+
+    const response = await executeEmbedding(keylessBedrock, {})
+
+    expect(response.status).toBe(403)
+    expect((await response.json()).error).toContain(
+      'ALLOWED_MODEL_PROVIDERS does not include bedrock'
     )
     expect(mockEmbed).not.toHaveBeenCalled()
   })
