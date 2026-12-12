@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-12",
   "integrations": [
     {
       "type": "onepassword",
@@ -7133,7 +7133,7 @@
       "slug": "crowdstrike",
       "name": "CrowdStrike",
       "description": "Investigate and respond to CrowdStrike Falcon alerts, hosts, IOCs, and vulnerabilities",
-      "longDescription": "Triage alerts, contain hosts, manage host groups and custom indicators of compromise, review Spotlight vulnerabilities, run read-only Real Time Response commands, read Case Management cases, and query Identity Protection sensors.",
+      "longDescription": "Triage alerts, find hosts by hostname or other filters, contain hosts, manage host groups and custom indicators of compromise, review Spotlight vulnerabilities, run read-only Real Time Response commands, read Case Management cases, and query Identity Protection sensors.",
       "bgColor": "#E01F3D",
       "iconName": "CrowdStrikeIcon",
       "docsUrl": "https://docs.sim.ai/integrations/crowdstrike",
@@ -7149,6 +7149,14 @@
         {
           "name": "Update Alerts",
           "description": "Update CrowdStrike Falcon alerts by composite ID: change status, assign or unassign an analyst, add or remove tags, append a comment, or toggle visibility (PATCH /alerts/entities/alerts/v3). This modifies live alerts in the Falcon console. Requires the \"Alerts: Write\" API scope."
+        },
+        {
+          "name": "Query Hosts",
+          "description": "Search CrowdStrike Falcon hosts by hostname, IP, platform, or any other Falcon Query Language filter and return their host agent IDs (GET /devices/queries/devices/v1). The IDs are the ones Perform Host Action accepts, for example to contain a host. Requires the \"Hosts: Read\" API scope."
+        },
+        {
+          "name": "Get Host Details",
+          "description": "Get CrowdStrike Falcon host records for one or more host agent IDs (POST /devices/entities/devices/v2), including hostname, status, platform, IP addresses, and last-seen time. Requires the \"Hosts: Read\" API scope."
         },
         {
           "name": "Perform Host Action",
@@ -7231,7 +7239,7 @@
           "description": "Aggregate CrowdStrike Identity Protection sensors from a JSON aggregate query body (POST /identity-protection/aggregates/devices/GET/v1). These are the domain controllers Falcon Identity Protection monitors, not Falcon endpoint sensors. Requires the \"Identity Protection Entities: Read\" API scope."
         }
       ],
-      "operationCount": 23,
+      "operationCount": 25,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -7239,7 +7247,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "monitoring", "incident-management", "automation"],
-      "updatedAt": "2026-11-11"
+      "updatedAt": "2026-12-12"
     },
     {
       "type": "crunchbase_v2",
@@ -25719,12 +25727,28 @@
           "description": "Get an identity from the current /identities/v1 service by ID."
         },
         {
+          "name": "Set Lifecycle State",
+          "description": "Set an identity's lifecycle state, for example to move a leaver to an inactive state (POST /identities/v1/{identity-id}/set-lifecycle-state). SailPoint applies the state's account actions asynchronously and returns the account activity that tracks them. Requires a personal access token with the idn:identity-lifecycle-state:manage scope from an ORG_ADMIN; SailPoint does not accept client-credentials API clients for this call."
+        },
+        {
           "name": "List Accounts",
           "description": "List accounts with documented filtering, sorting, detail, and pagination."
         },
         {
           "name": "Get Account",
           "description": "Get an account from the current /accounts/v1 service by ID."
+        },
+        {
+          "name": "Disable Account",
+          "description": "Submit a task to disable a source account (POST /accounts/v1/{id}/disable). SailPoint runs the change asynchronously and returns the task ID. Requires the idn:accounts-state:manage scope and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level."
+        },
+        {
+          "name": "Enable Account",
+          "description": "Submit a task to enable a source account (POST /accounts/v1/{id}/enable). SailPoint runs the change asynchronously and returns the task ID. Requires the idn:accounts-state:manage scope and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level."
+        },
+        {
+          "name": "Unlock Account",
+          "description": "Submit a task to unlock a source account (POST /accounts/v1/{id}/unlock). SailPoint runs the change asynchronously and returns the task ID. Requires the idn:accounts-state:manage scope (plus idn:accounts-provisioning:manage when forcing provisioning) and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level."
         },
         {
           "name": "Get Account Entitlements",
@@ -25859,7 +25883,7 @@
           "description": "Get the current status of a SailPoint background task by ID."
         }
       ],
-      "operationCount": 40,
+      "operationCount": 44,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -25867,7 +25891,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "automation"],
-      "updatedAt": "2026-11-11"
+      "updatedAt": "2026-12-12"
     },
     {
       "type": "salesforce",

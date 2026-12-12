@@ -14,6 +14,8 @@ const SAILPOINT_OPERATIONS = [
   'sailpoint_approve_access_request',
   'sailpoint_cancel_access_request',
   'sailpoint_decide_certification_review_items',
+  'sailpoint_disable_account',
+  'sailpoint_enable_account',
   'sailpoint_get_access_profile',
   'sailpoint_get_access_profile_entitlements',
   'sailpoint_get_access_request_config',
@@ -50,12 +52,21 @@ const SAILPOINT_OPERATIONS = [
   'sailpoint_search',
   'sailpoint_search_aggregate',
   'sailpoint_search_count',
+  'sailpoint_set_lifecycle_state',
   'sailpoint_sign_off_certification',
+  'sailpoint_unlock_account',
 ] as const
 
 type SailPointOperation = (typeof SAILPOINT_OPERATIONS)[number]
 
 const SAILPOINT_OPERATION_SET: ReadonlySet<string> = new Set(SAILPOINT_OPERATIONS)
+
+/** Account-state changes SailPoint runs as a task, keyed by account ID. */
+const ACCOUNT_STATE_OPERATIONS = [
+  'sailpoint_disable_account',
+  'sailpoint_enable_account',
+  'sailpoint_unlock_account',
+]
 
 const ID_OPERATIONS = [
   'sailpoint_get_identity',
@@ -76,6 +87,7 @@ const ID_OPERATIONS = [
   'sailpoint_decide_certification_review_items',
   'sailpoint_sign_off_certification',
   'sailpoint_get_task_status',
+  ...ACCOUNT_STATE_OPERATIONS,
 ]
 
 const SEARCH_OPERATIONS = [
@@ -133,6 +145,8 @@ const ACCEPTED_OUTPUT_OPERATIONS = [
   'sailpoint_cancel_access_request',
   'sailpoint_approve_access_request',
   'sailpoint_reject_access_request',
+  ...ACCOUNT_STATE_OPERATIONS,
+  'sailpoint_set_lifecycle_state',
 ]
 
 export const SailPointBlock: BlockConfig = {
@@ -158,8 +172,15 @@ export const SailPointBlock: BlockConfig = {
         sailpoint_search_aggregate: ['Aggregate SailPoint search results'],
         sailpoint_list_identities: ['List SailPoint identities'],
         sailpoint_get_identity: ['Read a SailPoint identity'],
+        sailpoint_set_lifecycle_state: [
+          { text: 'Set the lifecycle state of identity', field: 'identityId', core: true },
+          { text: 'to', field: 'lifecycleStateId', core: true },
+        ],
         sailpoint_list_accounts: ['List SailPoint accounts'],
         sailpoint_get_account: ['Read a SailPoint account'],
+        sailpoint_disable_account: [{ text: 'Disable SailPoint account', field: 'id', core: true }],
+        sailpoint_enable_account: [{ text: 'Enable SailPoint account', field: 'id', core: true }],
+        sailpoint_unlock_account: [{ text: 'Unlock SailPoint account', field: 'id', core: true }],
         sailpoint_get_account_entitlements: ['List entitlements on a SailPoint account'],
         sailpoint_get_account_selections: ['Resolve eligible SailPoint accounts for a request'],
         sailpoint_list_entitlements: ['List SailPoint entitlements'],
@@ -212,8 +233,12 @@ export const SailPointBlock: BlockConfig = {
         { label: 'Search Aggregate', id: 'sailpoint_search_aggregate' },
         { label: 'List Identities', id: 'sailpoint_list_identities' },
         { label: 'Get Identity', id: 'sailpoint_get_identity' },
+        { label: 'Set Lifecycle State', id: 'sailpoint_set_lifecycle_state' },
         { label: 'List Accounts', id: 'sailpoint_list_accounts' },
         { label: 'Get Account', id: 'sailpoint_get_account' },
+        { label: 'Disable Account', id: 'sailpoint_disable_account' },
+        { label: 'Enable Account', id: 'sailpoint_enable_account' },
+        { label: 'Unlock Account', id: 'sailpoint_unlock_account' },
         { label: 'Get Account Entitlements', id: 'sailpoint_get_account_entitlements' },
         { label: 'Get Account Selections', id: 'sailpoint_get_account_selections' },
         { label: 'List Entitlements', id: 'sailpoint_list_entitlements' },
@@ -1119,6 +1144,46 @@ export const SailPointBlock: BlockConfig = {
       required: { field: 'operation', value: 'sailpoint_reject_access_request' },
     },
     {
+      id: 'forceProvisioning',
+      title: 'Force Provisioning',
+      type: 'dropdown',
+      options: [
+        { label: 'No (default)', id: 'false' },
+        { label: 'Yes - also write the change to the source', id: 'true' },
+      ],
+      value: () => 'false',
+      condition: { field: 'operation', value: ACCOUNT_STATE_OPERATIONS },
+      mode: 'advanced',
+    },
+    {
+      id: 'unlockIdnAccount',
+      title: 'Unlock SailPoint Account',
+      type: 'dropdown',
+      options: [
+        { label: 'No (default)', id: 'false' },
+        { label: 'Yes - also unlock the SailPoint account', id: 'true' },
+      ],
+      value: () => 'false',
+      condition: { field: 'operation', value: 'sailpoint_unlock_account' },
+      mode: 'advanced',
+    },
+    {
+      id: 'identityId',
+      title: 'Identity ID',
+      type: 'short-input',
+      placeholder: 'Identity whose lifecycle state to set',
+      condition: { field: 'operation', value: 'sailpoint_set_lifecycle_state' },
+      required: { field: 'operation', value: 'sailpoint_set_lifecycle_state' },
+    },
+    {
+      id: 'lifecycleStateId',
+      title: 'Lifecycle State ID',
+      type: 'short-input',
+      placeholder: 'Lifecycle state ID from the identity profile',
+      condition: { field: 'operation', value: 'sailpoint_set_lifecycle_state' },
+      required: { field: 'operation', value: 'sailpoint_set_lifecycle_state' },
+    },
+    {
       id: 'sourceId',
       title: 'Source ID',
       type: 'short-input',
@@ -1193,6 +1258,8 @@ export const SailPointBlock: BlockConfig = {
       'sailpoint_approve_access_request',
       'sailpoint_cancel_access_request',
       'sailpoint_decide_certification_review_items',
+      'sailpoint_disable_account',
+      'sailpoint_enable_account',
       'sailpoint_get_access_profile',
       'sailpoint_get_access_profile_entitlements',
       'sailpoint_get_access_request_config',
@@ -1229,7 +1296,9 @@ export const SailPointBlock: BlockConfig = {
       'sailpoint_search',
       'sailpoint_search_aggregate',
       'sailpoint_search_count',
+      'sailpoint_set_lifecycle_state',
       'sailpoint_sign_off_certification',
+      'sailpoint_unlock_account',
     ],
     config: {
       tool: (params) => {
@@ -1452,6 +1521,20 @@ export const SailPointBlock: BlockConfig = {
           case 'sailpoint_get_task_status':
             setStr('id', params.id)
             break
+          case 'sailpoint_disable_account':
+          case 'sailpoint_enable_account':
+            setStr('id', params.id)
+            setBoolean('forceProvisioning', params.forceProvisioning)
+            break
+          case 'sailpoint_unlock_account':
+            setStr('id', params.id)
+            setBoolean('forceProvisioning', params.forceProvisioning)
+            setBoolean('unlockIdnAccount', params.unlockIdnAccount)
+            break
+          case 'sailpoint_set_lifecycle_state':
+            setStr('identityId', params.identityId)
+            setStr('lifecycleStateId', params.lifecycleStateId)
+            break
           case 'sailpoint_decide_certification_review_items':
             setStr('id', params.id)
             setJson('decisions', params.decisions)
@@ -1648,6 +1731,16 @@ export const SailPointBlock: BlockConfig = {
       type: 'boolean',
       description: 'Reprocess every account during aggregation',
     },
+    forceProvisioning: {
+      type: 'boolean',
+      description: 'Also write an account-state change to the source',
+    },
+    unlockIdnAccount: {
+      type: 'boolean',
+      description: 'Also unlock the SailPoint account after an unlock',
+    },
+    identityId: { type: 'string', description: 'Identity whose lifecycle state to set' },
+    lifecycleStateId: { type: 'string', description: 'Lifecycle state ID to set' },
   },
 
   outputs: {
@@ -1778,6 +1871,16 @@ export const SailPointBlock: BlockConfig = {
       type: 'number',
       description: 'HTTP status returned by SailPoint for the write',
       condition: { field: 'operation', value: ACCEPTED_OUTPUT_OPERATIONS },
+    },
+    taskId: {
+      type: 'string',
+      description: 'ID of the SailPoint task that carries out the account-state change',
+      condition: { field: 'operation', value: ACCOUNT_STATE_OPERATIONS },
+    },
+    accountActivityId: {
+      type: 'string',
+      description: 'Account activity ID that tracks a lifecycle-state change',
+      condition: { field: 'operation', value: 'sailpoint_set_lifecycle_state' },
     },
     newRequests: {
       type: 'json',

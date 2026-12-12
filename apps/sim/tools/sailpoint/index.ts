@@ -2,6 +2,8 @@ export {
   sailpointApproveAccessRequestTool,
   sailpointCancelAccessRequestTool,
   sailpointDecideCertificationReviewItemsTool,
+  sailpointDisableAccountTool,
+  sailpointEnableAccountTool,
   sailpointGetAccessProfileEntitlementsTool,
   sailpointGetAccessProfileTool,
   sailpointGetAccessRequestConfigTool,
@@ -38,6 +40,8 @@ export {
   sailpointSearchAggregateTool,
   sailpointSearchCountTool,
   sailpointSearchTool,
+  sailpointSetLifecycleStateTool,
   sailpointSignOffCertificationTool,
+  sailpointUnlockAccountTool,
 } from '@/tools/sailpoint/definitions'
 export * from '@/tools/sailpoint/types'

@@ -45,6 +45,7 @@ import {
 } from '@/tools/sailpoint/outputs'
 import type {
   SailPointAccessRequestStatusParams,
+  SailPointAccountStateParams,
   SailPointApprovalDecisionParams,
   SailPointCancelAccessRequestParams,
   SailPointCertificationDecision,
@@ -72,7 +73,9 @@ import type {
   SailPointSearchCountParams,
   SailPointSearchParams,
   SailPointSegmentedListParams,
+  SailPointSetLifecycleStateParams,
   SailPointSourceItemRef,
+  SailPointUnlockAccountParams,
 } from '@/tools/sailpoint/types'
 import { SAILPOINT_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { InternalToolConfig, ToolConfig, ToolParameterItemSchema } from '@/tools/types'
@@ -1224,6 +1227,127 @@ export const sailpointSignOffCertificationTool = defineSailPointTool<SailPointGe
     'Signed-off identity certification'
   ),
 })
+
+const FORCE_PROVISIONING_PARAM = {
+  type: 'boolean',
+  required: false,
+  visibility: 'user-or-llm',
+  description:
+    'Also write the change to the account on the source, for accounts that are not in sync with it',
+} as const
+
+const ACCOUNT_STATE_TASK_OUTPUTS = {
+  ...sailpointAcceptedOutputs,
+  taskId: {
+    type: 'string',
+    description: 'ID of the SailPoint task that carries out the change; it runs asynchronously',
+    optional: true,
+    nullable: true,
+  },
+} as const satisfies ToolConfig['outputs']
+
+function accountStateInput(params: SailPointAccountStateParams): Record<string, unknown> {
+  return {
+    id: requireNonEmptyString(params.id, 'Account ID'),
+    forceProvisioning:
+      typeof params.forceProvisioning === 'boolean' ? params.forceProvisioning : undefined,
+  }
+}
+
+export const sailpointDisableAccountTool = defineSailPointTool<SailPointAccountStateParams>({
+  id: 'sailpoint_disable_account',
+  name: 'SailPoint Disable Account',
+  description:
+    'Submit a task to disable a source account (POST /accounts/v1/{id}/disable). SailPoint runs the change asynchronously and returns the task ID. Requires the idn:accounts-state:manage scope and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level.',
+  effect: 'write',
+  params: {
+    ...sailpointCredentialParams,
+    id: { ...ID_PARAM, description: 'Account ID' },
+    forceProvisioning: FORCE_PROVISIONING_PARAM,
+  },
+  input: accountStateInput,
+  outputs: ACCOUNT_STATE_TASK_OUTPUTS,
+})
+
+export const sailpointEnableAccountTool = defineSailPointTool<SailPointAccountStateParams>({
+  id: 'sailpoint_enable_account',
+  name: 'SailPoint Enable Account',
+  description:
+    'Submit a task to enable a source account (POST /accounts/v1/{id}/enable). SailPoint runs the change asynchronously and returns the task ID. Requires the idn:accounts-state:manage scope and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level.',
+  effect: 'write',
+  params: {
+    ...sailpointCredentialParams,
+    id: { ...ID_PARAM, description: 'Account ID' },
+    forceProvisioning: FORCE_PROVISIONING_PARAM,
+  },
+  input: accountStateInput,
+  outputs: ACCOUNT_STATE_TASK_OUTPUTS,
+})
+
+export const sailpointUnlockAccountTool = defineSailPointTool<SailPointUnlockAccountParams>({
+  id: 'sailpoint_unlock_account',
+  name: 'SailPoint Unlock Account',
+  description:
+    'Submit a task to unlock a source account (POST /accounts/v1/{id}/unlock). SailPoint runs the change asynchronously and returns the task ID. Requires the idn:accounts-state:manage scope (plus idn:accounts-provisioning:manage when forcing provisioning) and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level.',
+  effect: 'write',
+  params: {
+    ...sailpointCredentialParams,
+    id: { ...ID_PARAM, description: 'Account ID' },
+    forceProvisioning: FORCE_PROVISIONING_PARAM,
+    unlockIdnAccount: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: "Also unlock the identity's SailPoint account once the unlock completes",
+    },
+  },
+  input: (params) => ({
+    ...accountStateInput(params),
+    unlockIdnAccount:
+      typeof params.unlockIdnAccount === 'boolean' ? params.unlockIdnAccount : undefined,
+  }),
+  outputs: ACCOUNT_STATE_TASK_OUTPUTS,
+})
+
+export const sailpointSetLifecycleStateTool = defineSailPointTool<SailPointSetLifecycleStateParams>(
+  {
+    id: 'sailpoint_set_lifecycle_state',
+    name: 'SailPoint Set Lifecycle State',
+    description:
+      "Set an identity's lifecycle state, for example to move a leaver to an inactive state (POST /identities/v1/{identity-id}/set-lifecycle-state). SailPoint applies the state's account actions asynchronously and returns the account activity that tracks them. Requires a personal access token with the idn:identity-lifecycle-state:manage scope from an ORG_ADMIN; SailPoint does not accept client-credentials API clients for this call.",
+    effect: 'write',
+    params: {
+      ...sailpointCredentialParams,
+      identityId: {
+        type: 'string',
+        required: true,
+        visibility: 'user-or-llm',
+        description: 'Identity ID',
+      },
+      lifecycleStateId: {
+        type: 'string',
+        required: true,
+        visibility: 'user-or-llm',
+        description: 'ID of the lifecycle state to set, from the identity profile',
+      },
+    },
+    input: (params) => ({
+      identityId: requireNonEmptyString(params.identityId, 'Identity ID'),
+      lifecycleStateId: requireNonEmptyString(params.lifecycleStateId, 'Lifecycle state ID'),
+    }),
+    outputs: {
+      accepted: sailpointAcceptedOutputs.accepted,
+      status: { type: 'number', description: 'Provider response status (normally 200)' },
+      accountActivityId: {
+        type: 'string',
+        description:
+          'Account activity (identity request) ID that tracks the change; read it with Get Account Activity',
+        optional: true,
+        nullable: true,
+      },
+    },
+  }
+)
 
 export const sailpointGetTaskStatusTool = defineSailPointTool<SailPointGetByIdParams>({
   id: 'sailpoint_get_task_status',

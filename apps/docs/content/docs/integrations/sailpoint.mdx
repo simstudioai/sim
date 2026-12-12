@@ -28,13 +28,19 @@ Access requests are asynchronous. A successful submission returns SailPoint's `n
 
 Use **Get Access Request Config** to inspect the tenant's request-on-behalf-of and machine-identity settings. Use **Get Entitlement Request Config** to inspect one entitlement's grant, revocation, duration, approval, and form requirements before constructing a request. These configuration reads help a workflow avoid offering a request shape the tenant or entitlement does not permit.
 
+## Account state and lifecycle
+
+**Disable Account**, **Enable Account**, and **Unlock Account** act on one source account by its account ID. SailPoint runs each change as an asynchronous task and returns its `taskId`; the account is not changed yet when the step finishes. These need the `idn:accounts-state:manage` scope and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level; unlocking with **Force Provisioning** also needs `idn:accounts-provisioning:manage`.
+
+**Set Lifecycle State** moves an identity to a lifecycle state, for example an inactive state for a leaver, which then applies that state's account actions. It needs the lifecycle state's ID from the identity profile, a user-context PAT from an ORG_ADMIN with `idn:identity-lifecycle-state:manage` (SailPoint does not accept client-credentials API clients for this call), and returns an `accountActivityId` to follow with **Get Account Activity**.
+
 ## Imports
 
 Account and entitlement imports upload a CSV to a source and return a task that can be followed with **Get Task Status**. Sim caps each uploaded CSV at 25 MiB and does not automatically poll the task. The file must be available to the workflow owner, and the source must support the corresponding import operation.
 
 ## Supported workflows
 
-The 40 actions cover six connected workflows: search and entity lookup; account, entitlement, role, access-profile, and source inventory; access-request configuration and account-selection discovery; access request submission, cancellation, approval, rejection, and status; campaign and certification review, decision, and sign-off; and CSV import plus task monitoring. Provider-defined objects such as account attributes and Search documents remain JSON because their fields depend on the tenant, source, index, and field projection.
+The 44 actions cover seven connected workflows: search and entity lookup; account, entitlement, role, access-profile, and source inventory; account disable, enable, and unlock plus identity lifecycle changes; access-request configuration and account-selection discovery; access request submission, cancellation, approval, rejection, and status; campaign and certification review, decision, and sign-off; and CSV import plus task monitoring. Provider-defined objects such as account attributes and Search documents remain JSON because their fields depend on the tenant, source, index, and field projection.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
@@ -122,6 +128,52 @@ Approve or revoke 1-250 review items in an identity certification.
 |   ↳ `hasErrors` | boolean | Whether the certification has errors |
 |   ↳ `errorMessage` | string | Certification error message |
 |   ↳ `phase` | string | Certification phase |
+
+</ReferenceDetails>
+
+### SailPoint Disable Account
+
+Submit a task to disable a source account (POST /accounts/v1/\{id\}/disable). SailPoint runs the change asynchronously and returns the task ID. Requires the idn:accounts-state:manage scope and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `id` | string | Yes | Account ID |
+| `forceProvisioning` | boolean | No | Also write the change to the account on the source, for accounts that are not in sync with it |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Whether SailPoint accepted the asynchronous action |
+| `status` | number | Provider response status \(normally 202\) |
+| `taskId` | string | ID of the SailPoint task that carries out the change; it runs asynchronously |
+
+</ReferenceDetails>
+
+### SailPoint Enable Account
+
+Submit a task to enable a source account (POST /accounts/v1/\{id\}/enable). SailPoint runs the change asynchronously and returns the task ID. Requires the idn:accounts-state:manage scope and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `id` | string | Yes | Account ID |
+| `forceProvisioning` | boolean | No | Also write the change to the account on the source, for accounts that are not in sync with it |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Whether SailPoint accepted the asynchronous action |
+| `status` | number | Provider response status \(normally 202\) |
+| `taskId` | string | ID of the SailPoint task that carries out the change; it runs asynchronously |
 
 </ReferenceDetails>
 
@@ -1791,6 +1843,29 @@ Count documents matching a complete SailPoint search body.
 
 </ReferenceDetails>
 
+### SailPoint Set Lifecycle State
+
+Set an identity's lifecycle state, for example to move a leaver to an inactive state (POST /identities/v1/\{identity-id\}/set-lifecycle-state). SailPoint applies the state's account actions asynchronously and returns the account activity that tracks them. Requires a personal access token with the idn:identity-lifecycle-state:manage scope from an ORG_ADMIN; SailPoint does not accept client-credentials API clients for this call.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `identityId` | string | Yes | Identity ID |
+| `lifecycleStateId` | string | Yes | ID of the lifecycle state to set, from the identity profile |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Whether SailPoint accepted the asynchronous action |
+| `status` | number | Provider response status \(normally 200\) |
+| `accountActivityId` | string | Account activity \(identity request\) ID that tracks the change; read it with Get Account Activity |
+
+</ReferenceDetails>
+
 ### SailPoint Sign Off Certification
 
 Sign off a completed identity certification.
@@ -1825,6 +1900,30 @@ Sign off a completed identity certification.
 |   ↳ `hasErrors` | boolean | Whether the certification has errors |
 |   ↳ `errorMessage` | string | Certification error message |
 |   ↳ `phase` | string | Certification phase |
+
+</ReferenceDetails>
+
+### SailPoint Unlock Account
+
+Submit a task to unlock a source account (POST /accounts/v1/\{id\}/unlock). SailPoint runs the change asynchronously and returns the task ID. Requires the idn:accounts-state:manage scope (plus idn:accounts-provisioning:manage when forcing provisioning) and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `id` | string | Yes | Account ID |
+| `forceProvisioning` | boolean | No | Also write the change to the account on the source, for accounts that are not in sync with it |
+| `unlockIdnAccount` | boolean | No | Also unlock the identity's SailPoint account once the unlock completes |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Whether SailPoint accepted the asynchronous action |
+| `status` | number | Provider response status \(normally 202\) |
+| `taskId` | string | ID of the SailPoint task that carries out the change; it runs asynchronously |
 
 </ReferenceDetails>
 

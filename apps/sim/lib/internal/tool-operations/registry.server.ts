@@ -707,6 +707,7 @@ const CROWDSTRIKE_TOOL_IDS = [
   'crowdstrike_execute_rtr_command',
   'crowdstrike_get_alert_details',
   'crowdstrike_get_case_details',
+  'crowdstrike_get_host_details',
   'crowdstrike_get_host_group_details',
   'crowdstrike_get_indicator_details',
   'crowdstrike_get_rtr_command_status',
@@ -719,6 +720,7 @@ const CROWDSTRIKE_TOOL_IDS = [
   'crowdstrike_query_alerts',
   'crowdstrike_query_cases',
   'crowdstrike_query_host_groups',
+  'crowdstrike_query_hosts',
   'crowdstrike_query_indicators',
   'crowdstrike_query_sensors',
   'crowdstrike_query_vulnerabilities',
@@ -1217,6 +1219,8 @@ const SAILPOINT_TOOL_IDS = [
   'sailpoint_approve_access_request',
   'sailpoint_cancel_access_request',
   'sailpoint_decide_certification_review_items',
+  'sailpoint_disable_account',
+  'sailpoint_enable_account',
   'sailpoint_get_access_request_config',
   'sailpoint_get_account_selections',
   'sailpoint_get_access_profile',
@@ -1253,7 +1257,9 @@ const SAILPOINT_TOOL_IDS = [
   'sailpoint_search',
   'sailpoint_search_aggregate',
   'sailpoint_search_count',
+  'sailpoint_set_lifecycle_state',
   'sailpoint_sign_off_certification',
+  'sailpoint_unlock_account',
 ] as const
 
 const LATEX_TOOL_IDS = ['latex_compile'] as const

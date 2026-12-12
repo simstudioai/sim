@@ -808,6 +808,23 @@ const schemas = {
     approvalId: requiredString('Approval ID'),
     comment: requiredString('Comment', 10_000),
   }),
+  sailpoint_disable_account: operationSchema('sailpoint_disable_account', {
+    id: requiredString('Account ID'),
+    forceProvisioning: z.boolean().optional(),
+  }),
+  sailpoint_enable_account: operationSchema('sailpoint_enable_account', {
+    id: requiredString('Account ID'),
+    forceProvisioning: z.boolean().optional(),
+  }),
+  sailpoint_unlock_account: operationSchema('sailpoint_unlock_account', {
+    id: requiredString('Account ID'),
+    forceProvisioning: z.boolean().optional(),
+    unlockIdnAccount: z.boolean().optional(),
+  }),
+  sailpoint_set_lifecycle_state: operationSchema('sailpoint_set_lifecycle_state', {
+    identityId: requiredString('Identity ID'),
+    lifecycleStateId: requiredString('Lifecycle state ID'),
+  }),
   sailpoint_get_task_status: operationSchema('sailpoint_get_task_status', {
     id: requiredString('Task ID'),
   }),

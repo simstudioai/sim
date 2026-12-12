@@ -209,6 +209,19 @@ export interface SailPointAccessRequestStatusParams extends SailPointListParams 
   requestState?: 'EXECUTING'
 }
 
+export interface SailPointAccountStateParams extends SailPointGetByIdParams {
+  forceProvisioning?: boolean
+}
+
+export interface SailPointUnlockAccountParams extends SailPointAccountStateParams {
+  unlockIdnAccount?: boolean
+}
+
+export interface SailPointSetLifecycleStateParams extends SailPointCredentials {
+  identityId: string
+  lifecycleStateId: string
+}
+
 export interface SailPointLoadAccountsParams extends SailPointCredentials {
   sourceId: string
   file?: unknown

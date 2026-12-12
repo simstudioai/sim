@@ -4,6 +4,8 @@
     "sailpoint_approve_access_request": "approveAccessRequest",
     "sailpoint_cancel_access_request": "cancelAccessRequest",
     "sailpoint_decide_certification_review_items": "decideCertificationReviewItems",
+    "sailpoint_disable_account": "disableAccount",
+    "sailpoint_enable_account": "enableAccount",
     "sailpoint_get_access_profile": "getAccessProfile",
     "sailpoint_get_access_profile_entitlements": "getAccessProfileEntitlements",
     "sailpoint_get_access_request_config": "getAccessRequestConfig",
@@ -40,6 +42,8 @@
     "sailpoint_search": "search",
     "sailpoint_search_aggregate": "searchAggregate",
     "sailpoint_search_count": "searchCount",
-    "sailpoint_sign_off_certification": "signOffCertification"
+    "sailpoint_set_lifecycle_state": "setLifecycleState",
+    "sailpoint_sign_off_certification": "signOffCertification",
+    "sailpoint_unlock_account": "unlockAccount"
   }
 }

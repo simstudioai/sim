@@ -2064,6 +2064,8 @@ const toolIds: string[] = JSON.parse(
 ,\
 "crowdstrike_get_case_details"\
 ,\
+"crowdstrike_get_host_details"\
+,\
 "crowdstrike_get_host_group_details"\
 ,\
 "crowdstrike_get_indicator_details"\
@@ -2087,6 +2089,8 @@ const toolIds: string[] = JSON.parse(
 "crowdstrike_query_cases"\
 ,\
 "crowdstrike_query_host_groups"\
+,\
+"crowdstrike_query_hosts"\
 ,\
 "crowdstrike_query_indicators"\
 ,\
@@ -9744,6 +9748,10 @@ const toolIds: string[] = JSON.parse(
 ,\
 "sailpoint_decide_certification_review_items"\
 ,\
+"sailpoint_disable_account"\
+,\
+"sailpoint_enable_account"\
+,\
 "sailpoint_get_access_profile"\
 ,\
 "sailpoint_get_access_profile_entitlements"\
@@ -9816,7 +9824,11 @@ const toolIds: string[] = JSON.parse(
 ,\
 "sailpoint_search_count"\
 ,\
+"sailpoint_set_lifecycle_state"\
+,\
 "sailpoint_sign_off_certification"\
+,\
+"sailpoint_unlock_account"\
 ,\
 "salesforce_create_account"\
 ,\
