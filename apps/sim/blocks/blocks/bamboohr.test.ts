@@ -7,8 +7,13 @@ import { BambooHRBlock } from '@/blocks/blocks/bamboohr'
 import type { SubBlockConfig } from '@/blocks/types'
 import { buildBlockToolParamsTransform, prepareToolExecution } from '@/providers/utils'
 import {
+  bamboohrApproveTimeOffRequestTool,
+  bamboohrCancelTimeOffRequestTool,
   bamboohrCreateEmployeeTool,
   bamboohrCreateTableRowTool,
+  bamboohrCreateTimeOffRequestTool,
+  bamboohrDenyTimeOffRequestTool,
+  bamboohrUpdateApplicationStatusTool,
   bamboohrUpdateEmployeeTool,
   bamboohrUpdateTableRowTool,
 } from '@/tools/bamboohr'
@@ -41,28 +46,75 @@ const WRITES = [
     args: { firstName: 'Ana', lastName: 'Diaz' },
     body: { firstName: 'Ana', lastName: 'Diaz' },
   },
+  {
+    tool: bamboohrCreateTimeOffRequestTool,
+    args: {
+      employeeId: '12',
+      categoryId: '3',
+      startDate: '2026-04-01',
+      endDate: '2026-04-02',
+      amount: 16,
+    },
+    body: {
+      employeeId: 12,
+      categoryId: 3,
+      startDate: '2026-04-01',
+      endDate: '2026-04-02',
+      amount: 16,
+    },
+  },
+  {
+    tool: bamboohrApproveTimeOffRequestTool,
+    args: { timeOffRequestId: '5' },
+    body: {},
+  },
+  {
+    tool: bamboohrDenyTimeOffRequestTool,
+    args: { timeOffRequestId: '5', managerNote: 'Overlaps the launch' },
+    body: { managerNote: 'Overlaps the launch' },
+  },
+  {
+    tool: bamboohrCancelTimeOffRequestTool,
+    args: { timeOffRequestId: '5' },
+    body: undefined,
+  },
+  {
+    tool: bamboohrUpdateApplicationStatusTool,
+    args: { applicationId: '8', statusId: '2' },
+    body: { status: 2 },
+  },
 ] as const
 
 type Params = Record<string, unknown>
 
-/** What the editor stores in a field its author never set, or set for another operation. */
-function editorValue(subBlock: SubBlockConfig): unknown {
-  if (subBlock.type === 'dropdown') {
-    const options = typeof subBlock.options === 'function' ? [] : (subBlock.options ?? [])
-    const seeded = subBlock.value?.({}) ?? options[0]
-    return typeof seeded === 'object' ? seeded.id : seeded
-  }
-  if (subBlock.type === 'switch') return true
-  return '7'
+function showsFor(subBlock: SubBlockConfig, operation: string): boolean {
+  const condition = subBlock.condition
+  if (!condition || typeof condition === 'function' || condition.field !== 'operation') return false
+  const values = Array.isArray(condition.value) ? condition.value : [condition.value]
+  return values.includes(operation)
 }
 
-const EDITOR_FIELDS: Params = Object.fromEntries(
-  BambooHRBlock.subBlocks.map((subBlock) => [subBlock.id, editorValue(subBlock)])
-)
+/**
+ * What the editor stores in a field its author never set: the first option of a dropdown the
+ * operation shows, and whatever was typed while another operation was selected.
+ */
+function editorFields(operation: string): Params {
+  return Object.fromEntries(
+    BambooHRBlock.subBlocks.flatMap((subBlock): [string, unknown][] => {
+      if (subBlock.type === 'dropdown') {
+        const options = typeof subBlock.options === 'function' ? [] : (subBlock.options ?? [])
+        const seeded = subBlock.value?.({}) ?? options[0]
+        return [[subBlock.id, typeof seeded === 'object' ? seeded.id : seeded]]
+      }
+      if (showsFor(subBlock, operation)) return []
+      return [[subBlock.id, subBlock.type === 'switch' ? true : '7']]
+    })
+  )
+}
 
 function sentBody(tool: (typeof WRITES)[number]['tool'], params: Params): unknown {
   const build: unknown = tool.request.body
-  if (typeof build !== 'function') throw new Error(`${tool.id} has no request body`)
+  if (typeof build !== 'function') return undefined
   return build({ ...params, accessToken: 'token', domain: 'acme' })
 }
 
@@ -74,7 +126,7 @@ function sentUrl(tool: (typeof WRITES)[number]['tool'], params: Params): unknown
 
 describe.each(WRITES)('$tool.id sends only what its author set ($args)', ({ tool, args, body }) => {
   it('from the editor', () => {
-    const stored: Params = { ...EDITOR_FIELDS, values: undefined, ...args, operation: tool.id }
+    const stored: Params = { ...editorFields(tool.id), ...args, operation: tool.id }
     const inputs = 'values' in args ? { ...stored, values: JSON.stringify(args.values) } : stored
     const mapped = BambooHRBlock.tools.config?.params?.(inputs) ?? {}
     const params = { ...inputs, ...mapped }

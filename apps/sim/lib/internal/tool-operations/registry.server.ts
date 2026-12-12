@@ -1443,6 +1443,8 @@ const PALANTIR_FOUNDRY_TOOL_IDS = [
   'palantir_foundry_upload_dataset_file',
 ] as const
 
+const BAMBOOHR_TOOL_IDS = ['bamboohr_upload_employee_file'] as const
+
 const BOX_TOOL_IDS = ['box_upload_file'] as const
 
 const DROPBOX_TOOL_IDS = ['dropbox_upload'] as const
@@ -1935,6 +1937,9 @@ registerFamily(handlerLoaders, SMTP_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, PALANTIR_FOUNDRY_TOOL_IDS, async () => {
   return (await import('@/lib/internal/palantir-foundry/execute-tool')).executePalantirFoundryTool
+})
+registerFamily(handlerLoaders, BAMBOOHR_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/bamboohr/execute-tool')).executeBambooHRTool
 })
 registerFamily(handlerLoaders, BOX_TOOL_IDS, async () => {
   return (await import('@/lib/internal/box/execute-tool')).executeBoxTool

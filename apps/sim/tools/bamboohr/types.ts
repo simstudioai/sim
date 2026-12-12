@@ -1,4 +1,4 @@
-import type { ToolResponse } from '@/tools/types'
+import type { ToolFileData, ToolResponse } from '@/tools/types'
 
 export interface BambooHRAuthParams {
   accessToken: string
@@ -232,5 +232,226 @@ export interface BambooHRListUsersResponse extends ToolResponse {
       status: string | null
       lastLogin: string | null
     }[]
+  }
+}
+
+export interface BambooHRTimeOffRequest {
+  id: string | null
+  employeeId: string | null
+  categoryId: string | null
+  startDate: string | null
+  endDate: string | null
+  amount: number | null
+  unit: string | null
+  status: string | null
+  requestedAt: string | null
+  statusUpdatedAt: string | null
+  employeeNote?: string | null
+  managerNote?: string | null
+}
+
+export interface BambooHRListTimeOffRequestsParams extends BambooHRPageParams {
+  filter?: string
+  orderBy?: string
+  includeNotes?: boolean
+}
+
+export interface BambooHRListTimeOffRequestsResponse extends ToolResponse {
+  output: { requests: BambooHRTimeOffRequest[]; pagination: BambooHRPagination }
+}
+
+export interface BambooHRCreateTimeOffRequestParams extends BambooHRAuthParams {
+  employeeId: string
+  categoryId: string
+  startDate: string
+  endDate: string
+  amount?: number
+  dailyAmounts?: string | { date: string; amount: number }[]
+  employeeNote?: string
+}
+
+export interface BambooHRTimeOffRequestResponse extends ToolResponse {
+  output: { request: BambooHRTimeOffRequest }
+}
+
+export interface BambooHRReviewTimeOffRequestParams extends BambooHRAuthParams {
+  timeOffRequestId: string
+  managerNote?: string
+  bypass?: boolean
+}
+
+export interface BambooHRCancelTimeOffRequestParams extends BambooHRAuthParams {
+  timeOffRequestId: string
+}
+
+export interface BambooHRListWhosOutParams extends BambooHRPageParams {
+  startDate: string
+  endDate: string
+  filter?: string
+  directReportsOnly?: boolean
+}
+
+export interface BambooHRListWhosOutResponse extends ToolResponse {
+  output: {
+    entries: {
+      id: string | null
+      employeeId: string | null
+      displayName: string | null
+      timeOffTypeId: string | null
+      start: string | null
+      end: string | null
+    }[]
+    pagination: BambooHRPagination
+  }
+}
+
+export interface BambooHRGetTimeOffBalancesParams extends BambooHRAuthParams {
+  employeeId: string
+  asOfDate?: string
+}
+
+export interface BambooHRGetTimeOffBalancesResponse extends ToolResponse {
+  output: {
+    balances: {
+      timeOffTypeId: string | null
+      name: string | null
+      units: string | null
+      balance: number | null
+      usedYearToDate: number | null
+      policyType: string | null
+      asOf: string | null
+    }[]
+  }
+}
+
+export interface BambooHRListTimeOffTypesParams extends BambooHRAuthParams {
+  requestableOnly?: boolean
+}
+
+export interface BambooHRListTimeOffTypesResponse extends ToolResponse {
+  output: {
+    types: { id: string | null; name: string | null; units: string | null; source: string | null }[]
+  }
+}
+
+export interface BambooHRListEmployeeFilesParams extends BambooHRAuthParams {
+  employeeId: string
+}
+
+export interface BambooHRListEmployeeFilesResponse extends ToolResponse {
+  output: {
+    categories: {
+      id: string | null
+      name: string | null
+      canUploadFiles: boolean
+      files: {
+        id: string | null
+        name: string | null
+        originalFileName: string | null
+        size: number | null
+        dateCreated: string | null
+        sharedWithEmployee: boolean
+      }[]
+    }[]
+  }
+}
+
+export interface BambooHRGetEmployeeFileParams extends BambooHRAuthParams {
+  employeeId: string
+  fileId: string
+}
+
+export interface BambooHRGetEmployeeFileResponse extends ToolResponse {
+  output: { file: ToolFileData }
+}
+
+export interface BambooHRUploadEmployeeFileParams extends BambooHRAuthParams {
+  employeeId: string
+  fileCategoryId: string
+  file?: unknown
+  fileName?: string
+  share?: boolean
+}
+
+export interface BambooHRUploadEmployeeFileResponse extends ToolResponse {
+  output: { fileId: string | null }
+}
+
+export interface BambooHRListJobsParams extends BambooHRAuthParams {
+  statusGroups?: string
+  sortBy?: string
+  sortOrder?: string
+}
+
+export interface BambooHRListJobsResponse extends ToolResponse {
+  output: {
+    jobs: {
+      id: string | null
+      title: string | null
+      status: string | null
+      postedDate: string | null
+      newApplicants: number | null
+      activeApplicants: number | null
+      totalApplicants: number | null
+      postingUrl: string | null
+    }[]
+  }
+}
+
+export interface BambooHRApplication {
+  id: string | null
+  appliedDate: string | null
+  statusId: string | null
+  status: string | null
+  rating: number | null
+  jobId: string | null
+  jobTitle: string | null
+  applicantId: string | null
+  firstName: string | null
+  lastName: string | null
+  email: string | null
+  source: string | null
+}
+
+export interface BambooHRListApplicationsParams extends BambooHRAuthParams {
+  page?: number
+  jobId?: string
+  applicationStatus?: string
+  searchString?: string
+  newSince?: string
+  sortBy?: string
+  sortOrder?: string
+}
+
+export interface BambooHRListApplicationsResponse extends ToolResponse {
+  output: { applications: BambooHRApplication[]; nextPage: number | null }
+}
+
+export interface BambooHRGetApplicationParams extends BambooHRAuthParams {
+  applicationId: string
+  includeDetails?: boolean
+}
+
+export interface BambooHRGetApplicationResponse extends ToolResponse {
+  output: {
+    application: BambooHRApplication & {
+      resumeFileId: string | null
+      details?: Record<string, unknown>
+    }
+  }
+}
+
+export interface BambooHRUpdateApplicationStatusParams extends BambooHRAuthParams {
+  applicationId: string
+  statusId: string
+}
+
+export interface BambooHRUpdateApplicationStatusResponse extends ToolResponse {
+  output: { applicationId: string; statusId: string }
+}
+
+export interface BambooHRListApplicantStatusesResponse extends ToolResponse {
+  output: {
+    statuses: { id: string | null; code: string | null; name: string | null; enabled: boolean }[]
   }
 }

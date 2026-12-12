@@ -651,6 +651,13 @@ const PROVIDER_SCOPE_DESCRIPTIONS: Readonly<Record<string, Readonly<Record<strin
     user: 'View BambooHR users',
     webhooks: 'View webhooks Sim created',
     'webhooks.write': 'Create and delete webhooks',
+    time_off: 'View time off balances, types, and who is out',
+    'time_off:requests': 'View time off requests',
+    'time_off:requests.write': 'Request, approve, deny, and cancel time off',
+    'employee:file': 'View and download employee files',
+    'employee:file.write': 'Upload employee files',
+    'hiring:applications': 'View job openings and applications',
+    'hiring:applications.write': 'Change application statuses',
   },
   /**
    * Word documents are ordinary drive items, so the integration asks for the

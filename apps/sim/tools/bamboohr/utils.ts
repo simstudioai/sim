@@ -2,9 +2,11 @@ import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike, omit, toArray, toRecord } from '@sim/utils/object'
 import { getBambooHROrigin } from '@/lib/oauth/bamboohr'
 import type {
+  BambooHRApplication,
   BambooHRAuthParams,
   BambooHREmployee,
   BambooHRPagination,
+  BambooHRTimeOffRequest,
 } from '@/tools/bamboohr/types'
 import type { OutputProperty, ToolConfig, ToolRetryConfig } from '@/tools/types'
 
@@ -228,4 +230,136 @@ export function pickTableRow(params: { table?: string; fields?: string } | undef
     Object.hasOwn(TABLE_DEFAULT_FIELDS, table) ? TABLE_DEFAULT_FIELDS[table] : ['date']
   )
   return (row: unknown) => pickBambooHRFields(toRecord(row), fields, ['id', 'employeeId'])
+}
+
+export const BAMBOOHR_TIME_OFF_REQUEST_OUTPUT = {
+  type: 'object',
+  description: 'Time off request',
+  properties: {
+    id: { type: 'string', description: 'Time off request ID', nullable: true },
+    employeeId: { type: 'string', description: 'Internal employee ID', nullable: true },
+    categoryId: { type: 'string', description: 'Time off category ID', nullable: true },
+    startDate: { type: 'string', description: 'First day (YYYY-MM-DD)', nullable: true },
+    endDate: { type: 'string', description: 'Last day (YYYY-MM-DD)', nullable: true },
+    amount: { type: 'number', description: 'Amount requested', nullable: true },
+    unit: { type: 'string', description: 'HOURS or DAYS', nullable: true },
+    status: {
+      type: 'string',
+      description: 'REQUESTED, APPROVED, DENIED, or CANCELED',
+      nullable: true,
+    },
+    requestedAt: { type: 'string', description: 'When it was requested', nullable: true },
+    statusUpdatedAt: {
+      type: 'string',
+      description: 'When its status last changed',
+      nullable: true,
+    },
+    employeeNote: {
+      type: 'string',
+      description: "The requester's note; only when notes are included",
+      nullable: true,
+      optional: true,
+    },
+    managerNote: {
+      type: 'string',
+      description: "The approver's note; only when notes are included",
+      nullable: true,
+      optional: true,
+    },
+  },
+} as const satisfies OutputProperty
+
+/** Maps a time off request. Notes are left out unless asked for: they can explain sick leave. */
+export function mapBambooHRTimeOffRequest(
+  value: unknown,
+  includeNotes = false
+): BambooHRTimeOffRequest {
+  const request = toRecord(value)
+  return {
+    id: bambooHRIdOrNull(request.id),
+    employeeId: bambooHRIdOrNull(request.employeeId),
+    categoryId: bambooHRIdOrNull(request.categoryId),
+    startDate: toStringOrNull(request.startDate),
+    endDate: toStringOrNull(request.endDate),
+    amount: toNumberOrNull(request.amount),
+    unit: toStringOrNull(request.unit),
+    status: toStringOrNull(request.status),
+    requestedAt: toStringOrNull(request.requestedAt),
+    statusUpdatedAt: toStringOrNull(request.statusUpdatedAt),
+    ...(includeNotes
+      ? {
+          employeeNote: toStringOrNull(request.employeeNote),
+          managerNote: toStringOrNull(request.managerNote),
+        }
+      : {}),
+  }
+}
+
+/** The `pagination`-free `meta` of newer list endpoints. */
+export function mapBambooHRPageMeta(value: unknown): BambooHRPagination {
+  const meta = toRecord(value)
+  return {
+    page: toNumberOrNull(meta.page),
+    totalPages: toNumberOrNull(meta.totalPages),
+    totalItems: toNumberOrNull(meta.totalItems),
+  }
+}
+
+/** Builds a new time off request, which takes exactly one of `amount` and `dailyAmounts`. */
+export function buildBambooHRTimeOffRequestBody(params: {
+  employeeId: string | number
+  categoryId: string | number
+  startDate: string
+  endDate: string
+  amount?: number
+  dailyAmounts?: unknown
+  employeeNote?: string
+}): Record<string, unknown> {
+  let dailyAmounts: unknown = params.dailyAmounts
+  if (typeof dailyAmounts === 'string') {
+    dailyAmounts = dailyAmounts.trim() ? JSON.parse(dailyAmounts) : undefined
+  }
+  const hasDaily = Array.isArray(dailyAmounts) && dailyAmounts.length > 0
+  const hasAmount = params.amount !== undefined && params.amount !== null
+  if (hasDaily === hasAmount) throw new Error('Give exactly one of Amount and Daily Amounts')
+  return {
+    employeeId: Number(bambooHRId(params.employeeId, 'Employee ID')),
+    categoryId: Number(bambooHRId(params.categoryId, 'Category ID')),
+    startDate: params.startDate.trim(),
+    endDate: params.endDate.trim(),
+    ...(hasAmount ? { amount: params.amount } : { dailyAmounts }),
+    ...(params.employeeNote?.trim() ? { employeeNote: params.employeeNote.trim() } : {}),
+  }
+}
+
+/** Maps the application fields shared by the list and the single read. */
+export function mapBambooHRApplication(value: unknown): BambooHRApplication {
+  const application = toRecord(value)
+  const status = toRecord(application.status)
+  const job = toRecord(application.job)
+  const applicant = toRecord(application.applicant)
+  return {
+    id: bambooHRIdOrNull(application.id),
+    appliedDate: toStringOrNull(application.appliedDate),
+    statusId: bambooHRIdOrNull(status.id),
+    status: toStringOrNull(status.label),
+    rating: toNumberOrNull(application.rating),
+    jobId: bambooHRIdOrNull(job.id),
+    jobTitle: toStringOrNull(toRecord(job.title).label),
+    applicantId: bambooHRIdOrNull(applicant.id),
+    firstName: toStringOrNull(applicant.firstName),
+    lastName: toStringOrNull(applicant.lastName),
+    email: toStringOrNull(applicant.email),
+    source: toStringOrNull(applicant.source),
+  }
+}
+
+/** The original name in a `Content-Disposition` header, without any path, or a generic one. */
+export function bambooHRFileName(contentDisposition: string | null): string {
+  const raw = contentDisposition?.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)/i)?.[1] ?? ''
+  let decoded = raw
+  try {
+    decoded = decodeURIComponent(raw)
+  } catch {}
+  return decoded.split(/[\\/]/).pop()?.trim() || 'file'
 }
