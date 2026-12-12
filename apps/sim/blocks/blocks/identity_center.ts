@@ -728,7 +728,11 @@ export const IdentityCenterBlock: BlockConfig = {
       description:
         'User email address (the lookup key for get_user, the primary email for create_user)',
     },
-    displayName: { type: 'string', description: 'Group display name' },
+    displayName: {
+      type: 'string',
+      description:
+        'Group display name (Get Group), or the new user display name on Create User tool calls',
+    },
     accountId: { type: 'string', description: 'AWS account ID' },
     permissionSetArn: { type: 'string', description: 'Permission set ARN' },
     principalType: { type: 'string', description: 'Principal type: USER or GROUP' },
