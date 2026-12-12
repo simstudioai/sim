@@ -27,7 +27,7 @@ export const iruListBlueprintsTool: ToolConfig<IruListBlueprintsParams, IruListB
     oauth: IRU_OAUTH,
     params: {
       ...IRU_AUTH_PARAMS,
-      name: {
+      blueprintName: {
         type: 'string',
         required: false,
         visibility: 'user-or-llm',
@@ -49,7 +49,7 @@ export const iruListBlueprintsTool: ToolConfig<IruListBlueprintsParams, IruListB
     request: {
       url: (params) =>
         iruUrl(params, '/blueprints', {
-          name: params.name,
+          name: params.blueprintName,
           limit: iruLimit(params.limit, MAX_BLUEPRINTS_PER_PAGE),
           offset: iruOffset(params.offset),
         }),

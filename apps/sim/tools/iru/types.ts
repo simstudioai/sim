@@ -143,7 +143,7 @@ export interface IruGetUserResponse extends ToolResponse {
 }
 
 export interface IruListBlueprintsParams extends IruAuthParams, IruOffsetPageParams {
-  name?: string
+  blueprintName?: string
 }
 
 export interface IruListBlueprintsResponse extends ToolResponse {

@@ -375,7 +375,6 @@ export const IruBlock: BlockConfig = {
       params: (params) => ({
         limit: optionalNumber(params.limit),
         offset: optionalNumber(params.offset),
-        ...(params.operation === 'iru_list_blueprints' ? { name: params.blueprintName } : {}),
       }),
     },
   },
