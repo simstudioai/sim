@@ -20,7 +20,10 @@ import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { decryptSecret } from '@/lib/core/security/encryption'
 import { getCredentialActorContext } from '@/lib/credentials/access'
 import { AtlassianValidationError } from '@/lib/credentials/atlassian-service-account'
-import { getCredentialCreationWorkspaceContext } from '@/lib/credentials/environment'
+import {
+  getCredentialCreationWorkspaceContext,
+  hasWorkspaceEnvValue,
+} from '@/lib/credentials/environment'
 import { OciCredentialVerificationError } from '@/lib/credentials/oci-api-key-service-account.server'
 import type { CredentialOrchestrationErrorCode } from '@/lib/credentials/orchestration'
 import { getCredentialCreationOrganizationContext } from '@/lib/credentials/organization'
@@ -491,6 +494,22 @@ export async function createCredentialRecord(
       }
 
       return { success: true, credential: existingCredential, created: false }
+    }
+
+    /**
+     * A stored value with no credential row predates the credential ACL and belongs to
+     * workspace admins; the insert below would make any writer its secret admin.
+     */
+    if (
+      type === 'env_workspace' &&
+      scope.kind === 'workspace' &&
+      resolvedEnvKey &&
+      (await hasWorkspaceEnvValue({ workspaceId: scope.workspaceId, envKey: resolvedEnvKey }))
+    ) {
+      const access = workspaceAccess ?? (await checkWorkspaceAccess(scope.workspaceId, userId))
+      if (!access.canAdmin) {
+        return failure('Only a workspace admin can manage this secret', 'forbidden')
+      }
     }
 
     const now = new Date()
