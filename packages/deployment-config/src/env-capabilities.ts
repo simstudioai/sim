@@ -1987,6 +1987,8 @@ export const DEPLOYMENT_CONFIGURATION_KEYS: readonly string[] = [
     'EMAIL_VERIFICATION_ENABLED',
     'NEXT_PUBLIC_CHAT_DISABLED',
     'SIM_AGENT_API_URL',
+    'ALLOWED_MODEL_PROVIDERS',
+    'DEFAULT_MODEL',
     ...Object.values(LLM_KEY_POOLS).flatMap((pool) => [
       ...pool.keys,
       ...('fallbackKey' in pool ? [pool.fallbackKey] : []),

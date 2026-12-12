@@ -195,6 +195,7 @@ Pre-built values files for common scenarios live in [`helm/sim/examples/`](https
 | `values-development.yaml` | Local dev / `kind` / `minikube`. Minimal resources, no TLS. |
 | `values-production.yaml` | Generic production: HA, network policy, autoscaling. |
 | `values-aws.yaml` | EKS — EBS GP3 storage, ALB ingress, IRSA-friendly. |
+| `values-aws-bedrock.yaml` | Layer on `values-aws.yaml` — every model call on AWS Bedrock with an IRSA role, GovCloud-ready. |
 | `values-aws-marketplace.yaml` | EKS from the AWS Marketplace listing — Sim's images only, RDS + ElastiCache, Enterprise from the Marketplace license. |
 | `values-gcp.yaml` | GKE — Persistent Disk storage, GCP managed certs, Workload Identity. |
 | `values-azure.yaml` | AKS — managed-csi storage, NGINX ingress, GPU node pools. |

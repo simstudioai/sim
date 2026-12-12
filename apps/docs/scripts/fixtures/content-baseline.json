@@ -174658,13 +174658,6 @@
       "expressions": [],
       "codeFences": [
         {
-          "lang": "yaml",
-          "meta": null,
-          "sha256": "550f332072f3230a8253acc2b2dd12ad3c8b9c063f35b7e26a7adba9d634c74b",
-          "bytes": 150,
-          "line": 63
-        },
-        {
           "lang": "bash",
           "meta": null,
           "sha256": "e98183a5cd9ed5f08ef913ca54e79bed60a90f5c0c74792002473a6ec6216f3d",

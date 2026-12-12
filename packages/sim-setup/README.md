@@ -108,6 +108,12 @@ npx sim-setup add llm
 npx sim-setup start
 ```
 
+Choose **AWS Bedrock only** there to send every model call to Bedrock. It sets the
+default model, knowledge-base embeddings, and the provider allowlist, so every other
+model provider is hidden. Existing knowledge bases that use another
+provider's embeddings stop working. The deployment needs an AWS role or keys with
+Bedrock access.
+
 For Docker Compose installations, `add` updates `.env` but does not recreate the
 application container. Run `npx sim-setup start` afterward to apply the changed
 environment. `restart` only restarts containers with their current configuration.
