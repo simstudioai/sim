@@ -68,14 +68,28 @@ export const JUMPCLOUD_REDIRECT_POLICY = {
   sensitiveHeaders: ['x-api-key', 'x-org-id'],
 } as const satisfies HttpRedirectPolicy
 
-/** Retries only idempotent reads; JumpCloud may block an IP it sees hammering the API. */
+/**
+ * Retry for read tools only, the POST searches included; writes never retry. Kept short because
+ * JumpCloud may block an IP it sees hammering the API.
+ */
 export const JUMPCLOUD_READ_RETRY = {
   enabled: true,
   maxRetries: 2,
   initialDelayMs: 1000,
   maxDelayMs: 10000,
-  retryIdempotentOnly: true,
 } as const
+
+const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/
+
+/** An RFC 3339 date-time (`2026-01-01T00:00:00Z`), trimmed, or undefined when blank. */
+export function jumpcloudDateTime(value: unknown, name: string): string | undefined {
+  const time = typeof value === 'string' ? value.trim() : ''
+  if (!time) return undefined
+  if (!RFC3339.test(time) || Number.isNaN(Date.parse(time))) {
+    throw new Error(`${name} must be an RFC 3339 date-time, such as 2026-01-01T00:00:00Z`)
+  }
+  return time
+}
 
 /** Headers every JumpCloud request sends: the API key, and the organization when one is bound. */
 export function jumpcloudHeaders(params: JumpCloudAuthParams): Record<string, string> {

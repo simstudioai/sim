@@ -8,6 +8,7 @@ import {
   JUMPCLOUD_REDIRECT_POLICY,
   JUMPCLOUD_USER_ACTION_OUTPUTS,
   JUMPCLOUD_USER_ID_PARAM,
+  jumpcloudDateTime,
   jumpcloudHeaders,
   jumpcloudV1Url,
 } from '@/tools/jumpcloud/utils'
@@ -65,10 +66,7 @@ export const jumpcloudResetUserMfaTool: ToolConfig<
         return { exclusion: true, exclusionDays: days }
       }
       if (until) {
-        if (Number.isNaN(Date.parse(until))) {
-          throw new Error('Grace end date must be an ISO 8601 date-time')
-        }
-        return { exclusion: true, exclusionUntil: until }
+        return { exclusion: true, exclusionUntil: jumpcloudDateTime(until, 'Grace end date') }
       }
       return {}
     },

@@ -6,7 +6,9 @@ import type {
 import {
   JUMPCLOUD_AUTH_PARAMS,
   JUMPCLOUD_OAUTH,
+  JUMPCLOUD_READ_RETRY,
   JUMPCLOUD_REDIRECT_POLICY,
+  jumpcloudDateTime,
   jumpcloudHeaders,
   jumpcloudInsightsEventsUrl,
   jumpcloudList,
@@ -25,15 +27,6 @@ function eventsLimit(value: unknown): number {
     throw new Error(`Limit must be an integer between 1 and ${MAX_EVENTS}`)
   }
   return limit
-}
-
-function isoTime(value: string | undefined, name: string): string | undefined {
-  const time = value?.trim()
-  if (!time) return undefined
-  if (Number.isNaN(Date.parse(time))) {
-    throw new Error(`${name} must be an RFC 3339 time, such as 2026-01-01T00:00:00Z`)
-  }
-  return time
 }
 
 /** A non-negative integer response header, or undefined when it is missing or malformed. */
@@ -121,14 +114,14 @@ export const jumpcloudQueryEventsTool: ToolConfig<
     body: (params) => {
       const service = jumpcloudList(params.services)
       if (service.length === 0) throw new Error('Give at least one service, such as all')
-      const startTime = isoTime(params.startTime, 'Start time')
+      const startTime = jumpcloudDateTime(params.startTime, 'Start time')
       if (!startTime) throw new Error('Start time is required')
       const body: Record<string, unknown> = {
         service,
         start_time: startTime,
         limit: eventsLimit(params.limit),
       }
-      const endTime = isoTime(params.endTime, 'End time')
+      const endTime = jumpcloudDateTime(params.endTime, 'End time')
       if (endTime) body.end_time = endTime
       const searchTerm = parseJumpCloudJson(params.searchTerm, 'Search term')
       if (searchTerm !== undefined) {
@@ -148,6 +141,7 @@ export const jumpcloudQueryEventsTool: ToolConfig<
       return body
     },
     redirectPolicy: () => JUMPCLOUD_REDIRECT_POLICY,
+    retry: JUMPCLOUD_READ_RETRY,
   },
   transformResponse: async (response, params) => {
     const events = toArray(await response.json()).filter(isRecordLike)

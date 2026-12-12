@@ -82,10 +82,10 @@ function emptyToUndefined(value: unknown): unknown {
   return value === '' || value === null ? undefined : value
 }
 
+/** A typed number, or undefined when blank; a non-number reaches the tool, which names the field. */
 function optionalNumber(value: unknown): number | undefined {
   if (value === undefined || value === null || value === '') return undefined
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : undefined
+  return Number(value)
 }
 
 export const JumpCloudBlock: BlockConfig = {
