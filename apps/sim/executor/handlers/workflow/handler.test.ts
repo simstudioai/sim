@@ -1331,8 +1331,10 @@ describe('WorkflowBlockHandler', () => {
       })
       expect(failure.message).not.toContain('Approve')
       expect(mockSafeComplete).not.toHaveBeenCalled()
-      expect(mockSafeCompleteWithError.mock.calls[0][0].error.message).toBe(
-        `Approve: ${CHILD_PAUSE_REFUSAL}`
+      expect(mockSafeCompleteWithError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: expect.objectContaining({ message: `Approve: ${CHILD_PAUSE_REFUSAL}` }),
+        })
       )
     })
 
