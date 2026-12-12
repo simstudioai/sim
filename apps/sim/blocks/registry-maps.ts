@@ -166,6 +166,7 @@ import {
 import { GoogleTasksBlock, GoogleTasksBlockMeta } from '@/blocks/blocks/google_tasks'
 import { GoogleTranslateBlock, GoogleTranslateBlockMeta } from '@/blocks/blocks/google_translate'
 import { GoogleVaultBlock, GoogleVaultBlockMeta } from '@/blocks/blocks/google_vault'
+import { GoogleWorkspaceAdminBlock } from '@/blocks/blocks/google_workspace_admin'
 import { GrafanaBlock, GrafanaBlockMeta, GrafanaV2Block } from '@/blocks/blocks/grafana'
 import { GrainBlock, GrainBlockMeta, GrainV2Block, GrainV3Block } from '@/blocks/blocks/grain'
 import { GranolaBlock, GranolaBlockMeta, GranolaV2Block } from '@/blocks/blocks/granola'
@@ -673,6 +674,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   google_tasks: GoogleTasksBlock,
   google_translate: GoogleTranslateBlock,
   google_vault: GoogleVaultBlock,
+  google_workspace_admin: GoogleWorkspaceAdminBlock,
   grafana: GrafanaBlock,
   grafana_v2: GrafanaV2Block,
   grain: GrainBlock,

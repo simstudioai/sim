@@ -2043,6 +2043,24 @@ export function GoogleCalendarIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+/**
+ * Placeholder for Google Workspace admin: a neutral person-with-gear line drawing, not a
+ * Google mark. Replace it with the official artwork before the block leaves preview.
+ */
+export function GoogleWorkspaceAdminIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        d='M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6 1.2 0 2.3.3 3.2.8M18 14v1.2M18 20.8V22M21.5 18h-1.2M15.7 18h-1.2M20.5 15.5l-.9.9M16.4 19.6l-.9.9M20.5 20.5l-.9-.9M16.4 16.4l-.9-.9M18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'
+        stroke='currentColor'
+        strokeWidth='1.75'
+        strokeLinecap='round'
+        strokeLinejoin='round'
+      />
+    </svg>
+  )
+}
+
 export function GoogleTasksIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox='0 0 527.1 500' xmlns='http://www.w3.org/2000/svg'>

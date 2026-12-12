@@ -133,6 +133,7 @@ import {
   GoogleTasksIcon,
   GoogleTranslateIcon,
   GoogleVaultIcon,
+  GoogleWorkspaceAdminIcon,
   GrafanaIcon,
   GrainIcon,
   GranolaIcon,
@@ -1726,6 +1727,14 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     category: 'tools',
     bgColor: '#E8F0FE',
     icon: GoogleVaultIcon,
+  },
+  google_workspace_admin: {
+    type: 'google_workspace_admin',
+    name: 'Google Workspace Admin',
+    category: 'tools',
+    bgColor: '#E8F0FE',
+    icon: GoogleWorkspaceAdminIcon,
+    preview: true,
   },
   grafana: {
     type: 'grafana',

@@ -73,6 +73,7 @@ import {
   GoogleSheetsIcon,
   GoogleTasksIcon,
   GoogleVaultIcon,
+  GoogleWorkspaceAdminIcon,
   GrafanaIcon,
   GrainIcon,
   GranolaIcon,
@@ -713,6 +714,29 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
           'https://www.googleapis.com/auth/userinfo.profile',
           'https://www.googleapis.com/auth/meetings.space.created',
           'https://www.googleapis.com/auth/meetings.space.readonly',
+        ],
+        serviceAccountProviderId: 'google-service-account',
+      },
+      /**
+       * Its own service id, so Google Groups connections keep their scopes and nobody reconnects.
+       * Each tool asks only for its own scope, so a domain-wide-delegation service account mints
+       * a token for just the call it makes.
+       */
+      'google-workspace-admin': {
+        name: 'Google Workspace Admin',
+        description:
+          'Manage Google Workspace users, sign-in security, org units, licenses, and data transfers.',
+        providerId: 'google-workspace-admin',
+        icon: GoogleWorkspaceAdminIcon,
+        baseProviderIcon: GoogleIcon,
+        scopes: [
+          'https://www.googleapis.com/auth/userinfo.email',
+          'https://www.googleapis.com/auth/userinfo.profile',
+          'https://www.googleapis.com/auth/admin.directory.user',
+          'https://www.googleapis.com/auth/admin.directory.user.security',
+          'https://www.googleapis.com/auth/admin.directory.orgunit',
+          'https://www.googleapis.com/auth/apps.licensing',
+          'https://www.googleapis.com/auth/admin.datatransfer',
         ],
         serviceAccountProviderId: 'google-service-account',
       },

@@ -118,6 +118,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   google_tasks: 'Google Tasks',
   google_translate: 'Google Translate',
   google_vault: 'Google Vault',
+  google_workspace_admin: 'Google Workspace Admin',
   grafana_v2: 'Grafana',
   grain_v3: 'Grain',
   granola_v2: 'Granola',

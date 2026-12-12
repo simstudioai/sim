@@ -2024,6 +2024,7 @@ const GOOGLE_OAUTH_SERVICES = new Set([
   'google-groups',
   'google-meet',
   'google-chat',
+  'google-workspace-admin',
   'vertex-ai',
 ])
 

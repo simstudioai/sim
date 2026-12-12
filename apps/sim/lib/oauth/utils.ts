@@ -188,6 +188,15 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
     'Create and manage Google Meet meeting spaces created by Sim',
   'https://www.googleapis.com/auth/meetings.space.readonly':
     'View information about your Google Meet conferences',
+  'https://www.googleapis.com/auth/admin.directory.user':
+    'Create, update, suspend, and delete Google Workspace users',
+  'https://www.googleapis.com/auth/admin.directory.user.security':
+    'Sign users out, revoke app access, and manage 2-Step Verification and backup codes',
+  'https://www.googleapis.com/auth/admin.directory.orgunit':
+    'Manage Google Workspace organizational units',
+  'https://www.googleapis.com/auth/apps.licensing': 'Assign and remove Google product licenses',
+  'https://www.googleapis.com/auth/admin.datatransfer':
+    'Transfer ownership of user data between Google Workspace users',
   'https://www.googleapis.com/auth/cloud-platform': 'View and manage all Google Cloud data',
 
   // Confluence scopes

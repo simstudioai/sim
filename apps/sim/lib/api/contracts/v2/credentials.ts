@@ -266,6 +266,7 @@ export const V2_OAUTH_CONNECTION_PROVIDER_IDS = [
   'google-groups',
   'google-chat',
   'google-meet',
+  'google-workspace-admin',
   'vertex-ai',
   'microsoft-ad',
   'microsoft-dataverse',
