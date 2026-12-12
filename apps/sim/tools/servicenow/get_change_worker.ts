@@ -18,7 +18,7 @@ import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 /** Reads the worker record the Change Management API answers with for a background job. */
-export function readChangeWorker(result: ServiceNowRecord) {
+function readChangeWorker(result: ServiceNowRecord) {
   const worker = readRecord(result, 'worker')
   const state = readRecord(result, 'state')
   return {
