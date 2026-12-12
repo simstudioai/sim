@@ -247,7 +247,6 @@ export const oktaHandler: WebhookProviderHandler = {
         outcome: toStringOrNull(toRecord(first.outcome).result),
         actor: {
           id: toStringOrNull(actor.id),
-          type: toStringOrNull(actor.type),
           alternateId: toStringOrNull(actor.alternateId),
           displayName: toStringOrNull(actor.displayName),
         },

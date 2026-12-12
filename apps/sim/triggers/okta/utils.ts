@@ -114,7 +114,6 @@ export function buildOktaOutputs(): Record<string, TriggerOutput> {
     },
     actor: {
       id: { type: 'string', description: 'ID of who made the change', nullable: true },
-      type: { type: 'string', description: 'Actor type, e.g. User', nullable: true },
       alternateId: {
         type: 'string',
         description: 'Actor login or email',
