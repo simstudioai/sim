@@ -27,6 +27,7 @@
 app:
   env:
     AWS_REGION: "us-gov-west-1"                         # Also the Bedrock Region in GovCloud. In a commercial Region, set AWS_BEDROCK_REGION too
+    # AWS_SES_REGION: "us-gov-west-1"                   # Set to send email with SES, after verifying your sender there
     AWS_USE_FIPS_ENDPOINT: "true"                       # Every AWS client uses FIPS endpoints; leave S3_ENDPOINT unset
 
     BEDROCK_USE_DEPLOYMENT_CREDENTIALS: "true"          # Sign Bedrock calls that bring no AWS credentials with the IRSA role below

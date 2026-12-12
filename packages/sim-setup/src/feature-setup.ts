@@ -1,5 +1,6 @@
 import {
   EMBEDDING_PROVIDER_ALLOWLIST_IDS,
+  knowledgeEmbeddingFamily,
   LLM_KEY_POOLS,
   OAUTH_CLIENT_CAPABILITIES,
   parseAllowedModelProviders,
@@ -96,7 +97,7 @@ const BEDROCK_DEFAULT_MODEL = 'bedrock/anthropic.claude-sonnet-5-5'
  * Bedrock `DEFAULT_MODEL` the operator already chose is kept.
  */
 async function setupBedrockOnly(vars: ReadonlyMap<string, string>): Promise<LlmSetupResult> {
-  if (!isBedrockOnly(vars)) {
+  if (!isBedrockOnly(vars) || knowledgeEmbeddingFamily(vars) !== 'bedrock') {
     p.log.warn("Existing knowledge bases that use another provider's embeddings stop working.")
   }
   const allowlist = { ALLOWED_MODEL_PROVIDERS: 'bedrock' }
@@ -209,6 +210,9 @@ export interface FeatureSetupDestination {
   deployment: SetupDeployment
 }
 
+/** A `$NAME` or `${NAME}` in an env line that is not escaped or single-quoted. */
+const ENV_REFERENCE = /^[^'].*(?<![\\$])\$[A-Za-z_{]|^\$[A-Za-z_{]/
+
 /** Resolves the one effective configuration this checkout can safely update. */
 export function resolveFeatureSetupDestination(
   sources: readonly ConfigurationSource[]
@@ -244,9 +248,15 @@ export function resolveFeatureSetupDestination(
   if (source.kind === 'compose') {
     /**
      * A running container keeps the environment it started with, so `.env` is read instead: two
-     * changes made before the container is recreated would otherwise undo each other.
+     * changes made before the container is recreated would otherwise undo each other. Compose
+     * expands `$` references, so a line that has one keeps the value Compose resolved.
      */
-    return { source, target: 'root', vars: readEnvFile('root').vars, deployment: 'compose' }
+    const { vars, verbatim } = readEnvFile('root')
+    for (const [key, written] of verbatim) {
+      const resolved = source.values.get(key)
+      if (ENV_REFERENCE.test(written) && resolved !== undefined) vars.set(key, resolved)
+    }
+    return { source, target: 'root', vars, deployment: 'compose' }
   }
   return { source, target: 'sim', vars: source.values, deployment: 'development' }
 }

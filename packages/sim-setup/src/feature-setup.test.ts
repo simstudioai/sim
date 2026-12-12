@@ -72,6 +72,7 @@ import { promptCapabilitySetup } from './capability-setup'
 import { type ConfigurationSource, discoverConfigurationSources } from './configuration-sources'
 import { parseEnv } from './env-files'
 import { resolveFeatureSetupDestination, runFeatureSetup } from './feature-setup'
+import { log } from './prompter'
 import { buildSetupStatusReport, renderSetupStatusReport } from './setup-status'
 
 const E2B_FUNCTION_TEMPLATE_ID = 'sim-function:00000000-0000-4000-8000-000000000001'
@@ -281,6 +282,32 @@ describe('AWS Bedrock as the only LLM provider', () => {
     await runFeatureSetup('llm', [])
 
     expect(writtenEnv().ALLOWED_MODEL_PROVIDERS).toBe('bedrock,google,anthropic')
+  })
+
+  it('keeps a key written as a reference working when it is left unchanged', async () => {
+    install({ OPENAI_API_KEY: 'sk-live', OPENAI_API_KEY_1: `\${OPENAI_API_KEY}` })
+    installation.containerEnv = ['OPENAI_API_KEY=sk-live', 'OPENAI_API_KEY_1=sk-live']
+    mockSelect.mockResolvedValue('openai')
+    mockPassword.mockReset().mockResolvedValue('')
+
+    await runFeatureSetup('llm', [])
+
+    expect(writtenEnv()).toEqual({ OPENAI_API_KEY_1: 'sk-live' })
+  })
+
+  it.each([
+    ['warns', 'text-embedding-3-small', 1],
+    ['stays quiet', BEDROCK_ONLY.KB_EMBEDDING_MODEL, 0],
+  ])('%s about existing knowledge bases when they embed with %s', async (_, model, warnings) => {
+    install({ ...BEDROCK_ONLY, KB_EMBEDDING_MODEL: model })
+    mockSelect.mockResolvedValue('bedrock')
+    const warn = vi.spyOn(log, 'warn')
+
+    await runFeatureSetup('llm', [])
+
+    const messages = warn.mock.calls.map(([message]) => message)
+    warn.mockRestore()
+    expect(messages.filter((message) => message.includes('knowledge bases'))).toHaveLength(warnings)
   })
 
   it('keeps the allowlist when the operator declines to widen it', async () => {
