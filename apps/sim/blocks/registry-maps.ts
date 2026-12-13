@@ -38,6 +38,7 @@ import {
   BrowserUseBlockMeta,
   BrowserUseV2Block,
 } from '@/blocks/blocks/browser_use'
+import { BrowserlessBlock, BrowserlessBlockMeta } from '@/blocks/blocks/browserless'
 import { BufferBlock, BufferBlockMeta, BufferV2Block } from '@/blocks/blocks/buffer'
 import { CalComBlock, CalComBlockMeta } from '@/blocks/blocks/calcom'
 import { CalendlyBlock, CalendlyBlockMeta, CalendlyV2Block } from '@/blocks/blocks/calendly'
@@ -534,6 +535,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   brightdata_v2: BrightDataV2Block,
   browser_use: BrowserUseBlock,
   browser_use_v2: BrowserUseV2Block,
+  browserless: BrowserlessBlock,
   buffer: BufferBlock,
   buffer_v2: BufferV2Block,
   calcom: CalComBlock,
@@ -1044,6 +1046,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   brex: BrexBlockMeta,
   brightdata: BrightDataBlockMeta,
   browser_use: BrowserUseBlockMeta,
+  browserless: BrowserlessBlockMeta,
   buffer: BufferBlockMeta,
   calcom: CalComBlockMeta,
   calendly: CalendlyBlockMeta,

@@ -801,6 +801,27 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Fill And Submit Form\n\nComplete a web form end to end.\n\n## Steps\n1. Describe the form and the mapping of values to fields in the Task (e.g. "fill the contact form: name, company, message, then submit").\n2. Set the Start URL to the form page and constrain Allowed Domains.\n3. Pass any private values through Variables (Secrets) so they are injected securely.\n4. Ask the agent to confirm the submission succeeded (look for a success message or confirmation page) before finishing.\n\n## Output\nReturn whether the form submitted successfully, any confirmation text or reference number shown, and the session share URL as an audit trail. If a required field was missing or validation failed, report which field and why.',
     },
   ],
+  browserless: [
+    {
+      name: 'scrape-pages-with-browserless',
+      description:
+        'Scrape a web page with Browserless Smart Scrape, including pages that need a real browser or block bots.',
+      content:
+        '# Scrape Pages with Browserless\n\nRead any page as markdown, HTML, text, or structured JSON.\n\n## Steps\n1. Pass the full URL to Smart Scrape; it starts with a plain fetch and moves to a browser, proxies, and CAPTCHA solving only when the page needs them.\n2. Ask for markdown for reading and summarizing, links to follow, or JSON with a prompt or schema for structured fields.\n3. Keep Only Main Content on to drop navigation and footers; use include and exclude selectors when a page mixes content.\n4. Add a wait in milliseconds for pages that load their content after the first render.\n5. Use a residential proxy and a country only for pages that block datacenter traffic or change by location.\n\n## Output\nThe page content in the requested formats, plus the page title, description, and status code.\n\nReference: https://docs.browserless.io',
+    },
+    {
+      name: 'crawl-sites-with-browserless',
+      description: 'Crawl a website with Browserless and read every page it scrapes.',
+      content:
+        "# Crawl Sites with Browserless\n\nCollect every page of a site or a section of it.\n\n## Steps\n1. Map the site first when you only need some pages, and pass a search term to rank the URLs.\n2. Start a crawl from the section's URL with a page limit, a depth, and include paths so it stays on topic.\n3. Check the crawl with Get Crawl until its status is completed, failed, or cancelled.\n4. Read pages in batches, passing nextSkip from each call until it is empty.\n5. Download each page's content from contentUrl right away, since the link expires after about an hour.\n\n## Output\nThe crawl ID, status, page counts, and each page's metadata and content link.\n\nReference: https://docs.browserless.io",
+    },
+    {
+      name: 'research-the-web-with-browserless',
+      description: 'Search the web with Browserless and scrape the results in one step.',
+      content:
+        "# Research the Web with Browserless\n\nFind and read sources for a question in one call.\n\n## Steps\n1. Write a specific query and pick sources: web for pages, news for recent stories, images for pictures.\n2. Narrow with a time range or a category such as github, research, or pdf when it helps.\n3. Add markdown as a scrape format to get each result page's content along with the result.\n4. Keep the limit within the plan's cap; a higher limit is rejected.\n5. Cite each result's URL with anything you take from it.\n\n## Output\nRanked results with title, URL, snippet, and page content when scraped.\n\nReference: https://docs.browserless.io",
+    },
+  ],
   buffer: [
     {
       name: 'schedule-social-post',
