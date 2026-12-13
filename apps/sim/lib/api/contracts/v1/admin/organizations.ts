@@ -3,7 +3,7 @@ import {
   updateOrganizationDataRetentionBodySchema,
   updateOrganizationSessionPolicyBodySchema,
 } from '@/lib/api/contracts/organization'
-import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
+import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   adminV1BooleanQuerySchema,
   adminV1IdParamsSchema,
@@ -13,11 +13,11 @@ import {
   adminV1SubscriptionSchema,
 } from '@/lib/api/contracts/v1/admin/shared'
 
-export const adminV1OrganizationMemberParamsSchema = adminV1IdParamsSchema.extend({
+const adminV1OrganizationMemberParamsSchema = adminV1IdParamsSchema.extend({
   memberId: z.string().min(1),
 })
 
-export const adminV1OrganizationSchema = z.object({
+const adminV1OrganizationSchema = z.object({
   id: z.string(),
   name: z.string(),
   slug: z.string(),
@@ -28,12 +28,12 @@ export const adminV1OrganizationSchema = z.object({
   updatedAt: z.string(),
 })
 
-export const adminV1OrganizationDetailSchema = adminV1OrganizationSchema.extend({
+const adminV1OrganizationDetailSchema = adminV1OrganizationSchema.extend({
   memberCount: z.number(),
   subscription: adminV1SubscriptionSchema.nullable(),
 })
 
-export const adminV1MemberSchema = z.object({
+const adminV1MemberSchema = z.object({
   id: z.string(),
   userId: z.string(),
   organizationId: z.string(),
@@ -43,13 +43,13 @@ export const adminV1MemberSchema = z.object({
   userEmail: z.string(),
 })
 
-export const adminV1MemberDetailSchema = adminV1MemberSchema.extend({
+const adminV1MemberDetailSchema = adminV1MemberSchema.extend({
   currentPeriodCost: z.string(),
   currentUsageLimit: z.string().nullable(),
   billingBlocked: z.boolean(),
 })
 
-export const adminV1OrganizationBillingSummarySchema = z.object({
+const adminV1OrganizationBillingSummarySchema = z.object({
   organizationId: z.string(),
   organizationName: z.string(),
   subscriptionPlan: z.string(),
@@ -68,7 +68,7 @@ export const adminV1OrganizationBillingSummarySchema = z.object({
   membersNearLimit: z.number(),
 })
 
-export const adminV1SeatAnalyticsSchema = z.object({
+const adminV1SeatAnalyticsSchema = z.object({
   organizationId: z.string(),
   organizationName: z.string(),
   currentSeats: z.number(),
@@ -79,13 +79,13 @@ export const adminV1SeatAnalyticsSchema = z.object({
   utilizationRate: z.number(),
 })
 
-export const adminV1CreateOrganizationBodySchema = z.object({
+const adminV1CreateOrganizationBodySchema = z.object({
   name: z.string({ error: 'name is required' }).trim().min(1, { error: 'name is required' }),
   ownerId: z.string({ error: 'ownerId is required' }).min(1, { error: 'ownerId is required' }),
   slug: z.string().optional(),
 })
 
-export const adminV1UpdateOrganizationBodySchema = z.object({
+const adminV1UpdateOrganizationBodySchema = z.object({
   name: z
     .string({ error: 'name must be a non-empty string' })
     .trim()
@@ -98,20 +98,20 @@ export const adminV1UpdateOrganizationBodySchema = z.object({
     .optional(),
 })
 
-export const adminV1AddOrganizationMemberBodySchema = z.object({
+const adminV1AddOrganizationMemberBodySchema = z.object({
   userId: z.string({ error: 'userId is required' }).min(1, { error: 'userId is required' }),
   role: z.enum(['admin', 'member'], { error: 'role must be "admin" or "member"' }),
 })
 
-export const adminV1UpdateOrganizationMemberBodySchema = z.object({
+const adminV1UpdateOrganizationMemberBodySchema = z.object({
   role: z.enum(['admin', 'member'], { error: 'role must be "admin" or "member"' }),
 })
 
-export const adminV1RemoveOrganizationMemberQuerySchema = z.object({
+const adminV1RemoveOrganizationMemberQuerySchema = z.object({
   skipBillingLogic: adminV1BooleanQuerySchema,
 })
 
-export const adminV1UpdateOrganizationBillingBodySchema = z.object({
+const adminV1UpdateOrganizationBillingBodySchema = z.object({
   orgUsageLimit: z
     .union([
       z
@@ -122,7 +122,7 @@ export const adminV1UpdateOrganizationBillingBodySchema = z.object({
     .optional(),
 })
 
-export const adminV1TransferOwnershipBodySchema = z.object({
+const adminV1TransferOwnershipBodySchema = z.object({
   newOwnerUserId: z
     .string({ error: 'newOwnerUserId is required' })
     .min(1, { error: 'newOwnerUserId is required' }),
@@ -166,7 +166,7 @@ const adminV1OrganizationBillingUpdateResultSchema = z.object({
  * `ON DELETE SET NULL`). Requiring the caller to echo the slug makes that
  * irreversible scope an explicit act rather than a mistyped id.
  */
-export const adminV1DeleteOrganizationQuerySchema = z.object({
+const adminV1DeleteOrganizationQuerySchema = z.object({
   confirmSlug: z
     .string({ error: 'confirmSlug is required and must match the organization slug' })
     .min(1, { error: 'confirmSlug is required and must match the organization slug' }),
@@ -353,42 +353,6 @@ export const adminV1TransferOwnershipContract = defineRouteContract({
   },
 })
 
-export type AdminV1ListOrganizationsResponse = ContractJsonResponse<
-  typeof adminV1ListOrganizationsContract
->
-export type AdminV1CreateOrganizationResponse = ContractJsonResponse<
-  typeof adminV1CreateOrganizationContract
->
-export type AdminV1GetOrganizationResponse = ContractJsonResponse<
-  typeof adminV1GetOrganizationContract
->
-export type AdminV1UpdateOrganizationResponse = ContractJsonResponse<
-  typeof adminV1UpdateOrganizationContract
->
-export type AdminV1ListOrganizationMembersResponse = ContractJsonResponse<
-  typeof adminV1ListOrganizationMembersContract
->
-export type AdminV1AddOrganizationMemberResponse = ContractJsonResponse<
-  typeof adminV1AddOrganizationMemberContract
->
-export type AdminV1GetOrganizationMemberResponse = ContractJsonResponse<
-  typeof adminV1GetOrganizationMemberContract
->
-export type AdminV1UpdateOrganizationMemberResponse = ContractJsonResponse<
-  typeof adminV1UpdateOrganizationMemberContract
->
-export type AdminV1RemoveOrganizationMemberResponse = ContractJsonResponse<
-  typeof adminV1RemoveOrganizationMemberContract
->
-export type AdminV1GetOrganizationBillingResponse = ContractJsonResponse<
-  typeof adminV1GetOrganizationBillingContract
->
-export type AdminV1UpdateOrganizationBillingResponse = ContractJsonResponse<
-  typeof adminV1UpdateOrganizationBillingContract
->
-export type AdminV1GetOrganizationSeatsResponse = ContractJsonResponse<
-  typeof adminV1GetOrganizationSeatsContract
->
 export const adminV1DeleteOrganizationContract = defineRouteContract({
   method: 'DELETE',
   path: '/api/v1/admin/organizations/[id]',
@@ -421,16 +385,3 @@ export const adminV1UpdateOrganizationSessionPolicyContract = defineRouteContrac
     schema: adminV1SingleResponseSchema(adminV1OrganizationSettingsResultSchema),
   },
 })
-
-export type AdminV1TransferOwnershipResponse = ContractJsonResponse<
-  typeof adminV1TransferOwnershipContract
->
-export type AdminV1DeleteOrganizationResponse = ContractJsonResponse<
-  typeof adminV1DeleteOrganizationContract
->
-export type AdminV1UpdateOrganizationDataRetentionResponse = ContractJsonResponse<
-  typeof adminV1UpdateOrganizationDataRetentionContract
->
-export type AdminV1UpdateOrganizationSessionPolicyResponse = ContractJsonResponse<
-  typeof adminV1UpdateOrganizationSessionPolicyContract
->

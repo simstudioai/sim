@@ -423,12 +423,12 @@ export function MCP() {
       srTitle='Delete MCP server'
       title='Delete MCP server'
       text={[
-        'Are you sure you want to delete ',
+        'Delete ',
         {
           text: servers.find((s) => s.id === serverToDeleteId)?.name || 'this server',
           bold: true,
         },
-        '? This action cannot be undone.',
+        '? This cannot be undone.',
       ]}
       confirm={{ label: 'Delete', onClick: confirmDeleteServer }}
     />
@@ -701,9 +701,7 @@ export function MCP() {
         ) : serversLoading ? (
           <SettingsEmptyState>Loading...</SettingsEmptyState>
         ) : !hasServers ? (
-          <SettingsEmptyState>
-            {canEdit ? 'Click "Add server" above to get started' : 'No MCP servers configured'}
-          </SettingsEmptyState>
+          <SettingsEmptyState>No MCP servers yet</SettingsEmptyState>
         ) : (
           <div className={RESOURCE_LIST_STACK}>
             {filteredServers.map((server) => {

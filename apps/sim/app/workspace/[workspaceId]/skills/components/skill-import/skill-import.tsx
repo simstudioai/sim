@@ -31,7 +31,7 @@ export function SkillImport({ onImport }: SkillImportProps) {
     try {
       onImport(await readSkillFile(file))
     } catch (err) {
-      setError(getErrorMessage(err, 'Failed to process file'))
+      setError(getErrorMessage(err, 'Failed to import skill'))
     } finally {
       setImporting(false)
     }
@@ -40,11 +40,11 @@ export function SkillImport({ onImport }: SkillImportProps) {
   return (
     <ChipModalField
       type='file'
-      title='Upload File'
+      title='Upload file'
       accept={SKILL_IMPORT_ACCEPT}
       onChange={(files) => void handleFiles(files)}
       loading={importing}
-      label={importing ? 'Importing…' : undefined}
+      label={importing ? 'Importing...' : undefined}
       description='.md file with YAML frontmatter, or .zip containing a SKILL.md'
       error={error || undefined}
     />

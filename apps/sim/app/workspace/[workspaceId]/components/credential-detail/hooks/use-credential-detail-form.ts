@@ -16,7 +16,7 @@ const logger = createLogger('CredentialDetailForm')
  * A second editable section rendered on the same detail page (e.g. a secret's
  * value), whose lifecycle is folded into the form's.
  */
-export interface CredentialDetailFormSection {
+interface CredentialDetailFormSection {
   isDirty: boolean
   isSaving: boolean
   /**
@@ -183,8 +183,8 @@ export function useCredentialDetailForm({
         return Object.keys(overrides).length ? { ...current, values: overrides } : null
       })
     } catch (error) {
-      toast.error("Couldn't save changes", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+      toast.error('Failed to save changes', {
+        description: getErrorMessage(error, 'Try again.'),
       })
       logger.error('Failed to save credential details', error)
     }

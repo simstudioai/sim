@@ -12,10 +12,6 @@ interface EmailButtonProps {
 /**
  * The primary CTA pill — a `Link` wrapping a `Text` so the tappable area covers
  * the whole pill in clients that ignore padding on an anchor.
- *
- * Every template repeated this three-node shape verbatim, including the
- * underline reset; the styling lives in {@link baseStyles.button}, which
- * transcribes the platform's primary Chip.
  */
 export function EmailButton({ href, children }: EmailButtonProps) {
   return (

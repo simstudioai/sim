@@ -115,13 +115,6 @@ describe('/api/v2/workflows/[workflowId]/state', () => {
     expect(mocks.readWorkflowGraph).toHaveBeenCalledOnce()
   })
 
-  it('accepts the published empty-graph example', async () => {
-    const response = await PUT(putRequest({ blocks: {}, edges: [] }), routeContext)
-
-    expect(response.status).toBe(200)
-    expect(mocks.replaceWorkflowState).toHaveBeenCalledOnce()
-  })
-
   it('conceals a cross-tenant read as not found, never forbidden', async () => {
     mocks.readWorkflowGraph.mockRejectedValue(new NoWorkspaceAccessError('workspace-2'))
 

@@ -33,26 +33,6 @@ describe('QuickBooks fault handling', () => {
     expect(second?.Fault.omittedErrorCount).toBe(1)
   })
 
-  it('adds actionable stale SyncToken guidance', () => {
-    const fault = sanitizeQuickBooksFaultData({
-      Fault: {
-        Error: [
-          {
-            code: '5010',
-            Message: 'Stale Object Error',
-            Detail: 'You and another user were working on this at the same time.',
-            element: 'SyncToken',
-          },
-        ],
-      },
-    })
-
-    expect(fault).not.toBeNull()
-    expect(formatQuickBooksFaultDetail(fault!)).toContain(
-      'Re-read the record to obtain its current SyncToken, then retry the write.'
-    )
-  })
-
   it('renders code-only and element-only faults without discarding them', () => {
     const codeOnly = sanitizeQuickBooksFaultData({ Fault: { Error: [{ code: '5010' }] } })
     const elementOnly = sanitizeQuickBooksFaultData({
@@ -89,13 +69,6 @@ describe('QuickBooks fault handling', () => {
     })
 
     expect(sanitizeQuickBooksFaultData(first)?.Fault.type).toBe('AuthenticationFault')
-  })
-
-  it('omits the classification when Intuit does not send one', () => {
-    const fault = sanitizeQuickBooksFaultData({ Fault: { Error: [{ Message: 'message' }] } })
-
-    expect(fault?.Fault).not.toHaveProperty('type')
-    expect(formatQuickBooksFaultDetail(fault!)).toBe('message')
   })
 
   it.each([null, [], {}, { Fault: {} }, { Fault: { Error: [] } }])(

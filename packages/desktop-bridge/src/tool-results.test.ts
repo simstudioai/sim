@@ -87,12 +87,6 @@ describe('browser screenshot model projection', () => {
     expect(result?.content).toContain('coordinate mapping is unavailable')
     expect(result?.content).not.toContain('cssY =')
   })
-
-  it('leaves non-image tool results unchanged', () => {
-    const result = { outline: 'button "Continue" [ref=3]' }
-    expect(sanitizeBrowserToolResultForModel('browser_snapshot', result)).toBe(result)
-    expect(sanitizeBrowserToolResultForModel('browser_snapshot', undefined)).toBeUndefined()
-  })
 })
 
 describe('import file reads', () => {

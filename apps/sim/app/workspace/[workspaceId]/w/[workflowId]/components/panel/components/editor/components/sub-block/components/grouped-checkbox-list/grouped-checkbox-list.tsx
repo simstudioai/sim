@@ -124,7 +124,7 @@ export function GroupedCheckboxList({
       >
         <span className='flex flex-1 items-center gap-2 truncate text-[var(--text-muted)]'>
           <ManageWorkspace className='size-4 shrink-0 opacity-50' />
-          <span className='truncate'>Configure PII Types</span>
+          <span className='truncate'>Configure PII types</span>
         </span>
         <SelectedCountDisplay
           noneSelected={noneSelected}
@@ -132,14 +132,10 @@ export function GroupedCheckboxList({
           count={selectedValues.length}
         />
       </Button>
-      <ChipModal open={open} onOpenChange={setOpen} srTitle='Select PII Types to Detect' size='lg'>
-        <ChipModalHeader onClose={() => setOpen(false)}>Select PII Types to Detect</ChipModalHeader>
+      <ChipModal open={open} onOpenChange={setOpen} srTitle='Select PII types to detect' size='lg'>
+        <ChipModalHeader onClose={() => setOpen(false)}>Select PII types to detect</ChipModalHeader>
         <ChipModalBody onWheel={(e) => e.stopPropagation()}>
-          <ChipModalField
-            type='custom'
-            title='PII types'
-            hint='Choose which types of personally identifiable information to detect and block.'
-          >
+          <ChipModalField type='custom' title='PII types'>
             <div className='flex items-center justify-between border-[var(--border)] border-b pb-3'>
               <div className='flex items-center gap-2'>
                 <Checkbox
@@ -158,7 +154,7 @@ export function GroupedCheckboxList({
                   htmlFor='select-all'
                   className='cursor-pointer text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70'
                 >
-                  Select all entities
+                  Select all
                 </label>
               </div>
               <Button variant='ghost' onClick={handleClear} disabled={disabled || noneSelected}>

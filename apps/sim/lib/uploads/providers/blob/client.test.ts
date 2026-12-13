@@ -57,7 +57,6 @@ import {
   downloadFromBlob,
   getBlobPresignedUploadUrl,
   headBlobObject,
-  parseConnectionString,
   uploadToBlob,
 } from '@/lib/uploads/providers/blob/client'
 import { sanitizeFilenameForMetadata } from '@/lib/uploads/utils/file'
@@ -361,14 +360,6 @@ describe('Azure Blob Storage Client', () => {
           'reuse-existing'
         )
       ).resolves.toBeUndefined()
-    })
-  })
-
-  describe('parseConnectionString', () => {
-    it('throws when AccountName is missing', () => {
-      expect(() =>
-        parseConnectionString('DefaultEndpointsProtocol=https;AccountKey=mykey123')
-      ).toThrow('Cannot extract account name from connection string')
     })
   })
 

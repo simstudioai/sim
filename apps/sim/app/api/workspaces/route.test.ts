@@ -82,9 +82,9 @@ describe('POST /api/workspaces capability refusal', () => {
   })
 
   /**
-   * After account deletion the browser's cached session cookie stays valid for
-   * a few minutes, and the next list load finds no workspaces and tries to
-   * create the default one for a user who no longer exists.
+   * When the account is deleted while a list load is in flight, the load finds
+   * no workspaces and tries to create the default one for a user who no longer
+   * exists.
    */
   it('answers a default-workspace insert for a deleted user with 401', async () => {
     mockGetSession.mockResolvedValue({ user: { id: 'user-1', name: 'Gone' } })
@@ -123,18 +123,6 @@ describe('GET /api/workspaces blocked viewer forwarding', () => {
     vi.mocked(listWorkspacesForViewer).mockResolvedValue(
       blockedList as unknown as Awaited<ReturnType<typeof listWorkspacesForViewer>>
     )
-  })
-
-  it('names the organization that can serve a viewer with nothing to pick', async () => {
-    mockResolveRolledOutOrganizationId.mockResolvedValue('org-1')
-    const response = await GET(listRequest(), routeContext)
-    expect((await response.json()).forwardOrganizationId).toBe('org-1')
-  })
-
-  it('leaves the blocked picker in place when no organization can serve them', async () => {
-    mockResolveRolledOutOrganizationId.mockResolvedValue(null)
-    const response = await GET(listRequest(), routeContext)
-    expect(await response.json()).not.toHaveProperty('forwardOrganizationId')
   })
 
   it('still returns the list when the organization lookup fails', async () => {

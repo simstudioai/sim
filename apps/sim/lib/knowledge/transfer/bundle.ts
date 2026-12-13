@@ -62,7 +62,7 @@ const MAX_INTEGER_COLUMN = 2_147_483_647
 
 const tagSlotSchema = z.enum(ALL_TAG_SLOTS)
 
-export const knowledgeBundleTagSchema = z
+const knowledgeBundleTagSchema = z
   .object({
     slot: tagSlotSchema,
     displayName: z.string().trim().min(1).max(KNOWLEDGE_TAG_DISPLAY_NAME_MAX_LENGTH),
@@ -73,7 +73,7 @@ export const knowledgeBundleTagSchema = z
     message: 'Tag slot does not belong to its field type',
   })
 
-export const knowledgeBundleDocumentSchema = z
+const knowledgeBundleDocumentSchema = z
   .object({
     id: z.string().regex(BUNDLE_DOCUMENT_ID_PATTERN, 'Document id must be a short identifier'),
     filename: z.string().min(1).max(MAX_BUNDLE_TEXT_LENGTH),
@@ -181,9 +181,7 @@ export type KnowledgeBundleTag = z.output<typeof knowledgeBundleTagSchema>
 export type KnowledgeBundleChunkLine = z.output<typeof knowledgeBundleChunkLineSchema>
 
 /** Tag values a stored document row carries, keyed by slot. */
-export type KnowledgeBundleTagValues = Partial<
-  Record<AllTagSlot, string | number | boolean | Date | null>
->
+type KnowledgeBundleTagValues = Partial<Record<AllTagSlot, string | number | boolean | Date | null>>
 
 /** The stored fields the manifest is projected from. */
 export interface ExportableDocumentRecord {
@@ -203,11 +201,11 @@ export interface KnowledgeBundleEntryPaths {
   chunks: string | null
 }
 
-export function chunksEntryPath(documentId: string): string {
+function chunksEntryPath(documentId: string): string {
   return `chunks/${documentId}.ndjson`
 }
 
-export function fileEntryPath(documentId: string, filename: string): string {
+function fileEntryPath(documentId: string, filename: string): string {
   return `files/${documentId}/${safeBundleLeafName(filename)}`
 }
 

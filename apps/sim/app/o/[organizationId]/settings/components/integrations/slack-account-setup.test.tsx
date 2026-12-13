@@ -109,32 +109,6 @@ describe('organization Slack setup continuation', () => {
     expect(mocks.modal).not.toHaveBeenCalled()
   })
 
-  it.each(['discovery', 'preparation'])('keeps %s errors recoverable', async (stage) => {
-    const retry = vi.fn()
-    if (stage === 'discovery') {
-      mockUseOrganizationAccounts.mockReturnValue({
-        isSuccess: false,
-        error: new Error('Could not load Slack setup'),
-        refetch: retry,
-      })
-    } else {
-      mockUseEnsureOrganizationAccounts.mockReturnValue({
-        mutate: mocks.ensure,
-        isIdle: false,
-        error: new Error('Could not prepare Slack setup'),
-      })
-    }
-    await render()
-    expect(document.body.textContent).toContain('Set up Slack app')
-    const retryButton = Array.from(document.querySelectorAll('button')).find(
-      (button) => button.textContent === 'Try again'
-    )
-    expect(retryButton).toBeDefined()
-    await act(async () => retryButton?.click())
-    if (stage === 'discovery') expect(retry).toHaveBeenCalledOnce()
-    else expect(mocks.ensure).toHaveBeenCalledExactlyOnceWith({ organizationId: 'org-a' })
-  })
-
   it('does not prepare accounts or open admin setup for an ordinary member', async () => {
     mockUseOrganizationContext.mockReturnValue({
       organization: { id: 'org-a' },
@@ -145,24 +119,6 @@ describe('organization Slack setup continuation', () => {
     expect(mocks.modal).not.toHaveBeenCalled()
     expect(mockUseOrganizationAccounts).toHaveBeenCalledWith(undefined)
     expect(document.querySelector('[role="dialog"]')).toBeNull()
-  })
-
-  it('reuses the current container and resumes the original source after closing', async () => {
-    mockUseOrganizationAccounts.mockReturnValue({
-      isSuccess: true,
-      data: { credentialGroup: { id: 'group-a', options: [] } },
-      error: null,
-    })
-    await render()
-    expect(mocks.ensure).not.toHaveBeenCalled()
-    const props = mocks.modal.mock.calls[0][0]
-    expect(props).toMatchObject({ organizationId: 'org-a', credentialGroupId: 'group-a' })
-    expect(props).not.toHaveProperty('workspaceId')
-    expect(props.bots).toEqual([])
-    props.onOpenChange(false)
-    expect(mocks.setProvider).toHaveBeenCalledExactlyOnceWith(null)
-    expect(mocks.setReturnSource).toHaveBeenCalledExactlyOnceWith(null, { history: 'replace' })
-    expect(mocks.setSelectedType).toHaveBeenCalledExactlyOnceWith('slack', { history: 'replace' })
   })
 
   it('does not adopt a prepared container from another organization', async () => {

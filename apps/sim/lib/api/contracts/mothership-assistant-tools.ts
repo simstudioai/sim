@@ -152,7 +152,7 @@ export const nativeSearchQueriesSchema = z
     }
   })
 
-export const liveSearchAccountStatusSchema = z.object({
+const liveSearchAccountStatusSchema = z.object({
   accountId: z.string(),
   provider: liveSearchProviderSchema,
   /** Index of the native query in the request that this status and its cursor belong to. */
@@ -171,7 +171,7 @@ export const liveSearchAccountStatusSchema = z.object({
 })
 export type LiveSearchAccountStatus = z.output<typeof liveSearchAccountStatusSchema>
 
-export const liveSearchCoverageSchema = z.object({
+const liveSearchCoverageSchema = z.object({
   backend: z.literal('live'),
   accounts: z.array(liveSearchAccountStatusSchema),
   guidance: z.string(),
@@ -773,7 +773,7 @@ export const listWorkspacesResultSchema = z.object({
 })
 
 /** One document a workspace search matched, with the best chunk of it. */
-export const workspaceKnowledgeSearchResultSchema = z.object({
+const workspaceKnowledgeSearchResultSchema = z.object({
   documentId: z.string(),
   knowledgeBaseId: z.string(),
   knowledgeBaseName: z.string(),

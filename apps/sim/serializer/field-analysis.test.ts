@@ -3,8 +3,9 @@
  * (collectBlockFieldIssues / extractBlockParams) — the single source of truth
  * shared by the serializer's required-field validation and the copilot lint.
  */
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { blocksMock, toolsMetadataMock, toolsUtilsMock } from '@sim/testing/mocks'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const { svcConfig } = vi.hoisted(() => ({ svcConfig: { value: null as any } }))
 
@@ -21,6 +22,7 @@ import { buildDirectVideoRequest } from '@/lib/internal/video/direct-request'
 import { buildFalVideoRequest } from '@/lib/internal/video/fal-request'
 import { ImageGeneratorV2Block } from '@/blocks/blocks/image_generator'
 import { VideoGeneratorV3Block } from '@/blocks/blocks/video_generator'
+import { getApiKeyRequiredCondition } from '@/blocks/utils'
 import { collectBlockFieldIssues, extractBlockParams } from '@/serializer/index'
 import { imageGenerateTool } from '@/tools/image/generate'
 import { getToolMetadata, getToolParams } from '@/tools/metadata'
@@ -475,5 +477,33 @@ describe('extractBlockParams', () => {
         collectBlockFieldIssues(state, cfg, extractBlockParams(state)).missingRequiredFields
       ).toEqual([])
     })
+  })
+})
+
+describe('collectBlockFieldIssues with the model API Key rule', () => {
+  afterEach(resetEnvFlagsMock)
+
+  const cfg = config([
+    { id: 'model', title: 'Model', type: 'combobox' },
+    { id: 'apiKey', title: 'API Key', type: 'short-input', required: getApiKeyRequiredCondition() },
+  ])
+  const missing = (model: string) =>
+    collectBlockFieldIssues(
+      block({ subBlocks: { model: { value: model }, apiKey: { value: '' } } }),
+      cfg,
+      { model, apiKey: '' }
+    ).missingRequiredFields
+
+  it('lets a BYOK-only gateway model run on hosted Sim with the key empty', () => {
+    setEnvFlags({ isHosted: true })
+    expect(missing('vercel-ai-gateway/google/gemini-3.6-flash')).toEqual([])
+    expect(missing('vercel-ai-gateway/<start.model>')).toEqual([])
+  })
+
+  it('still asks for the key on self-hosted Sim, and for a bare model reference on hosted', () => {
+    setEnvFlags({ isHosted: false })
+    expect(missing('vercel-ai-gateway/google/gemini-3.6-flash')).toEqual(['API Key'])
+    setEnvFlags({ isHosted: true })
+    expect(missing('<start.model>')).toEqual(['API Key'])
   })
 })

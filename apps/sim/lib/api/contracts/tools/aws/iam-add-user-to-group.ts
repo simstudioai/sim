@@ -4,11 +4,7 @@ import {
   iamGroupNameSchema,
   iamUserName128Schema,
 } from '@/lib/api/contracts/tools/aws/iam-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const Schema = z.object({
@@ -23,6 +19,4 @@ export const awsIamAddUserToGroupContract = defineRouteContract({
   body: Schema,
   response: { mode: 'json', schema: z.object({ message: z.string() }) },
 })
-export type AwsIamAddUserToGroupRequest = ContractBodyInput<typeof awsIamAddUserToGroupContract>
 export type AwsIamAddUserToGroupBody = ContractBody<typeof awsIamAddUserToGroupContract>
-export type AwsIamAddUserToGroupResponse = ContractJsonResponse<typeof awsIamAddUserToGroupContract>

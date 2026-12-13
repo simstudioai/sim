@@ -13,7 +13,7 @@ const FALLBACK_STAR_COUNT = 28900
 /**
  * Formats a raw star count for display (e.g. 28900 → "28.9k").
  */
-export function formatStarCount(num: number): string {
+function formatStarCount(num: number): string {
   if (num < 1000) return String(num)
   const formatted = (Math.round(num / 100) / 10).toFixed(1)
   return formatted.endsWith('.0') ? `${formatted.slice(0, -2)}k` : `${formatted}k`

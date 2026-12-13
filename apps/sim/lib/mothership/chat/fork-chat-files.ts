@@ -23,7 +23,7 @@ const logger = createLogger('ForkChatFiles')
  * Shared workspace `files/` (`context='workspace'`) is workspace-owned, not
  * chat-owned — both chats reference it in place and it is never copied.
  */
-export const FORKABLE_CHAT_FILE_CONTEXT: StorageContext = 'mothership'
+const FORKABLE_CHAT_FILE_CONTEXT: StorageContext = 'mothership'
 
 /** Max concurrent blob byte-copies during a chat fork. */
 const CHAT_BLOB_COPY_CONCURRENCY = 4

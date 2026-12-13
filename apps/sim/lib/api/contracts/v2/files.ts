@@ -174,10 +174,8 @@ export const v2FileShareSchema = shareRecordSchema
     description: 'Public-safe share configuration for a file.',
   })
 
-export type V2FileShare = z.output<typeof v2FileShareSchema>
-
 /** File metadata enriched with its current public-share configuration. */
-export const v2FileMetadataSchema = v2FileSchema
+const v2FileMetadataSchema = v2FileSchema
   .extend({
     share: v2FileShareSchema
       .nullable()
@@ -198,12 +196,9 @@ export const v2FileMetadataSchema = v2FileSchema
     description: 'Workspace file metadata and current public-share configuration.',
   })
 
-export type V2FileMetadata = z.output<typeof v2FileMetadataSchema>
-
-export const v2FileUploadParamsSchema = z.object({
+const v2FileUploadParamsSchema = z.object({
   uploadId: z.string().min(1).describe('Upload session identifier.'),
 })
-export type V2FileUploadParams = z.output<typeof v2FileUploadParamsSchema>
 
 export const v2CreateFileUploadBodySchema = z
   .object({
@@ -226,14 +221,12 @@ export const v2CreateFileUploadBodySchema = z
       .describe('Canonical destination folder path. Omit for the workspace root.'),
   })
   .strict()
-export type V2CreateFileUploadBody = z.input<typeof v2CreateFileUploadBodySchema>
 
-export const v2FileUploadWorkspaceQuerySchema = z
+const v2FileUploadWorkspaceQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the upload session.'),
   })
   .strict()
-export type V2FileUploadWorkspaceQuery = z.output<typeof v2FileUploadWorkspaceQuerySchema>
 
 export const v2FileUploadSchema = z
   .object({
@@ -270,9 +263,8 @@ export const v2CreateFileUploadDataSchema = z
     title: 'Create file upload data',
     description: 'A new file upload session, its control token, and byte-transfer instructions.',
   })
-export type V2CreateFileUploadData = z.output<typeof v2CreateFileUploadDataSchema>
 
-export const v2DeleteFileResultSchema = z
+const v2DeleteFileResultSchema = z
   .object({
     id: z.string().describe('Identifier of the deleted file.'),
     deleted: z.literal(true).describe('Confirms that the file was deleted.'),
@@ -283,28 +275,22 @@ export const v2DeleteFileResultSchema = z
     description: 'File deletion acknowledgement.',
   })
 
-export type V2DeleteFileResult = z.output<typeof v2DeleteFileResultSchema>
-
 export const v2FileParamsSchema = z.object({
   fileId: workspaceFileIdSchema.describe('File identifier.'),
 })
-
-export type V2FileParams = z.output<typeof v2FileParamsSchema>
 
 /**
  * The text read also takes the file's VFS path, so a Chat upload — which no listing
  * shows — is readable by the `uploads/<name>` path its upload notice names, and any
  * file by the `files/…` path `glob` prints, with no listing round-trip first.
  */
-export const v2FileReferenceParamsSchema = z.object({
+const v2FileReferenceParamsSchema = z.object({
   fileId: requiredFieldSchema('File reference is required')
     .max(MAX_FOLDER_PATH_BYTES, 'File reference is too long')
     .describe(
       'File identifier, or the file’s VFS path: `files/<folder>/<name>`, or `uploads/<name>` for a Chat upload.'
     ),
 })
-
-export type V2FileReferenceParams = z.output<typeof v2FileReferenceParamsSchema>
 
 /** Also takes the `files/…` path `glob` and listings print, so no listing round-trip finds the id. */
 const v2FileIdOrPathParamsSchema = z.object({
@@ -358,8 +344,6 @@ export const v2CreateFileBodySchema = z
   })
   .strict()
 
-export type V2CreateFileBody = z.input<typeof v2CreateFileBodySchema>
-
 /** Sortable file fields. `name` is the uploaded file name, not the storage key. */
 const v2FileSortFields = ['name', 'size', 'uploadedAt', 'updatedAt'] as const
 
@@ -370,9 +354,7 @@ export type V2FileSortBy = (typeof v2FileSortFields)[number]
  * on both: it drops the `deleted_at` predicate, so it cannot use the partial
  * index that serves the other two and degrades to a full workspace scan.
  */
-export const v2FileScopeSchema = z.enum(['active', 'archived'])
-
-export type V2FileScope = z.output<typeof v2FileScopeSchema>
+const v2FileScopeSchema = z.enum(['active', 'archived'])
 
 /**
  * List query: workspace scope, the v2 search/sort convention, an optional
@@ -429,8 +411,6 @@ export const v2ListFilesQuerySchema = z
   })
   .strict()
 
-export type V2ListFilesQuery = z.output<typeof v2ListFilesQuerySchema>
-
 /**
  * Resolves the `recursive` default the schema above promises: true alongside a search, false
  * otherwise, and whatever the caller sent when they sent one.
@@ -450,8 +430,6 @@ export const v2FileWorkspaceQuerySchema = z
   })
   .strict()
 
-export type V2FileWorkspaceQuery = z.output<typeof v2FileWorkspaceQuerySchema>
-
 /**
  * Metadata read: the workspace scope plus the same `scope` lifecycle selector the
  * list endpoint uses, so a caller that found a file under `GET /files?scope=archived`
@@ -462,7 +440,7 @@ export type V2FileWorkspaceQuery = z.output<typeof v2FileWorkspaceQuerySchema>
  * on the row lookup — the workspace the file belongs to, the asserted-workspace check,
  * and the operation's authorization are unchanged, so it cannot widen who may read.
  */
-export const v2GetFileMetadataQuerySchema = z
+const v2GetFileMetadataQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the file.'),
     scope: v2FileScopeSchema
@@ -473,8 +451,6 @@ export const v2GetFileMetadataQuerySchema = z
   })
   .strict()
 
-export type V2GetFileMetadataQuery = z.output<typeof v2GetFileMetadataQuerySchema>
-
 export const v2RenameFileBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the file.'),
@@ -482,15 +458,11 @@ export const v2RenameFileBodySchema = z
   })
   .strict()
 
-export const v2RestoreFileBodySchema = z
+const v2RestoreFileBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the archived file.'),
   })
   .strict()
-
-export type V2RestoreFileBody = z.input<typeof v2RestoreFileBodySchema>
-
-export type V2RenameFileBody = z.input<typeof v2RenameFileBodySchema>
 
 const fileIdsSchema = z.array(z.string().min(1, 'fileIds entries cannot be empty')).min(1).max(1000)
 
@@ -509,9 +481,7 @@ export const v2MoveFileItemsBodySchema = z
   })
   .strict()
 
-export type V2MoveFileItemsBody = z.input<typeof v2MoveFileItemsBodySchema>
-
-export const v2MoveFileItemsResultSchema = z
+const v2MoveFileItemsResultSchema = z
   .object({
     movedItems: z
       .object({
@@ -525,8 +495,6 @@ export const v2MoveFileItemsResultSchema = z
     description: 'Counts of workspace file items moved by the request.',
   })
 
-export type V2MoveFileItemsResult = z.output<typeof v2MoveFileItemsResultSchema>
-
 export const v2BulkDeleteFilesBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace containing the files.'),
@@ -536,9 +504,7 @@ export const v2BulkDeleteFilesBodySchema = z
   })
   .strict()
 
-export type V2BulkDeleteFilesBody = z.input<typeof v2BulkDeleteFilesBodySchema>
-
-export const v2BulkDeleteFilesResultSchema = z
+const v2BulkDeleteFilesResultSchema = z
   .object({
     deletedItems: z
       .object({
@@ -552,9 +518,7 @@ export const v2BulkDeleteFilesResultSchema = z
     description: 'Counts of workspace files deleted by the request.',
   })
 
-export type V2BulkDeleteFilesResult = z.output<typeof v2BulkDeleteFilesResultSchema>
-
-export const v2DeleteFileFolderDataSchema = z
+const v2DeleteFileFolderDataSchema = z
   .object({
     path: v2FolderPathSchema.describe('Deleted folder path.'),
     deleted: z.literal(true).describe('Confirms that the folder was deleted.'),
@@ -578,7 +542,7 @@ export const v2DeleteFileFolderDataSchema = z
  * knowledge folders do not — so `scope` is added here rather than to the shared
  * schema, which would give three other surfaces a parameter they ignore.
  */
-export const v2ListFileFoldersQuerySchema = v2ListFoldersQuerySchema
+const v2ListFileFoldersQuerySchema = v2ListFoldersQuerySchema
   .extend({
     scope: v2FileScopeSchema
       .default('active')
@@ -607,7 +571,6 @@ export const v2ListFileFoldersQuerySchema = v2ListFoldersQuerySchema
       })
     }
   })
-export type V2ListFileFoldersQuery = z.output<typeof v2ListFileFoldersQuerySchema>
 
 export const v2ListFileFoldersContract = defineRouteContract({
   method: 'GET',
@@ -616,7 +579,7 @@ export const v2ListFileFoldersContract = defineRouteContract({
   response: { mode: 'json', schema: v2CursorListResponse(v2FolderSchema, { paged: false }) },
 })
 
-export const v2RestoreFileFolderBodySchema = z
+const v2RestoreFileFolderBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the archived folder.'),
     path: v2NonRootFolderPathInputSchema.describe(
@@ -624,9 +587,8 @@ export const v2RestoreFileFolderBodySchema = z
     ),
   })
   .strict()
-export type V2RestoreFileFolderBody = z.input<typeof v2RestoreFileFolderBodySchema>
 
-export const v2RestoreFileFolderDataSchema = z
+const v2RestoreFileFolderDataSchema = z
   .object({
     folder: v2FolderSchema.describe('The restored folder.'),
     restoredItems: z
@@ -647,7 +609,6 @@ export const v2RestoreFileFolderDataSchema = z
     title: 'Folder restore result',
     description: 'The restored folder and the counts of items it brought back.',
   })
-export type V2FileFolderRestore = z.output<typeof v2RestoreFileFolderDataSchema>
 
 /**
  * Restores a soft-deleted folder tree.
@@ -696,8 +657,6 @@ export const v2DeleteFileFolderContract = defineRouteContract({
  */
 export const v2NullableFileShareSchema = v2FileShareSchema.nullable()
 
-export type V2NullableFileShare = z.output<typeof v2NullableFileShareSchema>
-
 /**
  * Share upsert body. The internal surface accepts a caller-supplied `token` so
  * the UI can show a link before saving; v2 drops it. Over an API key it would
@@ -732,8 +691,6 @@ export const v2UpsertFileShareBodySchema = z
   })
   .strict()
 
-export type V2UpsertFileShareBody = z.input<typeof v2UpsertFileShareBodySchema>
-
 /**
  * Content replace body. `content` is the whole new body of the file — this is a
  * replace, not an append. Base64 is the escape hatch for non-UTF-8 bytes.
@@ -764,8 +721,6 @@ export const v2UpdateFileContentBodySchema = z
   })
   .strict()
 
-export type V2UpdateFileContentBody = z.input<typeof v2UpdateFileContentBodySchema>
-
 export const v2ListFilesContract = defineRouteContract({
   method: 'GET',
   path: '/api/v2/files',
@@ -776,13 +731,11 @@ export const v2ListFilesContract = defineRouteContract({
   },
 })
 
-export const v2CreatedFileSchema = v2FileSchema
-  .extend({ revision: writtenFileRevisionSchema })
-  .meta({
-    id: 'V2CreatedFile',
-    title: 'Created file',
-    description: 'A newly created workspace file, with the revision it produced.',
-  })
+const v2CreatedFileSchema = v2FileSchema.extend({ revision: writtenFileRevisionSchema }).meta({
+  id: 'V2CreatedFile',
+  title: 'Created file',
+  description: 'A newly created workspace file, with the revision it produced.',
+})
 
 export const v2CreateFileContract = defineRouteContract({
   method: 'POST',
@@ -884,7 +837,6 @@ export const v2ReadFileTextQuerySchema = z
       .describe('How many lines to return from `offset`. Absent reads to the end.'),
   })
   .strict()
-export type V2ReadFileTextQuery = z.output<typeof v2ReadFileTextQuerySchema>
 
 export const v2FileTextSchema = z
   .object({
@@ -993,12 +945,11 @@ export const v2DeleteFileContract = defineRouteContract({
   },
 })
 
-export const v2UnzipFileBodySchema = z
+const v2UnzipFileBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the archive.'),
   })
   .strict()
-export type V2UnzipFileBody = z.input<typeof v2UnzipFileBodySchema>
 
 /**
  * Counts plus the destination path, deliberately not the unpacked files.
@@ -1030,7 +981,6 @@ export const v2UnzipFileDataSchema = z
     title: 'Unzip result',
     description: 'Outcome of unzipping a workspace archive into a folder.',
   })
-export type V2FileUnzipResult = z.output<typeof v2UnzipFileDataSchema>
 
 /**
  * Unzips an archive into a new folder beside it.
@@ -1109,7 +1059,7 @@ export function v2QuerySelectionListSchema(field: string) {
     )
 }
 
-export const v2BulkDownloadFilesQuerySchema = z
+const v2BulkDownloadFilesQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace containing the selection.'),
     fileIds: v2QuerySelectionListSchema('fileIds').describe(
@@ -1120,7 +1070,6 @@ export const v2BulkDownloadFilesQuerySchema = z
     ),
   })
   .strict()
-export type V2BulkDownloadFilesQuery = z.output<typeof v2BulkDownloadFilesQuerySchema>
 
 /**
  * Streams a selection of workspace files as one zip.
@@ -1189,7 +1138,7 @@ export const v2UpsertFileShareContract = defineRouteContract({
  * which is what makes correcting one line possible without regenerating
  * everything around it. Discriminated so a client narrows exhaustively.
  */
-export const v2EditFileContentBodySchema = z
+const v2EditFileContentBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the file.'),
     edit: z
@@ -1290,9 +1239,7 @@ export const v2EditFileContentBodySchema = z
   })
   .strict()
 
-export type V2EditFileContentBody = z.input<typeof v2EditFileContentBodySchema>
-
-export const v2EditedFileSchema = z
+const v2EditedFileSchema = z
   .object({
     file: v2FileSchema.describe('The file after the edit.'),
     lineCount: z.number().int().nonnegative().describe('Lines the file holds after the edit.'),
@@ -1311,7 +1258,7 @@ export const v2EditedFileSchema = z
  * Exported so the route splits exactly the way the schema validated, rather
  * than each side keeping its own idea of the separator.
  */
-export function splitFolderPathList(value: string): string[] {
+function splitFolderPathList(value: string): string[] {
   return value
     .split(',')
     .map((entry) => entry.trim())
@@ -1432,7 +1379,6 @@ export const v2SearchFileContentQuerySchema = z
       .meta({ enum: [...V2_TRUE_VALUES, ...V2_FALSE_VALUES] }),
   })
   .strict()
-export type V2SearchFileContentQuery = z.output<typeof v2SearchFileContentQuerySchema>
 
 export const v2FileSearchResultsSchema = z
   .object({
@@ -1527,13 +1473,11 @@ export const v2EditFileContentContract = defineRouteContract({
   },
 })
 
-export const v2WrittenFileSchema = v2FileSchema
-  .extend({ revision: writtenFileRevisionSchema })
-  .meta({
-    id: 'V2WrittenFile',
-    title: 'Written file',
-    description: 'A workspace file after a content replacement, with the revision it produced.',
-  })
+const v2WrittenFileSchema = v2FileSchema.extend({ revision: writtenFileRevisionSchema }).meta({
+  id: 'V2WrittenFile',
+  title: 'Written file',
+  description: 'A workspace file after a content replacement, with the revision it produced.',
+})
 
 export const v2UpdateFileContentContract = defineRouteContract({
   method: 'PUT',

@@ -213,6 +213,10 @@ describe('workspace payer-change transaction lock ordering', () => {
           table = source
           return chain
         },
+        // Subscription reads join their sponsorship record; the row comes from the base table.
+        leftJoin() {
+          return chain
+        },
         where() {
           return chain
         },

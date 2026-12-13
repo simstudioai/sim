@@ -23,7 +23,7 @@ export const EVENTLESS_EXECUTION_TRIGGERS: readonly string[] = [SIM_TRIGGER_PROV
 export const SIM_WORKSPACE_EVENT_TRIGGER_ID = 'sim_workspace_event'
 
 /** Events that fire 1:1 with their source occurrence (no rule evaluation, no cooldown). */
-export const SIM_PLAIN_EVENT_TYPES = [
+const SIM_PLAIN_EVENT_TYPES = [
   'execution_success',
   'execution_error',
   'workflow_deployed',
@@ -32,7 +32,7 @@ export const SIM_PLAIN_EVENT_TYPES = [
 ] as const
 
 /** Rule-based events ported from the legacy notification alert rules. */
-export const SIM_RULE_EVENT_TYPES = [
+const SIM_RULE_EVENT_TYPES = [
   'consecutive_failures',
   'failure_rate',
   'latency_threshold',

@@ -1,10 +1,6 @@
 import { z } from 'zod'
 import { sqsConnectionFields, sqsQueueUrlField } from '@/lib/api/contracts/tools/aws/sqs-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const DeleteQueueSchema = z.object({
@@ -22,6 +18,4 @@ export const awsSqsDeleteQueueContract = defineRouteContract({
   body: DeleteQueueSchema,
   response: { mode: 'json', schema: DeleteQueueResponseSchema },
 })
-export type AwsSqsDeleteQueueRequest = ContractBodyInput<typeof awsSqsDeleteQueueContract>
 export type AwsSqsDeleteQueueBody = ContractBody<typeof awsSqsDeleteQueueContract>
-export type AwsSqsDeleteQueueResponse = ContractJsonResponse<typeof awsSqsDeleteQueueContract>

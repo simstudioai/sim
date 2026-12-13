@@ -9,7 +9,7 @@ import {
   getToolDisplayTitle,
 } from '@/lib/mothership/tools/display'
 import { getQueryClient } from '@/app/_shell/providers/get-query-client'
-import { getBlock } from '@/blocks/registry'
+import { getBlockDisplay } from '@/blocks/display'
 import { skillsKeys } from '@/hooks/queries/skills'
 import { customToolsKeys } from '@/hooks/queries/utils/custom-tool-keys'
 import { folderKeys } from '@/hooks/queries/utils/folder-keys'
@@ -190,7 +190,7 @@ export function resolveNamedCliToolDisplayTitle(
     workspaceName ? `${title} in ${workspaceName}` : title
   const base = getToolDisplayTitle(name, args)
   if (name === 'cli_blocks_get' || name === 'cli_blocks_tips') {
-    const block = target ? getBlock(target) : undefined
+    const block = target ? getBlockDisplay(target) : undefined
     return block && target ? base.replace(blockDisplayName(target), () => block.name) : undefined
   }
   if (name.startsWith('cli_logs_')) {

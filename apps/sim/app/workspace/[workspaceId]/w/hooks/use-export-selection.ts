@@ -1,17 +1,12 @@
 import { useCallback, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
-import {
-  downloadFile,
-  exportWorkflowsToZip,
-  type FolderExportData,
-  fetchWorkflowForExport,
-  type WorkflowExportData,
-} from '@/lib/workflows/operations/import-export'
+import { type CollectedWorkflow, collectWorkflowsInFolder } from '@/lib/folders/tree'
+import type { FolderExportData, WorkflowExportData } from '@/lib/workflows/operations/import-export'
+import { loadImportExport } from '@/lib/workflows/operations/load-import-export'
 import { getFolderMap } from '@/hooks/queries/utils/folder-cache'
 import { getWorkflows } from '@/hooks/queries/utils/workflow-cache'
 import { useFolderStore } from '@/stores/folders/store'
 import type { WorkflowFolder } from '@/stores/folders/types'
-import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
 const logger = createLogger('useExportSelection')
 
@@ -24,37 +19,6 @@ interface UseExportSelectionProps {
    * Optional callback after successful export
    */
   onSuccess?: () => void
-}
-
-interface CollectedWorkflow {
-  id: string
-  folderId: string | null
-}
-
-/**
- * Recursively collects all workflows within a folder and its subfolders.
- */
-function collectWorkflowsInFolder(
-  folderId: string,
-  workflows: Record<string, WorkflowMetadata>,
-  folders: Record<string, WorkflowFolder>
-): CollectedWorkflow[] {
-  const collectedWorkflows: CollectedWorkflow[] = []
-
-  for (const workflow of Object.values(workflows)) {
-    if (workflow.folderId === folderId) {
-      collectedWorkflows.push({ id: workflow.id, folderId: workflow.folderId ?? null })
-    }
-  }
-
-  for (const folder of Object.values(folders)) {
-    if (folder.parentId === folderId) {
-      const childWorkflows = collectWorkflowsInFolder(folder.id, workflows, folders)
-      collectedWorkflows.push(...childWorkflows)
-    }
-  }
-
-  return collectedWorkflows
 }
 
 /**
@@ -121,13 +85,19 @@ export function useExportSelection({ workspaceId, onSuccess }: UseExportSelectio
       setIsExporting(true)
       try {
         if (!workspaceIdRef.current) return
+        const { downloadFile, exportWorkflowsToZip, fetchWorkflowForExport } =
+          await loadImportExport()
         const workflowsArray = getWorkflows(workspaceIdRef.current)
         const workflows = Object.fromEntries(workflowsArray.map((w) => [w.id, w]))
         const folderMap = getFolderMap(workspaceIdRef.current)
 
         const workflowsFromFolders: CollectedWorkflow[] = []
         for (const folderId of folderIds) {
-          const collected = collectWorkflowsInFolder(folderId, workflows, folderMap)
+          const collected = collectWorkflowsInFolder(
+            folderId,
+            Object.values(workflows),
+            Object.values(folderMap)
+          )
           workflowsFromFolders.push(...collected)
         }
 

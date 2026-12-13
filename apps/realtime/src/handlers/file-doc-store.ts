@@ -41,6 +41,7 @@ import { generateId } from '@sim/utils/id'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { createClient, type RedisClientType } from 'redis'
 import * as Y from 'yjs'
+import { redisTlsSocketOptions } from '@/config/redis-tls'
 
 const logger = createLogger('FileDocStore')
 
@@ -371,7 +372,10 @@ export class FileDocStore {
   private starting: Promise<void> | null = null
   private heartbeat: ReturnType<typeof setInterval> | null = null
 
-  constructor(private readonly redisUrl: string) {}
+  constructor(
+    private readonly redisUrl: string,
+    private readonly redisTlsServername?: string
+  ) {}
 
   /** Connect the two Redis clients and start the multiplexed reader + TTL heartbeat. Idempotent. */
   async init(): Promise<void> {
@@ -386,6 +390,7 @@ export class FileDocStore {
     const options = {
       url: this.redisUrl,
       socket: {
+        ...redisTlsSocketOptions(this.redisUrl, this.redisTlsServername),
         /**
          * Never stop reconnecting. Returning an `Error` here tells node-redis to give up and CLOSE the
          * client — and a closed client rejects every command with "The client is closed" for the rest of
@@ -1281,8 +1286,11 @@ let store: FileDocStore | null = null
  * Initialize the process-wide store from the realtime server bootstrap (alongside the socket adapter).
  * Idempotent: a second call reuses the existing store and re-connects it only if it was shut down.
  */
-export async function initFileDocStore(redisUrl: string): Promise<FileDocStore> {
-  store ??= new FileDocStore(redisUrl)
+export async function initFileDocStore(
+  redisUrl: string,
+  redisTlsServername?: string
+): Promise<FileDocStore> {
+  store ??= new FileDocStore(redisUrl, redisTlsServername)
   await store.init()
   return store
 }

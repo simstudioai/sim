@@ -28,7 +28,7 @@ export default function PasswordAuth({ identifier }: PasswordAuthProps) {
   const handleAuthenticate = async () => {
     if (authenticate.isPending) return
     if (!password.trim()) {
-      setPasswordErrors(['Password is required'])
+      setPasswordErrors(['Password is required.'])
       return
     }
 
@@ -37,7 +37,7 @@ export default function PasswordAuth({ identifier }: PasswordAuthProps) {
       setPassword('')
     } catch (error) {
       logger.error('Authentication error:', error)
-      setPasswordErrors([toError(error).message || 'Invalid password. Please try again.'])
+      setPasswordErrors([toError(error).message || 'Invalid password. Try again.'])
     }
   }
 
@@ -70,7 +70,7 @@ export default function PasswordAuth({ identifier }: PasswordAuthProps) {
           <AuthSubmitButton
             disabled={!password.trim()}
             loading={authenticate.isPending}
-            loadingLabel='Authenticating…'
+            loadingLabel='Authenticating...'
           >
             Continue
           </AuthSubmitButton>

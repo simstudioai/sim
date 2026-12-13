@@ -15,6 +15,7 @@ import {
   ORACLE_EPM_SERVICE_ACCOUNT_PROVIDER_ID,
   ORACLE_FUSION_SERVICE_ACCOUNT_PROVIDER_ID,
   ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID,
+  PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID,
   partitionClientCredentialFields,
   RAMP_SERVICE_ACCOUNT_PROVIDER_ID,
   SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -37,6 +38,7 @@ import { mintNetSuiteServiceAccountToken } from '@/lib/credentials/client-creden
 import { mintOracleEpmServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/oracle-epm'
 import { mintOracleFusionServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/oracle-fusion'
 import { mintOracleP6ServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/oracle-p6'
+import { mintPalantirFoundryServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/palantir-foundry'
 import { mintRampServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/ramp'
 import { mintSailPointServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/sailpoint'
 import { mintSalesforceServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/salesforce'
@@ -199,6 +201,7 @@ const CLIENT_CREDENTIAL_ACCOUNT_MINTERS: Record<
   [ORACLE_FUSION_SERVICE_ACCOUNT_PROVIDER_ID]: mintOracleFusionServiceAccountToken,
   [ORACLE_EPM_SERVICE_ACCOUNT_PROVIDER_ID]: mintOracleEpmServiceAccountToken,
   [ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID]: mintOracleP6ServiceAccountToken,
+  [PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID]: mintPalantirFoundryServiceAccountToken,
   [GREENHOUSE_SERVICE_ACCOUNT_PROVIDER_ID]: mintGreenhouseServiceAccountToken,
   [HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID]: mintHelpScoutServiceAccountToken,
   [DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID]: mintDocuSignServiceAccountToken,

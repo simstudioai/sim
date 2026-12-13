@@ -4,6 +4,7 @@ import type {
   PermissionGroupConfig,
   PermissionGroupConfigKey,
 } from '@/lib/permission-groups/fields'
+import { isOAuthRedirectAllowed } from '@/lib/permission-groups/oauth-apps'
 
 /**
  * Every capability a permission group can withhold.
@@ -60,6 +61,8 @@ export const CAPABILITY_IDS = [
   'knowledge.export',
   'project_issues.use',
   'computer_use.use',
+  'oauth_apps.client',
+  'meetings.record',
 ] as const
 
 export type PermissionGroupCapability = (typeof CAPABILITY_IDS)[number]
@@ -126,7 +129,7 @@ export function refuseCapability(capability: PermissionGroupCapability): never {
 }
 
 /** An allowlist denies a member when it is set and does not name it; `null` names everything. */
-function allowlistDenies(allowed: readonly string[] | null, member: string): boolean {
+export function allowlistDenies(allowed: readonly string[] | null, member: string): boolean {
   return allowed !== null && !allowed.includes(member)
 }
 
@@ -390,6 +393,13 @@ export const CAPABILITY_RULES = {
     describe: 'The organization member directory',
     deniedBy: (config) => config.hideOrgMemberDirectory,
   },
+  'meetings.record': {
+    kind: 'static',
+    configKeys: ['disableMeetingRecording'],
+    detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+    describe: 'Recording a meeting',
+    deniedBy: (config) => config.disableMeetingRecording,
+  },
   'oauth_apps.use': {
     kind: 'static',
     configKeys: ['disableOAuthAppAccess'],
@@ -449,6 +459,21 @@ export const CAPABILITY_RULES = {
     describe: 'Computer use',
     deniedBy: (config) => config.disableComputerUse || config.hideCopilot,
   },
+  /**
+   * Decided per callback the app registered. Nothing records which callback a
+   * grant used, so an app passes only when all of them pass: an app listing an
+   * allowed origin beside a loopback callback is refused unless command-line
+   * apps are allowed too.
+   */
+  'oauth_apps.client': {
+    kind: 'parameterized',
+    configKeys: ['allowedOAuthApps'],
+    detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+    describe: 'This OAuth app',
+    deniedBy: (config: PermissionGroupConfig, redirectUri: string) =>
+      config.allowedOAuthApps !== null &&
+      !isOAuthRedirectAllowed(config.allowedOAuthApps, redirectUri),
+  },
 } satisfies { readonly [K in PermissionGroupCapability]: CapabilityRule }
 
 /**
@@ -461,6 +486,43 @@ export type StaticPermissionGroupCapability = {
     ? K
     : never
 }[PermissionGroupCapability]
+
+/** The request value a parameterized capability is decided on; a static one takes none. */
+type CapabilityParameter<C extends PermissionGroupCapability> =
+  C extends StaticPermissionGroupCapability ? [] : [parameter: string]
+
+/**
+ * The one way to ask whether a permission group withholds a capability.
+ *
+ * The authorization funnel decides from the operation alone, which is right when
+ * the capability describes the whole operation. Everything else asks here: a
+ * decision that depends on request input, a raw route that predates the
+ * operation boundary, an organization-level action with no workspace, and a page
+ * deciding whether to offer the action at all. The decision always reads
+ * {@link CAPABILITY_RULES} rather than a config key spelled out at a call site,
+ * where a renamed key would silently stop denying anything.
+ */
+export function capabilityDeniedBy<C extends PermissionGroupCapability>(
+  capability: C,
+  config: PermissionGroupConfig | null,
+  ...[parameter]: CapabilityParameter<C>
+): boolean {
+  if (!config) return false
+  const rule: CapabilityRule = CAPABILITY_RULES[capability]
+  if (rule.kind === 'static') return rule.deniedBy(config)
+  return parameter === undefined || rule.deniedBy(config, parameter)
+}
+
+/** Decides whether the viewer's permission group allows a capability. */
+export type IsCapabilityAllowed = <C extends PermissionGroupCapability>(
+  capability: C,
+  ...parameter: CapabilityParameter<C>
+) => boolean
+
+/** The capability gate for one resolved config, for a page choosing what to offer. */
+export function createCapabilityGate(config: PermissionGroupConfig | null): IsCapabilityAllowed {
+  return (capability, ...parameter) => !capabilityDeniedBy(capability, config, ...parameter)
+}
 
 /**
  * Proof that the static/parameterized split resolves.

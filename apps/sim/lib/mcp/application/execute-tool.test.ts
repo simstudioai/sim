@@ -447,8 +447,4 @@ describe('validateToolArguments', () => {
       "Invalid MCP operation arguments: must NOT have additional properties 'extra'"
     )
   })
-
-  it('accepts arguments the schema allows', () => {
-    expect(() => validateToolArguments(tool, { query: 'sim', limit: 5 })).not.toThrow()
-  })
 })

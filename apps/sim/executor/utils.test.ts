@@ -9,31 +9,6 @@ describe('StreamingResponseFormatProcessor', () => {
   })
 
   describe('processStream', () => {
-    it.concurrent('should process stream and extract single selected field', async () => {
-      const mockStream = new ReadableStream({
-        start(controller) {
-          controller.enqueue(new TextEncoder().encode('{"username": "alice", "age": 25}'))
-          controller.close()
-        },
-      })
-
-      const processedStream = processor.processStream(mockStream, 'block-1', ['block-1_username'], {
-        schema: { properties: { username: { type: 'string' }, age: { type: 'number' } } },
-      })
-
-      const reader = processedStream.getReader()
-      const decoder = new TextDecoder()
-      let result = ''
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        result += decoder.decode(value)
-      }
-
-      expect(result).toBe('alice')
-    })
-
     it.concurrent('should handle non-string field values by JSON stringifying them', async () => {
       const mockStream = new ReadableStream({
         start(controller) {

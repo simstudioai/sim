@@ -101,7 +101,7 @@ export function TableContextMenu({
         {!isMultiSelect && onViewSchema && (
           <DropdownMenuItem onSelect={onViewSchema}>
             <Database />
-            View Schema
+            View schema
           </DropdownMenuItem>
         )}
         {!isMultiSelect && onRename && (

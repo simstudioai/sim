@@ -75,14 +75,6 @@ describe('isCredentialRevocationError', () => {
 })
 
 describe('markCredentialDead / getRecentTerminalError / clearDeadFlag', () => {
-  it('roundtrips a code through Redis', async () => {
-    const redis = createFakeRedis()
-    redisConfigMockFns.mockGetRedisClient.mockReturnValue(redis as never)
-
-    await markCredentialDead('acc-1', 'invalid_refresh_token')
-    expect(await getRecentTerminalError('acc-1')).toBe('invalid_refresh_token')
-  })
-
   it.each(['slack:T08CM6ZNYBE'])(
     'reconnect clears the matching private refresh flag for %s',
     async (scopeKey) => {

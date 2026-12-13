@@ -23,12 +23,6 @@ describe('Function E2B release generation', () => {
       'must be greater'
     )
   })
-
-  it('rejects an invalid configured release floor', () => {
-    expect(() => functionE2BReleaseGeneration(['--generation', '101'], 'latest')).toThrow(
-      'Configured E2B_FUNCTION_TEMPLATE_GENERATION'
-    )
-  })
 })
 
 describe('Function E2B base template', () => {

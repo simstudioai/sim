@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { desktopToolCallIdSchema } from '@/lib/api/contracts/desktop-tool-authorization'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const readBrowserUploadFileBodySchema = z.object({
+const readBrowserUploadFileBodySchema = z.object({
   toolCallId: desktopToolCallIdSchema,
   index: z
     .number()
@@ -11,8 +11,6 @@ export const readBrowserUploadFileBodySchema = z.object({
     .min(0, 'index must not be negative')
     .max(BROWSER_UPLOAD_MAX_FILES - 1, `index must be below ${BROWSER_UPLOAD_MAX_FILES}`),
 })
-
-export type ReadBrowserUploadFileBody = z.input<typeof readBrowserUploadFileBodySchema>
 
 /** Streams one file a claimed `browser_upload_file` call named to the desktop main process. */
 export const readBrowserUploadFileContract = defineRouteContract({
@@ -22,7 +20,7 @@ export const readBrowserUploadFileContract = defineRouteContract({
   response: { mode: 'binary' },
 })
 
-export const saveBrowserDownloadQuerySchema = z.object({
+const saveBrowserDownloadQuerySchema = z.object({
   toolCallId: desktopToolCallIdSchema,
   name: z
     .string()
@@ -31,15 +29,11 @@ export const saveBrowserDownloadQuerySchema = z.object({
     .max(255, 'name must be at most 255 characters'),
 })
 
-export type SaveBrowserDownloadQuery = z.input<typeof saveBrowserDownloadQuerySchema>
-
-export const saveBrowserDownloadResponseSchema = z.object({
+const saveBrowserDownloadResponseSchema = z.object({
   path: z.string().min(1),
   name: z.string().min(1),
   size: z.number().int().nonnegative(),
 })
-
-export type SaveBrowserDownloadResponse = z.output<typeof saveBrowserDownloadResponseSchema>
 
 /** Stores a completed browser download, sent as the raw request body, as a workspace file. */
 export const saveBrowserDownloadContract = defineRouteContract({

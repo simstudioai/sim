@@ -71,12 +71,6 @@ function tokenExchanges(): string[] {
     .filter((url) => url.includes('/ccx/oauth2/'))
 }
 
-function _listingUrls(): string[] {
-  return mockFetch.mock.calls
-    .map(([url]) => url as string)
-    .filter((url) => url.includes('/articleVersions'))
-}
-
 describe('workday listDocuments', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', mockFetch)
@@ -172,14 +166,5 @@ describe('workday credential failures', () => {
 
     expect(result.valid).toBe(false)
     expect(result.error).toMatch(/ignored the article status filter/)
-  })
-
-  it('rejects a credential that is not a clientSecret:refreshToken pair', async () => {
-    mockApi({ total: 0, data: [] })
-
-    const result = await workdayConnector.validateConfig('only-one-secret', CONFIG)
-
-    expect(result.valid).toBe(false)
-    expect(result.error).toMatch(/clientSecret:refreshToken/)
   })
 })

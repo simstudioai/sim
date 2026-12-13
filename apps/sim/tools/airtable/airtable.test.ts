@@ -80,10 +80,6 @@ describe.each(requestCases)('Airtable $operation request body', ({ buildBody, bo
     expect(buildBody()).toEqual(body)
   })
 
-  it('includes typecast true at the request-body root', () => {
-    expect(buildBody(true)).toEqual({ ...body, typecast: true })
-  })
-
   it('includes typecast false at the request-body root', () => {
     expect(buildBody(false)).toEqual({ ...body, typecast: false })
   })

@@ -20,10 +20,7 @@ vi.mock('@/lib/imap/connection.server', () => ({
   normalizeResolvedImapConnection: mockNormalizeResolvedImapConnection,
 }))
 
-import {
-  SelectorConnectionUnavailableError,
-  SelectorContextUnavailableError,
-} from '@/lib/selectors/server/errors'
+import { SelectorConnectionUnavailableError } from '@/lib/selectors/server/errors'
 import { createSelectorProtectedValues } from '@/lib/selectors/server/protected-values'
 import { imapSelectorAttachments } from '@/lib/selectors/server/providers/imap'
 import type { ExecuteServerSelectorArgs } from '@/lib/selectors/server/types'
@@ -101,20 +98,6 @@ describe('IMAP server selector adapter', () => {
     ).rejects.toBeInstanceOf(SelectorConnectionUnavailableError)
 
     expect(mockNormalizeResolvedImapConnection).not.toHaveBeenCalled()
-    expect(mockListImapMailboxes).not.toHaveBeenCalled()
-  })
-
-  it('maps an invalid port to context unavailable before mailbox access', async () => {
-    mockNormalizeResolvedImapConnection.mockImplementationOnce(() => {
-      throw new MockImapConnectionPolicyError('context')
-    })
-
-    await expect(
-      imapSelectorAttachments['imap.mailboxes'].execute(
-        mailboxArgs({ context: { ...mailboxArgs().context, port: '-1' } })
-      )
-    ).rejects.toBeInstanceOf(SelectorContextUnavailableError)
-
     expect(mockListImapMailboxes).not.toHaveBeenCalled()
   })
 

@@ -86,13 +86,45 @@ const STOPWORDS = new Set([
  * The query's distinctive terms, longest first, each counted once whatever its case. Fewer than
  * two means an any-term query would match the same pages as the all-terms one.
  */
-export function significantTerms(query: string): string[] {
-  return distinctTerms(query, (term) => term.toLowerCase())
+export function significantTerms(query: string, minLength?: number): string[] {
+  return distinctTerms(query, (term) => term.toLowerCase(), minLength)
 }
 
 /** A two-letter word written in capitals, such as `IT` or `US`, is an acronym, not a stopword. */
 const isStopword = (term: string) =>
   STOPWORDS.has(term.toLowerCase()) && !(term.length === 2 && term === term.toUpperCase())
+
+/**
+ * A `key:value` or `key:"quoted value"` qualifier such as `repo:org/name` or `-path:docs/`,
+ * excluding URLs such as `https://…`. It narrows a search but finds nothing alone, and its value is
+ * matched as written.
+ */
+export const SEARCH_QUALIFIER = /^-?[a-z][\w-]*:(?!\/\/)\S/i
+
+/** Stopwords that negate, so dropping them would reverse what a query asks for. */
+const NEGATIONS = new Set(['no', 'not'])
+
+/** Syntax relating words to each other: a quoted phrase, a group, or a boolean operator. */
+const SEARCH_SYNTAX = /["()|]|(?:^|\s)(?:AND|OR|NOT)(?:\s|$)/
+
+/**
+ * A query without its stopwords, its other words and qualifiers kept in order, for providers
+ * whose text search requires every word: a question such as `how to diagnose the battery`
+ * otherwise matches only items that also contain `how`, `to` and `the`. Negations are kept, and
+ * sentence punctuation ending a word is dropped. A query using search syntax is kept as written, since removing a
+ * word could leave an operator without its operand, and so is one left with no positive search
+ * term, which would otherwise widen to everything its qualifiers allow.
+ */
+export function withoutStopwords(query: string): string {
+  const text = query.trim()
+  if (SEARCH_SYNTAX.test(text)) return text
+  const kept = text
+    .split(/\s+/)
+    .map((word) => (SEARCH_QUALIFIER.test(word) ? word : word.replace(/[.,;:!?]+$/, '')))
+    .filter((word) => word && (NEGATIONS.has(word.toLowerCase()) || !isStopword(word)))
+  const terms = kept.filter((word) => !SEARCH_QUALIFIER.test(word) && !word.startsWith('-'))
+  return terms.length ? kept.join(' ') : text
+}
 
 function distinctTerms(
   query: string,

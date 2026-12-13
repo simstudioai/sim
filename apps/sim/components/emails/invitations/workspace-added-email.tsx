@@ -20,17 +20,14 @@ export function WorkspaceAddedEmail({
 
   return (
     <EmailLayout preview={preview} showUnsubscribe={false}>
-      <Text style={baseStyles.greeting}>Hello,</Text>
       <Text style={baseStyles.paragraph}>
         <EmailStrong>{inviterName}</EmailStrong> added you to the{' '}
         <EmailStrong>{workspaceName}</EmailStrong> workspace on Sim.
       </Text>
-
       <EmailButton href={workspaceLink}>Open workspace</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>If this was unexpected, contact a workspace admin.</Text>
+      <Text style={baseStyles.paragraph}>
+        If you weren&apos;t expecting this, contact a workspace admin.
+      </Text>
     </EmailLayout>
   )
 }

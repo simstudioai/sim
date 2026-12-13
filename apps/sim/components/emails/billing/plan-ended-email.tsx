@@ -1,6 +1,6 @@
 import { Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
-import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
+import { EmailButton, EmailLayout } from '@/components/emails/components'
 
 interface PlanEndedEmailProps {
   planName: string
@@ -14,25 +14,21 @@ interface PlanEndedEmailProps {
  */
 export function PlanEndedEmail({ planName, userName, upgradeLink }: PlanEndedEmailProps) {
   return (
-    <EmailLayout preview={`Sim: Your ${planName} plan has ended`} showUnsubscribe={false}>
-      <Text style={baseStyles.greeting}>{userName ? `Hi ${userName},` : 'Hi,'}</Text>
-
+    <EmailLayout
+      preview={`Sim: Your ${planName} plan has ended`}
+      recipientName={userName}
+      showUnsubscribe={false}
+    >
       <Text style={baseStyles.paragraph}>
-        Your <EmailStrong>{planName}</EmailStrong> plan has ended, and you&apos;re now on the Free
-        plan. Sim-hosted models and tools and Chat with Sim are no longer available, so workflows
-        and schedules that use them will fail.
+        Your {planName} plan has ended, and you&apos;re now on the Free plan. Sim-hosted models and
+        tools and Chat with Sim are no longer available, so workflows and schedules that use them
+        will fail.
       </Text>
-
       <Text style={baseStyles.paragraph}>
         To keep them running, add your own provider keys under Settings → BYOK, or pick a plan
         again.
       </Text>
-
       <EmailButton href={upgradeLink}>View plans</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>Sent once when a paid plan ends.</Text>
     </EmailLayout>
   )
 }

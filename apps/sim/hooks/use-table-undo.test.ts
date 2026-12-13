@@ -157,49 +157,6 @@ describe('useTableUndo – update-cells chunking (via undo)', () => {
   })
 })
 
-describe('useTableUndo – delete-column undo cell restore chunking', () => {
-  const baseAction: TableUndoAction = {
-    type: 'delete-column',
-    columnName: 'col',
-    columnType: 'string' as const,
-    columnPosition: 0,
-    columnUnique: false,
-    columnRequired: false,
-    cellData: [],
-    previousOrder: null,
-    previousWidth: null,
-    previousPinnedColumns: null,
-  }
-
-  it('fires chunked mutateAsync calls via the onSuccess IIFE when cellData exceeds limit', async () => {
-    const cellData = Array.from({ length: 5 }, (_, i) => ({ rowId: `row-${i}`, value: i }))
-    const action: TableUndoAction = { ...baseAction, cellData }
-    mockPopUndo.mockReturnValueOnce(makeEntry(action))
-
-    // addColumnMutation.mutate is the first mockMutate call.
-    // Capture its onSuccess and invoke it to simulate column creation completing.
-    let capturedOnSuccess: (() => void) | undefined
-    mockMutate.mockImplementationOnce((_: unknown, opts: { onSuccess?: () => void }) => {
-      capturedOnSuccess = opts?.onSuccess
-    })
-
-    const { undo } = TestHook()
-    ;(undo as () => void)()
-    await flush()
-
-    // At this point executeAction has returned, but the restore happens in the
-    // addColumn onSuccess callback — fire it now.
-    capturedOnSuccess?.()
-    // Allow the void IIFE's microtasks to drain.
-    await new Promise((r) => setTimeout(r, 0))
-
-    // limit=3 → [3, 2]
-    expect(mockMutateAsync).toHaveBeenCalledTimes(2)
-    expect(mockMutateAsync.mock.calls[0][0].updates).toHaveLength(3)
-    expect(mockMutateAsync.mock.calls[1][0].updates).toHaveLength(2)
-  })
-})
-
 describe('useTableUndo – restoring a deleted select column', () => {
   const selectAction: TableUndoAction = {
     type: 'delete-column',

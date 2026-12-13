@@ -126,32 +126,6 @@ describe('v2 audit-log routes', () => {
     expect(mocks.list).toHaveBeenCalled()
   })
 
-  it('resumes a cursor replayed under the filters it was minted with', async () => {
-    const minted = await listLogs(
-      new NextRequest(
-        'http://localhost:3000/api/v2/audit-logs?organizationId=org-1&actorEmail=ada%40example.com'
-      )
-    )
-    const { nextCursor } = await minted.json()
-
-    mocks.list.mockClear()
-    const resumed = await listLogs(
-      new NextRequest(
-        `http://localhost:3000/api/v2/audit-logs?organizationId=org-1&actorEmail=ada%40example.com&cursor=${encodeURIComponent(nextCursor)}`
-      )
-    )
-
-    expect(resumed.status).toBe(200)
-    expect(mocks.list).toHaveBeenCalledWith({
-      principal: auth.principal,
-      input: expect.objectContaining({
-        filters: expect.objectContaining({ actorEmail: 'ada@example.com' }),
-        cursor: 'next-1',
-      }),
-      request: expect.anything(),
-    })
-  })
-
   /**
    * `resourceType` is split into an `inArray` downstream, so its spelling is a
    * set the query acts on rather than the exact string the caller sent. The

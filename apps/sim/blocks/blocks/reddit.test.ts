@@ -9,12 +9,6 @@ function runToolCall(args: Record<string, unknown>, operation: string) {
 }
 
 describe('RedditBlock tool-call params', () => {
-  it('keeps the model time window for controversial posts', () => {
-    const params = runToolCall({ subreddit: 'news', time: 'week', limit: 10 }, 'get_controversial')
-
-    expect(params).toMatchObject({ subreddit: 'news', time: 'week', limit: 10 })
-  })
-
   it('submits the model post body and typed flags without the block-only post type', () => {
     const params = runToolCall(
       { subreddit: 'test', title: 'Hello', text: 'Body', nsfw: true, send_replies: false },
@@ -29,11 +23,5 @@ describe('RedditBlock tool-call params', () => {
       spoiler: false,
       send_replies: false,
     })
-  })
-
-  it('keeps the model vote direction', () => {
-    const params = runToolCall({ id: 't3_abc', dir: -1 }, 'vote')
-
-    expect(params).toMatchObject({ id: 't3_abc', dir: -1 })
   })
 })

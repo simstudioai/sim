@@ -1,2 +1,2 @@
-export type { ErrorBoundaryProps, ErrorStateProps } from './error'
+export type { ErrorBoundaryProps } from './error'
 export { ErrorShell, ErrorState } from './error'

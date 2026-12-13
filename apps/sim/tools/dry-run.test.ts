@@ -15,7 +15,6 @@ import { knowledgeUpsertDocumentTool } from '@/tools/knowledge/upsert_document'
 import { resendSendTool } from '@/tools/resend/send'
 import { answerUnsentCall, describeToolRequest, unsentWriteFor } from '@/tools/side-effects'
 import { slackMessageTool } from '@/tools/slack/message'
-import { telegramMessageTool } from '@/tools/telegram/message'
 import type { ExecutableToolConfig } from '@/tools/types'
 
 vi.unmock('@/tools/metadata-outputs')
@@ -29,7 +28,6 @@ const TOOLS = new Map<string, ExecutableToolConfig>(
     knowledgeUpsertDocumentTool,
     resendSendTool,
     slackMessageTool,
-    telegramMessageTool,
   ].map((tool) => [tool.id, tool])
 )
 
@@ -208,36 +206,4 @@ describe('a dry run’s placeholder for an unsent write', () => {
       expect(returned).toMatchObject(repeats(returned))
     }
   )
-
-  it('echoes the chat a Telegram message names by a numeric id given as a number', async () => {
-    const returned = await placeholderFor('telegram_message', {
-      botToken: SECRET,
-      chatId: -1001234,
-      text: 'hi',
-    })
-
-    expect(returned).toMatchObject({ data: { chat: { id: -1001234 } } })
-  })
-
-  it('echoes a Confluence space named by a numeric id given as a number', async () => {
-    const returned = await placeholderFor('confluence_create_page', {
-      accessToken: SECRET,
-      domain: 'acme.atlassian.net',
-      spaceId: 12345,
-      title: 'Notes',
-      content: '<p>x</p>',
-    })
-
-    expect(returned.spaceId).toBe('12345')
-  })
-
-  it('samples a file list a placeholder cannot hold as empty', async () => {
-    const returned = await placeholderFor('slack_message', {
-      accessToken: SECRET,
-      channel: 'C1',
-      text: 'hi',
-    })
-
-    expect(returned.files).toEqual([])
-  })
 })

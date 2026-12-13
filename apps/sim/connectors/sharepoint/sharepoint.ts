@@ -357,7 +357,7 @@ const MAX_DRIVE_PAGES = 20
  * Case is folded because SharePoint item names are themselves case-insensitive —
  * two siblings cannot differ by case alone, so this cannot merge distinct items.
  */
-export function normalizeSegment(value: string): string {
+function normalizeSegment(value: string): string {
   return value
     .normalize('NFC')
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
@@ -509,7 +509,7 @@ async function walkPathByChildren(
  * link, whose target can only be resolved through an endpoint requiring write
  * scopes this connector deliberately does not request.
  */
-export function serverRelativePathFromUrl(rawUrl: string, siteUrl: string): string[] | null {
+function serverRelativePathFromUrl(rawUrl: string, siteUrl: string): string[] | null {
   let url: URL
   try {
     url = new URL(rawUrl)

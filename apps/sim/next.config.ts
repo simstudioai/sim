@@ -1,8 +1,9 @@
 import path from 'node:path'
 import { INTEGRATION_DOCS_PATHS } from '@sim/deployment-config/integration-docs'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { SIM_DOCS_URL, SIM_SITE_URL } from '@sim/utils/site'
 import type { NextConfig } from 'next'
-import { env, isTruthy } from './lib/core/config/env'
+import { env } from './lib/core/config/env'
 import { isDev } from './lib/core/config/env-flags'
 import {
   FILE_DELIVERY_CSP_PATH_PATTERN,
@@ -16,7 +17,7 @@ const nextConfig: NextConfig = {
   // Safe here since this repo's source is already fully public on GitHub -
   // no additional exposure versus Next's default (disabled to avoid leaking
   // source on the client).
-  productionBrowserSourceMaps: !isTruthy(env.NEXT_BUILD_SKIP_SOURCE_MAPS),
+  productionBrowserSourceMaps: !isTruthyEnv(env.NEXT_BUILD_SKIP_SOURCE_MAPS),
   turbopack: {
     root: path.join(import.meta.dirname, '../..'),
   },
@@ -54,9 +55,9 @@ const nextConfig: NextConfig = {
     ],
   },
   typescript: {
-    ignoreBuildErrors: isTruthy(env.DOCKER_BUILD) || isTruthy(env.NEXT_BUILD_SKIP_TYPE_CHECK),
+    ignoreBuildErrors: isTruthyEnv(env.DOCKER_BUILD) || isTruthyEnv(env.NEXT_BUILD_SKIP_TYPE_CHECK),
   },
-  output: isTruthy(env.DOCKER_BUILD) ? 'standalone' : undefined,
+  output: isTruthyEnv(env.DOCKER_BUILD) ? 'standalone' : undefined,
   serverExternalPackages: [
     '@1password/sdk',
     'ws',
@@ -512,12 +513,32 @@ const nextConfig: NextConfig = {
     return redirects
   },
   async rewrites() {
-    return [
-      {
-        source: '/favicon.ico',
-        destination: '/icon.svg',
-      },
-    ]
+    return {
+      afterFiles: [
+        {
+          source: '/favicon.ico',
+          destination: '/icon.svg',
+        },
+      ],
+      /**
+       * Runs only once no page, route or file matched. On Sim Cloud the load balancer sends the
+       * public website's known paths to the website and everything else here, so a mistyped
+       * website address lands on a path the platform has no page for: on a Sim Cloud host
+       * (`sim.ai` and its subdomains, as `isHosted` reads them; Next matches the `Host` header,
+       * lowercased and without its port, anchored) it gets the website's 404 page from
+       * `app/website-not-found/route.ts`. Other hosts keep the platform's not-found page, and so
+       * do `/api` (programs expect the platform's answer), `/_next` (stale build assets) and the
+       * signed-in app's surfaces (`/home`, `/workspace`, `/o`, as `isAppSurfacePath` lists them).
+       * Headers set above and in `proxy.ts` for the original path still apply to the response.
+       */
+      fallback: [
+        {
+          source: '/:path((?!(?:api|_next|home|workspace|o)(?:/|$)).*)',
+          has: [{ type: 'host', value: '(?:[a-z0-9-]+\\.)*sim\\.ai' }],
+          destination: '/website-not-found',
+        },
+      ],
+    }
   },
 }
 

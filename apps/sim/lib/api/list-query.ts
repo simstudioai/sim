@@ -257,7 +257,7 @@ export function resumableTimestampKey<Row>(
     : preciseTimestampKey(column, readCursor)
 }
 
-export function sortDirection(order: ListSortOrder): typeof asc {
+function sortDirection(order: ListSortOrder): typeof asc {
   return order === 'asc' ? asc : desc
 }
 

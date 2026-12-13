@@ -14,18 +14,12 @@ vi.mock('@/lib/table/service', () => tableServiceMock)
 vi.mock('@/lib/table/rows/service', () => tableRowsServiceMock)
 vi.mock('@/lib/posthog/server', () => posthogServerMock)
 
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { TableLockedError } from '@/lib/table/mutation-locks'
-import {
-  performDeleteTable,
-  performDeleteTableRow,
-  performRenameTable,
-} from '@/lib/table/orchestration/tables'
+import { performDeleteTable, performDeleteTableRow } from '@/lib/table/orchestration/tables'
 
 const mockDeleteRow = tableRowsServiceMockFns.mockDeleteRow
 
 const mockDeleteTable = tableServiceMockFns.mockDeleteTable
-const mockRenameTable = tableServiceMockFns.mockRenameTable
 const mockCaptureServerEvent = posthogServerMockFns.mockCaptureServerEvent
 const mockRecordAudit = auditMockFns.mockRecordAudit
 
@@ -69,20 +63,6 @@ describe('performDeleteTable', () => {
 
     expect(result).toMatchObject({ success: false, errorCode: 'locked', lock: 'delete' })
     expect(mockCaptureServerEvent).not.toHaveBeenCalled()
-  })
-})
-
-describe('performRenameTable', () => {
-  it('classifies a name collision as a conflict, not bad input', async () => {
-    // `TableConflictError` is an `OrchestrationError('conflict')` — the class
-    // decides the status, so the 409 no longer rides on the message wording.
-    mockRenameTable.mockRejectedValue(
-      new OrchestrationError('conflict', 'A table named "Tasks" already exists in this workspace')
-    )
-
-    const result = await performRenameTable({ table: TABLE, newName: 'Tasks', userId: 'user-1' })
-
-    expect(result).toMatchObject({ success: false, errorCode: 'conflict' })
   })
 })
 

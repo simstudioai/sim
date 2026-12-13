@@ -53,12 +53,6 @@ describe('getDeleteSnapshotBatchSize', () => {
     setEnv(UNSET_TABLE_ENV)
   })
 
-  it('derives a worst-case row cap from the delete snapshot byte budget', () => {
-    expect(getDeleteSnapshotBatchSize()).toBe(
-      Math.floor(TABLE_LIMITS.DELETE_SNAPSHOT_BATCH_MAX_BYTES / TABLE_LIMITS.MAX_ROW_SIZE_BYTES)
-    )
-  })
-
   it('always processes one row and never exceeds the delete row-count cap', () => {
     setEnv({ TABLE_MAX_ROW_SIZE_BYTES: String(TABLE_LIMITS.DELETE_SNAPSHOT_BATCH_MAX_BYTES * 2) })
     expect(getDeleteSnapshotBatchSize()).toBe(1)

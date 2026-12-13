@@ -8,7 +8,7 @@ import {
 } from '@/lib/self-check/infrastructure'
 import { failedWith } from '@/lib/self-check/outcome'
 import { checkSandbox } from '@/lib/self-check/sandbox'
-import type { SelfCheckReport, SelfCheckResult } from '@/lib/self-check/types'
+import type { SelfCheckName, SelfCheckReport, SelfCheckResult } from '@/lib/self-check/types'
 
 const logger = createLogger('SelfCheck')
 
@@ -36,31 +36,26 @@ function sandboxChecks(): Promise<SelfCheckResult[]> {
   return running
 }
 
+function notRequested(name: SelfCheckName): SelfCheckResult[] {
+  return [{ name, status: 'skip', durationMs: 0, detail: 'not requested' }]
+}
+
 /**
  * Checks that this deployment works end to end: the database is reachable and migrated, Redis
  * answers, and, when asked, realtime and the Mothership are up and a sandbox runs user code
- * confined. Every check bounds itself; no caller's request signal governs a sandbox run others may be waiting on.
+ * confined. Every check bounds itself; no caller's request signal governs a sandbox run others may
+ * be waiting on.
  */
 export async function runSelfCheck(options: SelfCheckOptions): Promise<SelfCheckReport> {
   const groups = await Promise.all([
     checkDatabase().then((database) => [database]),
     checkMigrations().then((migrations) => [migrations]),
     checkRedis().then((redis) => [redis]),
-    options.realtime
-      ? checkRealtime().then((realtime) => [realtime])
-      : Promise.resolve<SelfCheckResult[]>([
-          { name: 'realtime', status: 'skip', durationMs: 0, detail: 'not requested' },
-        ]),
+    options.realtime ? checkRealtime().then((realtime) => [realtime]) : notRequested('realtime'),
     options.mothership
       ? checkMothership().then((mothership) => [mothership])
-      : Promise.resolve<SelfCheckResult[]>([
-          { name: 'mothership', status: 'skip', durationMs: 0, detail: 'not requested' },
-        ]),
-    options.sandbox
-      ? sandboxChecks()
-      : Promise.resolve<SelfCheckResult[]>([
-          { name: 'sandbox.execution', status: 'skip', durationMs: 0, detail: 'not requested' },
-        ]),
+      : notRequested('mothership'),
+    options.sandbox ? sandboxChecks() : notRequested('sandbox.execution'),
   ])
   const checks = groups.flat()
   const report = { ok: checks.every((check) => check.status !== 'fail'), checks }

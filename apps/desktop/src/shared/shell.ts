@@ -14,6 +14,8 @@ export interface ShellDialogConfiguration {
   defaultId: number
   cancelId: number
   primaryVariant: 'primary' | 'destructive'
+  /** The button that leaves the dialog open, and what it then says. */
+  staysOpen?: { button: number; pressedLabel: string }
 }
 
 /** Narrow bridge for bundled dialogs and server settings, isolated from app and browser sessions. */

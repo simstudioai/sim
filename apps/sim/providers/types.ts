@@ -33,6 +33,7 @@ export type ProviderId =
   | 'thinkingmachines'
   | 'minimax'
   | 'alibaba'
+  | 'vercel-ai-gateway'
   | 'vllm'
   | 'litellm'
   | 'bedrock'
@@ -53,8 +54,6 @@ export interface ModelPricing extends ModelTokenPricing {
   tiers?: ModelPricingTier[]
   updatedAt: string // Last updated date
 }
-
-export type ModelPricingMap = Record<string, ModelPricing>
 
 export interface ProviderConfig {
   id: string
@@ -189,7 +188,7 @@ export interface Message {
 }
 
 /** Native evaluation values are validated against the selected provider's schema. */
-export interface EvaluationInput {
+interface EvaluationInput {
   state: unknown
   questions: unknown
 }
@@ -239,6 +238,12 @@ export interface ProviderRequest {
   blockNameMapping?: Record<string, string>
   isCopilotRequest?: boolean
   isBYOK?: boolean
+  /**
+   * The OpenAI-compatible server stored with the workspace's (or its organization's) BYOK entry,
+   * set only by server-side key resolution in `executeProviderRequest`, which discards any value
+   * a caller supplied. Untrusted: validated and pinned before every connection.
+   */
+  byokBaseUrl?: string
   azureEndpoint?: string
   azureApiVersion?: string
   vertexProject?: string
@@ -322,5 +327,3 @@ export class EmptyProviderInputError extends UserFailure {
     this.name = 'EmptyProviderInputError'
   }
 }
-
-export const providers: Record<string, ProviderConfig> = {}

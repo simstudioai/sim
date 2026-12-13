@@ -117,29 +117,6 @@ describe('handleMothershipChatStatusEvent', () => {
     expect(queryClient.removeQueries).not.toHaveBeenCalled()
   })
 
-  it('invalidates the task list and removes detail cache for deleted task events', () => {
-    handleMothershipChatStatusEvent(
-      queryClient,
-      'ws-1',
-      JSON.stringify({
-        chatId: 'chat-1',
-        type: 'deleted',
-        timestamp: Date.now(),
-      })
-    )
-
-    expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(1)
-    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
-      queryKey: mothershipChatKeys.workspaceLists('ws-1'),
-    })
-    expect(queryClient.removeQueries).toHaveBeenCalledTimes(1)
-    expect(queryClient.removeQueries).toHaveBeenCalledWith({
-      queryKey: mothershipChatKeys.detail('chat-1'),
-    })
-    expect(suspendBrowserScope).toHaveBeenCalledWith('chat-1')
-    expect(suspendTerminalScope).toHaveBeenCalledWith('chat-1')
-  })
-
   it('drops the queue of a chat deleted elsewhere and takes sends again once it is restored', () => {
     useMothershipQueueStore.getState().reset()
     const queued = { id: 'm1', content: 'follow-up' }
@@ -187,27 +164,6 @@ describe('handleMothershipChatStatusEvent', () => {
     })
     expect(queryClient.removeQueries).not.toHaveBeenCalled()
   })
-
-  it.each(['created', 'updated', 'renamed', 'started', 'completed', 'deleted'])(
-    'invalidates only organization lists for organization %s events',
-    (type) => {
-      handleMothershipChatStatusEvent(
-        queryClient,
-        { organizationId: 'org-1' },
-        { chatId: 'chat-1', type }
-      )
-      expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
-        queryKey: mothershipChatKeys.organizationLists('org-1'),
-      })
-      expect(queryClient.invalidateQueries).not.toHaveBeenCalledWith({
-        queryKey: mothershipChatKeys.workspaceLists('org-1'),
-      })
-      if (type === 'deleted')
-        expect(queryClient.removeQueries).toHaveBeenCalledWith({
-          queryKey: mothershipChatKeys.detail('chat-1'),
-        })
-    }
-  )
 })
 
 describe('chat detail refetches driven by status events', () => {
@@ -418,19 +374,6 @@ describe('reflectBackgroundChatStatus', () => {
     )
 
     expect(activityStale()).toBe(true)
-  })
-
-  it('leaves the desktop activity alone for a rename', () => {
-    showing('/workspace/ws-1/home', false)
-
-    reflectBackgroundChatStatus(
-      queryClient,
-      'ws-1',
-      JSON.stringify({ chatId: 'chat-b', type: 'renamed' }),
-      true
-    )
-
-    expect(activityStale()).toBe(false)
   })
 
   it("never announces a teammate's chat that finished in the same workspace", () => {

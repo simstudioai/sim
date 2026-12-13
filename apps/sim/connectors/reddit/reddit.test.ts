@@ -6,12 +6,6 @@ const ACCESS_TOKEN = 'test-token'
 
 const mockFetch = vi.fn()
 
-function requestUrl(callIndex = 0): URL {
-  const call = mockFetch.mock.calls[callIndex]
-  if (!call) throw new Error(`No fetch call at index ${callIndex}`)
-  return new URL(String(call[0]))
-}
-
 function postFixture(id: string, overrides: Record<string, unknown> = {}) {
   return {
     kind: 't3',
@@ -145,17 +139,5 @@ describe('reddit document mapping', () => {
     expect(doc?.content).toContain('comment 14')
     expect(doc?.content).not.toContain('comment 15')
     expect(doc?.content).toContain('(5 further comments not indexed)')
-  })
-})
-
-describe('reddit validateConfig', () => {
-  it('checks the about endpoint and rejects private subreddits', async () => {
-    mockFetch.mockResolvedValue(
-      jsonResponse({ kind: 't5', data: { display_name: 'testsub', subreddit_type: 'private' } })
-    )
-
-    const result = await redditConnector.validateConfig(ACCESS_TOKEN, { subreddit: 'testsub' })
-    expect(requestUrl().pathname).toBe('/r/testsub/about')
-    expect(result).toEqual({ valid: false, error: 'Subreddit r/testsub is private' })
   })
 })

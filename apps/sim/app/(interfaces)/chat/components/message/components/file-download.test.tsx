@@ -111,7 +111,7 @@ describe('chat file downloads', () => {
       expect(createObjectURL).not.toHaveBeenCalled()
       expect(downloadedNames).toEqual([])
       expect(container.querySelector('a')).toBeNull()
-      expect(container.querySelector('[role="alert"]')?.textContent).toContain('Unable to download')
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain('Failed to download')
     }
   )
 

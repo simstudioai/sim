@@ -1,5 +1,5 @@
 'use client'
-import { Check, ChipTag, Credit, chipVariants, cn, Info, RefreshCw } from '@sim/emcn'
+import { Check, Chip, ChipTag, Credit, chipVariants, cn, Info, RefreshCw } from '@sim/emcn'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 
 /**
@@ -34,6 +34,8 @@ export interface UpgradePlanCardProps {
   onButtonClick: () => void
   /** Whether the CTA is disabled. */
   buttonDisabled?: boolean
+  /** A second, quieter action under the CTA, e.g. checking out without the trial. */
+  secondaryAction?: { label: string; onClick: () => void }
   /** When set, the CTA renders with the primary chip variant. */
   highlighted?: boolean
   /** Optional pill rendered in the top-right corner, e.g. `"Your plan"`. */
@@ -65,6 +67,7 @@ export function UpgradePlanCard({
   buttonText,
   onButtonClick,
   buttonDisabled,
+  secondaryAction,
   highlighted,
   bannerText,
   className,
@@ -104,6 +107,12 @@ export function UpgradePlanCard({
         >
           {buttonText}
         </button>
+
+        {secondaryAction && (
+          <Chip fullWidth className='justify-center' onClick={secondaryAction.onClick}>
+            {secondaryAction.label}
+          </Chip>
+        )}
 
         {/* Credits + refresh stats block — omitted on plans without a fixed credit amount */}
         {credits && (

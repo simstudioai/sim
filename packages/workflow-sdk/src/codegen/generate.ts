@@ -439,7 +439,8 @@ function buildParams(
     const visibility = classifyParam(members, context)
     if (visibility.kind === 'never') continue
     let type = mapParamType(members)
-    if (isTableFilterPair(members)) type = 'Filter | TablePredicate | Template | string'
+    if (isTableFilterPair(members))
+      type = 'Filter | TablePredicate | RefTo<Filter | TablePredicate> | Template | string'
     if (plan && plan.param.name === name) type = plan.param.type
     else if (plan?.paramOverrides[name]) type = plan.paramOverrides[name]
     params.push({

@@ -130,7 +130,7 @@ export function SlackSearchSetupWizard({
             <ChipModalError>{prepare.error.message}</ChipModalError>
           ) : (
             <p role='status' className='px-2 text-[var(--text-secondary)] text-sm'>
-              Loading Slack setup…
+              Loading Slack setup...
             </p>
           )}
         </ChipModalBody>
@@ -192,7 +192,7 @@ export function SlackSearchSetupWizard({
               : undefined
           }
           primaryAction={{
-            label: busy ? 'Connecting…' : 'Continue with Slack',
+            label: busy ? 'Connecting...' : 'Continue with Slack',
             disabled: busy || !prepare.data.sharedAppId || Boolean(prepare.error),
             onClick: installShared,
           }}
@@ -233,7 +233,7 @@ export function SlackSearchSetupWizard({
             <p className='text-[var(--text-secondary)] text-sm'>
               {configuredAppId
                 ? 'In your Slack app, open App Manifest, replace the JSON, and save changes.'
-                : 'Create Slack app opens Slack with this manifest already filled in. Select your workspace, review the configuration, and click Create.'}
+                : 'In Slack, select your workspace, review the configuration, and click Create.'}
             </p>
             {configuredAppId && (
               <ChipLink
@@ -339,7 +339,7 @@ export function SlackSearchSetupWizard({
               }
         }
         primaryAction={{
-          label: busy ? 'Connecting…' : step === 'credentials' ? 'Connect app' : 'Continue',
+          label: busy ? 'Connecting...' : step === 'credentials' ? 'Connect app' : 'Continue',
           onClick: advance,
           disabled:
             busy ||

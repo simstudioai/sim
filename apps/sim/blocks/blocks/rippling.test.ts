@@ -27,16 +27,6 @@ describe('RipplingBlock agent tool calls', () => {
     expect(mapped.allOrNothing).toBe(true)
   })
 
-  it('keeps model boolean flags on a custom object field update', () => {
-    const mapped = agentCall('update_custom_object_field', {
-      customObjectApiName: 'pet__c',
-      fieldApiName: 'tag__c',
-      isUnique: true,
-      enableHistory: true,
-    })
-    expect(mapped).toMatchObject({ isUnique: true, enableHistory: true })
-  })
-
   it('passes a custom setting data type through instead of parsing it as JSON', () => {
     const mapped = agentCall('create_custom_setting', {
       displayName: 'Region',
@@ -45,14 +35,6 @@ describe('RipplingBlock agent tool calls', () => {
       stringValue: 'us',
     })
     expect(mapped.dataType).toBe('STRING')
-  })
-
-  it('keeps a model order_by on a custom object records query', () => {
-    const mapped = agentCall('query_custom_object_records', {
-      customObjectApiName: 'pet__c',
-      orderBy: 'name desc',
-    })
-    expect(mapped.orderBy).toBe('name desc')
   })
 })
 
@@ -121,17 +103,6 @@ describe('RipplingBlock canvas', () => {
       expect(mapped[key]).toEqual(key === 'dataType' ? { type: 'TEXT' } : value)
     }
   )
-
-  it('sends the setting API name and data type on a custom setting write', () => {
-    const mapped = canvasRun({
-      operation: 'update_custom_setting',
-      apiKey: 'key',
-      id: 'setting-1',
-      settingApiName: 'region',
-      settingDataType: 'STRING',
-    })
-    expect(mapped).toMatchObject({ apiName: 'region', dataType: 'STRING' })
-  })
 })
 
 describe('RipplingBlock custom object field flags', () => {

@@ -1,7 +1,9 @@
 import type { Principal } from '@sim/auth/principal'
+import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import type { CopilotChatDelegationContext } from '@/lib/mothership/auth/application-delegation'
 import type { AgentCliRawResult } from '@/lib/mothership/generated/agent-cli'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+
 /**
  * Sim's half of the mothership↔CLI translation layer: generic execution PRIMITIVES.
  * The worker owns the grammar (what commands exist, how argv parses, pipes, help, the
@@ -16,7 +18,7 @@ import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secr
  */
 
 /** The one client capability engines use; SimClient satisfies it structurally. */
-export interface AgentCliClient {
+interface AgentCliClient {
   request<T>(path: string, options?: { query?: Record<string, string> }): Promise<T>
 }
 
@@ -42,6 +44,8 @@ export interface AgentCliRuntime {
    * matches whole secrets, so an engine that clips or splits text it read redacts it here first.
    */
   resolvedSecretTraceRegistry?: ResolvedSecretTraceRegistry
+  /** The admitted payer of the tool call, charged when an engine spends on a hosted key. */
+  billingAttribution?: BillingAttributionSnapshot
   signal?: AbortSignal
 }
 

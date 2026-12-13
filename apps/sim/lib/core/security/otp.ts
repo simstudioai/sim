@@ -9,8 +9,7 @@ export type DeploymentKind = 'chat' | 'file'
 /**
  * Shared OTP configuration for deployment email-auth gates (chat + public file shares).
  */
-export const OTP_EXPIRY_SECONDS = 15 * 60
-export const OTP_EXPIRY_MS = OTP_EXPIRY_SECONDS * 1000
+const OTP_EXPIRY_SECONDS = 15 * 60
 export const MAX_OTP_ATTEMPTS = 5
 
 /**

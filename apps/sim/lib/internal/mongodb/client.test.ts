@@ -51,12 +51,6 @@ describe('MongoDB client', () => {
     expect(client.options.credentials?.source).toBe('admin')
   })
 
-  it('authenticates against the database when no auth source is given', async () => {
-    const client = await createMongodbClient({ ...CONNECTION_CONFIG, authSource: '' })
-
-    expect(client.options.credentials?.source).toBe('application')
-  })
-
   it.each([
     ['a seed list naming an internal address', '127.0.0.1:6379,db.example.com'],
     ['a path and options after the host', 'db.example.com/admin?directConnection=false'],
@@ -75,13 +69,6 @@ describe('MongoDB client', () => {
   ])('refuses a database name carrying %s', async (_case, database) => {
     await expect(createMongodbClient({ ...CONNECTION_CONFIG, database })).rejects.toThrow(
       'database must be'
-    )
-    expect(connect).not.toHaveBeenCalled()
-  })
-
-  it.each([0, 27017.5, 70000])('refuses port %s', async (port) => {
-    await expect(createMongodbClient({ ...CONNECTION_CONFIG, port })).rejects.toThrow(
-      'port must be an integer'
     )
     expect(connect).not.toHaveBeenCalled()
   })

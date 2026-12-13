@@ -23,7 +23,7 @@ interface WorkflowContentInput {
   assertedWorkspaceId?: string
 }
 
-export interface WorkflowVariableOperation {
+interface WorkflowVariableOperation {
   name: string
   operation: 'add' | 'edit' | 'delete'
   value?: unknown

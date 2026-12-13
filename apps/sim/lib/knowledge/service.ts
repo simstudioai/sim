@@ -86,7 +86,7 @@ export class KnowledgeBaseFolderError extends OrchestrationError {
 }
 
 /** Raised when a knowledge base the caller named does not exist (or is archived). */
-export class KnowledgeBaseNotFoundError extends OrchestrationError {
+class KnowledgeBaseNotFoundError extends OrchestrationError {
   constructor(knowledgeBaseId: string) {
     super('not_found', `Knowledge base ${knowledgeBaseId} not found`)
     this.name = 'KnowledgeBaseNotFoundError'

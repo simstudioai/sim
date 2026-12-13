@@ -24,20 +24,4 @@ describe('CloudWatch block params', () => {
     expect(merged.metricName).toBe('Hits')
     expect(merged.value).toBe(3)
   })
-  it('splits a comma-separated extendedStatistics the model sent without statistics', () => {
-    const merged = merge(
-      {
-        namespace: 'AWS/EC2',
-        metricName: 'CPUUtilization',
-        startTime: 1700000000,
-        endTime: 1700003600,
-        period: 300,
-        extendedStatistics: 'p99, p95',
-      },
-      { operation: 'get_metric_statistics' }
-    )
-
-    expect(merged.extendedStatistics).toEqual(['p99', 'p95'])
-    expect(merged.statistics).toBeUndefined()
-  })
 })

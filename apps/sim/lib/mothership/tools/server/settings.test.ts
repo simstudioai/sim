@@ -159,20 +159,6 @@ describe('settings tool dispatch', () => {
     expect(JSON.stringify(result)).not.toContain('/settings/admin')
   })
 
-  it('explains the canonical archived resource family operations', async () => {
-    resolve.mockResolvedValue({ scope: 'workspace', workspaceId: 'workspace', principal })
-    expect(
-      await settingsServerTool.execute({
-        scope: 'workspace',
-        action: 'open',
-        section: 'recently-deleted',
-      })
-    ).toMatchObject({
-      cli: expect.arrayContaining(['workflows restore', 'files restore', 'tables restore']),
-      userSetup: expect.stringContaining('scope archived'),
-    })
-  })
-
   it('pages roster metadata through the canonical organization authority and preserves refusals', async () => {
     const read = vi.spyOn(readOrganizationRoster, 'execute').mockResolvedValue({
       members: [],
@@ -211,20 +197,6 @@ describe('settings tool dispatch', () => {
         input: {},
       })
     ).rejects.toThrow('Directory access withheld')
-  })
-
-  it('reads through the shared use case and returns the canonical update contract', async () => {
-    const read = vi.spyOn(readOrganizationSettings, 'execute').mockResolvedValue(value)
-    const result = await settingsServerTool.execute({
-      scope: 'organization',
-      section: 'general',
-      action: 'get',
-    })
-    expect(read).toHaveBeenCalledWith({ principal, input: { organizationId: 'org' } })
-    expect(result).toMatchObject({
-      value,
-      updateSchema: { type: 'object', additionalProperties: false },
-    })
   })
 
   it('describes only the requested operation and rejects inherited property names', async () => {

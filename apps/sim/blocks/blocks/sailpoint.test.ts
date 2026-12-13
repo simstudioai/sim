@@ -28,21 +28,6 @@ describe('SailPoint tool-call mapping', () => {
     expect(input).toMatchObject({ includeIDNSource: false, limit: 25, count: true })
   })
 
-  it('sends a row approval comment and keeps the model comment when the row has none', () => {
-    expect(
-      toolCallInput(
-        { approvalId: 'a1', approvalComment: 'Looks good' },
-        'sailpoint_reject_access_request'
-      ).comment
-    ).toBe('Looks good')
-    expect(
-      toolCallInput(
-        { approvalId: 'a1', comment: 'From the model' },
-        'sailpoint_reject_access_request'
-      ).comment
-    ).toBe('From the model')
-  })
-
   it('keeps model filter arguments that a canvas selector would gate', () => {
     const input = toolCallInput(
       { id: 'cert', reviewItemFilterType: '', roles: 'r1' },

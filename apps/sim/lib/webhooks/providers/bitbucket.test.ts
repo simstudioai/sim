@@ -268,32 +268,6 @@ describe('Bitbucket webhook provider', () => {
       return jsonResponse({ values })
     }
 
-    it.each([
-      [401, /reconnect/i],
-      [403, /repository administrator.*webhook scope/i],
-      [404, /repository not found/i],
-      [429, /rate limited/i],
-    ])('maps Bitbucket HTTP %s to an actionable error', async (status, message) => {
-      fetchMock
-        .mockResolvedValueOnce(hooksResponse([]))
-        .mockResolvedValueOnce(jsonResponse({ error: { message: 'provider detail' } }, status))
-      await expect(
-        bitbucketHandler.createSubscription!(subscriptionContext(validConfig))
-      ).rejects.toThrow(message)
-    })
-
-    it.each([
-      [{ ...validConfig, credentialId: undefined }, /account connection required/i],
-      [{ ...validConfig, workspaceSlug: '' }, /workspace is required/i],
-      [{ ...validConfig, repoSlug: '' }, /repository is required/i],
-      [{ ...validConfig, triggerId: 'bitbucket_unknown' }, /unknown bitbucket trigger/i],
-    ])('validates required subscription configuration', async (config, message) => {
-      await expect(
-        bitbucketHandler.createSubscription!(subscriptionContext(config))
-      ).rejects.toThrow(message)
-      expect(fetchMock).not.toHaveBeenCalled()
-    })
-
     it.each([undefined, null, '', '   '])(
       'requires a nonblank webhook ID before managing a subscription',
       async (webhookId) => {

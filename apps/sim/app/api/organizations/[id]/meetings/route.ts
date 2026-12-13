@@ -1,0 +1,58 @@
+import { listMeetingsContract, startMeetingContract } from '@/lib/api/contracts/meetings'
+import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
+import {
+  meetingReadRoutePolicy,
+  meetingStartRoutePolicy,
+  presentRecording,
+} from '@/lib/api/server/meeting-routes'
+import { defineInternalJsonRoute } from '@/lib/api/server/routes'
+import { listMeetings, startMeeting } from '@/lib/meetings/application/use-cases'
+import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
+
+function cursorScope(id: string, view: string) {
+  return cursorScopeKey(cursorRoute(listMeetingsContract, { id }), { view })
+}
+
+export const GET = defineInternalJsonRoute({
+  ...meetingReadRoutePolicy,
+  contract: listMeetingsContract,
+  operation: listMeetings.operation,
+  useCase: listMeetings,
+  mapInput: ({ params, query }) => ({
+    organizationId: params.id,
+    view: query.view,
+    cursorKeys: readSortedCursor(
+      query.cursor,
+      'startedAt',
+      'desc',
+      cursorScope(params.id, query.view)
+    ),
+  }),
+  present: ({ data, nextCursorKeys }, { input }) => ({
+    meetings: data.map((row) => ({
+      id: row.id,
+      title: row.title,
+      status: row.status,
+      startedAt: row.startedAt.toISOString(),
+      endedAt: row.endedAt?.toISOString() ?? null,
+      deletedAt: row.deletedAt?.toISOString() ?? null,
+      gist: row.gist,
+      owner: { id: row.ownerId, name: row.ownerName },
+    })),
+    nextCursor: writeSortedCursor(
+      nextCursorKeys,
+      'startedAt',
+      'desc',
+      cursorScope(input.organizationId, input.view)
+    ),
+  }),
+})
+
+export const POST = defineInternalJsonRoute({
+  ...meetingStartRoutePolicy,
+  contract: startMeetingContract,
+  operation: startMeeting.operation,
+  useCase: startMeeting,
+  mapInput: ({ params, body }) => ({ organizationId: params.id, ...body }),
+  present: presentRecording,
+})

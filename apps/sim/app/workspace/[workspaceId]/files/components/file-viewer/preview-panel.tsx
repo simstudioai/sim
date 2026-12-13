@@ -5,8 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import '@sim/emcn/components/code/code.css'
 import { CSV_PREVIEW_MAX_ROWS } from '@/lib/api/contracts/workspace-file-table'
-import { getFileExtension } from '@/lib/uploads/utils/file'
-import { normalizeMimeType } from '@/lib/uploads/utils/mime'
+import { detectDelimiter } from '@/lib/file-parsers/csv-delimiter'
 import {
   SIM_ARTIFACT_SHELL,
   SIM_ARTIFACT_STYLESHEET,
@@ -14,6 +13,7 @@ import {
   usesSimArtifactStyles,
 } from '@/lib/workspace-files/artifact-stylesheet'
 import { compileSimPage, isSimPageSource } from '@/lib/workspace-files/page-compile'
+import { resolvePreviewType } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-capabilities'
 import { useHorizontalWheelScroll } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-horizontal-wheel-scroll'
 import { useWorkspaceFileBinary } from '@/hooks/queries/workspace-files'
 import { ChartPreview } from './chart-preview'
@@ -21,41 +21,6 @@ import { type CsvImportFileDescriptor, useCsvTruncationImport } from './csv-impo
 import { DataTable } from './data-table'
 import { MermaidDiagram } from './mermaid-diagram'
 import { ZoomablePreview } from './zoomable-preview'
-
-type PreviewType = 'markdown' | 'html' | 'csv' | 'svg' | 'mermaid' | 'chart' | null
-
-const PREVIEWABLE_MIME_TYPES: Record<string, PreviewType> = {
-  // Sim pages store an EXTENSIONLESS name — without this mapping the record
-  // type resolves to no preview at all and the viewer renders a blank pane
-  // (including the live compile-as-it-streams view).
-  'text/x-sim-page': 'html',
-  'text/markdown': 'markdown',
-  'text/html': 'html',
-  'text/csv': 'csv',
-  'image/svg+xml': 'svg',
-  'text/x-mermaid': 'mermaid',
-  'text/x-sim-chart': 'chart',
-}
-
-const PREVIEWABLE_EXTENSIONS: Record<string, PreviewType> = {
-  md: 'markdown',
-  html: 'html',
-  htm: 'html',
-  csv: 'csv',
-  svg: 'svg',
-  mmd: 'mermaid',
-  chart: 'chart',
-}
-
-/** All extensions that have a rich preview renderer. */
-export const RICH_PREVIEWABLE_EXTENSIONS = new Set(Object.keys(PREVIEWABLE_EXTENSIONS))
-
-export function resolvePreviewType(mimeType: string | null, filename: string): PreviewType {
-  mimeType = normalizeMimeType(mimeType)
-  if (mimeType && PREVIEWABLE_MIME_TYPES[mimeType]) return PREVIEWABLE_MIME_TYPES[mimeType]
-  const ext = getFileExtension(filename)
-  return PREVIEWABLE_EXTENSIONS[ext] ?? null
-}
 
 interface PreviewPanelProps {
   content: string
@@ -553,15 +518,6 @@ function parseCsv(text: string): { headers: string[]; rows: string[][]; truncate
   const rows = dataLines.slice(0, CSV_PREVIEW_MAX_ROWS).map((line) => parseCsvLine(line, delimiter))
 
   return { headers, rows, truncated }
-}
-
-function detectDelimiter(line: string): string {
-  const commaCount = (line.match(/,/g) || []).length
-  const tabCount = (line.match(/\t/g) || []).length
-  const semiCount = (line.match(/;/g) || []).length
-  if (tabCount > commaCount && tabCount > semiCount) return '\t'
-  if (semiCount > commaCount) return ';'
-  return ','
 }
 
 function parseCsvLine(line: string, delimiter: string): string[] {

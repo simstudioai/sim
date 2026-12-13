@@ -20,10 +20,10 @@ import {
   MAX_KNOWLEDGE_BATCH_ITEMS,
 } from '@/lib/knowledge/constants'
 
-export const knowledgeScopeSchema = z.enum(['active', 'archived', 'all'])
+const knowledgeScopeSchema = z.enum(['active', 'archived', 'all'])
 export type KnowledgeScope = z.output<typeof knowledgeScopeSchema>
 
-export const listKnowledgeBasesQuerySchema = z.object({
+const listKnowledgeBasesQuerySchema = z.object({
   workspaceId: z.string().min(1).optional(),
   scope: knowledgeScopeSchema.default('active'),
   /**
@@ -40,7 +40,7 @@ export const listKnowledgeBasesQuerySchema = z.object({
  * oversized legacy config lists instead of failing response validation. The
  * chunker clamps such a list at construction, so nothing reprocesses unbounded.
  */
-export const storedChunkingStrategyOptionsSchema = z
+const storedChunkingStrategyOptionsSchema = z
   .object({
     pattern: z
       .string()
@@ -68,7 +68,7 @@ export const storedChunkingStrategyOptionsSchema = z
  * separator, synchronously, so an unbounded list turns one persisted config
  * into seconds of uninterruptible CPU on every later document upload.
  */
-export const chunkingStrategyOptionsSchema = storedChunkingStrategyOptionsSchema
+const chunkingStrategyOptionsSchema = storedChunkingStrategyOptionsSchema
   .extend({
     separators: z
       .array(
@@ -164,7 +164,7 @@ export const createKnowledgeBaseBodySchema = z.object({
   chunkingConfig: chunkingConfigSchema.default(DEFAULT_CHUNKING_CONFIG),
 })
 
-export const updateKnowledgeBaseBodySchema = createKnowledgeBaseBodySchema
+const updateKnowledgeBaseBodySchema = createKnowledgeBaseBodySchema
   .pick({
     name: true,
     description: true,
@@ -245,11 +245,9 @@ export const getKnowledgeBaseContract = defineRouteContract({
   },
 })
 
-export const exportKnowledgeBaseQuerySchema = z.object({
+const exportKnowledgeBaseQuerySchema = z.object({
   vectors: booleanQueryFlagSchema.optional().default(true),
 })
-
-export type ExportKnowledgeBaseQuery = z.input<typeof exportKnowledgeBaseQuerySchema>
 
 export const exportKnowledgeBaseContract = defineRouteContract({
   method: 'GET',
@@ -327,7 +325,7 @@ function refineBoundedKnowledgeSelection(
   }
 }
 
-export const bulkMoveKnowledgeItemsBodySchema = z
+const bulkMoveKnowledgeItemsBodySchema = z
   .object({
     workspaceId: workspaceIdSchema,
     knowledgeBaseIds: bulkKnowledgeIdListSchema,
@@ -338,7 +336,7 @@ export const bulkMoveKnowledgeItemsBodySchema = z
   .superRefine(refineBoundedKnowledgeSelection)
 export type BulkMoveKnowledgeItemsBody = z.input<typeof bulkMoveKnowledgeItemsBodySchema>
 
-export const bulkDeleteKnowledgeItemsBodySchema = z
+const bulkDeleteKnowledgeItemsBodySchema = z
   .object({
     workspaceId: workspaceIdSchema,
     knowledgeBaseIds: bulkKnowledgeIdListSchema,

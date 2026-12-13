@@ -67,7 +67,7 @@ export interface UseSubBlockInputOptions {
 /**
  * Field-level state for array-based inputs
  */
-export interface FieldState {
+interface FieldState {
   cursorPosition: number
   showEnvVars: boolean
   showTags: boolean

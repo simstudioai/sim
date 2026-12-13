@@ -13,7 +13,7 @@ export function ChatErrorState({ error }: ChatErrorStateProps) {
 
   return (
     <div className='flex flex-1 items-center justify-center px-4 py-16 text-center'>
-      <StatusPageContent title='Chat Unavailable' description={error}>
+      <StatusPageContent title='Chat unavailable' description={error}>
         <Button
           type='button'
           variant='primary'

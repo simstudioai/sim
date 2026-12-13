@@ -13,6 +13,7 @@ import {
   hasEnvCapabilityValue,
   inspectCapability,
   inspectOAuthClientCapability,
+  isTruthyEnvCapabilityValue,
   KNOWLEDGE_EMBEDDINGS_CAPABILITY,
   LLM_KEY_POOLS,
   OAUTH_CLIENT_CAPABILITIES,
@@ -21,6 +22,7 @@ import {
   type ProviderConfigurationState,
   type ProviderId,
   type ProviderInspection,
+  parseAllowedModelProviders,
   SANDBOX_CAPABILITY,
   STORAGE_CAPABILITY,
   selectedProviderInspection,
@@ -29,9 +31,9 @@ import { SANDBOX_PROVIDER_IDS } from '@sim/utils/sandbox-references'
 import { SETUP_FEATURES, type SetupFeatureId } from './capability-config'
 
 export type SetupStatusFeatureId = Exclude<SetupFeatureId, 'chat' | 'integration'>
-export type CapabilityStatusState = 'default' | 'configured' | 'missing' | 'partial' | 'invalid'
+type CapabilityStatusState = 'default' | 'configured' | 'missing' | 'partial' | 'invalid'
 
-export interface CapabilityStatusIssue {
+interface CapabilityStatusIssue {
   state: Extract<CapabilityStatusState, 'missing' | 'partial' | 'invalid'>
   message: string
 }
@@ -52,13 +54,13 @@ type StorageProviderId =
   | (typeof STORAGE_CAPABILITY.providers)[number]['id']
 type LlmKeyPoolId = keyof typeof LLM_KEY_POOLS
 
-export interface EmailCapabilityStatus extends FeatureStatusBase<'email'> {
+interface EmailCapabilityStatus extends FeatureStatusBase<'email'> {
   strategy: 'fallback'
   providerIds: readonly EmailProviderId[]
   providers: readonly ProviderInspection<EmailProviderId>[]
 }
 
-export interface StorageCapabilityStatus extends FeatureStatusBase<'storage'> {
+interface StorageCapabilityStatus extends FeatureStatusBase<'storage'> {
   strategy: 'selected'
   providerId: StorageProviderId | null
   defaultProviderId: (typeof STORAGE_CAPABILITY)['defaultProvider']['id']
@@ -71,26 +73,25 @@ function isSandboxProviderId(value: string): value is SandboxProviderId {
   return SANDBOX_PROVIDER_IDS.some((id) => id === value)
 }
 
-export interface SandboxCapabilityStatus extends FeatureStatusBase<'sandbox'> {
+interface SandboxCapabilityStatus extends FeatureStatusBase<'sandbox'> {
   providerId: 'disabled' | SandboxProviderId | null
 }
 
-export interface JobsCapabilityStatus extends FeatureStatusBase<'jobs'> {
+interface JobsCapabilityStatus extends FeatureStatusBase<'jobs'> {
   providerId: 'database' | 'trigger-dev'
 }
 
-export interface KnowledgeCapabilityStatus extends FeatureStatusBase<'knowledge'> {
+interface KnowledgeCapabilityStatus extends FeatureStatusBase<'knowledge'> {
   providerId: 'local' | 'mistral' | 'azure-mistral' | null
 }
 
-export interface KnowledgeEmbeddingsCapabilityStatus
-  extends FeatureStatusBase<'knowledge-embeddings'> {
+interface KnowledgeEmbeddingsCapabilityStatus extends FeatureStatusBase<'knowledge-embeddings'> {
   strategy: 'fallback'
   providerIds: readonly KnowledgeEmbeddingsProviderId[]
   providers: readonly ProviderInspection<KnowledgeEmbeddingsProviderId>[]
 }
 
-export interface LlmKeyPoolStatus {
+interface LlmKeyPoolStatus {
   id: LlmKeyPoolId
   state: 'configured' | 'missing'
   configuredKeyCount: number
@@ -98,7 +99,8 @@ export interface LlmKeyPoolStatus {
   fallbackKeyConfigured: boolean
 }
 
-export interface LlmCapabilityStatus extends FeatureStatusBase<'llm'> {
+interface LlmCapabilityStatus extends FeatureStatusBase<'llm'> {
+  bedrockOnly: boolean
   pools: Readonly<Record<LlmKeyPoolId, LlmKeyPoolStatus>>
   configuredPoolCount: number
   configuredKeyCount: number
@@ -117,7 +119,7 @@ interface FeatureStatusById {
 
 export type EnvCapabilityFeatureStatuses = Pick<FeatureStatusById, SetupStatusFeatureId>
 
-export interface OAuthClientStatus {
+interface OAuthClientStatus {
   id: OAuthClientCapabilityId
   state: ProviderConfigurationState
   configuredFieldCount: number
@@ -126,7 +128,7 @@ export interface OAuthClientStatus {
   setupCommand: string
 }
 
-export interface OAuthClientStatuses {
+interface OAuthClientStatuses {
   clients: Readonly<Record<OAuthClientCapabilityId, OAuthClientStatus>>
   readyCount: number
   partialCount: number
@@ -373,6 +375,21 @@ function inspectKnowledgeEmbeddings(
   }
 }
 
+/**
+ * Whether Bedrock is the only model provider this deployment allows, signs with the deployment's AWS
+ * credentials, and serves the default model, so it needs no key pool.
+ */
+export function isBedrockOnly(values: EnvCapabilityValues): boolean {
+  const allowed = parseAllowedModelProviders(
+    readConfiguredString(values, 'ALLOWED_MODEL_PROVIDERS')
+  )
+  return (
+    (allowed?.every((id) => id === 'bedrock') ?? false) &&
+    isTruthyEnvCapabilityValue(values, 'BEDROCK_USE_DEPLOYMENT_CREDENTIALS') &&
+    (readConfiguredString(values, 'DEFAULT_MODEL')?.startsWith('bedrock/') ?? false)
+  )
+}
+
 function inspectLlm(values: EnvCapabilityValues): LlmCapabilityStatus {
   const pools = {} as Record<LlmKeyPoolId, LlmKeyPoolStatus>
   let configuredPoolCount = 0
@@ -401,9 +418,11 @@ function inspectLlm(values: EnvCapabilityValues): LlmCapabilityStatus {
     }
   }
 
+  const bedrockOnly = isBedrockOnly(values)
   return {
     ...featureMetadata('llm'),
-    state: configuredPoolCount > 0 ? 'configured' : 'missing',
+    state: bedrockOnly || configuredPoolCount > 0 ? 'configured' : 'missing',
+    bedrockOnly,
     pools,
     configuredPoolCount,
     configuredKeyCount,

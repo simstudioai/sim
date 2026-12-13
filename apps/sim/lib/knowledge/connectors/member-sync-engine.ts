@@ -378,7 +378,7 @@ export function buildMemberSyncTransientRetryUpdate(
  * Whether a members-mode run moved the sync forward: it completed a member, or wrote documents.
  * `docsDeleted` holds the document lifecycle's purges, which the run log records as `docs_purged`.
  */
-export function memberRunMadeProgress(result: MemberSyncResult): boolean {
+function memberRunMadeProgress(result: MemberSyncResult): boolean {
   return result.membersCompleted + result.docsAdded + result.docsUpdated + result.docsDeleted > 0
 }
 
@@ -447,7 +447,7 @@ export async function resolveMemberSyncFailureUpdate(
  * jitter, so they are due whenever the connector's own (jittered) run lands.
  * Null on a manual-only connector: with its next manual run.
  */
-export function memberNextAttemptAt(now: Date, syncIntervalMinutes: number): Date | null {
+function memberNextAttemptAt(now: Date, syncIntervalMinutes: number): Date | null {
   const interval = effectiveConnectorSyncIntervalMinutes('members', syncIntervalMinutes)
   return interval > 0 ? new Date(now.getTime() + interval * 60_000) : null
 }

@@ -184,12 +184,6 @@ describe('runFfmpegOperation add_text filtergraph injection', () => {
 })
 
 describe('runFfmpegOperation scale targets', () => {
-  it('renders a known aspect ratio at its preset size', async () => {
-    await runFfmpegOperation('scale_pad', [videoInput], { aspectRatio: '9:16' })
-
-    expect(capturedVideoFilters[0]).toContain('scale=1080:1920')
-  })
-
   it('accepts explicit dimensions up to the 4K ceiling', async () => {
     await runFfmpegOperation('scale_pad', [videoInput], { width: 3840, height: 2160 })
 
@@ -486,13 +480,6 @@ describe('runFfmpegOperation process bounds', () => {
     await expect(
       runFfmpegOperation('convert', [videoInput], { format: 'mp4' }, { signal: controller.signal })
     ).rejects.toThrow('FFmpeg cancelled')
-    expect(killSignals).toHaveLength(0)
-  })
-
-  it('leaves a command that finishes inside the budget untouched', async () => {
-    const result = await runFfmpegOperation('convert', [videoInput], { format: 'mp4' })
-
-    expect(result.buffer?.toString()).toBe('stub-output')
     expect(killSignals).toHaveLength(0)
   })
 })

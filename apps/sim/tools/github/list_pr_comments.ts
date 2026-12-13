@@ -43,7 +43,7 @@ export const listPRCommentsTool: ToolConfig<ListPRCommentsParams, CommentsListRe
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Sort direction (asc or desc)',
+      description: 'Sort direction (asc or desc); ignored unless sort is set',
       default: 'desc',
     },
     since: {

@@ -1,4 +1,4 @@
-import { credentialProviderMatchesService, type ServiceProviderIdentity } from '@/lib/oauth/utils'
+import { isServiceConnected, type ServiceProviderIdentity } from '@/lib/oauth/utils'
 
 interface ConnectableService extends ServiceProviderIdentity {
   /** Service key in `OAUTH_PROVIDERS`. */
@@ -36,12 +36,7 @@ export function unconnectedIntegrations<S extends ConnectableService>(
 
   const candidates: { service: S; slug: string }[] = []
   for (const [slug, group] of servicesBySlug) {
-    const connected = group.some((service) =>
-      [...connectedProviderIds].some((providerId) =>
-        credentialProviderMatchesService(providerId, service)
-      )
-    )
-    if (connected) continue
+    if (group.some((service) => isServiceConnected(connectedProviderIds, service))) continue
     const oauthServiceId = catalog.find((entry) => entry.slug === slug)?.oauthServiceId
     const service = group.find((candidate) => candidate.id === oauthServiceId) ?? group[0]
     candidates.push({ service, slug })

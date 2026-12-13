@@ -25,7 +25,10 @@ export const GET = defineInternalJsonRoute({
   errorPolicy: internalPermissionGroupErrorPolicy,
   mapInput: ({ params }) => ({ organizationId: params.id }),
   useCase: listPermissionGroups,
-  present: ({ data }) => ({ permissionGroups: data.map(presentPermissionGroup) }),
+  present: ({ data, unavailableFeatures }) => ({
+    permissionGroups: data.map(presentPermissionGroup),
+    unavailableFeatures,
+  }),
 })
 
 export const POST = defineInternalJsonRoute({

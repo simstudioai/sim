@@ -5,12 +5,6 @@
 /** Retention period for terminal jobs (in hours) */
 export const JOB_RETENTION_HOURS = 24
 
-/** Retention period for terminal jobs (in seconds, for Redis TTL) */
-export const JOB_RETENTION_SECONDS = JOB_RETENTION_HOURS * 60 * 60
-
-/** Max lifetime for jobs in Redis (in seconds) - cleanup for stuck pending/processing jobs */
-export const JOB_MAX_LIFETIME_SECONDS = 48 * 60 * 60
-
 /** Queue-wait lease before a database job that never started is considered abandoned. */
 export const JOB_PENDING_RETENTION_HOURS = 14 * 24
 
@@ -54,7 +48,7 @@ export type JobType =
   | 'run-data-drain'
   | 'knowledge-connector-directory-sync'
 
-export type AsyncExecutionCorrelationSource =
+type AsyncExecutionCorrelationSource =
   | 'workflow'
   | 'schedule'
   | 'webhook'

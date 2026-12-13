@@ -6,18 +6,15 @@ import {
   resetDbChainMock,
   schemaMock,
 } from '@sim/testing'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
+import { rateLimiterMock } from '@sim/testing/mocks/rate-limiter.mock'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-/**
- * The route composes `withAdminAuthParams`, so auth is bypassed by making that wrapper a
- * passthrough — the assertions here are about query construction, not the auth gate.
- */
-vi.mock('@/app/api/v1/admin/middleware', () => ({
-  withAdminAuthParams: (handler: unknown) => handler,
-}))
+vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
 
 import { GET } from '@/app/api/v1/admin/workspaces/[id]/folders/route'
 
+const ADMIN_KEY = 'test-admin-key'
 const WORKSPACE_ID = 'ws-1'
 const routeContext = { params: Promise.resolve({ id: WORKSPACE_ID }) }
 
@@ -25,14 +22,17 @@ function listRequest() {
   return createMockRequest(
     'GET',
     undefined,
-    {},
+    { 'x-admin-key': ADMIN_KEY },
     `http://localhost:3000/api/v1/admin/workspaces/${WORKSPACE_ID}/folders?limit=50&offset=0`
   )
 }
 
 describe('admin workspace folders GET', () => {
+  afterAll(resetEnvMock)
+
   beforeEach(() => {
     resetDbChainMock()
+    setEnv({ ADMIN_API_KEY: ADMIN_KEY })
   })
 
   it('excludes soft-deleted folders from both the count and the page', async () => {

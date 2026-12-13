@@ -1,4 +1,5 @@
 export type Principal =
+  | AdminPrincipal
   | SessionPrincipal
   | PersonalApiKeyPrincipal
   | OAuthAccessTokenPrincipal
@@ -11,6 +12,18 @@ export type Principal =
   | ScimConnectionPrincipal
   | SlackInstallationPrincipal
   | SlackAppPrincipal
+
+/** Platform administration access, separate from workspace ownership. */
+type AdminCredentialAccess = 'read' | 'write'
+
+/** Authenticated platform operator or service, never a fabricated human identity. */
+export interface AdminPrincipal {
+  kind: 'admin'
+  credential:
+    | { kind: 'environment'; humanEmail?: string }
+    | { kind: 'service'; credentialId: string }
+  access: AdminCredentialAccess
+}
 
 /** Verified app-wide ingress authority; installation lookup grants no human access. */
 interface SlackAppPrincipal {
@@ -54,8 +67,9 @@ export interface PersonalApiKeyPrincipal {
 /**
  * A person acting through an OAuth access token a registered client obtained
  * with their consent. The same authorization class as a personal API key — a
- * human subject, governed by their permission group and by the workspace's
- * personal-key policy — narrowed by `scopes` and bounded by `expiresAt`.
+ * human subject, governed by their permission group's OAuth app settings and by
+ * the workspace's personal-key setting — narrowed by `scopes` and bounded by
+ * `expiresAt`.
  */
 export interface OAuthAccessTokenPrincipal {
   kind: 'oauth_access_token'
@@ -692,6 +706,7 @@ export function parsePrincipal(value: unknown): WorkflowExecutionPrincipal {
 }
 
 export type PrincipalActor =
+  | Pick<AdminPrincipal, 'kind' | 'credential'>
   | Omit<SlackAppPrincipal, 'receivedAt'>
   | {
       kind: 'resource_delegated'
@@ -799,12 +814,15 @@ export function resolvePrincipalSubject(principal: Principal): PrincipalSubject 
     case 'scim_connection':
     case 'slack_installation':
     case 'slack_app':
+    case 'admin':
       return null
   }
 }
 
 export function toPrincipalActor(principal: Principal): PrincipalActor {
   switch (principal.kind) {
+    case 'admin':
+      return { kind: principal.kind, credential: { ...principal.credential } }
     case 'slack_app':
       return { kind: principal.kind, appId: principal.appId, appRevision: principal.appRevision }
     case 'slack_installation':
@@ -942,6 +960,15 @@ export function resolvePrincipalAuditAttribution(principal: Principal): Principa
       return { actor, actorId: null, actorName: 'Slack Search' }
     case 'slack_app':
       return { actor, actorId: null, actorName: 'Slack app' }
+    case 'admin':
+      return {
+        actor,
+        actorId: null,
+        actorName:
+          actor.credential.kind === 'service'
+            ? 'Admin service credential'
+            : 'Admin environment credential',
+      }
   }
 }
 
@@ -984,6 +1011,7 @@ export function resolvePrincipalAttribution(
     case 'scim_connection':
     case 'slack_installation':
     case 'slack_app':
+    case 'admin':
       throw new PrincipalSubjectUserRequiredError(actor.kind)
   }
 }

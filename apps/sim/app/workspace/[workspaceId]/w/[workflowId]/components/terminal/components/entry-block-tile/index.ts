@@ -1,1 +1,1 @@
-export { EntryBlockTile, type EntryBlockTileProps } from './entry-block-tile'
+export { EntryBlockTile } from './entry-block-tile'

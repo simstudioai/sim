@@ -28,7 +28,7 @@ export function toolCallKey(blockId: string, id: string): string {
 }
 
 /** Normalizes a wire `status` into a terminal chip status (default success). */
-export function resolveToolCallEndStatus(status?: string): AgentStreamToolTerminalStatus {
+function resolveToolCallEndStatus(status?: string): AgentStreamToolTerminalStatus {
   return status === 'error' || status === 'cancelled' ? status : 'success'
 }
 

@@ -4,7 +4,6 @@ import {
   ENTERPRISE_MASTER_ENV_VAR,
   type EnterpriseFeature,
 } from '@sim/deployment-config/enterprise-features'
-import { EMAIL_CAPABILITY, inspectCapability } from '@sim/deployment-config/env-capabilities'
 
 /**
  * The features that had a `NEXT_PUBLIC_*` twin before the browser read the
@@ -67,15 +66,6 @@ export const SELF_HOST_UNLOCKS: ReadonlyArray<{
     return { server: feature.envVar, label: feature.label, hint: feature.hint }
   }),
 ]
-
-export function getConfiguredMailProvider(vars: Map<string, string>): string {
-  const inspection = inspectCapability(EMAIL_CAPABILITY, vars)
-  return (
-    inspection.providerIds[0] ??
-    inspection.providers.find((provider) => provider.active)?.id ??
-    'console'
-  )
-}
 
 export const LOGIN_PROVIDERS = [
   { id: 'google', label: 'Google', idKey: 'GOOGLE_CLIENT_ID', secretKey: 'GOOGLE_CLIENT_SECRET' },

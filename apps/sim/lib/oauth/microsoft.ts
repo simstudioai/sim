@@ -11,11 +11,12 @@ const logger = createLogger('Auth')
 const MICROSOFT_REFRESH_TOKEN_LIFETIME_DAYS = 90
 export const PROACTIVE_REFRESH_THRESHOLD_DAYS = 7
 
-export const MICROSOFT_PROVIDERS = new Set([
+const MICROSOFT_PROVIDERS = new Set([
   'microsoft-ad',
   'microsoft-dataverse',
   'microsoft-excel',
   'microsoft-intune',
+  'microsoft-onenote',
   'microsoft-planner',
   'microsoft-powerbi',
   'microsoft-teams',

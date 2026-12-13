@@ -52,10 +52,9 @@ export default async function DesktopAuthPage({ searchParams }: DesktopAuthPageP
     return <InvalidRequest />
   }
 
-  // Force a DB-backed session read (bypass the cookie cache). A cache-only
-  // session can outlive its DB row after a sign-out/revoke; a fresh read
-  // sends the user to re-login instead of rendering a confirm screen whose
-  // token mint is doomed to fail.
+  // A database read even if the session cookie cache is turned back on, so a
+  // revoked session goes to sign-in instead of a confirm screen whose token
+  // mint is doomed to fail.
   const hdrs = await headers()
   const session = await enforceTwoFactorRequirement(
     await auth.api.getSession({ headers: hdrs, query: { disableCookieCache: true } })

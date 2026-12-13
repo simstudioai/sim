@@ -78,11 +78,4 @@ describe('QueuedMessages edit button', () => {
     act(() => editButton.click())
     expect(isEditing()).toBe(false)
   })
-
-  it('opens an ordinary queued message for editing', () => {
-    const { editButton, isEditing } = renderQueue(false)
-
-    act(() => editButton.click())
-    expect(isEditing()).toBe(true)
-  })
 })

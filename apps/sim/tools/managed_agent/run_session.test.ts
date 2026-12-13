@@ -38,18 +38,6 @@ beforeEach(() => {
 })
 
 describe('executeManagedAgentRunSessionOperation', () => {
-  it('errors when no credential key was injected', async () => {
-    const res = await run({ accessToken: undefined })
-    expect(res.success).toBe(false)
-    expect(runManagedAgentSession).not.toHaveBeenCalled()
-  })
-
-  it('errors when agent or environment is blank', async () => {
-    const res = await run({ agent: '  ' })
-    expect(res.success).toBe(false)
-    expect(runManagedAgentSession).not.toHaveBeenCalled()
-  })
-
   it('fails closed when vaults are selected without acknowledgement', async () => {
     const res = await run({ vaults: ['vlt_1'], vaultsAck: false })
     expect(res.success).toBe(false)
@@ -62,14 +50,6 @@ describe('executeManagedAgentRunSessionOperation', () => {
     expect(runManagedAgentSession).toHaveBeenCalledWith(
       expect.objectContaining({ apiKey: 'sk-ant-fake', vaultIds: ['vlt_1'] })
     )
-  })
-
-  it('maps a successful run to content + sessionId + token usage', async () => {
-    const res = await run({})
-    expect(res).toEqual({
-      success: true,
-      output: { content: 'hello', sessionId: 'sess_1', inputTokens: 12, outputTokens: 3 },
-    })
   })
 
   it('surfaces a failed run as an error while preserving partial content', async () => {

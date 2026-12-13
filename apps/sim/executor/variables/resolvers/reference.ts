@@ -11,7 +11,7 @@ import { assertNoLargeValueRefs, isLargeValueRef } from '@/lib/execution/payload
 import type { ExecutionState, LoopScope } from '@/executor/execution/state'
 import type { ExecutionContext } from '@/executor/types'
 
-export interface PathNavigationExecutionContext {
+interface PathNavigationExecutionContext {
   workflowId: string
   workspaceId?: string
   executionId?: string

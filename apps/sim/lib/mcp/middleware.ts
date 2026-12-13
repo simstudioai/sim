@@ -75,7 +75,7 @@ async function capabilityRefusalResponse(
   return createMcpErrorResponse(null, capabilityRefusal(capability), 403)
 }
 
-export interface McpAuthContext {
+interface McpAuthContext {
   userId: string
   userName?: string | null
   userEmail?: string | null

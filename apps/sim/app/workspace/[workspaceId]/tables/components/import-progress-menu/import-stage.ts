@@ -31,8 +31,8 @@ export function getImportStage(entry: ImportRow): ImportStageView {
     if (entry.phase === 'failed') {
       return {
         status: 'error',
-        title: `Export failed for ${name}`,
-        detail: entry.error ?? 'Something went wrong',
+        title: `Failed to export ${name}`,
+        detail: entry.error ?? 'Try again.',
         dismissible: true,
       }
     }
@@ -56,8 +56,8 @@ export function getImportStage(entry: ImportRow): ImportStageView {
   if (entry.phase === 'failed') {
     return {
       status: 'error',
-      title: `Failed ${name}`,
-      detail: entry.error ?? 'Something went wrong',
+      title: `Failed to import ${name}`,
+      detail: entry.error ?? 'Try again.',
       dismissible: true,
     }
   }

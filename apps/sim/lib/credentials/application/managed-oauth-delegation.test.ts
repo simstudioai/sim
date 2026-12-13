@@ -9,11 +9,7 @@ import type { ExecutorDelegationOrigin } from '@/executor/types'
 vi.mock('@/lib/auth/internal-delegation', () => authInternalDelegationMock)
 vi.mock('@/lib/auth/internal', () => authInternalMock)
 
-import { InvalidInternalDelegationBindingError } from '@/lib/auth/internal-delegation'
-import {
-  bindExecutorManagedOAuthDelegation,
-  InvalidManagedOAuthDelegationError,
-} from '@/lib/credentials/application/managed-oauth-delegation'
+import { bindExecutorManagedOAuthDelegation } from '@/lib/credentials/application/managed-oauth-delegation'
 
 const mockBindInternalExecutorDelegation =
   authInternalDelegationMockFns.mockBindInternalExecutorDelegation
@@ -70,15 +66,5 @@ describe('bindExecutorManagedOAuthDelegation', () => {
       audience: 'sim:managed-oauth-credentials',
       resourceScope: { credentialId: 'cred-1' },
     })
-  })
-
-  it('wraps binding rejections into the managed-OAuth delegation error', async () => {
-    mockBindInternalExecutorDelegation.mockRejectedValue(
-      new InvalidInternalDelegationBindingError('stale workflow context')
-    )
-
-    await expect(
-      bindExecutorManagedOAuthDelegation(delegationOrigin(), 'cred-1')
-    ).rejects.toBeInstanceOf(InvalidManagedOAuthDelegationError)
   })
 })

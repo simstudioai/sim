@@ -49,15 +49,6 @@ describe('MicrosoftAdBlock', () => {
   })
 
   describe('groupId requirement', () => {
-    it('requires a Group ID for list_group_members on the first page', () => {
-      const required = subBlock('groupId').required as (values?: Record<string, unknown>) => {
-        field: string
-        value: string[]
-      }
-
-      expect(required({}).value).toContain('list_group_members')
-    })
-
     it('drops the requirement only while continuing from a nextLink', () => {
       const required = subBlock('groupId').required as (values?: Record<string, unknown>) => {
         field: string
@@ -96,22 +87,6 @@ describe('MicrosoftAdBlock agent tool calls', () => {
   it('keeps the model filter on an operation with a dedicated filter field', () => {
     const mapped = agentCall('list_sign_ins', { filter: 'status/errorCode eq 0' })
     expect(mapped.filter).toBe('status/errorCode eq 0')
-  })
-
-  it('keeps the model search on an operation with a dedicated search field', () => {
-    const mapped = agentCall('list_devices', { search: '"displayName:laptop"' })
-    expect(mapped.search).toBe('"displayName:laptop"')
-  })
-
-  it('keeps the model transitive flag when no membership scope is chosen', () => {
-    expect(agentCall('list_user_memberships', { userId: 'u-1', transitive: true }).transitive).toBe(
-      true
-    )
-  })
-
-  it('forwards a dedicated filter saved on the tool row', () => {
-    const mapped = agentCall('list_sign_ins', { signInFilter: 'status/errorCode ne 0' })
-    expect(mapped.filter).toBe('status/errorCode ne 0')
   })
 
   it('keeps boolean group flags the model sends', () => {

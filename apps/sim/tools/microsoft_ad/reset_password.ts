@@ -21,7 +21,7 @@ export const resetPasswordTool: ToolConfig<
   id: 'microsoft_ad_reset_password',
   name: 'Reset Microsoft Entra ID User Password',
   description:
-    "Reset another user's password through their password authentication method. Leave the new password empty to have Microsoft generate one and return it. The user is prompted to change the password at their next sign-in. Cannot be run against your own account.",
+    "Reset another user's password through their password authentication method. Leave the new password empty to have Microsoft generate one and return it. The user is prompted to change the password at their next sign-in. Cannot be run against your own account. Needs a connected Microsoft account, not an app credential; the signed-in user needs Authentication Administrator or Privileged Authentication Administrator (User, Helpdesk or Password Administrator can reset non-admin users).",
   version: '1.0.0',
   effect: 'write',
   errorExtractor: 'nested-error-object',
@@ -68,8 +68,8 @@ export const resetPasswordTool: ToolConfig<
       'Content-Type': 'application/json',
     }),
     body: (params) => {
-      const newPassword = params.newPassword?.trim()
-      return newPassword ? { newPassword } : {}
+      const newPassword = params.newPassword
+      return newPassword?.trim() ? { newPassword } : {}
     },
   },
   transformResponse: async (response: Response, params?: MicrosoftAdResetPasswordParams) => {

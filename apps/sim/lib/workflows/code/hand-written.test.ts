@@ -262,6 +262,16 @@ export default workflow('Chat', {}, () => {
     ])
   }, 120_000)
 
+  it('still asks self-hosted Sim for the API key of a tool hosted Sim supplies the key for', () => {
+    const text = `${HEADER}import { exa, t, trigger, workflow } from '@sim/workflow-sdk'
+export default workflow('Search', {}, () => {
+  const start = trigger.start('Start', { inputFormat: { q: 'string' } })
+  exa.search('Find', { query: t\`\${start.q}\` })
+})
+`
+    expect(paramsOf(compile(text).diagnostics, 'W_REQUIRED_MISSING')).toEqual(['apiKey'])
+  })
+
   it('compiles an api block that leaves method out, which the SDK types as optional', () => {
     const text = `${HEADER}import { api, trigger, workflow } from '@sim/workflow-sdk'
 export default workflow('Lookup', {}, () => {

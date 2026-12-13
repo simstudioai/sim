@@ -23,10 +23,10 @@ const logger = createLogger('WorkspaceForkDeployBridge')
  * entries 5000 - both lighter-weight than full states), and it bounds a pathological
  * workspace to a few hundred MB of transient state instead of an unbounded load.
  */
-export const MAX_FORK_DEPLOYED_WORKFLOWS = 1000
+const MAX_FORK_DEPLOYED_WORKFLOWS = 1000
 
 /** Aggregate serialized source state admitted before any graph materialization. */
-export const MAX_FORK_STATE_BYTES = 64 * 1024 * 1024
+const MAX_FORK_STATE_BYTES = 64 * 1024 * 1024
 
 export interface DeployedWorkflowSummary {
   id: string
@@ -121,7 +121,7 @@ export async function listForkExcludedDeployedWorkflows(
 }
 
 /** The active deployment version number for a workflow, or null when it has none. */
-export async function getActiveDeploymentVersionNumber(
+async function getActiveDeploymentVersionNumber(
   executor: DbOrTx,
   workflowId: string
 ): Promise<number | null> {

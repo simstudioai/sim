@@ -8,7 +8,7 @@ export default function IntegrationsError({ error, reset }: ErrorBoundaryProps) 
       error={error}
       reset={reset}
       title='Failed to load integrations'
-      description='Something went wrong while loading your integrations. Please try again.'
+      description='Try again in a moment.'
       loggerName='IntegrationsError'
     />
   )

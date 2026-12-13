@@ -4,13 +4,13 @@ import { workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { tableIdParamsSchema } from '@/lib/api/contracts/tables'
 import { ANALYTICS_MAX_ROWS, analyticsQuerySchema } from '@/lib/table/analytics/schema'
 
-export const queryTableAnalyticsBodySchema = z
+const queryTableAnalyticsBodySchema = z
   .object({
     workspaceId: workspaceIdSchema,
     query: analyticsQuerySchema,
   })
   .strict()
-export const queryTableAnalyticsResponseSchema = z.object({
+const queryTableAnalyticsResponseSchema = z.object({
   rows: z
     .array(
       z.record(

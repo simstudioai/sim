@@ -67,6 +67,7 @@ const openaiModels = [
   ['gpt-image-2-2026-04-21', 'GPT Image 2 (2026-04-21)'],
 ] as const
 const geminiModels = [
+  ['gemini-nano-banana-3', 'Nano Banana 3'],
   ['gemini-nano-banana-2.1', 'Nano Banana 2.1'],
   ['gemini-3-pro-image', 'Nano Banana Pro'],
   ['gemini-3.1-flash-image', 'Nano Banana 2'],
@@ -85,6 +86,7 @@ export const MAX_REFERENCE_IMAGES = 16
 export const MAX_REFERENCE_IMAGES_TOTAL_MB = 14
 /** Google documents 14 references for these models; the others work best with up to 3. */
 const GEMINI_FULL_REFERENCE_MODELS = [
+  'gemini-nano-banana-3',
   'gemini-nano-banana-2.1',
   'gemini-3-pro-image',
   'gemini-3.1-flash-image',
@@ -146,7 +148,9 @@ export const imageModels: readonly ImageModel[] = [
             aspectRatio: {
               field: 'aspectRatio',
               values:
-                id === 'gemini-nano-banana-2.1' || id === 'gemini-3.1-flash-image'
+                id === 'gemini-nano-banana-3' ||
+                id === 'gemini-nano-banana-2.1' ||
+                id === 'gemini-3.1-flash-image'
                   ? extremeRatios
                   : ratios,
             },

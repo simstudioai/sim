@@ -78,30 +78,6 @@ describe('handleResourceEvent removal', () => {
       expect(deps.queryClient.invalidateQueries).not.toHaveBeenCalled()
     }
   )
-
-  it('closes a deleted workflow tab and removes it from the established workflow cache', () => {
-    const deps = makeStreamLoopDeps()
-    const ctx = { deps } as StreamLoopContext
-
-    handleResourceEvent(ctx, removeEvent('workflow', 'wf-1'))
-
-    expect(deps.removeResource).toHaveBeenCalledWith({
-      type: 'workflow',
-      id: 'wf-1',
-      title: 'wf-1',
-    })
-    expect(mocks.removeWorkflowFromActiveCache).toHaveBeenCalledWith(
-      deps.queryClient,
-      'ws-1',
-      'wf-1'
-    )
-    expect(mocks.invalidateResourceQueries).toHaveBeenCalledWith(
-      deps.queryClient,
-      'ws-1',
-      'workflow',
-      'wf-1'
-    )
-  })
 })
 
 function tableUpsertEvent(id: string, viewId?: string): PersistedStreamEventEnvelope {

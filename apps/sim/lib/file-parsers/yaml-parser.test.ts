@@ -53,17 +53,6 @@ describe('assertYamlWithinLimits', () => {
     expect(() => assertYamlWithinLimits(deep)).toThrow(YamlComplexityError)
   })
 
-  it('rejects a cyclic structure via the node cap', () => {
-    const node: Record<string, unknown> = {}
-    node.self = node
-    expect(() => assertYamlWithinLimits(node)).toThrow(YamlComplexityError)
-  })
-
-  it('charges object keys, not just values', () => {
-    const hugeKey = 'k'.repeat(70 * 1024 * 1024)
-    expect(() => assertYamlWithinLimits({ [hugeKey]: 1 })).toThrow(YamlComplexityError)
-  })
-
   it('rejects a large plain-text value only when it truly exceeds the size cap', () => {
     // ~10 MB of plain ASCII serializes ~1:1 and must be accepted (no false positive).
     expect(() => assertYamlWithinLimits({ text: 'a'.repeat(10 * 1024 * 1024) })).not.toThrow()

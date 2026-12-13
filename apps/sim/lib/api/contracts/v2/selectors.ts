@@ -21,7 +21,7 @@ const workspaceSelectorKeys = Object.entries(selectorManifest)
   )
   .map(([key]) => key as ServerSelectorKey)
 
-export const v2SelectorInputSchema = z
+const v2SelectorInputSchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Explicit current workspace scope.'),
     selectorKey: z
@@ -35,7 +35,7 @@ export const v2SelectorInputSchema = z
   })
   .strict()
 
-export const v2ListSelectorBodySchema = v2SelectorInputSchema
+const v2ListSelectorBodySchema = v2SelectorInputSchema
   .extend({
     search: z.string().min(1).max(1024).optional().describe('Provider option search text.'),
     cursor: z
@@ -55,7 +55,7 @@ export const v2ListSelectorBodySchema = v2SelectorInputSchema
       .describe('Maximum options per page, from 1 to 100. Defaults to 50.'),
   })
   .strict()
-export const v2GetSelectorBodySchema = v2SelectorInputSchema
+const v2GetSelectorBodySchema = v2SelectorInputSchema
   .extend({
     id: z
       .string()
@@ -99,7 +99,3 @@ export const v2GetSelectorContract = defineRouteContract({
   body: v2GetSelectorBodySchema,
   response: { mode: 'json', schema: v2DataResponse(selectorOptionSchema.nullable()) },
 })
-export type V2ListSelectorBody = z.input<typeof v2ListSelectorBodySchema>
-export type V2GetSelectorBody = z.input<typeof v2GetSelectorBodySchema>
-export type V2ListSelectorResponse = z.output<typeof v2ListSelectorContract.response.schema>
-export type V2GetSelectorResponse = z.output<typeof v2GetSelectorContract.response.schema>

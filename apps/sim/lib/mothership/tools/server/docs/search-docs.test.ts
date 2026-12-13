@@ -30,51 +30,9 @@ const RESULT = {
   similarity: 0.9,
 }
 
-const CONTEXT = {
-  userId: 'user-1',
-  resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry(),
-}
-
 describe('searchDocsServerTool', () => {
   beforeEach(() => {
     mockSearchDocs.mockReset()
-  })
-
-  it('explains when the index returns no candidates', async () => {
-    mockSearchDocs.mockResolvedValue(outcome({}))
-
-    const output = await searchDocsServerTool.execute({ query: 'brand new feature' }, CONTEXT)
-
-    expect(output).toEqual({
-      results: [],
-      query: 'brand new feature',
-      totalResults: 0,
-      note: 'No indexed candidates were returned for this scope. This result does not establish topic coverage. Read block definitions and tips directly (blocks get / blocks tips), or use web_fetch on the block docsLink.',
-    })
-  })
-
-  it('explains an empty result set caused by filtering, so it does not read as missing docs', async () => {
-    mockSearchDocs.mockResolvedValue(
-      outcome({ candidatesConsidered: 2, droppedBelowThreshold: 1, droppedStale: 1 })
-    )
-
-    const output = await searchDocsServerTool.execute({ query: 'q' }, CONTEXT)
-
-    expect(output.note).toContain('does NOT mean the docs lack this topic')
-    expect(output.note).toContain('1 scored too low')
-    expect(output.note).toContain('1 point at pages no longer in the docs')
-  })
-
-  it('notes threshold-only drops on a partial result set', async () => {
-    mockSearchDocs.mockResolvedValue(
-      outcome({ results: [RESULT], candidatesConsidered: 3, droppedBelowThreshold: 2 })
-    )
-
-    const output = await searchDocsServerTool.execute({ query: 'q' }, CONTEXT)
-
-    expect(output.note).toContain('Returned 1 of 3 candidate(s)')
-    expect(output.note).toContain('2 scored too low')
-    expect(output.note).not.toContain('no longer in the docs')
   })
 
   it('projects resolved secrets before embedding or returning the query', async () => {

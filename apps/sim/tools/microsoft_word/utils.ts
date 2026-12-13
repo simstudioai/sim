@@ -10,8 +10,23 @@ import type { OutputProperty } from '@/tools/types'
 
 export const GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0'
 
-/** Output properties for the drive and identity fields on every Word document metadata object. */
-export const DOCUMENT_METADATA_DETAIL_PROPERTIES: Record<string, OutputProperty> = {
+/**
+ * Output properties of the metadata object every Word document operation returns.
+ * Spread it into an inline object (`properties: { ...DOCUMENT_METADATA_PROPERTIES }`):
+ * the integration docs generator reads tool files statically and only expands spreads.
+ */
+export const DOCUMENT_METADATA_PROPERTIES: Record<string, OutputProperty> = {
+  documentId: { type: 'string', description: 'The drive item ID of the document' },
+  name: { type: 'string', description: 'The document file name', optional: true },
+  mimeType: { type: 'string', description: 'The document MIME type', optional: true },
+  webViewLink: {
+    type: 'string',
+    description: 'Browser URL for opening the document',
+    optional: true,
+  },
+  size: { type: 'number', description: 'Document size in bytes', optional: true },
+  createdTime: { type: 'string', description: 'ISO 8601 creation time', optional: true },
+  modifiedTime: { type: 'string', description: 'ISO 8601 last modification time', optional: true },
   driveId: {
     type: 'string',
     description: 'ID of the drive holding the document (pass as driveId for SharePoint)',

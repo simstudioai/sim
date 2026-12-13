@@ -107,7 +107,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
     {
       label: 'Coverage',
       value: data ? formatPercent(data.coverage) : undefined,
-      description: 'Members active in this period, as a share of all members.',
+      description: 'Share of all members active in this period.',
     },
     {
       label: 'Stickiness',
@@ -146,7 +146,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
             description={chartDescription}
             height={CHART_HEIGHT}
             loading={summary.isPending}
-            error={summary.isError ? "Couldn't load adoption." : undefined}
+            error={summary.isError ? 'Failed to load adoption' : undefined}
             onRetry={() => void summary.refetch()}
           >
             <BarChart
@@ -205,10 +205,10 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
           />
           {members.isError ? (
             <SettingsEmptyState variant='inline'>
-              Couldn't load members. <Chip onClick={() => void members.refetch()}>Retry</Chip>
+              Failed to load members. <Chip onClick={() => void members.refetch()}>Retry</Chip>
             </SettingsEmptyState>
           ) : !members.data ? (
-            <SettingsEmptyState variant='inline'>Loading members…</SettingsEmptyState>
+            <SettingsEmptyState variant='inline'>Loading members...</SettingsEmptyState>
           ) : (
             <AdoptionMembersTable rows={members.data.rows} />
           )}
@@ -258,11 +258,11 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
           />
           {breakdown.isError ? (
             <SettingsEmptyState variant='inline'>
-              Couldn't load the breakdown.{' '}
+              Failed to load the breakdown.{' '}
               <Chip onClick={() => void breakdown.refetch()}>Retry</Chip>
             </SettingsEmptyState>
           ) : !breakdown.data ? (
-            <SettingsEmptyState variant='inline'>Loading breakdown…</SettingsEmptyState>
+            <SettingsEmptyState variant='inline'>Loading breakdown...</SettingsEmptyState>
           ) : breakdown.data.rows.length === 0 ? (
             <SettingsEmptyState variant='inline'>No activity in this period.</SettingsEmptyState>
           ) : (

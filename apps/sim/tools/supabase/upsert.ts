@@ -2,6 +2,7 @@ import { validateDatabaseIdentifier } from '@/lib/core/security/input-validation
 import { SUPABASE_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { SupabaseUpsertParams, SupabaseUpsertResponse } from '@/tools/supabase/types'
 import {
+  supabaseAuthHeaders,
   supabaseBaseUrl,
   supabaseWriteMessage,
   supabaseWritePlaceholder,
@@ -54,7 +55,7 @@ export const upsertTool: ToolConfig<SupabaseUpsertParams, SupabaseUpsertResponse
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -71,8 +72,7 @@ export const upsertTool: ToolConfig<SupabaseUpsertParams, SupabaseUpsertResponse
     method: 'POST',
     headers: (params) => {
       const headers: Record<string, string> = {
-        apikey: params.apiKey,
-        Authorization: `Bearer ${params.apiKey}`,
+        ...supabaseAuthHeaders(params.apiKey),
         'Content-Type': 'application/json',
         Prefer: 'return=representation,resolution=merge-duplicates',
       }

@@ -377,7 +377,7 @@ function DashboardInner({ stats, isLoading, error, searchQuery }: DashboardProps
     return (
       <div className='mt-6 flex flex-1 items-center justify-center'>
         <div className='text-[var(--text-error)]'>
-          <p className='text-small'>Error loading data</p>
+          <p className='text-small'>Failed to load dashboard</p>
           <p className='text-caption'>{error.message}</p>
         </div>
       </div>
@@ -388,8 +388,8 @@ function DashboardInner({ stats, isLoading, error, searchQuery }: DashboardProps
     return (
       <div className='mt-6 flex flex-1 items-center justify-center'>
         <div className='text-center text-[var(--text-secondary)]'>
-          <p className='text-small'>No workflows</p>
-          <p className='mt-1 text-caption'>Create a workflow to see its execution history here</p>
+          <p className='text-small'>No workflows yet</p>
+          <p className='mt-1 text-caption'>Create a workflow to see its runs here</p>
         </div>
       </div>
     )
@@ -482,7 +482,6 @@ function DashboardInner({ stats, isLoading, error, searchQuery }: DashboardProps
             filteredExecutions={filteredExecutions as WorkflowExecution[]}
             expandedWorkflowId={expandedWorkflowId}
             onToggleWorkflow={handleToggleWorkflow}
-            searchQuery={searchQuery}
           />
         </DashboardSegmentsContext.Provider>
       </div>

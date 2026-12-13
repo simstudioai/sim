@@ -263,10 +263,7 @@ interface AccessibleEnvCredential {
   updatedAt: Date
 }
 
-export async function getUserWorkspaceIds(
-  userId: string,
-  executor: DbOrTx = db
-): Promise<string[]> {
+async function getUserWorkspaceIds(userId: string, executor: DbOrTx = db): Promise<string[]> {
   const permissionRows = await executor
     .select({ workspaceId: workspace.id })
     .from(permissions)

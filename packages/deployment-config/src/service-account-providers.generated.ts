@@ -112,6 +112,7 @@ export const SERVICE_ACCOUNT_PROVIDER_BY_OAUTH_SERVICE_ID = {
   'oracle-p6': 'oracle-p6-service-account',
   otter: 'otter-service-account',
   pagerduty: 'pagerduty-service-account',
+  'palantir-foundry': 'palantir-foundry-service-account',
   persona: 'persona-service-account',
   pipedrive: 'pipedrive-service-account',
   plane: 'plane-service-account',

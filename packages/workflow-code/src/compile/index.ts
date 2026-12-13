@@ -1,4 +1,9 @@
-import type { ArrowFunctionExpression, CallExpression, Node } from '@babel/types'
+import type {
+  ArrowFunctionExpression,
+  CallExpression,
+  Node,
+  VariableDeclaration,
+} from '@babel/types'
 import { utf8ByteLength } from '@sim/utils/paste'
 import { compareStrings } from '@sim/utils/string'
 import {
@@ -8,7 +13,7 @@ import {
   type VariableType,
 } from '@sim/workflow-types/workflow'
 import { edgeTupleKey, encodeAnchor, portKey } from '../anchors'
-import { literalText } from '../babel'
+import { boundNames, literalText } from '../babel'
 import { compareEdges } from '../canonicalize/edges'
 import type { BlockCatalog } from '../catalog/types'
 import { parseStoredPath } from '../code-files/ref-path'
@@ -43,6 +48,7 @@ import { CommentCollector } from './comments'
 import {
   type CompileContext,
   isStoredCall,
+  lookup,
   rangeOf,
   recordSpan,
   type Scope,
@@ -51,16 +57,19 @@ import {
 import { EdgeCollector } from './edges'
 import { referencedResultKind } from './function-returns'
 import { didYouMean, HINTS, hintForNode, nodeLabel } from './hints'
+import { inlineLiteralConsts, reportRemovedComments } from './inline-consts'
 import { type CompileLimits, DEFAULT_LIMITS, parseWorkflowSource, sdkHeader } from './parse'
 import { ErrorLimitReached, type OmittedFinding, type Range, Reporter } from './report'
 import { checkSuspiciousName, collectBody, collisionSuffix } from './scope'
 import {
+  calleePath,
   checkCodeFileRefs,
   checkDynamicOutputRefs,
   checkErrorOutputRefs,
   checkUnresolvedTags,
   compileJsonLiteral,
   objectEntries,
+  SDK_VALUE_FUNCTIONS,
 } from './values'
 
 /** One compile: the entry file, the code files it may read, and what the server knows. */
@@ -208,6 +217,21 @@ export interface StoredEdgeRef {
 }
 
 const WORKFLOW_OPTIONS = ['description', 'variables']
+
+/**
+ * Whether a top-level declaration names only values, not blocks: no declarator calls an SDK block
+ * builder. Moving it into the workflow body would not help, since a value const is refused there
+ * too; a const's names go in `valueConsts` so each later use says to write the value there.
+ */
+function declaresValues(declaration: VariableDeclaration, scope: Scope): boolean {
+  return declaration.declarations.every(({ init }) => {
+    if (init?.type !== 'CallExpression') return true
+    const path = calleePath(init.callee)
+    const binding = path ? lookup(scope, path.root) : null
+    if (!path || binding?.kind !== 'sdk') return true
+    return path.rest.length === 0 && SDK_VALUE_FUNCTIONS.has(binding.name)
+  })
+}
 
 /** Module scope: the SDK's named imports. */
 function collectImports(ctx: CompileContext, node: Node, scope: Scope): void {
@@ -666,6 +690,18 @@ function compileEntry(
   const ast = parsed.ast
   if (!ast) return emptyResult(reporter, parsed.sdkMajor)
   checkStorableLiterals(file, text, ast, reporter)
+  const { over: overBudget, removed } = inlineLiteralConsts(ast, text, limits.maxTotalBytes)
+  if (overBudget) {
+    reporter.report(
+      'E_LIMIT_EXCEEDED',
+      `Writing each const's value where it is read makes the workflow larger than ${limits.maxTotalBytes} bytes.`,
+      { file, start: overBudget.start ?? 0, end: overBudget.end ?? 0 },
+      {
+        hint: 'Read a long value from one block (a workflow variable or a Function) instead of a const.',
+      }
+    )
+    return emptyResult(reporter, parsed.sdkMajor)
+  }
 
   const storedUnread = input.stored === undefined ? input.storedUnread : undefined
   const ctx: CompileContext = {
@@ -719,6 +755,16 @@ function compileEntry(
     recordSpan(ctx, { kind: 'header' }, { start: 0, end: parsed.headerEnd })
 
   for (const statement of ast.program.body) collectImports(ctx, statement, moduleScope)
+  const valueDeclarations = new Set<Node>()
+  for (const statement of ast.program.body) {
+    if (statement.type !== 'VariableDeclaration' || !declaresValues(statement, moduleScope))
+      continue
+    valueDeclarations.add(statement)
+    if (statement.kind !== 'const') continue
+    for (const { id } of statement.declarations) {
+      for (const name of boundNames(id)) ctx.valueConsts.add(name)
+    }
+  }
   for (const directive of ast.program.directives)
     unsupported(
       ctx,
@@ -764,7 +810,9 @@ function compileEntry(
     const hint =
       statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportAllDeclaration'
         ? hintForNode(statement)
-        : HINTS.extraStatement
+        : valueDeclarations.has(statement)
+          ? HINTS.topLevelValue
+          : HINTS.extraStatement
     unsupported(ctx, statement, `${nodeLabel(statement)} is not allowed at the top level.`, hint)
   }
   if (exportCount === 0) {
@@ -918,9 +966,11 @@ function compileEntry(
     )
   }
 
-  ctx.comments.assign(
-    (ast.comments ?? []).filter((comment) => (comment.start ?? 0) >= parsed.headerEnd)
+  const comments = (ast.comments ?? []).filter(
+    (comment) => (comment.start ?? 0) >= parsed.headerEnd
   )
+  reportRemovedComments(file, reporter, comments, removed)
+  ctx.comments.assign(comments)
   recordSpan(ctx, { kind: 'footer' }, { start: text.length, end: text.length })
 
   const spans: Partial<Record<AnchorKey, SourceSpan>> = {}

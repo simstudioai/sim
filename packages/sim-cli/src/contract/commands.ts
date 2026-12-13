@@ -40,8 +40,6 @@ const FILE_SHARE_FIELDS: ColumnSpec[] = [
 
 const TABLE_NAME_HELP = 'Identifier: letters, numbers, and underscores; cannot start with a number'
 const TABLE_FILTER_HELP =
-  'Predicate: {"all":[{"field":"status","op":"eq","value":"active"}]}; groups use all/any. Operators: eq, ne, gt, gte, lt, lte, in, nin, contains, ncontains, startsWith, endsWith, like, ilike, nlike, nilike, isEmpty, isNotEmpty, isNull, isNotNull'
-const TABLE_READ_FILTER_HELP =
   'Condition: {"field":"status","op":"eq","value":"active"}. Groups: {"all":[{"field":"status","op":"eq","value":"active"}]} or {"any":[{"field":"status","op":"eq","value":"active"}]}; group entries may also be nested groups. Operators: eq, ne, gt, gte, lt, lte, in, nin, contains, ncontains, startsWith, endsWith, like, ilike, nlike, nilike, isEmpty, isNotEmpty, isNull, isNotNull'
 const TABLE_SORT_HELP =
   'Ordered sort keys: [{"field":"createdAt","direction":"desc"}] (direction: asc or desc)'
@@ -203,7 +201,7 @@ const TARGET_FOLDER_PATH_FLAG = {
  * catch, and nothing about that failure would point back here.
  */
 const LOG_LIST_FILTER_FLAGS = {
-  workflowIds: { name: 'workflow', list: true, hiddenAliases: ['workflow-ids'] },
+  workflowIds: { name: 'workflow', list: true, hiddenAliases: ['workflow-ids', 'workflow-id'] },
   folderPaths: FOLDER_PATHS_FLAG,
   triggers: { name: 'trigger', list: true },
 } as const
@@ -785,6 +783,7 @@ export const CLI_CONTRACT: CliContract = {
     confirm:
       'This edits the draft graph: the batch adds, edits, or deletes blocks and their edges as written.',
     flags: {
+      dry: { hiddenAliases: ['dry-run'] },
       operations: {
         json: true,
         describe: WORKFLOW_OPERATIONS_HELP,
@@ -929,7 +928,7 @@ export const CLI_CONTRACT: CliContract = {
         describe:
           'Include per-workflow-group run outcomes on every row. Off by default. Each request above 2 MiB of run state returns 413; request fewer rows or omit run state. CLI --limit 0 still fetches bounded pages.',
       },
-      predicate: { name: 'filter', json: true, describe: TABLE_READ_FILTER_HELP },
+      predicate: { name: 'filter', json: true, describe: TABLE_FILTER_HELP },
       sort: { json: true, describe: TABLE_SORT_HELP },
     },
     // A row's cells live under `data`; without this the table showed an id and
@@ -1155,7 +1154,7 @@ blocks you add from it.`,
   },
   listFiles: {
     flags: {
-      folderPath: FOLDER_PATH_FLAG,
+      folderPath: { ...FOLDER_PATH_FLAG, hiddenAliases: ['path'] },
       // The same server-side string union as the four folder deletes, and the
       // one place the terminal override was missed: `--recursive` alone read
       // as "argument missing" and only `--recursive yes` worked, on the flag
@@ -2255,7 +2254,7 @@ blocks you add from it.`,
         name: 'filter',
         renamedFrom: ['predicate'],
         json: true,
-        describe: TABLE_READ_FILTER_HELP,
+        describe: TABLE_FILTER_HELP,
       },
     },
   },

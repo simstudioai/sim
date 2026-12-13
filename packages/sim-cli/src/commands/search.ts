@@ -143,7 +143,7 @@ export function searchCommands(program: Command, query: string, exclude: Command
     .map((hit) => ({ command: hit.command as string, summary: hit.display as string }))
 }
 
-export function searchCommand(): Command {
+function searchCommand(): Command {
   return new Command('search')
     .description('Find commands for a task')
     .argument('<query...>', 'What you want to do, e.g. "cancel a workflow run"')

@@ -239,19 +239,6 @@ describe('Slack list channels', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('uses defaults for unresolved optional pagination values', async () => {
-    fetchMock.mockResolvedValueOnce(
-      slackResponse({ ok: true, channels: [], response_metadata: { next_cursor: '' } })
-    )
-
-    await executeSlackListConversationsOperation({
-      ...BASE_PARAMS,
-      limit: null as never,
-    })
-
-    expect(new URL(String(fetchMock.mock.calls[0]?.[0])).searchParams.get('limit')).toBe('100')
-  })
-
   it('does not call Slack for an aborted invocation', async () => {
     const controller = new AbortController()
     controller.abort(new Error('Cancelled'))

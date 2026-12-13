@@ -12,7 +12,7 @@ interface UploadPartUrl {
   headers: Record<string, string>
 }
 
-export type UploadTransfer =
+type UploadTransfer =
   | {
       method: 'put'
       url: string

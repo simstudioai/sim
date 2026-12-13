@@ -87,8 +87,17 @@ export const outboxServiceMockFns = {
  * vi.mock('@/lib/core/outbox/service', () => outboxServiceMock)
  * ```
  */
+/** The real permanent-failure class, so a handler under test can throw it and a test match it. */
+class OutboxPermanentError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'OutboxPermanentError'
+  }
+}
+
 export const outboxServiceMock = {
   MAX_BULK_ENQUEUE_EVENTS: 1_000,
+  OutboxPermanentError,
   deferOutboxHandler: outboxServiceMockFns.mockDeferOutboxHandler,
   continueOutboxHandler: outboxServiceMockFns.mockContinueOutboxHandler,
   withOutboxHandlerTimeout: outboxServiceMockFns.mockWithOutboxHandlerTimeout,

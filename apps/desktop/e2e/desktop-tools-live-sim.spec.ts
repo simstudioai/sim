@@ -274,6 +274,22 @@ test.describe('desktop tools against a live Sim', () => {
     return page
   }
 
+  /**
+   * Waits for the app to register for background work, about a second after it signs in. A message
+   * sent sooner starts a turn bound to no desktop, whose tools only the chat view runs.
+   */
+  async function executorRegistered(page: Page): Promise<void> {
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() =>
+            (globalThis as DesktopBridge).simDesktop.desktopExecutor?.getDevice()
+          ),
+        { message: 'the app registered its background executor', timeout: 30_000 }
+      )
+      .toBeTruthy()
+  }
+
   const composer = (page: Page) => page.getByRole('textbox').last()
 
   /** The dev app's error overlay, if it is up, with the errors the window reported. */
@@ -835,6 +851,7 @@ test.describe('desktop tools against a live Sim', () => {
       turn.pause()
     })
     const page = await openApp(desktop, user, 'Background chat')
+    await executorRegistered(page)
     await send(page, '[background-read] read my notes')
     await expect(page.getByText('Reading your notes.')).toBeVisible({ timeout: 60_000 })
     await openChat(page, user, 'Other chat')
@@ -868,6 +885,7 @@ test.describe('desktop tools against a live Sim', () => {
       turn.pause()
     })
     const page = await openApp(desktop, user, 'Cut chat')
+    await executorRegistered(page)
     // Reaches Sim on release although the cut made the app give up on it, as a report already on
     // the wire would: the app cannot know it landed, so it reports again once back online.
     const completion = proxy.hold(isDesktopCompletion, { deliverIfAbandoned: true })

@@ -17,11 +17,11 @@ export function UnsavedChangesModal({ open, onOpenChange, onDiscard }: UnsavedCh
     <ChipConfirmModal
       open={open}
       onOpenChange={onOpenChange}
-      srTitle='Unsaved Changes'
-      title='Unsaved Changes'
-      text='You have unsaved changes. Are you sure you want to discard them?'
+      srTitle='Unsaved changes'
+      title='Unsaved changes'
+      text='Discard your unsaved changes?'
       dismissLabel='Keep editing'
-      confirm={{ label: 'Discard Changes', onClick: onDiscard }}
+      confirm={{ label: 'Discard changes', onClick: onDiscard }}
     />
   )
 }

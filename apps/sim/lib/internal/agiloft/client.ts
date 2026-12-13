@@ -52,7 +52,7 @@ function formEncode(fields: Record<string, string>): string {
     .join('&')
 }
 
-export interface AgiloftSession {
+interface AgiloftSession {
   /** Ready-to-send Authorization header value, e.g. `Bearer eyJ...`. */
   authorization: string
   token: string
@@ -72,7 +72,7 @@ export interface AgiloftSession {
  * because Agiloft returns it with a trailing space ("Bearer ") and naively
  * concatenating it yields a malformed `Bearer  <token>` header.
  */
-export async function agiloftLoginPinned(
+async function agiloftLoginPinned(
   params: AgiloftCredentials,
   resolvedIP: string,
   signal?: AbortSignal
@@ -127,7 +127,7 @@ export async function agiloftLoginPinned(
  * DNS-pinned variant of agiloftLogout. Best-effort — failures are logged but
  * not thrown.
  */
-export async function agiloftLogoutPinned(
+async function agiloftLogoutPinned(
   instanceUrl: string,
   knowledgeBase: string,
   authorization: string,
@@ -216,7 +216,7 @@ export type { SecureFetchResponse }
  * `response.ok` alone silently turns an upstream refusal into a successful
  * empty result. `readAlrestJson` is the only sanctioned way to read one.
  */
-export interface AlrestEnvelope<T> {
+interface AlrestEnvelope<T> {
   success?: boolean
   message?: string
   errors?: Array<{ message?: string }>

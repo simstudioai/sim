@@ -528,6 +528,8 @@ const conformanceMocks: ConformanceMocks = {
 }
 
 setEnv({
+  // The scenarios are about what a sandbox runs; network-gate.integration.ts covers the gate.
+  SANDBOX_K8S_NETWORK_GATE: 'off',
   SANDBOX_PROVIDER: 'kubernetes',
   PI_SANDBOX_LIFETIME_MS: undefined,
   SANDBOX_K8S_RUNTIME_CLASS: 'gvisor',

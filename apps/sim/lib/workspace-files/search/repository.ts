@@ -43,7 +43,7 @@ import {
 import { createFileSearchPreview } from '@/lib/workspace-files/search/text'
 import { configureFileSearchTransaction } from '@/lib/workspace-files/search/transaction'
 
-export interface WorkspaceFileSearchIndexStatus {
+interface WorkspaceFileSearchIndexStatus {
   readyFiles: number
   pendingFiles: number
   failedFiles: number
@@ -51,7 +51,7 @@ export interface WorkspaceFileSearchIndexStatus {
   partialFiles: number
 }
 
-export interface WorkspaceFileSearchSource {
+interface WorkspaceFileSearchSource {
   identity: WorkspaceFileSecretProvenanceIdentity
   ownerUserId?: string
   buildId: string

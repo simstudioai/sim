@@ -23,7 +23,7 @@ import { captureServerEvent } from '@/lib/posthog/server'
 
 const logger = createLogger('McpServerOrchestration')
 
-export type McpServerOrchestrationErrorCode =
+type McpServerOrchestrationErrorCode =
   | 'not_found'
   | 'forbidden'
   | 'bad_gateway'

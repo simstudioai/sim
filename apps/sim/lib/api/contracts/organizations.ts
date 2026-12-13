@@ -6,13 +6,11 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
  * Backs `GET /api/organizations`.
  */
 
-export const creatorOrganizationSchema = z.object({
+const creatorOrganizationSchema = z.object({
   id: z.string(),
   name: z.string(),
   role: z.string(),
 })
-
-export type CreatorOrganization = z.output<typeof creatorOrganizationSchema>
 
 export const listCreatorOrganizationsContract = defineRouteContract({
   method: 'GET',

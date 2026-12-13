@@ -74,6 +74,13 @@ export const AuditAction = {
   SUBSCRIPTION_REFUNDED: 'subscription.refunded',
   SUBSCRIPTION_TRANSFERRED: 'subscription.transferred',
   ENTERPRISE_SUBSCRIPTION_PROVISIONED: 'subscription.enterprise_provisioned',
+  SPONSORED_SUBSCRIPTION_ISSUED: 'subscription.sponsored_issued',
+  SUBSCRIPTION_OFFERED: 'subscription.offered',
+  SPONSORSHIP_EXTENDED: 'subscription.sponsorship_extended',
+  SPONSORSHIP_ENDED: 'subscription.sponsorship_ended',
+  SPONSORSHIP_CONTINUATION_SCHEDULED: 'subscription.sponsorship_continuation_scheduled',
+  SPONSORSHIP_CONTINUATION_WITHDRAWN: 'subscription.sponsorship_continuation_withdrawn',
+  SPONSORSHIP_CONVERTED: 'subscription.sponsorship_converted',
 
   CONNECTOR_DOCUMENT_RESTORED: 'connector_document.restored',
   CONNECTOR_DOCUMENT_EXCLUDED: 'connector_document.excluded',
@@ -151,6 +158,9 @@ export const AuditAction = {
   MCP_SERVER_ADDED: 'mcp_server.added',
   MCP_SERVER_UPDATED: 'mcp_server.updated',
   MCP_SERVER_REMOVED: 'mcp_server.removed',
+
+  MEETING_SHARED: 'meeting.shared',
+  MEETING_UNSHARED: 'meeting.unshared',
 
   MEMBER_INVITED: 'member.invited',
   MEMBER_ADDED: 'member.added',
@@ -324,6 +334,7 @@ export const AuditResourceType = {
   FOLDER: 'folder',
   KNOWLEDGE_BASE: 'knowledge_base',
   MCP_SERVER: 'mcp_server',
+  MEETING: 'meeting',
   OAUTH: 'oauth',
   OAUTH_CLIENT: 'oauth_client',
   ORGANIZATION: 'organization',

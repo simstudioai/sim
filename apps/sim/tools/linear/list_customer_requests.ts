@@ -2,7 +2,12 @@ import type {
   LinearListCustomerRequestsParams,
   LinearListCustomerRequestsResponse,
 } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import {
+  linearAuthorizationHeader,
+  linearFilter,
+  linearPage,
+  matchesId,
+} from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListCustomerRequestsTool: ToolConfig<
@@ -25,7 +30,7 @@ export const linearListCustomerRequestsTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of customer requests to return (default: 50)',
+      description: 'Number of customer requests to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
@@ -38,6 +43,24 @@ export const linearListCustomerRequestsTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description: 'Include archived customer requests (default: false)',
+    },
+    customerId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only requests from this customer ID',
+    },
+    issueId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only requests linked to this issue ID (UUID)',
+    },
+    projectId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only requests linked to this project ID',
     },
   },
 
@@ -55,8 +78,8 @@ export const linearListCustomerRequestsTool: ToolConfig<
     },
     body: (params) => ({
       query: `
-        query ListCustomerNeeds($first: Int, $after: String, $includeArchived: Boolean) {
-          customerNeeds(first: $first, after: $after, includeArchived: $includeArchived) {
+        query ListCustomerNeeds($filter: CustomerNeedFilter, $first: Int, $after: String, $includeArchived: Boolean) {
+          customerNeeds(filter: $filter, first: $first, after: $after, includeArchived: $includeArchived) {
             nodes {
               id
               body
@@ -90,8 +113,12 @@ export const linearListCustomerRequestsTool: ToolConfig<
         }
       `,
       variables: {
-        first: params.first ? Number(params.first) : 50,
-        after: params.after?.trim() || undefined,
+        filter: linearFilter({
+          customer: matchesId(params.customerId),
+          issue: matchesId(params.issueId),
+          project: matchesId(params.projectId),
+        }),
+        ...linearPage(params),
         includeArchived: params.includeArchived || false,
       },
     }),

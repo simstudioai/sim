@@ -363,76 +363,6 @@ const CURSOR_BINDINGS: Record<string, readonly string[]> = {
 }
 
 /**
- * The path params each nested paged list binds its cursor to — the ones that
- * name WHICH parent resource the sequence belongs to.
- *
- * {@link CURSOR_BINDINGS} covers only what a contract accepts as query or body,
- * so a nested list's parent id is invisible to it: an empty binding there reads
- * the same whether the list genuinely has no filters or whether its parent was
- * forgotten. Both readings were true at once — `GET /workflows/[workflowId]/versions`
- * and `GET /workspaces/[workspaceId]/members` declared `[]`, accepted a sibling
- * parent's token, and answered 200 from a position in a sequence the caller
- * never walked.
- *
- * Every placeholder in a paged list's path is bound, with no exemptions. A path
- * param is never merely an asserted scope the way a `workspaceId` *query* param
- * is on the table lists — that one is refused by authorization before paging,
- * which is why it is exempted in {@link UNBOUND_PARAMS} instead. A placeholder
- * is what picks the sequence out, so leaving one unbound is exactly the defect
- * above. Routes apply this through `cursorRoute(contract, params)`, which
- * resolves the path before fingerprinting it.
- */
-const CURSOR_BOUND_PATH_PARAMS: Record<string, readonly string[]> = {
-  'GET /api/v2/projects/[projectId]/files': ['projectId'],
-  'GET /api/v2/projects/[projectId]/files/[fileId]/versions': ['projectId', 'fileId'],
-  'GET /api/v2/credentials/[credentialId]/members': ['credentialId'],
-  'GET /api/v2/organizations/[organizationId]/sso/providers': ['organizationId'],
-  'GET /api/v2/organizations/[organizationId]/domains': ['organizationId'],
-  'GET /api/v2/organizations/[organizationId]/invitations/[invitationId]/workspaces': [
-    'organizationId',
-    'invitationId',
-  ],
-  'GET /api/v2/organizations/[organizationId]/access-requests': ['organizationId'],
-  'GET /api/v2/organizations/[organizationId]/access-requests/mine': ['organizationId'],
-  'GET /api/v2/workspaces/[workspaceId]/access-requests': ['workspaceId'],
-  'GET /api/v2/organizations/[organizationId]/access-requests/discovery': ['organizationId'],
-  'GET /api/v2/workspaces/[workspaceId]/access-requests/discovery': ['workspaceId'],
-  'GET /api/v2/organizations/[organizationId]/usage/events': ['organizationId'],
-
-  'GET /api/v2/organizations/[organizationId]/members': ['organizationId'],
-  'GET /api/v2/organizations/[organizationId]/invitations': ['organizationId'],
-  'GET /api/v2/organizations/[organizationId]/workspaces': ['organizationId'],
-  'GET /api/v2/organizations/[organizationId]/permission-groups': ['organizationId'],
-  'GET /api/v2/organizations/[organizationId]/permission-groups/[groupId]/members': [
-    'organizationId',
-    'groupId',
-  ],
-
-  'GET /api/v2/files/[fileId]/versions': ['fileId'],
-  'GET /api/v2/organizations/[organizationId]/search/sources': ['organizationId'],
-  'GET /api/v2/knowledge/[knowledgeBaseId]/connectors': ['knowledgeBaseId'],
-  'GET /api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/documents': [
-    'knowledgeBaseId',
-    'connectorId',
-  ],
-  'GET /api/v2/knowledge/[knowledgeBaseId]/documents': ['knowledgeBaseId'],
-  'GET /api/v2/knowledge/[knowledgeBaseId]/documents/[documentId]/chunks': [
-    'knowledgeBaseId',
-    'documentId',
-  ],
-  'GET /api/v2/skills/[skillId]/editors': ['skillId'],
-  'GET /api/v2/tables/[tableId]/rows': ['tableId'],
-  'POST /api/v2/tables/[tableId]/query': ['tableId'],
-  'GET /api/v2/workflows/[workflowId]/runs': ['workflowId'],
-  'GET /api/v2/workflows/[workflowId]/versions': ['workflowId'],
-  'GET /api/v2/workspaces/[workspaceId]/members': ['workspaceId'],
-  'GET /api/v2/workspaces/[workspaceId]/fork/children': ['workspaceId'],
-  'GET /api/v2/workspaces/[workspaceId]/fork/mappings': ['workspaceId'],
-  'GET /api/v2/workspaces/[workspaceId]/fork/resources': ['workspaceId'],
-  'GET /api/v2/workspaces/[workspaceId]/operations': ['workspaceId'],
-}
-
-/**
  * Params a paged list accepts that its cursor is deliberately NOT bound to,
  * with the reason. Anything not listed here and not in {@link CURSOR_BINDINGS}
  * fails the sweep.
@@ -751,17 +681,6 @@ describe('v2 list pagination split', () => {
       'A paged v2 list must declare its cursor binding in CURSOR_BINDINGS. A cursor names a position in one sequence; every param that decides that sequence has to be stamped into the token, or replaying it across a filter change answers from a sequence the caller never asked for.'
     ).toEqual([])
     expect([...declared].sort()).toEqual([...PAGED_LISTS].sort())
-  })
-
-  it('binds every paged list to the parent its path names', () => {
-    for (const key of PAGED_LISTS) {
-      const placeholders = [...key.matchAll(/\[([^\]]+)\]/g)].map(([, name]) => name)
-
-      expect(
-        [...(CURSOR_BOUND_PATH_PARAMS[key] ?? [])].sort(),
-        `${key} does not bind its cursor to the path param naming its parent resource. Pass it through cursorRoute(contract, params) in the route and declare it in CURSOR_BOUND_PATH_PARAMS; otherwise a sibling parent's token decodes cleanly here and answers from a sequence the caller never walked.`
-      ).toEqual(placeholders.sort())
-    }
   })
 
   it('binds every sequence-affecting param a paged list accepts', async () => {

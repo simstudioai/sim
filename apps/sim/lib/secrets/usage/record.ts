@@ -8,7 +8,7 @@ import type { ResolvedSecretScope } from '@/executor/utils/resolved-secret-trace
 const logger = createLogger('SecretUsage')
 
 /** Which surface resolved the secret. Mirrors the `secret_usage_source` enum. */
-export type SecretUsageSource = 'workflow' | 'copilot' | 'mcp'
+type SecretUsageSource = 'workflow' | 'copilot' | 'mcp'
 
 export interface SecretUsageContext {
   workspaceId: string

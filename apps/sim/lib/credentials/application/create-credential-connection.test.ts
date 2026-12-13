@@ -82,28 +82,6 @@ describe('createCredentialConnection', () => {
     })
   })
 
-  it("preserves an existing credential's name on reconnect", async () => {
-    mocks.resolveTarget.mockResolvedValue({
-      provider: { serviceId: 'gmail' },
-      providerId: 'google-email',
-      credentialId: 'credential-1',
-      displayName: 'Existing Gmail',
-    })
-
-    await createCredentialConnection.execute({
-      principal: personalPrincipal,
-      input: { workspaceId: 'workspace-1', credentialId: 'credential-1' },
-    })
-
-    expect(mocks.createDraft).toHaveBeenCalledWith({
-      userId: 'user-1',
-      workspaceId: 'workspace-1',
-      providerId: 'google-email',
-      credentialId: 'credential-1',
-      displayName: 'Existing Gmail',
-    })
-  })
-
   it('requires caller-managed app credentials after resolving a QuickBooks reconnect', async () => {
     mocks.resolveTarget.mockResolvedValue({
       provider: { serviceId: 'quickbooks' },

@@ -1,5 +1,5 @@
 import { AshbyIcon } from '@/components/icons'
-import { buildAshbySubBlocks, buildOfferUpdateOutputs } from '@/triggers/ashby/utils'
+import { buildAshbySubBlocks, buildOfferCreateOutputs } from '@/triggers/ashby/utils'
 import type { TriggerConfig } from '@/triggers/types'
 export const ashbyOfferUpdateTrigger: TriggerConfig = {
   id: 'ashby_offer_update',
@@ -9,6 +9,6 @@ export const ashbyOfferUpdateTrigger: TriggerConfig = {
   version: '1.0.0',
   icon: AshbyIcon,
   subBlocks: buildAshbySubBlocks({ triggerId: 'ashby_offer_update', eventType: 'Offer Updated' }),
-  outputs: buildOfferUpdateOutputs(),
+  outputs: buildOfferCreateOutputs(),
   webhook: { method: 'POST', headers: { 'Content-Type': 'application/json' } },
 }

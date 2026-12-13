@@ -213,8 +213,8 @@ export function UsageMonitoring({
       if (response.headers.get('X-Export-Truncated') === '1') {
         toast.info(
           isAdoption
-            ? 'Export truncated — it includes the most active members'
-            : 'Export truncated — narrow the date range to see everything'
+            ? 'Export cut short. It includes the most active members.'
+            : 'Export cut short. Narrow the date range to get everything.'
         )
       }
 

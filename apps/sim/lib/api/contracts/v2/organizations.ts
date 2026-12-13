@@ -22,17 +22,14 @@ export const v2OrganizationParamsSchema = z
     organizationId: organizationIdSchema.describe('Organization identifier.'),
   })
   .strict()
-export type V2OrganizationParams = z.input<typeof v2OrganizationParamsSchema>
 export const v2OrganizationMemberParamsSchema = v2OrganizationParamsSchema.extend({
   userId: nonEmptyIdSchema.describe('User identifier of the organization member.'),
 })
-export type V2OrganizationMemberParams = z.input<typeof v2OrganizationMemberParamsSchema>
-export const v2OrganizationInvitationParamsSchema = v2OrganizationParamsSchema.extend({
+const v2OrganizationInvitationParamsSchema = v2OrganizationParamsSchema.extend({
   invitationId: nonEmptyIdSchema.describe('Invitation identifier.'),
 })
-export type V2OrganizationInvitationParams = z.input<typeof v2OrganizationInvitationParamsSchema>
 
-export const v2OrganizationSchema = z
+const v2OrganizationSchema = z
   .object({
     id: z.string().describe('Organization identifier.'),
     name: z.string().describe('Organization display name.'),
@@ -46,9 +43,8 @@ export const v2OrganizationSchema = z
     title: 'Organization',
     description: 'An organization the acting user belongs to.',
   })
-export type V2Organization = z.output<typeof v2OrganizationSchema>
 
-export const v2OrganizationMemberSchema = z
+const v2OrganizationMemberSchema = z
   .object({
     userId: z
       .string()
@@ -65,9 +61,8 @@ export const v2OrganizationMemberSchema = z
     title: 'Organization member',
     description: 'An organization membership identified by user ID.',
   })
-export type V2OrganizationMember = z.output<typeof v2OrganizationMemberSchema>
 
-export const v2OrganizationWorkspaceSchema = z
+const v2OrganizationWorkspaceSchema = z
   .object({
     id: z.string().describe('Workspace identifier.'),
     name: z.string().describe('Workspace display name.'),
@@ -77,9 +72,8 @@ export const v2OrganizationWorkspaceSchema = z
     title: 'Organization workspace',
     description: 'A workspace owned by the organization.',
   })
-export type V2OrganizationWorkspace = z.output<typeof v2OrganizationWorkspaceSchema>
 
-export const v2OrganizationInvitationWorkspaceSchema = v2OrganizationWorkspaceSchema
+const v2OrganizationInvitationWorkspaceSchema = v2OrganizationWorkspaceSchema
   .extend({
     permission: workspacePermissionSchema.describe(
       'Workspace permission offered by the invitation.'
@@ -94,9 +88,6 @@ export const v2OrganizationInvitationWorkspaceSchema = v2OrganizationWorkspaceSc
     description:
       'A workspace grant attached to an invitation, separate from organization membership.',
   })
-export type V2OrganizationInvitationWorkspace = z.output<
-  typeof v2OrganizationInvitationWorkspaceSchema
->
 
 export const v2OrganizationInvitationSchema = z
   .object({
@@ -121,9 +112,8 @@ export const v2OrganizationInvitationSchema = z
     title: 'Organization invitation',
     description: 'Invitation metadata without its acceptance token.',
   })
-export type V2OrganizationInvitation = z.output<typeof v2OrganizationInvitationSchema>
 
-export const v2ListOrganizationsQuerySchema = z
+const v2ListOrganizationsQuerySchema = z
   .object({
     search: v2SearchSchema.describe(
       'Case-insensitive substring match against the organization name.'
@@ -132,8 +122,7 @@ export const v2ListOrganizationsQuerySchema = z
     ...v2PaginationFields({ description: 'Maximum organizations to return per page.' }),
   })
   .strict()
-export type V2ListOrganizationsQuery = z.output<typeof v2ListOrganizationsQuerySchema>
-export const v2ListOrganizationMembersQuerySchema = z
+const v2ListOrganizationMembersQuerySchema = z
   .object({
     search: v2SearchSchema.describe(
       'Case-insensitive substring match against member name or email.'
@@ -142,23 +131,15 @@ export const v2ListOrganizationMembersQuerySchema = z
     ...v2PaginationFields({ description: 'Maximum members to return per page.' }),
   })
   .strict()
-export type V2ListOrganizationMembersQuery = z.output<typeof v2ListOrganizationMembersQuerySchema>
-export const v2ListOrganizationWorkspacesQuerySchema = z
+const v2ListOrganizationWorkspacesQuerySchema = z
   .object({
     search: v2SearchSchema.describe('Case-insensitive substring match against the workspace name.'),
     ...v2SortFields(['name', 'id'] as const, { sortBy: 'name', sortOrder: 'asc' }),
     ...v2PaginationFields({ description: 'Maximum workspaces to return per page.' }),
   })
   .strict()
-export type V2ListOrganizationWorkspacesQuery = z.output<
-  typeof v2ListOrganizationWorkspacesQuerySchema
->
-export const v2ListOrganizationInvitationWorkspacesQuerySchema =
-  v2ListOrganizationWorkspacesQuerySchema
-export type V2ListOrganizationInvitationWorkspacesQuery = z.output<
-  typeof v2ListOrganizationInvitationWorkspacesQuerySchema
->
-export const v2ListOrganizationInvitationsQuerySchema = z
+const v2ListOrganizationInvitationWorkspacesQuerySchema = v2ListOrganizationWorkspacesQuerySchema
+const v2ListOrganizationInvitationsQuerySchema = z
   .object({
     search: v2SearchSchema.describe('Case-insensitive substring match against the invitee email.'),
     status: z
@@ -169,18 +150,14 @@ export const v2ListOrganizationInvitationsQuerySchema = z
     ...v2PaginationFields({ description: 'Maximum invitations to return per page.' }),
   })
   .strict()
-export type V2ListOrganizationInvitationsQuery = z.output<
-  typeof v2ListOrganizationInvitationsQuerySchema
->
-export const v2UpdateOrganizationMemberBodySchema = z
+const v2UpdateOrganizationMemberBodySchema = z
   .object({
     role: z
       .enum(['member', 'admin'])
       .describe('New organization role. Ownership transfers use a separate operation.'),
   })
   .strict()
-export type V2UpdateOrganizationMemberBody = z.input<typeof v2UpdateOrganizationMemberBodySchema>
-export const v2CreateOrganizationInvitationBodySchema = z
+const v2CreateOrganizationInvitationBodySchema = z
   .object({
     email: z
       .string()
@@ -197,9 +174,6 @@ export const v2CreateOrganizationInvitationBodySchema = z
       ),
   })
   .strict()
-export type V2CreateOrganizationInvitationBody = z.input<
-  typeof v2CreateOrganizationInvitationBodySchema
->
 
 export const v2ListOrganizationsContract = defineRouteContract({
   method: 'GET',

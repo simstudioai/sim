@@ -10,6 +10,10 @@
       "types": "./src/env-capabilities.ts",
       "default": "./src/env-capabilities.ts"
     },
+    "./deployment-settings": {
+      "types": "./src/deployment-settings.ts",
+      "default": "./src/deployment-settings.ts"
+    },
     "./enterprise-features": {
       "types": "./src/enterprise-features.ts",
       "default": "./src/enterprise-features.ts"

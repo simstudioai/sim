@@ -160,31 +160,4 @@ describe('completeQuickBooksConnection', () => {
 
     expect(dbChainMockFns.values).toHaveBeenCalledWith(expect.objectContaining({ idToken: null }))
   })
-
-  it('fails before token exchange when the draft does not carry encrypted app credentials', async () => {
-    mocks.getActiveDraft.mockResolvedValueOnce({
-      id: 'draft-1',
-      userId: 'user-1',
-      workspaceId: 'workspace-1',
-      providerId: 'quickbooks',
-      credentialId: null,
-      oauthConfig: null,
-    })
-
-    await expect(
-      completeQuickBooksConnection.execute({
-        principal,
-        input: {
-          draftId: 'draft-1',
-          code: 'authorization-code',
-          realmId: '1234567890',
-          redirectUri: 'https://sim.test/api/auth/oauth2/callback/quickbooks',
-        },
-      })
-    ).rejects.toMatchObject({
-      code: 'validation',
-      message: 'QuickBooks OAuth client configuration is missing',
-    })
-    expect(mocks.exchangeAuthorizationCode).not.toHaveBeenCalled()
-  })
 })

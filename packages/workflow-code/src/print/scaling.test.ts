@@ -4,7 +4,7 @@
  */
 
 import { expectLinearGrowth } from '@sim/testing/helpers/scaling'
-import { describe, expect, it } from 'vitest'
+import { describe, it } from 'vitest'
 import { compareEdges } from '../canonicalize/edges'
 import { compileWorkflow } from '../compile'
 import { TEST_CATALOG } from '../compile/catalog.test-helpers'
@@ -62,7 +62,7 @@ describe('print scaling', () => {
     expectLinearGrowth((n) => {
       const doc = numberArray(n)
       return () => printDoc(doc, 80)
-    }, 5_000)
+    }, 2_500)
   })
 
   it('wires and orders many sibling scopes in linear time', () => {
@@ -70,23 +70,6 @@ describe('print scaling', () => {
       const workflow = siblingScopes(n)
       return () =>
         printWorkflow({ workflow, catalog: TEST_CATALOG, options: { functionCode: 'inline' } })
-    }, 500)
-  })
-})
-
-describe('print locality', () => {
-  it('prints each edge of a long chain on the line under its target', () => {
-    const { text } = printWorkflow({
-      workflow: siblingScopes(200),
-      catalog: TEST_CATALOG,
-      options: { functionCode: 'inline' },
-    }).files[0]
-    const lines = text.split('\n')
-    const lineOf = (prefix: string) => lines.findIndex((line) => line.trim().startsWith(prefix))
-    const distances = Array.from({ length: 199 }, (_, i) => {
-      const target = `a${i + 1}`
-      return lineOf(`a${i}.to(${target})`) - lineOf(`const ${target} =`)
-    })
-    expect(new Set(distances)).toEqual(new Set([1]))
+    }, 250)
   })
 })

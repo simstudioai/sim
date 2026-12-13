@@ -15,6 +15,7 @@ import {
   workspace,
   workspaceFiles,
 } from '@sim/db/schema'
+import { captureStatements } from '@sim/db/testing/statements'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
@@ -226,6 +227,93 @@ describe('workspace file names in PostgreSQL', () => {
     ]
     expect(parents.filter((row) => row.parent_id === null)).toHaveLength(1)
     expect(parents.filter((row) => row.parent_id !== null)).toHaveLength(1)
+  })
+
+  async function seedMoveItems(
+    fixture: ReturnType<typeof createKnowledgeAclFixtureIds>,
+    size: number,
+    parentId: string | null = null
+  ) {
+    const prefix = generateId()
+    await db.execute(sql`INSERT INTO folder (id, name, user_id, workspace_id, resource_type, parent_id)
+      SELECT ${prefix} || '-folder-' || n, 'Folder ' || n, ${fixture.aliceId}, ${fixture.workspaceId}, 'file', ${parentId}
+      FROM generate_series(1, ${size}::int) n`)
+    await db.execute(sql`
+      INSERT INTO ${workspaceFiles} (id, key, user_id, workspace_id, folder_id, context, original_name, content_type)
+      SELECT ${prefix} || '-file-' || n, 'move/' || ${prefix} || '/' || n, ${fixture.aliceId},
+        ${fixture.workspaceId}, ${parentId}, 'workspace', 'file-' || n || '.txt', 'text/plain'
+      FROM generate_series(1, ${size}::int) n`)
+    const numbers = Array.from({ length: size }, (_, index) => index + 1)
+    return {
+      fileIds: numbers.map((n) => `${prefix}-file-${n}`),
+      folderIds: numbers.map((n) => `${prefix}-folder-${n}`),
+    }
+  }
+
+  it('checks a move for name conflicts with the same statements for 2 items as for 20', async () => {
+    const fixture = await seedWorkspace()
+    async function moveStatementCount(size: number) {
+      const source = await createWorkspaceFileFolder({
+        workspaceId: fixture.workspaceId,
+        userId: fixture.aliceId,
+        name: `Source ${size}`,
+      })
+      const target = await createWorkspaceFileFolder({
+        workspaceId: fixture.workspaceId,
+        userId: fixture.aliceId,
+        name: `Target ${size}`,
+      })
+      const items = await seedMoveItems(fixture, size, source.id)
+      const statements = await captureStatements(db, () =>
+        moveWorkspaceFileItems({
+          workspaceId: fixture.workspaceId,
+          ...items,
+          targetFolderId: target.id,
+        })
+      )
+      const moved = await db
+        .select({ id: workspaceFiles.id })
+        .from(workspaceFiles)
+        .where(eq(workspaceFiles.folderId, target.id))
+      expect(moved).toHaveLength(size)
+      return statements.length
+    }
+
+    expect(await moveStatementCount(20)).toBe(await moveStatementCount(2))
+  })
+
+  it('refuses a move onto a taken file or folder name but not an item already in the target', async () => {
+    const fixture = await seedWorkspace()
+    const target = await createWorkspaceFileFolder({
+      workspaceId: fixture.workspaceId,
+      userId: fixture.aliceId,
+      name: 'Target',
+    })
+    const taken = await seedMoveItems(fixture, 1, target.id)
+    const moving = await seedMoveItems(fixture, 2)
+
+    await expect(
+      moveWorkspaceFileItems({
+        workspaceId: fixture.workspaceId,
+        fileIds: moving.fileIds,
+        targetFolderId: target.id,
+      })
+    ).rejects.toThrow('A file named "file-1.txt" already exists in the destination folder')
+    await expect(
+      moveWorkspaceFileItems({
+        workspaceId: fixture.workspaceId,
+        folderIds: moving.folderIds,
+        targetFolderId: target.id,
+      })
+    ).rejects.toThrow('A folder named "Folder 1" already exists in this location')
+    await expect(
+      moveWorkspaceFileItems({
+        workspaceId: fixture.workspaceId,
+        fileIds: [...taken.fileIds, moving.fileIds[1]],
+        folderIds: [...taken.folderIds, moving.folderIds[1]],
+        targetFolderId: target.id,
+      })
+    ).resolves.toMatchObject({ movedFiles: 2, movedFolders: 2 })
   })
 
   function upload(workspaceId: string, userId: string, name: string, folderId?: string | null) {

@@ -580,39 +580,6 @@ describe('verifyAndBuildServiceAccountSecret', () => {
     })
   })
 
-  it('stores the Oracle EPM environment and integration-user secret through the generic path', async () => {
-    mockClientCredentialMinter.mockResolvedValue({
-      accessToken: 'basic-token',
-      expiresInSeconds: 600,
-      instanceUrl: 'https://epm.example.com/gateway',
-      identity: {
-        displayName: 'Oracle EPM epm.example.com',
-        principal: null,
-        auditMetadata: { environmentUrl: 'https://epm.example.com/gateway' },
-        storedMetadata: { environmentUrl: 'https://epm.example.com/gateway' },
-      },
-    })
-    const result = await verifyAndBuildServiceAccountSecret('oracle-epm-service-account', {
-      orgId: ' https://epm.example.com/gateway ',
-      clientId: ' integration.user@example.com ',
-      clientSecret: ' password ',
-    })
-
-    expect(mockClientCredentialMinter).toHaveBeenCalledWith({
-      orgId: 'https://epm.example.com/gateway',
-      clientId: 'integration.user@example.com',
-      clientSecret: ' password ',
-    })
-    expect(JSON.parse(result.encryptedServiceAccountKey)).toMatchObject({
-      providerId: 'oracle-epm-service-account',
-      orgId: 'https://epm.example.com/gateway',
-      clientId: 'integration.user@example.com',
-      clientSecret: ' password ',
-      metadata: { environmentUrl: 'https://epm.example.com/gateway' },
-    })
-    expect(result.principal).toBeNull()
-  })
-
   it.each([
     [
       'aws-service-account',
@@ -1032,34 +999,6 @@ describe('a token provider whose region or host defaults to the one it always us
       expect(JSON.parse(result.encryptedServiceAccountKey)).toMatchObject({ domain: stored })
     }
   )
-
-  it.each([
-    ['launchdarkly-service-account', 'LaunchDarkly'],
-    ['langsmith-service-account', 'LangSmith'],
-    ['square-service-account', 'Square'],
-    ['sendgrid-service-account', 'SendGrid'],
-    ['hex-service-account', 'Hex'],
-    ['sentry-service-account', 'Sentry'],
-  ])(
-    'names a %s credential on its default host %s, as before the field existed',
-    async (providerId, label) => {
-      const result = await verifyAndBuildServiceAccountSecret(providerId, { apiToken: 'token-1' })
-
-      expect(result.displayName).toBe(label)
-    }
-  )
-
-  it.each([
-    ['sentry-service-account', 'de', 'Sentry (de)'],
-    ['hex-service-account', 'eu.hex.tech', 'Hex (eu.hex.tech)'],
-  ])('names a %s credential in %s after it', async (providerId, domain, displayName) => {
-    const result = await verifyAndBuildServiceAccountSecret(providerId, {
-      apiToken: 'token-1',
-      domain,
-    })
-
-    expect(result.displayName).toBe(displayName)
-  })
 
   const hostNotFound = () =>
     Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } })

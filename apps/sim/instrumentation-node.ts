@@ -143,7 +143,7 @@ class MothershipOriginSpanProcessor implements SpanProcessor {
 async function initializeOpenTelemetry() {
   try {
     if (isTelemetryDisabled()) {
-      logger.info('OpenTelemetry disabled via NEXT_TELEMETRY_DISABLED=1')
+      logger.info('OpenTelemetry disabled via NEXT_TELEMETRY_DISABLED')
       return
     }
 
@@ -155,6 +155,18 @@ async function initializeOpenTelemetry() {
     }
 
     const target = resolveOtlpTarget(telemetryConfig.endpoint)
+    if (!target) {
+      logger.warn(
+        'OpenTelemetry disabled: OTLP headers are set but the collector is the anonymous one. Set OTEL_EXPORTER_OTLP_ENDPOINT to your collector',
+        {
+          headerVariables: [
+            'OTEL_EXPORTER_OTLP_HEADERS',
+            'OTEL_EXPORTER_OTLP_TRACES_HEADERS',
+          ].filter((name) => process.env[name]),
+        }
+      )
+      return
+    }
     telemetryConfig = {
       ...telemetryConfig,
       endpoint: target.endpoint,
@@ -389,6 +401,11 @@ export async function register() {
 
   const { reportSandboxConfiguration } = await import('@/lib/core/config/env-capabilities.server')
   reportSandboxConfiguration()
+
+  const { reportDeploymentSettings } = await import('@/lib/core/config/deployment-settings-check')
+  reportDeploymentSettings(process.env)
+  const { reportAllowedModelProviders } = await import('@/providers/allowlist.server')
+  reportAllowedModelProviders()
 
   await initializeOpenTelemetry()
 

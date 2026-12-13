@@ -44,7 +44,7 @@ const MICROSOFT_MANAGED_OAUTH_PROVIDER_IDS = new Set([
 
 type AtlassianManagedOAuthProviderId = 'confluence' | 'jira'
 
-export interface ManagedOAuthConnectorIdentity {
+interface ManagedOAuthConnectorIdentity {
   providerSubjectId: string
   providerTenantId: string | null
   email: string
@@ -381,9 +381,7 @@ async function fetchMicrosoftAccessTokenSubject(accessToken: string): Promise<st
  * counts as proven only through the claims Entra does vouch for: the verified-email claims, or
  * `xms_edov` asserting the domain belongs to the account's own tenant.
  */
-export function createMicrosoftManagedOAuthConnector(
-  providerId: string
-): ManagedOAuthConnectorConfig {
+function createMicrosoftManagedOAuthConnector(providerId: string): ManagedOAuthConnectorConfig {
   return {
     additionalScopes: [],
     requiresRefreshToken: true,
@@ -444,7 +442,7 @@ const USER_INFO_MAX_BYTES = 256 * 1024
  * {@link ManagedOAuthConnectorIdentity}: `nonce` is meaningless outside an OIDC id_token, and
  * `grantedScopes` is recovered separately because most providers do not report it here.
  */
-export interface ManagedOAuthProfileIdentity {
+interface ManagedOAuthProfileIdentity {
   providerSubjectId: string
   email: string
   emailVerified: boolean
@@ -468,12 +466,12 @@ export interface ManagedOAuthProfileIdentity {
  *   which is sound only when the provider grants all-or-nothing and offers the user no way to
  *   deselect individual scopes at the consent screen. Verify that per provider before choosing it.
  */
-export type ManagedOAuthScopeResolution =
+type ManagedOAuthScopeResolution =
   | { from: 'token_response' }
   | { from: 'profile'; read(profile: unknown, tokens: OAuth2Tokens): string[] }
   | { from: 'requested' }
 
-export interface UserInfoManagedOAuthConnectorOptions {
+interface UserInfoManagedOAuthConnectorOptions {
   providerId: string
   userInfo: {
     /** A function when the access token belongs in the path rather than the header. */
@@ -550,7 +548,7 @@ function resolveGrantedScopes(
  * in several places the provider never verified. Managed enrollment binds a credential to an
  * invited person, so `parse` must report only what the provider actually proves.
  */
-export function createUserInfoManagedOAuthConnector(
+function createUserInfoManagedOAuthConnector(
   options: UserInfoManagedOAuthConnectorOptions
 ): ManagedOAuthConnectorConfig {
   const { providerId } = options

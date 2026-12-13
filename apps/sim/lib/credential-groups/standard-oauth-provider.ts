@@ -50,6 +50,8 @@ function isBearerTokenType(tokenType: string | undefined): boolean {
 interface CurrentStandardOAuthProvider {
   connector: ConnectorProviderConfig
   policy: CredentialGroupProviderPolicy
+  /** What consent asks for: the required scopes plus the optional ones this deployment requests. */
+  requestedScopes: string[]
 }
 
 function getRedirectUri(
@@ -167,9 +169,11 @@ function getCurrentProvider(
       `Managed ${service.name} authorization is not configured`
     )
   }
-  const requiredScopes = [
+  const requestedScopes = [
     ...new Set([...(connector.scopes ?? []), ...connector.managedOAuth.additionalScopes]),
   ]
+  const optionalScopes = service.optionalScopes ?? []
+  const requiredScopes = requestedScopes.filter((scope) => !optionalScopes.includes(scope))
   if (requiredScopes.length === 0 && !connector.managedOAuth.scopeless) {
     throw new CredentialGroupProviderConfigurationError(
       `Managed ${service.name} authorization has no scope policy`
@@ -177,11 +181,13 @@ function getCurrentProvider(
   }
   return {
     connector,
+    requestedScopes,
     policy: {
       provider,
       providerId: service.providerId,
       authorizationAppId: connector.managedOAuth.getAuthorizationAppId(connector.clientId),
       requiredScopes,
+      ...(optionalScopes.length > 0 ? { optionalScopes } : {}),
       scopeVersion: credentialGroupScopePolicyVersion(requiredScopes),
     },
   }
@@ -274,7 +280,7 @@ export function createStandardOAuthCredentialGroupProviderAdapter(
             authorizationEndpoint: endpoints.authorizationEndpoint,
             state,
             ...(codeVerifier ? { codeVerifier } : {}),
-            scopes: policy.requiredScopes,
+            scopes: current.requestedScopes,
             redirectURI: redirectUri,
             prompt: managed.prompt ?? current.connector.prompt,
             accessType: current.connector.accessType,

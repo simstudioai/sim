@@ -30,7 +30,7 @@ export interface OrganizationUsageEventsInput {
   keyset?: { sortOrder: ListSortOrder; cursorKeys?: CursorKey[] }
 }
 
-export interface OrganizationUsageEvent {
+interface OrganizationUsageEvent {
   id: string
   createdAt: string
   source: InternalUsageLogSource

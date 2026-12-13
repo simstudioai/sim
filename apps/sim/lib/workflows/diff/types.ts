@@ -4,10 +4,6 @@
 
 export type DiffStatus = 'new' | 'edited' | undefined
 
-export type FieldDiffStatus = 'changed' | 'unchanged'
-
-export type EdgeDiffStatus = 'new' | 'deleted' | 'unchanged' | null
-
 export interface BlockWithDiff {
   is_diff?: DiffStatus
   field_diffs?: Record<string, { changed_fields: string[]; unchanged_fields: string[] }>

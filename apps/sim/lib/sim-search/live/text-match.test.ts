@@ -4,6 +4,7 @@ import {
   holdsHalfTheTerms,
   jiraTextClause,
   queryRelevance,
+  withoutStopwords,
 } from '@/lib/sim-search/live/text-match'
 
 describe('text match clauses', () => {
@@ -114,6 +115,37 @@ describe('text match clauses', () => {
     it('ranks a two-letter acronym in capitals but not the same word in lowercase', () => {
       expect(queryRelevance('IT onboarding')('IT onboarding', '')).toEqual([2, 2, 1])
       expect(queryRelevance('reset it')('Reset it', '')).toEqual([1, 1, 0.5])
+    })
+  })
+
+  describe('withoutStopwords', () => {
+    it('keeps qualifiers, exclusions and acronyms while dropping common words and punctuation', () => {
+      expect(withoutStopwords('how is IT handling the path:src/ cache for r1. -legacy?')).toBe(
+        'IT handling path:src/ cache r1 -legacy'
+      )
+    })
+
+    it('keeps negations, which reverse what a query asks for', () => {
+      expect(withoutStopwords('why is login not working')).toBe('login not working')
+    })
+
+    it('treats a time or version with a colon as a search term, not a qualifier', () => {
+      expect(withoutStopwords('how to 10:30')).toBe('10:30')
+    })
+
+    it('keeps a qualifier value whole, and treats a URL as a search term', () => {
+      expect(withoutStopwords('the label:urgent! cache')).toBe('label:urgent! cache')
+      expect(withoutStopwords('how to https://example.com/docs.')).toBe('https://example.com/docs')
+    })
+
+    it('keeps a query using search syntax as written', () => {
+      for (const query of ['"how to" in the docs', 'on | off', '(the cache)', 'cache NOT the old'])
+        expect(withoutStopwords(query)).toBe(query)
+    })
+
+    it('keeps a query left with no positive search term as written', () => {
+      for (const query of ['how to', 'repo:org/repo is:issue how to', 'how -legacy'])
+        expect(withoutStopwords(query)).toBe(query)
     })
   })
 })

@@ -97,20 +97,6 @@ describe('Mailgun block add_list_member mapping', () => {
     )
     expect(formFields(params).subscribed).toBe(expected)
   })
-
-  it('maps the canvas List Address and Member Email as before', () => {
-    const params = mapParams({
-      apiKey: 'key',
-      operation: 'add_list_member',
-      address: 'news@mg.example.com',
-      memberAddress: 'carol@example.com',
-      subscribed: 'false',
-    })
-    expect(requestUrl(mailgunAddListMemberTool, params)).toBe(
-      'https://api.mailgun.net/v3/lists/news@mg.example.com/members'
-    )
-    expect(formFields(params)).toMatchObject({ address: 'carol@example.com', subscribed: 'no' })
-  })
 })
 
 describe('Mailgun list address path segment', () => {

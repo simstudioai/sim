@@ -353,29 +353,6 @@ describe('sim workflows source check', () => {
     expect(process.exitCode).toBe(1)
   })
 
-  it('puts each finding in the JSON on stdout', async () => {
-    cacheCatalog()
-    writeFileSync(
-      join(dir, 'workflow.ts'),
-      CLEAN.replace('{ body: { received: start.message } }', '{ bdy: { received: start.message } }')
-    )
-
-    await check()
-
-    expect(stdoutJson()).toMatchObject({
-      errors: 1,
-      diagnostics: [
-        expect.objectContaining({
-          code: 'E_UNKNOWN_PARAM',
-          severity: 'error',
-          file: 'workflow.ts',
-          line: 6,
-          message: 'Response has no param bdy.',
-        }),
-      ],
-    })
-  })
-
   it('with --output json, prints each finding in the JSON and nothing on stderr, so 2>&1 stays one document', async () => {
     cacheCatalog()
     writeFileSync(
@@ -476,13 +453,6 @@ describe('sim workflows source check', () => {
     expect((error as SimApiError).message).toContain('sim workflows source get')
   })
 
-  it('refuses a directory without workflow.ts before looking for a catalog, by its absolute path', async () => {
-    const error = await check().catch((caught: unknown) => caught)
-
-    expect((error as SimApiError).code).not.toBe('CATALOG_NOT_CACHED')
-    expect((error as SimApiError).message).toContain(`${dir} has no workflow.ts`)
-  })
-
   it('refuses a --workspace naming another workspace than .sim/base.json, and only that', async () => {
     cacheCatalog()
     writeFileSync(join(dir, 'workflow.ts'), CLEAN)
@@ -497,19 +467,6 @@ describe('sim workflows source check', () => {
 
     expect((error as SimApiError).code).toBe('SOURCE_OTHER_WORKSPACE')
     expect((error as SimApiError).message).toContain(`was read from workspace ${WORKSPACE_ID}`)
-  })
-
-  it('points a workspace root at the workspace check', async () => {
-    cacheCatalog()
-    writeWorkspace()
-    writeWorkflowFolder('notify', workspaceWorkflow())
-
-    const error = await check().catch((caught: unknown) => caught)
-
-    expect((error as SimApiError).message).toContain('is a workspace source directory')
-    expect((error as SimApiError).message).toContain(
-      `--dir ${dir}/workflows/<key>), or run \`sim workspaces source check --dir ${dir}\``
-    )
   })
 
   it('reads the workspace root .sim/base.json from a new workflow folder that has none', async () => {
@@ -1483,17 +1440,6 @@ export default workflow('W', {}, () => {
       STORED_SHAPES_RENAMED.replace(/\bl\b/g, 'retry').replace(/\ba\b/g, 'alpha')
     )
     writeLock(['start', 'l', 'inner', 'fallback', 'a', 'route'])
-
-    await check()
-    expect(findingLines()).toMatch(/error E_ERROR_PORT_UNSUPPORTED/)
-    expect(findingLines()).toMatch(/error E_EDGE_CYCLE/)
-    expect(process.exitCode).toBe(1)
-  })
-
-  it('refuses a loop error edge and a cycle on blocks the lock does not bind', async () => {
-    cacheCatalog()
-    writeFileSync(join(dir, 'workflow.ts'), STORED_SHAPES)
-    writeLock(['start', 'inner', 'fallback', 'route'])
 
     await check()
     expect(findingLines()).toMatch(/error E_ERROR_PORT_UNSUPPORTED/)

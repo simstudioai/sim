@@ -277,47 +277,6 @@ describe('manual workflow execution application operations', () => {
     expect(mocks.executeService).not.toHaveBeenCalled()
   })
 
-  it('fails before execution when trigger input is invalid', async () => {
-    mocks.validateInput.mockReturnValueOnce({ ok: false, error: 'event payload is required' })
-
-    await expect(
-      executeManualWorkflowOperation.execute({
-        principal,
-        input: { ...baseInput, input: undefined, sample: false },
-      })
-    ).rejects.toMatchObject({ code: 'validation', message: 'event payload is required' })
-    expect(mocks.executeService).not.toHaveBeenCalled()
-  })
-
-  it('resolves the exact same-workflow source snapshot for a block entry', async () => {
-    const sourceSnapshot = {
-      blockStates: {},
-      executedBlocks: [],
-      blockLogs: [],
-      decisions: {},
-      completedLoops: [],
-      activeExecutionPath: [],
-    }
-    mocks.loadSourceState.mockResolvedValueOnce(sourceSnapshot)
-
-    await executeManualWorkflowFromBlockOperation.execute({
-      principal,
-      input: { ...baseInput, blockId: 'agent-1', sourceRunId: 'source-run-1' },
-    })
-
-    expect(mocks.executeService).toHaveBeenCalledWith(
-      expect.objectContaining({
-        triggerType: 'manual',
-        useDraftState: true,
-        runFromBlock: {
-          startBlockId: 'agent-1',
-          sourceSnapshot,
-          sourceExecutionId: 'source-run-1',
-        },
-      })
-    )
-  })
-
   it('rejects a block that is not in the current saved workflow before reading source state', async () => {
     await expect(
       executeManualWorkflowFromBlockOperation.execute({

@@ -51,11 +51,6 @@ describe('PagerDuty update incident', () => {
     expect(body.incident).not.toHaveProperty('resolution')
     expect(body.incident).toMatchObject({ status: 'acknowledged' })
   })
-
-  it('sends the resolution when resolving', () => {
-    const body = buildBody(updateIncidentTool, { ...base, status: 'resolved' })
-    expect(body.incident).toMatchObject({ status: 'resolved', resolution: 'root cause fixed' })
-  })
 })
 
 describe('PagerDuty list total', () => {

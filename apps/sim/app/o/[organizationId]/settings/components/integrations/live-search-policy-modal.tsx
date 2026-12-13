@@ -147,11 +147,6 @@ export function LiveSearchPolicyModal({
               <ChipModalField
                 type='custom'
                 title={provider === 'github' ? 'Repositories' : 'Connections and permissions'}
-                hint={
-                  provider === 'gitlab'
-                    ? 'Admin tokens check current permissions; other tokens use CSV mappings.'
-                    : undefined
-                }
               >
                 {integration.approved ? (
                   <ChipLink href={organizationRoutes(organizationId).searchProvider(provider)}>

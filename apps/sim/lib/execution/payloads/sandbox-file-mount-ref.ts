@@ -1,8 +1,8 @@
 import { isUserFileWithMetadata } from '@/lib/core/utils/user-file'
 import type { UserFile } from '@/executor/types'
 
-export const SANDBOX_FILE_MOUNT_REF_MARKER = '__simSandboxFileMount'
-export const SANDBOX_FILE_MOUNT_REF_VERSION = 1
+const SANDBOX_FILE_MOUNT_REF_MARKER = '__simSandboxFileMount'
+const SANDBOX_FILE_MOUNT_REF_VERSION = 1
 
 /**
  * A request to place one file on the sandbox filesystem, standing in for the

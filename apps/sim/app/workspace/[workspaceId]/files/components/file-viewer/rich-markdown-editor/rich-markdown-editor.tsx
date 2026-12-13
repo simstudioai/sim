@@ -92,7 +92,7 @@ import '@sim/emcn/components/code/code.css'
 import '@/app/workspace/[workspaceId]/files/components/file-viewer/document-table.css'
 import '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-editor.css'
 
-const PLACEHOLDER = "Write something, or press '/' for commands…"
+const PLACEHOLDER = "Write something, or press '/' for commands..."
 
 const EXTENSIONS = createMarkdownEditorExtensions({
   placeholder: PLACEHOLDER,
@@ -105,13 +105,13 @@ const STREAM_REPARSE_THROTTLE_MS = 120
 
 function warnRichMarkdownPasteLimit(reason?: 'paste' | 'formatting') {
   if (reason === 'formatting') {
-    toast.warning('Pasted text kept without automatic formatting', {
-      description: 'Adding that formatting would exceed the rich-text editing limit.',
+    toast.warning('Pasted without automatic formatting', {
+      description: 'The formatted text would be too large for this editor.',
     })
     return
   }
-  toast.warning('Paste is too large for rich-text editing', {
-    description: `Rich-text editing supports up to ${PASTE_RENDER_THRESHOLDS.ENHANCED_TEXT_CHARACTERS.toLocaleString()} characters. Use the source editor for larger documents.`,
+  toast.warning('Paste is too large', {
+    description: `This editor supports up to ${PASTE_RENDER_THRESHOLDS.ENHANCED_TEXT_CHARACTERS.toLocaleString()} characters. Use the source editor for larger documents.`,
   })
 }
 
@@ -718,7 +718,7 @@ export function LoadedRichMarkdownEditor({
         if (editor.isDestroyed || !editor.isEditable || batch.controller.signal.aborted) break
         const anchor = anchors[index]
         if (!anchor || findImageUpload(editor, anchor) === null) continue
-        batch.toastId = toast.info(`Uploading "${image.name}"…`, { duration: 0 })
+        batch.toastId = toast.info(`Uploading "${image.name}"...`, { duration: 0 })
         const result = await uploadFile
           .mutateAsync({
             workspaceId,
@@ -739,7 +739,7 @@ export function LoadedRichMarkdownEditor({
             fallback ? resolveImageFileFallback(fallback, result.file.url) : undefined
           )
           if (!inserted && !editor.isDestroyed) {
-            toast.info('The image was uploaded to the workspace but was not inserted.')
+            toast.info('The image was uploaded but not inserted.')
           }
         } else {
           removeImageUpload(editor, anchor)
@@ -1493,9 +1493,7 @@ export function LoadedRichMarkdownEditor({
           role='status'
           className='flex items-center gap-2 border-[var(--border)] border-b px-4 py-2 text-[var(--text-muted)] text-small'
         >
-          <p className='flex-1'>
-            This document needs source editing to preserve its content or handle its size.
-          </p>
+          <p className='flex-1'>Edit this document as source because of its size or content.</p>
           <Chip onClick={onEditSource}>Edit source</Chip>
         </div>
       )}
@@ -1505,7 +1503,7 @@ export function LoadedRichMarkdownEditor({
           aria-live='polite'
           className='border-[var(--border)] border-b px-4 py-2 text-[var(--text-muted)] text-small'
         >
-          Reconnecting…
+          Reconnecting...
         </div>
       )}
       {showCollabFailure && (

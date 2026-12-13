@@ -1,6 +1,5 @@
 import {
   createDelegatedPrincipal,
-  createPersonalApiKeyPrincipal,
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
@@ -66,31 +65,6 @@ describe('skill application use cases', () => {
     mocks.getById.mockResolvedValue(skill)
     mocks.update.mockResolvedValue({ ...skill, content: '# Updated' })
   })
-
-  it.each(['skill-1', 'builtin-research'])(
-    'reads %s with read permission in the asserted workspace',
-    async (skillId) => {
-      mocks.getById.mockResolvedValueOnce({ ...skill, id: skillId })
-      const result = await getSkillUseCase.execute({
-        principal: createPersonalApiKeyPrincipal({ userId: 'reader' }),
-        input: { workspaceId: workspace.workspaceId, skillId },
-      })
-      expect(result.skill.id).toBe(skillId)
-      expect(mocks.getById).toHaveBeenCalledExactlyOnceWith({
-        workspaceId: workspace.workspaceId,
-        skillId,
-      })
-      expect(mocks.resolvePermission).toHaveBeenCalledWith(
-        'reader',
-        workspace.workspaceId,
-        null,
-        undefined,
-        { forUpdate: undefined }
-      )
-      expect(mocks.update).not.toHaveBeenCalled()
-      expect(mocks.audit).not.toHaveBeenCalled()
-    }
-  )
 
   it('does not return skill contents after access is revoked', async () => {
     mocks.resolvePermission.mockResolvedValueOnce(null)

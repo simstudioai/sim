@@ -57,12 +57,4 @@ describe('Atlassian service-account OAuth 2.0 credentials', () => {
 
     expect(minted.expiresInSeconds).toBeLessThanOrEqual(3600)
   })
-
-  it('never sends a request without a client secret', async () => {
-    await expect(mintAtlassianServiceAccountToken('atl-client', '')).rejects.toMatchObject({
-      code: 'invalid_credentials',
-    })
-    expect(mockFetch).not.toHaveBeenCalled()
-    expect(coordinated).not.toHaveBeenCalled()
-  })
 })

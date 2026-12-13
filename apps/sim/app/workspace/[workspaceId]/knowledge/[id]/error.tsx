@@ -8,7 +8,7 @@ export default function KnowledgeBaseError({ error, reset }: ErrorBoundaryProps)
       error={error}
       reset={reset}
       title='Failed to load knowledge base'
-      description='Something went wrong while loading this knowledge base. Please try again.'
+      description='Try again.'
       loggerName='KnowledgeBaseError'
     />
   )

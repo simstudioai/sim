@@ -91,7 +91,7 @@ export function classifyStartBlockType(
   }
 }
 
-export function classifyStartBlock<T extends MinimalBlock>(block: T): StartBlockPath | null {
+function classifyStartBlock<T extends MinimalBlock>(block: T): StartBlockPath | null {
   const blockState = block as Partial<BlockState>
 
   // Try to get metadata from the block itself first
@@ -219,19 +219,6 @@ export function getLegacyStarterMode(block: {
   if (modeValue === undefined || modeValue === 'manual') return 'manual'
   return null
 }
-
-/**
- * Mapping from reference alias (used in inline refs like <api.*>, <chat.*>, etc.)
- * to concrete trigger block type identifiers used across the system.
- */
-export const TRIGGER_REFERENCE_ALIAS_MAP = {
-  start: TRIGGER_TYPES.START,
-  api: TRIGGER_TYPES.API,
-  chat: TRIGGER_TYPES.CHAT,
-  manual: TRIGGER_TYPES.START,
-} as const
-
-export type TriggerReferenceAlias = keyof typeof TRIGGER_REFERENCE_ALIAS_MAP
 
 /**
  * Trigger classification and utilities

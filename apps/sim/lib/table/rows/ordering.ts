@@ -174,7 +174,7 @@ export async function nextRowPosition(trx: DbTransaction, tableId: string): Prom
  * Only for the append case. A positional or neighbor-anchored insert resolves its key by walking
  * to a slot, which is a different query that cannot fold in.
  */
-export async function appendAnchors(
+async function appendAnchors(
   trx: DbTransaction,
   tableId: string
 ): Promise<{ maxOrderKey: string | null; nextPosition: number }> {
@@ -189,7 +189,7 @@ export async function appendAnchors(
 }
 
 /** Largest `order_key` for a table, or `null` when empty — the append anchor for new keys. */
-export async function maxOrderKey(executor: DbOrTx, tableId: string): Promise<string | null> {
+async function maxOrderKey(executor: DbOrTx, tableId: string): Promise<string | null> {
   const [{ maxKey }] = await executor
     .select({ maxKey: sql<string | null>`max(${userTableRows.orderKey})` })
     .from(userTableRows)

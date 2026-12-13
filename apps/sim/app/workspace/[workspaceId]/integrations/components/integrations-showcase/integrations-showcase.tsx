@@ -2,7 +2,7 @@ import type { ComponentType } from 'react'
 import { cn } from '@sim/emcn'
 import { getManagedMcpConnectorBgColor } from '@/lib/credential-groups/managed-mcp-connectors'
 import { BrandTile } from '@/app/workspace/[workspaceId]/components/resource-tile'
-import { getBlock } from '@/blocks'
+import { getBlockDisplay } from '@/blocks/display'
 import { getTileIconColorClass } from '@/blocks/icon-color'
 
 /**
@@ -52,7 +52,7 @@ const SHOWCASE_TILES = [
  * Returns `null` when neither catalog provides a brand color.
  */
 function resolveBrandTileBg(blockType: string): string | null {
-  return getBlock(blockType)?.bgColor || getManagedMcpConnectorBgColor(blockType) || null
+  return getBlockDisplay(blockType)?.bgColor || getManagedMcpConnectorBgColor(blockType) || null
 }
 
 interface IntegrationTileProps {
@@ -114,7 +114,7 @@ export function IntegrationsShowcase({ isTileVisible }: IntegrationsShowcaseProp
       >
         <div className='absolute inset-0 grid translate-x-[0.5px] translate-y-[0.5px] grid-cols-[repeat(auto-fill,48px)] grid-rows-[repeat(auto-fill,48px)]'>
           {SHOWCASE_TILES.map((tile) => {
-            const block = getBlock(tile.id)
+            const block = getBlockDisplay(tile.id)
             if (!block || !isTileVisible(tile.id)) return null
             return (
               <div

@@ -56,8 +56,6 @@ import { useChatPlanModalStore } from '@/stores/modals/chat-plan/store'
 import { type DraftPayload, useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 import type { ChatContext, ChatQuoteContext } from '@/stores/panel'
 
-export type { FileAttachmentForApi } from '@/app/workspace/[workspaceId]/home/types'
-
 const logger = createLogger('UserInput')
 
 interface UserInputProps {

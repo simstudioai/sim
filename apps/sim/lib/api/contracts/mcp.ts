@@ -54,21 +54,21 @@ export const mcpTransportSchema = z.enum(['streamable-http'])
 const mcpTransportResponseSchema = mcpTransportSchema.catch('streamable-http')
 
 export const mcpAuthTypeSchema = z.enum(['none', 'headers', 'oauth'])
-export const managedMcpConnectorIdSchema = z.enum(MANAGED_MCP_CONNECTOR_IDS)
+const managedMcpConnectorIdSchema = z.enum(MANAGED_MCP_CONNECTOR_IDS)
 
 const consecutiveFailuresSchema = z.preprocess(
   (value) => (typeof value === 'number' ? value : undefined),
   z.number().default(0)
 )
 
-export const mcpServerStatusConfigSchema = z
+const mcpServerStatusConfigSchema = z
   .object({
     consecutiveFailures: consecutiveFailuresSchema,
     lastSuccessfulDiscovery: z.string().nullable().default(null),
   })
   .passthrough()
 
-export const mcpToolSchemaPropertySchema: z.ZodType<McpToolSchemaProperty> = z.lazy(() =>
+const mcpToolSchemaPropertySchema: z.ZodType<McpToolSchemaProperty> = z.lazy(() =>
   z
     .object({
       type: z.union([z.string(), z.array(z.string())]).optional(),
@@ -84,7 +84,7 @@ export const mcpToolSchemaPropertySchema: z.ZodType<McpToolSchemaProperty> = z.l
     .passthrough()
 )
 
-export const mcpToolInputSchema: z.ZodType<McpToolSchema> = z
+const mcpToolInputSchema: z.ZodType<McpToolSchema> = z
   .object({
     type: z.literal('object'),
     properties: z.record(z.string(), mcpToolSchemaPropertySchema).optional(),
@@ -93,7 +93,7 @@ export const mcpToolInputSchema: z.ZodType<McpToolSchema> = z
   })
   .passthrough()
 
-export const mcpToolSchema = z.object({
+const mcpToolSchema = z.object({
   name: z.string(),
   description: z.string().optional(),
   inputSchema: mcpToolInputSchema,
@@ -108,7 +108,7 @@ export const mcpToolSchema = z.object({
   managedConnectorId: managedMcpConnectorIdSchema.optional(),
 })
 
-export const storedMcpToolSchema = z.object({
+const storedMcpToolSchema = z.object({
   workflowId: z.string(),
   workflowName: z.string(),
   serverId: z.string(),
@@ -163,14 +163,14 @@ export const mcpServerSchema = z
   .passthrough()
 export type McpServer = z.output<typeof mcpServerSchema>
 
-export const managedMcpCatalogSchema = z.object({
+const managedMcpCatalogSchema = z.object({
   servers: z.array(mcpServerSchema).max(500),
   tools: z.array(mcpToolSchema).max(500_000),
 })
 
 export type ManagedMcpCatalog = z.output<typeof managedMcpCatalogSchema>
 
-export const mcpWorkspaceQuerySchema = z.object({
+const mcpWorkspaceQuerySchema = z.object({
   workspaceId: z.string().min(1),
 })
 
@@ -199,7 +199,7 @@ export const createMcpServerBodySchema = z
 
 export const updateMcpServerBodySchema = createMcpServerBodySchema.partial()
 
-export const deleteMcpServerQuerySchema = mcpWorkspaceQuerySchema.extend({
+const deleteMcpServerQuerySchema = mcpWorkspaceQuerySchema.extend({
   serverId: z.string().min(1),
   source: z.string().optional(),
 })
@@ -209,7 +209,7 @@ export const deleteMcpServerByQuerySchema = z.object({
   source: z.string().optional(),
 })
 
-export const discoverMcpToolsQuerySchema = mcpWorkspaceQuerySchema.extend({
+const discoverMcpToolsQuerySchema = mcpWorkspaceQuerySchema.extend({
   serverId: z.string().optional(),
   refresh: z
     .union([z.boolean(), z.enum(['true', 'false']).transform((value) => value === 'true')])
@@ -242,14 +242,6 @@ export const mcpToolDiscoveryQuerySchema = z.object({
   serverId: z.string().optional(),
   refresh: z.string().optional(),
 })
-
-export const mcpToolResultSchema = z
-  .object({
-    content: z.array(z.unknown()).optional(),
-    isError: z.boolean().optional(),
-    structuredContent: z.unknown().optional(),
-  })
-  .passthrough()
 
 export const mcpJsonRpcRequestSchema = z
   .object({
@@ -293,7 +285,7 @@ export const mcpServerTestBodySchema = z
   .passthrough()
 export type McpServerTestBody = z.input<typeof mcpServerTestBodySchema>
 
-export const mcpServerTestResultSchema = z.object({
+const mcpServerTestResultSchema = z.object({
   success: z.boolean(),
   message: z.string().optional(),
   error: z.string().optional(),
@@ -312,7 +304,7 @@ export const mcpServerTestResultSchema = z.object({
 })
 export type McpServerTestResult = z.output<typeof mcpServerTestResultSchema>
 
-export const refreshMcpServerResultSchema = z.object({
+const refreshMcpServerResultSchema = z.object({
   status: z.enum(['connected', 'disconnected', 'error']),
   toolCount: z.number(),
   lastConnected: z.string().nullable(),
@@ -451,16 +443,15 @@ export const testMcpServerConnectionContract = defineRouteContract({
   },
 })
 
-export const startMcpOauthQuerySchema = z.object({
+const startMcpOauthQuerySchema = z.object({
   serverId: z.string().min(1, 'serverId is required'),
   workspaceId: z.string().min(1, 'workspaceId is required'),
 })
 
-export const startMcpOauthResultSchema = z.discriminatedUnion('status', [
+const startMcpOauthResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('redirect'), authorizationUrl: z.string().url() }),
   z.object({ status: z.literal('already_authorized') }),
 ])
-export type StartMcpOauthResult = z.output<typeof startMcpOauthResultSchema>
 
 export const startMcpOauthContract = defineRouteContract({
   method: 'GET',
@@ -479,7 +470,7 @@ export const startMcpOauthContract = defineRouteContract({
  * - malformed callback: nothing
  * All fields are optional so the route can render an HTML error page itself.
  */
-export const mcpOauthCallbackQuerySchema = z.object({
+const mcpOauthCallbackQuerySchema = z.object({
   state: z.string().optional(),
   code: z.string().optional(),
   error: z.string().optional(),

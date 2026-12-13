@@ -2,8 +2,12 @@ import { existsSync, readFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import path from 'node:path'
 import {
+  deploymentSettingKeys,
+  isGeneratedSetting,
+  requiredDeploymentSettingKeys,
+} from '@sim/deployment-config/deployment-settings'
+import {
   ASYNC_JOBS_CAPABILITY,
-  CORE_CONFIGURATION_KEYS,
   EMAIL_CAPABILITY,
   EnvCapabilityConfigurationError,
   getRedisConfigurationError,
@@ -17,6 +21,9 @@ import {
 } from '@sim/deployment-config/env-capabilities'
 import { REGISTRATION_MODES, resolveRegistrationMode } from '@sim/deployment-config/registration'
 import { isLoopbackHostname } from '@sim/security/hostnames'
+import { isTruthyEnv } from '@sim/utils/coerce'
+import { toRecordOrNull } from '@sim/utils/object'
+import { isSimHostedHostname } from '@sim/utils/site'
 import { getSetupCommand } from './capability-config'
 import { composeFileRequiresPostgresPassword } from './compose-database'
 import { listComposeProjects } from './compose-project'
@@ -28,16 +35,16 @@ import {
   envValueRefusal,
   generateSecret,
   isPlaceholder,
-  isTruthy,
   isUsableSecret,
   ROOT,
   readEnvFile,
   SECRET_KEYS,
   SHARED_KEYS,
   secretRequirement,
+  URL_KEYS,
   writeEnvValues,
 } from './env-files'
-import { httpHealth, pgProbe, redisPing } from './probes'
+import { httpHealth, pgProbe, redisPing, selfCheckReport } from './probes'
 import { INERT_BROWSER_FLAGS, LOGIN_PROVIDERS } from './twins'
 
 /**
@@ -70,7 +77,7 @@ function mirrorBlocker(file: EnvFile, key: string, value: string): string | unde
 }
 
 export type CheckGroup = 'files' | 'schema' | 'consistency' | 'coherence' | 'live'
-export type CheckStatus = 'pass' | 'warn' | 'fail' | 'skip'
+type CheckStatus = 'pass' | 'warn' | 'fail' | 'skip'
 
 export interface Finding {
   group: CheckGroup
@@ -86,7 +93,7 @@ export interface Finding {
  * writes the three per-app files. Checking for the wrong one reports a healthy
  * install as broken, so the layout is derived and every check consults it.
  */
-export type EnvLayout = 'split' | 'root' | 'none'
+type EnvLayout = 'split' | 'root' | 'none'
 
 export interface CheckContext {
   env: Record<EnvTarget, EnvFile>
@@ -148,24 +155,17 @@ function productionComposeFileInUse(): string | undefined {
   return recorded ? file : undefined
 }
 
-export const REQUIRED_APP_KEYS = CORE_CONFIGURATION_KEYS
+export const REQUIRED_APP_KEYS = requiredDeploymentSettingKeys('app')
 
 const REQUIRED_KEYS: Partial<Record<EnvTarget, readonly string[]>> = {
   sim: REQUIRED_APP_KEYS,
-  realtime: [
-    'DATABASE_URL',
-    'BETTER_AUTH_URL',
-    'BETTER_AUTH_SECRET',
-    'INTERNAL_API_SECRET',
-    'NEXT_PUBLIC_APP_URL',
-    'REDIS_URL',
-  ],
-  db: ['DATABASE_URL'],
+  realtime: requiredDeploymentSettingKeys('realtime'),
+  db: requiredDeploymentSettingKeys('db'),
   // Compose's single root .env only carries the secrets that have no safe
-  // interpolation default in docker-compose.*.yml. DATABASE_URL, BETTER_AUTH_URL,
-  // and NEXT_PUBLIC_APP_URL are supplied by `${VAR:-default}` there, so requiring
+  // interpolation default in docker-compose.*.yml. DATABASE_URL and
+  // NEXT_PUBLIC_APP_URL are supplied by `${VAR:-default}` there, so requiring
   // them here would fail a healthy compose install that never wrote them.
-  root: ['BETTER_AUTH_SECRET', 'ENCRYPTION_KEY', 'INTERNAL_API_SECRET'],
+  root: deploymentSettingKeys((setting) => setting.required && isGeneratedSetting(setting)),
 }
 
 /** Required keys for `target`, including those only the production Compose file needs. */
@@ -183,8 +183,7 @@ function missingKeyFollowUp(ctx: CheckContext, key: string): string | undefined 
   return `doctor --fix generates it; then run npx sim-setup start to recreate ${containers}`
 }
 
-const MIN_32_KEYS = new Set<string>(SECRET_KEYS)
-const URL_KEYS = ['DATABASE_URL', 'BETTER_AUTH_URL', 'NEXT_PUBLIC_APP_URL']
+const GENERATED_KEYS = new Set<string>(SECRET_KEYS)
 
 function rel(file: EnvFile): string {
   return `${file.target === 'root' ? '' : file.target === 'db' ? 'packages/db/' : `apps/${file.target}/`}.env`
@@ -218,7 +217,7 @@ function checkFiles(ctx: CheckContext): Finding[] {
       status: 'fail',
       message: `${rel(file)} is missing`,
       fix: canSeed
-        ? `run doctor --fix to seed it from apps/${target === 'db' ? '../packages/db' : target}/.env.example + apps/sim/.env`
+        ? `run doctor --fix to seed it from ${target === 'db' ? 'packages/db' : `apps/${target}`}/.env.example + apps/sim/.env`
         : 'run: npx sim-setup',
       autofix: canSeed
         ? () => {
@@ -256,7 +255,7 @@ function autofixForMissing(
     if (mirrorBlocker(ctx.env.sim, key, simValue)) return undefined
     return () => writeEnvValues(target, { [key]: simValue })
   }
-  if (MIN_32_KEYS.has(key)) {
+  if (GENERATED_KEYS.has(key)) {
     return () => writeEnvValues(target, { [key]: generateSecret() })
   }
   return undefined
@@ -279,14 +278,14 @@ function checkSchema(ctx: CheckContext): Finding[] {
           message: `${rel(file)}: ${key} is missing or empty`,
           fix:
             missingKeyFollowUp(ctx, key) ??
-            (MIN_32_KEYS.has(key) ? 'doctor --fix generates it' : `set ${key} in ${rel(file)}`),
+            (GENERATED_KEYS.has(key) ? 'doctor --fix generates it' : `set ${key} in ${rel(file)}`),
           autofix: autofixForMissing(ctx, target, key),
         })
         continue
       }
       if (isPlaceholder(value)) {
         // Same fix as a missing key: a shared secret is mirrored from the app, never regenerated.
-        const autofix = MIN_32_KEYS.has(key) ? autofixForMissing(ctx, target, key) : undefined
+        const autofix = GENERATED_KEYS.has(key) ? autofixForMissing(ctx, target, key) : undefined
         findings.push({
           group: 'schema',
           status: production ? 'fail' : 'warn',
@@ -298,7 +297,7 @@ function checkSchema(ctx: CheckContext): Finding[] {
         })
         continue
       }
-      if (MIN_32_KEYS.has(key) && !isUsableSecret(key, value)) {
+      if (GENERATED_KEYS.has(key) && !isUsableSecret(key, value)) {
         findings.push({
           group: 'schema',
           status: 'fail',
@@ -307,7 +306,7 @@ function checkSchema(ctx: CheckContext): Finding[] {
         })
         continue
       }
-      if (URL_KEYS.includes(key)) {
+      if (URL_KEYS.has(key)) {
         try {
           new URL(value)
         } catch {
@@ -490,7 +489,7 @@ function checkCoherence(ctx: CheckContext): Finding[] {
   if (appUrl) {
     try {
       const host = new URL(appUrl).hostname
-      if (host === 'sim.ai' || host.endsWith('.sim.ai')) {
+      if (isSimHostedHostname(host)) {
         findings.push({
           group: 'coherence',
           status: 'warn',
@@ -503,7 +502,16 @@ function checkCoherence(ctx: CheckContext): Finding[] {
     }
   }
   try {
-    requireCapability(STORAGE_CAPABILITY, sim.vars)
+    const storage = requireCapability(STORAGE_CAPABILITY, sim.vars)
+    if (storage.providerId === 's3' && !sim.vars.get('S3_EXECUTION_FILES_BUCKET_NAME')?.trim()) {
+      findings.push({
+        group: 'coherence',
+        status: 'warn',
+        message:
+          'S3_EXECUTION_FILES_BUCKET_NAME is unset, so workflow execution files go to a bucket named sim-execution-files; on AWS that name belongs to another account, and elsewhere it must already exist',
+        fix: 'set S3_EXECUTION_FILES_BUCKET_NAME to a second bucket of yours',
+      })
+    }
   } catch (error) {
     if (!(error instanceof EnvCapabilityConfigurationError)) throw error
     findings.push({
@@ -519,7 +527,7 @@ function checkCoherence(ctx: CheckContext): Finding[] {
     const clientValue = sim.vars.get(client)
     if (clientValue === undefined) continue
     const needsServer =
-      server !== undefined && isTruthy(clientValue) && sim.vars.get(server) === undefined
+      server !== undefined && isTruthyEnv(clientValue) && sim.vars.get(server) === undefined
     findings.push({
       group: 'coherence',
       status: 'warn',
@@ -530,9 +538,9 @@ function checkCoherence(ctx: CheckContext): Finding[] {
 
   const disableAuth = sim.vars.get('DISABLE_AUTH')
   if (
-    isTruthy(disableAuth) &&
+    isTruthyEnv(disableAuth) &&
     ctx.env.realtime.exists &&
-    !isTruthy(ctx.env.realtime.vars.get('DISABLE_AUTH'))
+    !isTruthyEnv(ctx.env.realtime.vars.get('DISABLE_AUTH'))
   ) {
     findings.push({
       group: 'coherence',
@@ -554,7 +562,7 @@ function checkCoherence(ctx: CheckContext): Finding[] {
       fix: getSetupCommand(EMAIL_CAPABILITY.id),
     })
   }
-  if (isTruthy(sim.vars.get('EMAIL_VERIFICATION_ENABLED')) && !emailConfigured) {
+  if (isTruthyEnv(sim.vars.get('EMAIL_VERIFICATION_ENABLED')) && !emailConfigured) {
     findings.push({
       group: 'coherence',
       status: 'fail',
@@ -590,10 +598,9 @@ function checkCoherence(ctx: CheckContext): Finding[] {
       needs: ['SLACK_SIGNING_SECRET'],
       label: 'native Slack triggers',
     },
-    { flag: 'SSO_ENABLED', needs: ['SSO_ISSUER'], label: 'SSO' },
   ]
   for (const rule of featureRules) {
-    if (!isTruthy(sim.vars.get(rule.flag))) continue
+    if (!isTruthyEnv(sim.vars.get(rule.flag))) continue
     const missing = rule.needs.filter((key) => !sim.vars.get(key)?.trim())
     if (missing.length > 0) {
       findings.push({
@@ -616,7 +623,10 @@ function checkCoherence(ctx: CheckContext): Finding[] {
       fix: 'set the missing Turnstile var or remove both',
     })
   }
+  // A login provider whose credentials are an OAuth client capability was reported above.
+  const capabilityFields = new Set<string>(Object.values(OAUTH_CLIENT_CAPABILITIES).flat())
   for (const provider of LOGIN_PROVIDERS) {
+    if (capabilityFields.has(provider.idKey)) continue
     if (Boolean(sim.vars.get(provider.idKey)) !== Boolean(sim.vars.get(provider.secretKey))) {
       findings.push({
         group: 'coherence',
@@ -675,7 +685,18 @@ function checkRegistrationMode(sim: EnvFile): Finding[] {
   return findings
 }
 
-async function checkDatabase(sim: EnvFile): Promise<Finding[]> {
+/** How to apply pending migrations: Compose runs them in its `migrations` service. */
+function migrateFix(compose: boolean): string {
+  return compose
+    ? 'the migrations service applies them: run npx sim-setup start, then npx sim-setup logs if it fails'
+    : 'cd packages/db && bun run db:migrate'
+}
+
+async function checkDatabase(
+  sim: EnvFile,
+  compose: boolean,
+  { judgeMigrations }: { judgeMigrations: boolean }
+): Promise<Finding[]> {
   const findings: Finding[] = []
   const dsn = sim.vars.get('DATABASE_URL')
   const dsnPassword = (() => {
@@ -708,33 +729,35 @@ async function checkDatabase(sim: EnvFile): Promise<Finding[]> {
           fix: 'use the pgvector/pgvector:pg17 image or install the extension',
         })
       }
-      const { applied, journal } = probe.migrations ?? {
-        applied: null,
-        journal: null,
-      }
-      if (applied === null) {
-        findings.push({
-          group: 'live',
-          status: 'fail',
-          message: 'migrations have never run on this database',
-          fix: 'cd packages/db && bun run db:migrate',
-        })
-      } else if (journal !== null && applied < journal) {
-        findings.push({
-          group: 'live',
-          status: 'warn',
-          message: `database has ${applied}/${journal} migrations applied`,
-          fix: 'cd packages/db && bun run db:migrate',
-        })
-      } else {
-        findings.push({
-          group: 'live',
-          status: 'pass',
-          message:
-            journal === null
-              ? `database has ${applied} migrations applied`
-              : `migrations up to date (${applied})`,
-        })
+      if (judgeMigrations) {
+        const { applied, journal } = probe.migrations ?? {
+          applied: null,
+          journal: null,
+        }
+        if (applied === null) {
+          findings.push({
+            group: 'live',
+            status: 'fail',
+            message: 'migrations have never run on this database',
+            fix: migrateFix(compose),
+          })
+        } else if (journal !== null && applied < journal) {
+          findings.push({
+            group: 'live',
+            status: 'warn',
+            message: `database has ${applied}/${journal} migrations applied`,
+            fix: migrateFix(compose),
+          })
+        } else {
+          findings.push({
+            group: 'live',
+            status: 'pass',
+            message:
+              journal === null
+                ? `database has ${applied} migrations applied`
+                : `migrations up to date (${applied})`,
+          })
+        }
       }
     }
   } else {
@@ -781,7 +804,12 @@ async function checkRedis(sim: EnvFile): Promise<Finding[]> {
   ]
 }
 
-async function checkService(label: string, port: number, url: string): Promise<Finding[]> {
+async function checkService(
+  label: string,
+  port: number,
+  url: string,
+  compose: boolean
+): Promise<Finding[]> {
   if (!(await portOpen(port))) {
     return [
       {
@@ -805,7 +833,9 @@ async function checkService(label: string, port: number, url: string): Promise<F
       group: 'live',
       status: 'fail',
       message: `${label}: something is on :${port} but ${url} is not answering`,
-      fix: 'check the dev server logs',
+      fix: compose
+        ? `check the ${label} container logs: npx sim-setup logs`
+        : 'check the dev server logs',
     },
   ]
 }
@@ -886,22 +916,138 @@ async function checkOllama(sim: EnvFile, compose: boolean): Promise<Finding[]> {
   ]
 }
 
+interface SelfCheckEntry {
+  name: string
+  status: string
+  detail: string
+}
+
+/** The `checks` of a self-check report, or `null` when the body is not one. */
+function readSelfChecks(body: unknown): SelfCheckEntry[] | null {
+  const checks = toRecordOrNull(body)?.checks
+  if (!Array.isArray(checks)) return null
+  return checks.flatMap((entry) => {
+    const check = toRecordOrNull(entry)
+    return check &&
+      typeof check.name === 'string' &&
+      typeof check.status === 'string' &&
+      typeof check.detail === 'string'
+      ? [{ name: check.name, status: check.status, detail: check.detail }]
+      : []
+  })
+}
+
+interface SelfCheckOutcome {
+  findings: Finding[]
+  /** Checks the app ran, whose host probe would only repeat them from a worse vantage point. */
+  covered: Set<string>
+}
+
+function selfCheckUnavailable(finding: Finding): SelfCheckOutcome {
+  return { findings: [finding], covered: new Set() }
+}
+
 /**
- * The five probes are independent, so they run concurrently — serially this is
- * the sum of every timeout (~17s worst case) on a command whose whole job is to
- * tell you what's broken. Results are concatenated in a fixed order so the
- * report stays deterministic regardless of which probe settles first.
+ * The app's own self-check: the database, migrations, Redis and realtime as the app reaches them.
+ * Doctor's probes see them from the host, which on Compose cannot reach the database. Sandboxes are
+ * left out, because that check starts one.
+ */
+async function checkSelfCheck(ctx: CheckContext): Promise<SelfCheckOutcome> {
+  const cronSecret = ctx.primary.vars.get('CRON_SECRET')
+  if (!cronSecret || isPlaceholder(cronSecret)) {
+    return selfCheckUnavailable({
+      group: 'live',
+      status: 'skip',
+      message: 'self-check: CRON_SECRET is not set',
+    })
+  }
+  if (!(await portOpen(3000))) {
+    return selfCheckUnavailable({
+      group: 'live',
+      status: 'skip',
+      message: 'self-check: the app is not running',
+    })
+  }
+  const report = await selfCheckReport(cronSecret)
+  if (!report) {
+    return selfCheckUnavailable({
+      group: 'live',
+      status: 'warn',
+      message: 'self-check: the app did not answer',
+      fix: 'check the app logs',
+    })
+  }
+  if (report.status === 401) {
+    return selfCheckUnavailable({
+      group: 'live',
+      status: 'warn',
+      message: 'self-check: the app rejected CRON_SECRET',
+      fix: 'the running app has a different CRON_SECRET: restart it so it reads the current value',
+    })
+  }
+  if (report.status === 404) {
+    return selfCheckUnavailable({
+      group: 'live',
+      status: 'skip',
+      message: 'self-check: the running app predates it',
+    })
+  }
+  const checks = readSelfChecks(report.body)
+  if (!checks) {
+    return selfCheckUnavailable({
+      group: 'live',
+      status: 'warn',
+      message: `self-check: unexpected response (HTTP ${report.status})`,
+    })
+  }
+  const covered = new Set(
+    checks.filter((check) => check.status === 'pass').map((check) => check.name)
+  )
+  const problems: Finding[] = checks.flatMap((check) =>
+    check.status === 'fail' || check.status === 'warn'
+      ? [
+          {
+            group: 'live',
+            status: check.status,
+            message: `self-check ${check.name}: ${check.detail}`,
+          },
+        ]
+      : []
+  )
+  if (problems.length > 0) return { findings: problems, covered }
+  const passed = checks.filter((check) => check.status === 'pass').map((check) => check.name)
+  return {
+    findings: [
+      { group: 'live', status: 'pass', message: `self-check passed (${passed.join(', ')})` },
+    ],
+    covered,
+  }
+}
+
+/**
+ * The app's self-check is the authority on migrations and Redis when it passes
+ * them, so the host probe skips what it passed; a failing check keeps its host
+ * probe for the fix. The database is always probed from the host for pgvector,
+ * which the self-check does not test, and realtime on its host port, which
+ * browsers use while the app reaches it internally. Independent probes
+ * run concurrently, and results are concatenated in a fixed order so the report
+ * stays deterministic regardless of which probe settles first.
  */
 async function checkLive(ctx: CheckContext): Promise<Finding[]> {
   const sim = ctx.primary
-  const [database, redis, app, realtime, ollama] = await Promise.all([
-    checkDatabase(sim),
-    checkRedis(sim),
-    checkService('app', 3000, 'http://localhost:3000/api/health'),
-    checkService('realtime', 3002, 'http://localhost:3002/health'),
-    checkOllama(sim, ctx.layout === 'root'),
+  const compose = ctx.layout === 'root'
+  const [selfCheck, app, ollama] = await Promise.all([
+    checkSelfCheck(ctx),
+    checkService('app', 3000, 'http://localhost:3000/api/health', compose),
+    checkOllama(sim, compose),
   ])
-  return [...database, ...redis, ...app, ...realtime, ...ollama]
+  const { covered } = selfCheck
+  const [database, redis, realtime] = await Promise.all([
+    checkDatabase(sim, compose, { judgeMigrations: !covered.has('migrations') }),
+    covered.has('redis') ? [] : checkRedis(sim),
+    checkService('realtime', 3002, 'http://localhost:3002/health', compose),
+  ])
+  return [...database, ...redis, ...app, ...realtime, ...ollama, ...selfCheck.findings]
 }
 
 export async function runChecks(ctx: CheckContext, groups?: CheckGroup[]): Promise<Finding[]> {

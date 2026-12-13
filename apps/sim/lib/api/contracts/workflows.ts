@@ -154,7 +154,7 @@ const workflowParallelSchema = z.object({
  * types) and validation is done per-`type` at use-time by
  * `validateVariable` in `apps/sim/stores/variables/store.ts`.
  */
-export const workflowVariableWriteSchema = z.object({
+const workflowVariableWriteSchema = z.object({
   id: z.string(),
   name: z.string(),
   type: z.enum(['string', 'number', 'boolean', 'object', 'array', 'plain']),
@@ -176,7 +176,7 @@ export const workflowVariableWriteSchema = z.object({
  * - `apps/sim/app/api/workflows/[id]/state/route.ts` (GET) on `variables`
  * - `apps/sim/app/api/workflows/[id]/variables/route.ts` (GET) on `data`
  */
-export const workflowVariableReadSchema = workflowVariableWriteSchema.extend({
+const workflowVariableReadSchema = workflowVariableWriteSchema.extend({
   workflowId: z.string(),
 })
 
@@ -207,29 +207,7 @@ export const workflowStateSchema = z.object({
 export type WorkflowStateContractInput = z.input<typeof workflowStateSchema>
 export type WorkflowStateContractOutput = z.output<typeof workflowStateSchema>
 
-export type WorkflowStateWirePayload = WorkflowStateContractOutput
-
-/**
- * Loose subset of {@link workflowStateSchema} emitted by the copilot
- * checkpoint revert route. The route forwards the persisted JSONB blob
- * verbatim without strict schema validation, so `blocks`/`edges`/`loops`/
- * `parallels` are typed as opaque records/arrays here. Always carries
- * `lastSaved` (set by the route to `Date.now()`) and `isDeployed`; carries
- * `deployedAt` only when the persisted value is a valid date.
- */
-export const cleanedWorkflowStateSchema = z.object({
-  blocks: z.record(z.string(), z.unknown()),
-  edges: z.array(z.unknown()),
-  loops: z.record(z.string(), z.unknown()),
-  parallels: z.record(z.string(), z.unknown()),
-  isDeployed: z.boolean(),
-  lastSaved: z.number(),
-  deployedAt: z.coerce.date().optional(),
-})
-
-export type CleanedWorkflowState = z.output<typeof cleanedWorkflowStateSchema>
-
-export const workflowScopeSchema = z.enum(['active', 'archived', 'all'])
+const workflowScopeSchema = z.enum(['active', 'archived', 'all'])
 
 export const workflowIdParamsSchema = z.object({
   id: z.string().min(1, 'Invalid workflow ID'),
@@ -242,7 +220,7 @@ export const workflowListQuerySchema = z.object({
 
 export type WorkflowListItem = z.output<typeof workflowListItemSchema>
 
-export const workflowListItemSchema = z.object({
+const workflowListItemSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string().nullable(),
@@ -258,7 +236,7 @@ export const workflowListItemSchema = z.object({
   isDeployed: z.boolean().optional(),
 })
 
-export const createWorkflowBodySchema = z.object({
+const createWorkflowBodySchema = z.object({
   id: z.string().uuid().optional(),
   name: requiredFieldSchema('Name is required'),
   description: z.string().optional().default(''),
@@ -268,7 +246,7 @@ export const createWorkflowBodySchema = z.object({
   deduplicate: z.boolean().optional(),
 })
 
-export const createWorkflowResponseSchema = z.object({
+const createWorkflowResponseSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string(),
@@ -281,10 +259,7 @@ export const createWorkflowResponseSchema = z.object({
   subBlockValues: subBlockValuesSchema,
 })
 
-export type CreateWorkflowBody = z.input<typeof createWorkflowBodySchema>
-export type CreateWorkflowResponse = z.output<typeof createWorkflowResponseSchema>
-
-export const duplicateWorkflowBodySchema = z.object({
+const duplicateWorkflowBodySchema = z.object({
   name: requiredFieldSchema('Name is required'),
   description: z.string().optional(),
   workspaceId: z.string().optional(),
@@ -292,7 +267,7 @@ export const duplicateWorkflowBodySchema = z.object({
   newId: z.string().uuid().optional(),
 })
 
-export const duplicateWorkflowResponseSchema = z.object({
+const duplicateWorkflowResponseSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string().nullable(),
@@ -305,10 +280,7 @@ export const duplicateWorkflowResponseSchema = z.object({
   subflowsCount: z.number(),
 })
 
-export type DuplicateWorkflowBody = z.input<typeof duplicateWorkflowBodySchema>
-export type DuplicateWorkflowResponse = z.output<typeof duplicateWorkflowResponseSchema>
-
-export const updateWorkflowBodySchema = z.object({
+const updateWorkflowBodySchema = z.object({
   name: requiredFieldSchema('Name is required').optional(),
   description: z.string().optional(),
   folderId: z.string().nullable().optional(),
@@ -317,9 +289,7 @@ export const updateWorkflowBodySchema = z.object({
   forkSyncExcluded: z.boolean().optional(),
 })
 
-export type UpdateWorkflowBody = z.input<typeof updateWorkflowBodySchema>
-
-export const reorderWorkflowsBodySchema = z.object({
+const reorderWorkflowsBodySchema = z.object({
   workspaceId: z.string(),
   updates: z.array(
     z.object({
@@ -330,9 +300,7 @@ export const reorderWorkflowsBodySchema = z.object({
   ),
 })
 
-export type ReorderWorkflowsBody = z.input<typeof reorderWorkflowsBodySchema>
-
-export const executeWorkflowRunFromBlockSchema = z.object({
+const executeWorkflowRunFromBlockSchema = z.object({
   startBlockId: requiredFieldSchema('Start block ID is required'),
   /**
    * Mocked upstream outputs keyed by block name or id: each entry becomes that
@@ -360,7 +328,7 @@ export const executeWorkflowRunFromBlockSchema = z.object({
   executionId: z.string().optional(),
 })
 
-export const executeWorkflowTriggerTypeSchema = z.enum([
+const executeWorkflowTriggerTypeSchema = z.enum([
   'manual',
   'api',
   'schedule',
@@ -426,19 +394,17 @@ export const executeWorkflowBodySchema = z.object({
    */
   parentWorkspaceId: workspaceIdSchema.optional(),
 })
-export type ExecuteWorkflowBody = z.input<typeof executeWorkflowBodySchema>
 
-export const workflowVariablesBodySchema = z.object({
+const workflowVariablesBodySchema = z.object({
   variables: z.record(z.string(), workflowVariableWriteSchema),
 })
-export type WorkflowVariablesBody = z.input<typeof workflowVariablesBodySchema>
 
-export const workflowExecutionParamsSchema = z.object({
+const workflowExecutionParamsSchema = z.object({
   id: z.string().min(1, 'Invalid workflow ID'),
   executionId: z.string().min(1, 'Invalid execution ID'),
 })
 
-export const resumeExecutionParamsSchema = z.object({
+const resumeExecutionParamsSchema = z.object({
   workflowId: z.string().min(1),
   executionId: z.string().min(1),
 })
@@ -452,13 +418,13 @@ const resumeExecutionQuerySchema = z.object({
   includeSnapshot: booleanQueryFlagSchema.optional().default(true),
 })
 
-export const resumeExecutionContextParamsSchema = z.object({
+const resumeExecutionContextParamsSchema = z.object({
   workflowId: z.string().min(1),
   executionId: z.string().min(1),
   contextId: z.string().min(1),
 })
 
-export const workflowExecutionStreamQuerySchema = z.object({
+const workflowExecutionStreamQuerySchema = z.object({
   from: z.preprocess((value) => {
     if (typeof value !== 'string') return 0
     const parsed = Number.parseInt(value, 10)
@@ -466,11 +432,11 @@ export const workflowExecutionStreamQuerySchema = z.object({
   }, z.number().int().min(0)),
 })
 
-export const pausedWorkflowExecutionsQuerySchema = z.object({
+const pausedWorkflowExecutionsQuerySchema = z.object({
   status: z.string().optional(),
 })
 
-export const workflowAutoLayoutBodySchema = z.object({
+const workflowAutoLayoutBodySchema = z.object({
   spacing: z
     .object({
       horizontal: z.number().min(100).max(1000).optional(),
@@ -492,22 +458,15 @@ export const workflowAutoLayoutBodySchema = z.object({
   loops: z.record(z.string(), z.any()).optional(),
   parallels: z.record(z.string(), z.any()).optional(),
 })
-export type WorkflowAutoLayoutBody = z.input<typeof workflowAutoLayoutBodySchema>
 
-export const workflowDeploymentVersionParamSchema = z.union([
-  z.literal('active'),
-  z.coerce.number().refine(Number.isFinite, 'Invalid version'),
-])
-export type WorkflowDeploymentVersionParam = z.output<typeof workflowDeploymentVersionParamSchema>
-
-export const importWorkflowAsSuperuserBodySchema = z.object({
+const importWorkflowAsSuperuserBodySchema = z.object({
   workflowId: workflowIdSchema,
   targetWorkspaceId: requiredFieldSchema('Target workspace ID is required'),
 })
 
 export type ImportWorkflowAsSuperuserBody = z.input<typeof importWorkflowAsSuperuserBodySchema>
 
-export const importWorkflowAsSuperuserResponseSchema = z.object({
+const importWorkflowAsSuperuserResponseSchema = z.object({
   success: z.literal(true),
   newWorkflowId: z.string(),
   copilotChatsImported: z.number(),
@@ -687,8 +646,6 @@ const cancelWorkflowExecutionResponseSchema = z.object({
   reason: cancelWorkflowExecutionReasonSchema.optional(),
 })
 
-export type CancelWorkflowExecutionResponse = z.output<typeof cancelWorkflowExecutionResponseSchema>
-
 const resumeWorkflowExecutionContextResponseSchema = z
   .object({
     status: z.enum(['queued', 'started']).optional(),
@@ -769,7 +726,7 @@ export const getWorkflowStateContract = defineRouteContract({
   },
 })
 
-export const workflowStateResponseSchema = z.object({
+const workflowStateResponseSchema = z.object({
   blocks: z.record(z.string(), workflowBlockStateSchema),
   edges: z.array(workflowEdgeSchema),
   loops: z.record(z.string(), workflowLoopSchema),

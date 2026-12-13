@@ -23,6 +23,7 @@ import { readSwitchBasis, recordPlanSwitch } from '@/lib/billing/core/plan-switc
 import { getPlanTierCredits, getPlanType, isEnterprise, isPro } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
+import { planSwitchRefusal } from '@/lib/billing/subscriptions/policy'
 import {
   hasUsableSubscriptionAccess,
   hasUsableSubscriptionStatus,
@@ -77,6 +78,8 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       )
     }
 
+    // Each lookup carries the row's sponsorship record. A sponsorship still being issued has no
+    // entitled row yet, so it is refused below as having no active subscription.
     const sub = hostContext
       ? hostContext.hostOrganizationId
         ? await getOrganizationSubscription(hostContext.hostOrganizationId)
@@ -101,7 +104,10 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       )
     }
 
-    if (isEnterprise(sub.plan) || isEnterprise(targetPlanName)) {
+    const refusal = planSwitchRefusal(sub, sub.sponsorship)
+    if (refusal) return NextResponse.json({ error: refusal }, { status: 400 })
+
+    if (isEnterprise(targetPlanName)) {
       return NextResponse.json(
         { error: 'Enterprise plan changes must be handled via support' },
         { status: 400 }

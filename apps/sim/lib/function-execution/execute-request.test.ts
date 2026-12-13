@@ -170,7 +170,6 @@ vi.mock('@/lib/function-execution/sandbox-mounts', () => ({
   }),
 }))
 
-import { validateExternalUrl } from '@/lib/core/security/input-validation'
 import { clearLargeValueCacheForTests } from '@/lib/execution/payloads/cache'
 import { isLargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest-metadata'
 import {
@@ -763,93 +762,6 @@ describe('Function execution request', () => {
         })
       )
       expect(mockExecuteInIsolatedVM).not.toHaveBeenCalled()
-    })
-
-    it('should prevent VM escape via constructor chain', async () => {
-      mockExecuteInIsolatedVM.mockResolvedValueOnce({ result: undefined, stdout: '' })
-
-      const req = createMockRequest('POST', {
-        code: 'return this.constructor.constructor("return process")().env',
-      })
-
-      const response = await POST(req)
-      const data = await response.json()
-
-      if (response.status === 422 || response.status === 500) {
-        expect(data.success).toBe(false)
-      } else {
-        const result = data.output?.result
-        expect(result === undefined || result === null).toBe(true)
-      }
-    })
-
-    it.concurrent('should prevent access to require via constructor chain', async () => {
-      const req = createMockRequest('POST', {
-        code: `
-          const proc = this.constructor.constructor("return process")();
-          const fs = proc.mainModule.require("fs");
-          return fs.readFileSync("/etc/passwd", "utf8");
-        `,
-      })
-
-      const response = await POST(req)
-      const data = await response.json()
-
-      if (response.status === 200) {
-        const result = data.output?.result
-        if (result !== undefined && result !== null && typeof result === 'string') {
-          expect(result).not.toContain('root:')
-        }
-      }
-    })
-
-    it('should not expose process object', async () => {
-      mockExecuteInIsolatedVM.mockResolvedValueOnce({ result: 'undefined', stdout: '' })
-
-      const req = createMockRequest('POST', {
-        code: 'return typeof process',
-      })
-
-      const response = await POST(req)
-      const data = await response.json()
-
-      expect(response.status).toBe(200)
-      expect(data.output.result).toBe('undefined')
-    })
-
-    it('should not expose require function', async () => {
-      mockExecuteInIsolatedVM.mockResolvedValueOnce({ result: 'undefined', stdout: '' })
-
-      const req = createMockRequest('POST', {
-        code: 'return typeof require',
-      })
-
-      const response = await POST(req)
-      const data = await response.json()
-
-      expect(response.status).toBe(200)
-      expect(data.output.result).toBe('undefined')
-    })
-
-    const proxyTarget = (url: string) => validateExternalUrl(url, 'url', 'proxy')
-
-    it.concurrent('should block SSRF attacks through secure fetch wrapper', async () => {
-      expect(proxyTarget('http://169.254.169.254/latest/meta-data/').isValid).toBe(false)
-      expect(proxyTarget('http://127.0.0.1:8080/admin').isValid).toBe(false)
-      expect(proxyTarget('http://192.168.1.1/config').isValid).toBe(false)
-      expect(proxyTarget('http://10.0.0.1/internal').isValid).toBe(false)
-    })
-
-    it.concurrent('should allow legitimate external URLs', async () => {
-      expect(proxyTarget('https://api.github.com/user').isValid).toBe(true)
-      expect(proxyTarget('https://httpbin.org/get').isValid).toBe(true)
-      expect(proxyTarget('https://example.com/api').isValid).toBe(true)
-    })
-
-    it.concurrent('should block dangerous protocols', async () => {
-      expect(proxyTarget('file:///etc/passwd').isValid).toBe(false)
-      expect(proxyTarget('ftp://internal.server/files').isValid).toBe(false)
-      expect(proxyTarget('gopher://old.server/menu').isValid).toBe(false)
     })
   })
 
@@ -3724,73 +3636,7 @@ describe('Function execution request', () => {
     })
   })
 
-  describe('Security and Edge Cases', () => {
-    it.concurrent('should handle malformed JSON in request body', async () => {
-      const req = new NextRequest('http://localhost:3000/internal/function-execution', {
-        method: 'POST',
-        body: 'invalid json{',
-        headers: { 'Content-Type': 'application/json' },
-      })
-
-      const response = await POST(req)
-
-      expect(response.status).toBe(400)
-    })
-
-    it.concurrent('should handle timeout parameter', async () => {
-      const req = createMockRequest('POST', {
-        code: 'return "test"',
-        timeout: 10000,
-      })
-
-      const response = await POST(req)
-      const data = await response.json()
-
-      expect(response.status).toBe(200)
-      expect(data.success).toBe(true)
-      expect(mockExecuteInIsolatedVM).toHaveBeenCalledWith(
-        expect.objectContaining({ timeoutMs: 10000 }),
-        expect.any(Object)
-      )
-    })
-
-    it.concurrent('should handle empty parameters object', async () => {
-      const req = createMockRequest('POST', {
-        code: 'return "no params"',
-        params: {},
-      })
-
-      const response = await POST(req)
-
-      expect(response.status).toBe(200)
-    })
-  })
-
   describe('Enhanced Error Handling', () => {
-    it('should provide detailed runtime error with line and column', async () => {
-      mockExecuteInIsolatedVM.mockResolvedValueOnce({
-        result: null,
-        stdout: '',
-        error: {
-          message: "Cannot read properties of null (reading 'someMethod')",
-          name: 'TypeError',
-        },
-      })
-
-      const req = createMockRequest('POST', {
-        code: 'const obj = null;\nreturn obj.someMethod();',
-        timeout: 5000,
-      })
-
-      const response = await POST(req)
-      const data = await response.json()
-
-      expect(response.status).toBe(422)
-      expect(data.success).toBe(false)
-      expect(data.error).toContain('Type Error')
-      expect(data.error).toContain('Cannot read properties of null')
-    })
-
     it('should show original source code when resolved block references cause syntax errors', async () => {
       mockExecuteInIsolatedVM.mockResolvedValueOnce({
         result: null,

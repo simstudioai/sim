@@ -7,7 +7,7 @@ import { isBillingEnabled } from '@/lib/core/config/env-flags'
  * in parallel (the dispatcher window size). Free vs paid (Pro, Max,
  * Enterprise); overridable via `TABLE_DISPATCH_CONCURRENCY_{FREE,PAID}`.
  */
-export const DEFAULT_TABLE_DISPATCH_CONCURRENCY = {
+const DEFAULT_TABLE_DISPATCH_CONCURRENCY = {
   free: 20,
   paid: 50,
 } as const
@@ -16,7 +16,7 @@ export const DEFAULT_TABLE_DISPATCH_CONCURRENCY = {
  * Resolves dispatch concurrency limits, applying env overrides on top of the
  * defaults.
  */
-export function getTableDispatchConcurrencyLimits(): { free: number; paid: number } {
+function getTableDispatchConcurrencyLimits(): { free: number; paid: number } {
   return {
     free: envNumber(env.TABLE_DISPATCH_CONCURRENCY_FREE, DEFAULT_TABLE_DISPATCH_CONCURRENCY.free, {
       min: 1,
@@ -33,7 +33,7 @@ export function getTableDispatchConcurrencyLimits(): { free: number; paid: numbe
  * Dispatch concurrency for one payer plan. Billing-disabled deployments get
  * the paid value.
  */
-export function getTableDispatchConcurrency(plan: string | null | undefined): number {
+function getTableDispatchConcurrency(plan: string | null | undefined): number {
   const limits = getTableDispatchConcurrencyLimits()
   if (!isBillingEnabled) return limits.paid
   return getPlanTypeForLimits(plan) === 'free' ? limits.free : limits.paid

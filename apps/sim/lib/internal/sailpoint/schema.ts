@@ -822,7 +822,7 @@ const schemas = {
   }),
 } as const
 
-export type SailPointOperationId = keyof typeof schemas
+type SailPointOperationId = keyof typeof schemas
 
 export const SAILPOINT_OPERATION_IDS = Object.freeze(Object.keys(schemas) as SailPointOperationId[])
 

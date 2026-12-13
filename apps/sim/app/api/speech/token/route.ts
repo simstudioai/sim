@@ -10,11 +10,8 @@ import { NoWorkspaceAccessError } from '@/lib/core/application/workspace-authori
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { RateLimiter } from '@/lib/core/rate-limiter'
-import {
-  createSpeechToken,
-  SpeechTokenError,
-  speechTokenOperation,
-} from '@/lib/speech/application/create-token'
+import { createSpeechToken, speechTokenOperation } from '@/lib/speech/application/create-token'
+import { SpeechTokenError } from '@/lib/speech/provider-token'
 
 export const dynamic = 'force-dynamic'
 

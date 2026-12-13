@@ -30,7 +30,7 @@ import {
  */
 export const DEFAULT_MAX_THINKING_CHARS = 512 * 1024
 
-export type AgentStreamPumpCancelReason = 'user' | 'timeout' | 'unknown'
+type AgentStreamPumpCancelReason = 'user' | 'timeout' | 'unknown'
 
 export interface CreateAgentStreamPumpOptions {
   source: ReadableStream<unknown>
@@ -44,7 +44,7 @@ export interface CreateAgentStreamPumpOptions {
   abortSignal?: AbortSignal
 }
 
-export interface AgentStreamPumpResult {
+interface AgentStreamPumpResult {
   /** Final-turn answer text only (`turn: 'intermediate'` excluded). */
   answerText: string
   fullyDrained: boolean

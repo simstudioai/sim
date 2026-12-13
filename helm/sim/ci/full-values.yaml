@@ -3,10 +3,10 @@
 app:
   env:
     BETTER_AUTH_SECRET: "cicicicicicicicicicicicicicicicicicicicicicicicicicicicicicicici"
-    ENCRYPTION_KEY: "cicicicicicicicicicicicicicicicicicicicicicicicicicicicicicicici"
+    ENCRYPTION_KEY: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
     INTERNAL_API_SECRET: "cicicicicicicicicicicicicicicicicicicicicicicicicicicicicicicici"
     CRON_SECRET: "cicicicicicicicicicicicicicicicicicicicicicicicicicicicicicicici"
-    API_ENCRYPTION_KEY: "cicicicicicicicicicicicicicicicicicicicicicicicicicicicicicicici"
+    API_ENCRYPTION_KEY: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
     # Object storage: autoscaling below runs several app replicas, which local storage refuses.
     AWS_REGION: "us-east-1"
     S3_BUCKET_NAME: "ci-sim-workspace-files"

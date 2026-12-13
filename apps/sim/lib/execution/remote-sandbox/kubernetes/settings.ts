@@ -1,11 +1,13 @@
 import type { V1Toleration } from '@kubernetes/client-node'
 import {
   KUBERNETES_NAMESPACE_PATTERN,
+  KUBERNETES_NETWORK_GATE_MODES,
   KUBERNETES_RUNTIME_CLASS_PATTERN,
   kubernetesQuantityValue,
 } from '@sim/deployment-config/env-capabilities'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { z } from 'zod'
-import { type env, isTruthy } from '@/lib/core/config/env'
+import type { env } from '@/lib/core/config/env'
 import { KubernetesSandboxConfigError } from '@/lib/execution/remote-sandbox/kubernetes/errors'
 import publishedImages from '@/lib/execution/remote-sandbox/kubernetes/images.generated.json'
 import type { SandboxKind } from '@/lib/execution/remote-sandbox/types'
@@ -17,6 +19,7 @@ type KubernetesSandboxEnv = Pick<
   | 'SANDBOX_K8S_NAMESPACE'
   | 'SANDBOX_K8S_RUNTIME_CLASS'
   | 'SANDBOX_K8S_ALLOW_UNISOLATED'
+  | 'SANDBOX_K8S_NETWORK_GATE'
   | 'SANDBOX_K8S_AGENT_IMAGE'
   | 'SANDBOX_K8S_FUNCTION_IMAGE'
   | 'SANDBOX_K8S_PI_IMAGE'
@@ -46,9 +49,16 @@ type KubernetesSandboxIsolation =
   | { allowUnisolated: true; runtimeClassName?: string }
   | { allowUnisolated: false; runtimeClassName: string }
 
+/**
+ * What must be seen before a new sandbox runs code: its NetworkPolicy enforced both ways
+ * (`enforce`), only on the way in (`ingress`), or nothing (`off`).
+ */
+export type NetworkGateMode = (typeof KUBERNETES_NETWORK_GATE_MODES)[number]
+
 /** Everything the provider needs to place a sandbox pod, resolved from the environment. */
 export type KubernetesSandboxSettings = KubernetesSandboxIsolation & {
   namespace: string
+  networkGate: NetworkGateMode
   /**
    * RuntimeClass handlers the operator vouches for as isolating, beyond the ones Sim recognises
    * (a custom microVM runtime, say).
@@ -177,7 +187,7 @@ function readIsolation(values: KubernetesSandboxEnv): KubernetesSandboxIsolation
       `SANDBOX_K8S_RUNTIME_CLASS must be a DNS-1123 subdomain (lowercase letters, digits, hyphens, and dots), not "${runtimeClassName}".`
     )
   }
-  if (isTruthy(values.SANDBOX_K8S_ALLOW_UNISOLATED)) {
+  if (isTruthyEnv(values.SANDBOX_K8S_ALLOW_UNISOLATED)) {
     return { allowUnisolated: true, ...(runtimeClassName ? { runtimeClassName } : {}) }
   }
   if (!runtimeClassName) {
@@ -186,6 +196,17 @@ function readIsolation(values: KubernetesSandboxEnv): KubernetesSandboxIsolation
     )
   }
   return { allowUnisolated: false, runtimeClassName }
+}
+
+function readNetworkGate(value: string | undefined): NetworkGateMode {
+  const raw = optional(value) ?? 'enforce'
+  const mode = KUBERNETES_NETWORK_GATE_MODES.find((candidate) => candidate === raw)
+  if (!mode) {
+    throw new KubernetesSandboxConfigError(
+      `SANDBOX_K8S_NETWORK_GATE must be ${KUBERNETES_NETWORK_GATE_MODES.join(', ')}, not "${raw}".`
+    )
+  }
+  return mode
 }
 
 /**
@@ -218,6 +239,7 @@ export function readKubernetesSandboxSettings(
   return {
     ...isolation,
     namespace: readNamespace(values.SANDBOX_K8S_NAMESPACE),
+    networkGate: readNetworkGate(values.SANDBOX_K8S_NETWORK_GATE),
     trustedRuntimeHandlers,
     images: {
       agent:

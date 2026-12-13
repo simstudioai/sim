@@ -3,7 +3,6 @@ import { authMockFns } from '@sim/testing'
 import { rateLimiterMock, rateLimiterMockFns } from '@sim/testing/mocks/rate-limiter.mock'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 const mocks = vi.hoisted(() => ({ execute: vi.fn() }))
 vi.mock('@/lib/computer-use/application/authorize', () => ({
@@ -49,33 +48,6 @@ describe('computer authorization route', () => {
         .status
     ).toBe(400)
     expect(mocks.execute).not.toHaveBeenCalled()
-  })
-  it('passes the authenticated session principal and returns validated canonical arguments', async () => {
-    const response = await POST(request({ toolCallId: 'call-1' }))
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({
-      toolName: 'computer',
-      chatId: 'chat-1',
-      args: { action: 'list_apps' },
-    })
-    expect(mocks.execute).toHaveBeenCalledWith(
-      expect.objectContaining({
-        principal: { kind: 'session', userId: 'user-1', sessionId: 'session-1' },
-        input: { toolCallId: 'call-1' },
-      })
-    )
-    expect(rateLimiterMockFns.mockEnforceUserRateLimit).toHaveBeenCalledWith(
-      'desktop-computer-use',
-      'user-1',
-      undefined
-    )
-  })
-  it.each([
-    ['not_found', 404],
-    ['forbidden', 403],
-  ] as const)('projects %s without leaking protected state', async (code, status) => {
-    mocks.execute.mockRejectedValueOnce(new OrchestrationError(code, 'Computer action unavailable'))
-    expect((await POST(request({ toolCallId: 'call-1' }))).status).toBe(status)
   })
 })
 

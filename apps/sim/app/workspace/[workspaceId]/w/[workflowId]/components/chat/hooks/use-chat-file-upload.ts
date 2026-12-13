@@ -10,7 +10,7 @@ export interface ChatFile {
 }
 
 export const MAX_CHAT_FILES = 15
-export const MAX_CHAT_FILE_SIZE_BYTES = 10 * 1024 * 1024
+const MAX_CHAT_FILE_SIZE_BYTES = 10 * 1024 * 1024
 
 /**
  * Hook for handling file uploads in the chat modal

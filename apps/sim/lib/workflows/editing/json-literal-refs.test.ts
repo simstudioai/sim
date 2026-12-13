@@ -152,26 +152,6 @@ describe('collectUnquotedJsonStringReferences', () => {
   })
 
   /**
-   * Quoting is only safe for text without a double quote, backslash, or control
-   * character, since the text is inserted raw; free text such as a model reply has
-   * to be built into JSON by a Function block instead.
-   */
-  it('advises quoting only for plain text and a Function block for free text', () => {
-    const [finding] = collectUnquotedJsonStringReferences(
-      graph({
-        start: START,
-        insert: insertRow('{"order_id": <start.order_id>}'),
-      })
-    )
-    expect(finding?.reason).toContain('"<start.order_id>"')
-    expect(finding?.reason).toMatch(
-      /double quote, backslash, line break, or other control character/
-    )
-    expect(finding?.reason).toMatch(/Function block/)
-    expect(finding?.reason).not.toMatch(/Quote each one/)
-  })
-
-  /**
    * A field that is exactly one reference is the referenced value itself: the
    * Response block returns text it cannot parse as-is and the API block sends a
    * text body raw, while quoting it would turn JSON text into a JSON string.

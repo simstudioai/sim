@@ -2,6 +2,8 @@ import { createLogger } from '@sim/logger'
 import {
   healthzResponseSchema,
   lifetimeResponseSchema,
+  type NetworkGateRequest,
+  networkGateResponseSchema,
   readProcessEvents,
   SANDBOX_AGENT_ROUTES,
   type SandboxAgentErrorCode,
@@ -239,6 +241,20 @@ export class SandboxAgentClient {
       })
     )
     return remainingMs
+  }
+
+  /** Asks or drives the agent's network gate once, resolving to whether it is open. */
+  async networkGate(
+    request: NetworkGateRequest,
+    signal: AbortSignal,
+    timeoutMs: number
+  ): Promise<boolean> {
+    const reply = await this.requestJson(SANDBOX_AGENT_ROUTES.networkGate, {
+      method: 'POST',
+      json: request,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+    })
+    return networkGateResponseSchema.parse(reply).open
   }
 
   /**

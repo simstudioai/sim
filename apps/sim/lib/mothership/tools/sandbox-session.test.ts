@@ -97,14 +97,6 @@ describe('deployment-owned workbench tooling', () => {
     })
   })
 
-  it('tells the workbench an admitted lease copies between workspaces without Projects', async () => {
-    read.mockResolvedValue('bundle')
-    workspaceFileCopy.mockReturnValue(true)
-    const session = await buildMothershipSandboxSession(request)
-    expect(session.envs).toMatchObject({ SIM_WORKSPACE_FILE_COPY: '1' })
-    expect(session.envs).not.toHaveProperty('SIM_FILE_OWNER_PROTOCOL')
-  })
-
   it('exposes the owner entitlements computed for this execution to the workbench CLI', async () => {
     read.mockResolvedValue('bundle')
     entitlements

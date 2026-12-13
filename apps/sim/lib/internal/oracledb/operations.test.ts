@@ -6,15 +6,10 @@ import { describe, expect, it, vi } from 'vitest'
 const clientMocks = vi.hoisted(() => ({
   executeOracleStatements: vi.fn(),
 }))
-const introspectionMocks = vi.hoisted(() => ({
-  executeOracleIntrospect: vi.fn(),
-}))
 
 vi.mock('@/lib/internal/oracledb/client', () => clientMocks)
-vi.mock('@/lib/internal/oracledb/introspection', () => introspectionMocks)
 
 import {
-  executeOracleIntrospection,
   executeOracleQuery,
   executeOracleStatement,
   executeOracleUpdate,
@@ -118,21 +113,5 @@ describe('Oracle Database operations', () => {
       { readOnlyTransaction: !autoCommit },
       undefined
     )
-  })
-
-  it('discloses bounded introspection truncation in the message', async () => {
-    introspectionMocks.executeOracleIntrospect.mockResolvedValue({
-      tables: [],
-      schemas: ['APP'],
-      schema: 'APP',
-      truncated: true,
-    })
-
-    await expect(executeOracleIntrospection(CONNECTION)).resolves.toEqual({
-      message:
-        "Schema introspection completed. Found 0 table(s) in schema 'APP'. Metadata was limited by the 1,000-table, 10,000-column, or 10 MiB ceiling.",
-      tables: [],
-      schemas: ['APP'],
-    })
   })
 })

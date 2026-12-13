@@ -181,7 +181,7 @@ function isGraphIdUniqueViolation(error: unknown): boolean {
   return GRAPH_ID_CONSTRAINTS.some((name) => name === constraint)
 }
 
-export interface ReplaceWorkflowState {
+interface ReplaceWorkflowState {
   blocks: Record<string, BlockState>
   edges: WorkflowState['edges']
   variables?: Record<string, unknown>

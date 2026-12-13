@@ -9,7 +9,7 @@ import { splunkDestination } from '@/lib/data-drains/destinations/splunk'
 import { webhookDestination } from '@/lib/data-drains/destinations/webhook'
 import type { DestinationType, DrainDestination } from '@/lib/data-drains/types'
 
-export const DESTINATION_REGISTRY = {
+const DESTINATION_REGISTRY = {
   s3: s3Destination,
   gcs: gcsDestination,
   azure_blob: azureBlobDestination,

@@ -15,7 +15,7 @@ import type { OutputProperty, ToolConfig, ToolEffect } from '@/tools/types'
  */
 
 /** One declared parameter of a tool. */
-export interface CatalogToolParam {
+interface CatalogToolParam {
   type: string
   required?: boolean
   visibility?: string
@@ -57,7 +57,7 @@ export interface CatalogDeployment {
 }
 
 /** OAuth requirement declared by a tool. */
-export interface CatalogToolOAuth {
+interface CatalogToolOAuth {
   required: boolean
   provider: string
   requiredScopes?: string[]
@@ -100,7 +100,7 @@ function projectOAuth(oauth: ToolMetadata['oauth']): CatalogToolOAuth | undefine
  * before the field existed means, and is forced to `none` wherever the
  * deployment supplies no hosted keys.
  */
-export function projectToolSummary(
+function projectToolSummary(
   toolId: string,
   metadata: ToolMetadata,
   deployment: CatalogDeployment
@@ -119,7 +119,7 @@ export function projectToolSummary(
 }
 
 /** Projects one declared tool parameter. */
-export function projectToolParams(
+function projectToolParams(
   params: ToolConfig['params'] | undefined
 ): Record<string, CatalogToolParam> {
   const projected: Record<string, CatalogToolParam> = {}
@@ -137,7 +137,7 @@ export function projectToolParams(
 }
 
 /** Projects a tool's declared outputs, dropping any marked hidden from display. */
-export function projectToolOutputs(
+function projectToolOutputs(
   outputs: NonNullable<ToolConfig['outputs']> | undefined
 ): Record<string, CatalogToolOutput> {
   const projected: Record<string, CatalogToolOutput> = {}

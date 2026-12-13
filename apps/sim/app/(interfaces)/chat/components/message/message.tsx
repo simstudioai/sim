@@ -14,7 +14,7 @@ import {
 } from '@/app/(interfaces)/chat/components/message/components/file-download'
 import MarkdownRenderer from '@/app/(interfaces)/chat/components/message/components/markdown-renderer'
 
-export interface ChatAttachment {
+interface ChatAttachment {
   id: string
   name: string
   type: string
@@ -274,7 +274,7 @@ export const ClientChatMessage = memo(function ClientChatMessage({
                   <Tooltip.Root>
                     <Tooltip.Trigger asChild>
                       <Button
-                        aria-label={isCopied ? 'Copied!' : 'Copy to clipboard'}
+                        aria-label={isCopied ? 'Copied' : 'Copy to clipboard'}
                         variant='ghost-secondary'
                         className='p-0'
                         onClick={() => {
@@ -291,7 +291,7 @@ export const ClientChatMessage = memo(function ClientChatMessage({
                       </Button>
                     </Tooltip.Trigger>
                     <Tooltip.Content side='top' align='center' sideOffset={5}>
-                      {isCopied ? 'Copied!' : 'Copy to clipboard'}
+                      {isCopied ? 'Copied' : 'Copy to clipboard'}
                     </Tooltip.Content>
                   </Tooltip.Root>
                 )}

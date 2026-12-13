@@ -14,10 +14,7 @@ import { storedFileId } from '@/lib/uploads/utils/embedded-image-ref'
  * Resolved through {@link storedFileId}, like the export bundler: an embed the export would resolve
  * and bundle must not be reported here as one that will not survive it.
  */
-export async function findUnembeddableImageRefs(
-  content: string,
-  workspaceId: string
-): Promise<string[]> {
+async function findUnembeddableImageRefs(content: string, workspaceId: string): Promise<string[]> {
   const { ids } = extractEmbeddedFileRefs(content)
 
   const checked = await Promise.all(

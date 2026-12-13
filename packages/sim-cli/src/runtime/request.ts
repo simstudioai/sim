@@ -261,7 +261,7 @@ function coerceRowCap(raw: unknown, flagName: string): { type: 'rows'; max: numb
  * `Atomics.wait` is the only synchronous sleep available; without it the retry
  * spins a core for as long as the writer takes.
  */
-export const MAX_JSON_ARGUMENT_BYTES = 10 * 1024 * 1024
+const MAX_JSON_ARGUMENT_BYTES = 10 * 1024 * 1024
 
 function readArgumentDescriptor(descriptor: number): string {
   const idle = new Int32Array(new SharedArrayBuffer(4))

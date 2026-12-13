@@ -13,6 +13,7 @@ import {
   requiredNumber,
   requiredString,
 } from '@/tools/github/response-parsers'
+import { githubRestHeaders } from '@/tools/github/rest'
 import type {
   GitHubPullRequestBranch,
   GitHubPullRequestFile,
@@ -168,11 +169,7 @@ async function fetchPullRequestFiles(
     const response = await outboundFetch(
       `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/pulls/${pullNumber}/files?per_page=${PULL_REQUEST_FILES_PER_PAGE}&page=${page}`,
       {
-        headers: {
-          Accept: 'application/vnd.github+json',
-          Authorization: `Bearer ${params.apiKey}`,
-          'X-GitHub-Api-Version': '2022-11-28',
-        },
+        headers: githubRestHeaders(params),
         signal,
       }
     )
@@ -252,10 +249,7 @@ export const prTool: ToolConfig<PROperationParams, PullRequestResponse> = {
     url: (params) =>
       `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/pulls/${githubPathSegment(params.pullNumber, 'pullNumber')}`,
     method: 'GET',
-    headers: (params) => ({
-      Accept: 'application/vnd.github.v3+json',
-      Authorization: `Bearer ${params.apiKey}`,
-    }),
+    headers: githubRestHeaders,
   },
 
   transformResponse: async (response, params, context) => {

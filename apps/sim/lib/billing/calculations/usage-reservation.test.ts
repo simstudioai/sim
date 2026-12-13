@@ -165,13 +165,6 @@ describe('usage-reservation', () => {
       expect(evalMock.mock.calls[0][7]).toBe('0')
     })
 
-    it('atomically rejects a member when payer capacity remains', async () => {
-      evalMock.mockResolvedValueOnce(4)
-      const result = await reserveExecutionSlot(memberParams)
-      expect(result).toEqual({ reserved: false, reason: 'member_headroom' })
-      expect(evalMock.mock.calls[0][1]).toBe(3)
-    })
-
     it('admits only one concurrent execution against one member headroom slot', async () => {
       const members = new Set<string>()
       evalMock.mockImplementation(

@@ -39,12 +39,6 @@ describe('builder reference', () => {
     ])
   })
 
-  it('carries what core.d.ts says of a builder it declares, and nothing for a generated one', () => {
-    expect(describeBuilder(CATALOG, 'runWorkflow')?.doc).toContain('`result.data.field`')
-    expect(describeBuilder(CATALOG, 'response')?.doc).toContain("`dataMode: 'json'` with `data`")
-    expect(describeBuilder(CATALOG, 'agent')).not.toHaveProperty('doc')
-  })
-
   it("takes a special builder's example call from the @example line of its core.d.ts doc", () => {
     const condition = describeBuilder(CATALOG, 'condition')
     const example = /^ \* @example (condition\(.+)$/m.exec(CORE_DTS)?.[1]

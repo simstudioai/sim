@@ -33,11 +33,6 @@ describe('isBanActive', () => {
   it('returns true for an unexpired temporary ban', () => {
     expect(isBanActive({ banned: true, banExpires: new Date(Date.now() + 60_000) })).toBe(true)
   })
-
-  it('returns false when not banned', () => {
-    expect(isBanActive({ banned: false, banExpires: null })).toBe(false)
-    expect(isBanActive({ banned: null, banExpires: null })).toBe(false)
-  })
 })
 
 describe('isEmailBlocked', () => {

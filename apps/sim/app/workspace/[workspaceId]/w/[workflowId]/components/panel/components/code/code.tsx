@@ -174,10 +174,10 @@ export function Code({ isActive, workflowName }: CodeProps) {
           className='px-3 py-2 text-[var(--text-tertiary)] text-small'
           data-testid='workflow-code-error'
         >
-          Couldn't load code: {error.message}
+          Failed to load code: {error.message}
         </div>
       ) : isPending ? (
-        <div className='px-3 py-2 text-[var(--text-tertiary)] text-small'>Loading code…</div>
+        <div className='px-3 py-2 text-[var(--text-tertiary)] text-small'>Loading code...</div>
       ) : (
         <div className='min-h-0 flex-1'>
           <CodeEditor value={text} fileName='workflow.ts' readOnly />

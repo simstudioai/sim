@@ -26,7 +26,7 @@ export const createTableTool: ToolConfig<
   description: 'Create a new table over a range of cells in a Microsoft Excel workbook',
   version: '1.0',
   effect: 'write',
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
 
   oauth: {
     required: true,

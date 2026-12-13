@@ -39,7 +39,7 @@ import {
  */
 
 /** List item — everything but the skill body. */
-export const v2SkillSummarySchema = z
+const v2SkillSummarySchema = z
   .object({
     id: z
       .string()
@@ -67,7 +67,7 @@ export const v2SkillSummarySchema = z
 export type V2SkillSummary = z.output<typeof v2SkillSummarySchema>
 
 /** Detail — the summary plus the skill body. */
-export const v2SkillSchema = v2SkillSummarySchema
+const v2SkillSchema = v2SkillSummarySchema
   .extend({
     content: z.string().describe('Skill body containing the instructions given to the agent.'),
   })
@@ -78,7 +78,7 @@ export const v2SkillSchema = v2SkillSummarySchema
   })
 export type V2Skill = z.output<typeof v2SkillSchema>
 
-export const v2SkillDeleteDataSchema = z
+const v2SkillDeleteDataSchema = z
   .object({
     id: z.string().describe('Identifier of the deleted skill.'),
     deleted: z.literal(true).describe('Whether the skill was deleted.'),
@@ -88,9 +88,8 @@ export const v2SkillDeleteDataSchema = z
     title: 'Delete skill data',
     description: 'Skill deletion acknowledgement.',
   })
-export type V2SkillDeleteData = z.output<typeof v2SkillDeleteDataSchema>
 
-export const v2SkillEditorSchema = z
+const v2SkillEditorSchema = z
   .object({
     email: z.string().email().describe('Email address of the skill editor.'),
     name: z.string().nullable().describe('Display name of the skill editor.'),
@@ -106,7 +105,7 @@ export const v2SkillEditorSchema = z
   })
 export type V2SkillEditor = z.output<typeof v2SkillEditorSchema>
 
-export const v2SkillEditorDeleteDataSchema = z
+const v2SkillEditorDeleteDataSchema = z
   .object({
     email: z.string().email().describe('Email address whose explicit editor grant was revoked.'),
     revoked: z.literal(true).describe('Whether the explicit editor grant was revoked.'),
@@ -116,27 +115,22 @@ export const v2SkillEditorDeleteDataSchema = z
     title: 'Revoke skill editor data',
     description: 'Skill editor revocation acknowledgement.',
   })
-export type V2SkillEditorDeleteData = z.output<typeof v2SkillEditorDeleteDataSchema>
 
-export const v2SkillParamsSchema = z.object({
+const v2SkillParamsSchema = z.object({
   skillId: nonEmptyIdSchema.describe(
     'Unique skill identifier. A built-in skill is `builtin-` followed by its name, for example `builtin-research`.'
   ),
 })
-export type V2SkillParams = z.output<typeof v2SkillParamsSchema>
 
-export const v2SkillWorkspaceQuerySchema = z
+const v2SkillWorkspaceQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the skill.'),
   })
   .strict()
-export type V2SkillWorkspaceQuery = z.output<typeof v2SkillWorkspaceQuerySchema>
 
-export const v2SkillSortFields = ['name', 'createdAt', 'updatedAt'] as const
+const v2SkillSortFields = ['name', 'createdAt', 'updatedAt'] as const
 
-export type V2SkillSortBy = (typeof v2SkillSortFields)[number]
-
-export const v2ListSkillsQuerySchema = v2SkillWorkspaceQuerySchema
+const v2ListSkillsQuerySchema = v2SkillWorkspaceQuerySchema
   .extend({
     search: v2SearchSchema.describe('Case-insensitive substring match against the skill name.'),
     ...v2SortFields(v2SkillSortFields, { sortBy: 'createdAt', sortOrder: 'desc' }),
@@ -144,18 +138,14 @@ export const v2ListSkillsQuerySchema = v2SkillWorkspaceQuerySchema
   })
   .strict()
 
-export type V2ListSkillsQuery = z.output<typeof v2ListSkillsQuerySchema>
+const v2SkillEditorSortFields = ['email', 'name'] as const
 
-export const v2SkillEditorSortFields = ['email', 'name'] as const
-export type V2SkillEditorSortBy = (typeof v2SkillEditorSortFields)[number]
-
-export const v2ListSkillEditorsQuerySchema = v2SkillWorkspaceQuerySchema
+const v2ListSkillEditorsQuerySchema = v2SkillWorkspaceQuerySchema
   .extend({
     ...v2SortFields(v2SkillEditorSortFields, { sortBy: 'email', sortOrder: 'asc' }),
     ...v2PaginationFields({ description: 'Maximum skill editors to return per page.' }),
   })
   .strict()
-export type V2ListSkillEditorsQuery = z.output<typeof v2ListSkillEditorsQuerySchema>
 
 const skillEditorEmailSchema = z
   .string()
@@ -163,21 +153,19 @@ const skillEditorEmailSchema = z
   .email('A valid editor email is required')
   .describe('Email address of a current workspace member.')
 
-export const v2GrantSkillEditorBodySchema = z
+const v2GrantSkillEditorBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the skill.'),
     email: skillEditorEmailSchema,
   })
   .strict()
-export type V2GrantSkillEditorBody = z.input<typeof v2GrantSkillEditorBodySchema>
 
-export const v2RevokeSkillEditorQuerySchema = z
+const v2RevokeSkillEditorQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the skill.'),
     email: skillEditorEmailSchema,
   })
   .strict()
-export type V2RevokeSkillEditorQuery = z.input<typeof v2RevokeSkillEditorQuerySchema>
 
 /**
  * Create body. Every field is required, so each one carries the missing-value
@@ -185,7 +173,7 @@ export type V2RevokeSkillEditorQuery = z.input<typeof v2RevokeSkillEditorQuerySc
  * on the update body, where an omitted field is legal, so the message belongs
  * here rather than on the shared schema.
  */
-export const v2CreateSkillBodySchema = z
+const v2CreateSkillBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace in which to create the skill.'),
     name: withMissingFieldMessage(skillNameSchema, 'Skill name is required').describe(
@@ -200,13 +188,12 @@ export const v2CreateSkillBodySchema = z
     ),
   })
   .strict()
-export type V2CreateSkillBody = z.input<typeof v2CreateSkillBodySchema>
 
 /**
  * Update body. Omitted fields keep their stored values, so a partial edit can
  * never clobber a concurrent change to a field the caller did not send.
  */
-export const v2UpdateSkillBodySchema = z
+const v2UpdateSkillBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns the skill.'),
     name: skillNameSchema.optional().describe('New kebab-case skill name.'),
@@ -225,7 +212,6 @@ export const v2UpdateSkillBodySchema = z
       })
     }
   })
-export type V2UpdateSkillBody = z.input<typeof v2UpdateSkillBodySchema>
 
 /**
  * Skill list, paginated by an opaque offset cursor rather than the keyset the

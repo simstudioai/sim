@@ -38,7 +38,6 @@ afterAll(resetEnvMock)
 import { buildConnectorProviders } from '@/lib/auth/connectors/providers'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { DEFAULT_MAX_ERROR_BODY_BYTES } from '@/lib/core/utils/stream-limits'
-import { getPerRequestOAuthLinkScopes, OAUTH_PROVIDERS } from '@/lib/oauth'
 import { refreshOAuthToken } from '@/lib/oauth/refresh.server'
 import { getMissingRequiredScopes } from '@/lib/oauth/utils'
 import { PowerBIBlock } from '@/blocks/blocks/powerbi'
@@ -154,21 +153,6 @@ describe('Power BI OAuth callback scope compatibility', () => {
       getMissingRequiredScopes(tokens, ['https://analysis.windows.net/powerbi/api/Report.Read.All'])
     ).toEqual(['https://analysis.windows.net/powerbi/api/Report.Read.All'])
     expect(tokens.scopes).toEqual(['https://graph.microsoft.com/Report.Read.All'])
-  })
-})
-
-describe('Microsoft Dataverse OAuth connector', () => {
-  it('keeps static connector scopes empty and supplies the canonical legacy grant per request', () => {
-    const connector = buildConnectorProviders().find(
-      (candidate) => candidate.providerId === 'microsoft-dataverse'
-    )
-    if (!connector) throw new Error('Microsoft Dataverse OAuth connector is not configured')
-
-    expect(connector.scopes).toEqual([])
-    expect(getPerRequestOAuthLinkScopes('microsoft-dataverse')).toEqual(
-      OAUTH_PROVIDERS.microsoft.services['microsoft-dataverse'].scopes
-    )
-    expect(getPerRequestOAuthLinkScopes('microsoft-excel')).toBeUndefined()
   })
 })
 

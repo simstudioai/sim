@@ -78,15 +78,18 @@ describe('a fal submit the hosted account refuses', () => {
     }
   )
 
-  it('records nothing when fal rejects the request input', async () => {
-    stubFalSubmit(422, { detail: [{ msg: 'field required' }] })
+  it.each([
+    ['rejects the request input', 422, { detail: [{ msg: 'field required' }] }],
+    ['forbids only the endpoint called', 403, { detail: 'Forbidden' }],
+  ])('records nothing when fal %s', async (_case, status, body) => {
+    stubFalSubmit(status, body)
 
     await expect(
       runFalQueue('fal-ai/model', {}, 'key', {
         tool: 'generate_video',
         envVarName: 'FALAI_API_KEY_1',
       })
-    ).rejects.toThrow('Fal.ai API error: 422')
+    ).rejects.toThrow(`Fal.ai API error: ${status}`)
 
     expect(await failedHostedKeyDimensions()).toEqual([])
   })

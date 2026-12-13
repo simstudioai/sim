@@ -1,5 +1,4 @@
 import { createLogger, type Logger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { omit } from '@sim/utils/object'
 import {
   buildCanonicalIndex,
@@ -13,8 +12,8 @@ import {
 import type OpenAI from 'openai'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
-import { env } from '@/lib/core/config/env'
-import { getBlacklistedProvidersFromEnv, isHosted } from '@/lib/core/config/env-flags'
+import { isHosted } from '@/lib/core/config/env-flags'
+import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 import {
   normalizeRecord,
   normalizeStringRecord,
@@ -28,6 +27,7 @@ import { resolveBlockToolId } from '@/lib/workflows/tool-input/identity'
 import { assembleCustomBlockInputMapping, isCustomBlockType } from '@/blocks/custom/build-config'
 import type { BlockToolParamsContext, SubBlockConfig } from '@/blocks/types'
 import { isCustomTool } from '@/executor/constants'
+import { isModelBlacklisted } from '@/providers/model-blacklist'
 import {
   findProviderFromModel,
   getComputerUseModels,
@@ -42,6 +42,7 @@ import {
   isAutoModel,
   isKnownModelLevelValue,
   PROVIDER_DEFINITIONS,
+  resolveTuningModelId,
   SIM_AUTO_MODEL_ID,
   updateLiteLLMModels,
   updateOllamaModels,
@@ -106,7 +107,7 @@ async function fetchWorkflowMetadata(
  * This object contains only model lists and patterns - no executeRequest implementations.
  * For server-side execution, use @/providers/registry.
  */
-export interface ProviderMetadata {
+interface ProviderMetadata {
   id: string
   name: string
   description: string
@@ -134,7 +135,7 @@ function buildProviderMetadata(providerId: ProviderId): ProviderMetadata {
   }
 }
 
-export const providers: Record<ProviderId, ProviderMetadata> = {
+const providers: Record<ProviderId, ProviderMetadata> = {
   ollama: buildProviderMetadata('ollama'),
   'ollama-cloud': buildProviderMetadata('ollama-cloud'),
   vllm: buildProviderMetadata('vllm'),
@@ -174,6 +175,7 @@ export const providers: Record<ProviderId, ProviderMetadata> = {
   thinkingmachines: buildProviderMetadata('thinkingmachines'),
   minimax: buildProviderMetadata('minimax'),
   alibaba: buildProviderMetadata('alibaba'),
+  'vercel-ai-gateway': buildProviderMetadata('vercel-ai-gateway'),
 }
 
 export function updateOllamaProviderModels(models: string[]): void {
@@ -221,6 +223,12 @@ export async function updateBasetenProviderModels(models: string[]): Promise<voi
   providers.baseten.models = getProviderModels('baseten')
 }
 
+export async function updateVercelAIGatewayProviderModels(models: string[]): Promise<void> {
+  const { updateVercelAIGatewayModels } = await import('@/providers/models')
+  updateVercelAIGatewayModels(models)
+  providers['vercel-ai-gateway'].models = getProviderModels('vercel-ai-gateway')
+}
+
 export function getBaseModelProviders(): Record<string, ProviderId> {
   const allProviders = Object.entries(providers)
     .filter(
@@ -232,7 +240,8 @@ export function getBaseModelProviders(): Record<string, ProviderId> {
         providerId !== 'openrouter' &&
         providerId !== 'fireworks' &&
         providerId !== 'together' &&
-        providerId !== 'baseten'
+        providerId !== 'baseten' &&
+        providerId !== 'vercel-ai-gateway'
     )
     .reduce(
       (map, [providerId, config]) => {
@@ -252,7 +261,7 @@ function filterBlacklistedModelsFromProviderMap(
 ): Record<string, ProviderId> {
   const filtered: Record<string, ProviderId> = {}
   for (const [model, providerId] of Object.entries(providerMap)) {
-    if (isProviderBlacklisted(providerId)) {
+    if (isModelProviderHidden(providerId)) {
       continue
     }
     if (!isModelBlacklisted(model)) {
@@ -265,10 +274,10 @@ function filterBlacklistedModelsFromProviderMap(
 /**
  * The provider that serves `model`, defaulting an unrecognised id to Ollama.
  *
- * Throws for a blacklisted provider or model, and for sim-auto: the pseudo-model has no
- * provider of its own until the model router (`lib/model-router`) swaps in a concrete one at
- * execution time, so answering Ollama for it would send `sim-auto` to a server that has
- * never heard of it.
+ * Throws for a provider the deployment hides (`isModelProviderHidden`), a blacklisted model, and
+ * sim-auto: the pseudo-model has no provider of its own until the model router
+ * (`lib/model-router`) swaps in a concrete one at execution time, so answering Ollama for it
+ * would send `sim-auto` to a server that has never heard of it.
  */
 export function getProviderFromModel(model: string): ProviderId {
   if (isAutoModel(model)) {
@@ -284,7 +293,7 @@ export function getProviderFromModel(model: string): ProviderId {
     providerId = 'ollama'
   }
 
-  if (isProviderBlacklisted(providerId)) {
+  if (isModelProviderHidden(providerId)) {
     throw new Error(`Provider "${providerId}" is not available`)
   }
 
@@ -295,48 +304,8 @@ export function getProviderFromModel(model: string): ProviderId {
   return providerId
 }
 
-export function getProvider(id: string): ProviderMetadata | undefined {
-  const providerId = id.split('/')[0] as ProviderId
-  return providers[providerId]
-}
-
 export function getAllProviderIds(): ProviderId[] {
   return Object.keys(providers) as ProviderId[]
-}
-
-export function isProviderBlacklisted(providerId: string): boolean {
-  return getBlacklistedProvidersFromEnv().includes(providerId.toLowerCase())
-}
-
-/**
- * Get the list of blacklisted models from env var.
- * BLACKLISTED_MODELS supports:
- * - Exact model names: "gpt-4,claude-3-opus"
- * - Prefix patterns with *: "claude-*,gpt-4-*" (matches models starting with that prefix)
- */
-function getBlacklistedModels(): { models: string[]; prefixes: string[] } {
-  if (!env.BLACKLISTED_MODELS) return { models: [], prefixes: [] }
-
-  const entries = env.BLACKLISTED_MODELS.split(',').map((m) => m.trim().toLowerCase())
-  const models = entries.filter((e) => !e.endsWith('*'))
-  const prefixes = entries.filter((e) => e.endsWith('*')).map((e) => e.slice(0, -1))
-
-  return { models, prefixes }
-}
-
-function isModelBlacklisted(model: string): boolean {
-  const lowerModel = model.toLowerCase()
-  const blacklist = getBlacklistedModels()
-
-  if (blacklist.models.includes(lowerModel)) {
-    return true
-  }
-
-  if (blacklist.prefixes.some((prefix) => lowerModel.startsWith(prefix))) {
-    return true
-  }
-
-  return false
 }
 
 export function filterBlacklistedModels(models: string[]): string[] {
@@ -414,43 +383,6 @@ ${fieldDescriptions}
 
 Your response MUST be valid JSON and include all the specified fields with their correct types.
 Each metric should be an object containing 'score' (number) and 'reasoning' (string).`
-}
-
-export function extractAndParseJSON(content: string): any {
-  const trimmed = content.trim()
-
-  const firstBrace = trimmed.indexOf('{')
-  const lastBrace = trimmed.lastIndexOf('}')
-
-  if (firstBrace === -1 || lastBrace === -1) {
-    throw new Error('No JSON object found in content')
-  }
-
-  const jsonStr = trimmed.slice(firstBrace, lastBrace + 1)
-
-  try {
-    return JSON.parse(jsonStr)
-  } catch (_error) {
-    const cleaned = jsonStr
-      .replace(/\n/g, ' ')
-      .replace(/\s+/g, ' ')
-      .replace(/,\s*([}\]])/g, '$1')
-
-    try {
-      return JSON.parse(cleaned)
-    } catch (innerError) {
-      logger.error('Failed to parse JSON response', {
-        contentLength: content.length,
-        extractedLength: jsonStr.length,
-        cleanedLength: cleaned.length,
-        error: getErrorMessage(innerError, 'Unknown error'),
-      })
-
-      throw new Error(
-        `Failed to parse JSON after cleanup: ${getErrorMessage(innerError, 'Unknown error')}`
-      )
-    }
-  }
 }
 
 /**
@@ -1487,10 +1419,10 @@ export function trackForcedToolUsage(
   }
 }
 
-export const MODELS_WITH_REASONING_EFFORT = getModelsWithReasoningEffort()
-export const MODELS_WITH_VERBOSITY = getModelsWithVerbosity()
-export const MODELS_WITH_THINKING = getModelsWithThinking()
-export const MODELS_WITH_PROMPT_CACHING = getModelsWithPromptCaching()
+const MODELS_WITH_REASONING_EFFORT = getModelsWithReasoningEffort()
+const MODELS_WITH_VERBOSITY = getModelsWithVerbosity()
+const MODELS_WITH_THINKING = getModelsWithThinking()
+const MODELS_WITH_PROMPT_CACHING = getModelsWithPromptCaching()
 export const MODELS_WITHOUT_MEMORY = getModelsWithoutMemory()
 
 /**
@@ -1518,7 +1450,7 @@ export function describeModelLevel(value: string | undefined): string {
 }
 
 export function supportsReasoningEffort(model: string): boolean {
-  return MODELS_WITH_REASONING_EFFORT.includes(model.toLowerCase())
+  return MODELS_WITH_REASONING_EFFORT.includes(resolveTuningModelId(model).toLowerCase())
 }
 
 export function supportsVerbosity(model: string): boolean {
@@ -1526,7 +1458,7 @@ export function supportsVerbosity(model: string): boolean {
 }
 
 export function supportsThinking(model: string): boolean {
-  return MODELS_WITH_THINKING.includes(model.toLowerCase())
+  return MODELS_WITH_THINKING.includes(resolveTuningModelId(model).toLowerCase())
 }
 
 /** Whether the model accepts caller-placed prompt-cache breakpoints. */

@@ -1,4 +1,4 @@
-import { Link, Section, Text } from '@react-email/components'
+import { Link, Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
 
@@ -73,9 +73,7 @@ export function SubprocessorChangeEmail({
   const previewText = `Sim is changing its sub-processors on ${effectiveDateLabel}`
 
   return (
-    <EmailLayout preview={previewText} showUnsubscribe={false}>
-      <Text style={baseStyles.greeting}>{recipientName ? `Hi ${recipientName},` : 'Hi,'}</Text>
-
+    <EmailLayout preview={previewText} recipientName={recipientName} showUnsubscribe={false}>
       <Text style={baseStyles.paragraph}>
         We are giving you advance notice of a change to the sub-processors Sim uses to process
         customer personal data. The change takes effect on{' '}
@@ -83,20 +81,19 @@ export function SubprocessorChangeEmail({
       </Text>
 
       {changes.map((change) => (
-        <Section key={change.name} style={baseStyles.infoBox}>
-          <Text style={baseStyles.infoBoxTitle}>
+        <Text key={change.name} style={baseStyles.paragraph}>
+          <EmailStrong>
             {change.name} — {CHANGE_TYPE_LABEL[change.changeType]}
-          </Text>
-          <Text style={baseStyles.infoBoxList}>
-            Purpose: {change.purpose}
-            <br />
-            Data processed: {change.dataCategories}
-            <br />
-            Processing location: {change.location}
-            <br />
-            Effective: {effectiveDateLabel}
-          </Text>
-        </Section>
+          </EmailStrong>
+          <br />
+          Purpose: {change.purpose}
+          <br />
+          Data processed: {change.dataCategories}
+          <br />
+          Processing location: {change.location}
+          <br />
+          Effective: {effectiveDateLabel}
+        </Text>
       ))}
 
       <Text style={baseStyles.paragraph}>
@@ -115,14 +112,12 @@ export function SubprocessorChangeEmail({
 
       <EmailButton href={subprocessorListUrl}>View sub-processor list</EmailButton>
 
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>
+      <Text style={baseStyles.paragraph}>
         Sent to customers subscribed to sub-processor change notices.
         {subscriptionUrl ? (
           <>
             {' '}
-            <Link href={subscriptionUrl} style={baseStyles.footerLink}>
+            <Link href={subscriptionUrl} style={baseStyles.link}>
               Manage whether you receive them
             </Link>
             .

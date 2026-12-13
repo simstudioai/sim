@@ -69,15 +69,15 @@ function pendingMessage(
   importing: boolean,
   outcome: BrowserBringBackResult | null
 ): string {
-  if (importing) return `Checking ${browserLabel} for your ${site} sign-in…`
+  if (importing) return `Checking ${browserLabel} for your ${site} sign-in...`
   if (outcome?.error === 'keychain-unavailable') {
-    return `Sim couldn’t read ${browserLabel}’s sign-ins. Try again and choose Always Allow when macOS asks.`
+    return `Failed to read ${browserLabel}’s sign-ins. Try again and choose Always Allow when macOS asks.`
   }
   if (outcome?.error === 'unknown') {
-    return `Couldn’t bring the session back from ${browserLabel}. Try again.`
+    return `Failed to bring your sign-in back from ${browserLabel}. Try again.`
   }
   if (outcome?.error === 'nothing-imported') {
-    return `Couldn’t import a usable ${site} sign-in from ${browserLabel}.`
+    return `Failed to bring a working ${site} sign-in back from ${browserLabel}.`
   }
   if (outcome?.error) return importErrorMessage(outcome.error)
   if (outcome?.cookiesImported === 0) {
@@ -86,7 +86,7 @@ function pendingMessage(
   if (broughtBack) {
     return `Brought back ${site} from ${browserLabel}. Still signed out? Finish signing in there, then bring it back again.`
   }
-  return `Finish signing in to ${site} in ${browserLabel}, then bring the session back. If macOS asks about ${browserLabel} Safe Storage, choose Always Allow.`
+  return `Finish signing in to ${site} in ${browserLabel}, then bring your sign-in back. If macOS asks about ${browserLabel} Safe Storage, choose Always Allow.`
 }
 
 /** After a failed or empty bring-back the next one is a retry. */
@@ -95,9 +95,9 @@ function bringBackLabel(
   importing: boolean,
   outcome: BrowserBringBackResult | null
 ): string {
-  if (importing) return `Checking ${browserLabel}…`
+  if (importing) return `Checking ${browserLabel}...`
   if (outcome && (outcome.error || outcome.cookiesImported === 0)) return 'Try again'
-  return broughtBack ? 'Bring back again' : 'Bring session back'
+  return broughtBack ? 'Bring back again' : 'Bring sign-in back'
 }
 
 interface BrowserContinueSignInNoticeProps {
@@ -148,7 +148,7 @@ export function BrowserContinueSignInNotice({ controller }: BrowserContinueSignI
     <BrowserNotice
       message={`Signing in with a passkey? Finish in ${
         profiles.length === 1 ? onlyChoice.browserLabel : 'your own browser'
-      } and bring the session back.`}
+      } and bring your sign-in back.`}
       actions={
         <>
           {profiles.length === 1 ? (

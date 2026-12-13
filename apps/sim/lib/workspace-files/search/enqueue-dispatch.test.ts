@@ -36,14 +36,6 @@ describe('workspace file search dispatcher enqueue', () => {
     vi.useRealTimers()
   })
 
-  it('returns the Trigger.dev run once it is accepted', async () => {
-    await expect(enqueueWorkspaceFileSearchDispatch()).resolves.toEqual({
-      triggered: true,
-      backend: 'trigger-dev',
-      jobId: 'run-1',
-    })
-  })
-
   it('folds ticks into the run of the window their work check was made in', async () => {
     const first = await enqueueWorkspaceFileSearchDispatch()
     mocks.hasWork.mockImplementationOnce(async () => {

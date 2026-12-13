@@ -10,7 +10,7 @@ export const settingsPageSchema = z.strictObject({
   limit: z.number().int().min(1).max(100).default(25),
 })
 export type SettingsPage = z.output<typeof settingsPageSchema>
-export const initialSettingsPage: SettingsPage = { offset: 0, limit: 25 }
+const initialSettingsPage: SettingsPage = { offset: 0, limit: 25 }
 const label = (value: string | null | undefined) => value?.slice(0, 300) ?? null
 
 /** Stable ordering makes every entry reachable without returning an unbounded model result. */
@@ -95,7 +95,7 @@ export async function readSettingsRosterAccess(
     (row) => row.workspaceId
   )
 }
-export function projectSettingsGroup<
+function projectSettingsGroup<
   T extends {
     id: string
     name: string

@@ -13,12 +13,12 @@ import { selectorContextKeys } from '@/lib/selectors/types'
 const selectorKeySet = new Set<string>(Object.keys(selectorManifest))
 const selectorContextKeySet = new Set<string>(selectorContextKeys)
 
-export const selectorKeySchema = z.custom<SelectorKey>(
+const selectorKeySchema = z.custom<SelectorKey>(
   (value) => typeof value === 'string' && selectorKeySet.has(value),
   { error: 'Unknown selector key' }
 )
 
-export const selectorScopeSchema = z.discriminatedUnion('kind', [
+const selectorScopeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('organization'), organizationId: organizationIdSchema }).strict(),
   z
     .object({
@@ -86,7 +86,7 @@ export const selectorRequestSchema = z.discriminatedUnion('kind', [
     .strict(),
 ])
 
-export const executeSelectorBodySchema = z
+const executeSelectorBodySchema = z
   .object({
     selectorKey: selectorKeySchema,
     scope: selectorScopeSchema,
@@ -126,7 +126,7 @@ export const selectorOptionSchema = z
     description: 'The SelectorOption result.',
   })
 
-export const executeSelectorResponseSchema = z.discriminatedUnion('kind', [
+const executeSelectorResponseSchema = z.discriminatedUnion('kind', [
   z
     .object({
       kind: z.literal('list'),
@@ -157,6 +157,4 @@ export const executeSelectorContract = defineRouteContract({
   },
 })
 
-export type ExecuteSelectorBody = z.input<typeof executeSelectorBodySchema>
 export type ExecuteSelectorRequest = z.output<typeof executeSelectorBodySchema>
-export type ExecuteSelectorResponse = z.output<typeof executeSelectorResponseSchema>

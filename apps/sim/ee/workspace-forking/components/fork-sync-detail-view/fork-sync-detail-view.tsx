@@ -131,7 +131,7 @@ export function ForkSyncDetailView({
         text={[
           'Syncing will ',
           { text: 'overwrite any changes', bold: true },
-          ` made in ${targetWorkspaceName} since the last sync. Continue?`,
+          ` made in ${targetWorkspaceName} since the last sync.`,
         ]}
         confirm={{
           label: 'Sync',
@@ -171,7 +171,7 @@ export function ForkSyncDetailView({
           <div className='flex flex-col gap-1 px-2'>
             <p className='break-words text-[var(--text-primary)] text-sm'>
               {controller.triggerUrlChanges.length === 1 ? 'A webhook URL' : 'Webhook URLs'} in{' '}
-              <span>{targetWorkspaceName}</span> will stop being served — anything calling{' '}
+              <span>{targetWorkspaceName}</span> will stop working. Anything calling{' '}
               {controller.triggerUrlChanges.length === 1 ? 'it' : 'them'} breaks until you
               re-register:
             </p>

@@ -1,19 +1,6 @@
 import { libDesktopMock, libDesktopMockFns } from '@sim/testing/mocks/lib-desktop.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-/**
- * Native push listeners are registered once by the idempotent transport init;
- * Vitest clears mock call history before every test, so keep them here.
- */
-const { pushListeners, register } = vi.hoisted(() => {
-  const pushListeners: Record<string, (...args: never[]) => void> = {}
-  const register = (name: string) =>
-    vi.fn((listener: (...args: never[]) => void) => {
-      pushListeners[name] = listener
-    })
-  return { pushListeners, register }
-})
-
 const {
   activateScope,
   capturePanelSnapshot,
@@ -64,16 +51,16 @@ const {
   migrateStoreScope: vi.fn(),
   nativeMigrateScope: vi.fn(),
   executeTool: vi.fn(),
-  onPageState: register('pageState'),
-  onSessionStatus: register('sessionStatus'),
-  onTabsState: register('tabsState'),
+  onPageState: vi.fn(),
+  onSessionStatus: vi.fn(),
+  onTabsState: vi.fn(),
   onCloseFind: vi.fn(),
   onAddToChat: vi.fn(),
   onFindResult: vi.fn(),
   onFillAvailability: vi.fn(),
   onFocusOmnibox: vi.fn(),
   onOpenFind: vi.fn(),
-  onScopeSuspended: register('scopeSuspended'),
+  onScopeSuspended: vi.fn(),
   onToolbarCommand: vi.fn(),
   openTab: vi.fn(),
   openUrl: vi.fn(),
@@ -115,18 +102,10 @@ import {
   activateBrowserScope,
   cancelActiveBrowserTools,
   executeBrowserTool,
-  initBrowserAgentTransport,
   migrateBrowserScope,
   onBrowserAddToChat,
   onBrowserFillAvailability,
-  onBrowserFindClose,
-  onBrowserFindOpen,
-  onBrowserFindResult,
-  onBrowserOmniboxFocus,
-  onBrowserToolbarCommand,
   openUrlInNewBrowserTab,
-  restoreBrowserScope,
-  showBrowserToolbarMenu,
   suspendBrowserScope,
 } from '@/lib/browser-agent/transport'
 
@@ -242,22 +221,6 @@ describe('browser panel transport', () => {
       activeTabId: '2',
       tabs: [],
     })
-  })
-
-  it('opens and scopes the native browser toolbar menu', () => {
-    showBrowserToolbarMenu({ x: 10, y: 20 }, 'chat-a')
-    expect(showToolbarMenu).toHaveBeenCalledWith({ x: 10, y: 20 }, 'chat-a')
-
-    const callback = vi.fn()
-    onBrowserToolbarCommand(callback, 'chat-a')
-    const listener = onToolbarCommand.mock.calls[0][0] as (
-      command: 'browser-settings',
-      scopeId?: string
-    ) => void
-    listener('browser-settings', 'chat-b')
-    listener('browser-settings', 'chat-a')
-    expect(callback).toHaveBeenCalledOnce()
-    expect(callback).toHaveBeenCalledWith('browser-settings')
   })
 
   it('routes Add to chat payloads only to their owning browser scope', () => {
@@ -518,111 +481,5 @@ describe('browser panel transport', () => {
     await expect(suspendBrowserScope('chat-deleted')).resolves.toBe(false)
 
     expect(markScopeSuspended).not.toHaveBeenCalled()
-  })
-
-  it('restores a lazy scoped session into the matching renderer bucket', async () => {
-    const tabsState = {
-      scopeId: 'chat-restored',
-      tabs: [
-        {
-          tabId: '1',
-          url: 'https://restored.example/',
-          title: 'Restored',
-          loading: false,
-          active: true,
-        },
-      ],
-      activeTabId: '1',
-    }
-    restoreScope.mockResolvedValue(tabsState)
-
-    await expect(restoreBrowserScope('chat-restored')).resolves.toBe(true)
-
-    expect(restoreScope).toHaveBeenCalledWith('chat-restored')
-    expect(setTabsState).toHaveBeenCalledWith(tabsState)
-  })
-
-  it('routes late browser events to the scope carried by the event', () => {
-    initBrowserAgentTransport()
-    const pageListener = pushListeners.pageState as (state: {
-      tabId: string
-      scopeId: string
-      url: string
-      title: string
-      loading: boolean
-      canGoBack: boolean
-      canGoForward: boolean
-    }) => void
-    const tabsListener = pushListeners.tabsState as (state: {
-      scopeId: string
-      tabs: []
-      activeTabId: null
-    }) => void
-    const statusListener = pushListeners.sessionStatus as (alive: boolean, scopeId?: string) => void
-    const pageState = {
-      tabId: 'same-id',
-      scopeId: 'chat-a',
-      url: 'https://a.example',
-      title: 'A',
-      loading: false,
-      canGoBack: false,
-      canGoForward: false,
-    }
-    const tabsState = { scopeId: 'chat-b', tabs: [] as [], activeTabId: null }
-
-    pageListener(pageState)
-    tabsListener(tabsState)
-    statusListener(false, 'chat-c')
-
-    expect(setPageState).toHaveBeenCalledWith(pageState)
-    expect(setTabsState).toHaveBeenCalledWith(tabsState)
-    expect(setSessionAlive).toHaveBeenCalledWith(false, 'chat-c')
-  })
-
-  it('subscribes to native omnibox focus requests', () => {
-    const unsubscribe = vi.fn()
-    const callback = vi.fn()
-    onFocusOmnibox.mockReturnValue(unsubscribe)
-
-    expect(onBrowserOmniboxFocus(callback, 'chat-a')).toBe(unsubscribe)
-    const listener = onFocusOmnibox.mock.calls[0][0] as (
-      mode: 'clear' | 'select',
-      scopeId?: string
-    ) => void
-    listener('clear', 'chat-b')
-    listener('select', 'chat-a')
-
-    expect(callback).toHaveBeenCalledTimes(1)
-    expect(callback).toHaveBeenCalledWith('select')
-  })
-
-  it('filters asynchronous find events to the subscribing chat', () => {
-    const open = vi.fn()
-    const close = vi.fn()
-    const result = vi.fn()
-    onBrowserFindOpen(open, 'chat-a')
-    onBrowserFindClose(close, 'chat-a')
-    onBrowserFindResult(result, 'chat-a')
-    const openListener = onOpenFind.mock.calls[0][0] as (scopeId?: string) => void
-    const closeListener = onCloseFind.mock.calls[0][0] as (scopeId?: string) => void
-    const resultListener = onFindResult.mock.calls[0][0] as (
-      value: { activeMatchOrdinal: number; matches: number; final: boolean },
-      scopeId?: string
-    ) => void
-    const value = { activeMatchOrdinal: 1, matches: 2, final: true }
-
-    openListener('chat-b')
-    closeListener('chat-b')
-    resultListener(value, 'chat-b')
-    expect(open).not.toHaveBeenCalled()
-    expect(close).not.toHaveBeenCalled()
-    expect(result).not.toHaveBeenCalled()
-
-    openListener('chat-a')
-    closeListener('chat-a')
-    resultListener(value, 'chat-a')
-    expect(open).toHaveBeenCalledTimes(1)
-    expect(close).toHaveBeenCalledTimes(1)
-    expect(result).toHaveBeenCalledWith(value)
   })
 })

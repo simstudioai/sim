@@ -8,20 +8,16 @@ export const desktopToolCallIdSchema = z
   .max(256, 'Tool call ID is too long')
   .regex(/^[^\x00-\x1f\x7f]+$/, 'Tool call ID contains invalid control characters')
 
-export const authorizeDesktopToolBodySchema = z.object({
+const authorizeDesktopToolBodySchema = z.object({
   claim: z.boolean().optional(),
   toolCallId: desktopToolCallIdSchema,
 })
 
-export type AuthorizeDesktopToolBody = z.input<typeof authorizeDesktopToolBodySchema>
-
-export const authorizeDesktopToolResponseSchema = z.object({
+const authorizeDesktopToolResponseSchema = z.object({
   toolName: z.string().min(1),
   args: z.record(z.string(), z.unknown()),
   chatId: z.string().min(1),
 })
-
-export type AuthorizeDesktopToolResponse = z.output<typeof authorizeDesktopToolResponseSchema>
 
 export const authorizeDesktopToolContract = defineRouteContract({
   method: 'POST',

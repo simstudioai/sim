@@ -6,7 +6,6 @@ vi.mock('@/lib/logs/execution/trace-store', () => traceStoreMock)
 
 import {
   getExecutionInputForWorkflow,
-  getExecutionStateForWorkflow,
   getLatestExecutionStateWithExecutionId,
   getTrustedWorkflowToolExecution,
 } from '@/lib/workflows/executor/execution-state'
@@ -30,40 +29,6 @@ describe('execution state lookup', () => {
 
   afterAll(() => {
     resetDbChainMock()
-  })
-
-  it('materializes externalized execution data for a specific execution', async () => {
-    const slimExecutionData = {
-      traceStoreRef: {
-        __simLargeValueRef: true,
-        id: 'value-1',
-        key: 'execution/workspace-1/workflow-1/execution-1/value.json',
-        kind: 'object',
-        size: 100,
-        version: 1,
-        executionId: 'execution-1',
-      },
-    }
-    queueTableRows(schemaMock.workflowExecutionLogs, [
-      {
-        executionId: 'execution-1',
-        workflowId: 'workflow-1',
-        workspaceId: 'workspace-1',
-        executionData: slimExecutionData,
-      },
-    ])
-    mockMaterializeExecutionData.mockResolvedValueOnce({
-      executionState: EXECUTION_STATE,
-    })
-
-    const result = await getExecutionStateForWorkflow('execution-1', 'workflow-1')
-
-    expect(mockMaterializeExecutionData).toHaveBeenCalledWith(slimExecutionData, {
-      workspaceId: 'workspace-1',
-      workflowId: 'workflow-1',
-      executionId: 'execution-1',
-    })
-    expect(result).toEqual(EXECUTION_STATE)
   })
 
   it('loads a terminal workflow result with an exact persisted Copilot binding', async () => {

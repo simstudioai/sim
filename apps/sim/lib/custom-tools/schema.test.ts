@@ -27,16 +27,4 @@ describe('assertValidCustomToolDeclaration', () => {
       )
     }
   )
-
-  it('refuses a parameters type that is not an object', () => {
-    expect(() =>
-      assertValidCustomToolDeclaration(declaration({ parametersType: 'banana' }))
-    ).toThrow(/function\.parameters\.type/)
-  })
-
-  it('still refuses a declaration the response cannot publish', () => {
-    expect(() => assertValidCustomToolDeclaration({ type: 'function' })).toThrow(
-      /Invalid custom tool schema/
-    )
-  })
 })

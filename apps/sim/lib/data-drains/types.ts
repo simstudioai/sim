@@ -28,7 +28,7 @@ export const CADENCE_TYPES = ['every_15_minutes', 'hourly', 'daily'] as const
 
 export type CadenceType = (typeof CADENCE_TYPES)[number]
 
-export const RUN_TRIGGERS = ['cron', 'manual'] as const
+const RUN_TRIGGERS = ['cron', 'manual'] as const
 
 export type RunTrigger = (typeof RUN_TRIGGERS)[number]
 

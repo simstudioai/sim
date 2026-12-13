@@ -158,10 +158,39 @@ function profileWriters(appGroup: number, profilePaths: readonly string[]): numb
 }
 
 /**
+ * Windows has no process groups. `taskkill /T` walks the tree from the main process — helpers and
+ * Crashpad's handler are its descendants — so it must run while the main process is still alive.
+ */
+async function killWindowsTree(child: ChildProcess): Promise<void> {
+  if (child.pid === undefined || hasExited(child)) return
+  const exited = once(child, 'exit')
+  try {
+    execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
+  } catch {}
+  await exited
+}
+
+/** Files stay locked for a moment after their process dies, so removal retries until it succeeds. */
+async function stopAndRemoveWindowsProfile(child: ChildProcess, userData: string): Promise<void> {
+  await killWindowsTree(child)
+  await expect
+    .poll(() => {
+      try {
+        rmSync(userData, { recursive: true, force: true })
+        return true
+      } catch {
+        return false
+      }
+    })
+    .toBe(true)
+}
+
+/**
  * Kills whatever is left of an app and removes its profile once nothing can write to it: a helper
  * or Crashpad's handler creating a file mid-removal fails it with ENOTEMPTY.
  */
 export async function stopAndRemoveProfile(child: ChildProcess, userData: string): Promise<void> {
+  if (process.platform === 'win32') return stopAndRemoveWindowsProfile(child, userData)
   if (!hasExited(child)) {
     const exited = once(child, 'exit')
     child.kill('SIGKILL')
@@ -258,7 +287,9 @@ async function quitDesktop(
   try {
     await report(await quitStallDiagnostics(desktop))
   } finally {
-    if (!hasExited(child) && child.pid !== undefined) {
+    if (process.platform === 'win32') {
+      await killWindowsTree(child)
+    } else if (!hasExited(child) && child.pid !== undefined) {
       try {
         process.kill(-child.pid, 'SIGKILL')
       } catch {

@@ -589,10 +589,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
             />
           </SettingRow>
 
-          <SettingRow
-            label='Inputs'
-            description='Every Start input is exposed. Add a placeholder for each; its own description carries over.'
-          >
+          <SettingRow label='Inputs'>
             {deployed.isLoading ? (
               <p className='text-[var(--text-muted)] text-small'>Loading workflow…</p>
             ) : visibleInputs.length === 0 ? (
@@ -736,7 +733,7 @@ export function CustomBlockDetail({ blockId, workspaceId, onBack }: CustomBlockD
           <SettingRow
             label='Trace runs in consumer logs'
             htmlFor='custom-block-trace-child-runs'
-            description='Shows this block’s steps inside the trace of every workflow that runs it, org-wide. Anyone who can read those logs sees the source workflow’s block names, inputs, outputs, and prompts — including people with no access to this workspace.'
+            description='Anyone who can read those logs sees this block’s steps, inputs, outputs, and prompts, even without access to this workspace.'
           >
             <Switch
               id='custom-block-trace-child-runs'

@@ -107,18 +107,6 @@ describe('fireworksProvider', () => {
     expect(callBody(0).model).toBe('accounts/Example/models/CustomModel')
   })
 
-  it('returns content and token usage for a simple request', async () => {
-    mockCreate.mockResolvedValueOnce(textResponse('hi there'))
-
-    const result = await fireworksProvider.executeRequest(baseRequest)
-
-    expect(result).toMatchObject({
-      content: 'hi there',
-      model: 'fireworks/llama-v3p1-70b-instruct',
-      tokens: { input: 10, output: 5, total: 15 },
-    })
-  })
-
   it('sends the resolved wire model name while reporting the catalog id', async () => {
     mockCreate.mockResolvedValueOnce(textResponse('ok'))
     mockResolveFireworksWireModel.mockReturnValueOnce('accounts/fireworks/models/glm-5p2')

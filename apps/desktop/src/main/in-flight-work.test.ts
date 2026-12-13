@@ -37,6 +37,7 @@ describe('describeInFlightWork', () => {
     computerUseApp: null,
     browserToolRunning: false,
     agentWorkRunning: false,
+    meetingRecording: false,
     downloadCount: 0,
     unsavedWindowCount: 0,
     unresponsiveWindowCount: 0,
@@ -51,25 +52,13 @@ describe('describeInFlightWork', () => {
     ])
   })
 
-  it('starts the sentence for an unannounced command with a capital', () => {
-    expect(describeInFlightWork({ ...IDLE, terminalCommands: [''] })).toEqual([
-      'A command is still running in a terminal.',
-    ])
-    expect(describeInFlightWork({ ...IDLE, terminalCommands: ['npm run dev'] })).toEqual([
-      'npm is still running in a terminal.',
-    ])
-  })
-
-  it('counts unannounced commands rather than naming "a command" twice', () => {
-    expect(describeInFlightWork({ ...IDLE, terminalCommands: ['', ''] })).toEqual([
-      '2 terminal commands are still running.',
-    ])
-    expect(describeInFlightWork({ ...IDLE, terminalCommands: ['', 'npm run dev'] })).toEqual([
-      'npm and a command are still running in terminals.',
-    ])
+  it("names a Windows command by its program, read in its own shell's syntax", () => {
     expect(
-      describeInFlightWork({ ...IDLE, terminalCommands: ['', 'npm run dev', 'claude'] })
-    ).toEqual(['3 terminal commands are still running.'])
+      describeInFlightWork({
+        ...IDLE,
+        terminalCommands: [{ command: 'C:\\tools\\node.exe server.js', shell: 'pwsh' }],
+      })
+    ).toEqual(['node is still running in a terminal.'])
   })
 })
 

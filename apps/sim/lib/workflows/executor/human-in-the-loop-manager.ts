@@ -567,7 +567,7 @@ export function createResumeAttemptTimeoutController(
  * Reads only the leading snapshot metadata object used by `ExecutionSnapshot.toJSON`.
  * This admits the attempt before reconstructing the potentially large workflow state.
  */
-export function extractResumeBillingAttributionFromSnapshot(
+function extractResumeBillingAttributionFromSnapshot(
   snapshotSeed: SerializedSnapshot
 ): ReturnType<typeof assertBillingAttributionSnapshot> {
   const prefix = /^\s*\{\s*"metadata"\s*:\s*/.exec(snapshotSeed.snapshot)

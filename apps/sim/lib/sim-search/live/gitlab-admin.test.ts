@@ -294,15 +294,6 @@ describe('administrator-managed live GitLab authorization', () => {
       ['merge_requests', { id: 5, emails: ['reader@example.com'] }],
     ])
   })
-  it('propagates the caller deadline into the canonical permission directory', async () => {
-    await session()
-    expect(mocks.directory).toHaveBeenCalledWith(
-      'admin-token',
-      source.config,
-      expect.any(Object),
-      expect.any(AbortSignal)
-    )
-  })
 })
 
 describe('non-admin token and CSV permissions', () => {

@@ -61,7 +61,7 @@ const VALID_LEVELS = ['error', 'info', 'running', 'pending'] as const
  * the wire but is surfaced as a single `LogLevel` value ("all", a single status,
  * or a comma-joined string) to match the existing store contract.
  */
-export const parseAsLogLevel = createParser<LogLevel>({
+const parseAsLogLevel = createParser<LogLevel>({
   parse(value) {
     const levels = value
       .split(',')
@@ -99,7 +99,7 @@ const CORE_TRIGGER_SET = new Set<string>(CORE_TRIGGER_TYPES)
  * Surfaced as `TriggerType[]` to match the consumer contract — unknown tokens
  * are dropped (mirrors the prior `parseTriggerArrayFromURL` behavior).
  */
-export const parseAsTriggers = createParser<TriggerType[]>({
+const parseAsTriggers = createParser<TriggerType[]>({
   parse(value) {
     const triggers = value.split(',').filter((t): t is TriggerType => CORE_TRIGGER_SET.has(t))
     return triggers
@@ -140,7 +140,7 @@ export const logFilterUrlKeys = {
 } as const
 
 /** Columns the logs list can sort by; must stay in sync with {@link LogSortBy}. */
-export const LOG_SORT_COLUMNS = [
+const LOG_SORT_COLUMNS = [
   'date',
   'duration',
   'cost',

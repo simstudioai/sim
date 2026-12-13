@@ -38,8 +38,4 @@ export {
   WEBHOOK_TRIGGER_WORKFLOW,
   WORKFLOW_CALL_WORKFLOW,
 } from '@/components/workflow-preview/examples'
-export type {
-  PreviewTool,
-  PreviewWorkflow,
-} from '@/components/workflow-preview/workflow-data'
 export { BlockPreview, OutputBundle, WorkflowPreview } from './lazy-previews'

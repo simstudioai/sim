@@ -125,7 +125,7 @@ export class JsmClient {
   }
 }
 
-export async function throwJsmResponseError(
+async function throwJsmResponseError(
   response: Response,
   includeProviderDetails = false
 ): Promise<never> {

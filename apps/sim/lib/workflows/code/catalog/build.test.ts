@@ -7,6 +7,7 @@
  */
 import { writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import {
   type CatalogSubBlock,
   type ExpandedBlockCatalog,
@@ -19,6 +20,7 @@ vi.unmock('@/blocks/registry')
 vi.unmock('@/tools/metadata-outputs')
 
 import { v2SourceCatalogSchema } from '@/lib/api/contracts/v2/source-catalog'
+import { resetDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
   buildBlockCatalog,
   projectBlockCatalog,
@@ -187,6 +189,24 @@ describe('block catalog projection over the whole registry', () => {
     expect(view.blocks.router_v2.effect).toBe('read')
     expect(view.blocks.evaluator.effect).toBe('read')
     expect(view.blocks.agent.effect).toBe('write')
+  })
+
+  it('decides the agent API key per model on hosted Sim, where a workspace BYOK key can run it', () => {
+    setEnvFlags({ isHosted: true })
+    resetDeploymentShape()
+    try {
+      const agent = registryBlocks.find((block) => block.type === 'agent')
+      if (!agent) throw new Error('The registry has no Agent block')
+      // A fresh config object: projections are cached per block config.
+      const hosted = projectBlockCatalog({ ...registryInput, blocks: [{ ...agent }] })
+      const apiKey = hosted.blocks.agent.subBlocks.find((subBlock) => subBlock.id === 'apiKey')
+      expect(apiKey?.required).toEqual({ opaque: true })
+      expect(apiKey?.requiredForModel?.['mistral-large-latest']).toBe(false)
+      expect(apiKey?.requiredForModel?.['gpt-4o']).toBe(true)
+    } finally {
+      resetEnvFlagsMock()
+      resetDeploymentShape()
+    }
   })
 
   it('labels a block with an access id that is neither a tool nor a model provider write', () => {

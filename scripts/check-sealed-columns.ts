@@ -4,12 +4,11 @@
  * read in a way that bypasses its sealing.
  *
  * - `comparison`: a Drizzle comparison operator against the column. Its bound parameter goes
- *   through the column's mapper, so a process that seals writes compares the sealed form and
- *   misses rows stored before sealing (ordering and pattern operators are meaningless on
- *   ciphertext). `sealedTextEquals` from `@sim/db/sealed-text` matches both forms; `isNull` and
- *   `isNotNull` are unaffected and allowed.
+ *   through the column's mapper, and one token can be stored in several forms, so the
+ *   comparison misses rows that hold the same token. Select the row under a lock and compare the
+ *   plaintext; `isNull` and `isNotNull` are unaffected and allowed.
  * - `raw-interpolation`: `${table.column}` inside a raw `sql` template. A raw expression is read
- *   or compared as stored, so it sees ciphertext; select the column itself, or use the helper.
+ *   or compared as stored, so it sees ciphertext; select the column itself.
  * - `raw-column-name`: the physical column name inside a `sql` template or `sql.raw(...)` body, a
  *   `sql.identifier(...)` of it, or a `* FROM <table>` wildcard over its table, all of which read
  *   the stored form the same way. Tests and the sealing backfill read it on purpose.
@@ -194,7 +193,7 @@ if (import.meta.main) {
       console.error(`${violation.file}:${violation.line} [${violation.rule}] ${violation.text}`)
     }
     console.error(
-      `\n${violations.length} sealed-column violation(s). Compare with sealedTextEquals from @sim/db/sealed-text, and select the column instead of interpolating it into raw SQL.`
+      `\n${violations.length} sealed-column violation(s). Select the row under a lock and compare the plaintext in code, and select the column instead of interpolating it into raw SQL.`
     )
     process.exit(1)
   }

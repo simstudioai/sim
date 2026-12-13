@@ -6,7 +6,7 @@ Usage, under spec: {{- include "sim.tests.podSpec" . | nindent 2 }}
 {{- define "sim.tests.podSpec" -}}
 restartPolicy: Never
 automountServiceAccountToken: false
-{{- with .Values.tests.image.pullSecrets }}
+{{- with (.Values.tests.image.pullSecrets | default .Values.global.imagePullSecrets) }}
 imagePullSecrets:
   {{- toYaml . | nindent 2 }}
 {{- end }}

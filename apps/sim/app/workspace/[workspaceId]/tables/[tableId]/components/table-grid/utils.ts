@@ -247,7 +247,7 @@ export function buildHeaderGroups(
 }
 
 /** Reads the per-group execution state for a row, defaulting to empty. */
-export function readExecution(
+function readExecution(
   row: { executions?: RowExecutions } | null | undefined,
   groupId: string | undefined
 ): RowExecutionMetadata | undefined {

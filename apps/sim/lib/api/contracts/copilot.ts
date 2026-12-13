@@ -19,7 +19,7 @@ import {
   COPILOT_VALIDATION_PURPOSE_VALUES,
 } from '@/lib/mothership/generated/billing-protocol-v1'
 
-export const copilotApiKeySchema = z.object({
+const copilotApiKeySchema = z.object({
   id: z.string(),
   displayKey: z.string(),
   name: z.string().nullable(),
@@ -33,11 +33,11 @@ export const deleteCopilotApiKeyQuerySchema = z.object({
   id: z.string().min(1),
 })
 
-export const generateCopilotApiKeyBodySchema = z.object({
+const generateCopilotApiKeyBodySchema = z.object({
   name: z.string().min(1, 'Name is required').max(255, 'Name is too long'),
 })
 
-export const submitCopilotFeedbackBodySchema = z.object({
+const submitCopilotFeedbackBodySchema = z.object({
   chatId: z.string().uuid('Chat ID must be a valid UUID'),
   userQuery: z.string().min(1, 'User query is required'),
   agentResponse: z.string().min(1, 'Agent response is required'),
@@ -61,20 +61,14 @@ export const copilotConfirmBodySchema = z.object({
   message: z.string().optional(),
   data: z.unknown().optional(),
 })
-export type CopilotConfirmBody = z.input<typeof copilotConfirmBodySchema>
 
-export const copilotToolPermissionDecisionSchema = z.enum([
-  'allow',
-  'allow_chat',
-  'always_allow',
-  'skip',
-])
+const copilotToolPermissionDecisionSchema = z.enum(['allow', 'allow_chat', 'always_allow', 'skip'])
 
 /**
  * Decisions arrive as a batch so "Allow all" on a turn that gated several
  * tools at once is a single round trip rather than one request per card.
  */
-export const copilotToolPermissionBodySchema = z.object({
+const copilotToolPermissionBodySchema = z.object({
   decisions: z
     .array(
       z.object({
@@ -85,15 +79,13 @@ export const copilotToolPermissionBodySchema = z.object({
     .min(1, 'At least one decision is required')
     .max(50, 'Too many decisions in one request'),
 })
-export type CopilotToolPermissionBody = z.input<typeof copilotToolPermissionBodySchema>
 
-export const createWorkflowCopilotChatBodySchema = z.object({
+const createWorkflowCopilotChatBodySchema = z.object({
   workspaceId: z.string().min(1),
   workflowId: z.string().min(1),
 })
-export type CreateWorkflowCopilotChatBody = z.input<typeof createWorkflowCopilotChatBodySchema>
 
-export const copilotChatSteerBodySchema = z.object({
+const copilotChatSteerBodySchema = z.object({
   streamId: z.string().min(1, 'streamId is required'),
   chatId: z.string().min(1, 'chatId is required'),
   steeringId: z.string().min(1, 'steeringId is required'),
@@ -130,14 +122,12 @@ export const copilotToolExecuteInternalBodySchema = z
         'Organization tools require an explicit mode and a private chat without workspace or workflow owner scope',
     }
   )
-export type CopilotToolExecuteInternalBody = z.input<typeof copilotToolExecuteInternalBodySchema>
 
-export const deleteCopilotChatBodySchema = z.object({
+const deleteCopilotChatBodySchema = z.object({
   chatId: z.string(),
 })
-export type DeleteCopilotChatBody = z.input<typeof deleteCopilotChatBodySchema>
 
-export const validateCopilotApiKeyHeadersSchema = z.object({
+const validateCopilotApiKeyHeadersSchema = z.object({
   [BILLING_ACCOUNT_DECISION_HEADER]: z
     .string()
     .max(BILLING_ACCOUNT_DECISION_HEADER_MAX_BYTES)
@@ -147,13 +137,12 @@ export const validateCopilotApiKeyHeadersSchema = z.object({
   [BILLING_ATTRIBUTION_HEADER]: z.string().max(BILLING_ATTRIBUTION_HEADER_MAX_BYTES).optional(),
 })
 
-export const validateCopilotApiKeyErrorSchema = z
+const validateCopilotApiKeyErrorSchema = z
   .object({
     error: z.string().min(1).max(500),
     details: z.array(z.unknown()).optional(),
   })
   .strict()
-export type ValidateCopilotApiKeyError = z.output<typeof validateCopilotApiKeyErrorSchema>
 
 export const validateCopilotApiKeyBodySchema = z
   .object({
@@ -175,16 +164,14 @@ export const validateCopilotApiKeyBodySchema = z
   .refine((body) => !(body.workspaceId && body.organizationId), {
     message: 'workspaceId and organizationId are mutually exclusive',
   })
-export type ValidateCopilotApiKeyBody = z.input<typeof validateCopilotApiKeyBodySchema>
 
-export const validateCopilotApiKeyResponseSchema = z.object({
+const validateCopilotApiKeyResponseSchema = z.object({
   /**
    * Server-derived entitlement for the validated key owner. Mothership treats
    * a missing or false value as ineligible for enterprise-only capabilities.
    */
   isEnterprise: z.boolean(),
 })
-export type ValidateCopilotApiKeyResponse = z.output<typeof validateCopilotApiKeyResponseSchema>
 
 export const COPILOT_USAGE_LIMIT_EXCEEDED_CODE = 'USAGE_LIMIT_EXCEEDED'
 export const COPILOT_BILLING_BLOCKED_CODE = 'BILLING_BLOCKED'
@@ -194,7 +181,7 @@ export const COPILOT_BILLING_BLOCKED_CODE = 'BILLING_BLOCKED'
  * polling continuation validation mid-run writes `usageUpgrade` as a `<usage_upgrade>` tag into
  * its log and pauses the run for the limit.
  */
-export const validateCopilotApiKeyUsageExceededSchema = z.object({
+const validateCopilotApiKeyUsageExceededSchema = z.object({
   code: z.literal(COPILOT_USAGE_LIMIT_EXCEEDED_CODE),
   error: z.string(),
   usageUpgrade: usageUpgradePayloadSchema,
@@ -204,7 +191,7 @@ export type ValidateCopilotApiKeyUsageExceeded = z.output<
 >
 
 /** A continuation refused because the actor or payer account is blocked (payment, dispute). */
-export const validateCopilotApiKeyBillingBlockedSchema = z.object({
+const validateCopilotApiKeyBillingBlockedSchema = z.object({
   code: z.literal(COPILOT_BILLING_BLOCKED_CODE),
   error: z.string(),
 })
@@ -213,7 +200,7 @@ export type ValidateCopilotApiKeyBillingBlocked = z.output<
 >
 
 /** A continuation 402 carries one of these bodies; a new turn's 402 is empty. */
-export const validateCopilotApiKeyRefusalSchema = z.union([
+const validateCopilotApiKeyRefusalSchema = z.union([
   validateCopilotApiKeyUsageExceededSchema,
   validateCopilotApiKeyBillingBlockedSchema,
 ])
@@ -229,7 +216,7 @@ export const listCopilotApiKeysContract = defineRouteContract({
   },
 })
 
-export const copilotChatListItemSchema = z.object({
+const copilotChatListItemSchema = z.object({
   id: z.string(),
   title: z.string().nullable(),
   workflowId: z.string().nullable().optional(),
@@ -315,11 +302,10 @@ export const validateCopilotApiKeyContract = defineRouteContract({
   error: validateCopilotApiKeyErrorSchema,
 })
 
-export const validateCopilotByokBodySchema = z.object({
+const validateCopilotByokBodySchema = z.object({
   workspaceId: z.string().min(1, 'workspaceId is required'),
   userId: z.string().min(1, 'userId is required'),
 })
-export type ValidateCopilotByokBody = z.input<typeof validateCopilotByokBodySchema>
 
 /**
  * Server-to-server entitlement gate called by the mothership worker before it

@@ -62,7 +62,7 @@ function SlackManifestUpdate({ manifest, disabled }: Omit<SlackAppManifestProps,
       </div>
       {copyFailed && (
         <p role='alert' className='text-[var(--text-error)] text-caption'>
-          Could not copy the manifest. Allow clipboard access and try again.
+          Failed to copy the manifest. Allow clipboard access and try again.
         </p>
       )}
       <details>

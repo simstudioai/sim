@@ -6,6 +6,7 @@ import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import type { SubBlockRecord } from '@/lib/workflows/persistence/remap-internal-ids'
 import { ENV_REF_PATTERN, remapSubBlocks } from '@/lib/workflows/references/remap-references'
 import { isSyntheticToolSubBlockId } from '@/lib/workflows/tool-input/synthetic-subblocks'
+import { getBlock } from '@/blocks/registry'
 
 const logger = createLogger('SecretReferenceScan')
 
@@ -74,7 +75,7 @@ function withoutToolMirrors(subBlocks: SubBlockRecord): SubBlockRecord {
   return canonical
 }
 
-export interface SecretReferenceBlock {
+interface SecretReferenceBlock {
   blockId: string
   blockName: string
   blockType: string
@@ -85,9 +86,15 @@ export interface SecretReferenceBlock {
    * block is the unit the reader acts on; the field is there to locate it inside the block.
    */
   field: string
+  /**
+   * The field's label in the block's config — "Tools", "API Key" — which is what a reader
+   * looks for on the canvas. The raw `field` when the block or field is not registered, or
+   * the field has no title.
+   */
+  fieldLabel: string
 }
 
-export interface SecretReferenceWorkflow {
+interface SecretReferenceWorkflow {
   workflowId: string
   workflowName: string
   blocks: SecretReferenceBlock[]
@@ -98,7 +105,7 @@ export interface SecretReferenceWorkflow {
  * An MCP server carrying the key in two headers yields two entries, so `id` alone is not
  * unique — `(kind, id, field)` is.
  */
-export interface SecretReferenceResource {
+interface SecretReferenceResource {
   id: string
   kind: 'custom-tool' | 'mcp-server'
   name: string
@@ -347,6 +354,9 @@ export async function scanSecretReferences({
       blockName: row.blockName,
       blockType: row.blockType,
       field,
+      fieldLabel:
+        getBlock(row.blockType)?.subBlocks.find((subBlock) => subBlock.id === field)?.title ||
+        field,
     })
     reported += 1
   }

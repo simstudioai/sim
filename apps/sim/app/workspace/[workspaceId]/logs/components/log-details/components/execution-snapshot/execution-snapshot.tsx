@@ -31,7 +31,6 @@ interface TraceSpan {
 
 interface MigratedWorkflowState extends WorkflowState {
   _migrated: true
-  _note?: string
 }
 
 function isMigratedWorkflowState(state: WorkflowState): state is MigratedWorkflowState {
@@ -95,7 +94,7 @@ export function ExecutionSnapshot({
         >
           <div className='flex items-center gap-2 text-[var(--text-secondary)]'>
             <Loader className='size-[16px]' animate />
-            <span className='text-small'>Loading run snapshot…</span>
+            <span className='text-small'>Loading run snapshot...</span>
           </div>
         </div>
       )
@@ -123,7 +122,7 @@ export function ExecutionSnapshot({
         >
           <div className='flex items-center gap-2 text-[var(--text-secondary)]'>
             <Loader className='size-[16px]' animate />
-            <span className='text-small'>Loading run snapshot…</span>
+            <span className='text-small'>Loading run snapshot...</span>
           </div>
         </div>
       )
@@ -137,14 +136,10 @@ export function ExecutionSnapshot({
         >
           <div className='flex items-center gap-3 text-[var(--warning)]'>
             <CircleAlert className='size-[20px]' />
-            <span className='text-base'>Logged State Not Found</span>
+            <span className='text-base'>Workflow state not found</span>
           </div>
           <div className='max-w-md text-center text-[var(--text-secondary)] text-small'>
-            This log was migrated from the old logging system. The workflow state at the time of
-            this run is not available.
-          </div>
-          <div className='text-[var(--text-tertiary)] text-caption'>
-            Note: {workflowState._note}
+            The workflow state for this run is not available.
           </div>
         </div>
       )
@@ -193,7 +188,7 @@ export function ExecutionSnapshot({
             >
               <DropdownMenuItem onSelect={handleCopyExecutionId}>
                 <Duplicate />
-                Copy Run ID
+                Copy run ID
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>,
@@ -211,15 +206,15 @@ export function ExecutionSnapshot({
               onClose()
             }
           }}
-          srTitle='Workflow State'
+          srTitle='Workflow state'
           aria-describedby={modalDescriptionId}
           size='full'
           className='h-[90vh] [&>div]:h-full'
         >
-          <ChipModalHeader onClose={onClose}>Workflow State</ChipModalHeader>
+          <ChipModalHeader onClose={onClose}>Workflow state</ChipModalHeader>
           <ChipModalBody fullBleed>
             <p id={modalDescriptionId} className='sr-only'>
-              View the workflow state snapshot for this execution
+              The workflow as it was for this run
             </p>
             {renderContent()}
           </ChipModalBody>

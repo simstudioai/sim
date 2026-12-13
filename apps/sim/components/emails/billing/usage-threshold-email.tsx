@@ -1,4 +1,4 @@
-import { Section, Text } from '@react-email/components'
+import { Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout } from '@/components/emails/components'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
@@ -28,36 +28,23 @@ export function UsageThresholdEmail({
         preview: `Sim: You're at ${percentUsed}% of your ${planName} trial credits`,
         status: `You're approaching the credits included in your ${planName} free trial.`,
         remedy: `Your full ${planName} allowance starts when your trial ends on ${trialEndsOn}.`,
-        action: 'View Billing',
+        action: 'View billing',
       }
     : {
         preview: `Sim: You're at ${percentUsed}% of your ${planName} monthly budget`,
         status: `You're approaching your monthly budget on the ${planName} plan.`,
-        remedy: 'To avoid interruptions, consider increasing your monthly limit.',
-        action: 'Review Limits',
+        remedy: 'To avoid interruptions, raise your monthly limit.',
+        action: 'Review limits',
       }
 
   return (
-    <EmailLayout preview={copy.preview} showUnsubscribe={true}>
-      <Text style={baseStyles.greeting}>{userName ? `Hi ${userName},` : 'Hi,'}</Text>
-
-      <Text style={baseStyles.paragraph}>{copy.status}</Text>
-
-      <Section style={baseStyles.infoBox}>
-        <Text style={baseStyles.infoBoxTitle}>Usage</Text>
-        <Text style={baseStyles.infoBoxList}>
-          {dollarsToCredits(currentUsage).toLocaleString()} of{' '}
-          {dollarsToCredits(limit).toLocaleString()} credits used ({percentUsed}%)
-        </Text>
-      </Section>
-
+    <EmailLayout preview={copy.preview} recipientName={userName} showUnsubscribe={true}>
+      <Text style={baseStyles.paragraph}>
+        {copy.status} You&apos;ve used {dollarsToCredits(currentUsage).toLocaleString()} of{' '}
+        {dollarsToCredits(limit).toLocaleString()} credits ({percentUsed}%).
+      </Text>
       <Text style={baseStyles.paragraph}>{copy.remedy}</Text>
-
       <EmailButton href={ctaLink}>{copy.action}</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>One-time notification at 80% usage.</Text>
     </EmailLayout>
   )
 }

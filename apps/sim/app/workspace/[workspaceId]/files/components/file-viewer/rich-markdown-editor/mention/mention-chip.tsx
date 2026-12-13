@@ -32,7 +32,7 @@ const CHIP_CLASS =
  * inert so a click can't navigate away from an unsaved edit. This view pulls the block registry (for
  * integration brand icons), so it's kept out of the headless {@link MarkdownMention} module.
  */
-export function MentionChipView({ node, editor }: ReactNodeViewProps) {
+function MentionChipView({ node, editor }: ReactNodeViewProps) {
   const router = useRouter()
   const params = useParams()
   const { kind, id, label } = node.attrs as MentionAttrs

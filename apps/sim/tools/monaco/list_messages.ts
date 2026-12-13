@@ -34,13 +34,15 @@ export const monacoListMessagesTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: "ID (UUID) of a contact to scope the feed to that contact's message history",
+      description:
+        'ID (UUID) of the contact whose message history to list. Provide either contactId or accountId, not both.',
     },
     accountId: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: "ID (UUID) of an account to scope the feed to that account's message history",
+      description:
+        'ID (UUID) of the account whose message history to list. Provide either contactId or accountId, not both.',
     },
     channels: {
       type: 'array',
@@ -71,8 +73,11 @@ export const monacoListMessagesTool: ToolConfig<
     body: (params) => {
       const body: Record<string, unknown> = {}
       const contactId = params.contactId?.trim()
-      if (contactId) body.contact_id = contactId
       const accountId = params.accountId?.trim()
+      if (Boolean(contactId) === Boolean(accountId)) {
+        throw new Error('Provide either contactId or accountId, not both')
+      }
+      if (contactId) body.contact_id = contactId
       if (accountId) body.account_id = accountId
       const cursor = params.cursor?.trim()
       if (cursor) body.cursor = cursor

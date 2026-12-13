@@ -3,7 +3,7 @@ import { isCopilotToolPermissionsEnabled } from '@/lib/core/config/env-flags'
 import { cliRequestRequiresApproval } from '@/lib/mothership/agent-cli/approval'
 import { TOOL_CATALOG, type ToolCatalogEntry } from '@/lib/mothership/generated/tool-catalog-v1'
 
-export function isToolInCatalog(toolId: string): boolean {
+function isToolInCatalog(toolId: string): boolean {
   return toolId in TOOL_CATALOG
 }
 

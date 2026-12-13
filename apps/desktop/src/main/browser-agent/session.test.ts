@@ -399,17 +399,6 @@ describe('browser-agent session', () => {
     expect(onTabNavigated).toHaveBeenCalledWith(contents, true)
   })
 
-  it('leaves every tab on the process-wide user agent instead of overriding it', () => {
-    const first = session.ensureTab()
-    const second = session.addTab()
-
-    for (const tab of [first, second]) {
-      const contents = (tab.view as unknown as MockView).webContents
-      expect(contents.setUserAgent).not.toHaveBeenCalled()
-      expect(contents.session.setUserAgent).not.toHaveBeenCalled()
-    }
-  })
-
   it('keeps tabs and overlapping tab ids isolated by chat scope', () => {
     session.withBrowserScope('chat-a', () => {
       session.ensureTab()

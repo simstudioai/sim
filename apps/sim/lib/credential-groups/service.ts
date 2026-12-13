@@ -21,7 +21,10 @@ import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { decodeCredentialGroupWorkflowAccessPolicy } from '@/lib/credential-groups/application/workflow-access-policy'
 import { getManagedMcpConnector } from '@/lib/credential-groups/managed-mcp-connectors'
 import { requireOrganizationAccountsSetup } from '@/lib/credential-groups/organization-setup'
-import { credentialGroupScopePolicyVersion } from '@/lib/credential-groups/provider-adapter'
+import {
+  credentialGroupScopePolicyVersion,
+  scopesEqual,
+} from '@/lib/credential-groups/provider-adapter'
 import { decryptCredentialGroupProviderConfiguration } from '@/lib/credential-groups/provider-configuration'
 import { getCredentialGroupProviderAdapter } from '@/lib/credential-groups/provider-registry'
 import {
@@ -40,6 +43,7 @@ import {
   createOrganizationAccountsGroup,
   createWorkspaceAccountsGroup,
 } from '@/lib/credential-groups/workspace-accounts'
+import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 
@@ -74,15 +78,6 @@ async function listLinkedMcpServers(
       managedConnectorId: getManagedMcpConnector(row.managedConnectorId).id,
     }
   })
-}
-
-function scopesEqual(left: string[], right: string[]): boolean {
-  const normalizedLeft = [...new Set(left)].sort()
-  const normalizedRight = [...new Set(right)].sort()
-  return (
-    normalizedLeft.length === normalizedRight.length &&
-    normalizedLeft.every((scope, index) => scope === normalizedRight[index])
-  )
 }
 
 async function buildOption(
@@ -466,7 +461,7 @@ async function invalidateOptionGrants(
     .select({ id: credentialGroupEnrollment.id })
     .from(credentialGroupEnrollment)
     .where(eq(credentialGroupEnrollment.credentialGroupId, groupId))
-  await executor
+  const invalidated = await executor
     .update(credential)
     .set({ managedOauthStatus: 'needs_reauth', updatedAt: new Date() })
     .where(
@@ -476,6 +471,11 @@ async function invalidateOptionGrants(
         inArray(credential.credentialGroupOptionId, optionIds)
       )
     )
+    .returning({ id: credential.id })
+  await enqueueConnectionReconnectNotices(executor, {
+    kind: 'managed',
+    ids: invalidated.map((row) => row.id),
+  })
 }
 
 /**

@@ -17,7 +17,7 @@ interface NameableEntity {
  * @param prefix - Prefix for the name (e.g., "Folder", "Subfolder")
  * @returns Next available name (e.g., "Folder 3")
  */
-export function generateIncrementalName<T extends NameableEntity>(
+function generateIncrementalName<T extends NameableEntity>(
   existingEntities: T[],
   prefix: string
 ): string {

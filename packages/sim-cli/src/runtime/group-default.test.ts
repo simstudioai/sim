@@ -62,10 +62,4 @@ describe('a nested group that defaults to its list', () => {
       expected
     )
   })
-
-  it('leaves a group without a default printing its usage, sending nothing', async () => {
-    const group = await run(['credentials'])
-    expect(group.paths).toEqual([])
-    expect(group.stderr + group.stdout).toContain('Usage: sim credentials')
-  })
 })

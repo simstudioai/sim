@@ -147,7 +147,7 @@ interface IncidentioUpdatesListResponse {
  * applies the implicit canceled exclusion, while explicitly choosing this option
  * opts back into a truly unfiltered listing.
  */
-export const SYNC_ALL_STATUS_CATEGORIES = 'all'
+const SYNC_ALL_STATUS_CATEGORIES = 'all'
 
 /**
  * Status categories excluded from the listing when the user has not chosen one.
@@ -162,7 +162,7 @@ export const SYNC_ALL_STATUS_CATEGORIES = 'all'
  * declined incident can be moved back to triage later — excluding them would
  * make the sync engine hard-delete live customer content.
  */
-export const DEFAULT_EXCLUDED_STATUS_CATEGORIES = ['canceled'] as const
+const DEFAULT_EXCLUDED_STATUS_CATEGORIES = ['canceled'] as const
 
 /**
  * Builds the `status_category` query params for a listing request.

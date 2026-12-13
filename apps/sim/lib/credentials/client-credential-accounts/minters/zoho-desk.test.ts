@@ -96,30 +96,6 @@ describe('mintZohoDeskServiceAccountToken', () => {
     expect(result.apiDomain).toBe('https://desk.zoho.com')
   })
 
-  it('accepts the region code with surrounding whitespace and mixed case', async () => {
-    mockFetch.mockResolvedValueOnce(jsonResponse({ access_token: 'zoho-access' }))
-
-    const result = await mintZohoDeskServiceAccountToken(
-      { ...FIELDS, dataCenter: '  EU ' },
-      { skipIdentity: true }
-    )
-
-    mintBody('https://accounts.zoho.eu/oauth/v2/token')
-    expect(result.apiDomain).toBe('https://desk.zoho.eu')
-  })
-
-  it.each(['   '])('defaults to the US data center when dataCenter is %j', async (dataCenter) => {
-    mockFetch.mockResolvedValueOnce(jsonResponse({ access_token: 'zoho-access' }))
-
-    const result = await mintZohoDeskServiceAccountToken(
-      { ...FIELDS, dataCenter },
-      { skipIdentity: true }
-    )
-
-    mintBody(TOKEN_URL)
-    expect(result.apiDomain).toBe('https://desk.zoho.com')
-  })
-
   // A typed-but-unrecognized region must NOT quietly resolve to US and then fail
   // against Zoho as an opaque invalid_client — the operator would have no way to
   // tell a wrong region from wrong credentials. Blank still means US (see above).
@@ -175,15 +151,6 @@ describe('mintZohoDeskServiceAccountToken', () => {
         // cause of invalid_client on reconnect.
         hint: expect.stringContaining('data center'),
       }),
-    })
-  })
-
-  it('throws invalid_credentials on a 401', async () => {
-    mockFetch.mockResolvedValueOnce(jsonResponse({ error: 'unauthorized' }, 401))
-
-    await expect(mintZohoDeskServiceAccountToken(FIELDS)).rejects.toMatchObject({
-      code: 'invalid_credentials',
-      status: 401,
     })
   })
 

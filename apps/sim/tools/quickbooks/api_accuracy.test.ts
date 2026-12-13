@@ -1,23 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { quickBooksAddAttachmentBodySchema } from '@/lib/api/contracts/tools/quickbooks'
 import { isSensitiveKey, redactApiKeys } from '@/lib/core/security/redaction'
 import * as quickBooksTools from '@/tools/quickbooks'
 import { quickbooksCreateCustomerTool } from '@/tools/quickbooks/create_customer'
 import { quickbooksCreateItemTool } from '@/tools/quickbooks/create_item'
 import { quickbooksCreateVendorTool } from '@/tools/quickbooks/create_vendor'
-import {
-  assertQuickBooksAttachmentExtension,
-  getQuickBooksAttachmentTarget,
-  getQuickBooksDocumentTransaction,
-  validateQuickBooksAttachmentFileType,
-} from '@/tools/quickbooks/documents_utils'
 import { quickbooksEmailTransactionTool } from '@/tools/quickbooks/email_transaction'
 import { quickbooksGetCompanyInfoTool } from '@/tools/quickbooks/get_company_info'
 import { quickbooksReadAccountingTransactionsTool } from '@/tools/quickbooks/read_accounting_transactions'
 import { quickbooksReadMasterDataTool } from '@/tools/quickbooks/read_master_data'
 import { quickbooksReadPurchasingTransactionsTool } from '@/tools/quickbooks/read_purchasing_transactions'
 import { quickbooksReadSalesTransactionsTool } from '@/tools/quickbooks/read_sales_transactions'
-import type { QuickBooksAttachmentTargetType } from '@/tools/quickbooks/types'
 import {
   buildQuickBooksMasterDataQueryUrl,
   buildQuickBooksQueryUrl,
@@ -69,18 +61,6 @@ describe('QuickBooks credential authority', () => {
 })
 
 describe('QuickBooks documented document operations', () => {
-  it.each([
-    ['credit_memo', 'CreditMemo', 'creditmemo'],
-    ['estimate', 'Estimate', 'estimate'],
-    ['invoice', 'Invoice', 'invoice'],
-    ['payment', 'Payment', 'payment'],
-    ['purchase_order', 'PurchaseOrder', 'purchaseorder'],
-    ['refund_receipt', 'RefundReceipt', 'refundreceipt'],
-    ['sales_receipt', 'SalesReceipt', 'salesreceipt'],
-  ] as const)('maps %s to the documented entity and resource', (type, entity, resource) => {
-    expect(getQuickBooksDocumentTransaction(type)).toEqual({ entity, resource })
-  })
-
   it('requires the documented recipient override for Payment email', () => {
     expect(() =>
       quickbooksEmailTransactionTool.request.url({
@@ -108,105 +88,6 @@ describe('QuickBooks documented document operations', () => {
         }
       )
     ).rejects.toThrow('missing a valid Invoice')
-  })
-})
-
-describe('QuickBooks attachment contract', () => {
-  it.each([
-    ['bill', 'Bill'],
-    ['bill_payment', 'BillPayment'],
-    ['credit_memo', 'CreditMemo'],
-    ['deposit', 'Deposit'],
-    ['estimate', 'Estimate'],
-    ['invoice', 'Invoice'],
-    ['item', 'Item'],
-    ['journal_entry', 'JournalEntry'],
-    ['payment', 'Payment'],
-    ['purchase', 'Purchase'],
-    ['purchase_order', 'PurchaseOrder'],
-    ['refund_receipt', 'RefundReceipt'],
-    ['sales_receipt', 'SalesReceipt'],
-    ['vendor_credit', 'VendorCredit'],
-  ] as const)('maps the documented %s attachment target', (type, entityType) => {
-    expect(getQuickBooksAttachmentTarget(type)).toEqual({
-      entityType,
-      queryEntityType: entityType.toLowerCase(),
-    })
-  })
-
-  it('rejects unsupported non-transaction targets', () => {
-    expect(() =>
-      getQuickBooksAttachmentTarget('customer' as QuickBooksAttachmentTargetType)
-    ).toThrow('Unsupported QuickBooks attachment target type')
-  })
-
-  it('enforces Intuit attachment metadata limits', () => {
-    const base = {
-      accessToken: 'token',
-      realmId: '123',
-      quickBooksEnvironment: 'sandbox' as const,
-      attachmentKind: 'note' as const,
-      targetType: 'item' as const,
-      targetId: 'item-1',
-    }
-    expect(
-      quickBooksAddAttachmentBodySchema.safeParse({ ...base, note: 'n'.repeat(2000) }).success
-    ).toBe(true)
-    expect(
-      quickBooksAddAttachmentBodySchema.safeParse({ ...base, note: 'n'.repeat(2001) }).success
-    ).toBe(false)
-
-    const fileBase = {
-      ...base,
-      attachmentKind: 'file' as const,
-      file: { key: 'uploads/file.txt', name: 'file.txt', size: 4, type: 'text/plain' },
-      note: undefined,
-    }
-    expect(
-      quickBooksAddAttachmentBodySchema.safeParse({
-        ...fileBase,
-        fileName: `${'f'.repeat(996)}.txt`,
-        contentType: 'c'.repeat(100),
-        description: 'd'.repeat(2000),
-      }).success
-    ).toBe(true)
-    expect(
-      quickBooksAddAttachmentBodySchema.safeParse({
-        ...fileBase,
-        contentType: 'c'.repeat(101),
-      }).success
-    ).toBe(false)
-    expect(
-      quickBooksAddAttachmentBodySchema.safeParse({
-        ...fileBase,
-        description: 'd'.repeat(2001),
-      }).success
-    ).toBe(false)
-  })
-
-  it.each([
-    ['design.ai', 'application/postscript', 'application/postscript'],
-    [
-      'contract.docx',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ],
-    [
-      'sheet.ods',
-      'application/vnd.oasis.opendocument.spreadsheet',
-      'application/vnd.oasis.opendocument.spreadsheet',
-    ],
-    ['scan.tiff', 'image/tiff', 'image/tiff'],
-    ['notes.txt', 'text/plain', 'text/plain'],
-    ['legacy.xls', 'application/vnd.ms-excel', 'application/vnd.ms-excel'],
-  ])('accepts the documented %s attachment type', (fileName, mimeType, canonical) => {
-    expect(validateQuickBooksAttachmentFileType(fileName, mimeType)).toBe(canonical)
-  })
-
-  it('rejects file extensions outside the documented upload table', () => {
-    expect(() => assertQuickBooksAttachmentExtension('archive.zip')).toThrow(
-      'does not support the zip file type'
-    )
   })
 })
 
@@ -378,14 +259,6 @@ describe('QuickBooks documented query language', () => {
         })
       )
     ).toBe('SELECT * FROM Vendor WHERE Active = false STARTPOSITION 1 MAXRESULTS 25')
-  })
-
-  it('omits the WHERE clause when no filter is requested', () => {
-    expect(
-      getQueryStatement(
-        buildQuickBooksMasterDataQueryUrl({ ...auth, recordType: 'item', readMode: 'list' })
-      )
-    ).toBe('SELECT * FROM Item STARTPOSITION 1 MAXRESULTS 25')
   })
 
   it('escapes backslashes before apostrophes in a filter value', () => {

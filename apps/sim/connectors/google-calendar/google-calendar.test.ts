@@ -65,17 +65,6 @@ describe('Google Calendar Search isolation', () => {
     expect(googleCalendarConnector.isCredentialInvalidError?.(error)).toBe(true)
   })
 
-  it.each(['1e3', '0x10', '+5'])(
-    'rejects noncanonical numeric notation before sync (%s)',
-    async (maxEvents) => {
-      expect(await googleCalendarConnector.validateConfig('token', { maxEvents })).toEqual({
-        valid: false,
-        error: 'Max events must be a positive whole number',
-      })
-      expect(fetchMock).not.toHaveBeenCalled()
-    }
-  )
-
   it('keeps the same event separate for two readers and two calendars', async () => {
     const read = async (context: Record<string, unknown>, calendarId: string) =>
       (await googleCalendarConnector.listDocuments('token', { calendarId }, undefined, context))

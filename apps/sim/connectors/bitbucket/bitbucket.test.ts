@@ -36,26 +36,6 @@ function dirEntry(path: string) {
   return { type: 'commit_directory', path, commit: { hash: COMMIT } }
 }
 
-function _pullRequestFixture(id: number, overrides: Record<string, unknown> = {}) {
-  return {
-    id,
-    title: `PR ${id}`,
-    state: 'OPEN',
-    summary: {
-      raw: `Body of ${id}`,
-      markup: 'markdown',
-      html: `<p>Body of ${id}</p>`,
-    },
-    author: { display_name: 'Ada Lovelace', nickname: 'ada' },
-    created_on: '2026-01-01T00:00:00.000000+00:00',
-    updated_on: '2026-02-01T00:00:00.000000+00:00',
-    links: {
-      html: { href: `https://bitbucket.org/acme/widgets/pull-requests/${id}` },
-    },
-    ...overrides,
-  }
-}
-
 /** Routes by URL, because the number of lookups before a listing varies by phase. */
 function mockApi(routes: Array<[RegExp, () => Response]>) {
   mockFetch.mockImplementation(async (url: string) => {

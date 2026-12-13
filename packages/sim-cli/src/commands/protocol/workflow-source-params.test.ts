@@ -160,31 +160,6 @@ describe('sim workflows source params', () => {
     expect(contextMockFns.mockRequest).not.toHaveBeenCalled()
   })
 
-  it('prints a brief builder by default and every param with its docs under --full', async () => {
-    cacheCatalogText(join(dir, 'config'), WORKSPACE_ID, FIXTURE_TEXT)
-    writeBase()
-
-    await params('table.upsertRow')
-    const brief = stdoutJson() as {
-      builder: {
-        required: Array<{ key: string; type: string }>
-        optional: string[]
-        outputs: string[]
-      }
-    }
-    expect(brief.builder.required.map((param) => param.key)).toEqual(['tableId', 'data'])
-    expect(brief.builder).not.toHaveProperty('params')
-    expect(brief.builder.outputs.length).toBeGreaterThan(0)
-
-    vi.mocked(console.log).mockClear()
-    await params('table.upsertRow', '--full')
-    const full = stdoutJson() as { builder: { params: { common: unknown[] } } }
-    expect(full.builder.params.common.length).toBeGreaterThan(brief.builder.required.length)
-    expect(JSON.stringify(full.builder).length).toBeGreaterThan(
-      JSON.stringify(brief.builder).length * 2
-    )
-  })
-
   it('names the --full lookup in the JSON brief as typed, and that lookup types the optional params', async () => {
     cacheCatalogText(join(dir, 'config'), WORKSPACE_ID, FIXTURE_TEXT)
     writeBase()

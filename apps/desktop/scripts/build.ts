@@ -1,10 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { createLogger } from '@sim/logger'
 import { type BuildOptions, build } from 'esbuild'
 import postcss from 'postcss'
 import loadPostcssConfig from 'postcss-load-config'
 import { identityForOrigin } from './channels'
+
+const logger = createLogger('DesktopBuild')
 
 const watch = process.argv.includes('--watch')
 
@@ -19,20 +22,21 @@ if (
   !/^https:\/\/[^\s/]+$/.test(bakedDefaultOrigin) &&
   !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(bakedDefaultOrigin)
 ) {
-  console.error(
-    `SIM_DESKTOP_DEFAULT_ORIGIN must be a bare https origin or http://localhost (got "${bakedDefaultOrigin}")`
-  )
+  logger.error('SIM_DESKTOP_DEFAULT_ORIGIN must be a bare https origin or http://localhost', {
+    origin: bakedDefaultOrigin,
+  })
   process.exit(1)
 }
 if (bakedDefaultOrigin) {
-  console.log(`• Baking default server origin: ${bakedDefaultOrigin}`)
+  logger.info('Baking default server origin', { origin: bakedDefaultOrigin })
 }
 
-const appIcon = identityForOrigin(bakedDefaultOrigin).icon
+const identity = identityForOrigin(bakedDefaultOrigin)
 const generatedIcon = 'build/generated-icon.icon'
 rmSync(generatedIcon, { force: true, recursive: true })
-cpSync(appIcon, generatedIcon, { recursive: true })
-console.log(`• Selecting desktop icon: ${appIcon}`)
+cpSync(identity.icon, generatedIcon, { recursive: true })
+cpSync(identity.windowsIcon, 'build/generated-icon.ico')
+logger.info('Selecting desktop icon', { icon: identity.icon, windowsIcon: identity.windowsIcon })
 
 const common = {
   bundle: true,
@@ -50,6 +54,18 @@ const common = {
   },
 }
 
+/** The preloads of the windows that record and show meetings. */
+const meetingPreloads: BuildOptions = {
+  ...common,
+  entryPoints: {
+    'recorder-preload': 'src/preload/recorder.ts',
+    'meeting-pill-preload': 'src/preload/meeting-pill.ts',
+    'meeting-window-preload': 'src/preload/meeting-window.ts',
+  },
+  outdir: 'dist',
+  outExtension: { '.js': '.cjs' },
+}
+
 /** Bundles the shared EMCN components and app tokens for offline shell use. */
 const renderer: BuildOptions = {
   entryPoints: {
@@ -57,6 +73,9 @@ const renderer: BuildOptions = {
     offline: 'src/renderer/offline/index.tsx',
     dialog: 'src/renderer/dialog/index.tsx',
     'credential-picker': 'src/renderer/credential-picker/index.tsx',
+    'meeting-pill': 'src/renderer/meeting-pill/index.tsx',
+    recorder: 'src/renderer/recorder/index.ts',
+    'recorder-worklet': 'src/renderer/recorder/worklet.ts',
   },
   outdir: 'dist/renderer',
   bundle: true,
@@ -115,6 +134,7 @@ async function run(): Promise<void> {
       entryPoints: ['src/preload/credential-picker.ts'],
       outfile: 'dist/credential-picker-preload.cjs',
     })
+    const meetingPreloadsCtx = await context(meetingPreloads)
     const mainCtx = await context({
       ...common,
       entryPoints: ['src/main/index.ts'],
@@ -139,6 +159,7 @@ async function run(): Promise<void> {
       rendererCtx.watch(),
       shellPreloadCtx.watch(),
       credentialPickerPreloadCtx.watch(),
+      meetingPreloadsCtx.watch(),
     ])
     return
   }
@@ -149,6 +170,7 @@ async function run(): Promise<void> {
       entryPoints: ['src/preload/credential-picker.ts'],
       outfile: 'dist/credential-picker-preload.cjs',
     }),
+    build(meetingPreloads),
     build({ ...common, entryPoints: ['src/preload/shell.ts'], outfile: 'dist/shell-preload.cjs' }),
     build({ ...common, entryPoints: ['src/main/index.ts'], outfile: 'dist/main.cjs' }),
     build({ ...common, entryPoints: ['src/preload/index.ts'], outfile: 'dist/preload.cjs' }),
@@ -161,6 +183,6 @@ async function run(): Promise<void> {
 }
 
 run().catch((error) => {
-  console.error(error)
+  logger.error('Desktop build failed', { error })
   process.exit(1)
 })

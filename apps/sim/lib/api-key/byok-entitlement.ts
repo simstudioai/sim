@@ -11,7 +11,7 @@ import { isHosted } from '@/lib/core/config/env-flags'
  * metering and never charges anyone wrongly. The key material itself is never
  * cached — `getBYOKKey` reads the key rows fresh so revocation is immediate.
  */
-export const ORGANIZATION_BYOK_ENTITLEMENT_TTL_MS = 60 * 1000
+const ORGANIZATION_BYOK_ENTITLEMENT_TTL_MS = 60 * 1000
 
 /**
  * Resolved entitlements, with `LRUCache` supplying the TTL and the size bound.

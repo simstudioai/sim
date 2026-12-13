@@ -36,7 +36,19 @@ describe('withRouteHandler', () => {
     expect(seen[0]).toEqual(expect.objectContaining({ callChain: ['wf-1', 'wf-2'] }))
   })
 
-  it('resolves the sending client into the request context for logs and analytics', async () => {
+  it.each([
+    ['/api/auth/reset-password/live-token', '/api/auth/reset-password/[redacted]'],
+    [
+      '/api/credential-groups/enroll/live-token/oauth/option-1',
+      '/api/credential-groups/enroll/[redacted]/oauth/option-1',
+    ],
+    [
+      '/api/mothership/sandbox/live-token/api/v2/files',
+      '/api/mothership/sandbox/[redacted]/api/v2/files',
+    ],
+    ['/api/files/public/live-token', '/api/files/public/[redacted]'],
+    ['/api/auth/reset-password', '/api/auth/reset-password'],
+  ])('logs %s as %s, so a credential in the path never reaches the logs', async (path, logged) => {
     const seen: unknown[] = []
     vi.mocked(loggerMock.runWithRequestContext).mockImplementationOnce((context, fn) => {
       seen.push(context)
@@ -44,23 +56,9 @@ describe('withRouteHandler', () => {
     })
     const handler = withRouteHandler(async () => NextResponse.json({ ok: true }))
 
-    await handler(
-      new NextRequest('http://localhost/api/test', {
-        headers: { 'x-sim-client-info': 'cli/2.1.2; node/22.14.0; agent/claude-code' },
-      }),
-      undefined
-    )
+    await handler(new NextRequest(`http://localhost${path}`), undefined)
 
-    expect(seen[0]).toEqual(
-      expect.objectContaining({
-        client: expect.objectContaining({
-          surface: 'cli',
-          version: '2.1.2',
-          agent: 'claude-code',
-          source: 'header',
-        }),
-      })
-    )
+    expect(seen[0]).toEqual(expect.objectContaining({ path: logged }))
   })
 
   it('classifies errors after a client disconnect without using the unhandled fallback', async () => {

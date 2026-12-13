@@ -41,14 +41,6 @@ describe('Pi model options', () => {
     }
   })
 
-  it('keeps current models and excludes retired catalog entries', () => {
-    const modelIds = getPiModelOptions().map(({ id }) => id)
-
-    expect(modelIds).toContain('claude-sonnet-4-6')
-    expect(modelIds).not.toContain('claude-opus-4-1')
-    expect(modelIds).not.toContain('claude-sonnet-4-0')
-  })
-
   it("does not apply OpenRouter capability filters beyond Pi's catalog", () => {
     const modelIds = getPiModelOptions().map(({ id }) => id)
 

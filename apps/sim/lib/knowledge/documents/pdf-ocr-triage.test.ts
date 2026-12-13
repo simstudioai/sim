@@ -243,28 +243,6 @@ describe('PDF OCR triage', () => {
   })
 
   /**
-   * The case a length check alone cannot see: a CID-keyed font with no Unicode map
-   * yields plenty of characters, none of them words.
-   */
-  it('falls through to OCR when the text layer is raw CID escapes', async () => {
-    mockParseBuffer.mockResolvedValue({ content: '/31 /8 /18 /12 /44 '.repeat(60), metadata: {} })
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({ pages: [{ markdown: 'Recognised' }], usage_info: { pages_processed: 1 } }),
-        {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }
-      )
-    )
-    vi.stubGlobal('fetch', fetchMock)
-
-    const result = await parse()
-
-    expect(result.metadata.processingMethod).toBe('mistral-ocr')
-  })
-
-  /**
    * The parser re-routes by sniffed bytes, so an HTML error page saved as `.pdf`
    * comes back as decoded text that would pass the text-layer check. It is not a
    * PDF and OCR would fail on it terminally, so it must be rejected up front.

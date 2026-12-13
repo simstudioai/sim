@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { decrypt, encrypt } from '@sim/security/encryption'
+import { decrypt, encrypt, isHexEncryptionKey } from '@sim/security/encryption'
 import { sha256Hex } from '@sim/security/hash'
 import { generateSecureToken } from '@sim/security/tokens'
 import { toError } from '@sim/utils/errors'
@@ -16,7 +16,7 @@ function getApiEncryptionKey(): Buffer | null {
     )
     return null
   }
-  if (key.length !== 64) {
+  if (!isHexEncryptionKey(key)) {
     throw new Error('API_ENCRYPTION_KEY must be a 64-character hex string (32 bytes)')
   }
   return Buffer.from(key, 'hex')

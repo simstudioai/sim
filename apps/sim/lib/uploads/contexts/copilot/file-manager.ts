@@ -6,37 +6,6 @@ import { downloadFile, uploadFile } from '@/lib/uploads/core/storage-service'
 
 const logger = createLogger('CopilotFileManager')
 
-const SUPPORTED_FILE_TYPES = [
-  // Images
-  'image/jpeg',
-  'image/jpg',
-  'image/png',
-  'image/gif',
-  'image/webp',
-  'image/svg+xml',
-  // Documents
-  'application/pdf',
-  'text/plain',
-  'text/csv',
-  'text/markdown',
-  'text/html',
-  'application/json',
-  'application/xml',
-  'text/xml',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  'text/x-pptxgenjs',
-  'text/x-docxjs',
-  'text/x-python-pdf',
-  'text/x-python-xlsx',
-]
-
-/**
- * Check if a MIME type is supported for copilot attachments
- */
-export function isSupportedFileType(mimeType: string): boolean {
-  return SUPPORTED_FILE_TYPES.includes(mimeType.toLowerCase())
-}
-
 export interface CopilotStoredFile {
   id: string
   key: string

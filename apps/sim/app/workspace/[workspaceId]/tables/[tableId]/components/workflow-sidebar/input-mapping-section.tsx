@@ -43,7 +43,7 @@ export function InputMappingSection({
       </Label>
       {namedFields.length === 0 ? (
         <p className='pl-0.5 text-[var(--text-tertiary)] text-caption'>
-          This workflow has no Start block inputs.
+          This workflow has no inputs.
         </p>
       ) : (
         <div className='flex flex-col gap-2'>
@@ -64,12 +64,12 @@ export function InputMappingSection({
               <Label className='text-small'>Column</Label>
               <ChipCombobox
                 searchable
-                searchPlaceholder='Search columns…'
+                searchPlaceholder='Search columns...'
                 className='w-full'
                 dropdownWidth='trigger'
                 maxHeight={240}
                 disabled={columns.length === 0}
-                emptyMessage='No columns.'
+                emptyMessage='No columns'
                 placeholder='Select a column'
                 options={columns}
                 value={value[field.name] ?? ''}

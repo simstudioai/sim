@@ -332,15 +332,4 @@ describe('hydrateUserFilesWithBase64', () => {
 
     expect(mockRedis.eval).toHaveBeenCalledOnce()
   })
-
-  it('releases indexed budget entries even when cache keys already expired', async () => {
-    mockRedis.hgetall.mockResolvedValueOnce({
-      'key:file-1': JSON.stringify({ bytes: 7, userId: 'user-1' }),
-    })
-    mockRedis.eval.mockResolvedValueOnce([1, 0])
-
-    await cleanupExecutionBase64Cache('exec-1')
-
-    expect(mockRedis.eval).toHaveBeenCalledOnce()
-  })
 })

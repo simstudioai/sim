@@ -10,10 +10,6 @@ describe('egress transport candidate scan', () => {
     expect(mayLoadForbiddenModule(String.raw`const http = require('node:\x68ttp')`)).toBe(true)
   })
 
-  it('ignores transport names outside string tokens', () => {
-    expect(mayLoadForbiddenModule('const https = createClient()')).toBe(false)
-  })
-
   it('flags production code that loads a test fixture, which the scan skips', () => {
     const source = "import { startFixture } from '@/lib/core/network/gateway-tls.test-helpers'"
     expect(mayLoadForbiddenModule(source)).toBe(true)

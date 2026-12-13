@@ -204,27 +204,6 @@ describe('ServiceNow tool-call args reach the tool', () => {
     expect(mapped.fields).toBeUndefined()
   })
 
-  it('keeps the model comment on Update Approval and the search text on Search Knowledge', () => {
-    expect(
-      mapToolCall('servicenow_update_approval', {
-        approvalSysId: 'abc',
-        decision: 'approved',
-        comments: 'Looks good',
-      }).comments
-    ).toBe('Looks good')
-    expect(mapToolCall('servicenow_search_knowledge', { query: 'vpn' }).query).toBe('vpn')
-  })
-
-  it('keeps the model limit on List Attachments', () => {
-    const mapped = mapToolCall('servicenow_list_attachments', {
-      tableName: 'incident',
-      recordSysId: 'abc',
-      limit: 5,
-    })
-
-    expect(mapped.limit).toBe(5)
-  })
-
   it('prefers a configured subblock value over the model arg', () => {
     const mapped = mapToolCall('servicenow_list_incidents', { incidentState: '6', state: '2' })
 

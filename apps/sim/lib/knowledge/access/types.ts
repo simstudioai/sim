@@ -71,7 +71,7 @@ export interface GitHubInstallationReadGrant {
 export type KnowledgeAccessScope = WorkspaceAccessScope | UserAccessScope
 
 /** Source permissions: the indexed OR clause, optionally narrowed by additional OR clauses. */
-export interface SourceDocumentAcl {
+interface SourceDocumentAcl {
   acl: readonly string[]
   requirements: readonly (readonly string[])[]
 }

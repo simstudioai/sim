@@ -29,12 +29,16 @@ export const getAllowedProvidersContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: z.object({
+      /**
+       * Every provider the deployment hides: those `BLACKLISTED_PROVIDERS` names and, when
+       * `ALLOWED_MODEL_PROVIDERS` is set, every provider it leaves out.
+       */
       blacklistedProviders: z.array(z.string()),
     }),
   },
 })
 
-export const integrationAvailabilitySchema = z.object({
+const integrationAvailabilitySchema = z.object({
   type: z.string().min(1),
   state: z.enum(['ready', 'limited', 'unavailable', 'misconfigured']),
   oauthAvailable: z.boolean(),
@@ -42,12 +46,10 @@ export const integrationAvailabilitySchema = z.object({
 
 export type IntegrationAvailabilityResponse = z.output<typeof integrationAvailabilitySchema>
 
-export const oauthServiceAvailabilitySchema = z.object({
+const oauthServiceAvailabilitySchema = z.object({
   providerId: z.string().min(1).max(200),
   available: z.boolean(),
 })
-
-export type OAuthServiceAvailabilityResponse = z.output<typeof oauthServiceAvailabilitySchema>
 
 export const getAllowedIntegrationsContract = defineRouteContract({
   method: 'GET',

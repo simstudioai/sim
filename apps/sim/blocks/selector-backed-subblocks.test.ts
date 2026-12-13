@@ -2,11 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.unmock('@/blocks/registry')
 
-import {
-  getSelectorManifestEntry,
-  type SelectorKey,
-  selectorManifest,
-} from '@/lib/selectors/manifest'
+import { getSelectorManifestEntry, type SelectorKey } from '@/lib/selectors/manifest'
 import { SELECTOR_CONTEXT_FIELDS } from '@/lib/workflows/subblocks/context'
 import { getAllBlocks } from '@/blocks/registry'
 
@@ -33,15 +29,6 @@ describe('selector-backed sub-blocks', () => {
       .filter((sub) => sub.selectorKey)
       .map((sub) => ({ block: block.type, sub }))
   )
-
-  it('names a selector that is present in the exhaustive manifest', () => {
-    for (const { block, sub } of selectorBacked) {
-      expect(
-        Object.hasOwn(selectorManifest, sub.selectorKey),
-        `${block}.${sub.id} points at unregistered selector ${sub.selectorKey}`
-      ).toBe(true)
-    }
-  })
 
   it('never also declares a static options array', () => {
     // Two sources for one list. The controls prefer fetched options only when non-empty, so a

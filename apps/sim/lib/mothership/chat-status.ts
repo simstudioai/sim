@@ -15,7 +15,7 @@ import { createPubSubChannel, type PubSubChannel } from '@/lib/events/pubsub'
  * A workspace event names the chat's owner when the publisher knows it, so each member's stream
  * can tell their own chats from teammates'. Events from older pods carry no owner.
  */
-export type ChatStatusOwner =
+type ChatStatusOwner =
   | { workspaceId: string; userId?: string; organizationId?: never }
   | { organizationId: string; userId: string; workspaceId?: never }
 

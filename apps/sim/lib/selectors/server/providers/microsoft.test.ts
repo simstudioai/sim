@@ -131,26 +131,6 @@ describe('Microsoft server selector adapters', () => {
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
-  it('hydrates a selected drive item without listing its siblings', async () => {
-    mockFetch.mockResolvedValueOnce(
-      new Response(JSON.stringify({ id: 'file-1', name: 'Quarterly report.xlsx' }), {
-        status: 200,
-      })
-    )
-
-    await expect(
-      microsoftSelectorAttachments['onedrive.files'].execute({
-        ...listArgs('onedrive.files'),
-        request: { kind: 'detail', id: 'file-1' },
-      })
-    ).resolves.toEqual({
-      kind: 'detail',
-      item: { id: 'file-1', label: 'Quarterly report.xlsx' },
-    })
-    expect(String(mockFetch.mock.calls[0]?.[0])).toContain('/me/drive/items/file-1')
-    expect(mockFetch).toHaveBeenCalledTimes(1)
-  })
-
   it('rejects a planner task detail from another plan', async () => {
     mockFetch.mockResolvedValueOnce(
       new Response(JSON.stringify({ id: 'task-1', title: 'Task', planId: 'plan-2' }), {

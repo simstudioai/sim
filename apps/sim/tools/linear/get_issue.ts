@@ -1,5 +1,5 @@
 import type { LinearGetIssueParams, LinearGetIssueResponse } from '@/tools/linear/types'
-import { ISSUE_OUTPUT_PROPERTIES } from '@/tools/linear/types'
+import { ISSUE_EXTENDED_OUTPUT_PROPERTIES } from '@/tools/linear/types'
 import { linearAuthorizationHeader } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -41,6 +41,28 @@ export const linearGetIssueTool: ToolConfig<LinearGetIssueParams, LinearGetIssue
         query GetIssue($id: String!) {
           issue(id: $id) {
             id
+            identifier
+            priorityLabel
+            branchName
+            startedAt
+            creator {
+              id
+              name
+              email
+            }
+            cycle {
+              id
+              number
+              name
+            }
+            parent {
+              id
+              title
+            }
+            projectMilestone {
+              id
+              name
+            }
             title
             description
             priority
@@ -103,6 +125,11 @@ export const linearGetIssueTool: ToolConfig<LinearGetIssueParams, LinearGetIssue
       output: {
         issue: {
           id: issue.id,
+          identifier: issue.identifier,
+          priorityLabel: issue.priorityLabel,
+          branchName: issue.branchName,
+          startedAt: issue.startedAt,
+          creator: issue.creator,
           title: issue.title,
           description: issue.description,
           priority: issue.priority,
@@ -118,6 +145,13 @@ export const linearGetIssueTool: ToolConfig<LinearGetIssueParams, LinearGetIssue
           assignee: issue.assignee,
           teamId: issue.team?.id,
           projectId: issue.project?.id,
+          cycleId: issue.cycle?.id,
+          cycleNumber: issue.cycle?.number,
+          cycleName: issue.cycle?.name,
+          parentId: issue.parent?.id,
+          parentTitle: issue.parent?.title,
+          projectMilestoneId: issue.projectMilestone?.id,
+          projectMilestoneName: issue.projectMilestone?.name,
           labels: issue.labels?.nodes || [],
         },
       },
@@ -128,7 +162,7 @@ export const linearGetIssueTool: ToolConfig<LinearGetIssueParams, LinearGetIssue
     issue: {
       type: 'object',
       description: 'The issue with full details',
-      properties: ISSUE_OUTPUT_PROPERTIES,
+      properties: ISSUE_EXTENDED_OUTPUT_PROPERTIES,
     },
   },
 }

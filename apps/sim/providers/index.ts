@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import { getApiKeyWithBYOK } from '@/lib/api-key/byok'
+import { getApiKeyWithBYOK, MissingApiKeyError } from '@/lib/api-key/byok'
 import { HostedKeyRequiresPaidPlanError } from '@/lib/billing/core/hosted-key-access'
 import { env, envNumber } from '@/lib/core/config/env'
 import type { ConversationUsageTotal } from '@/lib/memory/conversation-types'
@@ -39,7 +39,11 @@ import {
 } from '@/providers/file-attachments.server'
 import { isEvaluationModel, isKnownModelId, supportsTemperature } from '@/providers/models'
 import { getProviderExecutor } from '@/providers/registry'
-import { addSettledCost, recordJournaledModelCost } from '@/providers/run-usage-limit'
+import {
+  addSettledCost,
+  recordJournaledModelCost,
+  releaseHeldCallCost,
+} from '@/providers/run-usage-limit'
 import {
   type ProviderRuntimeContext,
   runWithProviderRuntimeContext,
@@ -253,7 +257,7 @@ export async function executeProviderRequest(
     throw new Error('The selected model and request must use the same evaluation or chat modality')
   }
 
-  let resolvedRequest = sanitizeRequest(request)
+  let resolvedRequest: ProviderRequest = { ...sanitizeRequest(request), byokBaseUrl: undefined }
   let isBYOK = false
 
   if (request.workspaceId) {
@@ -266,7 +270,11 @@ export async function executeProviderRequest(
         request.abortSignal,
         runtimeContext?.executionContext?.metadata.billingAttribution
       )
-      resolvedRequest = { ...resolvedRequest, apiKey: result.apiKey }
+      resolvedRequest = {
+        ...resolvedRequest,
+        apiKey: result.apiKey,
+        byokBaseUrl: result.baseUrl ?? undefined,
+      }
       isBYOK = result.isBYOK
       logger.info('API key resolved', {
         provider: providerId,
@@ -279,6 +287,8 @@ export async function executeProviderRequest(
       // A free payer refused Sim's hosted key is an expected outcome, not a fault.
       if (error instanceof HostedKeyRequiresPaidPlanError) {
         logger.info('Hosted key refused for a free payer', details)
+      } else if (error instanceof MissingApiKeyError) {
+        logger.info('No API key for the model', details)
       } else {
         logger.error('Failed to resolve API key:', details)
       }
@@ -437,6 +447,9 @@ export async function executeProviderRequest(
         uploadRemovals
       )
       return await provider.executeRequest(modelSafeRequest)
+    } catch (error) {
+      await releaseHeldCallCost(requestRuntimeContext)
+      throw error
     } finally {
       if (runtimeContext?.executionContext?.sideEffects) {
         await Promise.all(uploadRemovals.map((remove) => remove()))

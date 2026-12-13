@@ -75,12 +75,11 @@ interface TrustedWorkflowToolExecutionBase {
   status: 'completed' | 'failed' | 'cancelled'
 }
 
-export interface TrustedWorkflowToolExecutionWithoutContent
-  extends TrustedWorkflowToolExecutionBase {
+interface TrustedWorkflowToolExecutionWithoutContent extends TrustedWorkflowToolExecutionBase {
   contentAvailable: false
 }
 
-export interface TrustedWorkflowToolExecutionWithContent extends TrustedWorkflowToolExecutionBase {
+interface TrustedWorkflowToolExecutionWithContent extends TrustedWorkflowToolExecutionBase {
   contentAvailable: true
   finalOutput?: unknown
   error?: string

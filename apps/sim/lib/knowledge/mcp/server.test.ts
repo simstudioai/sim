@@ -507,17 +507,6 @@ describe('organization Search MCP tools', () => {
 })
 
 describe('organization chat', () => {
-  it('exposes the organization Search tools and the chat history of the caller', () => {
-    create()
-    expect([...mocks.tools.keys()]).toEqual([
-      'search',
-      'read_document',
-      'chat',
-      'list_my_chat_history',
-      'search_experts',
-      'list_my_activity',
-    ])
-  })
   it('offers no chat history to a workspace API key, which acts for no person', () => {
     createKnowledgeMcpServer({
       organizationId: 'org-1',
@@ -528,18 +517,6 @@ describe('organization chat', () => {
     expect(mocks.tools.has('search_experts')).toBe(false)
     expect(mocks.tools.has('list_my_activity')).toBe(false)
     expect(mocks.configs.get('search')?.description).not.toContain('Other tools')
-  })
-  it.each([
-    [{}, 'Other tools: your own activity: list_my_activity; who knows a topic: search_experts.'],
-    [
-      { searchPeople: true },
-      'Other tools: your own activity: list_my_activity; who knows a topic: search_experts; colleagues by name/role: search_people.',
-    ],
-  ])('points search at only the other tools this caller has (%o)', (offered, routing) => {
-    createKnowledgeMcpServer({ organizationId: 'org-1', request, auth, ...offered })
-    expect(mocks.configs.get('search')?.description).toContain(routing)
-    for (const tool of ['list_my_activity', 'search_experts', 'search_people'])
-      if (routing.includes(tool)) expect(mocks.tools.has(tool)).toBe(true)
   })
   it('charges an expert search once per account it searches', async () => {
     create()

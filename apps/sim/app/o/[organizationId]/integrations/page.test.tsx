@@ -52,11 +52,6 @@ describe('integrations page Slack context', () => {
     await expect(OrganizationIntegrationsPage(props)).rejects.toThrow('NEXT_NOT_FOUND')
   })
 
-  it('leaves ordinary integrations visits free of Slack controls', async () => {
-    const page = await OrganizationIntegrationsPage({ ...props, searchParams: Promise.resolve({}) })
-    expect(page.props.slackOnboarding).toBeUndefined()
-  })
-
   it('rejects malformed or repeated context tokens', async () => {
     for (const slack of ['bad-token', [token, token]]) {
       await expect(

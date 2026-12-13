@@ -161,7 +161,7 @@ function createInvocationProvenanceReporter(
  *   that the credential or endpoint has just been fixed and the cooldown would
  *   only delay the recovery the user is watching for.
  */
-export type McpDiscoveryRefresh = 'cache-aside' | 'skip-cache' | 'force'
+type McpDiscoveryRefresh = 'cache-aside' | 'skip-cache' | 'force'
 
 type DiscoveryOutcome =
   | { kind: 'cached'; tools: McpTool[] }

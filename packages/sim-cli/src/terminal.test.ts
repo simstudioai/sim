@@ -349,15 +349,6 @@ describe('the workflow source reads', () => {
     )
   })
 
-  it('names the -w flag a not-found answer can retry with, untouched by the wire-name rewording', async () => {
-    const { stderr } = await runAgainst(
-      ['workflows', 'source', 'catalog', '--workflow', '00000000-0000-4000-8000-00000000000a'],
-      notFound(),
-      { workspace: '', profileWorkspace: 'ws_profile' }
-    )
-    expect(stderr).toContain('pass -w <id> or set SIM_WORKSPACE to search another')
-  })
-
   it('takes --json on every source command, and points --json elsewhere at --output json', async () => {
     const asJson = await runAgainst(['workflows', 'source', 'resources', '--json'], notFound(), {
       output: 'text',

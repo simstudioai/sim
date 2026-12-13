@@ -86,7 +86,7 @@ const validateFieldName = (name: string): string => name.replace(/[\x00-\x1F"\\]
 
 const jsonHighlight = (code: string): string => highlight(code, languages.json, 'json')
 
-export function FieldFormat({
+function FieldFormat({
   blockId,
   subBlockId,
   isPreview = false,
@@ -413,7 +413,7 @@ export function FieldFormat({
       >
         <Button variant='ghost' onClick={addField} disabled={isReadOnly} className='h-auto p-0'>
           <Plus className='size-[14px]' />
-          <span className='sr-only'>Add {title}</span>
+          <span className='sr-only'>Add {title.toLowerCase()}</span>
         </Button>
         <Button
           variant='ghost'
@@ -422,7 +422,7 @@ export function FieldFormat({
           className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)] hover-hover:opacity-90'
         >
           <Trash className='size-[14px]' />
-          <span className='sr-only'>Delete Field</span>
+          <span className='sr-only'>Delete field</span>
         </Button>
       </div>
     </div>
@@ -798,5 +798,3 @@ export function ResponseFormat(
     />
   )
 }
-
-export type { Field as InputField, Field as ResponseField }

@@ -98,6 +98,7 @@ import { checkAgentUrl } from '@/main/browser-agent/url-guard'
 import { clearCredentials, fillCoordinator, initFillCoordinator } from '@/main/browser-credentials'
 import type { ConfigStore } from '@/main/config'
 import { trackInputActivity } from '@/main/input-activity'
+import { desktopFeatures } from '@/shared/platform-features'
 
 const logger = createLogger('BrowserAgentDriver')
 
@@ -853,20 +854,6 @@ export function initDriver(
   )
 }
 
-/** Safe recent download metadata for one chat; host paths never cross the bridge. */
-export function getDownloadsState(scopeId: string): BrowserDownloadsState {
-  return session.getBrowserDownloadsState(scopeId)
-}
-
-/** Opens one chat's recent downloads as a native menu above the browser page. */
-export function showDownloadsMenu(
-  scopeId: string,
-  ownerWindow: BrowserWindow,
-  anchor: { x: number; y: number }
-): boolean {
-  return session.showBrowserDownloadsMenu(scopeId, ownerWindow, anchor)
-}
-
 /** Opens the browser's native overflow menu above the embedded page. */
 export function showToolbarMenu(
   scopeId: string,
@@ -932,8 +919,7 @@ export function showToolbarMenu(
       },
     },
     { label: 'Passwords', click: () => sendCommand('passwords') },
-    // The importer is macOS-only; elsewhere this would open a dead end.
-    ...(process.platform === 'darwin'
+    ...(desktopFeatures(process.platform).browserImport
       ? [{ label: 'Import Passwords', click: () => sendCommand('import') }]
       : []),
     { type: 'separator' },
@@ -945,11 +931,6 @@ export function showToolbarMenu(
     y: Math.round(anchor.y),
   })
   return true
-}
-
-/** Reveals a completed browser download without opening the downloaded file. */
-export function showDownloadInFolder(scopeId: string, downloadId: string): boolean {
-  return session.showBrowserDownloadInFolder(scopeId, downloadId)
 }
 
 /** Activates a chat's isolated browser state and publishes its current header. */

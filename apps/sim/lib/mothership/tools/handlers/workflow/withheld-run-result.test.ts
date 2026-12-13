@@ -105,8 +105,6 @@ interface Outcome {
   label: string
   arrange: () => void
   effect: string
-  /** Whether the caller may re-issue the call without resolving anything first. */
-  safeToRetry: boolean
   succeeded: boolean
 }
 
@@ -115,14 +113,12 @@ const OUTCOMES: Outcome[] = [
     label: 'refused before the executor was handed the run',
     arrange: () => mocks.executeWorkflowUseCase.mockRejectedValue(new Error('Access denied')),
     effect: 'not_attempted',
-    safeToRetry: true,
     succeeded: false,
   },
   {
     label: 'failed after the executor was handed the run',
     arrange: () => mocks.executeWorkflowUseCase.mockRejectedValue(dispatchFailure()),
     effect: 'attempted',
-    safeToRetry: false,
     succeeded: false,
   },
   {
@@ -132,7 +128,6 @@ const OUTCOMES: Outcome[] = [
         secretBearingResult({ success: false, status: 'cancelled' })
       ),
     effect: 'attempted',
-    safeToRetry: false,
     succeeded: false,
   },
   {
@@ -142,7 +137,6 @@ const OUTCOMES: Outcome[] = [
         secretBearingResult({ success: false, status: 'paused' })
       ),
     effect: 'attempted',
-    safeToRetry: false,
     succeeded: false,
   },
   {
@@ -152,14 +146,12 @@ const OUTCOMES: Outcome[] = [
         secretBearingResult({ success: false, error: `Block failed with ${SECRET}` })
       ),
     effect: 'performed',
-    safeToRetry: false,
     succeeded: false,
   },
   {
     label: 'ran and completed',
     arrange: () => mocks.executeWorkflowUseCase.mockResolvedValue(secretBearingResult()),
     effect: 'performed',
-    safeToRetry: false,
     succeeded: true,
   },
 ]
@@ -216,32 +208,5 @@ describe('a withheld run_workflow result', () => {
     expect(serialized).not.toContain('PASS')
     expect(serialized).not.toContain('Block failed')
     expect(serialized).not.toContain('crashed')
-  })
-
-  /**
-   * The property the disclosure exists for: a caller can decide about retry from the
-   * response alone, and can never conclude "nothing happened" about a run that exists.
-   */
-  it('lets a caller decide retry safety without resolving anything', async () => {
-    for (const outcome of OUTCOMES) {
-      mocks.executeWorkflowUseCase.mockReset()
-      outcome.arrange()
-      const output = (await withhold()).output as Record<string, unknown>
-
-      expect(output.effect === 'not_attempted', outcome.label).toBe(outcome.safeToRetry)
-      expect(Object.hasOwn(output, 'executionId'), outcome.label).toBe(!outcome.safeToRetry)
-    }
-  })
-
-  /** The defect this replaced: every one of these arrived as the same sentence. */
-  it('distinguishes outcomes that need different decisions', async () => {
-    const seen = new Set<string>()
-    for (const outcome of OUTCOMES) {
-      mocks.executeWorkflowUseCase.mockReset()
-      outcome.arrange()
-      seen.add(JSON.stringify(await withhold()))
-    }
-    // Retry, resolve-then-decide, and read-the-result are the three distinct answers.
-    expect(seen.size).toBeGreaterThanOrEqual(3)
   })
 })

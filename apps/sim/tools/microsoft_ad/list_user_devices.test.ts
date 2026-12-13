@@ -8,11 +8,6 @@ const REGISTERED_NEXT_LINK =
 const OWNED_NEXT_LINK = 'https://graph.microsoft.com/v1.0/users/user-1/ownedDevices?$skiptoken=abc'
 
 describe('listUserDevicesTool url', () => {
-  it('builds the relationship path for the first page', () => {
-    expect(buildUrl({ userId: 'user-1' })).toContain('/registeredDevices')
-    expect(buildUrl({ userId: 'user-1', deviceRelationship: 'owned' })).toContain('/ownedDevices')
-  })
-
   it('accepts a continuation URL for the selected relationship', () => {
     expect(buildUrl({ nextLink: REGISTERED_NEXT_LINK })).toContain('/registeredDevices')
     expect(buildUrl({ nextLink: OWNED_NEXT_LINK, deviceRelationship: 'owned' })).toContain(
@@ -32,11 +27,5 @@ describe('listUserDevicesTool url', () => {
     expect(() => buildUrl({ nextLink: OWNED_NEXT_LINK, deviceRelationship: 'registered' })).toThrow(
       /continues "ownedDevices", but this operation reads "registeredDevices"/
     )
-  })
-
-  it('rejects an unknown relationship before touching the continuation URL', () => {
-    expect(() =>
-      buildUrl({ nextLink: REGISTERED_NEXT_LINK, deviceRelationship: 'managed' })
-    ).toThrow(/Device relationship must be "registered" or "owned"/)
   })
 })

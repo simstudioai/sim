@@ -1,13 +1,20 @@
 import { createLogger } from '@sim/logger'
 import { signOut } from '@/lib/auth/client'
+import { getDesktopBridge } from '@/lib/desktop'
 import { clearUserData } from '@/stores'
 
 const logger = createLogger('SignOut')
 
-/** Reloads the page if any in-memory user state could not be cleared. */
-export async function signOutAndRedirect(navigate: (href: string) => void): Promise<void> {
-  const logoutUrl = '/login?fromLogout=true'
+/**
+ * Signs out, clears in-memory user state, then opens `href`; reloads the page instead if any
+ * in-memory user state could not be cleared.
+ */
+export async function signOutAndRedirect(
+  navigate: (href: string) => void,
+  href = '/login?fromLogout=true'
+): Promise<void> {
   let canNavigateInApp = false
+  getDesktopBridge()?.signingOut?.()
 
   try {
     const [, inMemoryResetSucceeded] = await Promise.all([signOut(), clearUserData()])
@@ -16,6 +23,6 @@ export async function signOutAndRedirect(navigate: (href: string) => void): Prom
     logger.error('Error signing out:', { error })
   }
 
-  if (canNavigateInApp) navigate(logoutUrl)
-  else window.location.assign(logoutUrl)
+  if (canNavigateInApp) navigate(href)
+  else window.location.assign(href)
 }

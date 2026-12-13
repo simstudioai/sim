@@ -3,7 +3,7 @@ import { and, eq, gte, inArray, isNull, lte, type SQL, sql } from 'drizzle-orm'
 import type { WorkspaceSearchFilters } from '@/lib/knowledge/search/filters'
 
 /** The date window a filter asks for, on the document row; nothing when none is asked. */
-export function searchDateFilterCondition(filters?: WorkspaceSearchFilters): SQL | undefined {
+function searchDateFilterCondition(filters?: WorkspaceSearchFilters): SQL | undefined {
   if (!filters?.modifiedAfter && !filters?.modifiedBefore) return undefined
   return and(
     filters.modifiedAfter

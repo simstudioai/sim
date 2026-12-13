@@ -1,6 +1,6 @@
 ---
 title: Microsoft Teams
-description: Manage messages, reactions, and members in Teams
+description: Manage messages, chats, channels, reactions, and members in Teams
 integration:
   type: "microsoft_teams"
   color: "#FFFFFF"
@@ -48,10 +48,11 @@ Sim requests these scopes when someone connects a Microsoft Teams account. For a
 | `offline_access` | Access account when not using the application |
 | `Files.Read` | Read OneDrive files |
 | `Sites.Read.All` | Read documents and list items in all SharePoint sites |
+| `Files.ReadWrite` | Upload files you attach to Teams messages to your OneDrive |
 
 ## Use the block [#usage-instructions]
 
-Read, write, update, and delete chat and channel messages. Reply to messages, add reactions, and list teams, chats, channels, and their members. Use trigger mode for message notifications in a selected chat, or an @mention of the outgoing webhook in a channel. Chat subscriptions request creation and update notifications, but Sim deduplicates them by subscription and message ID within a seven-day window. Later edits may not start a separate run. To mention users in messages, wrap their name in `<at>` tags: `<at>userName</at>`
+Read, write, update, and delete chat and channel messages. Reply to messages, list a thread's replies, add reactions, and list teams, chats, channels, and their members. Create chats and channels, add people to group chats, and rename channels. Sending files needs a Teams connection made with OneDrive upload permission; reconnect Microsoft Teams if file messages fail. Use trigger mode for message notifications in a selected chat, or an @mention of the outgoing webhook in a channel. Chat subscriptions request creation and update notifications, but Sim deduplicates them by subscription and message ID within a seven-day window. Later edits may not start a separate run. To mention users in messages, wrap their name in `<at>` tags: `<at>userName</at>`
 
 ## Actions
 
@@ -553,6 +554,136 @@ List all channels in a Microsoft Teams team
 | `channels` | array | Array of channels in the team |
 | `channelCount` | number | Total number of channels |
 | `hasMore` | boolean | Whether Graph indicated additional pages beyond this response |
+
+</ReferenceDetails>
+
+### Create Microsoft Teams Chat
+
+Create a one-on-one or group chat with other users. Returns the existing chat when a one-on-one chat with that user already exists.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `chatType` | string | Yes | Chat type: "oneOnOne" \(exactly one other member\) or "group" |
+| `members` | string | Yes | Comma-separated user IDs or user principal names \(e.g., "adele@contoso.com"\) of the other members. You are added automatically. |
+| `topic` | string | No | Chat title \(group chats only\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `chatId` | string | ID of the created or existing chat |
+| `chatType` | string | Chat type: oneOnOne or group |
+| `topic` | string | Chat title |
+| `webUrl` | string | Link to the chat in Teams |
+| `createdTime` | string | When the chat was created |
+
+</ReferenceDetails>
+
+### Add Microsoft Teams Chat Member
+
+Add a user to a group chat. One-on-one chats have a fixed roster, so create a group chat instead.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `chatId` | string | Yes | The ID of the group chat \(e.g., "19:abc123def456@thread.v2" - from chat listings\) |
+| `userId` | string | Yes | User ID or user principal name \(e.g., "adele@contoso.com"\) of the user to add |
+| `shareHistory` | boolean | No | Let the new member see the chat history from before they joined \(default false\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `chatId` | string | ID of the chat |
+| `membershipId` | string | ID of the new chat membership |
+| `userId` | string | The user that was added |
+
+</ReferenceDetails>
+
+### Create Microsoft Teams Channel
+
+Create a standard or private channel in a team. You become the owner of a private channel.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `teamId` | string | Yes | The ID of the team \(e.g., "12345678-abcd-1234-efgh-123456789012" - a GUID from team listings\) |
+| `displayName` | string | Yes | Channel name \(up to 50 characters\) |
+| `description` | string | No | Channel description |
+| `membershipType` | string | No | Channel type: "standard" \(default, visible to the whole team\) or "private" |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `teamId` | string | ID of the team |
+| `channelId` | string | ID of the created channel |
+| `displayName` | string | Channel name |
+| `description` | string | Channel description |
+| `membershipType` | string | Channel type: standard or private |
+| `webUrl` | string | Link to the channel in Teams |
+
+</ReferenceDetails>
+
+### Update Microsoft Teams Channel
+
+Rename a channel or change its description. A channel's type can't be changed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `teamId` | string | Yes | The ID of the team \(e.g., "12345678-abcd-1234-efgh-123456789012" - a GUID from team listings\) |
+| `channelId` | string | Yes | The ID of the channel \(e.g., "19:abc123def456@thread.tacv2" - from channel listings\) |
+| `displayName` | string | No | New channel name \(up to 50 characters\) |
+| `description` | string | No | New channel description |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `teamId` | string | ID of the team |
+| `channelId` | string | ID of the updated channel |
+| `updated` | boolean | Whether the channel was updated |
+
+</ReferenceDetails>
+
+### List Microsoft Teams Message Replies
+
+List the replies in a channel message thread
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `teamId` | string | Yes | The ID of the team \(e.g., "12345678-abcd-1234-efgh-123456789012" - a GUID from team listings\) |
+| `channelId` | string | Yes | The ID of the channel \(e.g., "19:abc123def456@thread.tacv2" - from channel listings\) |
+| `messageId` | string | Yes | The ID of the root message whose replies to list |
+| `top` | number | No | Number of replies per page \(1-50, default 50\) |
+| `pageToken` | string | No | Page token from a previous call \(nextPageToken\) to fetch the next page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `replies` | array | Replies, each with id, content, sender, timestamp, messageType, attachments, from, senderId, replyToId, importance, webUrl, contentType, mentions, and reactions |
+| `replyCount` | number | Number of replies in this page |
+| `hasMore` | boolean | Whether Graph indicated additional pages beyond this response |
+| `nextPageToken` | string | Pass as Page Token to fetch the next page; null on the last page |
 
 </ReferenceDetails>
 

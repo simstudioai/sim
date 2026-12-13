@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const DeleteApplicationSchema = z.object({
@@ -24,12 +20,6 @@ export const awsAppConfigDeleteApplicationContract = defineRouteContract({
   body: DeleteApplicationSchema,
   response: { mode: 'json', schema: DeleteApplicationResponseSchema },
 })
-export type AwsAppConfigDeleteApplicationRequest = ContractBodyInput<
-  typeof awsAppConfigDeleteApplicationContract
->
 export type AwsAppConfigDeleteApplicationBody = ContractBody<
-  typeof awsAppConfigDeleteApplicationContract
->
-export type AwsAppConfigDeleteApplicationResponse = ContractJsonResponse<
   typeof awsAppConfigDeleteApplicationContract
 >

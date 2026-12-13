@@ -121,7 +121,7 @@ export function PasswordsView({
           <SettingsEmptyState>
             {canImport
               ? 'No saved passwords yet. Import them from another browser to bring them over.'
-              : 'No saved passwords yet.'}
+              : 'No saved passwords yet'}
           </SettingsEmptyState>
         ) : (
           <>

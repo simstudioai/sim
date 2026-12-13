@@ -131,7 +131,7 @@ preserves existing membership, and permits JIT when disabled. These checks run
 the admission operation and Enterprise entitlement reads through PostgreSQL.
 
 The real PostgreSQL/Redis suite
-`lib/mothership/request/application/removal-stops-runs.integration.ts` verifies
+`lib/mothership/request/application/removal-stops-runs-*.integration.ts` verifies
 that deactivation writes durable Stops for admitted Chat runs, including concurrent
 interactive and headless admission. Reactivation cannot revive those runs or a
 headless run admitted during suspension. An existing account first provisioned

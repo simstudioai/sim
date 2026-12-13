@@ -300,7 +300,7 @@ describe('overage', () => {
       1_500
     )
 
-    expect(await calculateSubscriptionOverage(sub)).toBeCloseTo(500, 6)
+    expect(await calculateSubscriptionOverage({ ...sub, sponsorship: null })).toBeCloseTo(500, 6)
   })
 
   it('never bills usage on a contract outside self-serve', async () => {
@@ -319,7 +319,7 @@ describe('overage', () => {
       1_500
     )
 
-    expect(await calculateSubscriptionOverage(sub)).toBe(0)
+    expect(await calculateSubscriptionOverage({ ...sub, sponsorship: null })).toBe(0)
   })
 })
 

@@ -6,11 +6,7 @@ import {
   iamMaxItemsSchema,
   iamPaginationResponseShape,
 } from '@/lib/api/contracts/tools/aws/iam-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const Schema = z.object({
@@ -41,6 +37,4 @@ export const awsIamListRolesContract = defineRouteContract({
   body: Schema,
   response: { mode: 'json', schema: ListRolesResponseSchema },
 })
-export type AwsIamListRolesRequest = ContractBodyInput<typeof awsIamListRolesContract>
 export type AwsIamListRolesBody = ContractBody<typeof awsIamListRolesContract>
-export type AwsIamListRolesResponse = ContractJsonResponse<typeof awsIamListRolesContract>

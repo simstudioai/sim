@@ -339,10 +339,6 @@ export function buildOfferCreateOutputs(): Record<string, TriggerOutput> {
   } as Record<string, TriggerOutput>
 }
 
-export const buildApplicationUpdateOutputs = buildApplicationSubmitOutputs
-export const buildJobUpdateOutputs = buildJobCreateOutputs
-export const buildOfferUpdateOutputs = buildOfferCreateOutputs
-
 export function buildCandidateMergeOutputs(): Record<string, TriggerOutput> {
   return {
     ...coreOutputs,

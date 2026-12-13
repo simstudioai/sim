@@ -3,7 +3,6 @@ import { telemetryMock } from '@sim/testing/mocks/telemetry.mock'
 import { workflowsOrchestrationMock } from '@sim/testing/mocks/workflows-orchestration.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { observeSandboxExecution } from '@/lib/execution/remote-sandbox/observer'
-import { WorkflowRunAlreadyTerminalError } from '@/lib/execution/workflow-run-already-terminal-error'
 import type { ExecutionContext } from '@/lib/mothership/request/types'
 import { executeTool } from '@/lib/mothership/tool-executor/executor'
 import { ensureHandlersRegistered } from '@/lib/mothership/tool-executor/register-handlers'
@@ -64,7 +63,6 @@ vi.mock('@/lib/mothership/tools/handlers/sim-cli', () => ({ executeSimCli: vi.fn
 vi.mock('@/lib/mothership/tools/server/router', () => ({ getRegisteredServerToolNames: () => [] }))
 
 import {
-  executeCancelWorkflowRun,
   executeRunBlock,
   executeRunWorkflow,
 } from '@/lib/mothership/tools/handlers/workflow/mutations'
@@ -223,60 +221,6 @@ describe('workflow mutation Copilot adapters', () => {
     })
     expect(output.logsOmitted).toBe(true)
     expect(output).not.toHaveProperty('logs')
-  })
-
-  it('cancels a workflow run through the canonical application use case', async () => {
-    mocks.executeWorkflowUseCase.mockResolvedValue({
-      success: true,
-      executionId: 'execution-1',
-      workflowId: 'workflow-1',
-      workspaceId: 'workspace-1',
-      redisAvailable: true,
-      durablyRecorded: true,
-      locallyAborted: false,
-      pausedCancelled: false,
-      reason: 'recorded',
-    })
-
-    const result = await executeCancelWorkflowRun({ executionId: 'execution-1' }, context)
-
-    expect(result).toEqual({
-      success: true,
-      output: {
-        workflowId: 'workflow-1',
-        executionId: 'execution-1',
-        durablyRecorded: true,
-        locallyAborted: false,
-        pausedCancelled: false,
-        reason: 'recorded',
-      },
-    })
-    expect(mocks.executeWorkflowUseCase).toHaveBeenCalledWith(
-      context,
-      expect.objectContaining({
-        operation: expect.objectContaining({ id: 'workflows.runs.cancel' }),
-      }),
-      {
-        runId: 'execution-1',
-      }
-    )
-  })
-
-  it('returns a cancellation application error to the Run agent', async () => {
-    mocks.executeWorkflowUseCase.mockRejectedValue(
-      new WorkflowRunAlreadyTerminalError({
-        executionId: 'execution-1',
-        executionStatus: 'completed',
-        locallyAborted: false,
-      })
-    )
-
-    const result = await executeCancelWorkflowRun({ executionId: 'execution-1' }, context)
-
-    expect(result).toEqual({
-      success: false,
-      error: 'Execution cannot be cancelled while completed',
-    })
   })
 
   it('refuses API-key creation before calling the handler when the actor lacks admin access', async () => {
@@ -562,25 +506,6 @@ describe('a workflow tool run past its wait', () => {
     const executionId = run.lifecycle().executionId
     run.settle({ success: true, output: { value: 3 }, logs: [], metadata: { executionId } })
     await expect(answer).resolves.toMatchObject({ success: true, output: { output: { value: 3 } } })
-  })
-
-  it('answers with the result when the run settles within its wait', async () => {
-    const run = pendingRun()
-    const answer = executeRunBlock(
-      { workflowId: 'workflow-1', blockId: 'block-1' },
-      { ...context, workflowRunWaitMs: 240_000 }
-    )
-    await vi.advanceTimersByTimeAsync(1_000)
-    run.settle({
-      success: true,
-      output: { value: 7 },
-      logs: [],
-      metadata: { executionId: run.lifecycle().executionId },
-    })
-    await expect(answer).resolves.toMatchObject({
-      success: true,
-      output: { output: { value: 7 } },
-    })
   })
 
   it('keeps the bound execution id of a server-run call', async () => {

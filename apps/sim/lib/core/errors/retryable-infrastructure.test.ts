@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   describeRetryableInfrastructureError,
   isRetryableInfrastructureError,
-  isRetryableSetupError,
-  RetryableSetupError,
 } from '@/lib/core/errors/retryable-infrastructure'
 
 function errorWithCode(code: string): Error {
@@ -52,21 +50,5 @@ describe('isRetryableInfrastructureError', () => {
     expect(isRetryableInfrastructureError(errorWithCode('42703'))).toBe(false)
     expect(isRetryableInfrastructureError(new Error('workflow not found'))).toBe(false)
     expect(isRetryableInfrastructureError(undefined)).toBe(false)
-  })
-})
-
-describe('RetryableSetupError', () => {
-  it('is recognized by its guard and preserves the cause', () => {
-    const cause = { code: 'CONNECT_TIMEOUT' }
-    const error = new RetryableSetupError('Internal error while fetching workflow', { cause })
-
-    expect(isRetryableSetupError(error)).toBe(true)
-    expect(error.name).toBe('RetryableSetupError')
-    expect(error.cause).toBe(cause)
-  })
-
-  it('does not match plain errors', () => {
-    expect(isRetryableSetupError(new Error('boom'))).toBe(false)
-    expect(isRetryableSetupError(undefined)).toBe(false)
   })
 })

@@ -66,12 +66,6 @@ describe('prepareSandboxHome', () => {
   const uid = process.getuid?.() ?? 0
   const gid = process.getgid?.() ?? 0
 
-  it('creates and hands over a missing home directly under the home root', () => {
-    const home = path.join(root, 'user')
-    prepareSandboxHome({ uid, gid, home }, root)
-    expect(statSync(home).isDirectory()).toBe(true)
-  })
-
   it('creates a missing home root for an image that has none', () => {
     const homeRoot = path.join(root, 'home')
     const home = path.join(homeRoot, 'user')

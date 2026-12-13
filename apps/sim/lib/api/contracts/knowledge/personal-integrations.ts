@@ -4,7 +4,7 @@ import { successResponseSchema } from '@/lib/api/contracts/knowledge/shared'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { searchConnectionTargetSchema } from '@/lib/knowledge/search/connection-target'
 
-export const personalSearchIntegrationSchema = z.object({
+const personalSearchIntegrationSchema = z.object({
   name: z.string().max(200),
   providerId: z.string().min(1).max(100),
   connectorType: z.string().min(1).max(100),
@@ -37,10 +37,8 @@ export const personalSearchIntegrationPageSchema = z.object({
     .max(200),
   nextCursor: z.string().max(1024).nullable(),
 })
-export type PersonalSearchIntegration = z.output<typeof personalSearchIntegrationSchema>
-export type PersonalSearchIntegrationPage = z.output<typeof personalSearchIntegrationPageSchema>
 
-export const personalSearchIntegrationsQuerySchema = z.object({
+const personalSearchIntegrationsQuerySchema = z.object({
   completionId: z.string().uuid().optional(),
   organizationId: organizationIdSchema,
   connectorType: z.string().trim().min(1).max(100).optional(),

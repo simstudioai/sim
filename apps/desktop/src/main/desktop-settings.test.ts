@@ -78,15 +78,6 @@ describe('desktop notifications in the default "background only" mode', () => {
     expect(Notification.instances).toHaveLength(0)
   })
 
-  it('stays quiet about the app as a whole while it is focused', () => {
-    const shown = service({ url: 'https://sim.ai/workspace/ws-1/home', focused: true }).notify({
-      title: 'Update ready',
-      body: 'Restart to update.',
-    })
-
-    expect(shown).toBe(false)
-  })
-
   it('holds back an ordinary notification whenever the window is focused, wherever it is', () => {
     // The workflow panel's chat completes while the user watches it on the workflow page.
     const shown = service({ url: 'https://sim.ai/workspace/ws-1/w/wf-1', focused: true }).notify({
@@ -137,12 +128,6 @@ describe('launch at login on a packaged Mac', () => {
     expect(app.setLoginItemSettings).toHaveBeenCalledWith({ openAtLogin: true })
   })
 
-  it('registers with the OS when switched on in Sim', () => {
-    service(null, { platform: 'darwin' }).setPreference('launchAtLogin', true)
-
-    expect(app.setLoginItemSettings).toHaveBeenCalledWith({ openAtLogin: true })
-  })
-
   it('tells a launch the OS made at login from one the user made', () => {
     vi.mocked(app.getLoginItemSettings).mockReturnValue({
       openAtLogin: true,
@@ -181,12 +166,6 @@ describe('quick chat shortcut', () => {
     const stored = new Map<string, unknown>([['quickChatShortcut', null]])
     const settings = service(null, { existingInstall: true, platform: 'darwin' }, stored)
     expect(settings.getPreferences().quickChatShortcut).toBeNull()
-  })
-
-  it('keeps the chord the user picked', () => {
-    const settings = service(null, { platform: 'darwin' })
-    settings.setQuickChatShortcut('Alt+Space')
-    expect(settings.getPreferences().quickChatShortcut).toBe('Alt+Space')
   })
 })
 

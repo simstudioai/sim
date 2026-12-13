@@ -3,7 +3,7 @@ import { pausedExecutions, workflowExecutionLogs } from '@sim/db/schema'
 import { and, asc, desc, eq, gt, gte, lt, lte, or, sql } from 'drizzle-orm'
 import { somePausePointMatches } from '@/lib/workflows/executor/pause-point-sql'
 
-export type WorkflowExecutionStatus =
+type WorkflowExecutionStatus =
   | 'pending'
   | 'running'
   | 'completed'
@@ -11,7 +11,7 @@ export type WorkflowExecutionStatus =
   | 'cancelled'
   | 'paused'
 
-export interface WorkflowExecutionCursor {
+interface WorkflowExecutionCursor {
   startedAt: Date
   rowId: string
 }

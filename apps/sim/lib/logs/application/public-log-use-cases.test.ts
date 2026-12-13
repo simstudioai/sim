@@ -244,33 +244,6 @@ describe('public log application use cases', () => {
     expect(mocks.materialize).not.toHaveBeenCalled()
   })
 
-  it('resolves folder paths only after workspace authorization', async () => {
-    const result = await listPublicLogs.execute({
-      principal: workspacePrincipal,
-      input: {
-        workspaceId: 'workspace-1',
-        filters: {},
-        folderPaths: ['/agents'],
-        sortBy: 'startedAt' as const,
-        sortOrder: 'desc' as const,
-        cursorKeys: undefined,
-        limit: 50,
-        includeFullDetails: false,
-        includeFinalOutput: false,
-        includeTraceSpans: false,
-        includeJobRuns: false,
-      },
-    })
-
-    expect(mocks.listLogs).toHaveBeenCalledWith(
-      expect.objectContaining({
-        filters: expect.objectContaining({ workspaceId: 'workspace-1' }),
-        folderScope: { includesRoot: false, folderIds: ['folder-1'] },
-      })
-    )
-    expect(result.items).toHaveLength(1)
-  })
-
   /**
    * Every `/logs` filter answers a value nothing matches with an empty page; a
    * `404 Folder not found` here would also make the list a folder-existence

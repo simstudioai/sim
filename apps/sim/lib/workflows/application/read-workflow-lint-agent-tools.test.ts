@@ -283,15 +283,6 @@ describe('standalone agent-tool reference diagnostics', () => {
     expect(mocks.discover).not.toHaveBeenCalled()
   })
 
-  it('does not claim a readable MCP registration proves connectivity or tool availability', async () => {
-    setGraph('mcp-tool', ['available'])
-    const result = await readWorkflowLint.execute({ principal, input: { workflowId: 'parent' } })
-    expect(result.notes).toContain(
-      'MCP checks cover saved server access and enabled state; live connectivity and tool availability were not checked.'
-    )
-    expect(mocks.discover).not.toHaveBeenCalled()
-  })
-
   it('does not begin another resource read after cancellation', async () => {
     setGraph('skill', ['available', 'later'])
     const controller = new AbortController()

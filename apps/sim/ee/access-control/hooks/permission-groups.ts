@@ -37,16 +37,25 @@ export type {
   UserPermissionConfig,
 }
 
+export interface PermissionGroupList {
+  groups: PermissionGroup[]
+  /** Config keys of features this organization is not offered. */
+  unavailableFeatures: string[]
+}
+
 export function usePermissionGroups(organizationId?: string, enabled = true) {
-  return useQuery<PermissionGroup[]>({
+  return useQuery<PermissionGroupList>({
     queryKey: permissionGroupKeys.list(organizationId),
     queryFn: async ({ signal }) => {
-      if (!organizationId) return []
+      if (!organizationId) return { groups: [], unavailableFeatures: [] }
       const data = await requestJson(listPermissionGroupsContract, {
         params: { id: organizationId },
         signal,
       })
-      return data.permissionGroups ?? []
+      return {
+        groups: data.permissionGroups ?? [],
+        unavailableFeatures: data.unavailableFeatures ?? [],
+      }
     },
     enabled: Boolean(organizationId) && enabled,
     staleTime: PERMISSION_GROUPS_STALE_TIME,

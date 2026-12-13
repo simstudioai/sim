@@ -16,7 +16,7 @@ import {
   string,
 } from '@/lib/sim-search/live/http'
 import { collectNativePages } from '@/lib/sim-search/live/pages'
-import { significantTerms, termCoverage } from '@/lib/sim-search/live/text-match'
+import { significantTerms, termCoverage, withoutStopwords } from '@/lib/sim-search/live/text-match'
 import {
   type LiveContributionRole,
   liveContributor,
@@ -27,6 +27,24 @@ import {
 } from '@/lib/sim-search/live/types'
 import { verifiedGitLabEmail } from '@/connectors/gitlab/permissions'
 import { encodeGitLabResourceId } from '@/tools/gitlab/utils'
+
+/**
+ * Collections every GitLab search backend matches word by word, requiring each one, so a
+ * question's stopwords would be required words. Basic search matches code, wiki and commits
+ * against the whole query as one string, where dropping a word would break an exact phrase.
+ */
+const GITLAB_WORD_MATCHED_KINDS: ReadonlySet<string> = new Set<GitLabSearchKind>([
+  'issues',
+  'merge_requests',
+])
+
+/**
+ * The text GitLab searches for, without stopwords where every word is required. Dropping them in
+ * this one pass avoids a retry, which a slow group search has no deadline left for. This applies
+ * to native queries too: the kind fan-out passes every query on as a native one.
+ */
+const gitLabSearchText = (input: NativeSearchInput, kind: string) =>
+  GITLAB_WORD_MATCHED_KINDS.has(kind) ? withoutStopwords(nativeText(input)) : nativeText(input)
 
 /** Collections a search without a kind covers; commits must be asked for, as on GitHub. */
 const GITLAB_DEFAULT_KINDS = ['issues', 'code', 'merge_requests'] as const
@@ -234,7 +252,7 @@ async function listGitLabPersonItems(
       ? ['author_id', 'assignee_id', 'reviewer_id']
       : ['author_id', 'assignee_id']
   const dates = nativeDateBounds(input)
-  const text = nativeText(input)
+  const text = gitLabSearchText(input, kind)
   const direction = dateSortDirection(input.filters) ?? 'desc'
   const { rows, page: continuation } = await mergedListings(
     client,
@@ -523,6 +541,21 @@ async function commitListingProject(
   )
 }
 
+/**
+ * Exact code search leaves forks out of a group unless `exclude_forks` is false, and every other
+ * search backend refuses the parameter with a 400, whatever its value.
+ */
+async function searchGroupCode(
+  request: (options?: Record<string, string>) => Promise<unknown>
+): Promise<unknown> {
+  try {
+    return await request({ exclude_forks: 'false' })
+  } catch (error) {
+    if (error instanceof NativeSearchError && error.httpStatus === 400) return request()
+    throw error
+  }
+}
+
 export async function searchGitLab(
   client: NativeClient,
   input: NativeSearchInput,
@@ -643,14 +676,14 @@ export async function searchGitLab(
       'GitLab group search reached its result window. Narrow the query or target a project.'
     )
   const dates = nativeDateBounds(input)
+  const text = gitLabSearchText(input, kind)
   const listing = Boolean(
     project &&
       ['issues', 'merge_requests'].includes(kind) &&
       (hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters)))
   )
-  let response: unknown
-  try {
-    response = await client.json(
+  const request = (options: Record<string, string> = {}) =>
+    client.json(
       groupId !== undefined
         ? `/api/v4/groups/${groupId}/search`
         : listing
@@ -662,8 +695,8 @@ export async function searchGitLab(
         query: {
           scope: listing ? 'all' : scope,
           ...(ref && !listing && GITLAB_REF_SCOPES.has(scope) ? { ref } : {}),
-          ...(groupId !== undefined ? { exclude_forks: 'false', include_archived: 'true' } : {}),
-          ...(nativeText(input) ? { search: nativeText(input) } : {}),
+          ...(groupId !== undefined ? { include_archived: 'true' } : {}),
+          ...(text ? { search: text } : {}),
           ...(listing && dates.start ? { updated_after: dates.start } : {}),
           ...(listing && dates.end ? { updated_before: dates.end } : {}),
           ...(listing
@@ -671,9 +704,14 @@ export async function searchGitLab(
             : {}),
           per_page: String(input.limit),
           page,
+          ...options,
         },
       }
     )
+  let response: unknown
+  try {
+    response =
+      groupId !== undefined && kind === 'code' ? await searchGroupCode(request) : await request()
   } catch (error) {
     if (
       kind === 'commits' &&

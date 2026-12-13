@@ -245,5 +245,3 @@ export const mcpServerOperations = {
     ...ALL_PRINCIPAL_POLICY,
   }),
 } as const
-
-export type McpServerOperation = (typeof mcpServerOperations)[keyof typeof mcpServerOperations]

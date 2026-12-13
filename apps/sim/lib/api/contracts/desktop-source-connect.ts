@@ -38,15 +38,13 @@ export const desktopSourceRequestSchema = z.discriminatedUnion('kind', [
   }),
 ])
 export type DesktopSourceRequest = z.input<typeof desktopSourceRequestSchema>
-export const desktopSourceRequestIdSchema = z.object({
+const desktopSourceRequestIdSchema = z.object({
   requestId: z.string().regex(/^[A-Za-z0-9_-]{32}$/),
 })
-export type DesktopSourceRequestId = z.output<typeof desktopSourceRequestIdSchema>
 
-export const createDesktopSourceRequestBodySchema = desktopSourceRequestIdSchema.extend({
+const createDesktopSourceRequestBodySchema = desktopSourceRequestIdSchema.extend({
   request: desktopSourceRequestSchema,
 })
-export type CreateDesktopSourceRequestBody = z.input<typeof createDesktopSourceRequestBodySchema>
 
 export const createDesktopSourceRequestContract = defineRouteContract({
   method: 'POST',

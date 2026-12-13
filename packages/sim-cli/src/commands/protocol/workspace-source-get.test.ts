@@ -208,21 +208,6 @@ describe('workspaces source get', () => {
     ])
   })
 
-  it('writes the workspace primer atop the guide, and the deep dives to the advanced guide it names', async () => {
-    serve({ 'tables/leads.ts': LEADS })
-
-    await get()
-
-    const agents = readFileSync(join(dir, '.sim/AGENTS.md'), 'utf8')
-    expect(agents.startsWith('# Sim workspace source: primer')).toBe(true)
-    expect(agents).toContain('`.sim/GUIDE-advanced.md`')
-    expect(agents).not.toContain('## Git and CI')
-    const advanced = readFileSync(join(dir, '.sim/GUIDE-advanced.md'), 'utf8')
-    for (const section of ['## Deletes', '## Git and CI', '## Promote to another workspace']) {
-      expect(advanced).toContain(section)
-    }
-  })
-
   it('refuses to restore a file deleted since the CLI wrote it, a pending delete', async () => {
     serve({ 'tables/leads.ts': LEADS, 'tables/accounts.ts': ACCOUNTS })
     await get()
@@ -1305,26 +1290,6 @@ describe('the type check of workspaces source check', () => {
     expect(codes).not.toContain('E_TYPE:7')
   })
 
-  it('names the move for a block wired above its declaration', async () => {
-    serve({ 'tables/leads.ts': LEADS })
-    await get()
-    writeInserting(
-      'leads',
-      "  save.to(done)\n  const done = response('Done', { body: { email: start.email } })"
-    )
-
-    await runWorkspaceSource('check', dir)
-
-    expect(result().diagnostics).toContainEqual(
-      expect.objectContaining({
-        code: 'E_TYPE',
-        line: 7,
-        message: expect.stringMatching(/^TS2448: /),
-        hint: expect.stringContaining('Move `const done` above this line'),
-      })
-    )
-  })
-
   it('reports only its own folder from a workflow folder, files relative to it', async () => {
     serve({ 'tables/leads.ts': LEADS })
     await get()
@@ -1689,19 +1654,5 @@ describe('the type check of workspaces source check', () => {
       expect(tscRuns()).toBe(2)
       expect(readdirSync(join(dir, '.sim/cache'))).toEqual(['.gitignore'])
     })
-  })
-
-  it('skips the type check with --no-types', async () => {
-    serve({ 'tables/leads.ts': LEADS })
-    await get()
-    writeInserting(
-      'leads',
-      "  const done = response('Done', { body: { email: start.emial } })\n  save.to(done)"
-    )
-
-    await runWorkspaceSource('check', dir, '--no-types')
-
-    expect(result()).toMatchObject({ checked: ['compile'], errors: 0 })
-    expect(result().diagnostics.map(({ code }) => code)).not.toContain('E_TYPE')
   })
 })

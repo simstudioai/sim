@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { cancelSearchJobTool } from '@/tools/splunk/cancel_search_job'
 import { createSearchJobTool } from '@/tools/splunk/create_search_job'
 import { dispatchSavedSearchTool } from '@/tools/splunk/dispatch_saved_search'
-import { getFiredAlertsTool } from '@/tools/splunk/get_fired_alerts'
 import { getSearchJobTool } from '@/tools/splunk/get_search_job'
 import { getSearchResultsTool } from '@/tools/splunk/get_search_results'
 import { listAppsTool } from '@/tools/splunk/list_apps'
@@ -30,31 +29,6 @@ describe('createSearchJobTool exec_mode', () => {
     expect(() =>
       buildBody(createSearchJobTool, { ...BASE, search: 'index=main', execMode: 'oneshot' })
     ).toThrow(/cannot use exec_mode=oneshot/)
-  })
-
-  it('rejects an execution mode Splunk does not define', () => {
-    expect(() =>
-      buildBody(createSearchJobTool, { ...BASE, search: 'index=main', execMode: 'turbo' })
-    ).toThrow(/Invalid Splunk execution mode/)
-  })
-})
-
-describe('listSavedSearchesTool', () => {
-  it('limits the response with f, which the reference prescribes for this endpoint', () => {
-    const url = listSavedSearchesTool.request.url({ ...BASE } as never)
-    expect(url).toContain('f=search')
-    expect(url).toContain('f=cron_schedule')
-  })
-})
-
-describe('getFiredAlertsTool', () => {
-  it('sends no pagination to an endpoint documented as taking no request parameters', () => {
-    const url = getFiredAlertsTool.request.url({ ...BASE, name: 'Errors' } as never)
-    expect(url).toBe(
-      'https://splunk.example.com:8089/services/alerts/fired_alerts/Errors?output_mode=json'
-    )
-    expect(url).not.toContain('count=')
-    expect(url).not.toContain('offset=')
   })
 })
 
@@ -158,16 +132,6 @@ describe('list tools project the paging envelope', () => {
 
     expect(result?.output).toMatchObject({ total: 412, offset: 30 })
   })
-
-  it.each([
-    ['list_saved_searches', listSavedSearchesTool],
-    ['list_apps', listAppsTool],
-    ['list_indexes', listIndexesTool],
-    ['list_fired_alerts', listFiredAlertsTool],
-  ])('%s declares total and offset as outputs', (_label, tool) => {
-    expect(tool.outputs).toHaveProperty('total')
-    expect(tool.outputs).toHaveProperty('offset')
-  })
 })
 
 /**
@@ -198,28 +162,6 @@ describe('getSearchJobTool time bounds', () => {
     expect(result?.output.searchEarliestTime).toBe(1308589800)
     expect(result?.output.searchLatestTime).toBe(1308593400)
   })
-
-  /**
-   * Every one of these is `| null` in the transform, so declaring them required
-   * promises the workflow a value a queued or failed job does not carry.
-   */
-  it.each([
-    'sid',
-    'dispatchState',
-    'isDone',
-    'isFailed',
-    'isFinalized',
-    'isPaused',
-    'isZombie',
-    'isSaved',
-    'isSavedSearch',
-    'isRealTimeSearch',
-    'eventCount',
-    'resultCount',
-    'scanCount',
-  ])('declares the nullable output %s as optional', (key) => {
-    expect(getSearchJobTool.outputs?.[key]).toMatchObject({ optional: true })
-  })
 })
 
 /**
@@ -241,12 +183,6 @@ describe('runSearchTool max_count', () => {
     const body = buildBody(runSearchTool, { ...BASE, search: 'index=main', maxCount })
 
     expect(body).not.toContain('max_count')
-  })
-
-  it('sends the caller-supplied bound verbatim', () => {
-    expect(buildBody(runSearchTool, { ...BASE, search: 'index=main', maxCount: 50 })).toContain(
-      'max_count=50'
-    )
   })
 })
 

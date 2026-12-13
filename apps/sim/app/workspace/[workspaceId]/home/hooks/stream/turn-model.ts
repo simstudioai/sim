@@ -53,7 +53,7 @@ export type NodeStatus =
 /** Turn-level status. Terminal values come from the wire `complete`/`error`. */
 export type TurnStatus = 'streaming' | 'complete' | 'error' | 'cancelled'
 
-export type TextChannel = 'assistant' | 'thinking'
+type TextChannel = 'assistant' | 'thinking'
 
 interface NodeBase {
   /** Stable node id. Tools use `toolCallId`; agents use `spanId`; text/synthetic use a derived id. */
@@ -111,7 +111,7 @@ export interface AgentNode extends NodeBase {
   error?: string
 }
 
-export interface TextNode extends NodeBase {
+interface TextNode extends NodeBase {
   kind: 'text'
   channel: TextChannel
   text: string
@@ -124,12 +124,12 @@ export interface TextNode extends NodeBase {
  * task's notification is steered into this same turn (`run`/`task_delivered`). The
  * pill under the turn (mothership 21-background-tasks.md §6.4).
  */
-export interface TaskNode extends NodeBase {
+interface TaskNode extends NodeBase {
   kind: 'task'
   task: TaskBlockInfo
 }
 
-export type LifecycleNode = ToolNode | AgentNode | TextNode | TaskNode
+type LifecycleNode = ToolNode | AgentNode | TextNode | TaskNode
 
 export interface TurnModel {
   status: TurnStatus
@@ -273,7 +273,7 @@ const TERMINAL_NODE_STATUSES = new Set<NodeStatus>([
   'rejected',
 ])
 
-export function isNodeTerminal(status: NodeStatus): boolean {
+function isNodeTerminal(status: NodeStatus): boolean {
   return TERMINAL_NODE_STATUSES.has(status)
 }
 

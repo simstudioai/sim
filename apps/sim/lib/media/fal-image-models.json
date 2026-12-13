@@ -348,6 +348,120 @@
       "maxPromptLength": 50000
     }
   },
+  "google/nano-banana-3": {
+    "label": "Nano Banana 3",
+    "output": "images",
+    "options": {
+      "aspectRatio": {
+        "field": "aspect_ratio",
+        "values": [
+          "auto",
+          "21:9",
+          "16:9",
+          "3:2",
+          "4:3",
+          "5:4",
+          "1:1",
+          "4:5",
+          "3:4",
+          "2:3",
+          "9:16",
+          "4:1",
+          "1:4",
+          "8:1",
+          "1:8"
+        ]
+      },
+      "resolution": {
+        "field": "resolution",
+        "values": ["1K", "2K", "4K"]
+      },
+      "outputFormat": {
+        "field": "output_format",
+        "values": ["jpeg", "png", "webp"]
+      },
+      "safetyTolerance": {
+        "field": "safety_tolerance",
+        "values": ["1", "2", "3", "4", "5", "6"]
+      },
+      "thinkingLevel": {
+        "field": "thinking_level",
+        "values": ["minimal", "medium", "high"]
+      },
+      "background": {
+        "field": "background",
+        "values": ["auto", "transparent", "opaque"]
+      }
+    },
+    "booleans": {
+      "enableWebSearch": "enable_web_search"
+    },
+    "seed": true,
+    "requestDefaults": {
+      "num_images": 1,
+      "sync_mode": false
+    },
+    "minPromptLength": 3,
+    "maxPromptLength": 50000,
+    "image": {
+      "endpoint": "google/nano-banana-3/edit",
+      "imageField": "image_urls",
+      "maxImages": 14,
+      "output": "images",
+      "options": {
+        "aspectRatio": {
+          "field": "aspect_ratio",
+          "values": [
+            "auto",
+            "21:9",
+            "16:9",
+            "3:2",
+            "4:3",
+            "5:4",
+            "1:1",
+            "4:5",
+            "3:4",
+            "2:3",
+            "9:16",
+            "4:1",
+            "1:4",
+            "8:1",
+            "1:8"
+          ]
+        },
+        "resolution": {
+          "field": "resolution",
+          "values": ["1K", "2K", "4K"]
+        },
+        "outputFormat": {
+          "field": "output_format",
+          "values": ["jpeg", "png", "webp"]
+        },
+        "safetyTolerance": {
+          "field": "safety_tolerance",
+          "values": ["1", "2", "3", "4", "5", "6"]
+        },
+        "thinkingLevel": {
+          "field": "thinking_level",
+          "values": ["minimal", "medium", "high"]
+        },
+        "background": {
+          "field": "background",
+          "values": ["auto", "transparent", "opaque"]
+        }
+      },
+      "booleans": {
+        "enableWebSearch": "enable_web_search"
+      },
+      "seed": true,
+      "requestDefaults": {
+        "num_images": 1,
+        "sync_mode": false
+      },
+      "minPromptLength": 3,
+      "maxPromptLength": 50000
+    }
+  },
   "openai/gpt-image-2": {
     "label": "GPT Image 2 API",
     "output": "images",

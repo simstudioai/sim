@@ -4,10 +4,8 @@ import type {
   SelectorReadiness,
 } from '@/lib/selectors/types'
 
-export const DEFAULT_SELECTOR_STALE_TIME = 30_000
-export const DEFAULT_SELECTOR_DETAIL_STALE_TIME = 300_000
-export const STANDARD_SELECTOR_STALE_TIME = 60_000
-export const SEARCH_SELECTOR_STALE_TIME = 15_000
+const STANDARD_SELECTOR_STALE_TIME = 60_000
+const SEARCH_SELECTOR_STALE_TIME = 15_000
 
 const SERVER_SCOPE_KINDS = ['workflow', 'workspace'] as const
 
@@ -41,6 +39,16 @@ function providerSelector(
     resolvesUnknownIds: options.unknownDetail ?? false,
     staleTime: options.staleTime ?? STANDARD_SELECTOR_STALE_TIME,
   }
+}
+
+/** Palantir Foundry metadata inside an ontology: every parent must be chosen first. */
+function foundrySelector(parents: readonly SelectorContextKey[]): SelectorManifestEntry {
+  return providerSelector(parents, {
+    readiness: { all: ['oauthCredential', ...parents] },
+    listMode: 'paginated',
+    detail: true,
+    unknownDetail: true,
+  })
 }
 
 function rawProviderSelector(
@@ -258,6 +266,11 @@ export const selectorManifest = {
     unknownDetail: true,
   }),
   'jama.itemTypes': providerSelector(['projectId'], { listMode: 'paginated' }),
+  'foundry.ontologies': providerSelector([], { detail: true, unknownDetail: true }),
+  'foundry.objectTypes': foundrySelector(['ontology']),
+  'foundry.actionTypes': foundrySelector(['ontology']),
+  'foundry.queryTypes': foundrySelector(['ontology']),
+  'foundry.linkTypes': foundrySelector(['ontology', 'objectType']),
   'flow.projects': providerSelector(),
   'flow.categories': providerSelector(['projectId'], {
     readiness: { all: ['oauthCredential', 'projectId'] },
@@ -295,6 +308,11 @@ export const selectorManifest = {
     unknownDetail: true,
   }),
   'pipedrive.pipelines': providerSelector([], { detail: true }),
+  'sharepoint.drives': providerSelector(['siteId'], {
+    readiness: { all: ['oauthCredential', 'siteId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
   'sharepoint.lists': providerSelector(['siteId'], {
     readiness: { all: ['oauthCredential', 'siteId'] },
     listMode: 'paginated',
@@ -360,12 +378,26 @@ export const selectorManifest = {
     listMode: 'paginated',
     detail: true,
   }),
+  'microsoft.onenote.notebooks': providerSelector([], { listMode: 'paginated', detail: true }),
+  'microsoft.onenote.sections': providerSelector(['notebookId'], {
+    readiness: { all: ['oauthCredential', 'notebookId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
+  'microsoft.onenote.pages': providerSelector(['sectionId'], {
+    readiness: { all: ['oauthCredential', 'sectionId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
   'microsoft.planner': providerSelector(['planId'], {
     readiness: { all: ['oauthCredential', 'planId'] },
     listMode: 'paginated',
     detail: true,
   }),
-  'onedrive.files': providerSelector(['mimeType'], { listMode: 'paginated', detail: true }),
+  'onedrive.files': providerSelector(['mimeType', 'driveId'], {
+    listMode: 'paginated',
+    detail: true,
+  }),
   'onedrive.folders': providerSelector(['driveId'], { listMode: 'paginated', detail: true }),
   'sharepoint.sites': providerSelector([], {
     listMode: 'paginated',
@@ -596,11 +628,6 @@ export const selectorManifest = {
 export type SelectorKey = keyof typeof selectorManifest
 export type ServerSelectorKey = {
   [K in SelectorKey]: (typeof selectorManifest)[K]['classification'] extends 'local' ? never : K
-}[SelectorKey]
-export type ProviderSelectorKey = {
-  [K in SelectorKey]: (typeof selectorManifest)[K]['classification'] extends 'provider-server'
-    ? K
-    : never
 }[SelectorKey]
 export type InternalSelectorKey = {
   [K in SelectorKey]: (typeof selectorManifest)[K]['classification'] extends 'internal-server'

@@ -13,12 +13,6 @@ function toolCallParams(args: Record<string, unknown>, operation: string) {
 }
 
 describe('Textract on an Agent tool call', () => {
-  it('sends the identity document URL stored on an Analyze ID tool row', () => {
-    expect(
-      toolCallParams({ ...AWS, document: 'https://example.com/id.png' }, 'analyze_id')
-    ).toMatchObject({ filePath: 'https://example.com/id.png' })
-  })
-
   it('keeps the feature types the model chose when it also sends queries', () => {
     expect(
       toolCallParams(

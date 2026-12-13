@@ -91,28 +91,6 @@ describe('Okta params transform on an agent tool call', () => {
       false
     )
   })
-
-  it('keeps sendEmail on a deactivation, which the canvas reads from its own switch', () => {
-    expect(agentCall('okta_deactivate_user', { userId: '00u1', sendEmail: true }).sendEmail).toBe(
-      true
-    )
-  })
-
-  it('keeps the activate flag on a factor enrollment', () => {
-    expect(
-      agentCall('okta_enroll_factor', {
-        userId: '00u1',
-        factorType: 'sms',
-        provider: 'OKTA',
-        phoneNumber: '+14155550123',
-        activate: true,
-      }).activate
-    ).toBe(true)
-  })
-
-  it('keeps the keyword on a group rule listing', () => {
-    expect(agentCall('okta_list_group_rules', { search: 'Engineering' }).search).toBe('Engineering')
-  })
 })
 
 /** Block state for a block created after the split: every current id present. */

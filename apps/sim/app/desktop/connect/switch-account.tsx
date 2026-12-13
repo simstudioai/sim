@@ -37,9 +37,9 @@ export function SwitchAccount({ returnTo, variant = 'primary' }: SwitchAccountPr
   return (
     <Chip variant={variant} disabled={status === 'working'} onClick={() => void switchAccount()}>
       {status === 'working'
-        ? 'Signing out…'
+        ? 'Signing out...'
         : status === 'error'
-          ? 'Could not sign out — try again'
+          ? 'Failed to sign out. Try again.'
           : 'Switch account'}
     </Chip>
   )

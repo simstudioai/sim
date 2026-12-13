@@ -25,7 +25,6 @@
 
 # Global configuration
 global:
-  imageRegistry: "ghcr.io"
   # For production, use a StorageClass with reclaimPolicy: Retain
   # Set to YOUR cluster's StorageClass: gp3 (EKS), standard-rwo (GKE),
   # managed-csi-premium (AKS). Empty uses the cluster default.
@@ -47,7 +46,6 @@ app:
   # Production URLs (REQUIRED - update with your actual domain names)
   env:
     NEXT_PUBLIC_APP_URL: "https://sim.acme.ai"
-    BETTER_AUTH_URL: "https://sim.acme.ai"
     # Realtime is served on the app host under /socket.io; leave NEXT_PUBLIC_SOCKET_URL unset.
 
     # Object storage (required with more than one app replica).
@@ -56,13 +54,9 @@ app:
     STORAGE_PROVIDER: "s3"
     AWS_REGION: "us-east-1"                  # EDIT
     S3_BUCKET_NAME: "acme-sim-workspace-files"  # EDIT
-    # EDIT: these purposes do not fall back to S3_BUCKET_NAME, so each needs a
-    # bucket (OG images and workspace logos do fall back).
-    S3_KB_BUCKET_NAME: "acme-sim-knowledge-base"
+    # EDIT: execution files need their own bucket; every other purpose uses
+    # S3_BUCKET_NAME unless you set its S3_*_BUCKET_NAME.
     S3_EXECUTION_FILES_BUCKET_NAME: "acme-sim-execution-files"
-    S3_CHAT_BUCKET_NAME: "acme-sim-chat-files"
-    S3_COPILOT_BUCKET_NAME: "acme-sim-copilot-files"
-    S3_PROFILE_PICTURES_BUCKET_NAME: "acme-sim-profile-pictures"
     
     # Security settings (REQUIRED - pass with --set or an external secret manager;
     # the install fails while any is empty). Generate using: openssl rand -hex 32
@@ -103,9 +97,6 @@ realtime:
   
   env:
     NEXT_PUBLIC_APP_URL: "https://sim.acme.ai"
-    BETTER_AUTH_URL: "https://sim.acme.ai"
-    BETTER_AUTH_SECRET: ""  # Inherits app.env.BETTER_AUTH_SECRET when empty
-    ALLOWED_ORIGINS: "https://sim.acme.ai"
 
 # Database migrations
 migrations:
@@ -124,7 +115,6 @@ postgresql:
   
   # Database authentication (REQUIRED - set secure credentials)
   auth:
-    username: postgres
     password: ""  # Set via --set flag or external secret manager
     database: simstudio
   
@@ -148,11 +138,8 @@ postgresql:
   # only exists when the chart creates its CA issuer.
   tls:
     enabled: true
-    certificatesSecret: postgres-tls-secret
-  
   # PostgreSQL performance configuration for production
   config:
-    maxConnections: 1000
     sharedBuffers: "2GB"
     maxWalSize: "8GB"
     minWalSize: "160MB"
@@ -164,25 +151,16 @@ ollama:
 # Ingress configuration
 ingress:
   enabled: true
-  className: nginx
-  
   annotations:
-    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
   
   # Main application. Realtime is routed on this host under /socket.io
   # (ingress.realtime defaults).
   app:
     host: sim.acme.ai
-    paths:
-      - path: /
-        pathType: Prefix
-  
   # TLS configuration
   tls:
     enabled: true
-    secretName: sim-tls-secret
-
 # Chart-managed CA issuer — required for postgresql.tls above (issuerRef sim-ca-issuer)
 certManager:
   enabled: true
@@ -197,7 +175,6 @@ autoscaling:
   minReplicas: 2
   maxReplicas: 20
   targetCPUUtilizationPercentage: 70
-  targetMemoryUtilizationPercentage: 80
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -218,7 +195,6 @@ autoscaling:
 # Pod disruption budget (ensures minimum availability during cluster maintenance)
 podDisruptionBudget:
   enabled: true
-  minAvailable: null
   maxUnavailable: 1  
   unhealthyPodEvictionPolicy: AlwaysAllow 
 
@@ -239,7 +215,6 @@ telemetry:
   # Configure endpoints based on your observability infrastructure
   prometheus:
     enabled: true
-    endpoint: "http://prometheus-server/api/v1/write"
   jaeger:
     enabled: true
     # Jaeger's OTLP gRPC endpoint (the chart exports via otlp/jaeger;

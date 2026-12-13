@@ -58,7 +58,7 @@ export const MessageActions = memo(function MessageActions({
   const owner = params.organizationId
     ? { organizationId: params.organizationId }
     : params.workspaceId
-  const { chatId, onNavigateToChat } = useChatSurface()
+  const { chatId, copyOnly, onNavigateToChat } = useChatSurface()
   const { copied, copy: copyMessage } = useCopyToClipboard({ resetMs: 1500 })
   const [copiedRequestId, setCopiedRequestId] = useState(false)
   const [pendingFeedback, setPendingFeedback] = useState<'up' | 'down' | null>(null)
@@ -138,7 +138,7 @@ export const MessageActions = memo(function MessageActions({
       const result = await forkChat.mutateAsync({ chatId, upToMessageId: messageId })
       if (result.failedFileCopies) {
         toast.warning(
-          `${result.failedFileCopies} file${result.failedFileCopies === 1 ? '' : 's'} could not be copied to the fork`
+          `Failed to copy ${result.failedFileCopies} file${result.failedFileCopies === 1 ? '' : 's'} to the fork`
         )
       }
       if (onNavigateToChat) {
@@ -159,11 +159,13 @@ export const MessageActions = memo(function MessageActions({
   }
 
   const canCopyContent = hasCopyContent ?? Boolean(content)
-  const canSubmitFeedback = Boolean(chatId && userQuery)
+  const canSubmitFeedback = Boolean(!copyOnly && chatId && userQuery)
   // A live (just-streamed) assistant message carries a synthetic id that the
   // persisted transcript doesn't know — forking it would 400. The button
   // appears once the transcript refetch swaps in the persisted message id.
-  const canFork = Boolean(owner && chatId && messageId && !isLiveAssistantMessageId(messageId))
+  const canFork = Boolean(
+    !copyOnly && owner && chatId && messageId && !isLiveAssistantMessageId(messageId)
+  )
   if (!canCopyContent && !canSubmitFeedback && !canFork) return null
 
   return (

@@ -50,15 +50,6 @@ async function eligibleOrgForWorkspace(workspaceId: string): Promise<string | nu
   return ws.organizationId
 }
 
-/**
- * Whether the workspace's organization may use custom blocks. Feeds the
- * `custom-blocks` entitlement in
- * `@/lib/mothership/entitlements` and matches the REST route gates.
- */
-export async function isCustomBlocksEligible(workspaceId: string): Promise<boolean> {
-  return (await eligibleOrgForWorkspace(workspaceId)) !== null
-}
-
 /** A persisted custom block plus its live-derived Start input fields. */
 export interface CustomBlockWithInputs {
   id: string
@@ -152,26 +143,6 @@ function toCustomBlockRow({
 }
 
 /**
- * The org's custom blocks for the server overlay (`withCustomBlockOverlay`).
- * Includes DISABLED rows (carrying `enabled`) so a still-placed disabled block
- * stays resolvable — it survives serialization and fails loudly at run via
- * `getCustomBlockAuthority` instead of being silently dropped from the graph; the
- * overlay marks it `hideFromToolbar` so no new instance can be placed. No input
- * fields: the server's `inputMapping` is schema-agnostic and the handler's remap
- * filters every value against the child's live deployed Start.
- */
-export async function getCustomBlockRowsForOrg(
-  organizationId: string
-): Promise<Array<CustomBlockRow & { enabled: boolean }>> {
-  const rows = await db
-    .select(CUSTOM_BLOCK_ROW_COLUMNS)
-    .from(customBlock)
-    .where(eq(customBlock.organizationId, organizationId))
-
-  return rows.map(toCustomBlockRow)
-}
-
-/**
  * The custom-block rows in scope for a workspace's organization, for wrapping an
  * execution in `withCustomBlockOverlay`. Returns `[]` when the workspace has no
  * organization or the organization is not entitled to custom blocks.
@@ -204,25 +175,6 @@ export async function listCustomBlocksWithInputsForWorkspace(
   const organizationId = await eligibleOrgForWorkspace(workspaceId)
   if (!organizationId) return []
   return listCustomBlocksWithInputs(organizationId)
-}
-
-/**
- * Lightweight enabled-custom-block summaries for a workspace's org (type + name +
- * description, no input derivation). Used by the copilot workspace-context markdown.
- */
-export async function listCustomBlockSummariesForWorkspace(
-  workspaceId: string
-): Promise<Array<{ type: string; name: string; description: string }>> {
-  const organizationId = await eligibleOrgForWorkspace(workspaceId)
-  if (!organizationId) return []
-  return db
-    .select({
-      type: customBlock.type,
-      name: customBlock.name,
-      description: customBlock.description,
-    })
-    .from(customBlock)
-    .where(and(eq(customBlock.organizationId, organizationId), eq(customBlock.enabled, true)))
 }
 
 /**
@@ -277,29 +229,6 @@ export async function listCustomBlocksWithInputs(
     .where(eq(customBlock.organizationId, organizationId))
 
   return mapWithConcurrency(rows, CUSTOM_BLOCK_HYDRATION_CONCURRENCY, hydrateCustomBlockRow)
-}
-
-/**
- * The custom block bound to a workflow (with live-derived input fields), or `null`
- * when the workflow isn't published as a block. One block per workflow is enforced
- * at publish time. Used by the copilot publish_custom_block tool.
- */
-export async function getCustomBlockWithInputsByWorkflowId(
-  workflowId: string
-): Promise<CustomBlockWithInputs | null> {
-  const [row] = await db
-    .select({
-      block: customBlock,
-      workflowName: workflow.name,
-      workspaceId: workflow.workspaceId,
-      workspaceName: workspace.name,
-    })
-    .from(customBlock)
-    .innerJoin(workflow, eq(workflow.id, customBlock.workflowId))
-    .leftJoin(workspace, eq(workspace.id, workflow.workspaceId))
-    .where(eq(customBlock.workflowId, workflowId))
-    .limit(1)
-  return row ? hydrateCustomBlockRow(row) : null
 }
 
 /**

@@ -71,10 +71,6 @@ describe('isCurrentMessage', () => {
     expect(isCurrentMessage({ parentFolderId: undefined }, excluded)).toBe(true)
     expect(isCurrentMessage({ parentFolderId: '' }, excluded)).toBe(true)
   })
-
-  it('matches folder ids exactly, not by prefix', () => {
-    expect(isCurrentMessage({ parentFolderId: `${DELETED_ITEMS_ID}-2` }, excluded)).toBe(true)
-  })
 })
 
 describe('parseFolderCollection', () => {

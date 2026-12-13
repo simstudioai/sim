@@ -36,8 +36,6 @@ export const updatePublicApiBodySchema = z.object({
   isPublicApi: z.boolean(),
 })
 
-export type UpdatePublicApiBody = z.input<typeof updatePublicApiBodySchema>
-
 export const deploymentVersionMetadataFieldsSchema = z.object({
   name: z
     .string()
@@ -55,23 +53,17 @@ export const updateDeploymentVersionMetadataBodySchema =
     }
   )
 
-export type UpdateDeploymentVersionMetadataBody = z.input<
-  typeof updateDeploymentVersionMetadataBodySchema
->
-
-export const activateDeploymentVersionBodySchema = z.object({
+const activateDeploymentVersionBodySchema = z.object({
   isActive: z.literal(true),
 })
 
-export type ActivateDeploymentVersionBody = z.input<typeof activateDeploymentVersionBodySchema>
+const deploymentOperationStatusSchema = z.enum(DEPLOYMENT_OPERATION_STATUSES)
 
-export const deploymentOperationStatusSchema = z.enum(DEPLOYMENT_OPERATION_STATUSES)
-
-export const deploymentComponentReadinessSchema = z
+const deploymentComponentReadinessSchema = z
   .enum([...DEPLOYMENT_COMPONENT_STATUSES, 'not_applicable'])
   .describe('Readiness of one deployment side-effect component.')
 
-export const deploymentReadinessSchema = z
+const deploymentReadinessSchema = z
   .object({
     webhooks: deploymentComponentReadinessSchema.describe('Webhook synchronization readiness.'),
     schedules: deploymentComponentReadinessSchema.describe('Schedule synchronization readiness.'),
@@ -83,7 +75,7 @@ export const deploymentReadinessSchema = z
     description: 'Readiness of the side effects required to activate a deployment.',
   })
 
-export const deploymentOperationErrorSchema = z
+const deploymentOperationErrorSchema = z
   .object({
     code: z.string().describe('Stable deployment failure code.'),
     message: z.string().describe('Human-readable deployment failure message.'),
@@ -148,7 +140,7 @@ export const activeDeploymentSummarySchema = z
     description: 'Summary of the workflow version currently serving API executions.',
   })
 
-export const deploymentVersionPatchBodySchema = deploymentVersionMetadataFieldsSchema
+const deploymentVersionPatchBodySchema = deploymentVersionMetadataFieldsSchema
   .extend({
     isActive: z.literal(true).optional(),
   })
@@ -159,7 +151,7 @@ export const deploymentVersionPatchBodySchema = deploymentVersionMetadataFieldsS
     }
   )
 
-export const deploymentInfoResponseSchema = z.object({
+const deploymentInfoResponseSchema = z.object({
   isDeployed: z.boolean(),
   deployedAt: z.string().nullable().optional(),
   apiKey: z.string().nullable().optional(),
@@ -172,7 +164,6 @@ export const deploymentInfoResponseSchema = z.object({
 
 export type DeploymentInfoResponse = z.output<typeof deploymentInfoResponseSchema>
 export type DeployWorkflowResponse = DeploymentInfoResponse
-export type UndeployWorkflowResponse = DeploymentInfoResponse
 
 export const deploymentVersionSchema = z.object({
   id: z.string(),
@@ -186,9 +177,7 @@ export const deploymentVersionSchema = z.object({
   latestOperationStatus: deploymentOperationStatusSchema.nullable().optional(),
 })
 
-export type DeploymentVersion = z.output<typeof deploymentVersionSchema>
-
-export const deploymentVersionsResponseSchema = z.object({
+const deploymentVersionsResponseSchema = z.object({
   versions: z.array(deploymentVersionSchema),
 })
 
@@ -209,7 +198,7 @@ export type DeploymentVersionsResponse = z.output<typeof deploymentVersionsRespo
  * widening it needs a cast the boundary audit already refuses. See
  * `readWorkflowChatDeploymentStatus` for why the projection is this narrow.
  */
-export const chatDeploymentStatusSchema = z.object({
+const chatDeploymentStatusSchema = z.object({
   isDeployed: z.boolean(),
   deployment: z
     .object({
@@ -221,7 +210,7 @@ export const chatDeploymentStatusSchema = z.object({
 
 export type ChatDeploymentStatus = z.output<typeof chatDeploymentStatusSchema>
 
-export const chatDetailSchema = z.object({
+const chatDetailSchema = z.object({
   id: z.string(),
   identifier: z.string(),
   title: z.string(),
@@ -256,19 +245,15 @@ export const chatDetailSchema = z.object({
 
 export type ChatDetail = z.output<typeof chatDetailSchema>
 
-export const updatePublicApiResponseSchema = z.object({
+const updatePublicApiResponseSchema = z.object({
   isPublicApi: z.boolean(),
 })
 
-export type UpdatePublicApiResponse = z.output<typeof updatePublicApiResponseSchema>
-
-export const deployedWorkflowStateResponseSchema = z.object({
+const deployedWorkflowStateResponseSchema = z.object({
   deployedState: deployedWorkflowStateSchema.nullable(),
 })
 
-export type DeployedWorkflowStateResponse = z.output<typeof deployedWorkflowStateResponseSchema>
-
-export const updateDeploymentVersionMetadataResponseSchema = z.object({
+const updateDeploymentVersionMetadataResponseSchema = z.object({
   name: z.string().nullable(),
   description: z.string().nullable(),
 })
@@ -277,7 +262,7 @@ export type UpdateDeploymentVersionMetadataResponse = z.output<
   typeof updateDeploymentVersionMetadataResponseSchema
 >
 
-export const activateDeploymentVersionResponseSchema = z.object({
+const activateDeploymentVersionResponseSchema = z.object({
   success: z.literal(true),
   deployedAt: z.string().nullable().optional(),
   warnings: z.array(z.string()).optional(),

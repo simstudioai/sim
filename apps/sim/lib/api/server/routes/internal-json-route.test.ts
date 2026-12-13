@@ -10,6 +10,7 @@ const mockEnforceUserRateLimit = rateLimiterMockFns.mockEnforceUserRateLimit
 import { requestJsonRevalidated } from '@/lib/api/client/request'
 import { defineRouteContract } from '@/lib/api/contracts'
 import { completeProjectFileUploadContract } from '@/lib/api/contracts/project-file-uploads'
+import { adminErrorPolicy } from '@/lib/api/server/admin/route'
 import {
   defineInternalJsonRoute,
   InternalUnauthenticatedError,
@@ -25,6 +26,10 @@ const mockGetRequestContext = vi.mocked(getRequestContext)
 
 class TestLockedError extends HttpError {
   readonly statusCode = 423
+}
+
+class TestUnavailableError extends HttpError {
+  readonly statusCode = 503
 }
 
 const operation = { id: 'test.read', capability: 'none' } as const
@@ -78,6 +83,30 @@ describe('defineInternalJsonRoute', () => {
     })
     expect(mockEnforceUserRateLimit).toHaveBeenCalledWith('test.read', 'user-1', undefined)
     expect(execute).not.toHaveBeenCalled()
+  })
+
+  it('answers an HttpError in the Admin envelope under the Admin error policy', async () => {
+    const handler = defineInternalJsonRoute({
+      contract,
+      auth,
+      operation,
+      rateLimit: internalRateLimits.none({ reason: 'Unit test' }),
+      errorPolicy: adminErrorPolicy('Failed to read'),
+      mapInput: () => undefined,
+      useCase: {
+        operation,
+        async execute(): Promise<{ value: string }> {
+          throw new TestUnavailableError('Service temporarily unavailable')
+        },
+      },
+    })
+
+    const response = await handler(new NextRequest('http://localhost/api/test/internal-json-route'))
+
+    expect(response.status).toBe(503)
+    await expect(response.json()).resolves.toEqual({
+      error: { code: 'UNAVAILABLE', message: 'Service temporarily unavailable' },
+    })
   })
 
   it('preserves HttpError status through the internal envelope', async () => {

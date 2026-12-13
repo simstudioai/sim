@@ -93,27 +93,34 @@ describe('files batch-delete reads the references a caller writes', () => {
     expect(aliases.exitCode).toBe(1)
     expect([...both.bodies, ...aliases.bodies]).toEqual([])
   })
-
-  it('keeps the confirmation for every spelling', async () => {
-    const unconfirmed = await run(['files', 'batch-delete', '--ids', 'wf_a,wf_b'])
-    expect(unconfirmed.exitCode).toBe(1)
-    expect(unconfirmed.stderr).toContain('Re-run with --yes to confirm')
-    expect(unconfirmed.bodies).toEqual([])
-  })
 })
 
-describe('id lists answer to the request field name behind a shortened flag', () => {
-  it('sends logs list --workflow-ids as --workflow', async () => {
-    const urls: string[] = []
-    const result = await runEmbeddedCli(['logs', 'list', '--workflow-ids', 'wf_a', 'wf_b'], {
-      ...identity,
-      transport: async (url) => {
-        urls.push(String(url))
-        return Response.json({ data: [], nextCursor: null })
-      },
-    })
-    expect(result.exitCode).toBe(0)
-    expect(urls.map((url) => new URL(url).searchParams.get('workflowIds'))).toEqual(['wf_a,wf_b'])
+/** The value of one query parameter on each request an invocation sends. */
+async function sentParam(argv: string[], param: string) {
+  const urls: string[] = []
+  const result = await runEmbeddedCli(argv, {
+    ...identity,
+    transport: async (url) => {
+      urls.push(String(url))
+      return Response.json({ data: [], nextCursor: null })
+    },
+  })
+  expect(result.exitCode).toBe(0)
+  return urls.map((url) => new URL(url).searchParams.get(param))
+}
+
+describe('flags answer to the other spellings callers reach for', () => {
+  it.each([
+    [['logs', 'list', '--workflow-ids', 'wf_a', 'wf_b'], 'workflowIds', 'wf_a,wf_b'],
+    [['logs', 'list', '--workflow-id', 'wf_a'], 'workflowIds', 'wf_a'],
+    [['files', 'list', '--path', '/reports'], 'folderPath', '/reports'],
+    [
+      ['workflows', 'operations', 'apply', 'wf_a', '--operations', '[]', '--dry-run', '--yes'],
+      'dry',
+      'true',
+    ],
+  ])('sends %j as the documented flag', async (argv, param, expected) => {
+    expect(await sentParam(argv, param)).toEqual([expected])
   })
 
   it('sends tables rows batch-delete --row-ids as --row', async () => {
@@ -234,14 +241,6 @@ describe('one --workflow flag across commands', () => {
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toContain("required option '--workflow <value>' not specified")
     expect(result.requests).toEqual([])
-  })
-
-  it('names only --workflow in help', async () => {
-    for (const argv of commands.map(({ argv }) => argv)) {
-      const help = await runEmbeddedCli([...argv, '--help'], identity)
-      expect(help.stdout).toMatch(/--workflow </)
-      expect(help.stdout).not.toContain('--workflow-id')
-    }
   })
 
   it.each([

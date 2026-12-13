@@ -56,7 +56,7 @@ const workspaceAccessStatementSchema = z
     }
   })
 
-export const organizationAccountAccessPolicySchema = z
+const organizationAccountAccessPolicySchema = z
   .object({
     version: z.literal(2),
     resource: z

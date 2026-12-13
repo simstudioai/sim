@@ -11,6 +11,7 @@ const AUTH_SURFACE_ROOTS = [
   '/oauth-error',
   '/invite',
   '/enterprise/claim',
+  '/offers/claim',
   '/marketplace',
   '/unsubscribe',
   '/desktop/auth',

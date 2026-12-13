@@ -92,10 +92,14 @@ import type {
 // Deep import, not the barrel: the barrel also re-exports
 // ConnectServiceAccountModal, and that edge would pull the modal into this
 // chunk and defeat the lazy() split below.
-import { useServiceAccountConnectTarget } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/use-service-account-connect'
+import {
+  isServiceAccountSetupHidden,
+  useServiceAccountConnectTarget,
+} from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/use-service-account-connect'
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { BrandIcon } from '@/blocks/brand-icon'
+import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { MemberLimitRequestAction } from '@/ee/access-requests/components/member-limit-request-action'
 import {
   useUpdateWorkspaceCredential,
@@ -112,23 +116,24 @@ import { useTablesList } from '@/hooks/queries/tables'
 import { useWorkflows } from '@/hooks/queries/workflows'
 import { useWorkspaceFileAtPath, useWorkspaceFileLookup } from '@/hooks/queries/workspace-files'
 import { useWorkspaceUsageGate } from '@/hooks/queries/workspace-usage'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 
-export interface OptionsItemData {
+interface OptionsItemData {
   title: string
   description: string
 }
 
-export type OptionsTagData = Record<string, OptionsItemData>
+type OptionsTagData = Record<string, OptionsItemData>
 
-export const USAGE_UPGRADE_ACTIONS = ['upgrade_plan', 'increase_limit'] as const
+const USAGE_UPGRADE_ACTIONS = ['upgrade_plan', 'increase_limit'] as const
 
-export type UsageUpgradeAction = (typeof USAGE_UPGRADE_ACTIONS)[number]
+type UsageUpgradeAction = (typeof USAGE_UPGRADE_ACTIONS)[number]
 
 /**
  * Synthetic inline tag payload derived from request-layer HTTP upgrade/quota
  * failures and rendered through the same special-tag abstraction as streamed tags.
  */
-export interface UsageUpgradeTagData {
+interface UsageUpgradeTagData {
   reason: string
   action: UsageUpgradeAction
   message: string
@@ -151,7 +156,7 @@ const ConnectPersonalTokenModal = lazy(() =>
   )
 )
 
-export const CREDENTIAL_TAG_TYPES = [
+const CREDENTIAL_TAG_TYPES = [
   'env_key',
   'oauth_key',
   'sim_key',
@@ -164,11 +169,11 @@ export const CREDENTIAL_TAG_TYPES = [
   'service_account',
 ] as const
 
-export type CredentialTagType = (typeof CREDENTIAL_TAG_TYPES)[number]
+type CredentialTagType = (typeof CREDENTIAL_TAG_TYPES)[number]
 
-export const SECRET_INPUT_SCOPES = ['personal', 'workspace', 'organization'] as const
+const SECRET_INPUT_SCOPES = ['personal', 'workspace', 'organization'] as const
 
-export type SecretInputScope = (typeof SECRET_INPUT_SCOPES)[number]
+type SecretInputScope = (typeof SECRET_INPUT_SCOPES)[number]
 
 export interface CredentialItemData {
   /** Explicit workspace target for organization Agent credential controls. */
@@ -316,23 +321,17 @@ export function parseCredentialSubmissionMessage(
   return parseCredentialSubmissionProgress(data, content) !== null
 }
 
-export interface MothershipErrorTagData {
+interface MothershipErrorTagData {
   message: string
   code?: string
   provider?: string
 }
 
-export interface FileTagData {
-  name: string
-  type: string
-  content: string
-}
+const QUESTION_TYPES = ['single_select', 'multi_select'] as const
 
-export const QUESTION_TYPES = ['single_select', 'multi_select'] as const
+type QuestionType = (typeof QUESTION_TYPES)[number]
 
-export type QuestionType = (typeof QUESTION_TYPES)[number]
-
-export interface QuestionOption {
+interface QuestionOption {
   id: string
   label: string
 }
@@ -352,9 +351,9 @@ export interface QuestionItem {
 /** Normalized `<question>` payload: single-object bodies become a one-element array. */
 export type QuestionTagData = QuestionItem[]
 
-export const WORKSPACE_RESOURCE_TAG_TYPES = ['workflow', 'table', 'dashboard', 'file'] as const
+const WORKSPACE_RESOURCE_TAG_TYPES = ['workflow', 'table', 'dashboard', 'file'] as const
 
-export type WorkspaceResourceTagType = (typeof WORKSPACE_RESOURCE_TAG_TYPES)[number]
+type WorkspaceResourceTagType = (typeof WORKSPACE_RESOURCE_TAG_TYPES)[number]
 
 export interface WorkspaceResourceTagData {
   /** Explicit resource owner in organization chat; omitted on a workspace surface. */
@@ -411,16 +410,6 @@ export type ContentSegment =
   | { type: 'question'; data: QuestionTagData }
   | { type: 'source'; data: SourceTagData }
 
-export type RuntimeSpecialTagName =
-  | 'thinking'
-  | 'options'
-  | 'credential'
-  | 'mothership-error'
-  | 'file'
-  | 'workspace_resource'
-  | 'question'
-  | 'source'
-
 export interface ParsedSpecialContent {
   segments: ContentSegment[]
   hasPendingTag: boolean
@@ -442,7 +431,7 @@ const RUNTIME_SPECIAL_TAG_NAMES = [
  * cover all of them rather than hand-picking a subset that silently drifts —
  * the same treatment the sibling `*_TYPES` unions above already get.
  */
-export const SPECIAL_TAG_NAMES = [
+const SPECIAL_TAG_NAMES = [
   'thinking',
   'options',
   'usage_upgrade',
@@ -775,7 +764,7 @@ export function parseQuestionTagBody(body: string): QuestionTagData | null {
   }
 }
 
-export function parseJsonTagBody<T>(
+function parseJsonTagBody<T>(
   body: string,
   isExpectedShape: (value: unknown) => value is T,
   /** Optional normalizer applied before the shape check, for known model typos. */
@@ -790,7 +779,7 @@ export function parseJsonTagBody<T>(
   }
 }
 
-export function parseTextTagBody(body: string): string | null {
+function parseTextTagBody(body: string): string | null {
   return body.trim() ? body : null
 }
 
@@ -811,28 +800,6 @@ function isParseableJson(body: string): boolean {
     return true
   } catch {
     return false
-  }
-}
-
-export function parseTagAttributes(openTag: string): Record<string, string> {
-  const attributes: Record<string, string> = {}
-  const attributePattern = /([A-Za-z_:][A-Za-z0-9_:-]*)="([^"]*)"/g
-
-  let match: RegExpExecArray | null = null
-  while ((match = attributePattern.exec(openTag)) !== null) {
-    attributes[match[1]] = match[2]
-  }
-
-  return attributes
-}
-
-export function parseFileTag(openTag: string, body: string): FileTagData | null {
-  const attributes = parseTagAttributes(openTag)
-  if (!attributes.name || !attributes.type) return null
-  return {
-    name: attributes.name,
-    type: attributes.type,
-    content: body,
   }
 }
 
@@ -1237,7 +1204,7 @@ interface IndexOfCacheEntry {
   from: number
 }
 
-export type IndexOfCache = Map<string, IndexOfCacheEntry>
+type IndexOfCache = Map<string, IndexOfCacheEntry>
 
 /**
  * `content.indexOf(needle, from)` memoized per needle.
@@ -1265,7 +1232,7 @@ export type IndexOfCache = Map<string, IndexOfCacheEntry>
  * regress would, without this check, return a stale index and silently mis-parse
  * rather than fail loudly. With it, the worst case is a redundant scan.
  */
-export function memoizedIndexOf(
+function memoizedIndexOf(
   cache: IndexOfCache,
   content: string,
   needle: string,
@@ -1962,7 +1929,7 @@ export function WorkspaceResourceDisplay(props: WorkspaceResourceDisplayProps) {
   }>()
   if (organizationId) {
     const target = props.data.workspaceId
-    if (!target) return <span role='status'>This resource needs an explicit workspace target.</span>
+    if (!target) return <span role='status'>This resource is unavailable.</span>
     return (
       <ResourceWorkspaceHost
         key={target}
@@ -2223,7 +2190,7 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
       onSaved?.()
       toast.success(`Saved ${secretName}`)
     } catch {
-      toast.error(`Couldn't save ${secretName}. Please try again.`)
+      toast.error(`Failed to save ${secretName}. Try again.`)
     }
   }
 
@@ -2353,7 +2320,7 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
 
   const hint = (data.name ?? '').trim()
   const label = grantedName
-    ? `Access granted — ${grantedName}`
+    ? `Access granted to ${grantedName}`
     : hint
       ? `Grant access to ${hint}`
       : 'Grant access to a local folder'
@@ -2370,7 +2337,7 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
         toast.success(`Granted access to ${response.data.mount.name}`)
       }
     } catch {
-      toast.error("Couldn't open the folder picker. Please try again.")
+      toast.error('Failed to open the folder picker. Try again.')
     } finally {
       setPicking(false)
     }
@@ -2594,10 +2561,10 @@ function CredentialLinkDisplay({
       ? `Connect another ${integrationName}`
       : `Connect ${integrationName}`
   const retryLabel = reconnectCredentialId
-    ? `Not connected — reconnect ${reconnectCredential?.displayName ?? integrationName}`
+    ? `Not connected. Reconnect ${reconnectCredential?.displayName ?? integrationName}`
     : hasExistingCredential
-      ? `Not connected — connect another ${integrationName}`
-      : `Not connected — connect ${integrationName}`
+      ? `Not connected. Connect another ${integrationName}`
+      : `Not connected. Connect ${integrationName}`
   const displayLabel = connected
     ? `Connected ${integrationName}`
     : !isReady
@@ -2643,6 +2610,8 @@ function PersonalCredentialLinkDisplay({
 }: CredentialControlProps) {
   const workspaceId = useCredentialWorkspaceId()
   const { canEdit } = useUserPermissionsContext()
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const canAddToken = canEdit && isCapabilityAllowed('credentials.personal')
   const [tokenModalOpen, setTokenModalOpen] = useState(false)
   const provider = data.provider?.trim() ?? ''
   const name = getCredentialProviderDisplayName(provider)
@@ -2652,7 +2621,7 @@ function PersonalCredentialLinkDisplay({
     controlId,
     onConnected,
   })
-  if (!provider || (provider.toLowerCase() === 'gitlab' && !canEdit)) return null
+  if (!provider || (provider.toLowerCase() === 'gitlab' && !canAddToken)) return null
   const Icon = getCredentialIcon(provider) ?? Lock
   const connected = connection.status === 'connected'
   const label = connected
@@ -2664,7 +2633,7 @@ function PersonalCredentialLinkDisplay({
         : connection.status === 'pending'
           ? `Waiting for ${name} connection`
           : connection.status === 'failed'
-            ? `Not connected — connect ${name}`
+            ? `Not connected. Connect ${name}`
             : `Connect ${name}`
   return (
     <>
@@ -2792,6 +2761,15 @@ function isCredentialCardItemVisible(
     return item.scope === 'personal' || item.scope === 'organization' || canEdit
   if (item.type === 'link') {
     return canEdit && Boolean(item.provider) && Boolean(item.value && isSafeHttpUrl(item.value))
+  }
+  // A provider with no service-account setup, or one whose setup is hidden, renders
+  // no control, and a card made only of such rows would offer a Submit with nothing
+  // to connect. Callers read `useCustomBlockOverlayVersion()` so this re-runs when
+  // the block overlay changes.
+  if (item.type === 'service_account') {
+    if (!canEdit || !item.provider) return false
+    const match = resolveServiceAccountIntegration(item.provider)
+    return match !== null && !isServiceAccountSetupHidden(match.serviceAccountProviderId)
   }
   return canEdit
 }
@@ -2949,6 +2927,7 @@ function CredentialInputCard({
   const { organizationId } = useParams<{ organizationId?: string }>()
   const { data: session } = useSession()
   const { canEdit } = useUserPermissionsContext()
+  useCustomBlockOverlayVersion()
   const upsertWorkspace = useUpsertWorkspaceEnvironment()
   const savePersonal = useSavePersonalEnvironment()
   const organizationSecretInput = useOrganizationSecretInput()
@@ -3232,14 +3211,14 @@ function CredentialInputCard({
       }
     })
     if (results.some((result) => result.status === 'rejected')) {
-      toast.error(`Couldn't save all secrets. Retry the remaining entries.`)
+      toast.error('Failed to save some secrets. Try the remaining ones again.')
       return false
     }
     if (
       currentOrganizationSource.current !== organizationSourceKey &&
       organizationSecretIndexes.some((index) => nextSavedSecretRows.has(index))
     ) {
-      toast.error('Generic Secrets changed. Review the remaining entries before submitting.')
+      toast.error('Generic Secrets changed. Review the remaining secrets before submitting.')
       return false
     }
 
@@ -3327,7 +3306,8 @@ export function CredentialDisplay(props: Parameters<typeof CredentialDisplayCont
   )
     return (
       <p role='status'>
-        Organization Generic Secrets require an organization conversation and no workspace target.
+        This Generic Secrets request isn't valid here. Ask again in an organization chat, without
+        naming a workspace.
       </p>
     )
   const targeted = props.data.filter(
@@ -3356,7 +3336,7 @@ export function CredentialDisplay(props: Parameters<typeof CredentialDisplayCont
     (organizationId && targeted.some((item) => !item.workspaceId)) ||
     (!organizationId && target && target !== workspaceId)
   if (invalid)
-    return <p role='status'>This credential request needs one explicit workspace target.</p>
+    return <p role='status'>This credential request isn't valid here. Ask Sim to send it again.</p>
   const content =
     organizationSecrets.length > 0 && !props.submitted && !props.abandoned ? (
       <OrganizationSecretInputHost organizationId={organizationId ?? ''}>
@@ -3474,7 +3454,7 @@ function JobRunBudgetDisplay({ message }: JobRunBudgetDisplayProps) {
             aria-hidden
             className='size-[14px] shrink-0 text-[var(--badge-amber-text)]'
           />
-          Run Spend Limit Reached
+          Run spend limit reached
         </span>
       }
     >
@@ -3510,7 +3490,7 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
             aria-hidden
             className='size-[14px] shrink-0 text-[var(--badge-amber-text)]'
           />
-          {planRequired ? 'Paid Plan Required' : 'Usage Limit Reached'}
+          {planRequired ? 'Paid plan required' : 'Usage limit reached'}
         </span>
       }
     >

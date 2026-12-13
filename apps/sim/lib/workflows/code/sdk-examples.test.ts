@@ -1,9 +1,9 @@
 /**
  * Field checks against the REAL block catalog, on hosted Sim (where hosted models need no API
- * key): the five SDK example workflows compile with no diagnostics at all, and across the
- * registry corpus `W_REQUIRED_MISSING` never names a field the editor itself hides under the
- * block's stored values. The oracle is the registry's own condition, evaluated on the stored
- * values, never the catalog's projection of it.
+ * key, nor hosted-key tools theirs): the five SDK example workflows compile with no diagnostics at
+ * all, and across the registry corpus `W_REQUIRED_MISSING` never names a field the editor itself
+ * hides under the block's stored values or this deployment. The oracle is the registry's own
+ * condition and hiding, evaluated on the stored values, never the catalog's projection of them.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -20,7 +20,7 @@ import { buildBlockCatalog } from '@/lib/workflows/code/catalog/build'
 import { registryTrigger } from '@/lib/workflows/code/catalog/registry-sources'
 import { generateRegistryCorpus } from '@/lib/workflows/code/corpus'
 import { corpusBudgetMs, sampleCorpus } from '@/lib/workflows/code/corpus/fixtures.test-helpers'
-import { buildSubBlockValues } from '@/lib/workflows/subblocks/visibility'
+import { buildSubBlockValues, isSubBlockHidden } from '@/lib/workflows/subblocks/visibility'
 import { getBlock, getBlockRegistry } from '@/blocks/registry'
 import { SDK_NAMES } from '@/blocks/sdk-names.generated'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
@@ -78,6 +78,25 @@ describe('catalog field checks on the SDK examples and the registry corpus', () 
     }
   )
 
+  it('does not ask for the API key of a tool Sim supplies the key for', () => {
+    const result = compileWorkflow({
+      entry: {
+        path: 'workflow.ts',
+        text: `// @sim-sdk 1
+import { exa, t, trigger, workflow } from '@sim/workflow-sdk'
+export default workflow('Search', {}, () => {
+  const start = trigger.start('Start', { inputFormat: { q: 'string' } })
+  exa.search('Find', { query: t\`\${start.q}\` })
+})
+`,
+      },
+      files: new Map(),
+      catalog,
+      sdkMajor: catalog.sdkMajor,
+    })
+    expect(result.diagnostics).toEqual([])
+  })
+
   const sampled = sampleCorpus(generateRegistryCorpus(), { perType: CASES_PER_BLOCK_TYPE }).filter(
     (corpusCase) => !corpusCase.unknownTypes
   )
@@ -122,7 +141,11 @@ describe('catalog field checks on the SDK examples and the registry corpus', () 
           const members = config.subBlocks.filter(
             (sub) => sub.id === param || sub.canonicalParamId === param
           )
-          if (!members.some((sub) => evaluateSubBlockCondition(sub.condition, values))) {
+          if (
+            !members.some(
+              (sub) => !isSubBlockHidden(sub) && evaluateSubBlockCondition(sub.condition, values)
+            )
+          ) {
             violations.push(`${corpusCase.id} ${diagnostic.blockKey}.${diagnostic.param}`)
           }
         }

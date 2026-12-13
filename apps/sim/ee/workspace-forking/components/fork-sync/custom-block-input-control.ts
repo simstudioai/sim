@@ -38,14 +38,14 @@ export function customBlockInputControl(fieldType: string | undefined): CustomBl
  * `replaceCustomBlockInputs` turns them back into a real boolean on apply, because the canvas
  * stores a `switch` sub-block as one.
  */
-export const CUSTOM_BLOCK_BOOLEAN_TRUE = 'true'
-export const CUSTOM_BLOCK_BOOLEAN_FALSE = 'false'
+const CUSTOM_BLOCK_BOOLEAN_TRUE = 'true'
+const CUSTOM_BLOCK_BOOLEAN_FALSE = 'false'
 
 /**
  * The unset value. Distinct from `false`: it means the sync writes no value at all, so the
  * target workflow's Start field keeps whatever default it declares.
  */
-export const CUSTOM_BLOCK_BOOLEAN_UNSET = ''
+const CUSTOM_BLOCK_BOOLEAN_UNSET = ''
 
 const BOOLEAN_VALUE_OPTIONS = [
   { value: CUSTOM_BLOCK_BOOLEAN_TRUE, label: 'True' },
@@ -74,7 +74,7 @@ export function customBlockBooleanOptions(required: boolean) {
  * sync does rather than what the modal can't: the target's uploaded files are carried across
  * untouched (see `replaceCustomBlockInputs`), so the field is safe to leave alone.
  */
-export const CUSTOM_BLOCK_UNSUPPORTED_HINT = 'Uploaded in the workflow — kept as configured there'
+export const CUSTOM_BLOCK_UNSUPPORTED_HINT = 'Files stay as set in the workflow'
 
 /**
  * Whether the sync modal can actually put a value in this field.

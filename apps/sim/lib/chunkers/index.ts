@@ -1,4 +1,4 @@
-export { ChunkBudget, ChunkLimitExceededError } from './chunk-budget'
+export { ChunkLimitExceededError } from './chunk-budget'
 export { JsonYamlChunker } from './json-yaml-chunker'
 export { RecursiveChunker } from './recursive-chunker'
 export { RegexChunker } from './regex-chunker'

@@ -7,7 +7,7 @@ import { deferOutboxHandler, type OutboxHandler } from '@/lib/core/outbox/servic
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import {
   checkpointIo,
-  isMissingCheckpointObject,
+  isMissingStorageObject,
 } from '@/lib/knowledge/documents/processing-checkpoint-io'
 import {
   deleteFile,
@@ -65,7 +65,7 @@ export async function readFramedCheckpoint(
     )
   } catch (error) {
     signal?.throwIfAborted()
-    if (isMissingCheckpointObject(error) || isPayloadSizeLimitError(error)) return null
+    if (isMissingStorageObject(error) || isPayloadSizeLimitError(error)) return null
     throw error
   }
   signal?.throwIfAborted()
@@ -200,7 +200,7 @@ export function createCheckpointCleanupHandler(options: {
         context.signal
       )
     } catch (error) {
-      if (!isMissingCheckpointObject(error)) throw error
+      if (!isMissingStorageObject(error)) throw error
     }
   }
 }

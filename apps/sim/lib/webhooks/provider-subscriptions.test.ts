@@ -25,6 +25,7 @@ vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
 import {
   cleanupExternalWebhook,
   createExternalWebhookSubscription,
+  hasWebhookConfigChanged,
 } from '@/lib/webhooks/provider-subscriptions'
 
 const mockGetWorkspaceBilledAccountUserId =
@@ -227,5 +228,17 @@ describe('cleanupExternalWebhook', () => {
       })
     )
     expect(webhook.providerConfig.apiKey).toBe('{{CALENDLY_API_KEY}}')
+  })
+})
+
+describe('hasWebhookConfigChanged', () => {
+  it('treats a Gmail trigger whose poll saved held progress as unchanged on redeploy', () => {
+    const deployed = { labelIds: ['INBOX'], historyId: '100' }
+    const polled = {
+      ...deployed,
+      partialRecord: { historyId: '100', deliveredIds: ['m-a'] },
+    }
+
+    expect(hasWebhookConfigChanged(polled, deployed)).toBe(false)
   })
 })

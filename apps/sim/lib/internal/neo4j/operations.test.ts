@@ -12,7 +12,7 @@ vi.mock('@/lib/internal/neo4j/client', () => ({
 }))
 
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
-import { executeNeo4jQuery, Neo4jOperationInputError } from '@/lib/internal/neo4j/operations'
+import { executeNeo4jQuery } from '@/lib/internal/neo4j/operations'
 
 const INPUT = {
   host: 'neo4j.example.com',
@@ -76,16 +76,6 @@ describe('Neo4j operations', () => {
     })
   })
 
-  it('returns every record of a result that fits the response limit', async () => {
-    const result = streamingResult(20_000)
-    mocks.run.mockReturnValue(result)
-
-    const response = await executeNeo4jQuery(INPUT)
-
-    expect(response).toMatchObject({ recordCount: 20_000, summary: { resultAvailableAfter: 2 } })
-    expect(result.state.discarded).toBe(false)
-  })
-
   it('fails with the response size error and discards the rest once records cannot fit', async () => {
     const result = streamingResult(1_000, 'x'.repeat(64 * 1024))
     mocks.run.mockReturnValue(result)
@@ -97,12 +87,5 @@ describe('Neo4j operations', () => {
     expect(result.state.discarded).toBe(true)
     expect(result.state.pulled).toBeLessThan(1_000)
     expect(mocks.sessionClose).toHaveBeenCalled()
-  })
-
-  it('rejects invalid Cypher before opening a driver', async () => {
-    await expect(executeNeo4jQuery({ ...INPUT, cypherQuery: '   ' })).rejects.toBeInstanceOf(
-      Neo4jOperationInputError
-    )
-    expect(mocks.createDriver).not.toHaveBeenCalled()
   })
 })

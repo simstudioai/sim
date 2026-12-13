@@ -1,4 +1,3 @@
-import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { account, credential, credentialMember } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -19,7 +18,7 @@ import {
 } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { decryptSecret } from '@/lib/core/security/encryption'
-import { getCredentialActorContext, requireOrdinaryCredentialType } from '@/lib/credentials/access'
+import { getCredentialActorContext } from '@/lib/credentials/access'
 import { AtlassianValidationError } from '@/lib/credentials/atlassian-service-account'
 import { getCredentialCreationWorkspaceContext } from '@/lib/credentials/environment'
 import { OciCredentialVerificationError } from '@/lib/credentials/oci-api-key-service-account.server'
@@ -39,7 +38,6 @@ import {
 } from '@/lib/credentials/workload-identity/subject'
 import { getServiceConfigByProviderId } from '@/lib/oauth'
 import { SLACK_CUSTOM_BOT_PROVIDER_ID } from '@/lib/oauth/types'
-import { captureServerEvent } from '@/lib/posthog/server'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('CredentialCreateOrchestration')
@@ -696,49 +694,6 @@ export function createServiceAccountCredential(
     { ...params, type: 'service_account' },
     { authorizeWorkspace: false }
   )
-}
-
-/** Preserves the legacy internal surface's analytics and audit behavior. */
-export async function performCreateCredential(
-  params: PerformCreateCredentialParams
-): Promise<PerformCreateCredentialResult> {
-  const result = await createCredentialRecord(params, { authorizeWorkspace: true })
-  if (!result.success || !result.created) return result
-  if (!result.credential) throw new Error('Credential creation succeeded without a credential')
-
-  captureServerEvent(
-    params.userId,
-    'credential_connected',
-    {
-      credential_type: requireOrdinaryCredentialType(result.credential.type),
-      provider_id: result.credential.providerId ?? result.credential.type,
-      workspace_id: params.workspaceId,
-    },
-    {
-      groups: { workspace: params.workspaceId },
-      setOnce: { first_credential_connected_at: new Date().toISOString() },
-    }
-  )
-
-  recordAudit({
-    workspaceId: result.credential.workspaceId,
-    actorId: params.userId,
-    actorName: params.actorName ?? undefined,
-    actorEmail: params.actorEmail ?? undefined,
-    action: AuditAction.CREDENTIAL_CREATED,
-    resourceType: AuditResourceType.CREDENTIAL,
-    resourceId: result.credential.id,
-    resourceName: result.credential.displayName,
-    description: `Created ${result.credential.type} credential "${result.credential.displayName}"`,
-    metadata: {
-      ...result.auditMetadata,
-      credentialType: result.credential.type,
-      providerId: result.credential.providerId,
-    },
-    request: params.request,
-  })
-
-  return result
 }
 
 /**

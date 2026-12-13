@@ -1,44 +1,35 @@
 import { z } from 'zod'
-import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
+import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   adminV1IdParamsSchema,
   adminV1PaginationMetaSchema,
+  adminV1QueryIntegerOr,
   lastQueryValue,
 } from '@/lib/api/contracts/v1/admin/shared'
 
-export const adminDashboardWorkspaceSearchQuerySchema = z.object({
+const adminDashboardWorkspaceSearchQuerySchema = z.object({
   search: z.preprocess(
     lastQueryValue,
     z.string({ error: 'search is required' }).trim().min(1).max(200)
   ),
-  limit: z
-    .preprocess((value) => {
-      const queryValue = lastQueryValue(value)
-      return typeof queryValue === 'string' ? Number.parseInt(queryValue, 10) : queryValue
-    }, z.number().int().min(1).max(50).catch(20))
-    .catch(20),
-  offset: z
-    .preprocess((value) => {
-      const queryValue = lastQueryValue(value)
-      return typeof queryValue === 'string' ? Number.parseInt(queryValue, 10) : queryValue
-    }, z.number().int().min(0).catch(0))
-    .catch(0),
+  limit: adminV1QueryIntegerOr(20).transform((limit) => (limit >= 1 && limit <= 50 ? limit : 20)),
+  offset: adminV1QueryIntegerOr(0).transform((offset) => (offset >= 0 ? offset : 0)),
 })
 
-export const adminDashboardWorkspacePreflightQuerySchema = z.object({
+const adminDashboardWorkspacePreflightQuerySchema = z.object({
   destinationOrganizationId: z.preprocess(
     lastQueryValue,
     z.string({ error: 'destinationOrganizationId is required' }).min(1).max(200)
   ),
 })
 
-export const adminDashboardWorkspaceMoveBodySchema = z.object({
+const adminDashboardWorkspaceMoveBodySchema = z.object({
   operationId: z.string().uuid(),
   destinationOrganizationId: z.string().min(1).max(200),
   expectedOwnerId: z.string().min(1).max(200).optional(),
 })
 
-export const adminDashboardWorkspaceMoveOperationQuerySchema = z.object({
+const adminDashboardWorkspaceMoveOperationQuerySchema = z.object({
   destinationOrganizationId: z.preprocess(
     lastQueryValue,
     z.string({ error: 'destinationOrganizationId is required' }).min(1).max(200)
@@ -46,7 +37,7 @@ export const adminDashboardWorkspaceMoveOperationQuerySchema = z.object({
   expectedOwnerId: z.preprocess(lastQueryValue, z.string().min(1).max(200).optional()),
 })
 
-export const adminDashboardWorkspaceMoveFollowUpRetryBodySchema = z.object({
+const adminDashboardWorkspaceMoveFollowUpRetryBodySchema = z.object({
   destinationOrganizationId: z.string().min(1).max(200),
   expectedOwnerId: z.string().min(1).max(200).optional(),
 })
@@ -292,14 +283,3 @@ export const adminDashboardRetryWorkspaceMoveFollowUpContract = defineRouteContr
   body: adminDashboardWorkspaceMoveFollowUpRetryBodySchema,
   response: { mode: 'json', schema: adminDashboardWorkspaceMoveResponseSchema },
 })
-
-export type AdminDashboardWorkspaceSearchResponse = ContractJsonResponse<
-  typeof adminDashboardWorkspaceSearchContract
->
-export type AdminDashboardWorkspacePreflightResponse = ContractJsonResponse<
-  typeof adminDashboardWorkspacePreflightContract
->
-export type AdminDashboardWorkspaceMoveBody = z.input<typeof adminDashboardWorkspaceMoveBodySchema>
-export type AdminDashboardWorkspaceMoveOperationResponse = ContractJsonResponse<
-  typeof adminDashboardWorkspaceMoveOperationContract
->

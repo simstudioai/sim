@@ -120,7 +120,7 @@ export interface WorkspaceFileSearchDispatchResult {
   lockAcquired: boolean
 }
 
-export function shouldUseWorkspaceFileSearchTrigger(
+function shouldUseWorkspaceFileSearchTrigger(
   triggerDevEnabled: boolean,
   insideTriggerRun: boolean
 ): boolean {

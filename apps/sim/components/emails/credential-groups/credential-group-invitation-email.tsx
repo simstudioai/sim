@@ -1,6 +1,6 @@
-import { Link, Text } from '@react-email/components'
+import { Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
-import { EmailLayout } from '@/components/emails/components'
+import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
 
 export type CredentialGroupInvitationOwner =
   | { kind: 'organization'; name: string }
@@ -46,39 +46,40 @@ export function CredentialGroupInvitationEmail({
       }
       showUnsubscribe={false}
     >
-      <Text style={baseStyles.paragraph}>Hello,</Text>
       <Text style={baseStyles.paragraph}>
         {workflowRequest ? (
           <>
-            <strong>{workflowRequest.workflowName}</strong> in <strong>{ownerName}</strong> asked
-            you to connect {workflowRequest.providerName}.
+            <EmailStrong>{workflowRequest.workflowName}</EmailStrong> in{' '}
+            <EmailStrong>{ownerName}</EmailStrong> asked you to connect{' '}
+            {workflowRequest.providerName}.
           </>
         ) : (
           <>
             {inviterName ? (
               <>
-                <strong>{inviterName}</strong> invited <strong>{recipientEmail}</strong>
+                <EmailStrong>{inviterName}</EmailStrong> invited{' '}
+                <EmailStrong>{recipientEmail}</EmailStrong>
               </>
             ) : (
               <>
-                <strong>{recipientEmail}</strong> has been invited
+                <EmailStrong>{recipientEmail}</EmailStrong> has been invited
               </>
             )}{' '}
             {searchProviderName ? (
               <>
                 to connect your {searchProviderName} account for Search in{' '}
-                <strong>{ownerName}</strong>.
+                <EmailStrong>{ownerName}</EmailStrong>.
               </>
             ) : (
               <>
                 to connect accounts for{' '}
                 {owner.kind === 'workspace' ? (
                   <>
-                    <strong>{owner.credentialGroupName}</strong> in the <strong>{ownerName}</strong>{' '}
-                    workspace
+                    <EmailStrong>{owner.credentialGroupName}</EmailStrong> in the{' '}
+                    <EmailStrong>{ownerName}</EmailStrong> workspace
                   </>
                 ) : (
-                  <strong>{ownerName}</strong>
+                  <EmailStrong>{ownerName}</EmailStrong>
                 )}{' '}
                 on Sim.
               </>
@@ -92,15 +93,11 @@ export function CredentialGroupInvitationEmail({
         </Text>
       )}
 
-      <Link href={invitationLink} style={{ textDecoration: 'none' }}>
-        <Text style={baseStyles.button}>
-          {providerName ? `Connect ${providerName}` : 'Connect accounts'}
-        </Text>
-      </Link>
+      <EmailButton href={invitationLink}>
+        {providerName ? `Connect ${providerName}` : 'Connect accounts'}
+      </EmailButton>
 
-      <div style={baseStyles.divider} />
-
-      <Text style={{ ...baseStyles.footerText, textAlign: 'left' }}>
+      <Text style={baseStyles.paragraph}>
         {workflowRequest
           ? `Sign in or create a Sim account with ${recipientEmail} to continue. Sim will send you to ${workflowRequest.providerName} to sign in and will never ask for your ${workflowRequest.providerName} password. If you did not expect this request, you can ignore it.`
           : 'If you do not accept within 7 days, this private link expires. Sim will send you to each provider to sign in and will never ask for your provider password. If you did not expect this invitation, you can ignore it.'}

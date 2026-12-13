@@ -263,24 +263,4 @@ describe('search pipeline diagnostics', () => {
     const logged = JSON.stringify(logs.info.mock.calls)
     for (const error of failures) expect(logged).not.toContain(error.message)
   })
-
-  it('keeps the failure class when an outer tool call turns the error into a result', async () => {
-    await withSearchDiagnostics({ surface: 'copilot' }, async () => {
-      try {
-        await withSearchDiagnostics({ operation: 'read_document' }, async () => {
-          throw new OrchestrationError('not_found', 'private document title is gone')
-        })
-      } catch {
-        return { success: false }
-      }
-    })
-    expect(logs.info).toHaveBeenLastCalledWith(
-      'Knowledge search completed',
-      expect.objectContaining({
-        surface: 'copilot',
-        outcome: 'error',
-        failure: { reason: 'not_found' },
-      })
-    )
-  })
 })

@@ -568,11 +568,11 @@ async function formatTeamsGraphNotification(
 }
 
 export const microsoftTeamsHandler: WebhookProviderHandler = {
-  handleChallenge(_body: unknown, request: NextRequest, requestId: string, path: string) {
+  handleChallenge(_body: unknown, request: NextRequest, requestId: string) {
     const url = new URL(request.url)
     const validationToken = url.searchParams.get('validationToken')
     if (validationToken) {
-      logger.info(`Microsoft Graph subscription validation for path: ${path}`, { requestId })
+      logger.info('Microsoft Graph subscription validation', { requestId })
       return new NextResponse(validationToken, {
         status: 200,
         headers: { 'Content-Type': 'text/plain' },

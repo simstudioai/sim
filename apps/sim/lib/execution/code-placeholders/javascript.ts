@@ -29,7 +29,7 @@ interface DecodedJavaScriptSyntax {
   environmentRestReadOffset?: number
 }
 
-export interface DirectEnvironmentRead {
+interface DirectEnvironmentRead {
   name: string
   offset: number
 }
