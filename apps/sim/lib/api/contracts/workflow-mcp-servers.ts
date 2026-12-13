@@ -7,7 +7,7 @@ const dateStringSchema = z.preprocess(
   z.string()
 )
 
-export const workflowMcpWorkspaceQuerySchema = z.object({
+const workflowMcpWorkspaceQuerySchema = z.object({
   workspaceId: z.string().min(1),
 })
 
@@ -19,7 +19,7 @@ export const workflowMcpToolParamsSchema = workflowMcpServerParamsSchema.extend(
   toolId: z.string().min(1),
 })
 
-export const workflowMcpServerSchema = z
+const workflowMcpServerSchema = z
   .object({
     id: z.string(),
     workspaceId: z.string(),
@@ -35,7 +35,7 @@ export const workflowMcpServerSchema = z
   .passthrough()
 export type WorkflowMcpServer = z.output<typeof workflowMcpServerSchema>
 
-export const workflowMcpToolSchema = z
+const workflowMcpToolSchema = z
   .object({
     id: z.string(),
     serverId: z.string(),
@@ -53,7 +53,7 @@ export const workflowMcpToolSchema = z
   .passthrough()
 export type WorkflowMcpTool = z.output<typeof workflowMcpToolSchema>
 
-export const deployedWorkflowSchema = z
+const deployedWorkflowSchema = z
   .object({
     id: z.string(),
     name: z.string(),
@@ -114,7 +114,7 @@ export const updateWorkflowMcpToolBodySchema = z
   })
   .passthrough()
 
-export const workflowMcpDeployedWorkflowsQuerySchema = z.object({
+const workflowMcpDeployedWorkflowsQuerySchema = z.object({
   workspaceId: z.string().min(1),
   scope: z.enum(['active', 'archived', 'all']).default('active'),
 })

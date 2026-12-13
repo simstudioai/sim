@@ -20,11 +20,6 @@ function resource(overrides: Partial<MothershipResource> = {}): MothershipResour
 }
 
 describe('isEphemeralResource', () => {
-  it('keeps browser and terminal tabs client-only because the desktop app restores them', () => {
-    expect(isEphemeralResource(resource({ type: 'browser', id: '3', title: 'Slack' }))).toBe(true)
-    expect(isEphemeralResource(resource({ type: 'terminal', id: '3', title: 'sim' }))).toBe(true)
-  })
-
   it('treats an unrecognized type as ephemeral rather than trying a doomed write', () => {
     expect(isEphemeralResource(resource({ type: 'nonsense' as MothershipResourceType }))).toBe(true)
   })

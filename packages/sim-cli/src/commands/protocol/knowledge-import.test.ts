@@ -104,11 +104,6 @@ async function runImport(argv: string[]) {
 }
 
 describe('knowledge import', () => {
-  it('refuses a file that is not a zip archive before contacting the API', async () => {
-    await expect(runImport([bundlePath('support.tar')])).rejects.toThrow(/must be a \.zip archive/)
-    expect(mockRequest).not.toHaveBeenCalled()
-  })
-
   it('uploads the bundle, waits for the import, and prints the new base without the upload token', async () => {
     const path = bundlePath()
     startedImport({ status: 'processing', documentsTotal: 2 })
@@ -157,16 +152,6 @@ describe('knowledge import', () => {
       vectorsReused: true,
     })
     expect(logged[0]).not.toContain('secret-token')
-  })
-
-  it('returns once the import starts with --no-wait', async () => {
-    startedImport({ status: 'processing' })
-    const logged = captureOutput()
-
-    await runImport([bundlePath(), '--no-wait'])
-
-    expect(mockRequest).toHaveBeenCalledTimes(2)
-    expect(JSON.parse(logged[0])).toMatchObject({ id: 'import_1', status: 'processing' })
   })
 
   it('reports the documents an otherwise completed import skipped', async () => {

@@ -127,10 +127,6 @@ export async function allocateCursor(streamId: string): Promise<{
   return { seq, cursor: String(seq) }
 }
 
-export async function resetBuffer(streamId: string): Promise<void> {
-  await clearBuffer(streamId, 'reset_outbox')
-}
-
 export async function clearBuffer(streamId: string, operation = 'clear_outbox'): Promise<void> {
   /*
     The owner counter is deleted WITH the data it accounts for. These keys are deleted rather
@@ -462,7 +458,7 @@ export async function appendEvent(
   return envelope
 }
 
-export class InvalidCursorError extends Error {
+class InvalidCursorError extends Error {
   constructor(
     public readonly streamId: string,
     public readonly cursor: string

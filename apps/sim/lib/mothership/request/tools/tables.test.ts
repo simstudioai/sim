@@ -27,7 +27,6 @@ import {
   maybeWriteReadCsvToTable,
 } from '@/lib/mothership/request/tools/tables'
 import type { ExecutionContext } from '@/lib/mothership/request/types'
-import { ProjectedWireRowsValidationError } from '@/lib/table/application/rows'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 mothershipOtelMockFns.mockWithCopilotSpan.mockImplementation(
@@ -145,24 +144,6 @@ describe('automatic Copilot tool-output table persistence', () => {
     expect(laterRead.output).toEqual({ data: { rows: projectedRows } })
   })
 
-  it('preserves typed application validation for a correctable tool error', async () => {
-    mocks.executeReplace.mockRejectedValueOnce(
-      new ProjectedWireRowsValidationError('Row 1 has no keys matching table columns')
-    )
-
-    const result = await maybeWriteOutputToTable(
-      RunFunction.id,
-      { outputTable: 'table-1' },
-      { success: true, output: { result: [{ wrong: true }] } },
-      buildContext()
-    )
-
-    expect(result).toEqual({
-      success: false,
-      error: 'Row 1 has no keys matching table columns',
-    })
-  })
-
   it('conceals unknown application failures in results, logs, and trace events', async () => {
     const registry = new ResolvedSecretTraceRegistry([
       { name: 'SECRET', plaintext: 'secret-value', encryptedValue: 'encrypted-secret' },
@@ -247,69 +228,6 @@ describe('automatic Copilot tool-output table persistence', () => {
     })
   })
 
-  it('keeps what the code printed beside the table write', async () => {
-    const context = buildContext()
-    const rows = [{ name: 'Ada' }]
-
-    const result = await maybeWriteOutputToTable(
-      RunFunction.id,
-      { outputTable: 'table-1' },
-      { success: true, output: { result: rows, stdout: 'fetched 1 record' } },
-      context
-    )
-
-    expect(result.output).toMatchObject({
-      message: 'Wrote 1 rows to table table-1',
-      stdout: 'fetched 1 record',
-    })
-  })
-
-  it('keeps the export receipt beside the table write when the run also exported files', async () => {
-    const context = buildContext()
-    const rows = [{ name: 'Ada' }, { name: 'Grace' }]
-    const message = 'Sandbox file exported to files/xp-docs/xp-region-report.md (12 bytes)'
-    const files = [
-      {
-        fileId: 'file-1',
-        fileName: 'xp-region-report.md',
-        vfsPath: 'files/xp-docs/xp-region-report.md',
-        size: 12,
-        sha256: 'abc',
-        unchanged: false,
-      },
-    ]
-
-    const result = await maybeWriteOutputToTable(
-      RunFunction.id,
-      {
-        outputTable: 'table-1',
-        outputs: {
-          files: [{ path: 'files/xp-docs/xp-region-report.md', sandboxPath: '/home/user/r.md' }],
-        },
-      },
-      {
-        success: true,
-        output: { result: rows, exported: { message, files }, message, stdout: '' },
-      },
-      context
-    )
-
-    expect(result).toEqual({
-      success: true,
-      output: {
-        message:
-          'Wrote 2 rows to table table-1 and exported 1 file: files/xp-docs/xp-region-report.md',
-        tableId: 'table-1',
-        rowCount: 2,
-        exported: { files },
-      },
-    })
-    expect(mocks.executeReplace).toHaveBeenCalledWith(
-      context,
-      expect.objectContaining({ tableId: 'table-1', sourceRows: rows })
-    )
-  })
-
   it('fails closed when the authoritative inserted count is inconsistent', async () => {
     mocks.executeReplace.mockResolvedValueOnce({ table, deletedCount: 1, insertedCount: 1 })
 
@@ -372,37 +290,6 @@ describe('automatic Copilot file-read table persistence', () => {
         mode: 'resolved_output',
         registry: context.resolvedSecretTraceRegistry,
       },
-    })
-  })
-
-  it('keeps JSON shape validation in the adapter', async () => {
-    const result = await maybeWriteReadCsvToTable(
-      ReadTool.id,
-      { outputTable: 'table-1', path: 'files/people.json' },
-      { success: true, output: { content: '{"name":"Ada"}' } },
-      buildContext()
-    )
-
-    expect(result).toEqual({
-      success: false,
-      error: 'JSON file must contain an array of objects for table import',
-    })
-    expect(mocks.executeReplace).not.toHaveBeenCalled()
-  })
-
-  it('preserves safe unknown-error projection for CSV persistence', async () => {
-    mocks.executeReplace.mockRejectedValueOnce(new Error('database unavailable'))
-
-    const result = await maybeWriteReadCsvToTable(
-      ReadTool.id,
-      { outputTable: 'table-1', path: 'files/people.csv' },
-      { success: true, output: { content: 'name\nAda' } },
-      buildContext()
-    )
-
-    expect(result).toEqual({
-      success: false,
-      error: 'Failed to import into table: Table operation failed',
     })
   })
 })

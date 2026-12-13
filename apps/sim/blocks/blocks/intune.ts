@@ -1,3 +1,4 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import { IntuneIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
@@ -8,7 +9,7 @@ export const IntuneBlock: BlockConfig = {
   name: 'Microsoft Intune',
   description: 'Manage devices, application inventory, and compliance with Microsoft Intune',
   longDescription:
-    'Read managed device and detected application inventories, inspect compliance policy status and device configuration metadata, and request device sync, restart, remote lock, or retirement. Uses Microsoft Graph v1.0 with a work or school account, or a Microsoft app credential with application permissions, and an active Intune tenant license. Remote actions depend on device platform and on the connected administrator’s Intune permissions or the app’s application permissions.',
+    'Read managed device, detected application, and managed app inventories, inspect compliance policy status and device configuration metadata, and request device sync, restart, remote lock, retirement, or a factory reset wipe. Uses Microsoft Graph v1.0 with a work or school account, or a Microsoft app credential with application permissions, and an active Intune tenant license. Remote actions depend on device platform and on the connected administrator’s Intune permissions or the app’s application permissions.',
   docsLink: 'https://docs.sim.ai/integrations/intune',
   category: 'tools',
   integrationType: IntegrationType.Security,
@@ -22,6 +23,7 @@ export const IntuneBlock: BlockConfig = {
         intune_list_devices: ['List managed devices'],
         intune_get_device: [{ text: 'Read device', field: 'managedDeviceId', core: true }],
         intune_list_detected_apps: ['List detected applications'],
+        intune_list_managed_apps: ['List managed apps'],
         intune_get_detected_app: [
           { text: 'Read detected application', field: 'detectedAppId', core: true },
         ],
@@ -47,6 +49,7 @@ export const IntuneBlock: BlockConfig = {
         intune_reboot_device: [{ text: 'Reboot device', field: 'managedDeviceId', core: true }],
         intune_remote_lock_device: [{ text: 'Lock device', field: 'managedDeviceId', core: true }],
         intune_retire_device: [{ text: 'Retire device', field: 'managedDeviceId', core: true }],
+        intune_wipe_device: [{ text: 'Wipe device', field: 'managedDeviceId', core: true }],
       },
     },
   },
@@ -61,6 +64,7 @@ export const IntuneBlock: BlockConfig = {
         { label: 'List Detected Apps', id: 'intune_list_detected_apps' },
         { label: 'Get Detected App', id: 'intune_get_detected_app' },
         { label: 'List App Devices', id: 'intune_list_app_devices' },
+        { label: 'List Managed Apps', id: 'intune_list_managed_apps' },
         { label: 'List Compliance Policies', id: 'intune_list_compliance_policies' },
         { label: 'Get Compliance Policy', id: 'intune_get_compliance_policy' },
         {
@@ -73,6 +77,7 @@ export const IntuneBlock: BlockConfig = {
         { label: 'Reboot Device', id: 'intune_reboot_device' },
         { label: 'Remote Lock Device', id: 'intune_remote_lock_device' },
         { label: 'Retire Device', id: 'intune_retire_device' },
+        { label: 'Wipe Device', id: 'intune_wipe_device' },
       ],
       value: () => 'intune_list_devices',
     },
@@ -98,6 +103,7 @@ export const IntuneBlock: BlockConfig = {
           'intune_reboot_device',
           'intune_remote_lock_device',
           'intune_retire_device',
+          'intune_wipe_device',
         ],
       },
       required: true,
@@ -138,9 +144,57 @@ export const IntuneBlock: BlockConfig = {
       type: 'switch',
       condition: {
         field: 'operation',
-        value: ['intune_reboot_device', 'intune_remote_lock_device', 'intune_retire_device'],
+        value: [
+          'intune_reboot_device',
+          'intune_remote_lock_device',
+          'intune_retire_device',
+          'intune_wipe_device',
+        ],
       },
       required: true,
+    },
+    {
+      id: 'keepEnrollmentData',
+      title: 'Keep Enrollment State',
+      type: 'switch',
+      condition: { field: 'operation', value: ['intune_wipe_device'] },
+    },
+    {
+      id: 'keepUserData',
+      title: 'Keep User Data',
+      type: 'switch',
+      condition: { field: 'operation', value: ['intune_wipe_device'] },
+    },
+    {
+      id: 'persistEsimDataPlan',
+      title: 'Keep eSIM Data Plan',
+      type: 'switch',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['intune_wipe_device'] },
+    },
+    {
+      id: 'macOsUnlockCode',
+      title: 'macOS Recovery PIN',
+      type: 'short-input',
+      placeholder: 'Six digits; required for Macs without a T2 chip',
+      password: true,
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['intune_wipe_device'] },
+    },
+    {
+      id: 'obliterationBehavior',
+      title: 'Mac Fallback Erase',
+      type: 'dropdown',
+      options: [
+        { label: 'Intune default', id: '' },
+        { label: 'Erase if EACS fails', id: 'default' },
+        { label: 'Never erase if EACS fails', id: 'doNotObliterate' },
+        { label: 'Erase with warning if EACS fails', id: 'obliterateWithWarning' },
+        { label: 'Always erase', id: 'always' },
+      ],
+      value: () => '',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ['intune_wipe_device'] },
     },
     {
       id: 'filter',
@@ -168,6 +222,7 @@ export const IntuneBlock: BlockConfig = {
           'intune_list_devices',
           'intune_list_detected_apps',
           'intune_list_app_devices',
+          'intune_list_managed_apps',
           'intune_list_compliance_policies',
           'intune_list_compliance_policy_device_statuses',
           'intune_list_device_configurations',
@@ -186,6 +241,7 @@ export const IntuneBlock: BlockConfig = {
           'intune_list_devices',
           'intune_list_detected_apps',
           'intune_list_app_devices',
+          'intune_list_managed_apps',
           'intune_list_compliance_policies',
           'intune_list_compliance_policy_device_statuses',
           'intune_list_device_configurations',
@@ -200,6 +256,7 @@ export const IntuneBlock: BlockConfig = {
       'intune_list_detected_apps',
       'intune_get_detected_app',
       'intune_list_app_devices',
+      'intune_list_managed_apps',
       'intune_list_compliance_policies',
       'intune_get_compliance_policy',
       'intune_list_compliance_policy_device_statuses',
@@ -209,6 +266,7 @@ export const IntuneBlock: BlockConfig = {
       'intune_reboot_device',
       'intune_remote_lock_device',
       'intune_retire_device',
+      'intune_wipe_device',
     ],
     config: {
       tool: (params) => params.operation,
@@ -217,7 +275,10 @@ export const IntuneBlock: BlockConfig = {
           params.top === '' || params.top === undefined || params.top === null
             ? undefined
             : Number(params.top),
-        confirmAction: params.confirmAction === true || params.confirmAction === 'true',
+        confirmAction: toBooleanFromInput(params.confirmAction) === true,
+        keepEnrollmentData: toBooleanFromInput(params.keepEnrollmentData),
+        keepUserData: toBooleanFromInput(params.keepUserData),
+        persistEsimDataPlan: toBooleanFromInput(params.persistEsimDataPlan),
       }),
     },
   },
@@ -233,7 +294,24 @@ export const IntuneBlock: BlockConfig = {
     configurationId: { type: 'string', description: 'Device configuration ID' },
     confirmAction: {
       type: 'boolean',
-      description: 'Confirm restart, remote lock, or retirement of the selected device',
+      description: 'Confirm restart, remote lock, retirement, or wipe of the selected device',
+    },
+    keepEnrollmentData: {
+      type: 'boolean',
+      description: 'Keep the device enrolled in Intune after the wipe (Windows)',
+    },
+    keepUserData: {
+      type: 'boolean',
+      description: 'Keep user data and accounts during the wipe (Windows)',
+    },
+    persistEsimDataPlan: {
+      type: 'boolean',
+      description: 'Keep the eSIM cellular data plan during the wipe',
+    },
+    macOsUnlockCode: { type: 'string', description: 'Six-digit macOS recovery PIN for the wipe' },
+    obliterationBehavior: {
+      type: 'string',
+      description: 'Mac fallback erase behavior when Erase All Content and Settings fails',
     },
     filter: { type: 'string', description: 'OData filter for managed devices' },
     top: { type: 'number', description: 'Requested page size (1 to 1000, default 100)' },
@@ -266,6 +344,12 @@ export const IntuneBlock: BlockConfig = {
       description:
         'Detected application (id, displayName, version, publisher, platform, sizeInByte, deviceCount)',
       condition: { field: 'operation', value: ['intune_get_detected_app'] },
+    },
+    managedApps: {
+      type: 'json',
+      description:
+        'Apps the organization manages in Intune (id, displayName, description, publisher, developer, owner, isFeatured, publishingState, createdDateTime, lastModifiedDateTime, informationUrl, privacyInformationUrl, odataType naming the app type)',
+      condition: { field: 'operation', value: ['intune_list_managed_apps'] },
     },
     policies: {
       type: 'json',
@@ -306,6 +390,7 @@ export const IntuneBlock: BlockConfig = {
           'intune_list_devices',
           'intune_list_detected_apps',
           'intune_list_app_devices',
+          'intune_list_managed_apps',
           'intune_list_compliance_policies',
           'intune_list_compliance_policy_device_statuses',
           'intune_list_device_configurations',
@@ -322,6 +407,7 @@ export const IntuneBlock: BlockConfig = {
           'intune_reboot_device',
           'intune_remote_lock_device',
           'intune_retire_device',
+          'intune_wipe_device',
         ],
       },
     },

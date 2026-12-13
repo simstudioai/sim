@@ -66,7 +66,7 @@ import {
 export type InvitationMembership = 'member' | 'admin' | 'external'
 
 /** One authorized target workspace of an invitation. */
-export interface WorkspaceInvitationTarget {
+interface WorkspaceInvitationTarget {
   workspaceId: string
   workspaceDetails: WorkspaceWithOwner
   invitePolicy: WorkspaceInvitePolicy
@@ -892,6 +892,7 @@ export async function createWorkspaceInvitation({
   const emailResult = await sendInvitationEmail({
     invitationId: invitationRecord.invitationId,
     token: invitationRecord.token,
+    expiresAt: invitationRecord.expiresAt,
     kind: 'workspace',
     email: normalizedEmail,
     inviterName: context.inviterName,

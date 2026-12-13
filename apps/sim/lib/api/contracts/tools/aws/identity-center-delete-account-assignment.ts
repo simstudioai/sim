@@ -8,11 +8,7 @@ import {
   identityCenterPrincipalIdSchema,
   identityCenterPrincipalTypeSchema,
 } from '@/lib/api/contracts/tools/aws/identity-center-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const Schema = z.object({
@@ -30,12 +26,6 @@ export const awsIdentityCenterDeleteAccountAssignmentContract = defineRouteContr
   body: Schema,
   response: { mode: 'json', schema: identityCenterAssignmentStatusResponseSchema },
 })
-export type AwsIdentityCenterDeleteAccountAssignmentRequest = ContractBodyInput<
-  typeof awsIdentityCenterDeleteAccountAssignmentContract
->
 export type AwsIdentityCenterDeleteAccountAssignmentBody = ContractBody<
-  typeof awsIdentityCenterDeleteAccountAssignmentContract
->
-export type AwsIdentityCenterDeleteAccountAssignmentResponse = ContractJsonResponse<
   typeof awsIdentityCenterDeleteAccountAssignmentContract
 >

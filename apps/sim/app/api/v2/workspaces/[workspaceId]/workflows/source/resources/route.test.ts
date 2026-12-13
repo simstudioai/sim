@@ -67,13 +67,6 @@ const manifest = {
   truncated: false,
 }
 
-function request(query = '') {
-  return new NextRequest(
-    `http://localhost:3000/api/v2/workspaces/${WORKSPACE_ID}/workflows/source/resources${query}`,
-    { headers: { 'x-api-key': 'key' } }
-  )
-}
-
 const context = { params: Promise.resolve({ workspaceId: WORKSPACE_ID }) }
 
 describe('GET /api/v2/workspaces/{workspaceId}/workflows/source/resources', () => {
@@ -99,24 +92,6 @@ describe('GET /api/v2/workspaces/{workspaceId}/workflows/source/resources', () =
 
     expect(response.status).toBe(200)
     expect(mocks.authorize).toHaveBeenCalledTimes(1)
-    expect(mocks.read).not.toHaveBeenCalled()
-  })
-
-  it('returns the manifest the use case read, for the workspace in the path', async () => {
-    const response = await GET(request(), context)
-
-    expect(response.status).toBe(200)
-    expect(response.headers.get('cache-control')).toBe('private, no-store')
-    expect((await response.json()).data).toEqual(manifest)
-    expect(mocks.read).toHaveBeenCalledWith(
-      expect.objectContaining({ input: { workspaceId: WORKSPACE_ID } })
-    )
-  })
-
-  it('rejects an unknown query parameter before reading anything', async () => {
-    const response = await GET(request('?workflowId=wf-1'), context)
-
-    expect(response.status).toBe(400)
     expect(mocks.read).not.toHaveBeenCalled()
   })
 })

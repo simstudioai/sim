@@ -2,6 +2,10 @@ import { sha256Hex } from '@sim/security/hash'
 import { z } from 'zod'
 import { liveSearchProviderSchema } from '@/lib/api/contracts/mothership-assistant-tools'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import {
+  type FirstPartySearchSourceId,
+  isFirstPartySearchSource,
+} from '@/lib/sim-search/live/first-party-catalog'
 
 /**
  * Live document IDs name a provider document within one of the reader's connected accounts.
@@ -23,6 +27,8 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 const LIVE_V1_PREFIX = 'live:'
 const LIVE_V2_PREFIX = 'live2:'
 const MAX_REFERENCE_LENGTH = 4000
+/** A document Sim itself holds, such as a meeting: `sim:sim_meetings~<id>~<kind>~<position>~<check>`. */
+const FIRST_PARTY_PREFIX = 'sim:'
 const FIELD_SEPARATOR = '~'
 const CHECKSUM_LENGTH = 6
 
@@ -124,6 +130,56 @@ export function encodeLiveReference(reference: LiveReference, owner: string): st
   if (result.length > MAX_REFERENCE_LENGTH)
     throw new Error('Provider document reference is too long')
   return result
+}
+
+const firstPartySchema = z
+  .object({
+    source: z.custom<FirstPartySearchSourceId>(
+      (value) => typeof value === 'string' && isFirstPartySearchSource(value)
+    ),
+    id: z.string().min(1).max(200),
+    kind: z.string().min(1).max(50).optional(),
+    /** Where in the document the match is. */
+    position: z.coerce.number().int().min(0).optional(),
+  })
+  .strict()
+export type FirstPartyReference = z.output<typeof firstPartySchema>
+
+export function isFirstPartyReference(value: string): boolean {
+  return value.startsWith(FIRST_PARTY_PREFIX)
+}
+
+/** Mints the ID of a document Sim holds, for the reader and scope `owner` names. */
+export function encodeFirstPartyReference(reference: FirstPartyReference, owner: string): string {
+  const { source, id, kind = '', position } = firstPartySchema.parse(reference)
+  const location = [source, escapeField(id), escapeField(kind), String(position ?? '')].join(
+    FIELD_SEPARATOR
+  )
+  return `${FIRST_PARTY_PREFIX}${location}${FIELD_SEPARATOR}${checksum(owner, location)}`
+}
+
+/** The document a first-party ID names, when it was minted for the reader and scope `owner` names. */
+export function readFirstPartyReference(value: string, owner: string): FirstPartyReference {
+  const parts = value.slice(FIRST_PARTY_PREFIX.length).split(FIELD_SEPARATOR)
+  const check = parts.pop()
+  const [source, id = '', kind, position] = parts
+  const parsed = firstPartySchema.safeParse({
+    source,
+    id: unescapeField(id),
+    ...(kind ? { kind: unescapeField(kind) } : {}),
+    ...(position ? { position } : {}),
+  })
+  if (
+    !isFirstPartyReference(value) ||
+    parts.length !== 4 ||
+    !parsed.success ||
+    check !== checksum(owner, parts.join(FIELD_SEPARATOR))
+  )
+    throw new OrchestrationError(
+      'not_found',
+      `Document not found in this search scope. ${SEARCH_AGAIN}`
+    )
+  return parsed.data
 }
 
 interface ParsedReference {

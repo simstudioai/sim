@@ -1,5 +1,6 @@
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
+  EXCEL_RETRY_CONFIG,
   EXCEL_TABLE_OUTPUT,
   EXCEL_TABLE_PARAM,
   EXCEL_WORKBOOK_PARAMS,
@@ -17,9 +18,9 @@ export const getTableTool: ToolConfig<ExcelTableParams, ExcelTableResponse> = {
   version: '1.0.0',
   effect: 'read',
   oauth: { required: true, provider: 'microsoft-excel' },
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
   params: { ...EXCEL_WORKBOOK_PARAMS, tableName: EXCEL_TABLE_PARAM },
-  request: { url: excelTableUrl, method: 'GET', headers: excelHeaders },
+  request: { url: excelTableUrl, method: 'GET', headers: excelHeaders, retry: EXCEL_RETRY_CONFIG },
   transformResponse: async (response) => ({
     success: true,
     output: { table: mapExcelTable(await readExcelJson(response)) },

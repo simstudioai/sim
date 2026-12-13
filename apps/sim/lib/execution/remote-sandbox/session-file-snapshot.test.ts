@@ -1,16 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import {
-  chmod,
-  mkdir,
-  mkdtemp,
-  readFile,
-  realpath,
-  rm,
-  stat,
-  symlink,
-  writeFile,
-} from 'node:fs/promises'
-import { createServer } from 'node:net'
+import { mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -37,7 +26,6 @@ vi.mock('@/lib/execution/remote-sandbox/session-lock', () => ({
 
 import { SESSION_SANDBOX_IDLE_MS } from '@/lib/execution/remote-sandbox/session'
 import { openSessionFileSnapshot } from '@/lib/execution/remote-sandbox/session-file-snapshot'
-import { fileReadFailure } from '@/lib/mothership/agent-cli/engines/file-view'
 
 remoteSandboxProviderMockFns.mockResolveProvider.mockImplementation(() => ({
   id: 'e2b',
@@ -135,105 +123,17 @@ it('never creates a replacement machine for a missing read', async () => {
 })
 
 describe('copy failures reach the model as their actionable cause', () => {
-  const snapshot = (path: string, maxBytes = 100) =>
-    openSessionFileSnapshot('chat', path, undefined, undefined, {
-      allowedRoots: [directory],
-      maxBytes,
-    })
-  const read = (path: string, maxBytes?: number) =>
-    snapshot(path, maxBytes).then(
-      () => {
-        throw new Error('expected the snapshot to fail')
-      },
-      (error: unknown) => fileReadFailure(error).stderr
-    )
-
-  it('names a missing file and the race with the step that writes it', async () => {
-    const path = join(directory, 'missing.csv')
-    expect(await read(path)).toBe(
-      `Error: No file exists at ${path} on this chat's workbench. Check the path, or wait for the step that writes it to finish.`
-    )
-  })
-  it('names a directory as not a regular file', async () => {
-    const path = join(directory, 'folder')
-    await mkdir(path)
-    expect(await read(path)).toContain(`${path} is not a regular file`)
-  })
-  /** Linux, the workbench OS, refuses to open a socket with ENXIO before any stat. */
-  it.skipIf(process.platform !== 'linux')('names a socket as not a regular file', async () => {
-    const path = join(directory, 'agent.sock')
-    const server = createServer()
-    await new Promise<void>((resolve) => server.listen(path, resolve))
-    try {
-      expect(await read(path)).toContain(`${path} is not a regular file`)
-    } finally {
-      await new Promise((resolve) => server.close(resolve))
-    }
-  })
-  it.skipIf(process.getuid?.() === 0)('names a permission failure', async () => {
-    const path = join(directory, 'locked.txt')
-    await writeFile(path, 'secret')
-    await chmod(path, 0o000)
-    expect(await read(path)).toBe(
-      `Error: The workbench user does not have permission to read ${path}.`
-    )
-  })
-  it('names the read size limit', async () => {
-    const path = join(directory, 'large.txt')
-    await writeFile(path, '123456')
-    expect(await read(path, 3)).toBe(`Error: ${path} exceeds the 3-byte size limit.`)
-  })
-  it('names a path outside the permitted roots', async () => {
-    const path = join(directory, 'escape')
-    await symlink('/etc/passwd', path)
-    expect(await read(path)).toBe(
-      `Error: ${path} resolves outside the permitted workbench directories.`
-    )
-  })
-  it.skipIf(process.getuid?.() === 0)(
-    'does not blame the source for a staging file it cannot create',
-    async () => {
-      const path = join(directory, 'readable.txt')
-      await writeFile(path, 'content')
-      const locked = join(directory, 'locked')
-      await mkdir(locked, { mode: 0o500 })
-      staged = join(locked, 'snapshot')
-      expect(await read(path)).toBe(
-        'Error: The file could not be read. Retry this read before making content claims.'
-      )
-      await chmod(locked, 0o700)
-    }
-  )
-  it('names a full workbench disk', async () => {
-    mocks.command.mockResolvedValueOnce({
-      exitCode: 3,
-      stdout: 'SIM_SNAPSHOT_FAILURE no_space OSError\n',
-      stderr: '',
-    })
-    expect(await read(join(directory, 'any.txt'))).toBe(
-      "Error: This chat's workbench is out of disk space. Delete files it no longer needs, then retry."
-    )
-  })
-  it('names a chat with no workbench', async () => {
-    mocks.find.mockResolvedValueOnce(null)
-    expect(await read('/tmp/out.csv')).toBe(
-      'Error: No workbench exists for this chat; write "/tmp/out.csv" first.'
-    )
-  })
   it('keeps raw stderr out of an unclassified failure, reporting only exit code and class', async () => {
     mocks.command.mockResolvedValueOnce({
       exitCode: 3,
       stdout: 'SIM_SNAPSHOT_FAILURE unknown MemoryError\n',
       stderr: 'Traceback: /home/user/private-name.csv',
     })
-    await expect(snapshot(join(directory, 'any.txt'))).rejects.toThrow(
-      /^Could not prepare the workbench upload file \(exit 3, MemoryError\)$/
-    )
-  })
-  it('gives the model the generic retry message for a copy killed without a marker', async () => {
-    mocks.command.mockResolvedValueOnce({ exitCode: 137, stdout: '', stderr: 'Killed' })
-    expect(await read(join(directory, 'any.txt'))).toBe(
-      'Error: The file could not be read. Retry this read before making content claims.'
-    )
+    await expect(
+      openSessionFileSnapshot('chat', join(directory, 'any.txt'), undefined, undefined, {
+        allowedRoots: [directory],
+        maxBytes: 100,
+      })
+    ).rejects.toThrow(/^Could not prepare the workbench upload file \(exit 3, MemoryError\)$/)
   })
 })

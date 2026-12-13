@@ -8,7 +8,7 @@ import { safeUrlPathSegment } from '@/tools/url-path'
 /**
  * Transforms a raw Jira comment object into typed output.
  */
-function transformComment(comment: any) {
+export function transformComment(comment: any) {
   return {
     id: comment.id ?? '',
     body: extractAdfText(comment.body) ?? '',
@@ -89,7 +89,7 @@ export const jiraGetCommentsTool: ToolConfig<JiraGetCommentsParams, JiraGetComme
         const startAt = params.startAt ?? 0
         const maxResults = params.maxResults ?? 50
         const orderBy = params.orderBy ?? '-created'
-        return `https://api.atlassian.com/ex/jira/${params.cloudId}/rest/api/3/issue/${safeUrlPathSegment(params.issueKey ?? '', 'issueKey')}/comment?startAt=${startAt}&maxResults=${maxResults}&orderBy=${orderBy}`
+        return `https://api.atlassian.com/ex/jira/${params.cloudId}/rest/api/3/issue/${safeUrlPathSegment(params.issueKey ?? '', 'issueKey')}/comment?startAt=${startAt}&maxResults=${maxResults}&orderBy=${encodeURIComponent(orderBy)}`
       }
       return 'https://api.atlassian.com/oauth/token/accessible-resources'
     },
@@ -107,7 +107,7 @@ export const jiraGetCommentsTool: ToolConfig<JiraGetCommentsParams, JiraGetComme
       const startAt = params?.startAt ?? 0
       const maxResults = params?.maxResults ?? 50
       const orderBy = params?.orderBy ?? '-created'
-      const commentsUrl = `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/issue/${safeUrlPathSegment(params!.issueKey ?? '', 'issueKey')}/comment?startAt=${startAt}&maxResults=${maxResults}&orderBy=${orderBy}`
+      const commentsUrl = `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/issue/${safeUrlPathSegment(params!.issueKey ?? '', 'issueKey')}/comment?startAt=${startAt}&maxResults=${maxResults}&orderBy=${encodeURIComponent(orderBy)}`
       const commentsResponse = await outboundFetch(commentsUrl, {
         method: 'GET',
         headers: {

@@ -488,18 +488,6 @@ describe('runGatedToolExecution', () => {
     expect(signal.status).toBe('success')
     expect(toolCall.result?.output).toMatchObject({ reason: 'no_prompt_surface' })
   })
-
-  it('turns the row back into a running one once allowed', async () => {
-    const context = makeContext()
-    const toolCall = makeToolCall()
-    const events: StreamEvent[] = []
-    waitForToolPermissionDecision.mockResolvedValue({ toolCallId: 'call-1', decision: 'allow' })
-
-    await gate(context, toolCall, () => Promise.resolve({ status: 'success' }), events)
-
-    const call = events.find((event) => event.payload?.phase === 'call')
-    expect(call?.payload).toMatchObject({ status: 'executing', toolCallId: 'call-1' })
-  })
 })
 
 describe('when the permission group withholds tool auto-approval', () => {

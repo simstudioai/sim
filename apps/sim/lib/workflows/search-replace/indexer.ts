@@ -1307,7 +1307,7 @@ export function indexWorkflowSearchMatches(
       const subBlockConfig = configsById.get(subBlockId)
       if (subBlockConfig?.hidden) continue
       if (subBlockConfig && !isSubBlockFeatureEnabled(subBlockConfig)) continue
-      if (subBlockConfig && isSubBlockHidden(subBlockConfig)) continue
+      if (subBlockConfig && isSubBlockHidden(subBlockConfig, { values: subBlockValues })) continue
       if (
         !isSearchSubBlockVisibleForMode({
           block,

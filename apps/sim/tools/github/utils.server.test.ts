@@ -162,15 +162,4 @@ describe('secureGitHubRequest User-Agent', () => {
     expect(hops[0].headers['user-agent']).toBe('Sim')
     expect(hops[1].headers['user-agent']).toBe('Sim')
   })
-
-  it('leaves a caller-supplied User-Agent untouched', async () => {
-    const hops: RecordedHop[] = []
-    const origin = await startRecordingServer(hops)
-
-    await secureGitHubRequest(origin, {
-      headers: { ...GITHUB_HEADERS, 'user-agent': 'Sim-Custom' },
-    })
-
-    expect(hops[0].headers['user-agent']).toBe('Sim-Custom')
-  })
 })

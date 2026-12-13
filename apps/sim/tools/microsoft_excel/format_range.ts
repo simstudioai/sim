@@ -13,9 +13,9 @@ import type {
 } from '@/tools/microsoft_excel/types'
 import {
   buildWorksheetRangeUrl,
+  formatExcelGraphErrorText,
   getItemBasePath,
   getSpreadsheetWebUrl,
-  parseGraphErrorMessage,
 } from '@/tools/microsoft_excel/utils'
 import type { ToolConfig, ToolResponseContext } from '@/tools/types'
 
@@ -57,7 +57,7 @@ export const formatRangeTool: ToolConfig<
   description: 'Apply fill color and/or font formatting to a range in a Microsoft Excel worksheet',
   version: '1.0',
   effect: 'write',
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
 
   oauth: {
     required: true,
@@ -210,7 +210,9 @@ export const formatRangeTool: ToolConfig<
               label: 'Excel error',
               signal: context?.signal,
             })
-            throw new Error(parseGraphErrorMessage(fillResp.status, fillResp.statusText, errorText))
+            throw new Error(
+              formatExcelGraphErrorText(fillResp.status, fillResp.statusText, errorText)
+            )
           }
           await fillResp.body?.cancel()
         } catch (error) {

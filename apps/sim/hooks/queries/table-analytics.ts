@@ -8,7 +8,7 @@ import {
   queryTableAnalyticsContract,
 } from '@/lib/api/contracts/table-analytics'
 
-export const TABLE_ANALYTICS_STALE_TIME = 60_000
+const TABLE_ANALYTICS_STALE_TIME = 60_000
 export const tableAnalyticsKeys = {
   all: ['table-analytics'] as const,
   queries: () => [...tableAnalyticsKeys.all, 'query'] as const,

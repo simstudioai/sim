@@ -35,21 +35,16 @@ const COPY: Record<TwoFactorChange, { preview: string; body: string }> = {
  * whose session was taken over learns that their two-factor authentication was removed or
  * replaced, even if they never look at the audit log.
  */
-export function TwoFactorChangedEmail({ username = '', change }: TwoFactorChangedEmailProps) {
+export function TwoFactorChangedEmail({ username, change }: TwoFactorChangedEmailProps) {
   const { preview, body } = COPY[change]
 
   return (
-    <EmailLayout preview={preview} showUnsubscribe={false}>
-      <Text style={baseStyles.greeting}>Hello {username},</Text>
+    <EmailLayout preview={preview} recipientName={username} showUnsubscribe={false}>
       <Text style={baseStyles.paragraph}>{body}</Text>
-
-      <EmailButton href={`${getBaseUrl()}/login`}>Sign In</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>
-        If you didn’t make this change, reset your password from the sign-in page right away and
-        contact your administrator or Sim support.
+      <EmailButton href={`${getBaseUrl()}/login`}>Sign in</EmailButton>
+      <Text style={baseStyles.paragraph}>
+        If you didn&apos;t make this change, reset your password from the sign-in page right away
+        and contact your administrator or Sim support.
       </Text>
     </EmailLayout>
   )

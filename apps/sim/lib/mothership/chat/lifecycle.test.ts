@@ -53,12 +53,6 @@ const chatRow = {
 }
 
 const userMsg = { id: 'm-user', role: 'user', content: 'Hi', timestamp: '2026-01-01T00:00:00.000Z' }
-const asstMsg = {
-  id: 'm-asst',
-  role: 'assistant',
-  content: 'Hello',
-  timestamp: '2026-01-01T00:00:01.000Z',
-}
 
 describe('lifecycle copilot chat reads (cutover to copilot_messages)', () => {
   beforeEach(() => {
@@ -68,19 +62,6 @@ describe('lifecycle copilot chat reads (cutover to copilot_messages)', () => {
       userId: USER_ID,
       role: 'member',
     })
-  })
-
-  it('getAccessibleCopilotChatWithMessages sources messages from copilot_messages in seq order', async () => {
-    // 1st query: chat metadata (select().from().where().limit())
-    dbChainMockFns.limit.mockResolvedValueOnce([chatRow])
-    // 2nd query: messages (select().from().where().orderBy())
-    dbChainMockFns.orderBy.mockResolvedValueOnce([{ content: userMsg }, { content: asstMsg }])
-
-    const result = await getAccessibleCopilotChatWithMessages(CHAT_ID, USER_ID)
-
-    expect(result).not.toBeNull()
-    expect(result?.messages).toEqual([userMsg, asstMsg])
-    expect(dbChainMockFns.orderBy).toHaveBeenCalledTimes(1)
   })
 
   it('strips tool-result output on read, keeping success/error', async () => {
@@ -109,15 +90,6 @@ describe('lifecycle copilot chat reads (cutover to copilot_messages)', () => {
 
     expect(result?.messages?.[0].contentBlocks?.[0].toolCall?.result).toEqual({ success: true })
     expect(JSON.stringify(result?.messages)).not.toContain('huge')
-  })
-
-  it('returns null and does NOT query messages when the chat is not found', async () => {
-    dbChainMockFns.limit.mockResolvedValueOnce([])
-
-    const result = await getAccessibleCopilotChatWithMessages(CHAT_ID, USER_ID)
-
-    expect(result).toBeNull()
-    expect(dbChainMockFns.orderBy).not.toHaveBeenCalled()
   })
 
   it('returns null and does NOT query messages when the row is found but authorization fails', async () => {

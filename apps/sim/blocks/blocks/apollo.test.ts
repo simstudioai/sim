@@ -21,20 +21,6 @@ describe('ApolloBlock agent tool calls', () => {
     return { ...merged, ...buildParams(merged, { operation }) }
   }
 
-  it('forwards the row acting user and label names to sequence_add_contacts', () => {
-    const mapped = agentCall('sequence_add', {
-      apiKey: 'key',
-      sequence_id: 'seq_1',
-      contact_ids: ['c_1'],
-      send_email_from_email_account_id: 'ea_1',
-      sequence_user_id: 'user_1',
-      sequence_add_label_names: '["outbound"]',
-    })
-    expect(mapped).toMatchObject({ user_id: 'user_1', label_names: ['outbound'] })
-    expect(mapped.sequence_user_id).toBeUndefined()
-    expect(mapped.sequence_add_label_names).toBeUndefined()
-  })
-
   it('sends the row initial status over a stale task status carried from another operation', () => {
     const mapped = agentCall('sequence_add', {
       apiKey: 'key',

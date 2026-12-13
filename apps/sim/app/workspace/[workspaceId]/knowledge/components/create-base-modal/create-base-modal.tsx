@@ -35,6 +35,7 @@ import { formatFileSize, validateKnowledgeBaseFile } from '@/lib/uploads/utils/f
 import { ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
 import { useKnowledgeUpload } from '@/app/workspace/[workspaceId]/knowledge/hooks/use-knowledge-upload'
 import { useCreateKnowledgeBase, useDeleteKnowledgeBase } from '@/hooks/queries/kb/knowledge'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 
 const logger = createLogger('CreateBaseModal')
 
@@ -50,8 +51,8 @@ interface CreateBaseModalProps {
 
 const STRATEGY_OPTIONS = [
   { value: 'auto', label: 'Auto (detect from content)' },
-  { value: 'text', label: 'Text (word boundary splitting)' },
-  { value: 'recursive', label: 'Recursive (configurable separators)' },
+  { value: 'text', label: 'Text (split at words)' },
+  { value: 'recursive', label: 'Recursive (custom separators)' },
   { value: 'sentence', label: 'Sentence' },
   { value: 'token', label: 'Token (fixed-size)' },
   { value: 'regex', label: 'Regex (custom pattern)' },
@@ -94,7 +95,7 @@ const FormSchema = z
       .max(4000, 'Max chunk size must be less than 4000 tokens'),
     overlapSize: z
       .number()
-      .min(0, 'Overlap must be non-negative')
+      .min(0, 'Overlap must be 0 or more')
       .max(500, 'Overlap must be less than 500 tokens'),
     strategy: z.enum(['auto', 'text', 'regex', 'recursive', 'sentence', 'token']).default('auto'),
     regexPattern: z.string().optional(),
@@ -128,7 +129,7 @@ const FormSchema = z
       return true
     },
     {
-      message: 'Regex pattern is required when using the regex strategy',
+      message: 'Regex pattern is required',
       path: ['regexPattern'],
     }
   )
@@ -174,6 +175,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
   const params = useParams()
   const workspaceId = params.workspaceId as string
 
+  const { isCapabilityAllowed } = usePermissionConfig()
   const createKnowledgeBaseMutation = useCreateKnowledgeBase()
   const deleteKnowledgeBaseMutation = useDeleteKnowledgeBase()
 
@@ -267,7 +269,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
         return
       }
       logger.error('Error processing files:', error)
-      setFileError('An error occurred while processing files. Please try again.')
+      setFileError('Failed to process files. Try again.')
     }
   }
 
@@ -282,9 +284,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
     const firstMessage = Object.values(formErrors).find(
       (fieldError) => typeof fieldError?.message === 'string'
     )?.message
-    toast.error(
-      typeof firstMessage === 'string' ? firstMessage : 'Please fix the highlighted fields'
-    )
+    toast.error(typeof firstMessage === 'string' ? firstMessage : 'Fix the highlighted fields')
   }
 
   const onSubmit = async (data: FormValues) => {
@@ -344,7 +344,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
       logger.error('Error creating knowledge base:', error)
       setSubmitStatus({
         type: 'error',
-        message: getErrorMessage(error, 'An unknown error occurred'),
+        message: getErrorMessage(error, 'Failed to create knowledge base'),
       })
     }
   }
@@ -388,7 +388,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
           </ChipModalField>
 
           <div className='flex gap-3'>
-            <ChipModalField type='custom' title='Min Chunk Size (characters)' className='flex-1'>
+            <ChipModalField type='custom' title='Min chunk size (characters)' className='flex-1'>
               <ChipInput
                 type='number'
                 min={1}
@@ -402,7 +402,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
               />
             </ChipModalField>
 
-            <ChipModalField type='custom' title='Max Chunk Size (tokens)' className='flex-1'>
+            <ChipModalField type='custom' title='Max chunk size (tokens)' className='flex-1'>
               <ChipInput
                 type='number'
                 min={100}
@@ -417,11 +417,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
             </ChipModalField>
           </div>
 
-          <ChipModalField
-            type='custom'
-            title='Overlap (tokens)'
-            hint='1 token ≈ 4 characters. Max chunk size and overlap are in tokens.'
-          >
+          <ChipModalField type='custom' title='Overlap (tokens)' hint='1 token ≈ 4 characters.'>
             <ChipInput
               type='number'
               min={0}
@@ -435,11 +431,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
             />
           </ChipModalField>
 
-          <ChipModalField
-            type='custom'
-            title='Chunking Strategy'
-            hint='Auto detects the best strategy based on file content type.'
-          >
+          <ChipModalField type='custom' title='Chunking strategy'>
             <ChipCombobox
               options={STRATEGY_COMBOBOX_OPTIONS}
               value={strategyValue}
@@ -453,9 +445,9 @@ export const CreateBaseModal = memo(function CreateBaseModal({
             <>
               <ChipModalField
                 type='custom'
-                title='Regex Pattern'
+                title='Regex pattern'
                 error={errors.regexPattern?.message}
-                hint='Text will be split at each match of this regex pattern.'
+                hint='Splits text at each match.'
               >
                 <ChipInput
                   placeholder='e.g. \\n\\n or (?<=\\})\\s*(?=\\{)'
@@ -466,11 +458,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
                 />
               </ChipModalField>
 
-              <ChipModalField
-                type='custom'
-                title='Chunk Boundaries'
-                hint='Preserve boundaries exactly. Recommended when each match is a discrete record (e.g. one QA pair per chunk).'
-              >
+              <ChipModalField type='custom' title='Chunk boundaries'>
                 <label
                   htmlFor='regexStrictBoundaries'
                   className='flex cursor-pointer items-center gap-2'
@@ -493,8 +481,8 @@ export const CreateBaseModal = memo(function CreateBaseModal({
           {strategyValue === 'recursive' && (
             <ChipModalField
               type='custom'
-              title='Custom Separators (optional)'
-              hint={`Comma-separated list of delimiters in priority order, up to ${MAX_CHUNKING_SEPARATORS}. Leave empty for default separators.`}
+              title='Custom separators (optional)'
+              hint={`Comma-separated, in priority order, up to ${MAX_CHUNKING_SEPARATORS}. Leave empty for defaults.`}
               error={errors.customSeparators?.message}
             >
               <ChipInput
@@ -507,18 +495,20 @@ export const CreateBaseModal = memo(function CreateBaseModal({
             </ChipModalField>
           )}
 
-          <ChipModalField
-            type='file'
-            title='Upload Documents'
-            accept={ACCEPT_ATTRIBUTE}
-            multiple
-            onChange={processFiles}
-            description='PDF, DOC, DOCX, TXT, CSV, XLS, XLSX, MD, PPT, PPTX, HTML, JSONL (max 20 files, 100MB each, 500MB total)'
-            error={fileError}
-          />
+          {isCapabilityAllowed('knowledge.upload') && (
+            <ChipModalField
+              type='file'
+              title='Upload documents'
+              accept={ACCEPT_ATTRIBUTE}
+              multiple
+              onChange={processFiles}
+              description='PDF, DOC, DOCX, TXT, CSV, XLS, XLSX, MD, PPT, PPTX, HTML, JSONL (max 20 files, 100MB each, 500MB total)'
+              error={fileError}
+            />
+          )}
 
           {files.length > 0 && (
-            <ChipModalField type='custom' title='Selected Files'>
+            <ChipModalField type='custom' title='Selected files'>
               <div className='space-y-2'>
                 {files.map((file, index) => {
                   const fileStatus = uploadProgress.fileStatuses?.[index]

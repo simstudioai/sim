@@ -32,7 +32,7 @@ type WorkflowListScope = 'active' | 'archived' | 'all'
 export type WorkflowSortBy = 'position' | 'name' | 'createdAt' | 'updatedAt' | 'runCount'
 export type WorkflowSortOrder = ListSortOrder
 
-export interface WorkspaceWorkflowListRow {
+interface WorkspaceWorkflowListRow {
   id: string
   name: string
   description: string | null

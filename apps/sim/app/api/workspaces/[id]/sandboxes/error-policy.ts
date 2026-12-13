@@ -12,7 +12,7 @@ import {
 } from '@/lib/execution/remote-sandbox/workspace-sandboxes'
 import { SandboxBuildBudgetExceededError } from '@/lib/sandboxes/application/build-budget'
 
-export const SANDBOX_NOT_FOUND_MESSAGE = 'Sandbox not found'
+const SANDBOX_NOT_FOUND_MESSAGE = 'Sandbox not found'
 
 /**
  * The bodies the settings editor reads. `issueField` and `issues` address a

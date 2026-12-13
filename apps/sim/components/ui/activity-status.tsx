@@ -9,7 +9,7 @@ export const ACTIVITY_ICON_SLOT_CLASS = 'flex size-[14px] shrink-0 items-center 
 export const ACTIVITY_ROW_CLASS = 'flex min-w-0 items-center gap-2'
 
 /** Activity label text, muted until the row is hovered. */
-export const ACTIVITY_LABEL_CLASS =
+const ACTIVITY_LABEL_CLASS =
   'text-[var(--text-tertiary)] text-base leading-5 group-hover/agent:text-[var(--text-body)]'
 
 export interface ActivityStatusProps {

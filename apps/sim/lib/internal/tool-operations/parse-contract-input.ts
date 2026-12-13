@@ -9,7 +9,7 @@ import type {
 } from '@/lib/api/contracts'
 import { serializeZodIssues } from '@/lib/api/server/validation'
 
-export interface ParsedInternalContractInput<P, Q, B> {
+interface ParsedInternalContractInput<P, Q, B> {
   params: P
   query: Q
   body: B

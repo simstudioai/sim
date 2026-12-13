@@ -12,7 +12,7 @@ export const removeDirectoryRoleMemberTool: ToolConfig<
   id: 'microsoft_ad_remove_directory_role_member',
   name: 'Remove Microsoft Entra ID Directory Role Member',
   description:
-    'Revoke an administrator role from a user in Microsoft Entra ID. Removes only the role membership; the user account itself is not deleted.',
+    'Revoke an administrator role from a user in Microsoft Entra ID. Removes only the role membership; the user account itself is not deleted. The signed-in user needs Privileged Role Administrator.',
   version: '1.0.0',
   effect: 'write',
   errorExtractor: 'nested-error-object',

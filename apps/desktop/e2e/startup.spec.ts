@@ -1,3 +1,5 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import {
   chmodSync,
   existsSync,
@@ -7,10 +9,12 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import {
   closingPage,
+  DESKTOP_DIR,
   type DesktopApp,
   expect,
   type FixtureServer,
@@ -155,4 +159,61 @@ test('download staging files abandoned over a day ago are removed at launch', as
   await launched.app.firstWindow()
 
   await expect.poll(() => readdirSync(downloads).sort()).toEqual([recent, usersOwn].sort())
+})
+
+test.describe('a second launch', () => {
+  let fixture: FixtureServer
+
+  test.beforeAll(async () => {
+    fixture = await serve((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'text/html' })
+      response.end('<!doctype html><title>Sim fixture</title><h1>Second launch fixture</h1>')
+    })
+  })
+
+  test.afterAll(async () => {
+    await fixture.close()
+  })
+
+  /** The app's windows a user can see, read from the running app. */
+  const visibleWindows = (desktop: DesktopApp) =>
+    desktop.app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .filter((win) => win.isVisible() && !win.isMinimized())
+        .map((win) => win.id)
+    )
+
+  // Windows forwards every Start menu or taskbar launch to the running app, so it must bring the
+  // window back rather than stack a new one; macOS only forwards an explicit `open -n`.
+  test('brings back the running window, or opens another on macOS', async ({ desktop }) => {
+    const first = await desktop.launch({ origin: fixture.origin })
+    const window = await first.app.firstWindow()
+    await expect(window.getByRole('heading')).toHaveText('Second launch fixture')
+    const [mainWindow] = await visibleWindows(first)
+    await first.app.evaluate(
+      ({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.minimize(),
+      mainWindow
+    )
+    await expect.poll(() => visibleWindows(first)).toEqual([])
+
+    const electronBinary: string = createRequire(import.meta.url)('electron')
+    const second = spawn(electronBinary, ['.'], {
+      cwd: DESKTOP_DIR,
+      env: {
+        ...process.env,
+        SIM_DESKTOP_ORIGIN: fixture.origin,
+        SIM_DESKTOP_USER_DATA: first.userData,
+      },
+      stdio: 'ignore',
+    })
+    const [exitCode] = await once(second, 'exit')
+    expect(exitCode).toBe(0)
+
+    if (process.platform === 'darwin') {
+      await expect.poll(async () => (await visibleWindows(first)).length).toBe(1)
+      expect(await visibleWindows(first)).not.toContain(mainWindow)
+    } else {
+      await expect.poll(() => visibleWindows(first)).toEqual([mainWindow])
+    }
+  })
 })

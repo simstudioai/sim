@@ -130,7 +130,7 @@ export function getCapabilitySetupFields(setup: CapabilitySetupDefinition): read
 }
 
 /** Expands the runtime providers and CLI-only actions into renderable options. */
-export function getCapabilitySetupOptions(
+function getCapabilitySetupOptions(
   setup: CapabilitySetupDefinition
 ): readonly ResolvedSetupOption[] {
   const definition = setup.definition
@@ -197,7 +197,7 @@ function getAvailableCapabilitySetupOptions(
 }
 
 /** Resolves the setup option representing the effective current configuration, if one exists. */
-export function resolveCurrentCapabilitySetupOptionId(
+function resolveCurrentCapabilitySetupOptionId(
   setup: CapabilitySetupDefinition,
   values: EnvCapabilityValues
 ): string | undefined {
@@ -241,7 +241,7 @@ export function resolveCurrentCapabilitySetupOptionId(
 }
 
 /** Applies selector and activation inference to the CLI-entered values. */
-export function getCapabilitySetupDraftValues(
+function getCapabilitySetupDraftValues(
   setup: CapabilitySetupDefinition,
   optionId: string,
   promptedValues: Readonly<Record<string, string>>
@@ -376,7 +376,7 @@ function shouldRenderPrompt(prompt: SetupPrompt, state: PromptState): boolean {
 }
 
 /** Formats current-value status without ever rendering the configured value. */
-export function formatCapabilitySetupFieldMessage(
+function formatCapabilitySetupFieldMessage(
   prompt: Extract<SetupPrompt, { type: 'field' }>,
   current: boolean,
   keepExisting = false
@@ -492,6 +492,19 @@ async function promptSelectedCapabilitySetup(
   }
   await renderPrompts(selected.prompts, state)
   return buildCapabilitySetupTransition(setup, selected.id, state.values, currentValues)
+}
+
+/** Prompts for one provider a larger choice already settled on, without asking which. */
+export async function promptCapabilityProviderSetup(
+  setup: CapabilitySetupDefinition,
+  providerId: string,
+  currentValues: ReadonlyMap<string, string>
+): Promise<EnvCapabilitySetupTransition> {
+  const selected = getCapabilitySetupOptions(setup).find(
+    (option) => option.providerId === providerId
+  )
+  if (!selected) throw new Error(`Capability ${setup.definition.id} has no provider ${providerId}`)
+  return promptSelectedCapabilitySetup(setup, selected, currentValues)
 }
 
 /** Renders a CLI-owned capability setup and returns its validated environment transition. */

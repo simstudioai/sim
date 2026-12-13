@@ -6,8 +6,10 @@ services:
     build:
       context: .
       dockerfile: docker/app.Dockerfile
+    # Loopback only: every secret in this file has a well-known dev default. Set
+    # SIM_APP_PUBLISH=3000 in .env to reach this build from another machine. Keep port 3000; sim-setup probes it.
     ports:
-      - '3000:3000'
+      - '${SIM_APP_PUBLISH:-127.0.0.1:3000}:3000'
     deploy:
       resources:
         limits:
@@ -18,18 +20,18 @@ services:
       # with NEXT_TELEMETRY_DISABLED=0. The image itself does not set it.
       - NEXT_TELEMETRY_DISABLED=${NEXT_TELEMETRY_DISABLED:-1}
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-simstudio}
-      - BETTER_AUTH_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-dev-secret-at-least-32-characters-long}
-      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-dev-encryption-key-at-least-32-chars}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
       - API_ENCRYPTION_KEY=${API_ENCRYPTION_KEY:-}
       - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:-dev-internal-api-secret-min-32-chars}
+      - CRON_SECRET=${CRON_SECRET:-dev-cron-secret-at-least-32-characters}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379}
       - COPILOT_API_KEY=${COPILOT_API_KEY:-}
       - MSHIP_SYSPROMPT_OVERRIDE=${MSHIP_SYSPROMPT_OVERRIDE:-}
       - NEXT_PUBLIC_CHAT_DISABLED=${NEXT_PUBLIC_CHAT_DISABLED:-}
       - SIM_AGENT_API_URL=${SIM_AGENT_API_URL:-}
-      - OLLAMA_URL=${OLLAMA_URL:-http://localhost:11434}
+      - OLLAMA_URL=${OLLAMA_URL:-}
       - SOCKET_SERVER_URL=${SOCKET_SERVER_URL:-http://realtime:3002}
       - NEXT_PUBLIC_SOCKET_URL=${NEXT_PUBLIC_SOCKET_URL:-}
     # Lets a workflow reach a service on the Docker host. Reaching it also
@@ -67,7 +69,6 @@ services:
       - NODE_ENV=development
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-simstudio}
       - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
-      - BETTER_AUTH_URL=${BETTER_AUTH_URL:-http://localhost:3000}
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-dev-secret-at-least-32-characters-long}
       - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:-dev-internal-api-secret-min-32-chars}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379}
@@ -79,8 +80,9 @@ services:
       migrations:
         condition: service_completed_successfully
     restart: unless-stopped
+    # SIM_REALTIME_PUBLISH works like SIM_APP_PUBLISH; keep port 3002.
     ports:
-      - '3002:3002'
+      - '${SIM_REALTIME_PUBLISH:-127.0.0.1:3002}:3002'
     deploy:
       resources:
         limits:
@@ -99,9 +101,11 @@ services:
     working_dir: /app/packages/db
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-simstudio}
-      # Seals account tokens stored before sealing was on; a no-op until ENCRYPTION_KEY is
-      # 64 hex characters. ENCRYPT_ACCOUNT_TOKENS=false opts out here and on the app.
-      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-}
+      # Seals account tokens stored before sealing was on, with the same key as the app (the
+      # well-known dev key unless .env sets one). Tokens sealed under one key do not unseal under
+      # another, so set ENCRYPTION_KEY before connecting accounts you keep. ENCRYPT_ACCOUNT_TOKENS=false
+      # opts out here and on the app.
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
       - ENCRYPT_ACCOUNT_TOKENS=${ENCRYPT_ACCOUNT_TOKENS:-}
     depends_on:
       db:
@@ -124,10 +128,24 @@ services:
       timeout: 5s
       retries: 5
 
+  # Runs the background jobs the production file's cron service runs; see docker/cron.Dockerfile.
+  cron:
+    build:
+      context: .
+      dockerfile: docker/cron.Dockerfile
+    restart: on-failure
+    environment:
+      - SIM_URL=http://simstudio:3000
+      - CRON_SECRET=${CRON_SECRET:-dev-cron-secret-at-least-32-characters}
+      - TZ=${TZ:-UTC}
+    depends_on:
+      simstudio:
+        condition: service_healthy
+
   # Not published to the host: the other services reach it over the Compose
   # network as db:5432. A host `ports:` mapping binds every interface, and the
   # password below defaults to a well-known value. For host access use
-  # `docker compose exec db psql -U postgres simstudio`.
+  # `docker compose exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'`.
   db:
     image: pgvector/pgvector:pg17
     restart: always
@@ -138,7 +156,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER:-postgres}" -d "$${POSTGRES_DB:-simstudio}"']
       interval: 5s
       timeout: 5s
       retries: 5

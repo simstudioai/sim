@@ -4,11 +4,7 @@ import {
   sqsQueueUrlField,
   sqsTagsSchema,
 } from '@/lib/api/contracts/tools/aws/sqs-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const TagQueueSchema = z.object({
@@ -30,6 +26,4 @@ export const awsSqsTagQueueContract = defineRouteContract({
   body: TagQueueSchema,
   response: { mode: 'json', schema: TagQueueResponseSchema },
 })
-export type AwsSqsTagQueueRequest = ContractBodyInput<typeof awsSqsTagQueueContract>
 export type AwsSqsTagQueueBody = ContractBody<typeof awsSqsTagQueueContract>
-export type AwsSqsTagQueueResponse = ContractJsonResponse<typeof awsSqsTagQueueContract>

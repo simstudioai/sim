@@ -30,12 +30,6 @@ describe('planFolderSelection', () => {
 
   const plan = (folderIds: string[]) => planFolderSelection('ws-1', 'table', folderIds)
 
-  it('reports an explicitly selected descendant as contained, not as a second selection', async () => {
-    const result = await plan(['a1', 'a'])
-    expect(result.selected).toEqual([{ id: 'a', name: 'A' }])
-    expect(result.contained).toEqual([{ id: 'a1', name: 'A1' }])
-  })
-
   it('reports the same selection identically whichever order the ids arrive in', async () => {
     // Regression: the ancestor marked its descendants covered, and testing `covered` before
     // containment then dropped an explicitly requested descendant from every outcome

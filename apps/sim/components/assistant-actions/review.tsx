@@ -279,7 +279,7 @@ export function AssistantActionReviewProvider({
                     ...current.errors,
                     [action.toolCallId]: {
                       proposalVersion: action.proposalVersion,
-                      message: getErrorMessage(error, 'Could not save this review'),
+                      message: getErrorMessage(error, 'Failed to save this review'),
                     },
                   },
                 }
@@ -706,13 +706,13 @@ function ActionReview({ action, review }: ActionReviewProps) {
               disabled={disabled || !action.account?.active}
               onClick={(event) => message?.submit([action], 'allow', event.currentTarget)}
             >
-              {pendingDecision === 'allow' ? 'Saving…' : 'Allow'}
+              {pendingDecision === 'allow' ? 'Saving...' : 'Allow'}
             </Chip>
             <Chip
               disabled={disabled}
               onClick={(event) => message?.submit([action], 'skip', event.currentTarget)}
             >
-              {pendingDecision === 'skip' ? 'Saving…' : 'Cancel'}
+              {pendingDecision === 'skip' ? 'Saving...' : 'Cancel'}
             </Chip>
           </div>
         </div>

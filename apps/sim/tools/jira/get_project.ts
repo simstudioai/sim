@@ -14,7 +14,7 @@ export const jiraGetProjectTool: ToolConfig<JiraGetProjectParams, JiraGetProject
   assistant: { version: 1 },
   name: 'Jira Get Project',
   description:
-    'Get the details of a single Jira project by its ID or key, including its type, lead, components, issue types, and versions.',
+    'Get the details of a single Jira project by its ID or key, including its type, lead, and issue types.',
   version: '1.0.0',
   effect: 'read',
 

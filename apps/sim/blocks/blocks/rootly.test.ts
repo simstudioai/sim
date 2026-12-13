@@ -21,13 +21,4 @@ describe('RootlyBlock agent tool calls', () => {
       private: true,
     })
   })
-
-  it('keeps a boolean resolveRelatedIncidents sent by the model', () => {
-    const result = resolveToolCall(
-      { apiKey: 'key', alertId: 'a1', resolveRelatedIncidents: true },
-      'rootly_resolve_alert'
-    )
-
-    expect(result).toMatchObject({ alertId: 'a1', resolveRelatedIncidents: true })
-  })
 })

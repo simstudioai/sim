@@ -51,7 +51,7 @@ interface SidebarSettingsItem<Section extends SettingsSection>
  * drawn like the workspace sidebar's Organization row, with the up-right arrow.
  * Rendered after its group's sections.
  */
-export interface SettingsSidebarOutboundLink {
+interface SettingsSidebarOutboundLink {
   id: string
   group: string
   label: string

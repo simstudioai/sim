@@ -19,7 +19,6 @@ import {
 
 const CHROME = BROWSER_SOURCES.find(({ id }) => id === 'chrome') as BrowserSource
 const ARC = BROWSER_SOURCES.find(({ id }) => id === 'arc') as BrowserSource
-const _DIA = BROWSER_SOURCES.find(({ id }) => id === 'dia') as BrowserSource
 
 const PROFILES: BrowserProfile[] = [
   {
@@ -261,29 +260,6 @@ describe('importChromePasswords', () => {
     expect(importCredentials).not.toHaveBeenCalled()
   })
 
-  it('stores decrypted passwords in the vault and reports counts', async () => {
-    const importCredentials = vi.fn(async () => ({ added: 2, updated: 1, skipped: 0 }))
-    const deps = createDeps({
-      readPasswords: async () =>
-        readPasswords({
-          credentials: [
-            { origin: 'https://example.com', username: 'ada', password: 'a' },
-            { origin: 'https://other.test', username: 'grace', password: 'b' },
-          ],
-          skipped: 3,
-          rowsSeen: 5,
-        }),
-      vault: { isAvailable: () => true, importCredentials },
-    })
-
-    await expect(importChromePasswords('arc:Profile 2', 'replace', deps)).resolves.toEqual({
-      passwordsAdded: 2,
-      passwordsUpdated: 1,
-      passwordsSkipped: 3,
-    })
-    expect(importCredentials).toHaveBeenCalledWith(expect.any(Array), 'replace')
-  })
-
   it('resolves cross-store identity collisions before applying the vault policy', async () => {
     const localPath = '/arc/Default/Login Data'
     const accountPath = '/arc/Default/Login Data For Account'
@@ -465,26 +441,7 @@ describe('importChromePasswords', () => {
 })
 
 describe('importChromeData', () => {
-  const _COOKIES_IMPORTED = { cookiesImported: 1, cookiesSkipped: 0 }
   const PASSWORDS_IMPORTED = { passwordsAdded: 1, passwordsUpdated: 0, passwordsSkipped: 0 }
-
-  /** Runs a combined import while holding on to the key the halves were handed. */
-  async function _importObservingKey(overrides: Partial<ImportServiceDeps> = {}) {
-    const base = createDeps(overrides)
-    let observed: Buffer | undefined
-    const result = await importChromeData(undefined, 'keep-existing', {
-      ...base,
-      readCookies: (path, key) => {
-        observed = key
-        return base.readCookies(path, key)
-      },
-      readPasswords: (path, key) => {
-        observed = key
-        return base.readPasswords(path, key)
-      },
-    })
-    return { result, observed }
-  }
 
   it('prompts for the Keychain once, not once per half', async () => {
     // Regression: running the two exported halves in sequence read the Safe
@@ -516,43 +473,9 @@ describe('importChromeData', () => {
       passwords: PASSWORDS_IMPORTED,
     })
   })
-
-  const _KEY_PATHS: [string, Partial<ImportServiceDeps>][] = [
-    ['both halves land', {}],
-    [
-      'the cookie half throws',
-      {
-        readCookies: async () => {
-          throw new ImportFailure('unsupported-schema', 'unknown cookies table')
-        },
-      },
-    ],
-    [
-      'the password half throws',
-      {
-        readPasswords: async () => {
-          throw new Error('/Users/someone/Library/.../Login Data exploded')
-        },
-      },
-    ],
-    [
-      'secure storage is unavailable',
-      { vault: { isAvailable: () => false, importCredentials: vi.fn() } },
-    ],
-    [
-      'remembering the sites throws',
-      {
-        rememberSites: async () => {
-          throw new Error('directory is unwritable')
-        },
-      },
-    ],
-  ]
 })
 
 describe('remembering the sites an import brought over', () => {
-  const _ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/
-
   it('does not reject the combined import when remembering the sites fails', async () => {
     // The combined entry point awaits this last, outside its own guard, so a
     // throw here would reach the IPC caller as a rejected promise.

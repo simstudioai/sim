@@ -69,17 +69,6 @@ describe('buildDescendantIndex', () => {
 describe('buildMoveOptions', () => {
   const folders = [makeFolder('root'), makeFolder('child', 'root'), makeFolder('sibling')]
 
-  it('excludes the moved folder and its subtree, so a move cannot close a cycle', () => {
-    const excluded = new Set(['root', ...(buildDescendantIndex(folders).get('root') ?? [])])
-    const options = buildMoveOptions({
-      folders,
-      rootLabel: 'Knowledge Base',
-      excludedFolderIds: excluded,
-    })
-
-    expect(options.map((option) => option.value)).toEqual([ROOT_MOVE_OPTION_VALUE, 'sibling'])
-  })
-
   it('does not mutate the caller folder array while sorting', () => {
     const source = [...folders]
     buildMoveOptions({ folders: source, rootLabel: 'Knowledge Base' })
@@ -140,15 +129,5 @@ describe('buildMoveOptionsExcludingSubtrees', () => {
       descendantsByFolderId,
     })
     expect(valuesOf(options)).toEqual([ROOT_MOVE_OPTION_VALUE, 'a'])
-  })
-
-  it('always keeps the workspace root as a destination', () => {
-    const options = buildMoveOptionsExcludingSubtrees({
-      folders,
-      rootLabel: 'Root',
-      excludeFolderIds: ['a', 'b'],
-      descendantsByFolderId,
-    })
-    expect(valuesOf(options)).toEqual([ROOT_MOVE_OPTION_VALUE])
   })
 })

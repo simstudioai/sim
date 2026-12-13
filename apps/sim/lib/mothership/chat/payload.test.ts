@@ -427,9 +427,7 @@ describe('buildCopilotRequestPayload', () => {
         mode: 'agent',
         model: '',
       })
-      expect(payload.entitlements).toEqual(
-        enabled ? ['dashboards', 'workflow-code'] : ['workflow-code']
-      )
+      expect(payload.entitlements).toEqual(enabled ? ['dashboards'] : [])
       expect(payload.clientCapabilities).toEqual([
         'workflow-tool-pickup',
         TOOL_DEADLINE_CAPABILITY,
@@ -461,9 +459,7 @@ describe('buildCopilotRequestPayload', () => {
         mode: 'agent',
         model: '',
       })
-      expect(payload.entitlements).toEqual(
-        enabled ? [entitlement, 'workflow-code', 'my-activity'] : ['workflow-code', 'my-activity']
-      )
+      expect(payload.entitlements).toEqual(enabled ? [entitlement, 'my-activity'] : ['my-activity'])
       expect(featureFlagsMockFns.mockIsFeatureEnabled).toHaveBeenCalledWith(rolloutFlag, {
         orgId: 'org-1',
       })
@@ -925,7 +921,8 @@ describe('desktop request capabilities', () => {
       model: 'gpt-6-astra',
       browser: true,
       terminalCapable: true,
-      terminals: [{ id: 'terminal-1', cwd: '/work/app', active: true }],
+      desktopPlatform: 'win32',
+      terminals: [{ id: 'terminal-1', cwd: 'C:\\work\\app', active: true, shell: 'pwsh' }],
       browserSessions: [
         { hostname: 'example.com', evidence: 'cookies', lastObservedAt: '2026-09-08' },
       ],
@@ -935,7 +932,8 @@ describe('desktop request capabilities', () => {
       computerUseAppCommands: false,
       browser: true,
       terminal: true,
-      terminals: [{ id: 'terminal-1', cwd: '/work/app', active: true }],
+      platform: 'win32',
+      terminals: [{ id: 'terminal-1', cwd: 'C:\\work\\app', active: true, shell: 'pwsh' }],
       browserSessions: [
         { hostname: 'example.com', evidence: 'cookies', lastObservedAt: '2026-09-08' },
       ],

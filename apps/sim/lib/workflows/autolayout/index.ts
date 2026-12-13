@@ -95,10 +95,7 @@ export function applyAutoLayout(
   }
 }
 
-export {
-  getTargetedLayoutChangeSet,
-  getTargetedLayoutImpact,
-} from '@/lib/workflows/autolayout/change-set'
+export { getTargetedLayoutImpact } from '@/lib/workflows/autolayout/change-set'
 export { applyTargetedLayout } from '@/lib/workflows/autolayout/targeted'
 export type {
   BoundingBox,
@@ -108,9 +105,6 @@ export type {
 } from '@/lib/workflows/autolayout/types'
 export {
   boxesOverlap,
-  getBlockMetrics,
   isContainerType,
-  shouldSkipAutoLayout,
-  snapPositionToGrid,
   transferBlockHeights,
 } from '@/lib/workflows/autolayout/utils'

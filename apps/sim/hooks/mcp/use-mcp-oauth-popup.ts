@@ -14,23 +14,23 @@ const logger = createLogger('useMcpOauthPopup')
 function reasonToMessage(reason: McpOauthCallbackReason | undefined): string {
   switch (reason) {
     case 'provider_error':
-      return 'The authorization server returned an error. Please try again.'
+      return 'The authorization server returned an error. Try again.'
     case 'invalid_state':
-      return 'Authorization expired. Please try again.'
+      return 'Authorization expired. Try again.'
     case 'user_mismatch':
-      return 'You must complete authorization as the same user who started it.'
+      return 'Finish authorizing with the Sim account you started with.'
     case 'server_gone':
       return 'This MCP server no longer exists.'
     case 'insecure_url':
-      return 'MCP OAuth requires https.'
+      return 'The server URL must use HTTPS.'
     case 'token_exchange_failed':
       return 'Failed to complete token exchange with the authorization server.'
     case 'unauthenticated':
-      return 'Please sign in and try again.'
+      return 'Sign in and try again.'
     case 'missing_params':
       return 'The authorization callback was missing required parameters.'
     default:
-      return 'Authorization failed. Please try again.'
+      return 'Authorization failed. Try again.'
   }
 }
 
@@ -174,7 +174,7 @@ export function useMcpOauthPopup({ workspaceId }: UseMcpOauthPopupProps) {
       )
       if (!popup) {
         starting.delete(serverId)
-        toast.error('Popup blocked. Please allow popups for this site and retry.')
+        toast.error('Allow pop-ups for this site, then try again.')
         return
       }
       popup.focus?.()
@@ -208,7 +208,7 @@ export function useMcpOauthPopup({ workspaceId }: UseMcpOauthPopupProps) {
             popup.close()
           } catch {}
           decConnecting(serverId)
-          toast.error('Popup blocked. Please allow popups for this site and retry.')
+          toast.error('Allow pop-ups for this site, then try again.')
           return
         }
         // Track the in-flight flow by its `state` nonce for the BroadcastChannel gate, bounded by

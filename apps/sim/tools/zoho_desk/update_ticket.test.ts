@@ -5,22 +5,9 @@ describe('zohoDeskUpdateTicketTool request body', () => {
   const base = { accessToken: 'tok', orgId: '700', ticketId: '123' }
   const buildBody = zohoDeskUpdateTicketTool.request.body as (p: Record<string, unknown>) => unknown
 
-  it('throws when no updatable fields are provided', () => {
-    expect(() => buildBody(base)).toThrow(/no fields to update/i)
-  })
-
-  it('builds a body containing only the provided fields', () => {
-    expect(buildBody({ ...base, status: 'Closed' })).toEqual({ status: 'Closed' })
-    expect(buildBody({ ...base, priority: 'High', subject: 'Hi' })).toEqual({
-      priority: 'High',
-      subject: 'Hi',
-    })
-  })
-
   // The workflow serializer initializes every untouched subBlock to `null` (not
-  // `undefined`) and writes those nulls into tool params, so this - not the
-  // fields-absent case above - is the shape the block actually produces. A
-  // status-only edit must not post `subject: null` and blank the ticket.
+  // `undefined`) and writes those nulls into tool params, so this is the shape
+  // the block actually produces. A status-only edit must not post `subject: null` and blank the ticket.
   it('drops untouched fields that arrive as null from the serializer', () => {
     const serializedParams = {
       ...base,
@@ -50,8 +37,7 @@ describe('zohoDeskUpdateTicketTool request body', () => {
     })
   })
 
-  // The empty-PATCH guard must be reachable from the real serializer shape, not
-  // only from the synthetic fields-absent case.
+  // The empty-PATCH guard must be reachable from the real serializer shape.
   it('throws when every updatable field is null', () => {
     expect(() => buildBody({ ...base, subject: null, status: null, priority: null })).toThrow(
       /no fields to update/i

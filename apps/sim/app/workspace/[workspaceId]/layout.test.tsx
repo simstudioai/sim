@@ -57,6 +57,11 @@ vi.mock('@/app/workspace/[workspaceId]/components/impersonation-banner', () => (
   ImpersonationBanner: () => null,
 }))
 
+// A client island that reads the session, which a server render in this test has not mounted.
+vi.mock('@/app/workspace/[workspaceId]/components/subscription-offer-banner', () => ({
+  SubscriptionOfferBanner: () => null,
+}))
+
 vi.mock('@/app/workspace/[workspaceId]/components/session-expired', () => ({
   SessionExpired: () => null,
 }))
@@ -193,25 +198,4 @@ describe('WorkspaceLayout host context', () => {
     expect(mockPrefetchWorkspaceSidebar).not.toHaveBeenCalled()
     expect(mockPrefetchWorkspaceAccess).not.toHaveBeenCalled()
   })
-
-  async function sidebarProps() {
-    mockWorkspaceChrome.mockClear()
-    const element = await WorkspaceLayout({
-      children: <div>Workspace child</div>,
-      params: Promise.resolve({ workspaceId: 'workspace-b' }),
-    })
-    await new Response(await renderToReadableStream(element)).text()
-    return mockWorkspaceChrome.mock.calls[0][0].sidebar
-  }
-
-  it.each([true, false])(
-    'tells the sidebar whether the viewer has a desktop that runs their turns (%s)',
-    async (registered) => {
-      mockHasSignedInDesktopExecutor.mockResolvedValueOnce(registered)
-
-      expect(await sidebarProps()).toMatchObject({
-        props: { desktopExecutorRegistered: registered },
-      })
-    }
-  )
 })

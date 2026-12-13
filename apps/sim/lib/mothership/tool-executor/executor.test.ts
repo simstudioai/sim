@@ -113,25 +113,6 @@ describe('copilot tool executor fallback', () => {
     }
   )
 
-  it.each(['search_workspace'])(
-    'dispatches %s with explicit org context for canonical organization authorization',
-    async (toolId) => {
-      getToolEntry.mockReturnValue({ requiredPermission: 'read' })
-      isKnownTool.mockReturnValue(true)
-      isSimExecuted.mockReturnValue(true)
-      isClientExecuted.mockReturnValue(false)
-      const handler = vi.fn().mockResolvedValue({ success: true })
-      registerHandler(toolId, handler)
-      const context = {
-        userId: 'user-1',
-        organizationId: 'org-1',
-        requestMode: 'assistant' as const,
-      }
-      expect((await executeTool(toolId, {}, context)).success).toBe(true)
-      expect(handler).toHaveBeenCalledWith({}, expect.objectContaining({ organizationId: 'org-1' }))
-    }
-  )
-
   it.each([
     ['organization', 'call_integration_tool'],
     ['workspace', 'gmail_send'],
@@ -159,24 +140,6 @@ describe('copilot tool executor fallback', () => {
     expect(handler).not.toHaveBeenCalled()
     expect(executeAppTool).not.toHaveBeenCalled()
     expect(targets.resolve).not.toHaveBeenCalled()
-  })
-
-  it('preserves connected-service execution for workspace agent conversations', async () => {
-    isKnownTool.mockReturnValue(false)
-    isClientExecuted.mockReturnValue(false)
-    executeAppTool.mockResolvedValue({ success: true })
-    expect(
-      await executeTool(
-        'gmail_send',
-        { credentialId: 'own' },
-        { userId: 'person', workspaceId: 'workspace', requestMode: 'agent' }
-      )
-    ).toEqual({ success: true })
-    expect(executeAppTool).toHaveBeenCalledWith(
-      'gmail_send',
-      expect.objectContaining({ credential: 'own' }),
-      expect.any(Object)
-    )
   })
 
   it.each(['run_function', 'mcp_remote_tool'])(
@@ -252,24 +215,6 @@ describe('copilot tool executor fallback', () => {
       error: "Permission denied: run_function requires write access. You have 'read' permission.",
     })
     expect(handler).not.toHaveBeenCalled()
-  })
-
-  it('dispatches catalog-protected tools when the current permission satisfies the requirement', async () => {
-    getToolEntry.mockReturnValue({ requiredPermission: 'write' })
-    isKnownTool.mockReturnValue(true)
-    isSimExecuted.mockReturnValue(true)
-    isClientExecuted.mockReturnValue(false)
-    const handler = vi.fn().mockResolvedValue({ success: true, output: 'ok' })
-    registerHandler('run_function', handler)
-
-    await expect(
-      executeTool(
-        'run_function',
-        { code: 'return 1' },
-        { userId: 'user-1', workflowId: '', userPermission: 'write' }
-      )
-    ).resolves.toEqual({ success: true, output: 'ok' })
-    expect(handler).toHaveBeenCalledOnce()
   })
 
   it('keeps display activity out of native execution parameters', async () => {

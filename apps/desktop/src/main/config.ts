@@ -1,12 +1,14 @@
 import { copyFileSync, readFileSync } from 'node:fs'
 import type {
   DesktopZoomPercent,
+  MeetingShortcut,
   QuickChatShortcut,
   TerminalAppearanceTheme,
 } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { isLoopbackHostname } from '@sim/security/ssrf'
 import { writeJsonFileAtomicallySync } from '@/main/atomic-json-file'
+import type { DesktopChannel } from '@/shared/channel-identity'
 
 /** settings.json is meant to be readable when a user opens it. */
 const SETTINGS_INDENT = 2
@@ -46,15 +48,7 @@ export const DEFAULT_ORIGIN = isValidBakedOrigin(process.env.SIM_DESKTOP_DEFAULT
   ? process.env.SIM_DESKTOP_DEFAULT_ORIGIN
   : 'https://www.sim.ai'
 
-/**
- * The environment a build is keyed to, derived from its baked default origin.
- * Channel drives the app's identity — its name and therefore its userData
- * directory and single-instance lock — so one developer can keep a prod,
- * staging, dev, and localhost install side by side, each with its own
- * settings, sessions, and update feed.
- */
-export type DesktopChannel = 'prod' | 'staging' | 'dev' | 'local'
-
+/** The channel a build baked to `origin` belongs to; unrecognized hosts are production. */
 export function channelForOrigin(origin: string): DesktopChannel {
   try {
     const host = new URL(origin).hostname.toLowerCase()
@@ -65,17 +59,6 @@ export function channelForOrigin(origin: string): DesktopChannel {
   } catch {
     return 'prod'
   }
-}
-
-/**
- * Per-channel app names. Prod keeps the plain name every existing install
- * already has (its userData must not move); the others are distinct apps.
- */
-export const APP_NAME_FOR_CHANNEL: Record<DesktopChannel, string> = {
-  prod: 'Sim',
-  staging: 'Sim Staging',
-  dev: 'Sim Dev',
-  local: 'Sim Local',
 }
 
 export interface WindowBounds {
@@ -117,6 +100,12 @@ export interface DesktopSettings {
   preventSleepWhileRunning?: boolean
   /** Global shortcut for the quick chat window; null is off, absent is the platform default. */
   quickChatShortcut?: QuickChatShortcut | null
+  /** Global shortcuts for meetings; null or absent is off. */
+  meetingRecordShortcut?: MeetingShortcut | null
+  meetingHideShortcut?: MeetingShortcut | null
+  /** Where the recording pill was left, and whether the meeting window fills the screen's edge. */
+  meetingPillPosition?: { x: number; y: number }
+  meetingWindowDocked?: boolean
   /** Native app access is opt-in and cleared when the signed-in account changes. */
   computerUseEnabled?: boolean
   /** Ask before operating an app for the first time; by default every unprotected app is allowed. */

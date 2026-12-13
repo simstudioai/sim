@@ -16,6 +16,24 @@ export const SANDBOX_AGENT_EXPIRES_AT_ENV = 'SIM_SANDBOX_EXPIRES_AT_MS'
 /** Listen port override, for running more than one agent on a host (tests). */
 export const SANDBOX_AGENT_PORT_ENV = 'SIM_SANDBOX_AGENT_PORT'
 
+/**
+ * Set on a sandbox that must not serve requests until its NetworkPolicy is seen to be enforced.
+ * The agent then starts latched: it refuses every `/v1` route but the network gate's, and answers
+ * gate probes on this port, until the gate is opened. Sim sets {@link SANDBOX_NETWORK_GATE_PORT}.
+ */
+export const SANDBOX_NETWORK_GATE_PORT_ENV = 'SIM_SANDBOX_NETWORK_GATE_PORT'
+
+/**
+ * Port both halves of the network gate probe: Sim dials it on the sandbox, and the sandbox dials
+ * it on Sim. The sandbox NetworkPolicy refuses it both ways, so a probe that gets through shows
+ * the policy is not enforced. Below Linux's ephemeral ports and Kubernetes NodePorts, so nothing
+ * takes it by chance.
+ */
+export const SANDBOX_NETWORK_GATE_PORT = 19984
+
+/** How long one gate probe may take; one that has not got through by then counts as blocked. */
+export const SANDBOX_NETWORK_GATE_PROBE_TIMEOUT_MS = 500
+
 /** Listen address override; the default binds every interface, as a pod IP requires. */
 export const SANDBOX_AGENT_HOST_ENV = 'SIM_SANDBOX_AGENT_HOST'
 
@@ -91,6 +109,7 @@ export const SANDBOX_AGENT_ROUTES = {
   fileStat: '/v1/files/stat',
   fileList: '/v1/files/list',
   lifetime: '/v1/lifetime',
+  networkGate: '/v1/network-gate',
 } as const
 
 /** `GET /v1/processes/{processKey}/events`. */

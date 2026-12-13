@@ -6,6 +6,7 @@ import {
   lifetimeRequestSchema,
   listFilesQuerySchema,
   NDJSON_CONTENT_TYPE,
+  networkGateRequestSchema,
   pathQuerySchema,
   readFileQuerySchema,
   SANDBOX_AGENT_FILE_SIZE_HEADER,
@@ -24,6 +25,7 @@ import { processEventStream } from '@/event-stream'
 import type { FileWorker } from '@/file-worker'
 import { FileOperationError } from '@/files'
 import type { Lifetime } from '@/lifetime'
+import type { NetworkGate } from '@/network-gate'
 import type { ProcessRecord, ProcessTable } from '@/processes'
 
 const logger = createLogger('SandboxAgentServer')
@@ -65,6 +67,7 @@ const STATUS_BY_CODE: Record<SandboxAgentErrorCode, number> = {
   process_key_conflict: 409,
   too_many_processes: 429,
   method_not_allowed: 405,
+  network_gate_closed: 409,
   overloaded: 503,
   internal: 500,
 }
@@ -77,6 +80,7 @@ export interface AgentServerDependencies {
   files: Pick<FileWorker, 'stat' | 'list' | 'remove' | 'read' | 'write'>
   processes: ProcessTable
   lifetime: Lifetime
+  networkGate: NetworkGate
 }
 
 class RequestError extends Error {
@@ -172,6 +176,19 @@ function parseSeq(value: string | null): number {
 async function route(request: Request, url: URL, deps: AgentServerDependencies) {
   const { pathname } = url
   const method = request.method
+
+  if (pathname === SANDBOX_AGENT_ROUTES.networkGate) {
+    if (method !== 'POST') throw new RequestError('method_not_allowed', 'Use POST')
+    return json(
+      await deps.networkGate.handle(parse(networkGateRequestSchema, await readJson(request)))
+    )
+  }
+  if (!deps.networkGate.isOpen) {
+    throw new RequestError(
+      'network_gate_closed',
+      'The sandbox runs nothing until its NetworkPolicy is seen to be enforced'
+    )
+  }
 
   if (pathname === SANDBOX_AGENT_ROUTES.processes) {
     if (method !== 'POST') throw new RequestError('method_not_allowed', 'Use POST')

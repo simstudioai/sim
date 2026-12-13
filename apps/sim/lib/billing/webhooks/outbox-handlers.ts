@@ -6,8 +6,11 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
+import { getSubscriptionBillingPolicy } from '@/lib/billing/core/billing-policy'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isTeam } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
+import { scheduleSponsorshipSync } from '@/lib/billing/sponsorships/lifecycle'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { resolveDefaultPaymentMethod } from '@/lib/billing/stripe-payment-method'
 import { hasPaidSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
@@ -16,9 +19,11 @@ import {
   type CancelAtPeriodEndSyncPayload,
   cancelAtPeriodEndSyncIdempotencyKey,
   readRecordedSyncValue,
+  recordCancelAtPeriodEnd,
   type SubscriptionSeatsSyncPayload,
 } from '@/lib/billing/webhooks/subscription-sync'
-import type { OutboxHandler } from '@/lib/core/outbox/service'
+import { type OutboxHandler, OutboxPermanentError } from '@/lib/core/outbox/service'
+import type { DbOrTx } from '@/lib/db/types'
 
 const logger = createLogger('BillingOutboxHandlers')
 
@@ -119,15 +124,19 @@ async function getSubscriptionSeatSyncState(subscriptionId: string) {
  */
 async function readDesiredCancelAtPeriodEnd(
   eventId: string,
-  subscriptionId: string
+  subscriptionId: string,
+  executor: DbOrTx = db
 ): Promise<boolean | null> {
-  const [row] = await db
+  const [row] = await executor
     .select({ cancelAtPeriodEnd: subscriptionTable.cancelAtPeriodEnd })
     .from(subscriptionTable)
     .where(eq(subscriptionTable.id, subscriptionId))
     .limit(1)
   if (!row) return null
-  return (await readRecordedSyncValue(eventId))?.cancelAtPeriodEnd ?? Boolean(row.cancelAtPeriodEnd)
+  return (
+    (await readRecordedSyncValue(eventId, executor))?.cancelAtPeriodEnd ??
+    Boolean(row.cancelAtPeriodEnd)
+  )
 }
 
 /**
@@ -141,7 +150,48 @@ const stripeSyncCancelAtPeriodEnd: OutboxHandler<CancelAtPeriodEndSyncPayload> =
   payload,
   ctx
 ) => {
+  // The audit records the request itself; whether Stripe applied it is logged below, so a request
+  // a sponsorship overrides is still on record.
   await recordAdminCancellationAudit({ ...payload, timing: 'period_end' })
+  // A sponsorship's end is its Stripe `cancel_at` (or its schedule), owned by the sponsorship
+  // lifecycle. A period-end cancel written here would replace that end with the period's, so it
+  // is refused for good and the local flag goes back to what Stripe holds. Clearing the flag has
+  // nothing to apply to a sponsorship, so it completes.
+  const found = await getSubscriptionBillingPolicy(db, payload.subscriptionId)
+  if (found && !found.policy.changes.cancelAtPeriodEnd) {
+    // Decided again under the organization lock every cancel writer takes: a paid phase recorded
+    // since makes the cancel valid, and it must not be cleared.
+    const refused = await db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, found.subscription.referenceId)
+      const current = await getSubscriptionBillingPolicy(tx, payload.subscriptionId)
+      if (!current || current.policy.changes.cancelAtPeriodEnd) return false
+      const desired = await readDesiredCancelAtPeriodEnd(ctx.eventId, payload.subscriptionId, tx)
+      if (!desired) return 'nothing-to-apply' as const
+      await tx
+        .update(subscriptionTable)
+        .set({ cancelAtPeriodEnd: false })
+        .where(eq(subscriptionTable.id, payload.subscriptionId))
+      await recordCancelAtPeriodEnd(tx, payload.subscriptionId, false)
+      return true
+    })
+    if (refused === 'nothing-to-apply') {
+      logger.info('Nothing to sync: a sponsored subscription is not cancelled at period end', {
+        eventId: ctx.eventId,
+        subscriptionId: payload.subscriptionId,
+      })
+      return
+    }
+    if (refused) {
+      logger.warn('Refused to sync cancel_at_period_end onto a sponsored subscription', {
+        eventId: ctx.eventId,
+        subscriptionId: payload.subscriptionId,
+        stripeOutcome: 'refused',
+      })
+      throw new OutboxPermanentError(
+        `Subscription ${payload.subscriptionId} is sponsored; its end belongs to the sponsorship`
+      )
+    }
+  }
   const stripe = requireStripeClient()
 
   for (let attempt = 1; attempt <= MAX_SYNC_ATTEMPTS; attempt++) {
@@ -289,6 +339,32 @@ const stripeSyncSubscriptionSeats: OutboxHandler<SubscriptionSeatsSyncPayload> =
     const priceNeedsChange = Boolean(targetPriceId) && subscriptionItem.price?.id !== targetPriceId
     const quantityNeedsChange = subscriptionItem.quantity !== desiredSeats
 
+    // A live sponsorship's Stripe terms belong to the sponsorship, with or without a schedule: its
+    // sync writes them under the sponsorship lease from the current revision, while a direct write
+    // here could overwrite a change committed since (and a schedule refuses one). The sync itself
+    // skips, with its reason logged, a sponsorship that is ending, continued (a schedule not yet
+    // released included), or past its end date.
+    const scheduleId =
+      typeof stripeSubscription.schedule === 'string'
+        ? stripeSubscription.schedule
+        : stripeSubscription.schedule?.id
+    const sponsored = await getSubscriptionBillingPolicy(db, payload.subscriptionId)
+    const sponsorship = sponsored?.sponsorship
+    const onSchedule = Boolean(scheduleId || sponsored?.subscription?.stripeScheduleId)
+    if (sponsorship && (sponsored.policy.sponsorship !== null || onSchedule)) {
+      if (priceNeedsChange || quantityNeedsChange) {
+        const syncOperationId = await db.transaction((tx) =>
+          scheduleSponsorshipSync(tx, payload.subscriptionId)
+        )
+        logger.info('Routed sponsored seat repair through the sponsorship sync', {
+          eventId: ctx.eventId,
+          subscriptionId: payload.subscriptionId,
+          syncOperationId,
+        })
+      }
+      // A sponsorship's terms are never written here, whichever branch ran above.
+      return
+    }
     if (priceNeedsChange || quantityNeedsChange) {
       await stripe.subscriptions.update(
         row.stripeSubscriptionId,

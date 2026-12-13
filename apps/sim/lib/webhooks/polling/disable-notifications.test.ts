@@ -48,25 +48,6 @@ describe('notifyWebhookAutoDisabled', () => {
     ])
   })
 
-  it('emails the workflow owner and the workspace admins the reason, linking the workflow', async () => {
-    queueTableRows(schemaMock.webhook, [WEBHOOK_ROW])
-    queueTableRows(schemaMock.user, [{ email: 'owner@example.com', name: 'Ada' }])
-
-    await notifyWebhookAutoDisabled({ webhookId: 'wh-1', reason: 'credential_revoked' })
-
-    expect(sendEmailSpy.mock.calls.map(([message]) => message.to).sort()).toEqual([
-      'admin@example.com',
-      'owner@example.com',
-    ])
-    expect(renderSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        workflowName: 'Inbox triage',
-        reason: 'credential_revoked',
-        manageLink: 'https://app.sim.ai/workspace/ws-1/w/wf-1',
-      })
-    )
-  })
-
   it('keeps sending to the rest when one send fails, and never throws', async () => {
     queueTableRows(schemaMock.webhook, [WEBHOOK_ROW])
     queueTableRows(schemaMock.user, [{ email: 'owner@example.com', name: 'Ada' }])

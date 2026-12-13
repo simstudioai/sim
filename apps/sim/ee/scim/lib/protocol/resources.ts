@@ -10,7 +10,7 @@ import {
 import { invalidValue } from '@/ee/scim/lib/protocol/errors'
 import { isScimPasswordAttribute, normalizeAttributePath } from '@/ee/scim/lib/protocol/normalize'
 
-export interface ScimResourceMeta {
+interface ScimResourceMeta {
   resourceType: 'User' | 'Group'
   created: string
   lastModified: string

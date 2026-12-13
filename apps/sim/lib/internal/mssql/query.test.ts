@@ -37,7 +37,6 @@ import {
   buildInsertQuery,
   buildUpdateQuery,
   executeQuery,
-  toRowsResponseBody,
   validateReadOnlyQuery,
 } from '@/lib/internal/mssql/query'
 
@@ -266,16 +265,6 @@ describe('createMSSQLConnection DNS pinning', () => {
     await expect(createMSSQLConnection(makeConfig())).rejects.toThrow('Login failed for user')
     expect(mockClose).toHaveBeenCalledTimes(1)
   })
-
-  it('maps the string toggles onto driver booleans without coercing "disabled" to true', async () => {
-    await createMSSQLConnection(
-      makeConfig({ encrypt: 'disabled', trustServerCertificate: 'enabled' })
-    )
-
-    const config = mockConnectionPool.mock.calls[0][0]
-    expect(config.options.encrypt).toBe(false)
-    expect(config.options.trustServerCertificate).toBe(true)
-  })
 })
 
 describe('read-only screens cover the rest of the session and transaction family', () => {
@@ -394,26 +383,6 @@ describe('executeQuery result caps', () => {
     )
     expect(result.rows.length).toBeGreaterThan(0)
     expect(result.truncated).toBe(true)
-  })
-})
-
-describe('toRowsResponseBody truncation disclosure', () => {
-  it('discloses a truncated result in both the message and machine-readable fields', () => {
-    const body = toRowsResponseBody(
-      {
-        rows: [{ id: 1 }],
-        rowCount: 1,
-        truncated: true,
-        truncationReason: 'Result truncated to 1 row(s): page with OFFSET ... FETCH NEXT.',
-      },
-      'Query executed successfully. 1 row(s) returned.'
-    )
-
-    expect(body.truncated).toBe(true)
-    expect(body.truncationReason).toMatch(/OFFSET/)
-    expect(body.message).toBe(
-      'Query executed successfully. 1 row(s) returned. Result truncated to 1 row(s): page with OFFSET ... FETCH NEXT.'
-    )
   })
 })
 

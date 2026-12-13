@@ -1,14 +1,8 @@
 import { z } from 'zod'
-import {
-  type ContractBody,
-  type ContractBodyInput,
-  type ContractJsonResponse,
-  type ContractQuery,
-  type ContractQueryInput,
-  defineRouteContract,
-} from '@/lib/api/contracts/types'
+import { type ContractBody, defineRouteContract } from '@/lib/api/contracts/types'
 import {
   adminV1FutureIsoDateSchema,
+  adminV1QueryIntegerOr,
   adminV1QueryStringSchema,
   adminV1SingleResponseSchema,
   lastQueryValue,
@@ -24,7 +18,7 @@ const adminV1ReferralCampaignAppliesTo = [
   'team_25000',
 ] as const
 
-export const adminV1PromoCodeSchema = z.object({
+const adminV1PromoCodeSchema = z.object({
   id: z.string(),
   code: z.string(),
   couponId: z.string(),
@@ -40,24 +34,18 @@ export const adminV1PromoCodeSchema = z.object({
   createdAt: z.string(),
 })
 
-export const adminV1ReferralCampaignQuerySchema = z.object({
-  limit: z
-    .preprocess((value) => {
-      const queryValue = lastQueryValue(value)
-      return typeof queryValue === 'string' ? Number.parseInt(queryValue, 10) : queryValue
-    }, z.number().int().catch(50))
-    .catch(50)
-    .transform((limit) => {
-      if (limit < 1) return 50
-      return Math.min(limit, 100)
-    }),
+const adminV1ReferralCampaignQuerySchema = z.object({
+  limit: adminV1QueryIntegerOr(50).transform((limit) => {
+    if (limit < 1) return 50
+    return Math.min(limit, 100)
+  }),
   starting_after: adminV1QueryStringSchema,
   active: z
     .preprocess(lastQueryValue, z.enum(['true', 'false']).optional().catch(undefined))
     .transform((active) => (active === undefined ? undefined : active === 'true')),
 })
 
-export const adminV1ReferralCampaignBodySchema = z
+const adminV1ReferralCampaignBodySchema = z
   .object({
     name: z
       .string({ error: 'name is required and must be a non-empty string' })
@@ -157,21 +145,3 @@ export type AdminV1ReferralCampaignDuration = ContractBody<
 export type AdminV1ReferralCampaignAppliesTo = NonNullable<
   ContractBody<typeof adminV1CreateReferralCampaignContract>['appliesTo']
 >[number]
-export type AdminV1ListReferralCampaignsQueryInput = ContractQueryInput<
-  typeof adminV1ListReferralCampaignsContract
->
-export type AdminV1ListReferralCampaignsQuery = ContractQuery<
-  typeof adminV1ListReferralCampaignsContract
->
-export type AdminV1CreateReferralCampaignBodyInput = ContractBodyInput<
-  typeof adminV1CreateReferralCampaignContract
->
-export type AdminV1CreateReferralCampaignBody = ContractBody<
-  typeof adminV1CreateReferralCampaignContract
->
-export type AdminV1ListReferralCampaignsResponse = ContractJsonResponse<
-  typeof adminV1ListReferralCampaignsContract
->
-export type AdminV1CreateReferralCampaignResponse = ContractJsonResponse<
-  typeof adminV1CreateReferralCampaignContract
->

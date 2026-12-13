@@ -64,7 +64,7 @@ const MAX_PAGES_PER_POLL = 10
 const MAX_REMEMBERED_RUNS = 5000
 
 /** Widest a table column renders, matching the `logs list` table. */
-export const MAX_CELL_WIDTH = 60
+const MAX_CELL_WIDTH = 60
 
 /** How often an interruptible wait checks whether Ctrl-C has arrived. */
 const WAIT_SLICE_MS = 250
@@ -261,7 +261,7 @@ function createWriter(format: OutputFormat): RowWriter {
   return createTableWriter()
 }
 
-export interface FollowStatus {
+interface FollowStatus {
   /** Replaces the status line, if there is a terminal to draw it on. */
   note: (message: string) => void
   /**
@@ -283,7 +283,7 @@ export interface FollowStatus {
  * The rule `pageProgress` follows: stdout is the stream of rows and gets piped,
  * so anything that is not a row goes to stderr, and only to a terminal.
  */
-export function followStatus(): FollowStatus {
+function followStatus(): FollowStatus {
   let reported = false
   return {
     note: (message) => {

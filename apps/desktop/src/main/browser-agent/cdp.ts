@@ -52,6 +52,10 @@ export interface CdpCallbacks {
 /** Per-tab callbacks, so a background tab's events reach ITS driver, not the
  * most-recently-instrumented tab's. */
 const callbacksByContents = new WeakMap<WebContents, CdpCallbacks>()
+/** Pages whose dialog CDP reported opening and Electron has not yet shown a native sheet for. */
+const awaitingSheet = new WeakSet<WebContents>()
+/** Pages whose current dialog was answered before Electron opened its native sheet for it. */
+const answeredBeforeSheet = new WeakSet<WebContents>()
 /** Contents already instrumented (attach survives for the tab's lifetime). */
 const instrumented = new WeakSet<WebContents>()
 /** Tracks trusted input currently being dispatched by the agent itself. */
@@ -122,6 +126,12 @@ export async function ensureInstrumented(contents: WebContents, cb: CdpCallbacks
         params as Record<string, unknown>,
         typeof sessionId === 'string' ? sessionId : undefined
       )
+    })
+    // Electron's own `-run-dialog` listener opens the sheet synchronously and was added first.
+    const electronEvents: NodeJS.EventEmitter = contents
+    electronEvents.on('-run-dialog', () => {
+      awaitingSheet.delete(contents)
+      if (answeredBeforeSheet.delete(contents)) closeAnsweredNativeDialogs(contents)
     })
   }
 
@@ -197,11 +207,17 @@ function handleDebuggerEvent(
   }
   const callbacks = callbacksByContents.get(contents)
   if (method === 'Page.javascriptDialogClosed') {
+    closeAnsweredNativeDialogs(contents)
+    if (awaitingSheet.delete(contents)) answeredBeforeSheet.add(contents)
     callbacks?.onDialogClosed()
     return
   }
   if (method === 'Page.javascriptDialogOpening') {
+    answeredBeforeSheet.delete(contents)
     const type = String(params.type ?? 'dialog')
+    // Electron shows beforeunload without `-run-dialog`, so only the other dialogs await a sheet.
+    if (type === 'beforeunload') awaitingSheet.delete(contents)
+    else awaitingSheet.add(contents)
     const rawMessage = String(params.message ?? '')
     const message = truncateAtCodePoint(rawMessage, 500, '')
     const requested = callbacks?.dialogResponse() ?? null
@@ -213,7 +229,6 @@ function handleDebuggerEvent(
       void answerDialog(contents, { accept: false }, parentSessionId)
       return
     }
-    // CDP unblocks JavaScript, but Electron may retain the native dialog until navigation.
     const accept = type === 'beforeunload' || requested?.accept === true
     void answerDialog(contents, { accept }, parentSessionId).then((handled) => {
       if (handled) logger.info('Handled page dialog', { type, accept })
@@ -222,6 +237,19 @@ function handleDebuggerEvent(
     })
     return
   }
+}
+
+/**
+ * Electron shows a native sheet for every alert and confirm, and an answer sent over CDP resolves
+ * the page's call without closing it: the sheet stayed on the Sim window, holding its keyboard
+ * focus, until the page navigated. This closes it the way Electron does on navigation. Chromium
+ * reports the close inside the answer, before the page runs again, so every sheet still open on
+ * this page belongs to an answered dialog. Chromium tells CDP about a dialog before Electron opens
+ * its sheet, so an answer given right away lands first; `-run-dialog` then closes that sheet.
+ */
+function closeAnsweredNativeDialogs(contents: WebContents): void {
+  if (contents.isDestroyed() || contents.emit('-cancel-dialogs')) return
+  logger.warn('Electron no longer handles -cancel-dialogs; answered page dialogs stay on screen')
 }
 
 async function answerDialog(
@@ -269,7 +297,7 @@ function frameMatches(candidate: ProtocolFrame, frame: WebFrameMain): boolean {
   )
 }
 
-export function sameWebFrame(left: WebFrameMain, right: WebFrameMain): boolean {
+function sameWebFrame(left: WebFrameMain, right: WebFrameMain): boolean {
   if (left === right) return true
   if (Number.isSafeInteger(left.frameTreeNodeId) && Number.isSafeInteger(right.frameTreeNodeId)) {
     return left.frameTreeNodeId === right.frameTreeNodeId
@@ -986,7 +1014,7 @@ export interface PointerPath {
   durationMs: number | null
 }
 
-export const DIRECT_PATH: PointerPath = { via: [], durationMs: null }
+const DIRECT_PATH: PointerPath = { via: [], durationMs: null }
 
 const DEFAULT_PATH_STEPS = 12
 const DEFAULT_PATH_STEP_MS = 20
@@ -998,7 +1026,7 @@ const TIMED_PATH_STEP_MS = 16
  * keeps the default 12 moves 20 ms apart. A path with via points or a duration moves one frame
  * at a time, shares the steps across segments by length, and lands exactly on every via point.
  */
-export function pointerPathSteps(
+function pointerPathSteps(
   from: ViewportPoint,
   path: PointerPath,
   to: ViewportPoint

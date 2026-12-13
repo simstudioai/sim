@@ -155,7 +155,7 @@ JSON.stringify(profiles)
 `
 
 /** Validates the color-only output of the macOS profile reader. */
-export function parseTerminalThemeProfiles(value: unknown): TerminalThemeProfile[] {
+function parseTerminalThemeProfiles(value: unknown): TerminalThemeProfile[] {
   if (!Array.isArray(value)) return []
   const seen = new Set<string>()
   const profiles: TerminalThemeProfile[] = []

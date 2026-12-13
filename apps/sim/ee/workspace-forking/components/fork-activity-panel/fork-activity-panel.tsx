@@ -198,7 +198,7 @@ function jobReport(job: BackgroundWorkItem): JobReport {
       notes.push({ value: `${plural(m.failed, 'resource')} failed to copy`, warning: true })
     }
     if (m.clearingFailed) {
-      notes.push({ value: 'Reference cleanup incomplete', warning: true })
+      notes.push({ value: 'Some references were not cleared', warning: true })
     }
   }
 
@@ -220,7 +220,7 @@ function jobReport(job: BackgroundWorkItem): JobReport {
     if (m.needsConfiguration && m.needsConfiguration.length > 0) {
       for (const item of m.needsConfiguration) {
         notes.push({
-          value: `${item.workflowName} — re-check ${item.blocks.join(', ')}`,
+          value: `${item.workflowName}: check ${item.blocks.join(', ')}`,
           warning: true,
         })
       }
@@ -228,7 +228,7 @@ function jobReport(job: BackgroundWorkItem): JobReport {
     if (m.clearedOptional && m.clearedOptional.length > 0) {
       for (const item of m.clearedOptional) {
         notes.push({
-          value: `${item.workflowName} — optional cleared in ${item.blocks.join(', ')}`,
+          value: `${item.workflowName}: optional fields cleared in ${item.blocks.join(', ')}`,
         })
       }
     }
@@ -366,12 +366,10 @@ export function ForkActivityPanel({ workspaceId, workspaceNames }: ForkActivityP
       emptyState={
         isError ? (
           <SettingsEmptyState variant='inline'>
-            Couldn't load activity. Try again shortly.
+            Failed to load activity. Try again.
           </SettingsEmptyState>
         ) : isPending ? undefined : (
-          <SettingsEmptyState variant='inline'>
-            Nothing here yet. Forks, syncs, and rollbacks will appear here.
-          </SettingsEmptyState>
+          <SettingsEmptyState variant='inline'>No activity yet</SettingsEmptyState>
         )
       }
       footer={

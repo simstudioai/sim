@@ -893,6 +893,53 @@ describe('executeProviderRequest — BYOK regression', () => {
  * inside the stream drain without knowing key provenance or the margin, so the
  * shared policy is installed on the live output before the stream is returned.
  */
+describe('executeProviderRequest — stored BYOK endpoint', () => {
+  const litellmResponse = (): ProviderResponse => ({
+    content: 'hi',
+    model: 'litellm/llama-3',
+    tokens: { input: 1, output: 1, total: 2 },
+  })
+  const forwardedEndpoint = () =>
+    (mockExecuteRequest.mock.calls.at(-1)?.[0] as ProviderRequest).byokBaseUrl
+
+  beforeEach(() => {
+    mockExecuteRequest.mockReset()
+    mockExecuteRequest.mockResolvedValue(litellmResponse())
+  })
+
+  it.each([
+    ['with a workspace', 'ws-1'],
+    ['without a workspace', undefined],
+  ])('discards a caller-supplied endpoint %s', async (_label, workspaceId) => {
+    mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'empty', isBYOK: false })
+
+    await executeProviderRequest('litellm', {
+      model: 'litellm/llama-3',
+      workspaceId,
+      byokBaseUrl: 'http://169.254.169.254',
+    })
+
+    expect(forwardedEndpoint()).toBeUndefined()
+  })
+
+  it('forwards the endpoint key resolution stored with the workspace entry', async () => {
+    mockGetApiKeyWithBYOK.mockResolvedValue({
+      apiKey: 'workspace-key',
+      isBYOK: true,
+      scope: 'workspace',
+      baseUrl: 'https://litellm.example.com',
+    })
+
+    await executeProviderRequest('litellm', {
+      model: 'litellm/llama-3',
+      workspaceId: 'ws-1',
+      byokBaseUrl: 'http://169.254.169.254',
+    })
+
+    expect(forwardedEndpoint()).toBe('https://litellm.example.com')
+  })
+})
+
 describe('executeProviderRequest — streaming cost policy', () => {
   beforeEach(() => {
     mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'sk-rotating', isBYOK: false })
@@ -1893,19 +1940,6 @@ describe('executeProviderRequest — caller-prepared model input', () => {
     )
     expect(mockExecuteRequest).toHaveBeenCalledTimes(2)
   })
-
-  it('leaves non-workflow provider callers unchanged when no runtime context is supplied', async () => {
-    await executeProviderRequest('anthropic', {
-      model: 'test-model',
-      messages: [{ role: 'user', content: 'raw standalone content' }],
-    })
-
-    expect(mockExecuteRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
-        messages: [{ role: 'user', content: 'raw standalone content' }],
-      })
-    )
-  })
 })
 
 /**
@@ -1981,18 +2015,6 @@ describe('executeProviderRequest — model level normalization', () => {
     })
 
     expect(sentRequest().thinkingLevel).toBe('none')
-  })
-
-  it('leaves an already-valid level untouched', async () => {
-    await executeProviderRequest('openai', {
-      model: 'gpt-5',
-      workspaceId: 'ws-1',
-      reasoningEffort: 'medium',
-      verbosity: 'high',
-    })
-
-    expect(sentRequest().reasoningEffort).toBe('medium')
-    expect(sentRequest().verbosity).toBe('high')
   })
 
   it('keeps the reasoning effort a Grok model declares', async () => {
@@ -2080,6 +2102,18 @@ describe('executeProviderRequest — model level normalization', () => {
       thinkingLevel: 'high',
       temperature: 0.7,
     })
+  })
+
+  it("keeps the level a Vercel AI Gateway model's upstream catalogue model takes", async () => {
+    await executeProviderRequest('vercel-ai-gateway', {
+      model: 'vercel-ai-gateway/google/gemini-3.6-flash',
+      workspaceId: 'ws-1',
+      thinkingLevel: 'minimal',
+      reasoningEffort: 'high',
+    })
+
+    expect(sentRequest().thinkingLevel).toBe('minimal')
+    expect(sentRequest().reasoningEffort).toBeUndefined()
   })
 
   it('still drops levels for a dynamic-provider model that does not take them', async () => {

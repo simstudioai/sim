@@ -30,7 +30,13 @@ import {
   retryAccountDataTeardown,
   waitForAccountDataMutations,
 } from '@/main/account-data-generation'
-import { newChatRoute, quickChatRoute, settingsRoute } from '@/main/app-routes'
+import {
+  newChatRoute,
+  organizationIdFromRoute,
+  quickChatRoute,
+  settingsRoute,
+  workspaceIdFromRoute,
+} from '@/main/app-routes'
 import {
   activateBrowserScope as activateAgentBrowserScope,
   type ClearBrowserProfileOptions,
@@ -63,7 +69,6 @@ import { attachClientInfo } from '@/main/client-info'
 import { NativeComputerUseClient } from '@/main/computer-use/native-client'
 import { ComputerUseService } from '@/main/computer-use/service'
 import {
-  APP_NAME_FOR_CHANNEL,
   channelForOrigin,
   createConfigStore,
   DEFAULT_ORIGIN,
@@ -84,6 +89,7 @@ import {
   installDocumentationHelpSearch,
   uninstallDocumentationHelpSearch,
 } from '@/main/help-search'
+import type { HostedPanelHost } from '@/main/hosted-panel'
 import {
   countWindowsWithUnsavedChanges,
   createQuitGuard,
@@ -101,6 +107,8 @@ import {
   localPageUrl,
   registerLocalPageScheme,
 } from '@/main/local-pages'
+import { createMeetings, type Meetings } from '@/main/meetings/feature'
+import { readOrganizations, readWorkspaceOrganizationId } from '@/main/meetings/organizations'
 import { installApplicationMenu } from '@/main/menu'
 import { isAppOrigin, openExternalSafe } from '@/main/navigation'
 import { createEventLog, installMainProcessFailureObservers } from '@/main/observability'
@@ -114,11 +122,13 @@ import {
   decideStartRoute,
   handleConnectIntercept,
   isSessionCookieName,
+  readSessionOrganizationId,
   readSessionUserId,
   resolveStartRoute,
 } from '@/main/session-lifecycle'
 import { offerSettingsRepair } from '@/main/settings-repair'
 import { setShellTheme } from '@/main/shell-theme'
+import { bringWindowToFront } from '@/main/shell-window'
 import { attachTelemetryPolicy } from '@/main/telemetry-policy'
 import { TerminalRegistry } from '@/main/terminal/registry'
 import { createRunLedger } from '@/main/terminal/run-ledger'
@@ -132,6 +142,8 @@ import {
   setupPermissionHandlers,
 } from '@/main/window'
 import { attachWindowOpenPolicy, isPopupContents, type WindowPolicyDeps } from '@/main/windows'
+import { CHANNEL_IDENTITIES } from '@/shared/channel-identity'
+import { desktopFeatures } from '@/shared/platform-features'
 
 const logger = createLogger('DesktopMain')
 
@@ -157,13 +169,6 @@ const PRIVACY_PANES: Record<ComputerUsePermission, string> = {
   calendars: 'Privacy_Calendars',
   contacts: 'Privacy_Contacts',
 }
-
-const DOCK_ICON_FOR_CHANNEL = {
-  prod: 'dock-icon.png',
-  staging: 'dock-icon-staging.png',
-  dev: 'dock-icon-dev.png',
-  local: 'dock-icon-local.png',
-} as const
 
 function main(): void {
   app.enableSandbox()
@@ -220,7 +225,8 @@ function main(): void {
   const computerStopShortcut = 'CommandOrControl+Shift+Escape'
   const computerUse = new ComputerUseService({
     config,
-    supported: process.platform === 'darwin' && Number.parseInt(release(), 10) >= 23,
+    supported:
+      desktopFeatures(process.platform).computerUse && Number.parseInt(release(), 10) >= 23,
     native: computerNative,
     createStatusProbe: () => new NativeComputerUseClient(computerHelperPath, () => {}),
     openPermissionSettings: (permission) =>
@@ -310,6 +316,16 @@ function main(): void {
     createRunLedger(join(userDataPath, 'terminal-runs'))
   )
   const preloadPath = join(__dirname, 'preload.cjs')
+  // Packaged Windows builds inherit the executable's icon; a dev run would show Electron's.
+  const unpackagedWindowIcon =
+    process.platform === 'win32' && !app.isPackaged
+      ? join(
+          __dirname,
+          '..',
+          'static',
+          CHANNEL_IDENTITIES[channelForOrigin(processOrigin)].dockIcon
+        )
+      : undefined
 
   const windows = new Set<BrowserWindow>()
   const loadHealthByWindow = new Map<BrowserWindow, LoadHealthHandle>()
@@ -321,6 +337,8 @@ function main(): void {
   let quitPromptOpen = false
   let reopeningWindowAfterQuitCancel = false
   let committedRelaunchPending = false
+  /** The quit under way has already asked, and waited for a meeting to end. */
+  let quittingAfterMeeting = false
   let tray: TrayHandle | null = null
   let updater: UpdaterHandle | null = null
   let startupReady: Promise<void> | null = null
@@ -358,14 +376,11 @@ function main(): void {
   /** Restore/show/focus one full Sim window and activate the app. */
   function showMainWindow(target?: BrowserWindow | null): void {
     const win = target ?? getMainWindow()
-    if (win) {
-      if (win.isMinimized()) {
-        win.restore()
-      }
-      win.show()
-      win.focus()
+    if (!win) {
+      app.focus({ steal: true })
+      return
     }
-    app.focus({ steal: true })
+    bringWindowToFront(win)
   }
 
   const handoff = createHandoffManager(
@@ -471,6 +486,7 @@ function main(): void {
               await desktopExecutor.signOut()
             },
           },
+          { label: 'meeting recording', clear: () => meetings?.sessionEnded() },
           {
             label: 'terminal sessions',
             // Agent commands are stopped by their own process groups first: closing a shell only
@@ -501,6 +517,7 @@ function main(): void {
           throw new AggregateError(failures, 'Local account state survived teardown.')
         }
       },
+      deleteUnsent: () => meetings?.signOut(),
       clearBrowserProfile: async () => {
         // Browser profile teardown emits empty tab snapshots while closing its
         // live views. Clear task descriptors afterward so those snapshots
@@ -588,6 +605,7 @@ function main(): void {
     const win = createMainWindow({
       config,
       events,
+      icon: unpackagedWindowIcon,
       appOrigin,
       partition: appPartition(origin),
       preloadPath,
@@ -607,8 +625,8 @@ function main(): void {
         if (lastActiveWindow === win) {
           lastActiveWindow = getWindows().at(-1) ?? null
         }
-        // Closing the last full window quits on Windows and Linux; the quick chat must not keep the app alive.
-        if (process.platform !== 'darwin' && getWindows().length === 0) quickChat.close()
+        // Closing the last full window quits Sim; the quick chat must not keep the app alive.
+        if (!staysOpenWithoutWindows() && getWindows().length === 0) quickChat.close()
       },
     })
     windows.add(win)
@@ -705,18 +723,22 @@ function main(): void {
     showMainWindow(win)
   }
 
-  const quickChat = createQuickChat({
-    isAvailable: accountDataAvailable,
+  const panelHost: HostedPanelHost = {
     partition: () => {
       // Configures the partition's permission and header handlers on first use, as a full window does.
       ensureAppSession()
       return appPartition()
     },
-    startUrl: () => `${appOrigin()}${quickChatRoute(config.get('lastRoute'))}`,
     themeBackground: () => config.get('themeBackground'),
     isPackaged: app.isPackaged,
     windowPolicy: appWindowPolicy({ activate: true }),
     contextMenu: appContextMenuDeps(),
+  }
+
+  const quickChat = createQuickChat({
+    ...panelHost,
+    isAvailable: accountDataAvailable,
+    startUrl: () => `${appOrigin()}${quickChatRoute(config.get('lastRoute'))}`,
   })
 
   /** Installs or removes the menu-bar status item; safe to call repeatedly. */
@@ -724,6 +746,7 @@ function main(): void {
     if (!enabled) {
       tray?.destroy()
       tray = null
+      meetings?.trayChanged()
       return
     }
     if (!tray) {
@@ -733,7 +756,9 @@ function main(): void {
         lastRoute: () => config.get('lastRoute'),
         openMainWindow: (route) => void openMainWindowAt(route),
         openQuickChat: quickChat.toggle,
+        meeting: meetings,
       })
+      meetings?.trayChanged()
     }
   }
 
@@ -767,6 +792,8 @@ function main(): void {
     setPreventSleepWhileRunning: () => sleepBlocker.refresh(),
     setQuickChatShortcut: quickChat.bindShortcut,
     isQuickChatShortcutAvailable: quickChat.isShortcutAvailable,
+    bindMeetingShortcuts: () => meetings?.bindShortcuts(),
+    getMeetingShortcuts: () => meetings?.shortcuts(),
     setBrowserTheme: setAgentBrowserTheme,
     setBrowserDefaultZoom: setAgentBrowserDefaultZoom,
     setTerminalDefaultZoom: (zoom) => {
@@ -875,6 +902,44 @@ function main(): void {
     }),
   })
 
+  /** The organization of what is on screen, or else the one the person is in. */
+  async function meetingOrganizationId(
+    sessionOrganizationId?: string | null
+  ): Promise<string | null> {
+    const ses = ensureAppSession()
+    const url = getMainWindow()?.webContents.getURL()
+    const route = (url && routeFromAppUrl(url)) || undefined
+    const organizationId = organizationIdFromRoute(route)
+    if (organizationId) return organizationId
+    const workspaceId = workspaceIdFromRoute(route)
+    const workspaceOrganizationId = workspaceId
+      ? await readWorkspaceOrganizationId(ses, appOrigin(), workspaceId)
+      : null
+    if (workspaceOrganizationId) return workspaceOrganizationId
+    return sessionOrganizationId !== undefined
+      ? sessionOrganizationId
+      : readSessionOrganizationId(ses, appOrigin())
+  }
+
+  /** Meetings, where this Mac can record them. */
+  const meetings: Meetings | undefined = desktopFeatures(process.platform).meetings
+    ? createMeetings({
+        userDataPath,
+        config,
+        origin: appOrigin,
+        appSession: ensureAppSession,
+        accountDataAvailable,
+        readOrganizationId: meetingOrganizationId,
+        readOrganizations: () => readOrganizations(ensureAppSession(), appOrigin()),
+        isTrayShown: () => tray !== null,
+        appPages: () => getWindows().map((win) => win.webContents),
+        openMainWindow: (route) => void openMainWindowAt(route),
+        onTrayChanged: () => tray?.refreshMeeting(),
+        preferences: () => desktopSettings.getPreferences(),
+        panelHost,
+      })
+    : undefined
+
   const serverWindow = createServerWindow({
     config,
     defaultOrigin: DEFAULT_ORIGIN,
@@ -937,10 +1002,10 @@ function main(): void {
   /** Names the work a quit or restart would interrupt; empty when there is none. */
   async function describeWorkInProgress(): Promise<string[]> {
     // Native activity is read after the window probes so work started meanwhile still counts.
-    const quickChatPage = quickChat.webContents()
+    const panels = [quickChat.webContents(), meetings?.webContents()]
     const windows = await countWindowsWithUnsavedChanges([
       ...getWindows().map((win) => win.webContents),
-      ...(quickChatPage ? [quickChatPage] : []),
+      ...panels.filter((page) => page !== null && page !== undefined),
     ])
     const terminalWork = await terminal.runningWork()
     const computerUseActivity = computerUse.getActivity()
@@ -950,9 +1015,18 @@ function main(): void {
       computerUseApp: computerUseActivity ? (computerUseActivity.appName ?? '') : null,
       browserToolRunning: isBrowserToolRunning(),
       agentWorkRunning,
+      meetingRecording: meetings?.isRecording() ?? false,
       downloadCount: countProgressingBrowserDownloads() + countProgressingAppDownloads(),
       ...windows,
     })
+  }
+
+  /**
+   * The Dock keeps Sim running with no window on macOS, as the notification-area
+   * icon does on Windows while it is installed. Otherwise the last window's close quits.
+   */
+  function staysOpenWithoutWindows(): boolean {
+    return process.platform === 'darwin' || (process.platform === 'win32' && tray !== null)
   }
 
   const quitGuard = createQuitGuard({
@@ -977,8 +1051,8 @@ function main(): void {
     },
     quit: () => app.quit(),
     onCancel: () => {
-      // Closing the last window quit Sim on Windows and Linux; staying means keeping a window.
-      if (process.platform === 'darwin' || getWindows().length > 0) return
+      // Closing the last window quit Sim; staying means keeping a window.
+      if (staysOpenWithoutWindows() || getWindows().length > 0) return
       reopeningWindowAfterQuitCancel = true
       void ensureMainWindow().finally(() => {
         reopeningWindowAfterQuitCancel = false
@@ -991,15 +1065,20 @@ function main(): void {
     return committedRelaunchPending || quitGuard.isInterruptionConfirmed()
   }
 
+  // Windows forwards every Start menu, taskbar or shortcut launch while Sim runs, so it surfaces
+  // the window the user already has instead of stacking a new one per click. macOS forwards only
+  // an explicit extra launch (`open -n`), which keeps meaning "another window".
   app.on('second-instance', () => {
-    void (startupReady ?? app.whenReady()).then(() => createAndLoadAppWindow())
+    void (startupReady ?? app.whenReady()).then(async () => {
+      if (process.platform === 'darwin') await createAndLoadAppWindow()
+      else showMainWindow(await ensureMainWindow())
+    })
   })
 
   app.on('window-all-closed', () => {
     // The quit prompt closing, or a cancelled quit's window still opening, is not a new quit.
-    if (process.platform !== 'darwin' && !quitPromptOpen && !reopeningWindowAfterQuitCancel) {
-      app.quit()
-    }
+    if (staysOpenWithoutWindows() || quitPromptOpen || reopeningWindowAfterQuitCancel) return
+    app.quit()
   })
 
   app.on('before-quit', (event) => {
@@ -1030,8 +1109,19 @@ function main(): void {
     resumingQuitAfterTeardown = false
     // A committed relaunch has already asked about, or deliberately skipped, the work it
     // interrupts. Every other quit, including one resuming after teardown, is checked here.
-    if (quitGuard.holdQuit({ bypass: committedRelaunchPending })) {
+    const afterMeeting = quittingAfterMeeting
+    quittingAfterMeeting = false
+    if (quitGuard.holdQuit({ bypass: committedRelaunchPending || afterMeeting })) {
       event.preventDefault()
+      return
+    }
+    // What was just said is kept, as a restart has already seen to.
+    if (meetings?.hasUnfinished() && !committedRelaunchPending && !afterMeeting) {
+      event.preventDefault()
+      void meetings.end().finally(() => {
+        quittingAfterMeeting = true
+        app.quit()
+      })
       return
     }
     // A committed relaunch is requested only after its prerequisite teardown has
@@ -1053,6 +1143,7 @@ function main(): void {
     computerUse.cancel()
     if (computerStopShortcutRegistered) globalShortcut.unregister(computerStopShortcut)
     quickChat.bindShortcut(null)
+    meetings?.quit()
     localFilesystem.close()
     quiesceBrowserSessions()
     terminal.dispose()
@@ -1077,7 +1168,7 @@ function main(): void {
     // bundle, so they still need the channel-specific development icon.
     if (process.platform === 'darwin' && !app.isPackaged) {
       const channel = channelForOrigin(config.getOrigin())
-      app.dock?.setIcon(join(__dirname, '..', 'static', DOCK_ICON_FOR_CHANNEL[channel]))
+      app.dock?.setIcon(join(__dirname, '..', 'static', CHANNEL_IDENTITIES[channel].dockIcon))
     }
     events.record('app_launch', {
       version: app.getVersion(),
@@ -1106,6 +1197,7 @@ function main(): void {
               { label: 'sign-in handoff state', clear: () => handoff.clear() },
               { label: 'browser sign-in handoffs', clear: clearSignIns },
               { label: 'background executor', clear: () => desktopExecutor.signOut() },
+              { label: 'meeting recording', clear: () => meetings?.signOut() },
               {
                 label: 'terminal sessions',
                 clear: async () => {
@@ -1209,6 +1301,7 @@ function main(): void {
       accountDataAvailable,
       isLocalPageUrl,
       scopeEvents,
+      expectSignOut: () => sessionLifecycle?.expectSignOut(),
       retryLoad: (sender) => {
         const win = windowForContents(sender)
         if (win) loadHealthByWindow.get(win)?.retry()
@@ -1288,13 +1381,17 @@ function main(): void {
         setOrigin: (origin) => serverWindow.setOrigin(origin),
       },
       getExecutorDevice: () => desktopExecutor.getDevice(),
+      meetings,
     })
     if (accountDataAvailable()) {
       // A sign-in, or a session rotation, binds the device to the new session.
       ensureAppSession().cookies.on('changed', (_event, cookie, _cause, removed) => {
-        if (!removed && isSessionCookieName(cookie.name)) desktopExecutor.refreshRegistration()
+        if (removed || !isSessionCookieName(cookie.name)) return
+        desktopExecutor.refreshRegistration()
+        void meetings?.refreshAccount()
       })
       desktopExecutor.start()
+      meetings?.start()
     }
     // Opened by the OS at login: start in the background rather than in front of whatever the
     // user opened first, hidden in the menu bar when the tray is on.
@@ -1360,6 +1457,7 @@ function main(): void {
       },
       describeInFlightWork: describeWorkInProgress,
       beforeInstall: async () => {
+        await meetings?.end()
         if (!prepareAccountDataTeardownForQuit()) {
           throw new Error(
             'Account-data recovery could not be persisted before update installation.'
@@ -1387,7 +1485,10 @@ function main(): void {
 // The name follows the build's channel ("Sim", "Sim Dev", …) so one developer
 // can run one install per environment side by side — separate settings,
 // sessions, locks, and update feeds.
-app.setName(APP_NAME_FOR_CHANNEL[channelForOrigin(DEFAULT_ORIGIN)])
+app.setName(CHANNEL_IDENTITIES[channelForOrigin(DEFAULT_ORIGIN)].name)
+if (process.platform === 'win32') {
+  app.setAppUserModelId(CHANNEL_IDENTITIES[channelForOrigin(DEFAULT_ORIGIN)].appId)
+}
 if (process.env.SIM_DESKTOP_USER_DATA) {
   app.setPath('userData', process.env.SIM_DESKTOP_USER_DATA)
 }

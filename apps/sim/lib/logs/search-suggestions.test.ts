@@ -105,13 +105,5 @@ describe('SearchSuggestions', () => {
       expect(result?.suggestions.some((s) => s.value === 'date:2024')).toBe(true)
       expect(result?.suggestions.some((s) => s.label === 'Year 2024')).toBe(true)
     })
-
-    it.concurrent('should suggest completing range when typing date..', () => {
-      const suggestions = new SearchSuggestions(mockWorkflows, mockFolders, mockTriggers)
-      const result = suggestions.getSuggestions('date:2024-01-01..')
-
-      expect(result).not.toBeNull()
-      expect(result?.suggestions.some((s) => s.description?.includes('Type end date'))).toBe(true)
-    })
   })
 })

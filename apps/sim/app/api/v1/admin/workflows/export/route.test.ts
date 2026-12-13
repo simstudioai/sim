@@ -5,6 +5,9 @@
  * ZIP root, so entries that sanitize to the same filename must not overwrite each other.
  */
 import { createMockRequest, queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
+import { auditMock } from '@sim/testing/mocks/audit.mock'
+import { setEnv } from '@sim/testing/mocks/env.mock'
+import { rateLimiterMock } from '@sim/testing/mocks/rate-limiter.mock'
 import {
   workflowsPersistenceUtilsMock,
   workflowsPersistenceUtilsMockFns,
@@ -12,9 +15,8 @@ import {
 import JSZip from 'jszip'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/app/api/v1/admin/middleware', () => ({
-  withAdminAuth: (handler: unknown) => handler,
-}))
+vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
+vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/workflows/persistence/utils', () => workflowsPersistenceUtilsMock)
 
 import { POST } from '@/app/api/v1/admin/workflows/export/route'
@@ -25,6 +27,7 @@ describe('POST /api/v1/admin/workflows/export', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     resetDbChainMock()
+    setEnv({ ADMIN_API_KEY: 'test-admin-key' })
     mockLoadWorkflowFromNormalizedTables.mockResolvedValue({
       blocks: {},
       edges: [],
@@ -44,7 +47,7 @@ describe('POST /api/v1/admin/workflows/export', () => {
       createMockRequest(
         'POST',
         { ids: names.map((_, index) => `wf-${index}`) },
-        {},
+        { 'x-admin-key': 'test-admin-key' },
         'http://localhost/api/v1/admin/workflows/export'
       )
     )

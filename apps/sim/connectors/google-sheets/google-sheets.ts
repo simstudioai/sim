@@ -196,7 +196,7 @@ async function fetchSpreadsheetMetadata(
  * trashed, either explicitly or from a trashed parent folder". Both fields are
  * optional here because a failed Drive read yields an empty object.
  */
-export interface DriveFileMetadata {
+interface DriveFileMetadata {
   modifiedTime?: string
   trashed?: boolean
 }
@@ -217,14 +217,14 @@ export interface DriveFileMetadata {
  * failed Drive read (which returns `{}`) is treated as not trashed, because a
  * wrongful exclusion would hard-delete still-current documents.
  */
-export function isTrashedDriveFile(metadata: DriveFileMetadata): boolean {
+function isTrashedDriveFile(metadata: DriveFileMetadata): boolean {
   return metadata.trashed === true
 }
 
 /**
  * Narrows an untyped Drive `files.get` response body to the fields we consume.
  */
-export function parseDriveFileMetadata(data: unknown): DriveFileMetadata {
+function parseDriveFileMetadata(data: unknown): DriveFileMetadata {
   if (typeof data !== 'object' || data === null) return {}
   const record = data as Record<string, unknown>
   return {

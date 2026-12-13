@@ -1,6 +1,7 @@
 import { Link, Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
+import type { TrialRefusal } from '@/lib/billing/trial'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 
 interface PlanWelcomeEmailProps {
@@ -13,9 +14,23 @@ interface PlanWelcomeEmailProps {
     /** Credits the trial includes, already formatted for display. */
     credits: string
   }
+  /** Why the checkout's free trial was refused, so the plan is paid from the start. */
+  trialRefusal?: TrialRefusal
 }
 
-export function PlanWelcomeEmail({ planName, userName, loginLink, trial }: PlanWelcomeEmailProps) {
+const TRIAL_REFUSAL_REASONS: Record<TrialRefusal, string> = {
+  'card-unidentified': "Your card couldn't be checked for a free trial",
+  'card-already-trialed': 'Your card has already started a free trial',
+  'account-already-trialed': 'Your account has already started a free trial',
+}
+
+export function PlanWelcomeEmail({
+  planName,
+  userName,
+  loginLink,
+  trial,
+  trialRefusal,
+}: PlanWelcomeEmailProps) {
   const baseUrl = getBaseUrl()
   const cta = loginLink || `${baseUrl}/login`
 
@@ -24,23 +39,22 @@ export function PlanWelcomeEmail({ planName, userName, loginLink, trial }: PlanW
     : `Sim: Your ${planName} plan is active`
 
   return (
-    <EmailLayout preview={previewText} showUnsubscribe={true}>
-      <Text style={baseStyles.greeting}>{userName ? `Hi ${userName},` : 'Hi,'}</Text>
-      <Text style={baseStyles.paragraph}>
-        Welcome to <EmailStrong>{planName}</EmailStrong>! You're all set to build, test, and scale
-        your workflows.
-      </Text>
-
-      {trial && (
+    <EmailLayout preview={previewText} recipientName={userName} showUnsubscribe={true}>
+      {trial ? (
         <Text style={baseStyles.paragraph}>
-          Your free trial includes <EmailStrong>{trial.credits} credits</EmailStrong> and runs until{' '}
+          Your {planName} free trial has started. It includes {trial.credits} credits and runs until{' '}
           <EmailStrong>{trial.endsOn}</EmailStrong>. Your card is charged for {planName} when the
           trial ends unless you cancel before then in Settings → Subscription.
         </Text>
+      ) : (
+        <Text style={baseStyles.paragraph}>
+          Your {planName} plan is active.{' '}
+          {trialRefusal &&
+            `${TRIAL_REFUSAL_REASONS[trialRefusal]}, so your card is charged for ${planName} now instead. `}
+          You can manage it in Settings → Subscription.
+        </Text>
       )}
-
       <EmailButton href={cta}>Open Sim</EmailButton>
-
       <Text style={baseStyles.paragraph}>
         Want help getting started?{' '}
         <Link href={`${baseUrl}/team`} style={baseStyles.link}>
@@ -48,10 +62,6 @@ export function PlanWelcomeEmail({ planName, userName, loginLink, trial }: PlanW
         </Link>{' '}
         with our team.
       </Text>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>Manage your subscription in Settings → Subscription.</Text>
     </EmailLayout>
   )
 }

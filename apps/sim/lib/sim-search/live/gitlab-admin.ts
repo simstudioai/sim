@@ -228,7 +228,7 @@ const GITLAB_DOCUMENT_PREFIXES = {
  * The collections a source serves. Commits come with code, except where the source limits code to
  * a path or file types: a commit's message and diff span files outside that limit.
  */
-export function gitLabSourceKinds(config: Record<string, unknown>): GitLabSearchKind[] {
+function gitLabSourceKinds(config: Record<string, unknown>): GitLabSearchKind[] {
   const commits: GitLabSearchKind[] =
     string(config.pathPrefix).trim() || string(config.fileExtensions).trim() ? [] : ['commits']
   switch (config.contentTypes || 'both') {
@@ -676,13 +676,11 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     const failures: string[] = []
     let partial = false
     let attempts = 0
-    let visited = 0
     const documents: NativeDocument[] = []
-    while (attempts < 4 && visited < kinds.length * 4 && documents.length === 0) {
+    while (attempts < 4 && cursor.positions.some(Boolean) && documents.length === 0) {
       input.signal.throwIfAborted()
       const index = cursor.nextKind
       cursor.nextKind = (index + 1) % kinds.length
-      visited += 1
       const position = cursor.positions[index]
       const kind = kinds[index]
       if (!position || !kind) continue
@@ -760,6 +758,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         ) {
           position.mode = 'project'
           position.cursor = undefined
+          // A refused group search searched nothing, so it leaves its attempt to a project.
+          attempts -= 1
           continue
         }
         if (

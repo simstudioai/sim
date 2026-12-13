@@ -81,10 +81,10 @@ import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 const logger = createLogger('WorkspaceFilesQuery')
 
-export const WORKSPACE_FILE_CONTENT_STALE_TIME = 30 * 1000
-export const WORKSPACE_FILE_BINARY_STALE_TIME = 30 * 1000
+const WORKSPACE_FILE_CONTENT_STALE_TIME = 30 * 1000
+const WORKSPACE_FILE_BINARY_STALE_TIME = 30 * 1000
 /** Cloud storage (S3/Blob) is env-driven and does not change at runtime. */
-export const CLOUD_STORAGE_CONFIGURED_STALE_TIME = Number.POSITIVE_INFINITY
+const CLOUD_STORAGE_CONFIGURED_STALE_TIME = Number.POSITIVE_INFINITY
 
 async function fetchWorkspaceFileListPage(
   workspaceId: string,
@@ -948,7 +948,7 @@ function useStaleKeyRecoveryState(
  * failure so the binary query can keep retrying (and the preview keeps showing
  * its loading state) until the compiled artifact is ready.
  */
-export class DocNotReadyError extends Error {
+class DocNotReadyError extends Error {
   constructor() {
     super('Document is still being generated')
     this.name = 'DocNotReadyError'

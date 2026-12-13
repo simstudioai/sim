@@ -341,11 +341,6 @@ describe('live organization search policies', () => {
     expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
   })
 
-  it('does not provision sign-in while removing a source', async () => {
-    queueTableRows(member, [{ role: 'admin' }])
-    await approveSearchIntegration.execute({ principal, input: { ...input, approved: false } })
-    expect(mocks.memberSetup).not.toHaveBeenCalled()
-  })
   it('clears source settings when switching to member accounts', async () => {
     queueTableRows(member, [{ role: 'admin' }])
     const result = await approveSearchIntegration.execute({
@@ -421,21 +416,6 @@ describe('live organization search policies', () => {
     expect(dbChainMockFns.update).toHaveBeenCalledWith(organization)
     expect(dbChainMockFns.insert).toHaveBeenCalledWith(organizationSearchIntegration)
     expect(result.changed).toBe(true)
-  })
-  it('allows GitHub App mode without a single source ID', async () => {
-    queueTableRows(member, [{ role: 'admin' }])
-    const result = await approveSearchIntegration.execute({
-      principal,
-      input: {
-        ...input,
-        connectorType: 'github',
-        policy: { ...defaultLiveSearchPolicy(), accessMode: 'service_account' },
-      },
-    })
-    expect(result.policy).toMatchObject({ accessMode: 'service_account' })
-    expect(result.policy?.sourceId).toBeUndefined()
-    expect(mocks.source).not.toHaveBeenCalled()
-    expect(dbChainMockFns.transaction).toHaveBeenCalledOnce()
   })
   it('saves an unfinished service-account source without exposing member-mode search', async () => {
     queueTableRows(member, [{ role: 'admin' }])

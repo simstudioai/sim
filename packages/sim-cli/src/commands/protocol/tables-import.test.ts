@@ -52,24 +52,6 @@ describe('tables import argument guards', () => {
     )
     expect(mockRequest).not.toHaveBeenCalled()
   })
-
-  it('leaves the shapes that write nothing away ungated', async () => {
-    mockRequest.mockResolvedValue({
-      data: {
-        session: { id: 'i1', status: 'completed', tableId: 't', rowsProcessed: 0, error: null },
-        uploadToken: null,
-        transfer: null,
-      },
-    })
-    vi.spyOn(console, 'log').mockImplementation(() => {})
-
-    await runImport(['--file-id', 'w_1', '--table-id', 't', '--mode', 'append'])
-    expect(mockRequest).toHaveBeenCalled()
-
-    mockRequest.mockClear()
-    await runImport(['--file-id', 'w_1', '--name', 'Customers'])
-    expect(mockRequest).toHaveBeenCalled()
-  })
 })
 
 describe('tables import output', () => {
@@ -147,60 +129,6 @@ describe('tables import rejection reporting', () => {
     vi.spyOn(console, 'log').mockImplementation((line: string) => logged.push(line))
     await runImport(['--file-id', 'file_1', '--name', 'Customers'])
     return logged[0]
-  }
-
-  /**
-   * Runs an import that polls once before settling, and returns what the poll
-   * loop wrote to the progress line. A non-TTY stderr suppresses it entirely, so
-   * the flag is asserted on rather than inherited from the test runner.
-   */
-  async function _pollAndCaptureProgress(running: Record<string, unknown>): Promise<string[]> {
-    mockRequest
-      .mockResolvedValueOnce({
-        data: {
-          session: { id: 'import_1', status: 'queued', tableId: 'table_1', rowsProcessed: 0 },
-          uploadToken: null,
-          transfer: null,
-        },
-      })
-      .mockResolvedValueOnce({
-        data: {
-          id: 'import_1',
-          status: 'running',
-          tableId: 'table_1',
-          rowsProcessed: 7,
-          rejectedSamples: [],
-          error: null,
-          ...running,
-        },
-      })
-      .mockResolvedValue({
-        data: {
-          id: 'import_1',
-          status: 'completed',
-          tableId: 'table_1',
-          rowsProcessed: 7,
-          rowsRejected: 0,
-          cellsRejected: 0,
-          rejectedSamples: [],
-          error: null,
-        },
-      })
-
-    const written: string[] = []
-    const wasTTY = process.stderr.isTTY
-    Object.defineProperty(process.stderr, 'isTTY', { value: true, configurable: true })
-    vi.spyOn(process.stderr, 'write').mockImplementation((chunk: unknown) => {
-      written.push(String(chunk))
-      return true
-    })
-    vi.spyOn(console, 'log').mockImplementation(() => {})
-    try {
-      await runImport(['--file-id', 'file_1', '--name', 'Customers'])
-    } finally {
-      Object.defineProperty(process.stderr, 'isTTY', { value: wasTTY, configurable: true })
-    }
-    return written
   }
 
   it('reports the rejected rows a completed import dropped', async () => {

@@ -39,11 +39,8 @@ interface MicrosoftAppAccountModalProps {
 
 type MicrosoftAuthType = 'federated' | 'client_secret' | 'certificate'
 
-const AUTH_TYPE_HINTS: Record<MicrosoftAuthType, string> = {
-  federated:
-    'No secret is stored. Sim signs a short-lived token a federated credential on your app trusts.',
-  client_secret: 'Sim exchanges the client secret for a short-lived token on each run.',
-  certificate: 'Sim signs each token request with the certificate’s private key.',
+const AUTH_TYPE_HINTS: Partial<Record<MicrosoftAuthType, string>> = {
+  federated: 'No secret is stored.',
 }
 
 const DOCS_URL = 'https://docs.sim.ai/integrations/microsoft-app-credentials'
@@ -185,7 +182,7 @@ function MicrosoftAppAccountForm({
           options={CLOUD_OPTIONS}
           placeholder='Choose the app’s cloud'
           required
-          hint='The Microsoft cloud the app is registered in. Only Azure Data Explorer runs outside the global cloud.'
+          hint='Where the app is registered. Only Azure Data Explorer works outside the global cloud.'
         />
         <ChipModalField
           type='input'

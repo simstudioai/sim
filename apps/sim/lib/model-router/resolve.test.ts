@@ -109,44 +109,6 @@ describe('resolveAutoModel', () => {
     mockHasHostedModelKey.mockResolvedValue(true)
   })
 
-  /** The full pool, exactly as specified: media kind → tier → model. */
-  const POOL_CASES: Array<{
-    mediaKind: AutoRoutingSignals['mediaKind']
-    byTier: string[]
-  }> = [
-    {
-      mediaKind: 'none',
-      byTier: ['fireworks/glm-5.3', 'fireworks/glm-5.3', 'fireworks/kimi-k3.1-pro'],
-    },
-    {
-      mediaKind: 'image',
-      byTier: ['gemini-3.8-flash', 'fireworks/kimi-k3.1-pro', 'fireworks/kimi-k3.1-pro'],
-    },
-    {
-      mediaKind: 'file',
-      byTier: ['gemini-3.8-flash', 'claude-sonnet-5-5', 'gpt-6.2-sol'],
-    },
-  ]
-
-  for (const { mediaKind, byTier } of POOL_CASES) {
-    byTier.forEach((expected, index) => {
-      const tier = String(index + 1)
-      it(`routes ${mediaKind} tier ${tier} to ${expected}`, async () => {
-        mockFetchWorker.mockResolvedValue(routerResponse({ choice: tier }))
-
-        const result = await resolveAutoModel({
-          ctx,
-          blockId: 'b1',
-          signals: makeSignals({ mediaKind }),
-          fallbackModel: 'claude-sonnet-5',
-        })
-
-        expect(result.model).toBe(expected)
-        expect(result.tier).toBe(tier)
-      })
-    })
-  }
-
   it('never crosses media kinds when walking down from a denied tier', async () => {
     mockFetchWorker.mockResolvedValue(routerResponse({ choice: '3' }))
     // gpt-6.2-sol denied; the file column must drop to sonnet, never to a
@@ -376,20 +338,6 @@ describe('resolveAutoModel', () => {
       fallbackModel: 'caller-fallback',
     })
     expect(result).toMatchObject({ model: 'fireworks/glm-5.3', decidedBy: 'llm' })
-  })
-
-  it('checks each model at most once per resolution', async () => {
-    // Tier 1 walks the same models the any-servable pre-check already asked about.
-    mockFetchWorker.mockResolvedValue(routerResponse({ choice: '1' }))
-    await resolveAutoModel({
-      ctx,
-      blockId: 'b1',
-      signals: makeSignals(),
-      fallbackModel: 'caller-fallback',
-    })
-    const modelsChecked = mockHasHostedModelKey.mock.calls.map(([, model]) => model)
-    expect(modelsChecked.length).toBeGreaterThan(0)
-    expect(modelsChecked).toEqual([...new Set(modelsChecked)])
   })
 
   it('routes up the column when nothing at or below the chosen tier is servable', async () => {

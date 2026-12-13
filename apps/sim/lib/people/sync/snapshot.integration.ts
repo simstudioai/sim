@@ -3,6 +3,7 @@ import {
   member,
   organization,
   peopleDirectoryEntry,
+  peopleDirectorySync,
   scimConnection,
   scimUser,
   user,
@@ -16,9 +17,11 @@ import {
 import { generateId } from '@sim/utils/id'
 import { eq, inArray, type SQL, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
+import { env } from '@/lib/core/config/env'
+import { currentOutboundOrganization } from '@/lib/core/network/context.server'
 import { getChartBranch, getPerson } from '@/lib/people/repository'
 import { DirectoryRetryError } from '@/lib/people/sync/provider-request'
-import { runDirectorySync } from '@/lib/people/sync/runner'
+import { runDirectorySync, syncDueDirectories } from '@/lib/people/sync/runner'
 import { markScimPeopleChanged } from '@/lib/people/sync/scim-changes'
 import {
   configureDirectorySync,
@@ -86,6 +89,32 @@ const publishedDirectory = () =>
     .from(peopleDirectoryEntry)
     .where(eq(peopleDirectoryEntry.organizationId, organizationId))
     .orderBy(peopleDirectoryEntry.id)
+
+it('scopes a scheduled directory read to its own organization', async () => {
+  const previousLimits = env.OUTBOUND_REQUEST_LIMITS
+  Object.assign(env, { OUTBOUND_REQUEST_LIMITS: '[]' })
+  try {
+    const scopes: (string | null | undefined)[] = []
+    fetchPage.mockImplementation(async () => {
+      scopes.push(currentOutboundOrganization())
+      return jsonResponse([])
+    })
+    await configureDirectorySync(
+      organizationId,
+      { source: 'okta', domain: 'example.okta.com', token: 'test-only-token' },
+      actorId
+    )
+    scopes.length = 0
+    await db
+      .update(peopleDirectorySync)
+      .set({ nextSyncAt: new Date(0) })
+      .where(eq(peopleDirectorySync.organizationId, organizationId))
+    await syncDueDirectories()
+    expect(scopes).toContain(organizationId)
+  } finally {
+    Object.assign(env, { OUTBOUND_REQUEST_LIMITS: previousLimits })
+  }
+})
 
 it('builds app-only reporting lines from all direct-report pages, including reversed batch responses', async () => {
   const manager = generateId()

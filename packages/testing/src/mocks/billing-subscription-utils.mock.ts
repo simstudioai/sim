@@ -10,7 +10,6 @@ import {
   getPlanWeeklyRefreshDollars,
   isEnterprise,
   isOrgPlan,
-  isPaid,
   isPro,
   isTeam,
   PRO_TRIAL_USAGE_LIMIT_DOLLARS,
@@ -46,10 +45,6 @@ function formatTrialEndDate(trialEnd: Date): string {
   })
 }
 
-function billsOverage(subscription: SubscriptionLike | null | undefined): boolean {
-  return isPaid(subscription?.plan) && !isTrialingSubscription(subscription)
-}
-
 function isSelfServeEnterpriseMetadata(value: unknown): boolean {
   const metadata = toRecord(value)
   const seatPriceCents = Number(metadata.seatPriceCents)
@@ -64,14 +59,6 @@ function isSelfServeEnterpriseMetadata(value: unknown): boolean {
 
 function isEnterpriseSelfServe(subscription: SubscriptionLike | null | undefined): boolean {
   return isEnterprise(subscription?.plan) && isSelfServeEnterpriseMetadata(subscription?.metadata)
-}
-
-function isHardCappedEnterprise(subscription: SubscriptionLike | null | undefined): boolean {
-  return isEnterprise(subscription?.plan) && !isSelfServeEnterpriseMetadata(subscription?.metadata)
-}
-
-function invoicesOverage(subscription: SubscriptionLike | null | undefined): boolean {
-  return billsOverage(subscription) && !isHardCappedEnterprise(subscription)
 }
 
 function getOrgIncludedUsageDollars(subscription: SubscriptionLike): number {
@@ -259,18 +246,12 @@ function getPerUserMinimumLimit(
   return getFreeTierAllowance(freeTierEligible)
 }
 
-function canEditUsageLimit(subscription: SubscriptionLike | null | undefined): boolean {
-  if (!subscription || !hasUsableSubscriptionStatus(subscription.status)) return false
-  if (isTrialingSubscription(subscription)) return false
-  return isPro(subscription.plan) || isTeam(subscription.plan)
-}
-
 /**
  * Controllable mock functions for `@/lib/billing/subscriptions/utils`.
  *
  * Every export is a pure helper, so every fn defaults to a faithful port of the real logic
  * (status and trial predicates, `check*Plan`, `isOrgScopedSubscription`, `getEffectiveSeats`,
- * `getPerUserMinimumLimit`, `canEditUsageLimit`, `getPlanPricing`). The tier-limit getters
+ * `getPerUserMinimumLimit`, `getPlanPricing`). The tier-limit getters
  * return the `@/lib/billing/constants` defaults (free 5, pro 20, team 40, enterprise 200)
  * because the env overrides are unset under test. `getEffectiveSeats` reads Enterprise seats
  * through a port of the real metadata validation (see `enterpriseSeats`). The plan predicates
@@ -285,11 +266,8 @@ function canEditUsageLimit(subscription: SubscriptionLike | null | undefined): b
  */
 export const billingSubscriptionUtilsMockFns = {
   mockIsTrialingSubscription: vi.fn(isTrialingSubscription),
-  mockBillsOverage: vi.fn(billsOverage),
   mockIsSelfServeEnterpriseMetadata: vi.fn(isSelfServeEnterpriseMetadata),
   mockIsEnterpriseSelfServe: vi.fn(isEnterpriseSelfServe),
-  mockIsHardCappedEnterprise: vi.fn(isHardCappedEnterprise),
-  mockInvoicesOverage: vi.fn(invoicesOverage),
   mockGetOrgIncludedUsageDollars: vi.fn(getOrgIncludedUsageDollars),
   mockGetEnterpriseSelfServeTerms: vi.fn(getEnterpriseSelfServeTerms),
   mockFormatTrialEndDate: vi.fn(formatTrialEndDate),
@@ -309,7 +287,6 @@ export const billingSubscriptionUtilsMockFns = {
   mockCheckOrgPlan: vi.fn(checkOrgPlan),
   mockIsOrgScopedSubscription: vi.fn(isOrgScopedSubscription),
   mockGetPerUserMinimumLimit: vi.fn(getPerUserMinimumLimit),
-  mockCanEditUsageLimit: vi.fn(canEditUsageLimit),
   mockGetPlanPricing: vi.fn(getPlanPricing),
   mockResolveBillingInterval: vi.fn(resolveBillingInterval),
 }
@@ -329,11 +306,8 @@ export const billingSubscriptionUtilsMock = {
   SETTLED_SUBSCRIPTION_STATUSES,
   TERMINAL_SUBSCRIPTION_STATUSES,
   isTrialingSubscription: billingSubscriptionUtilsMockFns.mockIsTrialingSubscription,
-  billsOverage: billingSubscriptionUtilsMockFns.mockBillsOverage,
   isSelfServeEnterpriseMetadata: billingSubscriptionUtilsMockFns.mockIsSelfServeEnterpriseMetadata,
   isEnterpriseSelfServe: billingSubscriptionUtilsMockFns.mockIsEnterpriseSelfServe,
-  isHardCappedEnterprise: billingSubscriptionUtilsMockFns.mockIsHardCappedEnterprise,
-  invoicesOverage: billingSubscriptionUtilsMockFns.mockInvoicesOverage,
   getOrgIncludedUsageDollars: billingSubscriptionUtilsMockFns.mockGetOrgIncludedUsageDollars,
   getEnterpriseSelfServeTerms: billingSubscriptionUtilsMockFns.mockGetEnterpriseSelfServeTerms,
   formatTrialEndDate: billingSubscriptionUtilsMockFns.mockFormatTrialEndDate,
@@ -354,7 +328,6 @@ export const billingSubscriptionUtilsMock = {
   checkOrgPlan: billingSubscriptionUtilsMockFns.mockCheckOrgPlan,
   isOrgScopedSubscription: billingSubscriptionUtilsMockFns.mockIsOrgScopedSubscription,
   getPerUserMinimumLimit: billingSubscriptionUtilsMockFns.mockGetPerUserMinimumLimit,
-  canEditUsageLimit: billingSubscriptionUtilsMockFns.mockCanEditUsageLimit,
   getPlanPricing: billingSubscriptionUtilsMockFns.mockGetPlanPricing,
   resolveBillingInterval: billingSubscriptionUtilsMockFns.mockResolveBillingInterval,
 }

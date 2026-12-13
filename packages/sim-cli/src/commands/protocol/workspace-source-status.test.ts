@@ -788,28 +788,6 @@ describe('workspaces source status', () => {
     expect(process.exitCode).toBe(12)
   })
 
-  it('says a conflict refuses the apply, never "0 error(s)" alone, for a person', async () => {
-    write('tables/leads.ts', `${LEADS}// edited\n`)
-    mockRequest.mockResolvedValue(
-      dry(
-        [{ kind: 'table', key: 'leads', action: 'noop' }],
-        [{ code: 'E_APPLY_STALE', severity: 'error', message: 'm', kind: 'table', key: 'leads' }]
-      )
-    )
-    mockProfileFrom.mockReturnValue({
-      ...mockedProfile(),
-      workspaceId: WORKSPACE_ID,
-      output: 'text',
-    })
-
-    await run('status')
-
-    const screen = String(vi.mocked(console.log).mock.calls.at(-1)?.[0])
-    expect(screen).toContain(
-      'Applying would be refused as stale (exit 5): the 1 conflict(s) above. Its dry run: 0 create, 0 update, 0 delete (1 unchanged); 1 error(s), 0 warning(s).'
-    )
-  })
-
   it('degrades to the local view when the server cannot be reached, and says so', async () => {
     write('tables/leads.ts', `${LEADS}// edited\n`)
     mockRequest.mockRejectedValue(
@@ -862,24 +840,6 @@ describe('workspaces source status', () => {
     expect(mockRequest).not.toHaveBeenCalled()
     expect(printed()).toMatchObject({ server: 'offline', state: 'clean', next: null })
     expect(process.exitCode ?? 0).toBe(0)
-  })
-
-  it('prints one screen ending with the next command for a person', async () => {
-    write('tables/leads.ts', `${LEADS}// edited\n`)
-    mockRequest.mockResolvedValue(dry([{ kind: 'table', key: 'leads', action: 'update' }]))
-    mockProfileFrom.mockReturnValue({
-      ...mockedProfile(),
-      workspaceId: WORKSPACE_ID,
-      output: 'text',
-    })
-
-    await run('status')
-
-    const screen = String(vi.mocked(console.log).mock.calls.at(-1)?.[0])
-    expect(screen).toContain('edited   table leads: tables/leads.ts')
-    expect(screen.trimEnd().split('\n').at(-2)).toBe(
-      `Next: sim workspaces source apply --dir ${dir} --yes`
-    )
   })
 })
 

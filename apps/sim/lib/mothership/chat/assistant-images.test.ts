@@ -12,7 +12,6 @@ vi.mock('@/lib/uploads/contexts/organization-assistant/application', () => ({
 }))
 
 import { prepareAssistantImages } from '@/lib/mothership/chat/assistant-images'
-import { getMothershipAttachmentPreviewUrl } from '@/lib/mothership/chat/attachment-preview'
 
 const principal: SessionPrincipal = { kind: 'session', userId: 'user-1', sessionId: 'session-1' }
 const key = 'assistant/org-1/user-1/upload-1/image.png'
@@ -28,32 +27,6 @@ const image = {
 describe('Assistant image preparation', () => {
   beforeEach(() => {
     readImage.mockResolvedValue(image)
-  })
-
-  it('uses canonical metadata and model content from the authorized reader', async () => {
-    const signal = new AbortController().signal
-    const result = await prepareAssistantImages({
-      principal,
-      organizationId: 'org-1',
-      attachments: [{ key }],
-      signal,
-    })
-    expect(readImage).toHaveBeenCalledWith({ principal, organizationId: 'org-1', key, signal })
-    expect(result).toEqual({
-      attachments: [
-        { id: 'upload-1', key, filename: 'image.png', media_type: 'image/png', size: 5 },
-      ],
-      content: [
-        {
-          type: 'image',
-          filename: 'image.png',
-          source: { type: 'base64', media_type: 'image/png', data: 'aW1hZ2U=' },
-        },
-      ],
-    })
-    expect(getMothershipAttachmentPreviewUrl(result.attachments[0])).toBe(
-      `/api/files/serve/${encodeURIComponent(key)}?context=mothership&preview=1`
-    )
   })
 
   it('rejects an oversized batch before reading any image', async () => {

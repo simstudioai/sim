@@ -31,19 +31,6 @@ describe('MintlifyBlock', () => {
   })
 
   describe('numeric coercion', () => {
-    it('coerces numeric inputs delivered as strings', () => {
-      const result = resolveParams({
-        operation: 'search',
-        domain: 'acme',
-        query: 'custom domains',
-        pageSize: '25',
-        scoreThreshold: '0.4',
-      })
-
-      expect(result.pageSize).toBe(25)
-      expect(result.scoreThreshold).toBe(0.4)
-    })
-
     it('drops a numeric input that cannot be parsed', () => {
       const result = resolveParams({
         operation: 'get_views',

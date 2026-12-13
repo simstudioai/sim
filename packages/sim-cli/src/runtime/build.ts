@@ -1,3 +1,4 @@
+import { escapeRegExp } from '@sim/utils/string'
 import { didYouMean } from '@sim/workflow-code'
 import { Command, type Option } from 'commander'
 import { CLI_CONTRACT } from '../contract/commands'
@@ -320,18 +321,46 @@ const GUESSED_FLAG_SPELLINGS: ReadonlyMap<string, string> = new Map([
   ['--path', '--folder'],
 ])
 
+/** A value placeholder naming an id: `<id>`, `<workflowId>`, `<id...>`. */
+const ID_PLACEHOLDER = /[<[](?:id|[a-z]\w*Id)(?:\.\.\.)?[>\]]/
+
 /**
- * The flag of `command` an unknown one was meant as: a known guessed spelling, or an id flag
- * named with an `-id` suffix (`--workflow-id` for `--workflow`). A `--path` on a command that
- * also takes `--name` (`files upload`) is not suggested, since the path may carry that name.
+ * Whether `option` takes an id of the thing it is named for: its placeholder names an id, or its
+ * description does (`--workflow`: "workflow identifiers"). `--run [input]` and `--folder <path>`
+ * take something else, so `--run-id` and `--folder-id` are not respelled as them.
+ */
+function takesOwnId(option: Option): boolean {
+  if (!option.long || (!option.required && !option.optional)) return false
+  if (ID_PLACEHOLDER.test(option.flags)) return true
+  const noun = option.long.slice(2).replaceAll('-', ' ')
+  return new RegExp(`\\b${escapeRegExp(noun)}s? (?:ids?|identifiers?)\\b`, 'i').test(
+    option.description
+  )
+}
+
+/**
+ * Flags beside which a `--path` may mean something other than a folder: the name it may carry
+ * (`files upload --name`), or the destination (`tables move --to`, whose `--folder` names the
+ * folders moved).
+ */
+const PATH_OTHER_READINGS = ['--name', '--to']
+
+/**
+ * The flag of `command` an unknown one was meant as: a known guessed spelling, or an `-id`
+ * spelling of a flag that takes that id (`--workflow-id` for `--workflow`). A `--path` is not
+ * suggested where it may mean something other than the folder.
  */
 function meantFlag(command: Command, flag: string): string | undefined {
-  const declares = (name: string) => command.options.some((option) => option.long === name)
-  const meant =
-    GUESSED_FLAG_SPELLINGS.get(flag) ?? (flag.endsWith('-id') ? flag.slice(0, -3) : undefined)
-  if (!meant || !declares(meant)) return undefined
-  if (flag === '--path' && declares('--name')) return undefined
-  return meant
+  const declared = (name: string) => command.options.find((option) => option.long === name)
+  const guessed = GUESSED_FLAG_SPELLINGS.get(flag)
+  if (guessed) {
+    if (!declared(guessed)) return undefined
+    if (flag === '--path' && PATH_OTHER_READINGS.some(declared)) return undefined
+    return guessed
+  }
+  if (!flag.endsWith('-id')) return undefined
+  const option = declared(flag.slice(0, -3))
+  return option && takesOwnId(option) ? option.long : undefined
 }
 
 /**
@@ -340,8 +369,7 @@ function meantFlag(command: Command, flag: string): string | undefined {
  * a value typed on a flag meant as a switch (`--dry-run=false`), which no respelling keeps.
  */
 function respelledCommandLine(command: Command, token: string, meant: string): string | undefined {
-  const unknown = UNKNOWN_ARGUMENTS.get(command)
-  if (!unknown || unknown[0] !== token) return undefined
+  const unknown = UNKNOWN_ARGUMENTS.get(command) ?? []
   const operands = command.args.slice(0, command.args.length - unknown.length)
   const equals = token.indexOf('=')
   const option = command.options.find((candidate) => candidate.long === meant)
@@ -408,7 +436,7 @@ function parseErrorGuidance(command: Command, code: string | undefined): string[
       const respelled = meant ? respelledCommandLine(command, token, meant) : undefined
       const owners = siblingsDeclaring(command, flag)
       return [
-        ...(meant && respelled ? [`Use ${meant} in place of ${flag}. Next: ${respelled}`] : []),
+        ...(respelled ? [`Use ${meant} in place of ${flag}. Next: ${respelled}`] : []),
         optionList(command),
         ...(owners.length > 0 ? [`${flag} is an option of:`, ...owners] : []),
       ]

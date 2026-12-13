@@ -1,3 +1,4 @@
+import { isSimHostedHostname } from '@sim/utils/site'
 import type { Command } from 'commander'
 import { cliVersion } from '#sim-cli/version'
 import { profileFrom } from '../context'
@@ -42,7 +43,7 @@ export const USAGE_DATA_DOCS_URL = 'https://docs.sim.ai/cli/usage-data'
  * is not reported, so nothing leaves the machine before the user has read
  * that something will.
  */
-export const FIRST_RUN_NOTICE = [
+const FIRST_RUN_NOTICE = [
   'Sim collects anonymous usage data to improve the CLI: which commands run, whether',
   'they succeed, and how long they take. Nothing you type is sent.',
   `Learn more: ${USAGE_DATA_DOCS_URL}`,
@@ -93,7 +94,7 @@ export interface CommandEventProperties {
   endpoint_kind?: 'hosted' | 'self_hosted'
 }
 
-export interface InvocationOutcome {
+interface InvocationOutcome {
   exitCode: number
   error?: unknown
 }
@@ -157,7 +158,7 @@ function typedFlags(command: Command): string[] {
 function endpointKind(command: Command): CommandEventProperties['endpoint_kind'] | undefined {
   try {
     const hostname = new URL(profileFrom(command).endpoint).hostname
-    return hostname === 'sim.ai' || hostname.endsWith('.sim.ai') ? 'hosted' : 'self_hosted'
+    return isSimHostedHostname(hostname) ? 'hosted' : 'self_hosted'
   } catch {
     return undefined
   }

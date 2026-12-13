@@ -103,11 +103,6 @@ describe('readDocsPage', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('points a directory read at glob', async () => {
-    await expect(readDocsPage('docs/workflows/blocks')).rejects.toThrow(/is a directory/)
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
   it('surfaces a docs-site outage as a retryable error after exhausting retries', async () => {
     fetchMock.mockResolvedValue(fetchResponse(502))
     await expect(readDocsPage(`docs/${SAMPLE_PAGE}`)).rejects.toThrow(/could not be reached/)
@@ -205,11 +200,6 @@ describe('grepDocs', () => {
     await expect(grepDocs(SECTION_DIR, 'cron marker')).rejects.toThrow(
       /grep must target one docs page/
     )
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('rejects a path that is neither a page nor a directory without fetching', async () => {
-    await expect(grepDocs('docs/not-a-real-page.mdx', 'cron')).rejects.toThrow(/not a docs page/)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })

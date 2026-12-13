@@ -9,8 +9,8 @@ tests:
   - it: fails when BETTER_AUTH_SECRET is missing
     set:
       app.env.BETTER_AUTH_SECRET: ""
-      app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.INTERNAL_API_SECRET: x
+      app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       app.env.CRON_SECRET: x
       postgresql.auth.password: xxxxxxxx
     asserts:
@@ -21,7 +21,7 @@ tests:
     set:
       app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       app.env.ENCRYPTION_KEY: ""
-      app.env.INTERNAL_API_SECRET: x
+      app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       app.env.CRON_SECRET: x
       postgresql.auth.password: xxxxxxxx
     asserts:
@@ -31,7 +31,7 @@ tests:
   - it: fails when INTERNAL_API_SECRET is missing (1.0.0 requirement)
     set:
       app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+      app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
       app.env.INTERNAL_API_SECRET: ""
       app.env.CRON_SECRET: x
       postgresql.auth.password: xxxxxxxx
@@ -39,11 +39,23 @@ tests:
       - failedTemplate:
           errorMessage: "app.env.INTERNAL_API_SECRET is required for production deployment (shared auth between sim-app and sim-realtime pods). Generate one with: openssl rand -hex 32"
 
+  # Realtime refuses to start with a shorter one, so the install would leave it crash-looping.
+  - it: fails when INTERNAL_API_SECRET is shorter than 32 characters and realtime is enabled
+    set:
+      app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+      app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      app.env.INTERNAL_API_SECRET: short
+      app.env.CRON_SECRET: x
+      postgresql.auth.password: xxxxxxxx
+    asserts:
+      - failedTemplate:
+          errorPattern: "INTERNAL_API_SECRET must be at least 32 characters"
+
   - it: fails when cronjobs are enabled but CRON_SECRET is empty
     set:
       app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.INTERNAL_API_SECRET: x
+      app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       app.env.CRON_SECRET: ""
       cronjobs.enabled: true
       postgresql.auth.password: xxxxxxxx
@@ -54,8 +66,8 @@ tests:
   - it: fails when postgresql.auth.password is missing
     set:
       app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.INTERNAL_API_SECRET: x
+      app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       app.env.CRON_SECRET: x
       postgresql.auth.password: ""
     asserts:
@@ -65,8 +77,8 @@ tests:
   - it: rejects postgres passwords with URL-unsafe characters
     set:
       app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.INTERNAL_API_SECRET: x
+      app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       app.env.CRON_SECRET: x
       postgresql.auth.password: "pa$$word"
     asserts:
@@ -76,8 +88,8 @@ tests:
   - it: rejects placeholder BETTER_AUTH_SECRET
     set:
       app.env.BETTER_AUTH_SECRET: "CHANGE-ME-32-CHAR-SECRET-FOR-PRODUCTION-USE"
-      app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.INTERNAL_API_SECRET: x
+      app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       app.env.CRON_SECRET: x
       postgresql.auth.password: xxxxxxxx
     asserts:
@@ -87,8 +99,8 @@ tests:
   - it: rejects a placeholder CRON_SECRET
     set:
       app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.INTERNAL_API_SECRET: x
+      app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       app.env.CRON_SECRET: your-production-cron-secret-here
       postgresql.auth.password: xxxxxxxx
     asserts:
@@ -98,8 +110,8 @@ tests:
   - it: rejects a placeholder realtime BETTER_AUTH_SECRET
     set:
       app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.INTERNAL_API_SECRET: x
+      app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       app.env.CRON_SECRET: x
       realtime.env.BETTER_AUTH_SECRET: your-secure-production-auth-secret-here
       postgresql.auth.password: xxxxxxxx
@@ -110,8 +122,8 @@ tests:
   - it: rejects a placeholder postgresql.auth.password
     set:
       app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.INTERNAL_API_SECRET: x
+      app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       app.env.CRON_SECRET: x
       postgresql.auth.password: your-secure-postgres-password
     asserts:
@@ -137,8 +149,8 @@ tests:
   - it: fails when postgresql.auth.existingSecret is enabled without a name
     set:
       app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.INTERNAL_API_SECRET: x
+      app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       app.env.CRON_SECRET: x
       postgresql.auth.existingSecret.enabled: true
       postgresql.auth.existingSecret.name: ""
@@ -149,8 +161,8 @@ tests:
   - it: fails when externalDatabase.existingSecret is enabled without a name
     set:
       app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.INTERNAL_API_SECRET: x
+      app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       app.env.CRON_SECRET: x
       postgresql.enabled: false
       externalDatabase.enabled: true
@@ -163,8 +175,8 @@ tests:
   - it: fails when both the bundled and an external database are enabled
     set:
       app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-      app.env.INTERNAL_API_SECRET: x
+      app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
       app.env.CRON_SECRET: x
       postgresql.auth.password: xxxxxxxx
       externalDatabase.enabled: true

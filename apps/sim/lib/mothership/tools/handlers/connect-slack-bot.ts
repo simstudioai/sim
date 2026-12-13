@@ -5,7 +5,7 @@ import { executeCopilotCredentialUseCase } from '@/lib/mothership/application/ex
 import { ConnectSlackBotInputSchema } from '@/lib/mothership/generated/protocol'
 import type { ToolHandler } from '@/lib/mothership/tool-executor/types'
 import { requireCopilotWorkspace } from '@/lib/mothership/tools/server/workspace-scope'
-import { buildSlackCustomBotRequestUrl } from '@/triggers/webhook-url'
+import { buildSlackCustomBotRequestUrl } from '@/triggers/slack/capabilities'
 
 const logger = createLogger('ConnectSlackBot')
 

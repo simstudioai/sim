@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  findPageReadGaps,
   hasExemptAnnotation,
   parseOperationCapabilities,
   parseOperationRegistryMembers,
@@ -215,5 +216,37 @@ describe('a factory that admits a Partial override of the operation', () => {
     )
 
     expect(overridable).toEqual([1])
+  })
+})
+
+describe('capabilities no page reads', () => {
+  const rules = new Map([['knowledge.upload', { configKeys: ['disableUpload', 'hideKnowledge'] }]])
+
+  it('reports a capability whose page reads only the broader key', () => {
+    expect(findPageReadGaps(rules, ["configKey='hideKnowledge'"], {}).unread).toEqual([
+      'knowledge.upload',
+    ])
+  })
+
+  it.each(["isCapabilityAllowed('knowledge.upload')", 'config.disableUpload'])(
+    'accepts a page that reads it as %s',
+    (source) => {
+      expect(findPageReadGaps(rules, [source], {}).unread).toEqual([])
+    }
+  )
+
+  it.each(["// isCapabilityAllowed('knowledge.upload')", "{ id: 'knowledge.upload' }"])(
+    'does not take %s for a read',
+    (source) => {
+      expect(findPageReadGaps(rules, [source], {}).unread).toEqual(['knowledge.upload'])
+    }
+  )
+
+  it('reports an exemption a page has since made untrue', () => {
+    const exempt = { 'knowledge.upload': 'no page', 'gone.use': 'removed' }
+    expect(findPageReadGaps(rules, [], exempt)).toEqual({ unread: [], stale: ['gone.use'] })
+    expect(
+      findPageReadGaps(rules, ["isCapabilityAllowed('knowledge.upload')"], exempt).stale
+    ).toEqual(['gone.use', 'knowledge.upload'])
   })
 })

@@ -9,7 +9,7 @@ import {
 } from '@/ee/workspace-forking/components/fork-file-tree/fork-file-tree'
 
 /** A flat copyable resource (table / KB / custom tool / skill / MCP server) in the picker. */
-export interface ForkResourcePickerItem {
+interface ForkResourcePickerItem {
   id: string
   label: string
 }

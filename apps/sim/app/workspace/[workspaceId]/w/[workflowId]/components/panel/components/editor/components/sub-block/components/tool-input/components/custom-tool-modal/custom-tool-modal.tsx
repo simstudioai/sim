@@ -139,7 +139,7 @@ export function CustomToolModal({
         setToolId(initialValues.id)
       } catch (error) {
         logger.error('Error initializing form with initial values:', { error })
-        setSchemaError('Failed to load tool data. Please try again.')
+        setSchemaError('Failed to load tool. Try again.')
       }
     } else {
       resetForm()
@@ -313,8 +313,8 @@ export function CustomToolModal({
     } catch (error) {
       logger.error('Error deleting custom tool:', error)
       // A delete failure is not a schema problem — keep it out of the Schema slot.
-      toast.error("Couldn't delete tool", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+      toast.error('Failed to delete tool', {
+        description: getErrorMessage(error, 'Try again.'),
       })
       setShowDeleteConfirm(false)
     }
@@ -325,11 +325,11 @@ export function CustomToolModal({
       <ChipModal
         open={open}
         onOpenChange={handleCloseAttempt}
-        srTitle={isEditing ? 'Edit Agent Tool' : 'Create Agent Tool'}
+        srTitle={isEditing ? 'Edit agent tool' : 'Create agent tool'}
         size='xl'
       >
         <ChipModalHeader onClose={handleCloseAttempt}>
-          {isEditing ? 'Edit Agent Tool' : 'Create Agent Tool'}
+          {isEditing ? 'Edit agent tool' : 'Create agent tool'}
         </ChipModalHeader>
 
         {/*
@@ -431,8 +431,8 @@ export function CustomToolModal({
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={setShowDeleteConfirm}
-        srTitle='Delete Custom Tool'
-        title='Delete Custom Tool'
+        srTitle='Delete custom tool'
+        title='Delete custom tool'
         text={CUSTOM_TOOL_DELETE_CONFIRM_TEXT}
         confirm={{
           label: 'Delete',
@@ -445,12 +445,12 @@ export function CustomToolModal({
       <ChipConfirmModal
         open={showDiscardAlert}
         onOpenChange={setShowDiscardAlert}
-        srTitle='Unsaved Changes'
-        title='Unsaved Changes'
-        text='You have unsaved changes. Are you sure you want to discard them?'
+        srTitle='Unsaved changes'
+        title='Unsaved changes'
+        text='Discard unsaved changes?'
         dismissLabel='Keep editing'
         confirm={{
-          label: 'Discard Changes',
+          label: 'Discard changes',
           onClick: handleConfirmDiscard,
         }}
       />

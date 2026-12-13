@@ -6,7 +6,7 @@ import {
 } from 'nuqs/server'
 
 /** Key spaces the handoff can mint from. Mirrors `cliAuthScopeSchema`. */
-export const CLI_AUTH_SCOPES = ['copilot', 'platform'] as const
+const CLI_AUTH_SCOPES = ['copilot', 'platform'] as const
 
 /**
  * Co-located, typed URL query params for the CLI key handoff. Read-only for the

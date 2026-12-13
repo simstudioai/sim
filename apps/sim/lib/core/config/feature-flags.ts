@@ -1,7 +1,8 @@
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { fetchAppConfigProfile } from '@/lib/core/config/appconfig'
 import type { AppConfigGateContext, AppConfigGateRule } from '@/lib/core/config/appconfig-rules'
 import { matchesRule, parseGateConfig } from '@/lib/core/config/appconfig-rules'
-import { env, isTruthy } from '@/lib/core/config/env'
+import { env } from '@/lib/core/config/env'
 import { isAppConfigEnabled } from '@/lib/core/config/env-flags'
 
 /**
@@ -70,6 +71,18 @@ const FEATURE_FLAGS = {
     description:
       'Enable the organization People directory, org chart, profile imports, and directory sync. Supports organization rollout; disabled by default.',
     fallback: 'PEOPLE',
+  },
+  meetings: {
+    description:
+      'Enable meeting notes: the Meetings page, recording in Sim Desktop, and meetings in Search. ' +
+      'Supports organization rollout; disabled by default.',
+    fallback: 'MEETINGS',
+  },
+  'meetings-included': {
+    description:
+      'Include meeting notes in an organization’s plan: its usage is recorded at no cost and never ' +
+      'counts against, or is stopped by, a usage limit. Organization targeting only; AppConfig-only.',
+    fallback: null,
   },
   'mothership-model-selector': {
     description:
@@ -149,6 +162,15 @@ const FEATURE_FLAGS = {
       'Off by default, so takeovers run unless this is turned on.',
     fallback: null,
   },
+  'sponsored-subscriptions': {
+    description:
+      'Allow issuing sponsorships: the admin sponsored Team and Enterprise pilot issue, and ' +
+      'sponsored subscription offers. Paid Enterprise offers are unaffected. Global on/off only; ' +
+      'off by default. Keep it off on prod until the previous release has fully drained: that ' +
+      'release treats a sponsored Team as a paid Team. Remove in SIM-941. Off-AppConfig falls ' +
+      'back to SPONSORED_SUBSCRIPTIONS.',
+    fallback: 'SPONSORED_SUBSCRIPTIONS',
+  },
 } satisfies Record<string, FeatureFlagDefinition>
 
 /**
@@ -163,7 +185,7 @@ function fallbackFlags(): FeatureFlagsConfig {
   for (const [name, def] of Object.entries(FEATURE_FLAGS) as Array<
     [string, FeatureFlagDefinition]
   >) {
-    flags[name] = { enabled: def.fallback !== null && isTruthy(env[def.fallback]) }
+    flags[name] = { enabled: def.fallback !== null && isTruthyEnv(env[def.fallback]) }
   }
   return flags
 }
@@ -202,9 +224,14 @@ async function evaluate(
  * flag's on/off state from its registered fallback secret ({@link fallbackFlags}).
  */
 export async function getFeatureFlags(): Promise<FeatureFlagsConfig> {
+  return (await readFeatureFlags()) ?? fallbackFlags()
+}
+
+/** The flag document, or null where AppConfig is the source of truth and has never been read. */
+async function readFeatureFlags(): Promise<FeatureFlagsConfig | null> {
   if (!isAppConfigEnabled) return fallbackFlags()
 
-  const value = await fetchAppConfigProfile(
+  return await fetchAppConfigProfile(
     {
       application: env.APPCONFIG_APPLICATION as string,
       environment: env.APPCONFIG_ENVIRONMENT as string,
@@ -213,8 +240,6 @@ export async function getFeatureFlags(): Promise<FeatureFlagsConfig> {
     parseGateConfig,
     { shareWithTriggerRuns: true }
   )
-
-  return value ?? fallbackFlags()
 }
 
 /** Resolve a single flag for a context. Admin status is resolved internally from `userId`. */
@@ -224,4 +249,16 @@ export async function isFeatureEnabled(
 ): Promise<boolean> {
   const flags = await getFeatureFlags()
   return evaluate(flags[flag], ctx)
+}
+
+/**
+ * A flag for a decision that must not be made on a guess: null when the document could not be
+ * read, where {@link isFeatureEnabled} would answer from the fallback.
+ */
+export async function isFeatureKnownEnabled(
+  flag: FeatureFlagName,
+  ctx: FeatureFlagContext = {}
+): Promise<boolean | null> {
+  const flags = await readFeatureFlags()
+  return flags && evaluate(flags[flag], ctx)
 }

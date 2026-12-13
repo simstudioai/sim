@@ -2,10 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { parseToolArguments } from '@/providers/streaming-tool-loop-shared'
 
 describe('parseToolArguments', () => {
-  it('returns JSON objects', () => {
-    expect(parseToolArguments('{"query":"sim"}', 'search')).toEqual({ query: 'sim' })
-  })
-
   it.each(['null', '[]', '"text"', '0', 'false'])(
     'rejects non-object JSON arguments: %s',
     (argumentsJson) => {

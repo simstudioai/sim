@@ -444,14 +444,27 @@ class ClientSandboxCluster implements SandboxCluster {
 }
 
 /**
+ * Whether Sim runs in the cluster it creates sandboxes in: it has a service-account token and no
+ * kubeconfig, which {@link loadDefaultKubeConfig} prefers and which could name another cluster.
+ */
+export function usesInClusterCredentials(): boolean {
+  return !hasKubeconfig() && existsSync(SERVICE_ACCOUNT_TOKEN_PATH)
+}
+
+function hasKubeconfig(): boolean {
+  return Boolean(
+    process.env.KUBECONFIG?.trim() ||
+      existsSync(path.join(process.env.HOME || homedir(), '.kube', 'config'))
+  )
+}
+
+/**
  * Loads cluster credentials: the file `KUBECONFIG` names (or `~/.kube/config`) when out of the
  * cluster, otherwise the pod's in-cluster service account. Throws when there is neither, instead
  * of client-node's silent fallback to an unauthenticated `http://localhost:8080`.
  */
 export async function loadDefaultKubeConfig(): Promise<KubeConfig> {
-  const kubeconfigFile = process.env.KUBECONFIG?.trim()
-  const homeConfig = path.join(process.env.HOME || homedir(), '.kube', 'config')
-  if (!kubeconfigFile && !existsSync(homeConfig) && !existsSync(SERVICE_ACCOUNT_TOKEN_PATH)) {
+  if (!hasKubeconfig() && !existsSync(SERVICE_ACCOUNT_TOKEN_PATH)) {
     throw new KubernetesSandboxConfigError(
       'Sim found no Kubernetes credentials: no KUBECONFIG, no ~/.kube/config, and no in-cluster service-account token. Run Sim in the cluster with a service account bound to the sandbox Role (and its token mounted), or set KUBECONFIG.'
     )

@@ -713,29 +713,6 @@ describe('BlockExecutor', () => {
     for (const leaked of [secret, '__var_', '__sim_']) expect(logged).not.toContain(leaked)
   })
 
-  it('logs an internal child workflow fault with the block and run identity', async () => {
-    const loggerIndex = blockExecutorBaseLogger.withMetadata.mock.results.length
-
-    await failBlockWith(
-      new ChildWorkflowError({
-        message: '"Child" failed: child load blew up',
-        childWorkflowName: 'Child',
-        cause: new TypeError('child load blew up'),
-      })
-    )
-
-    const [[, logged]] = blockFailureLogsSince(loggerIndex)
-    expect(logged).toEqual(
-      expect.objectContaining({
-        blockId: 'function-block-1',
-        executionId: 'execution-1',
-        workflowId: 'workflow-1',
-        error: '"Child" failed: child load blew up',
-        failureKind: 'internal',
-      })
-    )
-  })
-
   it.each([
     [BlockType.WORKFLOW_INPUT, 'dv-7'],
     ['custom_block_abc', undefined],

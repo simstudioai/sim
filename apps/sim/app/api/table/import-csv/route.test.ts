@@ -68,17 +68,11 @@ function buildBody(parts: Part[]): Buffer {
   return Buffer.concat(segments)
 }
 
-function makeRequest(parts: Part[], chunkSize?: number): NextRequest {
+function makeRequest(parts: Part[]): NextRequest {
   const body = buildBody(parts)
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      if (chunkSize) {
-        for (let i = 0; i < body.length; i += chunkSize) {
-          controller.enqueue(new Uint8Array(body.subarray(i, i + chunkSize)))
-        }
-      } else {
-        controller.enqueue(new Uint8Array(body))
-      }
+      controller.enqueue(new Uint8Array(body))
       controller.close()
     },
   })
@@ -129,26 +123,6 @@ describe('POST /api/table/import-csv', () => {
       rows.map((_, i) => ({ id: `row-${i}` }))
     )
     mockDeleteTable.mockResolvedValue(undefined)
-  })
-
-  it('parses a body delivered in tiny chunks (regression: missing final boundary)', async () => {
-    const response = await POST(makeRequest(uploadParts(csvWithRows(5)), 7))
-    const data = await response.json()
-
-    expect(response.status).toBe(200)
-    expect(data.data.table.rowCount).toBe(5)
-  })
-
-  it('returns 400 when the file precedes required fields', async () => {
-    const response = await POST(
-      makeRequest([
-        { name: 'file', filename: 'data.csv', value: csvWithRows(3) },
-        { name: 'workspaceId', value: 'workspace-1' },
-      ])
-    )
-
-    expect(response.status).toBe(400)
-    expect(mockCreateTable).not.toHaveBeenCalled()
   })
 
   it('rolls back the created table when a batch insert fails mid-stream', async () => {

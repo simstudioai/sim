@@ -6,6 +6,7 @@ import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { and, eq, isNotNull, isNull, lte, not, or, sql } from 'drizzle-orm'
+import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { decryptSecret } from '@/lib/core/security/encryption'
 import type { DbTransaction } from '@/lib/db/types'
@@ -357,7 +358,10 @@ export async function syncDueDirectories() {
   for (const slice of chunkArray(connections, 2)) {
     if (Date.now() >= deadline) break
     const results = await Promise.allSettled(
-      slice.map(({ organizationId }) => runDirectorySync(organizationId, 'cron'))
+      slice.map(({ organizationId }) =>
+        // The sweep has no caller, so each directory's outbound route is set from its own row.
+        runWithOutboundOrganization(organizationId, () => runDirectorySync(organizationId, 'cron'))
+      )
     )
     for (const [index, result] of results.entries()) {
       if (result.status === 'rejected') {

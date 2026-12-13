@@ -53,6 +53,14 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
   dotted catalog path: `agent`, `slack.sendMessage`, `table.insertRow`, `trigger.gmail.poller`,
   `legacy.<path>` for hidden legacy versions. An unknown path is `E_UNKNOWN_BUILDER` with a
   did-you-mean.
+- A `const` holding only literals (a string, a backtick string with no `${}`, a number, a boolean,
+  `null`, an SDK template with no `${}`, or arrays and objects of those; `as const`, `satisfies T` and a `: T` annotation are ignored),
+  whose name binds nothing else in the file, compiles as that value written at each read of it
+  (inside a template, a string is spliced as text), and the declaration is dropped: the printed
+  source writes the value there; a comment on the declaration moves to the nearest anchor
+  (`W_COMMENT_MOVED`). In a body (not at the top level, which sees no block), an SDK
+  template may also read outputs (`` const ask = t`Answer ${start.question}` ``). Any other value
+  const is `E_UNSUPPORTED_SYNTAX`, and each read of it `E_UNKNOWN_IDENTIFIER`.
 - `block(type, 'Name', params?, meta?)` writes any type: unknown, legacy, custom, or a block that
   does not fit a builder. With a catalog type, params are checked against its fields; without one,
   they are kept verbatim.

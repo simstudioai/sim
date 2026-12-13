@@ -15,7 +15,7 @@ import { MOTHERSHIP_WIDTH } from '@/stores/constants'
  *
  * In narrow regular layouts, both columns yield up to half the available space.
  */
-export function maxPanelWidth(viewportWidth: number, containerWidth: number): number {
+function maxPanelWidth(viewportWidth: number, containerWidth: number): number {
   return Math.max(
     Math.min(MOTHERSHIP_WIDTH.MIN, containerWidth / 2),
     Math.min(
@@ -33,7 +33,7 @@ function measureMaxWidth(el: HTMLElement): number {
 }
 
 /** What a divider drag measures once at pointerdown and holds for the gesture. */
-export interface DragGeometry {
+interface DragGeometry {
   /**
    * Viewport x of the panel's right edge. Measured, never assumed to be
    * `window.innerWidth` — the workspace chrome's padding and border inset the
@@ -47,7 +47,7 @@ export interface DragGeometry {
 }
 
 /** Panel width for a pointer position. The only place the clamps live. */
-export function panelWidthAt(clientX: number, geometry: DragGeometry): number {
+function panelWidthAt(clientX: number, geometry: DragGeometry): number {
   const { panelRight, grabOffset, maxWidth } = geometry
   return Math.max(
     Math.min(MOTHERSHIP_WIDTH.MIN, maxWidth),
@@ -65,12 +65,12 @@ export function panelWidthAt(clientX: number, geometry: DragGeometry): number {
  * the invariant — when they drifted apart the native view composited beside the
  * panel instead of on it, and alternated with the measured report every frame.
  */
-export function dividerXAt(clientX: number, geometry: DragGeometry): number {
+function dividerXAt(clientX: number, geometry: DragGeometry): number {
   return geometry.panelRight - panelWidthAt(clientX, geometry)
 }
 
 /** Width one arrow-key press on the divider moves the panel by, in CSS px. */
-export const KEYBOARD_STEP_PX = 32
+const KEYBOARD_STEP_PX = 32
 
 /**
  * Panel width for a separator key on the focused divider. The divider is the
@@ -78,11 +78,7 @@ export const KEYBOARD_STEP_PX = 32
  * the narrowest and widest the drag allows, with the same clamps as
  * {@link panelWidthAt}.
  */
-export function keyboardPanelWidth(
-  key: SeparatorKey,
-  currentWidth: number,
-  maxWidth: number
-): number {
+function keyboardPanelWidth(key: SeparatorKey, currentWidth: number, maxWidth: number): number {
   const minWidth = Math.min(MOTHERSHIP_WIDTH.MIN, maxWidth)
   if (key === 'min') return minWidth
   if (key === 'max') return maxWidth

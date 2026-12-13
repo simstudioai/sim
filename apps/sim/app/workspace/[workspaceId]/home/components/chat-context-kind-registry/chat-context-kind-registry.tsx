@@ -17,7 +17,7 @@ import { getDocumentIcon } from '@/components/icons/document-icons'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import type { ChatContextKind, ChatMessageContext } from '@/app/workspace/[workspaceId]/home/types'
 import { BrandIcon } from '@/blocks/brand-icon'
-import { getBlockRegistry } from '@/blocks/registry'
+import { getBlockDisplay } from '@/blocks/display'
 
 interface RenderIconArgs {
   context: ChatMessageContext
@@ -44,7 +44,7 @@ function renderWorkflowIcon({ className }: RenderIconArgs): ReactNode | null {
 function renderIntegrationTile({ context, className }: RenderIconArgs): ReactNode | null {
   if (context.kind !== 'integration') return null
   if (!context.blockType) return null
-  const block = getBlockRegistry()[context.blockType]
+  const block = getBlockDisplay(context.blockType)
   if (!block) return null
   return <BrandIcon icon={block.icon} className={className} />
 }

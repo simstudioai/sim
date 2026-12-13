@@ -28,12 +28,12 @@ import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { isSimPageSource } from '@/lib/workspace-files/page-compile'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { EditorContextMenu } from '@/app/workspace/[workspaceId]/files/components/file-viewer/editor-context-menu'
-import { FileSaveConflict } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-save-conflict'
-import type { PreviewMode } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-viewer'
 import {
-  PreviewPanel,
+  type PreviewMode,
   resolvePreviewType,
-} from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-panel'
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-capabilities'
+import { FileSaveConflict } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-save-conflict'
+import { PreviewPanel } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-panel'
 import { PreviewLoadingFrame } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 import { assessTextEditorPaste } from '@/app/workspace/[workspaceId]/files/components/file-viewer/text-editor-paste'
 import { useEditableFileContent } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-editable-file-content'
@@ -280,7 +280,7 @@ export const TextEditor = memo(function TextEditor({
     })
     if (admission.accepted) return true
     toast.warning('Paste would make this file too large to edit', {
-      description: `Inline editing supports files up to ${formatPasteLimit(PASTE_LIMITS.TEXT_EDITOR_BYTES)}. Import or replace the file to keep larger content available without loading it into the editor.`,
+      description: `You can edit files up to ${formatPasteLimit(PASTE_LIMITS.TEXT_EDITOR_BYTES)}. For larger content, import or replace the file.`,
     })
     return false
   }

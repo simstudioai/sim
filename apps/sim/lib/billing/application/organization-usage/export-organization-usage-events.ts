@@ -13,7 +13,7 @@ import type { InternalUsageLogSource } from '@/lib/billing/usage-sources'
  * Circuit breaker, not a UX boundary. An enterprise ledger is genuinely large, so
  * hitting the cap truncates and says so rather than failing the download.
  */
-export const USAGE_EXPORT_SAFETY_CAP = 100_000
+const USAGE_EXPORT_SAFETY_CAP = 100_000
 const EXPORT_PAGE_SIZE = 1000
 
 export interface OrganizationUsageExportInput {

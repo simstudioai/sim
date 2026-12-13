@@ -277,7 +277,7 @@ function partsText(parts: Part[]): string {
 }
 
 /** Concatenated text of all text parts in a message. */
-export function extractText(message: Message): string {
+function extractText(message: Message): string {
   return partsText(message.parts)
 }
 
@@ -291,7 +291,7 @@ function latestAgentText(task: Task): string {
 }
 
 /** A flattened artifact for block output. */
-export interface A2AArtifactOutput {
+interface A2AArtifactOutput {
   name: string
   description: string
   content: string

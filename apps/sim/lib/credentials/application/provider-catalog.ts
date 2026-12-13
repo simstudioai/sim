@@ -41,17 +41,17 @@ import {
 } from '@/lib/oauth/types'
 import { getAllOAuthServices, getServiceConfigByServiceId } from '@/lib/oauth/utils'
 
-export interface CredentialProviderAuthorizationOption {
+interface CredentialProviderAuthorizationOption {
   providerId: string
   label: string
 }
 
-export interface CredentialProviderFieldOption {
+interface CredentialProviderFieldOption {
   value: string
   label: string
 }
 
-export interface CredentialProviderField {
+interface CredentialProviderField {
   id: string
   label: string
   placeholder: string

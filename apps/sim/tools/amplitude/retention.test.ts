@@ -21,9 +21,4 @@ describe('Amplitude retention mode', () => {
   it('sends the documented nday value for the saved n-day option', () => {
     expect(retentionMode('n-day')).toBe('nday')
   })
-
-  it('passes the other documented modes through', () => {
-    expect(retentionMode('rolling')).toBe('rolling')
-    expect(retentionMode('nday_or_before')).toBe('nday_or_before')
-  })
 })

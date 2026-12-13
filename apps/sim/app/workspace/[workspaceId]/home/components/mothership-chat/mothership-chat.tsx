@@ -89,6 +89,7 @@ import type {
   WorkspaceResourceRef,
 } from '@/app/workspace/[workspaceId]/home/types'
 import { useOptionalWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'
 import type { ChatContext } from '@/stores/panel'
 import { shouldShowAssistantMessageActions } from './message-actions-visibility'
@@ -122,6 +123,8 @@ interface MothershipChatProps {
   onCancelQueueEdit: () => void
   userId?: string
   chatId?: string
+  /** Replies can only be copied, for a chat whose text must not be kept or moved elsewhere. */
+  copyOnly?: boolean
   onContextAdd?: (context: ChatContext) => void
   /**
    * Receives the input's context list AFTER the removal, so the owner can tell
@@ -366,6 +369,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
   onAnimatingChange,
 }: AssistantMessageRowProps) {
   const hasActionReview = useHasAssistantActionReview()
+  useCustomBlockOverlayVersion()
   const permissions = useOptionalWorkspacePermissionsContext()
   const canEdit = permissions?.userPermissions.canEdit ?? false
   const blocks = message.contentBlocks ?? EMPTY_BLOCKS
@@ -481,6 +485,7 @@ export function MothershipChat({
   onCancelQueueEdit,
   userId,
   chatId,
+  copyOnly,
   onContextAdd,
   onContextRemove,
   onViewSources,
@@ -1028,6 +1033,7 @@ export function MothershipChat({
       SearchConnectionComponent={SearchConnectionComponent}
       chatId={chatId}
       userId={userId}
+      copyOnly={copyOnly}
       onContextAdd={onContextAdd}
       onContextRemove={onContextRemove}
       onViewSources={onViewSources}

@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from 'node:fs'
 import path from 'path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, mergeConfig } from 'vitest/config'
@@ -10,11 +11,26 @@ const { loadEnvConfig } = nextEnv.default || nextEnv
  * Three modes over one alias/plugin setup:
  * - default: unit tests (`*.test.ts(x)`) with the global mocks in `vitest.setup.ts`.
  * - `--mode integration`: real-infrastructure suites (`*.integration.ts`) against the disposable
- *   PostgreSQL in `TEST_DATABASE_URL` (and Redis in `TEST_REDIS_URL`), run one file at a time, with
- *   a JSON report in `test-results/integration.json`.
+ *   PostgreSQL in `TEST_DATABASE_URL` (and Redis in `TEST_REDIS_URL`), files in parallel with a
+ *   database clone per worker, and a JSON report in `test-results/integration.json`.
  * - `--mode live`: opt-in `*.live.test.ts` acceptance runs against provider APIs, hosted sandboxes,
  *   local runtimes, or sibling checkouts that CI does not provision. Never collected otherwise.
  */
+const UNIT_TESTS = '**/*.test.{ts,tsx}'
+const LIVE_TESTS = '**/*.live.test.ts'
+
+/**
+ * Unit test files that declare `@vitest-environment jsdom`. Vitest builds a worker's environment
+ * once, so in a reused worker every file shares one `window`: mounted nodes, `history` entries
+ * and patches, `navigator` overrides and DOM prototype stubs would carry into the next file, and
+ * none of that is a global the runner can put back. These files keep a fresh worker each.
+ */
+function domTestFiles(): string[] {
+  return globSync(UNIT_TESTS, { exclude: ['**/node_modules/**', LIVE_TESTS] }).filter((file) =>
+    /@vitest-environment\s+jsdom\b/.test(readFileSync(file, 'utf8').slice(0, 2048))
+  )
+}
+
 export default defineConfig(async ({ mode }) => {
   const integration = mode === 'integration'
   const live = mode === 'live'
@@ -45,15 +61,39 @@ export default defineConfig(async ({ mode }) => {
       css: { postcss: {} },
       test: {
         css: false,
-        include: integration
-          ? ['**/*.integration.ts']
-          : live
-            ? ['**/*.live.test.ts']
-            : ['**/*.test.{ts,tsx}'],
-        exclude: integration || live ? [] : ['**/*.live.test.ts'],
+        ...((integration || live) && {
+          include: [integration ? '**/*.integration.ts' : LIVE_TESTS],
+        }),
         setupFiles: integration ? ['./vitest.integration.setup.ts'] : ['./vitest.setup.ts'],
         pool: 'threads',
-        fileParallelism: !integration,
+        /**
+         * Unit runs reuse each worker across files but still evaluate every source module and
+         * reset app globals per file (see `vitest.runner.ts`), so `vi.mock` stays per-file while
+         * `node_modules` imports and the worker spawn are paid once per worker. jsdom files are
+         * the exception (see `domTestFiles`). Files run in a random order, so anything one file
+         * still leaks into the next in its worker fails a run instead of hiding behind a fixed
+         * neighbour; rerun a failure with `--sequence.seed=<seed>` from the run header.
+         */
+        ...(!integration &&
+          !live && {
+            sequence: { shuffle: { files: true, tests: false } },
+            projects: (() => {
+              const dom = domTestFiles()
+              return [
+                {
+                  extends: true,
+                  test: {
+                    name: 'unit',
+                    include: [UNIT_TESTS],
+                    exclude: [LIVE_TESTS, ...dom],
+                    isolate: false,
+                    runner: './vitest.runner.ts',
+                  },
+                },
+                { extends: true, test: { name: 'dom', include: dom } },
+              ]
+            })(),
+          }),
         maxConcurrency: 10,
         ...(!integration && { testTimeout: 10000, hookTimeout: 10000 }),
       },

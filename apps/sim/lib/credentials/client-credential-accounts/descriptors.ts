@@ -143,6 +143,14 @@ export const HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID = 'helpscout-service-account'
 export const DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID = 'docusign-service-account' as const
 export const CROWDSTRIKE_SERVICE_ACCOUNT_PROVIDER_ID = 'crowdstrike-service-account' as const
 export const DATADOG_SERVICE_ACCOUNT_PROVIDER_ID = 'datadog-service-account' as const
+export const PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID =
+  'palantir-foundry-service-account' as const
+
+/** How a Foundry credential signs in: an application's service user, or one user's own token. */
+export const FOUNDRY_AUTH_METHODS = {
+  clientCredentials: 'client_credentials',
+  userToken: 'user_token',
+} as const
 export const SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID = 'sailpoint-service-account' as const
 export const ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID = 'zoominfo-service-account' as const
 export const ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID = 'zendesk-service-account' as const
@@ -175,6 +183,7 @@ export type ClientCredentialAccountProviderId =
   | typeof DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CROWDSTRIKE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DATADOG_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID
@@ -185,7 +194,7 @@ export type ClientCredentialAccountProviderId =
  * `-sb1`; paths, ports, credentials, query strings, and fragments are never
  * accepted because the stored origin later receives a bearer token.
  */
-export const NETSUITE_SUITETALK_ORIGIN_REGEX =
+const NETSUITE_SUITETALK_ORIGIN_REGEX =
   /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.suitetalk\.api\.netsuite\.com$/
 
 /**
@@ -277,10 +286,10 @@ const SALESFORCE_AUTH_METHOD_OPTIONS: ReadonlyArray<ClientCredentialAccountOptio
  * branch existed — whose stored blob carries no `authMethod` — keep minting
  * exactly as they did.
  */
-export const SALESFORCE_DEFAULT_AUTH_METHOD = 'client_credentials'
+const SALESFORCE_DEFAULT_AUTH_METHOD = 'client_credentials'
 
 /** A Salesforce username is an email-shaped login, not necessarily a real mailbox. */
-export const SALESFORCE_USERNAME_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const SALESFORCE_USERNAME_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /**
  * A PEM private key header, in either container `crypto.createPrivateKey`
@@ -288,7 +297,7 @@ export const SALESFORCE_USERNAME_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
  * that belongs in Salesforce) instead of `server.key`, which would otherwise
  * only surface as an opaque failed mint.
  */
-export const SALESFORCE_PRIVATE_KEY_REGEX = /-----BEGIN (RSA )?PRIVATE KEY-----/
+const SALESFORCE_PRIVATE_KEY_REGEX = /-----BEGIN (RSA )?PRIVATE KEY-----/
 
 /**
  * Normalizes a pasted My Domain value to a bare host: strips the protocol,
@@ -347,7 +356,7 @@ export const ZOHO_DESK_SOID_REGEX = /^[A-Za-z]+\.\d+$/
  * This applies to the service account only — the interactive OAuth flow's
  * authorize/token URLs are static per provider and remain US-only.
  */
-export const ZOHO_DESK_DATA_CENTERS = {
+const ZOHO_DESK_DATA_CENTERS = {
   us: { accountsBase: 'https://accounts.zoho.com', deskBase: 'https://desk.zoho.com' },
   eu: { accountsBase: 'https://accounts.zoho.eu', deskBase: 'https://desk.zoho.eu' },
   in: { accountsBase: 'https://accounts.zoho.in', deskBase: 'https://desk.zoho.in' },
@@ -357,7 +366,7 @@ export const ZOHO_DESK_DATA_CENTERS = {
 export type ZohoDeskDataCenterId = keyof typeof ZOHO_DESK_DATA_CENTERS
 
 /** Region used when the admin leaves the field blank, so existing credentials are unaffected. */
-export const DEFAULT_ZOHO_DESK_DATA_CENTER: ZohoDeskDataCenterId = 'us'
+const DEFAULT_ZOHO_DESK_DATA_CENTER: ZohoDeskDataCenterId = 'us'
 
 export const ZOHO_DESK_DATA_CENTER_IDS = Object.keys(
   ZOHO_DESK_DATA_CENTERS
@@ -377,7 +386,7 @@ const ZOHO_DESK_DATA_CENTER_LABELS: Record<ZohoDeskDataCenterId, string> = {
  * host the region mints against, which is what an admin recognizes from the URL
  * they sign in to Zoho with.
  */
-export const ZOHO_DESK_DATA_CENTER_OPTIONS: ReadonlyArray<ClientCredentialAccountOption> =
+const ZOHO_DESK_DATA_CENTER_OPTIONS: ReadonlyArray<ClientCredentialAccountOption> =
   ZOHO_DESK_DATA_CENTER_IDS.map((id) => ({
     value: id,
     label: `${ZOHO_DESK_DATA_CENTER_LABELS[id]} (${ZOHO_DESK_DATA_CENTERS[id].accountsBase.replace('https://', '')})`,
@@ -1241,6 +1250,58 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     docsUrl: 'https://docs.oracle.com/en/cloud/saas/applications-common/26b/farca/Quick_Start.html',
     helpText:
       'The application URL is validated when saved. Oracle authenticates the integration user on the first product request.',
+  },
+  [PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Palantir Foundry',
+    connectNoun: 'credential',
+    fields: [
+      {
+        id: 'authMethod',
+        label: 'Authentication method',
+        placeholder: 'Select a method',
+        secret: false,
+        optional: true,
+        options: [
+          { value: FOUNDRY_AUTH_METHODS.clientCredentials, label: 'Application (recommended)' },
+          { value: FOUNDRY_AUTH_METHODS.userToken, label: 'Personal token (for testing)' },
+        ],
+      },
+      {
+        id: 'orgId',
+        label: 'Foundry URL',
+        placeholder: 'https://your-company.palantirfoundry.com',
+        secret: false,
+      },
+      {
+        id: 'clientId',
+        label: 'Client ID',
+        placeholder: 'Enter the application client ID',
+        secret: false,
+        optional: true,
+        requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.clientCredentials],
+        hint: 'In Developer Console, create a backend service that uses application permissions. Its service user starts with no access, so grant it what your workflows need.',
+      },
+      {
+        id: 'clientSecret',
+        label: 'Client secret',
+        placeholder: 'Enter the application client secret',
+        secret: true,
+        optional: true,
+        requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.clientCredentials],
+      },
+      {
+        id: 'apiToken',
+        label: 'Personal token',
+        placeholder: 'Enter your Foundry token',
+        secret: true,
+        optional: true,
+        requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.userToken],
+        hint: 'Create one in Foundry under Account > Settings > Tokens. Every call acts as you, with all of your access, until the token expires. Palantir advises against personal tokens in production.',
+      },
+    ],
+    defaultAuthMethod: FOUNDRY_AUTH_METHODS.clientCredentials,
+    docsUrl: 'https://docs.sim.ai/integrations/palantir_foundry',
   },
   [ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID,

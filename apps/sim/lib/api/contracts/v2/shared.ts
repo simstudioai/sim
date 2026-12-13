@@ -183,7 +183,7 @@ export const v2ResourceWebUrlSchema = z
   .url()
   .describe('Canonical absolute URL for opening this resource in the Sim web application.')
 
-export const v2ForbiddenDetailCodeSchema = z.enum(FORBIDDEN_DETAIL_CODES).meta({
+const v2ForbiddenDetailCodeSchema = z.enum(FORBIDDEN_DETAIL_CODES).meta({
   id: 'V2ForbiddenDetailCode',
   title: 'Forbidden detail code',
   description: 'Stable cause code for an actionable `403` response.',
@@ -222,8 +222,6 @@ export const v2ErrorResponseSchema = z.object({
     })
     .describe('Canonical error details.'),
 })
-
-export type V2ErrorResponse = z.output<typeof v2ErrorResponseSchema>
 
 /** `{ data: T }` */
 export const v2DataResponse = <T extends z.ZodType>(dataSchema: T) =>
@@ -273,7 +271,7 @@ export const v2CursorListResponse = <T extends z.ZodType>(
  * pagination now inherits.
  */
 export const V2_DEFAULT_PAGE_SIZE = 50
-export const V2_MAX_PAGE_SIZE = 100
+const V2_MAX_PAGE_SIZE = 100
 
 /**
  * How a `limit` outside `1..max` is handled.
@@ -286,7 +284,7 @@ export const V2_MAX_PAGE_SIZE = 100
  * already relying on it. New lists must use `reject`; `clamp` is not a pattern
  * to copy and should be collapsed into `reject` at the next major version.
  */
-export type V2LimitOutOfRange = 'reject' | 'clamp'
+type V2LimitOutOfRange = 'reject' | 'clamp'
 
 interface V2LimitOptions {
   max?: number
@@ -490,7 +488,7 @@ export const v2SearchSchema = z
  */
 export const V2_FOLDER_FILTER_MISS = 'Unknown folder paths contribute no matches.'
 
-export const v2SortOrderSchema = z.enum(LIST_SORT_ORDERS).describe('Sort direction.')
+const v2SortOrderSchema = z.enum(LIST_SORT_ORDERS).describe('Sort direction.')
 
 /**
  * The closed vocabulary `z.stringbool()` accepts, restated here only so the
@@ -537,17 +535,16 @@ export const v2FolderPathSchema = canonicalFolderPathSchema(parseFolderPath).met
   description: `Canonical slash-prefixed folder path. \`/\` is the workspace root. ${FOLDER_PATH_FORMAT}`,
   maxLength: MAX_FOLDER_PATH_BYTES,
 })
-export type V2FolderPath = z.output<typeof v2FolderPathSchema>
 
 /** Canonical path that identifies a real folder rather than the virtual root. */
-export const v2NonRootFolderPathSchema = canonicalFolderPathSchema(requireNonRootFolderPath).meta({
+const v2NonRootFolderPathSchema = canonicalFolderPathSchema(requireNonRootFolderPath).meta({
   title: 'Non-root folder path',
   description: `Canonical slash-prefixed path identifying a real folder rather than the root. ${FOLDER_PATH_FORMAT}`,
   maxLength: MAX_FOLDER_PATH_BYTES,
 })
 
 /** Adds the leading slash a folder path may omit; validation stays with the canonical schemas. */
-export function normalizeFolderPathInput(path: string): string {
+function normalizeFolderPathInput(path: string): string {
   return path.length === 0 || path.startsWith('/') ? path : `/${path}`
 }
 
@@ -596,9 +593,8 @@ export const v2FolderSchema = z
     title: 'Folder',
     description: 'A canonical workspace folder.',
   })
-export type V2Folder = z.output<typeof v2FolderSchema>
 
-export const v2FolderSortFields = ['name', 'createdAt', 'updatedAt'] as const
+const v2FolderSortFields = ['name', 'createdAt', 'updatedAt'] as const
 
 export const v2ListFoldersQuerySchema = z
   .object({

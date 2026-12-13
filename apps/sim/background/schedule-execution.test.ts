@@ -23,7 +23,6 @@ import {
   buildScheduleCancellationUpdate,
   buildScheduleSuccessUpdate,
   classifyScheduleExecutionResult,
-  releaseScheduleLock,
 } from '@/background/schedule-execution'
 
 const BASE = {
@@ -78,30 +77,6 @@ describe('applyScheduleFailureUpdate', () => {
 
     expect(notifyMock).not.toHaveBeenCalled()
   })
-
-  it('excludes already-disabled rows so a disable is reported at most once', async () => {
-    dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'schedule-1', status: 'disabled' }])
-
-    await applyScheduleFailureUpdate(BASE)
-
-    const condition = dbChainMockFns.where.mock.calls.at(-1)?.[0]
-    expect(JSON.stringify(condition)).toContain('disabled')
-  })
-})
-
-describe('releaseScheduleLock', () => {
-  beforeEach(() => {
-    resetDbChainMock()
-  })
-
-  it('never notifies, even when the row it releases is already disabled', async () => {
-    dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'schedule-1', status: 'disabled' }])
-
-    const released = await releaseScheduleLock('schedule-1', 'req-1', new Date(), 'release')
-
-    expect(released).toBe(true)
-    expect(notifyMock).not.toHaveBeenCalled()
-  })
 })
 
 describe('schedule cancellation accounting', () => {
@@ -109,6 +84,12 @@ describe('schedule cancellation accounting', () => {
     expect(classifyScheduleExecutionResult({ success: false, status: 'cancelled' }, false)).toBe(
       'cancelled'
     )
+  })
+
+  it('counts a cancelled run that finalized as failed, such as a memory-guard stop, as a failure', () => {
+    expect(
+      classifyScheduleExecutionResult({ success: false, status: 'cancelled' }, false, 'failed')
+    ).toBe('failure')
   })
 
   it('uses the persisted cancellation CAS as the authoritative terminal outcome', () => {

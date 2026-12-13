@@ -1,5 +1,4 @@
 import {
-  getTimezoneOptions,
   getWallClockParts,
   zonedWallClock,
   zonedWallClockToUtc,
@@ -31,12 +30,6 @@ describe('getWallClockParts', () => {
 })
 
 describe('zonedWallClockToUtc', () => {
-  it('treats a UTC wall-clock as the same instant', () => {
-    expect(zonedWallClockToUtc('2026-06-15T09:00', 'UTC').toISOString()).toBe(
-      '2026-06-15T09:00:00.000Z'
-    )
-  })
-
   it.each(['0000', '0001', '0050', '0099'])(
     'preserves the full year %s when resolving a wall-clock',
     (year) => {
@@ -164,16 +157,5 @@ describe('zonedWallClockToUtc', () => {
     expect(zonedWallClockToUtc(wallClock, 'America/New_York').toISOString()).toBe(
       '2026-06-15T13:00:30.000Z'
     )
-  })
-})
-
-describe('getTimezoneOptions', () => {
-  it('uses a live DST-aware offset and a friendly city', () => {
-    const options = getTimezoneOptions()
-    expect(options.find((o) => o.value === 'UTC')?.label).toBe('UTC (GMT+00:00)')
-    // India has no DST, so this offset is stable regardless of when the test runs.
-    expect(
-      options.find((o) => o.value === 'Asia/Kolkata' || o.value === 'Asia/Calcutta')?.label
-    ).toMatch(/^(Kolkata|Calcutta) \(GMT\+05:30\)$/)
   })
 })

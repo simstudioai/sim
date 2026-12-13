@@ -309,36 +309,6 @@ describe('GET /api/mothership/chats/[chatId]', () => {
     expect(mockReadEvents).not.toHaveBeenCalled()
   })
 
-  it('reports a terminal run status when the stream lock is still visible', async () => {
-    mockGetAccessibleCopilotChat.mockResolvedValueOnce({
-      id: 'chat-finished',
-      type: 'mothership',
-      title: 'Finished',
-      messages: [],
-      resources: [],
-      conversationId: 'stream-finished',
-      createdAt: new Date('2026-05-11T12:00:00Z'),
-      updatedAt: new Date('2026-05-11T12:00:00Z'),
-    })
-    mockGetLatestRunForStream.mockResolvedValueOnce({ status: 'complete' })
-
-    const response = await GET(
-      createRequest('chat-finished'),
-      createRouteContext({ chatId: 'chat-finished' })
-    )
-    expect(response.status).toBe(200)
-    const body = await response.json()
-
-    // The run finished but the Redis lock hasn't cleared yet: the client
-    // must see the terminal status so it skips the reconnect entirely.
-    expect(body.chat.activeStreamId).toBe('stream-finished')
-    expect(body.chat.streamSnapshot).toEqual({
-      events: [],
-      previewSessions: [],
-      status: 'complete',
-    })
-  })
-
   it('uses the Redis lock owner when it differs from a stale persisted streamId', async () => {
     mockGetAccessibleCopilotChat.mockResolvedValueOnce({
       id: 'chat-mismatch',

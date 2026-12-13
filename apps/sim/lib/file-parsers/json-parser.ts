@@ -182,7 +182,7 @@ const JSONC_WARNING = 'File is JSON with comments or trailing commas; parsed len
  * — JSON with comments, which editors accept — parses like plain JSON. Runs
  * only after strict parsing has failed, so valid JSON never goes through it.
  */
-export function stripJsonComments(text: string): string {
+function stripJsonComments(text: string): string {
   let out = ''
   let index = 0
   while (index < text.length) {

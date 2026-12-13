@@ -203,7 +203,7 @@ Return ONLY the JSON array.`,
         return [autoOption, ...validOptions.map((opt) => ({ label: opt, id: opt }))]
       },
       mode: 'advanced',
-      condition: getModelCapabilityCondition(MODELS_WITH_REASONING_EFFORT),
+      condition: getModelCapabilityCondition(MODELS_WITH_REASONING_EFFORT, { gatewayModels: true }),
     },
     {
       id: 'verbosity',
@@ -244,7 +244,7 @@ Return ONLY the JSON array.`,
         return [noneOption, ...validOptions.map((opt) => ({ label: opt, id: opt }))]
       },
       mode: 'advanced',
-      condition: getModelCapabilityCondition(MODELS_WITH_THINKING),
+      condition: getModelCapabilityCondition(MODELS_WITH_THINKING, { gatewayModels: true }),
     },
     {
       id: 'promptCaching',

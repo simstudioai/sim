@@ -154,21 +154,3 @@ export async function writeResourcePolicy<
     }
   })
 }
-
-export async function deleteResourcePolicyForResource<
-  ResourceType extends ResourcePolicyResourceType,
->(input: ResourcePolicyTarget<ResourceType>, executor: DbOrTx): Promise<void> {
-  const deleted = await executor
-    .delete(resourcePolicy)
-    .where(
-      and(
-        resourceScopeCondition(resourcePolicy, resourceScopeFromOwner(input)),
-        eq(resourcePolicy.resourceType, input.resourceType),
-        eq(resourcePolicy.resourceId, input.resourceId)
-      )
-    )
-    .returning({ id: resourcePolicy.id })
-  if (deleted.length !== 1) {
-    throw new ResourcePolicyNotFoundError(input.resourceType, input.resourceId)
-  }
-}

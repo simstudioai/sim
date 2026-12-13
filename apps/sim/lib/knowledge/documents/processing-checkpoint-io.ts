@@ -27,7 +27,7 @@ export async function checkpointIo<T>(
   }
 }
 
-export function isMissingCheckpointObject(error: unknown): boolean {
+export function isMissingStorageObject(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false
   return (
     ('code' in error && (error.code === 'ENOENT' || error.code === 'NoSuchKey')) ||

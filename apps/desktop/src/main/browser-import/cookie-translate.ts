@@ -19,7 +19,7 @@ import type {
 const WINDOWS_EPOCH_OFFSET_SECONDS = 11_644_473_600
 const MICROSECONDS_PER_SECOND = 1_000_000
 
-export function chromeTimeToUnixSeconds(chromeTime: number): number {
+function chromeTimeToUnixSeconds(chromeTime: number): number {
   return chromeTime / MICROSECONDS_PER_SECOND - WINDOWS_EPOCH_OFFSET_SECONDS
 }
 
@@ -46,7 +46,7 @@ function toSameSite(value: number): ImportableCookie['sameSite'] {
  * or that smuggles in credentials, a port, or extra path structure, is
  * refused instead of being normalised into something plausible.
  */
-export function buildCookieUrl(hostKey: string, path: string, secure: boolean): string | null {
+function buildCookieUrl(hostKey: string, path: string, secure: boolean): string | null {
   const bareHost = hostKey.replace(/^\./, '').toLowerCase()
   if (bareHost.length === 0 || bareHost.length > 253) return null
   const normalizedPath = path.startsWith('/') ? path : `/${path}`

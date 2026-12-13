@@ -144,7 +144,7 @@ export function SkillModal({
       if (isSkillNameConflictError(error)) {
         setErrors({ name: getErrorMessage(error, 'This skill name is already taken.') })
       } else {
-        setErrors({ general: 'Failed to save skill. Please try again.' })
+        setErrors({ general: 'Failed to save skill. Try again.' })
       }
     }
   }
@@ -185,11 +185,11 @@ export function SkillModal({
     <ChipModal
       open={open}
       onOpenChange={onOpenChange}
-      srTitle={isEditing ? 'Edit Skill' : 'Add Skill'}
+      srTitle={isEditing ? 'Edit skill' : 'Add skill'}
       size='lg'
     >
       <ChipModalHeader onClose={() => onOpenChange(false)}>
-        {isEditing ? 'Edit Skill' : 'Add Skill'}
+        {isEditing ? 'Edit skill' : 'Add skill'}
       </ChipModalHeader>
 
       <ChipModalBody>

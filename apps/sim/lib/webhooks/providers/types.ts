@@ -97,7 +97,7 @@ export interface PollingConfigContext {
 }
 
 /** Context for provider-owned routing/config resolution during deployment. */
-export interface DeploymentConfigContext {
+interface DeploymentConfigContext {
   credentialId?: string
   providerConfig: Record<string, unknown>
   requestId: string
@@ -105,7 +105,7 @@ export interface DeploymentConfigContext {
 }
 
 /** Provider-owned updates to the canonical webhook registration. */
-export interface DeploymentConfigResult {
+interface DeploymentConfigResult {
   provider?: string
   providerConfigUpdates?: Record<string, unknown>
   triggerPath?: string | null

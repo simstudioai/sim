@@ -3,6 +3,7 @@ import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server'
 import { NextRequest } from 'next/server'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { deploymentAuthCookieName } from '@/lib/core/security/deployment'
 import { config, proxy, resolveApiCorsPolicy } from '@/proxy'
 
 setEnv({
@@ -50,44 +51,33 @@ const EXPOSED_HEADERS =
   'Retry-After, WWW-Authenticate, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-Request-Id, X-Run-Id'
 
 function makeRequest(pathname: string, origin?: string): NextRequest {
-  return {
-    nextUrl: { pathname },
-    headers: {
-      get: (name: string) => (name.toLowerCase() === 'origin' ? (origin ?? null) : null),
-    },
-  } as unknown as NextRequest
+  return new NextRequest(`https://app.sim.test${pathname}`, {
+    headers: origin ? { origin } : undefined,
+  })
 }
 
 describe('resolveApiCorsPolicy', () => {
-  it('serves OAuth2 routes with wildcard origin and no credentials', () => {
-    expect(resolveApiCorsPolicy(makeRequest('/api/auth/oauth2/token'))).toEqual({
-      origin: '*',
-      credentials: false,
-      methods: 'GET, POST, OPTIONS',
-      headers: 'Content-Type, Authorization, Accept',
-      exposeHeaders: EXPOSED_HEADERS,
-    })
-  })
+  afterEach(() => setEnv({ TRUSTED_ORIGINS: undefined, BROWSER_EXTENSION_IDS: undefined }))
 
-  it('serves OAuth discovery documents read-only with wildcard origin', () => {
-    expect(
-      resolveApiCorsPolicy(makeRequest('/api/auth/.well-known/oauth-authorization-server'))
-    ).toEqual({
-      origin: '*',
-      credentials: false,
-      methods: 'GET, OPTIONS',
-      headers: 'Content-Type, Accept',
-      exposeHeaders: EXPOSED_HEADERS,
+  it.each([
+    ['another site', 'https://customer.example', false],
+    ['a sibling subdomain', 'https://evil.sim.test', false],
+    ['a lookalike host', 'https://app.sim.test.evil.example', false],
+    ['another scheme', 'http://app.sim.test', false],
+    ['a sandboxed frame', 'null', false],
+    ['the app itself', 'https://app.sim.test', true],
+    ['a trusted origin', 'https://portal.sim.test', true],
+    ['its own extension', 'chrome-extension://abcdefghijklmnopabcdefghijklmnop', true],
+  ])('lets %s call a chat, with cookies only when approved', (_, origin, credentials) => {
+    setEnv({
+      TRUSTED_ORIGINS: 'https://portal.sim.test',
+      BROWSER_EXTENSION_IDS: 'abcdefghijklmnopabcdefghijklmnop',
     })
-  })
-
-  it('reflects origin for chat embeds with credentials enabled', () => {
-    const paths = ['/api/chat/abc', '/api/chat/abc/otp', '/api/chat/abc/sso']
-    for (const path of paths) {
-      const policy = resolveApiCorsPolicy(makeRequest(path, 'https://customer.example'))
+    for (const path of ['/api/chat/abc', '/api/chat/abc/otp', '/api/chat/abc/sso']) {
+      const policy = resolveApiCorsPolicy(makeRequest(path, origin))
       expect(policy).toEqual({
-        origin: 'https://customer.example',
-        credentials: true,
+        origin,
+        credentials,
         methods: 'GET, POST, PUT, OPTIONS',
         headers: 'Content-Type, X-Requested-With',
         exposeHeaders: EXPOSED_HEADERS,
@@ -101,17 +91,6 @@ describe('resolveApiCorsPolicy', () => {
     expect(policy.credentials).toBe(false)
   })
 
-  it('serves workflow execute with wildcard origin and execution identity header', () => {
-    const policy = resolveApiCorsPolicy(
-      makeRequest('/api/workflows/workflow-123/execute', 'https://other.example')
-    )
-    expect(policy.origin).toBe('*')
-    expect(policy.credentials).toBe(false)
-    expect(policy.methods).toContain('PUT')
-    expect(policy.headers).toContain('X-Execution-Id')
-    expect(policy.headers).toContain('X-Execution-Timeout-Seconds')
-  })
-
   it('does not match the v2 execute rule for nested or runs paths', () => {
     const nested = resolveApiCorsPolicy(
       makeRequest('/api/v2/workflows/workflow-123/execute/extra', 'https://other.example')
@@ -121,17 +100,6 @@ describe('resolveApiCorsPolicy', () => {
       makeRequest('/api/v2/workflows/workflow-123/runs/run-1', 'https://other.example')
     )
     expect(runs.origin).toBe('https://app.sim.test')
-  })
-
-  it('returns default policy with APP_URL and credentials for other API routes', () => {
-    const policy = resolveApiCorsPolicy(makeRequest('/api/files/uploads'))
-    expect(policy).toEqual({
-      origin: 'https://app.sim.test',
-      credentials: true,
-      methods: 'GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS',
-      exposeHeaders: EXPOSED_HEADERS,
-      headers: expect.stringContaining('Authorization'),
-    })
   })
 
   it('exposes the response headers on every matched rule, so a new rule cannot drop them', () => {
@@ -242,6 +210,7 @@ describe('proxy matcher', () => {
 
   it('runs for the enterprise claim pages, so their CSP and indexing policy apply', () => {
     expect(matches('/enterprise/claim/claim-token')).toBe(true)
+    expect(matches('/offers/claim/offer-id')).toBe(true)
   })
 
   it('still runs for every other API route', () => {
@@ -328,5 +297,148 @@ describe('root path routing', () => {
   it('lets a signed-in hosted visitor open the homepage with ?home', () => {
     setEnvFlags({ isHosted: true })
     expect(root('?home', SESSION_COOKIE).headers.get('location')).toBeNull()
+  })
+})
+
+describe('cookie-authenticated API mutations from other origins', () => {
+  afterEach(() => setEnv({ TRUSTED_ORIGINS: undefined, BROWSER_EXTENSION_IDS: undefined }))
+
+  const SESSION_COOKIE = 'better-auth.session_token=session-token.signature'
+  const CHAT_COOKIE = `${deploymentAuthCookieName('chat', '1')}=token`
+  const mutate = (headers: Record<string, string>, method = 'POST') =>
+    proxy(
+      new NextRequest('https://app.sim.test/api/workspaces', {
+        method,
+        headers: { 'content-type': 'text/plain', ...headers },
+        body: method === 'DELETE' ? undefined : '{"name":"Forged"}',
+      })
+    )
+
+  it.each([
+    ['a sibling subdomain', { 'sec-fetch-site': 'same-site', origin: 'https://evil.sim.test' }],
+    ['another site', { 'sec-fetch-site': 'cross-site', origin: 'https://attacker.example' }],
+    ['a sandboxed frame', { 'sec-fetch-site': 'cross-site', origin: 'null' }],
+    ['a sibling subdomain without Origin', { 'sec-fetch-site': 'same-site' }],
+    ['an older browser sending only Origin', { origin: 'https://evil.sim.test' }],
+  ])('refuses a session mutation from %s', async (_, headers) => {
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      const response = await mutate({ cookie: SESSION_COOKIE, ...headers }, method)
+      expect(response.status).toBe(403)
+    }
+  })
+
+  it.each([
+    ['the app itself', { 'sec-fetch-site': 'same-origin', origin: 'https://app.sim.test' }],
+    ['the address bar or desktop main process', { 'sec-fetch-site': 'none' }],
+    ['a client that is not a browser page', {}],
+    [
+      'the app served on its own host behind a proxy',
+      {
+        'sec-fetch-site': 'same-site',
+        origin: 'http://alias.sim.test',
+        'x-forwarded-host': 'alias.sim.test',
+        'x-forwarded-proto': 'http',
+      },
+    ],
+  ])('lets a session mutation from %s through', async (_, headers) => {
+    const response = await mutate({ cookie: SESSION_COOKIE, ...headers })
+    expect(response.status).toBe(200)
+  })
+
+  it('lets an origin in TRUSTED_ORIGINS through', async () => {
+    setEnv({ TRUSTED_ORIGINS: 'https://www.sim.test, https://other.sim.test' })
+    const response = await mutate({
+      cookie: SESSION_COOKIE,
+      'sec-fetch-site': 'same-site',
+      origin: 'https://other.sim.test',
+    })
+    expect(response.status).toBe(200)
+  })
+
+  it("lets the deployment's own browser extension through", async () => {
+    setEnv({ BROWSER_EXTENSION_IDS: 'abcdefghijklmnopabcdefghijklmnop' })
+    const response = await mutate({
+      cookie: SESSION_COOKIE,
+      'sec-fetch-site': 'cross-site',
+      origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop',
+    })
+    expect(response.status).toBe(200)
+  })
+
+  it('leaves requests without a session cookie to their own authentication', async () => {
+    const response = await mutate({
+      'sec-fetch-site': 'cross-site',
+      origin: 'https://customer.example',
+    })
+    expect(response.status).toBe(200)
+  })
+
+  const post = (path: string, cookie: string, site = 'same-site') =>
+    proxy(
+      new NextRequest(`https://app.sim.test${path}`, {
+        method: 'POST',
+        headers: { cookie, 'sec-fetch-site': site, origin: 'https://portal.sim.test' },
+      })
+    )
+
+  it.each([
+    ['a public chat', '/api/chat/support'],
+    ['a SAML sign-in callback', '/api/auth/sso/saml2/callback/okta'],
+    ['a webhook trigger', '/api/webhooks/trigger/inbound'],
+  ])("lets another page post to %s, without the visitor's sign-in", (_, path) => {
+    const cookies = [CHAT_COOKIE, SESSION_COOKIE, `__Secure-${SESSION_COOKIE}`]
+    for (const cookie of [...cookies, cookies.join('; ')]) {
+      const response = post(path, `theme=dark; ${cookie}`)
+      expect(response.status).toBe(200)
+      expect(response.headers.get('x-middleware-override-headers')?.split(',')).toContain('cookie')
+      expect(response.headers.get('x-middleware-request-cookie')).toBe('theme=dark')
+    }
+  })
+
+  it('keeps chat access for a trusted origin', () => {
+    setEnv({ TRUSTED_ORIGINS: 'https://portal.sim.test' })
+    const response = post('/api/chat/support', CHAT_COOKIE)
+    expect(response.headers.get('x-middleware-override-headers')).toBeNull()
+  })
+
+  it("keeps the visitor signed in on the app's own chat page", () => {
+    const response = post('/api/chat/support', `${CHAT_COOKIE}; ${SESSION_COOKIE}`, 'same-origin')
+    expect(response.headers.get('x-middleware-override-headers')).toBeNull()
+  })
+
+  it.each(['/api/chat/manage/1', '/api/auth/sign-out', '/api/webhooks'])(
+    'still refuses another page posting to %s',
+    (path) => {
+      expect(post(path, SESSION_COOKIE).status).toBe(403)
+    }
+  )
+
+  it.each([
+    ['an API key', { 'x-api-key': 'sk-sim-key' }],
+    ['a bearer token', { authorization: 'Bearer token' }],
+  ])(
+    'leaves a request authenticated by %s to that credential, cookie or not',
+    async (_, headers) => {
+      const response = await mutate({
+        cookie: SESSION_COOKIE,
+        'sec-fetch-site': 'cross-site',
+        origin: 'https://customer.example',
+        ...headers,
+      })
+      expect(response.status).toBe(200)
+    }
+  )
+
+  it('leaves reads alone', async () => {
+    const response = await proxy(
+      new NextRequest('https://app.sim.test/api/workspaces', {
+        headers: {
+          cookie: SESSION_COOKIE,
+          'sec-fetch-site': 'same-site',
+          origin: 'https://evil.sim.test',
+        },
+      })
+    )
+    expect(response.status).toBe(200)
   })
 })

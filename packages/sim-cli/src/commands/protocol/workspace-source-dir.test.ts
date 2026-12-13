@@ -7,6 +7,6 @@ describe('seedRowsFiles', () => {
     expectLinearGrowth((n) => {
       const files = { 'tables/leads.ts': 'column.text('.repeat(n) }
       return () => seedRowsFiles(files)
-    }, 4_000)
+    }, 2_000)
   })
 })

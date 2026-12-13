@@ -2,13 +2,8 @@
  * @vitest-environment node
  */
 
-import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  withSearchDiagnostics,
-  withSearchProviderDiagnostics,
-} from '@/lib/knowledge/search/diagnostics'
 import { NativeSearchError } from '@/lib/sim-search/live/http'
 import { readSlack } from '@/lib/sim-search/live/slack'
 
@@ -190,26 +185,6 @@ describe('Slack file reads', () => {
       const api = fileClient({ mimetype: 'text/plain' }, async () => bytes)
       expect((await readSlack(api, 'F123', undefined, 'file')).content).toContain('Short preview')
     }
-  })
-  it('counts every read that returns the preview instead of the text', async () => {
-    await withSearchDiagnostics({ surface: 'mcp' }, () =>
-      withSearchProviderDiagnostics({ provider: 'slack', accountIndex: 0 }, async () => {
-        await readSlack(fileClient({ mimetype: 'image/png' }), 'F123', undefined, 'file')
-        await readSlack(
-          fileClient({ mimetype: 'text/plain' }, async () => {
-            throw new Error('Too many redirects (max: 0)')
-          }),
-          'F123',
-          undefined,
-          'file'
-        )
-        await readSlack(fileClient({ mimetype: 'text/plain' }), 'F123', undefined, 'file')
-      })
-    )
-    const summary = getMockLogger('KnowledgeSearchDiagnostics').info.mock.calls.find(
-      ([message]) => message === 'Live search provider completed'
-    )?.[1]
-    expect(summary?.signals).toEqual({ 'slack.file_preview': 2 })
   })
   it('skips the download for files it cannot read as text', async () => {
     for (const file of [

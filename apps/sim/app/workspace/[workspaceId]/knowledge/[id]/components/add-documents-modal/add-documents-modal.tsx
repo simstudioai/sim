@@ -98,7 +98,7 @@ export function AddDocumentsModal({ open, onOpenChange, knowledgeBaseId }: AddDo
         return
       }
       logger.error('Error processing files:', error)
-      setFileError('An error occurred while processing files. Please try again.')
+      setFileError('Failed to process files. Try again.')
     }
   }
 
@@ -143,13 +143,13 @@ export function AddDocumentsModal({ open, onOpenChange, knowledgeBaseId }: AddDo
   }
 
   return (
-    <ChipModal open={open} onOpenChange={handleOpenChange} srTitle='New Documents' size='md'>
-      <ChipModalHeader onClose={() => handleOpenChange(false)}>New Documents</ChipModalHeader>
+    <ChipModal open={open} onOpenChange={handleOpenChange} srTitle='New documents' size='md'>
+      <ChipModalHeader onClose={() => handleOpenChange(false)}>New documents</ChipModalHeader>
 
       <ChipModalBody>
         <ChipModalField
           type='file'
-          title='Upload Documents'
+          title='Upload documents'
           accept={ACCEPT_ATTRIBUTE}
           multiple
           onChange={processFiles}
@@ -158,7 +158,7 @@ export function AddDocumentsModal({ open, onOpenChange, knowledgeBaseId }: AddDo
         />
 
         {files.length > 0 && (
-          <ChipModalField type='custom' title='Selected Files'>
+          <ChipModalField type='custom' title='Selected files'>
             <div className='flex flex-col gap-2'>
               {files.map((file, index) => {
                 const fileStatus = uploadProgress.fileStatuses?.[index]

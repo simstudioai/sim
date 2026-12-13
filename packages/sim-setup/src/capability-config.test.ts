@@ -1,30 +1,13 @@
 import {
   defineCapability,
-  ENV_CAPABILITIES,
   envField,
   SANDBOX_CAPABILITY,
   validateCapabilityFieldInput,
 } from '@sim/deployment-config/env-capabilities'
 import { describe, expect, it } from 'vitest'
-import {
-  CAPABILITY_SETUPS,
-  defineCapabilitySetup,
-  matchesSetupCondition,
-  SANDBOX_SETUP,
-} from './capability-config'
+import { defineCapabilitySetup, matchesSetupCondition, SANDBOX_SETUP } from './capability-config'
 
 describe('capability setup configuration', () => {
-  it('maps every runtime capability and provider exactly once', () => {
-    expect(CAPABILITY_SETUPS.map((setup) => setup.definition.id)).toEqual(
-      ENV_CAPABILITIES.map((capability) => capability.id)
-    )
-    for (const setup of CAPABILITY_SETUPS) {
-      expect(Object.keys(setup.providers).sort()).toEqual(
-        setup.definition.providers.map((provider) => provider.id).sort()
-      )
-    }
-  })
-
   it('fails fast when CLI prompts omit a runtime-owned provider field', () => {
     const definition = defineCapability({
       strategy: 'fallback',

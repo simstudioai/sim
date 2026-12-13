@@ -10,6 +10,8 @@ const FUSE_DISABLED = '0'.charCodeAt(0)
 const FUSE_ENABLED = '1'.charCodeAt(0)
 const ELECTRON_43_WASM_TRAP_HANDLERS_FUSE = 8
 
+const isWindows = process.platform === 'win32'
+
 const EXPECTED_FUSE_POLICY = [
   [FuseV1Options.RunAsNode, FUSE_DISABLED],
   [FuseV1Options.EnableCookieEncryption, FUSE_ENABLED],
@@ -46,6 +48,7 @@ test('packaged Electron binary has the production fuse policy', async () => {
 // Native addons cannot be dlopen'd from inside app.asar; one left packed fails
 // only when the feature that loads it runs (the Keychain one, during an import).
 test('packaged app ships every native addon outside the asar', () => {
+  test.skip(isWindows, 'Windows builds no native addons: local files use Node fs there')
   const executablePath = process.env.SIM_DESKTOP_EXECUTABLE
   if (!executablePath) throw new Error('SIM_DESKTOP_EXECUTABLE is required')
   const unpacked = join(dirname(executablePath), '..', 'Resources', 'app.asar.unpacked')
@@ -68,7 +71,8 @@ test('packaged shell records its launch and renders the bundled offline page', a
   // run on a machine that already has the real app's item) would block on a
   // Keychain prompt on its main thread, and the debugging endpoint with it.
   const child = spawn(executablePath, ['--remote-debugging-port=0', '--use-mock-keychain'], {
-    detached: true,
+    // Own process group on POSIX, for stopAndRemoveProfile; on Windows it would open a console.
+    detached: !isWindows,
     env: {
       ...process.env,
       SIM_DESKTOP_ORIGIN: 'http://127.0.0.1:1',

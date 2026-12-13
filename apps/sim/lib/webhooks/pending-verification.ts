@@ -130,7 +130,6 @@ export async function registerPendingWebhookVerification(
 
   logger.info('Registered pending webhook verification', {
     provider: registration.provider,
-    path: registration.path,
     ttlSeconds,
   })
 }
@@ -164,7 +163,7 @@ export async function getPendingWebhookVerification(
 export async function clearPendingWebhookVerification(path: string): Promise<void> {
   await getRedisClient().del(getRedisKey(path))
 
-  logger.info('Cleared pending webhook verification', { path })
+  logger.info('Cleared pending webhook verification')
 }
 
 export function matchesPendingWebhookVerificationProbe(

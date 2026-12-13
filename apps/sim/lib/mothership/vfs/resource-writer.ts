@@ -23,7 +23,7 @@ import {
 } from '@/lib/workspace-files/application/write-workspace-file-by-path'
 import { parseWorkspaceFileCreatePath } from '@/lib/workspace-files/file-path'
 
-export type WorkspaceFileWriteMode = 'create' | 'overwrite'
+type WorkspaceFileWriteMode = 'create' | 'overwrite'
 
 export interface WorkspaceFileWriteTarget {
   path: string

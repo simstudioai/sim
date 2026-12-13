@@ -7,7 +7,7 @@ const logger = createLogger('GooglePagination')
  * HTTP status. Carries the status and parsed error body so callers can shape
  * their existing error responses unchanged.
  */
-export class GooglePageError extends Error {
+class GooglePageError extends Error {
   readonly status: number
   readonly body: unknown
 

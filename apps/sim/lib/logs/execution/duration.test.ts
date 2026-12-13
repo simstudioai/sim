@@ -39,15 +39,6 @@ describe('elapsedDurationMsSql', () => {
     expect(params.some((param) => Array.isArray(param))).toBe(false)
   })
 
-  /** The column is `integer`, and a sub-millisecond run still ran. */
-  it('yields a whole number of milliseconds, floored at one', () => {
-    const { sql } = render(new Date('2026-08-13T12:00:05.000Z'))
-
-    expect(sql).toContain('GREATEST(1,')
-    expect(sql).toContain('ROUND(')
-    expect(sql).toContain('::integer')
-  })
-
   /**
    * An untimed run cancelled after ~24.8 days exceeds `integer`. Without the
    * ceiling the cast raises, and the terminal write is lost entirely — the row

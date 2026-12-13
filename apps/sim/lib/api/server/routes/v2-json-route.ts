@@ -297,7 +297,7 @@ const v2PayloadTooLargeResponse = () => v2Error('PAYLOAD_TOO_LARGE', 'Request bo
  * than a per-route opt-in, because an opt-in only holds where somebody
  * remembered it. A route supplying its own `invalidJsonResponse` still wins.
  */
-export const v2InvalidJsonResponse = () => v2Error('BAD_REQUEST', 'Request body must be valid JSON')
+const v2InvalidJsonResponse = () => v2Error('BAD_REQUEST', 'Request body must be valid JSON')
 
 /**
  * Whether the request declared a media type that is not a JSON body at all.
@@ -580,7 +580,7 @@ export async function admitOptionalV2Request(
  *
  * One route reads it: `GET /api/v2/meta`, whose resource *is* the calling key.
  */
-export interface V2CredentialFacts {
+interface V2CredentialFacts {
   readonly keyType: V2CredentialType | undefined
   readonly keyExpiresAt: Date | null | undefined
 }

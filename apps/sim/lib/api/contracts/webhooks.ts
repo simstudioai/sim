@@ -1,19 +1,19 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const webhooksRouteQuerySchema = z.object({
+const webhooksRouteQuerySchema = z.object({
   workflowId: z.string().optional(),
   blockId: z.string().optional(),
 })
 
-export const webhooksByBlockQuerySchema = z.object({
+const webhooksByBlockQuerySchema = z.object({
   workflowId: z.string().min(1),
   blockId: z.string().min(1),
 })
 
-export const webhookProviderConfigSchema = z.record(z.string(), z.unknown())
+const webhookProviderConfigSchema = z.record(z.string(), z.unknown())
 
-export const webhookDataSchema = z
+const webhookDataSchema = z
   .object({
     id: z.string(),
     path: z.string().optional(),
@@ -24,7 +24,7 @@ export const webhookDataSchema = z
 
 export type WebhookData = z.output<typeof webhookDataSchema>
 
-export const webhookListItemSchema = z.object({
+const webhookListItemSchema = z.object({
   webhook: webhookDataSchema,
   workflow: z
     .object({
@@ -34,9 +34,7 @@ export const webhookListItemSchema = z.object({
     .optional(),
 })
 
-export type WebhookListItem = z.output<typeof webhookListItemSchema>
-
-export const webhookUpsertBodySchema = z
+const webhookUpsertBodySchema = z
   .object({
     workflowId: z.string().optional(),
     path: z.string().optional(),
@@ -46,9 +44,7 @@ export const webhookUpsertBodySchema = z
   })
   .strict()
 
-export type WebhookUpsertBody = z.input<typeof webhookUpsertBodySchema>
-
-export const webhookIdParamsSchema = z.object({
+const webhookIdParamsSchema = z.object({
   id: z.string().min(1),
 })
 
@@ -57,19 +53,18 @@ export const webhookIdParamsSchema = z.object({
  * count, so the count is not caller-settable; `failedCount: 0` is still
  * accepted and ignored so an editor loaded before that change keeps working.
  */
-export const webhookPatchBodySchema = z
+const webhookPatchBodySchema = z
   .object({
     isActive: z.boolean({ error: 'isActive must be a boolean' }),
     failedCount: z.literal(0).optional(),
   })
   .strict()
-export type WebhookPatchBody = z.input<typeof webhookPatchBodySchema>
 
-export const webhookPollingParamsSchema = z.object({
+const webhookPollingParamsSchema = z.object({
   provider: z.string().min(1),
 })
 
-export const webhookTriggerParamsSchema = z.object({
+const webhookTriggerParamsSchema = z.object({
   path: z.string().min(1),
 })
 
@@ -146,7 +141,7 @@ export const agentMailMessageSchema = z
   })
   .passthrough()
 
-export const listWebhooksByBlockResponseSchema = z.object({
+const listWebhooksByBlockResponseSchema = z.object({
   webhooks: z.array(webhookListItemSchema),
 })
 
@@ -334,13 +329,11 @@ export const tiktokWebhookEnvelopeSchema = z.object({
   content: z.string().max(1_000_000),
 })
 
-export type TikTokWebhookEnvelope = z.input<typeof tiktokWebhookEnvelopeSchema>
-
-export const tiktokWebhookHeadersSchema = z.object({
+const tiktokWebhookHeadersSchema = z.object({
   'tiktok-signature': z.string().min(1),
 })
 
-export const tiktokWebhookResponseSchema = z.union([
+const tiktokWebhookResponseSchema = z.union([
   z.object({ ok: z.literal(true) }),
   z.object({ error: z.string().min(1) }),
 ])
@@ -373,7 +366,7 @@ export const quickBooksWebhookEventSchema = z.object({
 /** Maximum CloudEvents Intuit batches into a single webhook delivery. */
 export const QUICKBOOKS_WEBHOOK_MAX_EVENTS = 1000
 
-export const quickBooksWebhookEventsSchema = z
+const quickBooksWebhookEventsSchema = z
   .array(quickBooksWebhookEventSchema)
   .min(1)
   .max(QUICKBOOKS_WEBHOOK_MAX_EVENTS)

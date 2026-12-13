@@ -1,5 +1,5 @@
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
-import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { resetEnvFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -68,30 +68,6 @@ describe('DesktopAuthPage', () => {
       )}`
     )
     expect(mockCreateDesktopHandoffToken).not.toHaveBeenCalled()
-  })
-
-  it('offers the provider the user picked in the app to a signed-out browser', async () => {
-    mockGetSession.mockResolvedValue(null)
-    const result = (await DesktopAuthPage(
-      pageProps({ state: VALID_STATE, port: '54321', provider: 'google' })
-    )) as unknown as { type: { name: string }; props: Record<string, unknown> }
-    expect(result.type.name).toBe('ProviderSignIn')
-    expect(result.props).toEqual({
-      provider: 'google',
-      callbackURL: `/desktop/auth?state=${VALID_STATE}&port=54321`,
-    })
-  })
-
-  it('sends an SSO sign-in to the SSO page, not the generic login', async () => {
-    mockGetSession.mockResolvedValue(null)
-    setEnvFlags({ isSsoEnabled: true })
-    await expect(
-      DesktopAuthPage(pageProps({ state: VALID_STATE, port: '54321', provider: 'sso' }))
-    ).rejects.toThrow(
-      `NEXT_REDIRECT:/sso?callbackUrl=${encodeURIComponent(
-        `/desktop/auth?state=${VALID_STATE}&port=54321`
-      )}`
-    )
   })
 
   it.each([

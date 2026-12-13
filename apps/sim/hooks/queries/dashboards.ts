@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import { readWorkspaceDashboardContract } from '@/lib/api/contracts/dashboards'
 
-export const DASHBOARD_STALE_TIME = 30_000
+const DASHBOARD_STALE_TIME = 30_000
 export const dashboardKeys = {
   all: ['dashboards'] as const,
   workspace: (workspaceId: string) => [...dashboardKeys.all, workspaceId] as const,

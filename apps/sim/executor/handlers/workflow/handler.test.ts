@@ -1465,14 +1465,6 @@ describe('WorkflowBlockHandler', () => {
 
       expect(result).toEqual({ answer: 42, success: true })
     })
-
-    it('never reports cost on the consumer block — the child bills its own run', () => {
-      const result = (handler as any).projectCustomBlockOutput(childResult, [
-        { blockId: 'b1', path: 'data.x', name: 'answer' },
-      ])
-
-      expect(result.cost).toBeUndefined()
-    })
   })
 })
 

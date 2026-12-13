@@ -104,17 +104,6 @@ describe('live account discovery boundaries', () => {
     expect(mocks.admin).not.toHaveBeenCalled()
     expect(mocks.resolveAdmin).not.toHaveBeenCalled()
   })
-  it('discovers the current person and applies the workspace credential policy', async () => {
-    metadata()
-    expect(await listLiveAccounts(owner, 'reader')).toMatchObject([
-      { id: 'mine', provider: 'google_drive', scopes: ['drive.readonly'] },
-    ])
-    expect(mocks.personal).toHaveBeenCalledWith('workspace', 'reader')
-    expect(mocks.visibility).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceOrganizationId: 'org' }),
-      expect.any(Array)
-    )
-  })
   it('honors an organization provider denial even in workspace search', async () => {
     mockListOrganizationSearchApprovals.mockResolvedValue(new Map([['google_drive', false]]))
     expect(await listLiveAccounts(owner, 'reader')).toEqual([])

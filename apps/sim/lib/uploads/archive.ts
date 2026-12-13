@@ -41,7 +41,7 @@ const logger = createLogger('ArchiveExtraction')
 /** Input archive download/size cap. */
 export const MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
 /** Maximum number of entries extracted from a single archive. */
-export const MAX_ARCHIVE_ENTRIES = 1000
+const MAX_ARCHIVE_ENTRIES = 1000
 /** Maximum uncompressed size for any single archive entry. */
 export const MAX_ARCHIVE_ENTRY_BYTES = 100 * 1024 * 1024
 /** Maximum total uncompressed size across all entries, to bound zip-bomb expansion. */

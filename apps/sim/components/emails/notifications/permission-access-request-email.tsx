@@ -23,11 +23,10 @@ export function PermissionAccessRequestEmail({
       }
       showUnsubscribe={false}
     >
-      <Text style={baseStyles.greeting}>Hi,</Text>
       <Text style={baseStyles.paragraph}>
         {needsReview
-          ? `There is a pending access request for an organization you administer on Sim. Sign in to review the request.`
-          : `Your access request on Sim has been updated. Sign in to view its current status.`}
+          ? `An access request is waiting for review in an organization you administer on Sim.`
+          : `Your access request on Sim was updated. Sign in to see its status.`}
       </Text>
       <EmailButton href={requestLink}>
         {needsReview ? 'Review request' : 'View request'}

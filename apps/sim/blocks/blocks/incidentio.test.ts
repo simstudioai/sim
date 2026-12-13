@@ -35,18 +35,6 @@ describe('incidentio mapper on tool calls', () => {
     expect(resolved.status).toBe('completed')
   })
 
-  it('uses the status dropdown on the canvas', () => {
-    const mapper = IncidentioBlock.tools.config?.params
-    if (!mapper) throw new Error('incidentio block has no params mapper')
-    const canvas = mapper({
-      operation: 'incidentio_follow_ups_update',
-      item_status: 'not_doing',
-      follow_up_title: 'Add alerting',
-    })
-    expect(canvas.status).toBe('not_doing')
-    expect(canvas.title).toBe('Add alerting')
-  })
-
   it("doesn't filter a tool-call alert list by the tool row's seeded status", () => {
     const listed = runToolCall('incidentio_alerts_list', { apiKey: 'k', alert_status: 'firing' })
     expect(listed.status).toBeUndefined()

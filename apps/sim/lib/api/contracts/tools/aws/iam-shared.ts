@@ -39,9 +39,9 @@ export const iamRegionSchema = z
     message: 'Invalid AWS region format (e.g., us-east-1, eu-west-2)',
   })
 
-export const iamAccessKeyIdSchema = z.string().min(1, 'AWS access key ID is required')
+const iamAccessKeyIdSchema = z.string().min(1, 'AWS access key ID is required')
 
-export const iamSecretAccessKeySchema = z.string().min(1, 'AWS secret access key is required')
+const iamSecretAccessKeySchema = z.string().min(1, 'AWS secret access key is required')
 
 /** The credential slice every IAM tool contract carries. */
 export const iamConnectionShape = {
@@ -155,7 +155,7 @@ export const iamAccessKeyStatusSchema = z.enum(['Active', 'Inactive'], {
   message: 'Access key status must be either Active or Inactive',
 })
 
-export const iamContextKeyTypeSchema = z.enum(
+const iamContextKeyTypeSchema = z.enum(
   [
     'binary',
     'binaryList',
@@ -245,7 +245,7 @@ export const iamResourceArnsSchema = z
     }
   })
 
-export const iamContextEntrySchema = z.object({
+const iamContextEntrySchema = z.object({
   contextKeyName: z
     .string()
     .min(5, 'Context key name must be at least 5 characters (e.g., aws:SourceIp)')

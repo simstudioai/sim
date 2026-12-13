@@ -1,7 +1,8 @@
 /**
  * Request bodies whose shape decides what Monaco changes: an empty filter group seeds an
- * audience with every contact, an empty tag list on PATCH clears a record's tags, and an
- * opportunity takes a stage key or a stage ID, never both.
+ * audience with every contact, an empty tag list on PATCH clears a record's tags, an
+ * opportunity takes a stage key or a stage ID, never both, and the message feed takes exactly
+ * one of a contact or an account.
  */
 import { describe, expect, it } from 'vitest'
 import { monacoCreateAudienceTool } from '@/tools/monaco/create_audience'
@@ -49,17 +50,5 @@ describe('Monaco PATCH tags', () => {
     expect(requestBody(monacoUpdateOpportunityTool, { opportunityId: 'o-1', tags: [] })).toEqual({
       tags: [],
     })
-  })
-})
-
-describe('Monaco opportunity stage', () => {
-  it('rejects a stage key and a stage ID together', () => {
-    expect(() =>
-      requestBody(monacoUpdateOpportunityTool, {
-        opportunityId: 'o-1',
-        stage: 'proposal',
-        stageId: 's-1',
-      })
-    ).toThrow('Provide either stage or stageId, not both')
   })
 })

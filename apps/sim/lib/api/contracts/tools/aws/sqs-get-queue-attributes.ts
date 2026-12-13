@@ -4,11 +4,7 @@ import {
   sqsQueueAttributeNameSchema,
   sqsQueueUrlField,
 } from '@/lib/api/contracts/tools/aws/sqs-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const GetQueueAttributesSchema = z.object({
@@ -27,10 +23,4 @@ export const awsSqsGetQueueAttributesContract = defineRouteContract({
   body: GetQueueAttributesSchema,
   response: { mode: 'json', schema: GetQueueAttributesResponseSchema },
 })
-export type AwsSqsGetQueueAttributesRequest = ContractBodyInput<
-  typeof awsSqsGetQueueAttributesContract
->
 export type AwsSqsGetQueueAttributesBody = ContractBody<typeof awsSqsGetQueueAttributesContract>
-export type AwsSqsGetQueueAttributesResponse = ContractJsonResponse<
-  typeof awsSqsGetQueueAttributesContract
->

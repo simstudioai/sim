@@ -189,7 +189,7 @@ describe('private KG selection through authorized application boundaries', () =>
     const chat = await createOrganizationChatRecord(
       { userId: ids.regular, organizationId: ids.org },
       'plan',
-      { id: benchmarkId, operatorUserId: ids.owner }
+      { benchmark: { id: benchmarkId, operatorUserId: ids.owner } }
     )
     expect(await scope(chat.id, undefined, ids.regular)).toMatchObject({
       enabled: false,

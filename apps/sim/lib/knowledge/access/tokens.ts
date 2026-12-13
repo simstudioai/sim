@@ -1,4 +1,4 @@
-import { normalizeEmail } from '@sim/utils/string'
+import { compareStrings, normalizeEmail } from '@sim/utils/string'
 import {
   CONFLUENCE_SPACE_GROUP_PREFIX,
   isConfluenceSpaceGroupId,
@@ -15,7 +15,7 @@ export const ACCESS_TOKEN_PATTERN =
   /^(ws|pub|link|u:[^\nA-Z]+@[^\nA-Z]+|[gs]:[^\n:]+:[^\n:]+:[^\n]+)$/
 
 /** Stands in for a provider that reports no tenant, so the token keeps four segments. */
-export const NO_TENANT_SEGMENT = '-'
+const NO_TENANT_SEGMENT = '-'
 
 /** The ACL of a document only the workspace's uploads path or a workspace-mode connector wrote. */
 export const WORKSPACE_ACL: readonly string[] = Object.freeze([WORKSPACE_ACCESS_TOKEN])
@@ -208,6 +208,6 @@ export function groupToken(group: GroupIdentity): string | null {
  */
 export function sortAccessTokens(tokens: Iterable<string>): string[] {
   const unique = [...new Set(tokens)]
-  unique.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
+  unique.sort(compareStrings)
   return unique
 }

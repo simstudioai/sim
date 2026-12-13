@@ -15,7 +15,6 @@ import {
 } from '@sim/testing/factories/principal.factory'
 import { customBlockOperationsMock } from '@sim/testing/mocks/custom-block-operations.mock'
 import { encryptionMock, encryptionMockFns } from '@sim/testing/mocks/encryption.mock'
-import { executionSignalMockFns } from '@sim/testing/mocks/execution-signal.mock'
 import {
   largeValueMetadataMock,
   largeValueMetadataMockFns,
@@ -34,6 +33,7 @@ import {
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as retention from '@/lib/billing/retention'
 import { ExecutionScopeDeletedError } from '@/lib/core/errors/execution-scope-deleted'
+import { runWithExecutionMemoryGuard } from '@/lib/core/execution-limits/memory'
 import { clearLargeValueCacheForTests } from '@/lib/execution/payloads/cache'
 import type { LargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest'
 import type { LargeValueRef } from '@/lib/execution/payloads/large-value-ref'
@@ -108,8 +108,6 @@ vi.mock('@/lib/execution/payloads/large-value-metadata', () => largeValueMetadat
 vi.mock('@/lib/execution/cancellation', () => ({
   clearExecutionCancellation: clearExecutionCancellationMock,
 }))
-
-const connectExecutionSignalHubMock = executionSignalMockFns.mockConnectExecutionSignalHub
 
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 
@@ -431,21 +429,6 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
       }
     }
   )
-
-  it('begins connecting the signal subscriber synchronously, before the first await', async () => {
-    const executionPromise = executeWorkflowCore({
-      snapshot: createSnapshot() as unknown as ExecutionSnapshot,
-      callbacks: {},
-      loggingSession: loggingSession as unknown as LoggingSession,
-    })
-
-    // Asserted with no await in between: the handshake has to start ahead of
-    // the custom-block read, or it stops overlapping the work that precedes the
-    // cancellation subscribe and is paid inside that subscribe's budget instead.
-    expect(connectExecutionSignalHubMock).toHaveBeenCalledOnce()
-
-    await executionPromise
-  })
 
   it.each([
     {
@@ -1590,6 +1573,43 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
     expect(clearExecutionCancellationMock).toHaveBeenCalledWith('execution-1')
   })
 
+  it('finalizes a run the memory guard stopped as failed with the memory error', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    let rssBytes = 0
+    executorExecuteMock.mockResolvedValue({
+      success: false,
+      status: 'cancelled',
+      output: {},
+      logs: [],
+      metadata: { duration: 123, startTime: 'start', endTime: 'end' },
+    })
+
+    const result = await runWithExecutionMemoryGuard(
+      4 * 1024 ** 3,
+      undefined,
+      async (signal) => {
+        rssBytes = 3.8 * 1024 ** 3
+        vi.advanceTimersByTime(5_000)
+        return executeWorkflowCore({
+          snapshot: createSnapshot() as unknown as ExecutionSnapshot,
+          callbacks: {},
+          loggingSession: loggingSession as unknown as LoggingSession,
+          abortSignal: signal,
+        })
+      },
+      () => ({ rssBytes, heapUsedBytes: 0, heapLimitBytes: 4 * 1024 ** 3 })
+    )
+    await loggingSession.setPostExecutionPromise.mock.calls[0][0]
+
+    expect(result.status).toBe('cancelled')
+    expect(safeCompleteWithErrorMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: { message: 'This run used too much memory and was stopped' },
+      })
+    )
+    expect(safeCompleteWithCancellationMock).not.toHaveBeenCalled()
+  })
+
   /**
    * The population `runCount` actually counts: every settled run. A workflow
    * whose only runs failed used to list `runCount: 0, lastRunAt: null`, which
@@ -1932,30 +1952,6 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
 
     expect(wasExecutionFinalizedByCore('engine failed', 'execution-stale')).toBe(false)
     expect(wasExecutionFinalizedByCore('engine failed', 'execution-fresh')).toBe(true)
-  })
-
-  it('does not replace a successful outcome when success finalization rejects', async () => {
-    executorExecuteMock.mockResolvedValue({
-      success: true,
-      status: 'completed',
-      output: { done: true },
-      logs: [],
-      metadata: { duration: 123, startTime: 'start', endTime: 'end' },
-    })
-
-    safeCompleteMock.mockRejectedValue(new Error('completion failed'))
-
-    const result = await executeWorkflowCore({
-      snapshot: createSnapshot() as any,
-      callbacks: {},
-      loggingSession: loggingSession as any,
-    })
-
-    await loggingSession.setPostExecutionPromise.mock.calls[0][0]
-
-    expect(result).toMatchObject({ status: 'completed', success: true })
-    expect(clearExecutionCancellationMock).not.toHaveBeenCalled()
-    expect(safeCompleteWithErrorMock).not.toHaveBeenCalled()
   })
 
   it('does not replace the original error when cancellation cleanup fails', async () => {

@@ -100,7 +100,6 @@ export type {
   SandboxExecutionRequest,
   SandboxExecutionResult,
   SandboxFile,
-  SandboxPrivateInput,
   SandboxShellExecutionRequest,
 } from '@/lib/execution/remote-sandbox/types'
 
@@ -1440,7 +1439,7 @@ export function executeShellInSandbox(
 }
 
 /** Result of one command run inside a Pi sandbox. */
-export interface PiSandboxCommandResult {
+interface PiSandboxCommandResult {
   stdout: string
   stderr: string
   exitCode: number

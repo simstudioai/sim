@@ -33,6 +33,7 @@ import type {
 import {
   CredentialGroupInvitationUnavailableError,
   CredentialGroupOAuthError,
+  scopesEqual,
 } from '@/lib/credential-groups/provider-adapter'
 import { getCredentialGroupProviderAdapter } from '@/lib/credential-groups/provider-registry'
 import {
@@ -48,15 +49,6 @@ import {
   encryptManagedOAuthTokenSet,
 } from '@/lib/credentials/managed-oauth'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
-
-function scopesEqual(left: string[], right: string[]): boolean {
-  const normalizedLeft = [...new Set(left)].sort()
-  const normalizedRight = [...new Set(right)].sort()
-  return (
-    normalizedLeft.length === normalizedRight.length &&
-    normalizedLeft.every((scope, index) => scope === normalizedRight[index])
-  )
-}
 
 function policiesEqual(
   left: CredentialGroupProviderPolicy,

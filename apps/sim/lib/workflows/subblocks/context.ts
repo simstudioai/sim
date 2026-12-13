@@ -3,11 +3,11 @@ import {
   type CanonicalModeOverrides,
 } from '@sim/workflow-code/catalog/canonical-index'
 import {
-  buildSelectorRawContext,
   getSelectorContextSubBlocks as getSharedSelectorContextSubBlocks,
   SELECTOR_CONTEXT_FIELDS,
 } from '@/lib/selectors/context'
 import type { SelectorKey } from '@/lib/selectors/manifest'
+import { buildSelectorRawContext } from '@/lib/selectors/raw-context'
 import type { SelectorContext } from '@/lib/selectors/types'
 import {
   buildSubBlockValues,

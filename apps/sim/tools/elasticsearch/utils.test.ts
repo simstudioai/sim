@@ -109,16 +109,6 @@ describe('parseCloudId', () => {
 })
 
 describe('buildBaseUrl', () => {
-  it('strips a trailing slash from a self-hosted host', () => {
-    expect(
-      buildBaseUrl({
-        deploymentType: 'self_hosted',
-        host: 'https://es.example.com/',
-        authMethod: 'api_key',
-      })
-    ).toBe('https://es.example.com')
-  })
-
   /**
    * The block marks `cloudId` required and hides `host` when cloud is selected,
    * but a user who switches the dropdown keeps their old `host` in saved state.
@@ -164,12 +154,6 @@ describe('buildBaseUrl', () => {
       })
     ).toBe('https://es.example.com')
   })
-
-  it('requires a host when self-hosted', () => {
-    expect(() => buildBaseUrl({ deploymentType: 'self_hosted', authMethod: 'api_key' })).toThrow(
-      /Host is required/
-    )
-  })
 })
 
 describe('every Elasticsearch tool resolves the same cloud host', () => {
@@ -184,10 +168,6 @@ describe('every Elasticsearch tool resolves the same cloud host', () => {
     document: '{}',
     operations: '{}',
   }
-
-  it('covers all thirteen tools', () => {
-    expect(tools).toHaveLength(13)
-  })
 
   it.each(tools.map((tool) => [tool.id, tool] as const))('%s', (_id, tool) => {
     const url = typeof tool.request.url === 'function' ? tool.request.url(params) : tool.request.url

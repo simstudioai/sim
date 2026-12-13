@@ -4,7 +4,7 @@ import type {
   SupabaseInvokeFunctionParams,
   SupabaseInvokeFunctionResponse,
 } from '@/tools/supabase/types'
-import { supabaseBaseUrl } from '@/tools/supabase/utils'
+import { supabaseAuthHeaders, supabaseBaseUrl } from '@/tools/supabase/utils'
 import type { HttpMethod, ToolConfig } from '@/tools/types'
 
 const ALLOWED_METHODS = new Set<HttpMethod>(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
@@ -75,7 +75,7 @@ export const invokeFunctionTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -87,8 +87,7 @@ export const invokeFunctionTool: ToolConfig<
     method: (params) => resolveMethod(params.method),
     headers: (params) => {
       const headers: Record<string, string> = {
-        apikey: params.apiKey,
-        Authorization: `Bearer ${params.apiKey}`,
+        ...supabaseAuthHeaders(params.apiKey),
         'Content-Type': 'application/json',
       }
       if (isRecordLike(params.headers)) {

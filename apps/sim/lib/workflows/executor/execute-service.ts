@@ -212,7 +212,7 @@ type UnstampedTerminalResult =
   | Omit<ExecuteWorkflowServiceRun, 'executionTimeoutMs'>
   | ExecuteWorkflowServiceFailureResult
 
-export interface ExecuteWorkflowServiceQueued {
+interface ExecuteWorkflowServiceQueued {
   ok: true
   queued: true
   executionId: string
@@ -221,7 +221,7 @@ export interface ExecuteWorkflowServiceQueued {
   executionTimeoutMs: number
 }
 
-export interface ExecuteWorkflowServiceStream {
+interface ExecuteWorkflowServiceStream {
   ok: true
   stream: Response
   executionId: string
@@ -1078,7 +1078,7 @@ export async function executeWorkflowService(
  * `<uuid>.path`) to internal `<blockId>_<path>` ids — same normalization the
  * v1 streaming path applies.
  */
-export async function resolveOutputIds(
+async function resolveOutputIds(
   selectedOutputs: string[] | undefined,
   blocks: Record<string, unknown>
 ): Promise<string[] | undefined> {

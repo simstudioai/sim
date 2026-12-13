@@ -7,7 +7,7 @@ import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-
 import { OAuthIdentityVerificationError } from '@/lib/oauth/identity-error'
 
 const { connectorState, mockGetToken, mockVerifyIdentity } = vi.hoisted(() => ({
-  connectorState: { builtInExchange: false },
+  connectorState: { builtInExchange: false, jiraOptionalScopes: [] as string[] },
   mockGetToken: vi.fn(),
   mockVerifyIdentity: vi.fn(),
 }))
@@ -50,7 +50,12 @@ vi.mock('@/lib/auth/connectors/managed-oauth', () => ({
         authorizationUrl: 'https://auth.atlassian.com/authorize',
         tokenUrl: 'https://auth.atlassian.com/oauth/token',
         redirectURI: 'https://sim.example.com/api/auth/oauth2/callback/jira',
-        scopes: ['read:me', 'read:jira-work', 'offline_access'],
+        scopes: [
+          'read:me',
+          'read:jira-work',
+          'offline_access',
+          ...connectorState.jiraOptionalScopes,
+        ],
         responseType: 'code',
         authentication: 'basic',
         prompt: 'consent',
@@ -313,6 +318,21 @@ describe('standard OAuth Credential Group provider', () => {
       codeVerifier: undefined,
     })
   })
+
+  it('requests a new optional scope without changing the policy saved accounts are held to', async () => {
+    const before = await jiraAdapter.getPolicy(undefined, {})
+    connectorState.jiraOptionalScopes = ['read:sprint:jira-software']
+    try {
+      const after = await jiraAdapter.getPolicy(undefined, {})
+      expect(after).toEqual(before)
+      const prepared = await jiraAdapter.prepareAuthorization(buildContext(), after)
+      const url = new URL(await prepared.buildAuthorizationUrl({ state: 's', nonce: 'n' }))
+      expect(url.searchParams.get('scope')?.split(' ')).toContain('read:sprint:jira-software')
+    } finally {
+      connectorState.jiraOptionalScopes = []
+    }
+  })
+
   it('accepts the RFC 6749 case-insensitive token type', async () => {
     mockGetToken.mockResolvedValueOnce({
       tokenType: 'BEARER',

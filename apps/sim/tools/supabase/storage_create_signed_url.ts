@@ -3,7 +3,12 @@ import type {
   SupabaseStorageCreateSignedUrlParams,
   SupabaseStorageCreateSignedUrlResponse,
 } from '@/tools/supabase/types'
-import { encodeStoragePath, encodeStorageSegment, supabaseBaseUrl } from '@/tools/supabase/utils'
+import {
+  encodeStoragePath,
+  encodeStorageSegment,
+  supabaseAuthHeaders,
+  supabaseBaseUrl,
+} from '@/tools/supabase/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const storageCreateSignedUrlTool: ToolConfig<
@@ -52,7 +57,7 @@ export const storageCreateSignedUrlTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -64,8 +69,7 @@ export const storageCreateSignedUrlTool: ToolConfig<
     },
     method: 'POST',
     headers: (params) => ({
-      apikey: params.apiKey,
-      Authorization: `Bearer ${params.apiKey}`,
+      ...supabaseAuthHeaders(params.apiKey),
       'Content-Type': 'application/json',
     }),
     body: (params) => ({

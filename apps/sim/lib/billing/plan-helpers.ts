@@ -186,7 +186,7 @@ export function sqlIsPro(column: AnyColumn): SQL | undefined {
   return or(eq(column, 'pro'), like(column, 'pro\\_%'))
 }
 
-export function sqlIsTeam(column: AnyColumn): SQL | undefined {
+function sqlIsTeam(column: AnyColumn): SQL | undefined {
   return or(eq(column, 'team'), like(column, 'team\\_%'))
 }
 

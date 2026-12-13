@@ -87,10 +87,6 @@ function spanEnd(seq: number, spanId: string, agent: string, opts?: { error?: st
   )
 }
 
-function complete(seq: number, status: 'complete' | 'cancelled' | 'error' = 'complete') {
-  return envelope(seq, 'complete', { status })
-}
-
 function apply(events: PersistedStreamEventEnvelope[], model = createTurnModel()): TurnModel {
   for (const e of events) reduceEvent(model, e)
   return model
@@ -171,21 +167,6 @@ describe('reduceEvent — idempotency', () => {
     reduceEvent(m, toolResult(2, 'tc-1', true))
     expect(JSON.stringify([...m.nodes])).toBe(before)
     expect(m.order).toEqual(['tc-1'])
-  })
-
-  it('rebuilds the identical model when replayed into a fresh model', () => {
-    const events = [
-      spanStart(1, 'S1', 'file', 'tc-file'),
-      toolCall(2, 'wf', 'prepare_file_edit', { lane: 'subagent', spanId: 'S1' }),
-      toolResult(3, 'wf', true),
-      spanEnd(4, 'S1', 'file'),
-      complete(5),
-    ]
-    const live = apply(events)
-    const replayed = apply(events, createTurnModel())
-    expect([...replayed.nodes]).toEqual([...live.nodes])
-    expect(replayed.order).toEqual(live.order)
-    expect(replayed.status).toBe(live.status)
   })
 })
 

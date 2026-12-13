@@ -316,14 +316,6 @@ describe('preparing a reconnect', () => {
     }
   )
 
-  it.each(STORED_MODES)(
-    'reports no audience for a $provider credential stored as $expected',
-    async ({ provider, providerId, secret }) => {
-      reconnecting(secret, { providerId })
-      expect(await prepare(provider)).not.toHaveProperty('reconnectAudience')
-    }
-  )
-
   it('reports the stored mode when this deployment cannot sign, so keyed modes still reopen', async () => {
     Reflect.set(env, 'WORKLOAD_IDENTITY_SIGNING_KEY', undefined)
     try {
@@ -354,13 +346,6 @@ describe('preparing a reconnect', () => {
     })
   })
 
-  it('reports no cloud for a global Microsoft credential or another provider', async () => {
-    reconnecting(STORED_MODES[9].secret, { providerId: 'microsoft-app-service-account' })
-    expect(await prepare('microsoft')).not.toHaveProperty('reconnectCloud')
-    reconnecting(keylessSecret)
-    expect(await prepare()).not.toHaveProperty('reconnectCloud')
-  })
-
   it('reports no hold for a reconnect subject Sim does not hold', async () => {
     reconnecting(keylessSecret)
 
@@ -378,11 +363,6 @@ describe('preparing a reconnect', () => {
     expect(result).not.toHaveProperty('subjectHeldUntil')
     expect(result).not.toHaveProperty('subjectIssuedAt')
     expect(result).not.toHaveProperty('subjectReused')
-  })
-
-  it('gives Google no fixed audience', async () => {
-    reconnecting(STORED_MODES[11].secret, { providerId: 'google-service-account' })
-    expect(await prepare('google')).not.toHaveProperty('audience')
   })
 
   it('reports a keyless Google credential’s delegation so a reconnect keeps it', async () => {

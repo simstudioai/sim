@@ -17,7 +17,7 @@ export default function GlobalError({ reset }: GlobalErrorProps) {
         <LogoShell center>
           <StatusPageContent
             title='Something went wrong'
-            description='An unexpected error occurred. Please try again.'
+            description='An unexpected error occurred.'
           >
             <Chip variant='primary' onClick={reset}>
               Try again

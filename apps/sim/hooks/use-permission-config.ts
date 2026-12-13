@@ -6,6 +6,11 @@ import type { IntegrationAvailabilityResponse } from '@/lib/api/contracts/common
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { resolveIntegrationAccess } from '@/lib/integrations/access'
 import {
+  allowlistDenies,
+  createCapabilityGate,
+  type IsCapabilityAllowed,
+} from '@/lib/permission-groups/capabilities'
+import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
   type PermissionGroupConfig,
 } from '@/lib/permission-groups/fields'
@@ -25,7 +30,16 @@ export interface PermissionConfigResult {
   refetchPermissionConfig: ReturnType<typeof useUserPermissionConfig>['refetch']
   isInPermissionGroup: boolean
   filterBlocks: <T extends { type: string }>(blocks: T[]) => T[]
-  filterProviders: (providerIds: string[]) => string[]
+  /**
+   * Whether the viewer may use a capability, decided by the rule the server
+   * refuses with. A page leaves out any action or option this denies, so nobody
+   * is offered something that can only fail. Allows everything while the config
+   * loads, like the other predicates here.
+   */
+  isCapabilityAllowed: IsCapabilityAllowed
+  isModelProviderAllowed: (providerId: string) => boolean
+  /** Whether the group allows any knowledge base connector, for an entry point that lists them. */
+  hasAllowedKnowledgeConnector: boolean
   /**
    * Whether a block's integration access is `available`. Fails open while the
    * policies load, as the workflow toolbar and tool pickers always have; a
@@ -128,15 +142,20 @@ export function usePermissionConfig(): PermissionConfigResult {
     }
   }, [isBlockAllowed])
 
-  const filterProviders = useMemo(() => {
-    return (providerIds: string[]): string[] => {
-      if (config.allowedModelProviders === null) return providerIds
-      return providerIds.filter((id) => config.allowedModelProviders!.includes(id))
-    }
-  }, [config.allowedModelProviders])
+  const isCapabilityAllowed = useMemo(() => createCapabilityGate(config), [config])
 
-  const isInvitationsDisabled = Boolean(deployment.invitationsDisabled) || config.disableInvitations
-  const isPublicApiDisabled = Boolean(deployment.publicApiDisabled) || config.disablePublicApi
+  const isModelProviderAllowed = useMemo(
+    () => (providerId: string) => !allowlistDenies(config.allowedModelProviders, providerId),
+    [config.allowedModelProviders]
+  )
+
+  const hasAllowedKnowledgeConnector =
+    isCapabilityAllowed('knowledge.use') && config.allowedKnowledgeConnectors?.length !== 0
+
+  const isInvitationsDisabled =
+    Boolean(deployment.invitationsDisabled) || !isCapabilityAllowed('invitations.send')
+  const isPublicApiDisabled =
+    Boolean(deployment.publicApiDisabled) || !isCapabilityAllowed('public_api.use')
 
   const mergedConfig = useMemo(
     () => ({ ...config, allowedIntegrations: mergedAllowedIntegrations }),
@@ -152,7 +171,9 @@ export function usePermissionConfig(): PermissionConfigResult {
       refetchPermissionConfig,
       isInPermissionGroup,
       filterBlocks,
-      filterProviders,
+      isCapabilityAllowed,
+      isModelProviderAllowed,
+      hasAllowedKnowledgeConnector,
       isBlockAllowed,
       isBlockRequestable,
       isModelUsable,
@@ -175,7 +196,9 @@ export function usePermissionConfig(): PermissionConfigResult {
       refetchPermissionConfig,
       isInPermissionGroup,
       filterBlocks,
-      filterProviders,
+      isCapabilityAllowed,
+      isModelProviderAllowed,
+      hasAllowedKnowledgeConnector,
       isBlockAllowed,
       isBlockRequestable,
       isModelUsable,

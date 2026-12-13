@@ -6,6 +6,7 @@ import {
   SANDBOX_AGENT_PORT_ENV,
   SANDBOX_AGENT_TOKEN_SHA256_ENV,
   SANDBOX_AGENT_USER_DIRS_ENV,
+  SANDBOX_NETWORK_GATE_PORT_ENV,
   sandboxAgentPathError,
 } from '@sim/sandbox-agent-protocol'
 
@@ -13,8 +14,11 @@ import {
 export interface AgentConfig {
   tokenSha256: Buffer
   expiresAtMs?: number
-  host: string
+  /** Unset binds every address. */
+  host?: string
   port: number
+  /** Set when the agent starts latched; see {@link SANDBOX_NETWORK_GATE_PORT_ENV}. */
+  networkGatePort?: number
   /** Environment every child starts from, before the request's own `envs`. */
   baseEnvironment: Record<string, string>
   /** Directories to create owned by the sandbox user at startup; see `prepareUserDirectories`. */
@@ -100,14 +104,25 @@ export function readAgentConfig(env: NodeJS.ProcessEnv): AgentConfig {
     throw new Error(`${SANDBOX_AGENT_PORT_ENV} must be a TCP port`)
   }
 
+  const gateRaw = env[SANDBOX_NETWORK_GATE_PORT_ENV]
+  const networkGatePort = gateRaw === undefined ? undefined : Number(gateRaw)
+  if (
+    networkGatePort !== undefined &&
+    (!Number.isInteger(networkGatePort) || networkGatePort < 1 || networkGatePort > 65_535)
+  ) {
+    throw new Error(`${SANDBOX_NETWORK_GATE_PORT_ENV} must be a TCP port`)
+  }
+
+  const host = env[SANDBOX_AGENT_HOST_ENV]?.trim()
   const userDirectories = parseUserDirectories(env[SANDBOX_AGENT_USER_DIRS_ENV])
   const baseEnvironment = childBaseEnvironment(env)
 
   const config: AgentConfig = {
     tokenSha256: Buffer.from(tokenHex, 'hex'),
     ...(expiresAtMs !== undefined ? { expiresAtMs } : {}),
-    host: env[SANDBOX_AGENT_HOST_ENV]?.trim() || '0.0.0.0',
+    ...(host ? { host } : {}),
     port,
+    ...(networkGatePort !== undefined ? { networkGatePort } : {}),
     baseEnvironment,
     userDirectories,
   }

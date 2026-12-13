@@ -8,7 +8,7 @@ import {
 } from '@/lib/api/contracts/v2/shared'
 import { forkTriggerUrlChangeSchema } from '@/lib/api/contracts/workspace-fork'
 
-export const v2OperationIssueSchema = z.object({
+const v2OperationIssueSchema = z.object({
   code: z.string().min(1).max(128).describe('Stable machine-readable issue code.'),
   message: z.string().max(2048).describe('Human-readable explanation of the issue.'),
   workflowId: z
@@ -133,7 +133,7 @@ export const v2OperationReportSchema = z
     title: 'Workspace operation receipt',
     description: 'Committed operation receipt, resource copies, and exact deployment readiness.',
   })
-export const v2WorkspaceOperationParamsSchema = z
+const v2WorkspaceOperationParamsSchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Explicit current workspace scope.'),
     operationId: z
@@ -172,6 +172,3 @@ export const v2ListWorkspaceOperationsContract = defineRouteContract({
   query: v2ListWorkspaceOperationsQuerySchema,
   response: { mode: 'json', schema: v2CursorListResponse(v2OperationReportSchema) },
 })
-export type V2OperationReport = z.output<typeof v2OperationReportSchema>
-export type V2ListWorkspaceOperationsQuery = z.input<typeof v2ListWorkspaceOperationsQuerySchema>
-export type V2WorkspaceOperationParams = z.input<typeof v2WorkspaceOperationParamsSchema>

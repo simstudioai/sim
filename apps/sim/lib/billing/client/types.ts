@@ -1,4 +1,4 @@
-export interface UsageData {
+interface UsageData {
   current: number
   limit: number
   percentUsed: number
@@ -29,5 +29,3 @@ export interface SubscriptionData {
   usage: UsageData
   billingBlocked?: boolean
 }
-
-export type BillingStatus = 'unknown' | 'ok' | 'warning' | 'exceeded' | 'blocked'

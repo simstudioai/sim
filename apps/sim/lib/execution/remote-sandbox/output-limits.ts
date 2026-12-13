@@ -110,14 +110,14 @@ export function createStreamedOutputCollector(retain: boolean): StreamedOutputCo
   }
 }
 
-export const SANDBOX_OUTPUT_LIMIT_CODE = 'sandbox_output_limit_exceeded' as const
-export const SANDBOX_OUTPUT_FILE_INVALID_CODE = 'sandbox_output_file_invalid' as const
+const SANDBOX_OUTPUT_LIMIT_CODE = 'sandbox_output_limit_exceeded' as const
+const SANDBOX_OUTPUT_FILE_INVALID_CODE = 'sandbox_output_file_invalid' as const
 /**
  * The harvest cannot return what the run produced — too many files, or nested
  * past what the listing reaches. Both are the caller's to fix and neither is
  * retryable, so they share a code and are reported as one 400.
  */
-export const SANDBOX_OUTPUT_NOT_EXPORTABLE_CODE = 'sandbox_output_not_exportable' as const
+const SANDBOX_OUTPUT_NOT_EXPORTABLE_CODE = 'sandbox_output_not_exportable' as const
 
 /** More files in the harvest directory than one execution may export. */
 export class SandboxOutputFileCountError extends Error {

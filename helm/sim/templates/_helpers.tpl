@@ -67,120 +67,21 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
-App specific labels
+Common labels plus app.kubernetes.io/component.
+Usage: {{ include "sim.componentLabels" (dict "ctx" . "component" "app") }}
 */}}
-{{- define "sim.app.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: app
+{{- define "sim.componentLabels" -}}
+{{ include "sim.labels" .ctx }}
+app.kubernetes.io/component: {{ .component }}
 {{- end }}
 
 {{/*
-App selector labels
+Selector labels plus app.kubernetes.io/component.
+Usage: {{ include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") }}
 */}}
-{{- define "sim.app.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: app
-{{- end }}
-
-{{/*
-Realtime specific labels
-*/}}
-{{- define "sim.realtime.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: realtime
-{{- end }}
-
-{{/*
-Realtime selector labels
-*/}}
-{{- define "sim.realtime.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: realtime
-{{- end }}
-
-{{- define "sim.redis.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: redis
-{{- end }}
-
-{{/*
-PostgreSQL specific labels
-*/}}
-{{- define "sim.postgresql.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: postgresql
-{{- end }}
-
-{{/*
-PostgreSQL selector labels
-*/}}
-{{- define "sim.postgresql.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: postgresql
-{{- end }}
-
-{{/*
-Ollama specific labels
-*/}}
-{{- define "sim.ollama.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: ollama
-{{- end }}
-
-{{/*
-Ollama selector labels
-*/}}
-{{- define "sim.ollama.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: ollama
-{{- end }}
-
-{{/*
-PII (Presidio) specific labels
-*/}}
-{{- define "sim.pii.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: pii
-{{- end }}
-
-{{/*
-PII (Presidio) selector labels
-*/}}
-{{- define "sim.pii.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: pii
-{{- end }}
-
-{{/*
-Copilot specific labels
-*/}}
-{{- define "sim.copilot.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: copilot
-{{- end }}
-
-{{/*
-Copilot selector labels
-*/}}
-{{- define "sim.copilot.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: copilot
-{{- end }}
-
-{{/*
-Copilot PostgreSQL specific labels
-*/}}
-{{- define "sim.copilotPostgresql.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: copilot-postgresql
-{{- end }}
-
-{{/*
-Copilot PostgreSQL selector labels
-*/}}
-{{- define "sim.copilotPostgresql.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: copilot-postgresql
+{{- define "sim.componentSelectorLabels" -}}
+{{ include "sim.selectorLabels" .ctx }}
+app.kubernetes.io/component: {{ .component }}
 {{- end }}
 
 {{/*
@@ -309,6 +210,9 @@ Skip validation when using existing secrets or External Secrets Operator
 {{- end }}
 {{- if .Values.realtime.enabled }}
 {{- include "sim.rejectPlaceholderSecret" (list "realtime.env.BETTER_AUTH_SECRET" .Values.realtime.env.BETTER_AUTH_SECRET) }}
+{{- if lt (len (toString (.Values.app.env.INTERNAL_API_SECRET | default ""))) 32 }}
+{{- fail "app.env.INTERNAL_API_SECRET must be at least 32 characters: the realtime server refuses to start with a shorter one. Generate one with: openssl rand -hex 32" }}
+{{- end }}
 {{- end }}
 {{- /* CRON_SECRET is required when cronjobs are enabled — pods reference it via secretKeyRef and would fail to start if the key is missing from the Secret. */ -}}
 {{- if and .Values.cronjobs.enabled (not .Values.app.env.CRON_SECRET) }}
@@ -598,7 +502,7 @@ Ollama URL
 {{- $port := .Values.ollama.service.port }}
 {{- printf "http://%s:%v" $serviceName $port }}
 {{- else }}
-{{- .Values.app.env.OLLAMA_URL | default "http://localhost:11434" }}
+{{- .Values.app.env.OLLAMA_URL }}
 {{- end }}
 {{- end }}
 
@@ -688,13 +592,6 @@ Usage: {{ include "sim.containerSecurityContext" .Values.app | nindent 10 }}
 {{- $merged := mergeOverwrite (deepCopy $defaults) $user -}}
 securityContext:
   {{- toYaml $merged | nindent 2 }}
-{{- end }}
-
-{{/*
-Backwards-compatible alias for container security context.
-*/}}
-{{- define "sim.securityContext" -}}
-{{- include "sim.containerSecurityContext" . }}
 {{- end }}
 
 {{/*
@@ -966,8 +863,9 @@ is the source of truth there, and app.env (inlined in that mode) carries overrid
 
 {{/*
 BETTER_AUTH_URL for a component (dict "root" $ "component" "app"|"realtime") when the operator set
-it nowhere the chart can see: it follows NEXT_PUBLIC_APP_URL through dependent env expansion, which
-resolves against envFrom and every earlier env entry, so it is emitted last.
+it nowhere the chart can see. Current images ignore it; a realtime image older than the chart
+(an image.tag pin) refuses to start without it. It follows NEXT_PUBLIC_APP_URL through dependent
+env expansion, which resolves against envFrom and every earlier env entry, so it is emitted last.
 Never in existingSecret mode, where the pre-created Secret may hold it and an inline entry would
 mask it.
 */}}
@@ -1130,6 +1028,24 @@ Kubernetes sandbox provider: the port the in-sandbox agent listens on
 {{- end }}
 
 {{/*
+Kubernetes sandbox provider: the port the network gate probes between the app and
+sandbox pods (SANDBOX_NETWORK_GATE_PORT in @sim/sandbox-agent-protocol). Only the
+app's own policy names it: the sandbox policy must keep refusing it both ways.
+*/}}
+{{- define "sim.sandbox.networkGatePort" -}}
+19984
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the network gate mode. YAML reads an unquoted `off` as
+false, so both spell it; null, as `--reuse-values` from an older chart leaves it, is the default.
+*/}}
+{{- define "sim.sandbox.networkGate" -}}
+{{- $mode := .Values.sandbox.kubernetes.networkGate -}}
+{{- if kindIs "invalid" $mode }}enforce{{ else if eq (toString $mode) "false" }}off{{ else }}{{ $mode }}{{ end -}}
+{{- end }}
+
+{{/*
 Kubernetes sandbox provider: the RuntimeClass sandbox pods run under. An explicit
 runtimeClass.name wins over the preset's name; empty when neither is set (only
 valid with allowUnisolated).
@@ -1225,14 +1141,6 @@ global registry is the one that applies.
 {{- with .Values.global -}}
 {{- .imageRegistry | default "" -}}
 {{- end -}}
-{{- end }}
-
-{{/*
-Kubernetes sandbox provider labels.
-*/}}
-{{- define "sim.sandbox.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: sandbox
 {{- end }}
 
 {{/*
@@ -1469,6 +1377,8 @@ Kubernetes sandbox provider: env entries for the app container.
 - name: SANDBOX_K8S_ALLOW_UNISOLATED
   value: "true"
 {{- end }}
+- name: SANDBOX_K8S_NETWORK_GATE
+  value: {{ include "sim.sandbox.networkGate" . | quote }}
 {{- with include "sim.sandbox.defaultImageRegistry" . }}
 - name: SANDBOX_K8S_IMAGE_REGISTRY
   value: {{ . | quote }}
@@ -1528,4 +1438,49 @@ peer (`- {}`), the documented any-source value, so one in the list drops `from` 
 from:
   {{- toYaml $peers | nindent 2 }}
 {{- end -}}
+{{- end }}
+
+{{/*
+The bundled PostgreSQL ConfigMap's data. The pod template hashes it, so a change rolls the pod.
+*/}}
+{{- define "sim.postgresql.configData" -}}
+postgresql.conf: |
+  hba_file = '/etc/postgresql/pg_hba.conf'
+  listen_addresses = '0.0.0.0'
+  max_connections = {{ .Values.postgresql.config.maxConnections }}
+  tcp_keepalives_idle = 60
+  tcp_keepalives_interval = 5
+  tcp_keepalives_count = 3
+  authentication_timeout = 1min
+  password_encryption = scram-sha-256
+  {{- if .Values.postgresql.tls.enabled }}
+  ssl = on
+  ssl_cert_file = '/etc/postgresql/tls/tls.crt'
+  ssl_key_file = '/etc/postgresql/tls/tls.key'
+  {{- else }}
+  ssl = off
+  {{- end }}
+  shared_buffers = {{ .Values.postgresql.config.sharedBuffers }}
+  dynamic_shared_memory_type = posix
+  max_wal_size = {{ .Values.postgresql.config.maxWalSize }}
+  min_wal_size = {{ .Values.postgresql.config.minWalSize }}
+  log_timezone = 'Etc/UTC'
+  idle_in_transaction_session_timeout = 50000000
+  datestyle = 'iso, mdy'
+  timezone = 'Etc/UTC'
+  lc_messages = 'en_US.utf8'
+  lc_monetary = 'en_US.utf8'
+  lc_numeric = 'en_US.utf8'
+  lc_time = 'en_US.utf8'
+  default_text_search_config = 'pg_catalog.english'
+pg_hba.conf: |
+  # Secure authentication for all connections
+  local all         all               scram-sha-256
+  host  all         all 127.0.0.1/32  scram-sha-256
+  host  all         all ::1/128       scram-sha-256
+  host  all         all all           scram-sha-256
+  # Replication connections also require authentication
+  local replication all               scram-sha-256
+  host  replication all 127.0.0.1/32  scram-sha-256
+  host  replication all ::1/128       scram-sha-256
 {{- end }}

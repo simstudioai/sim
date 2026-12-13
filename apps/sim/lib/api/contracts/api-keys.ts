@@ -18,11 +18,11 @@ const apiKeyMetadataSchema = z.object({
   createdBy: z.string().nullable().optional(),
 })
 
-export const apiKeyListItemSchema = apiKeyMetadataSchema.extend({
+const apiKeyListItemSchema = apiKeyMetadataSchema.extend({
   displayKey: z.string(),
 })
 
-export const apiKeySchema = apiKeyMetadataSchema.extend({
+const apiKeySchema = apiKeyMetadataSchema.extend({
   key: z.string(),
   displayKey: z.string().optional(),
 })
@@ -37,24 +37,24 @@ export type CreatedApiKey = z.output<typeof apiKeySchema>
  */
 const apiKeyExpiresAtInputSchema = z.iso.datetime({ offset: true }).nullable().optional()
 
-export const createApiKeyBodySchema = z.object({
+const createApiKeyBodySchema = z.object({
   name: z.string().trim().min(1, 'Name is required'),
   source: z.enum(['settings', 'deploy_modal']).optional(),
   access: apiKeyAccessSchema.default('write'),
   expiresAt: apiKeyExpiresAtInputSchema,
 })
 
-export const createPersonalApiKeyBodySchema = createApiKeyBodySchema.pick({
+const createPersonalApiKeyBodySchema = createApiKeyBodySchema.pick({
   name: true,
   access: true,
   expiresAt: true,
 })
 
-export const apiKeyIdParamsSchema = z.object({
+const apiKeyIdParamsSchema = z.object({
   id: z.string({ error: 'API key ID is required' }).min(1, 'API key ID is required'),
 })
 
-export const workspaceApiKeyParamsSchema = z.object({
+const workspaceApiKeyParamsSchema = z.object({
   id: z.string().min(1),
 })
 
@@ -67,7 +67,7 @@ export const updateWorkspaceApiKeyBodySchema = z.object({
   name: z.string().min(1, 'Name is required'),
 })
 
-export const deleteWorkspaceApiKeysBodySchema = z.object({
+const deleteWorkspaceApiKeysBodySchema = z.object({
   keys: z.array(z.string()).min(1),
 })
 

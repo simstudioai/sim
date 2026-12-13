@@ -250,8 +250,8 @@ Notable fields:
   subBlock), `dynamicOutputs?: { source, param }`, `singleInstance`, `paramAliases` (frozen
   `sdk-names` aliases, `oauthCredential` → `credential`), `addable?: false`, legacy ids.
 - `CatalogSubBlock`: `surface` (separates the action and trigger copies of one id), `condition`,
-  `visibleFor`/`visibleWhen`/`visibleForModel` (data the projection precomputed for function
-  conditions), `valueDefault`, `defaultValue`, `password`, `storage`, `columns`, `step`, `integer`,
+  `visibleFor`/`visibleWhen`/`visibleForModel` and `requiredForModel` (data the projection
+  precomputed for function conditions and function `required`), `valueDefault`, `defaultValue`, `password`, `storage`, `columns`, `step`, `integer`,
   `valueShape` (the shape the value takes in an agent tool entry, `getSubBlockValueShape`, which
   canonicalize decodes a stored tool param by; absent is `string`).
 - `valueKind`: `string | number | boolean | array | object | json | code | branches | tools |

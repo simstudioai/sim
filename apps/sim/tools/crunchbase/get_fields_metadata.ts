@@ -2,7 +2,7 @@ import {
   appendCsvParam,
   assertCollections,
   CRUNCHBASE_API_ROOT,
-  CRUNCHBASE_METADATA_COLLECTIONS,
+  CRUNCHBASE_COLLECTIONS,
   crunchbaseError,
   parseIdListParam,
 } from '@/tools/crunchbase/utils'
@@ -58,7 +58,7 @@ export const crunchbaseGetFieldsMetadataTool: ToolConfig<
         'collection_ids',
         assertCollections(
           parseIdListParam(params.collectionIds, 'collectionIds'),
-          CRUNCHBASE_METADATA_COLLECTIONS,
+          CRUNCHBASE_COLLECTIONS,
           'collectionIds'
         )
       )

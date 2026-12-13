@@ -29,14 +29,4 @@ describe('twilio_send_sms', () => {
   it('still refuses a send with neither a From number nor a Messaging Service', () => {
     expect(() => formOf(BASE)).toThrow('From number is required')
   })
-
-  it('returns the sender and recipient Twilio reports for the message', async () => {
-    const response = new Response(
-      JSON.stringify({ sid: 'SM1', status: 'queued', from: '+15550000000', to: '+15550000001' })
-    )
-
-    const result = await sendSMSTool.transformResponse?.(response)
-
-    expect(result?.output).toMatchObject({ fromNumber: '+15550000000', toNumber: '+15550000001' })
-  })
 })

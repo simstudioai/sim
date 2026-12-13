@@ -40,8 +40,7 @@ export const prepareBenchmarkPlan = defineAuthorizedBenchmarkUseCase({
       runAsUserId: benchmark.runAsUserId ?? benchmark.userId,
     })
     const chat = await createOrganizationChatRecord(target, 'plan', {
-      id: benchmark.id,
-      operatorUserId: benchmark.userId,
+      benchmark: { id: benchmark.id, operatorUserId: benchmark.userId },
     })
     return { chatId: chat.id, userId: target.userId, organizationId: target.organizationId }
   },

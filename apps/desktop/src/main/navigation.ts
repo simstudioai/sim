@@ -36,7 +36,7 @@ export interface NavigationContext {
  * browser flow instead (tokens land server-side either way). Sign-in never
  * consults this list — see {@link classifyNavigation}.
  */
-export const SYSTEM_BROWSER_IDP_HOSTS: readonly string[] = [
+const SYSTEM_BROWSER_IDP_HOSTS: readonly string[] = [
   'accounts.google.com',
   'accounts.youtube.com',
   'login.microsoftonline.com',

@@ -23,7 +23,7 @@ import type { TableViewWire } from '@/lib/api/contracts/tables'
 import { resolveTableViewSelection } from '@/app/workspace/[workspaceId]/tables/[tableId]/view-state'
 
 /** Legacy label for tables that do not yet have a persisted default view. */
-export const ALL_ROWS_VIEW_LABEL = 'All'
+const ALL_ROWS_VIEW_LABEL = 'All'
 
 /** Matches the breadcrumb location popover's hover-intent grace period. */
 const POPOVER_CLOSE_DELAY_MS = 120
@@ -213,13 +213,13 @@ export const ViewsMenu = memo(function ViewsMenu({
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setDeleteTargetId(null)
         }}
-        srTitle='Delete View'
-        title='Delete View'
+        srTitle='Delete view'
+        title='Delete view'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: deleteTarget?.name ?? 'this view', bold: true },
           '? ',
-          { text: 'This action cannot be undone.', error: true },
+          { text: 'This cannot be undone.', error: true },
         ]}
         confirm={{
           label: 'Delete',

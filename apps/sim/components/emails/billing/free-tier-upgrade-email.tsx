@@ -1,8 +1,7 @@
 import { Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
-import { ProFeaturesBox } from '@/components/emails/billing/pro-features-box'
-import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
-import { PRO_TRIAL_DAYS } from '@/lib/billing/constants'
+import { ProUpgradeOffer } from '@/components/emails/billing/pro-upgrade-offer'
+import { EmailButton, EmailLayout } from '@/components/emails/components'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 
 interface FreeTierUpgradeEmailProps {
@@ -23,26 +22,14 @@ export function FreeTierUpgradeEmail({
   const previewText = `Sim: You've used ${percentUsed}% of your free credits`
 
   return (
-    <EmailLayout preview={previewText} showUnsubscribe={true}>
-      <Text style={baseStyles.greeting}>{userName ? `Hi ${userName},` : 'Hi,'}</Text>
-
+    <EmailLayout preview={previewText} recipientName={userName} showUnsubscribe={true}>
       <Text style={baseStyles.paragraph}>
-        You've used <EmailStrong>{dollarsToCredits(currentUsage).toLocaleString()}</EmailStrong> of
-        your <EmailStrong>{dollarsToCredits(limit).toLocaleString()}</EmailStrong> free credits (
-        {percentUsed}%). Upgrade to Pro to keep building without interruption.
+        You&apos;ve used {dollarsToCredits(currentUsage).toLocaleString()} of your{' '}
+        {dollarsToCredits(limit).toLocaleString()} free credits ({percentUsed}%). Upgrade to Pro to
+        keep building without interruption.
       </Text>
-
-      <ProFeaturesBox />
-
-      <Text style={baseStyles.paragraph}>
-        Eligible new Pro subscribers start with a {PRO_TRIAL_DAYS}-day free trial.
-      </Text>
-
+      <ProUpgradeOffer />
       <EmailButton href={upgradeLink}>Upgrade to Pro</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>One-time notification at 80% usage.</Text>
     </EmailLayout>
   )
 }

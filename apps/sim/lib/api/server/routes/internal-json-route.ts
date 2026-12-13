@@ -47,7 +47,11 @@ import {
   messageForOrchestrationError,
   statusForOrchestrationError,
 } from '@/lib/core/orchestration/types'
-import { enforceUserRateLimit, type TokenBucketConfig } from '@/lib/core/rate-limiter'
+import {
+  enforceResourceRateLimit,
+  enforceUserRateLimit,
+  type TokenBucketConfig,
+} from '@/lib/core/rate-limiter'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 
 export class InternalUnauthenticatedError extends Error {
@@ -134,9 +138,38 @@ interface InternalUserRateLimitPolicy {
   enforce(request: NextRequest, principal: Principal): Promise<NextResponse | null>
 }
 
-export type InternalRateLimitPolicy = InternalNoRateLimitPolicy | InternalUserRateLimitPolicy
+interface InternalPrincipalRateLimitPolicy {
+  readonly kind: 'principal'
+  readonly bucketName: string
+  enforce(request: NextRequest, principal: Principal): Promise<NextResponse | null>
+}
+
+export type InternalRateLimitPolicy =
+  | InternalNoRateLimitPolicy
+  | InternalUserRateLimitPolicy
+  | InternalPrincipalRateLimitPolicy
 
 export const internalRateLimits = {
+  principal({
+    bucketName,
+    subject,
+    config,
+  }: {
+    bucketName: string
+    subject(principal: Principal): string
+    config: TokenBucketConfig
+  }): InternalPrincipalRateLimitPolicy {
+    if (!bucketName.trim()) throw new Error('A principal rate-limit bucket name is required')
+    return {
+      kind: 'principal',
+      bucketName,
+      async enforce(_request, principal) {
+        const subjectId = subject(principal)
+        if (!subjectId.trim()) throw new Error('Principal rate-limit subject is required')
+        return enforceResourceRateLimit(bucketName, subjectId, config)
+      },
+    }
+  },
   none({ reason }: { reason: string }): InternalNoRateLimitPolicy {
     if (!reason.trim()) throw new Error('A rate-limit exemption reason is required')
     return {
@@ -172,6 +205,28 @@ export const internalRateLimits = {
 export interface InternalErrorPolicy {
   project(error: unknown): JsonErrorResponseDescriptor | null
   unhandled?(): JsonErrorResponseDescriptor
+  /**
+   * Renders an `unavailable` failure in the surface's own envelope. Outages never reach
+   * `project` (see {@link projectInternalError}); without this they answer the internal outage
+   * body.
+   */
+  outage?(error: unknown): JsonErrorResponseDescriptor | null
+  /**
+   * Renders a failure `project` left unanswered that carries its own status (an `HttpError`, or
+   * a transient database failure on a read answered 503) in the surface's own envelope. Without
+   * this it answers `{ error, requestId }`.
+   */
+  typed?(error: Error, status: number): JsonErrorResponseDescriptor
+}
+
+/** The route handler's answer to a failure carrying its own status, under `policy`'s `typed`. */
+export function internalTypedErrorResponse(
+  policy: InternalErrorPolicy,
+  { error, status, requestId }: { error: Error; status: number; requestId: string }
+): NextResponse {
+  const typed = policy.typed?.(error, status)
+  if (typed) return createJsonErrorResponse(typed)
+  return NextResponse.json({ error: error.message, requestId }, { status })
 }
 
 /**
@@ -227,7 +282,9 @@ export function projectInternalError(
   policy: InternalErrorPolicy,
   error: unknown
 ): JsonErrorResponseDescriptor | null {
-  if (isUnavailableFailure(error)) return internalOrchestrationErrorPolicy.project(error)
+  if (isUnavailableFailure(error)) {
+    return policy.outage?.(error) ?? internalOrchestrationErrorPolicy.project(error)
+  }
   return policy.project(error)
 }
 
@@ -240,6 +297,8 @@ export function extendInternalErrorPolicy(
       return project(error) ?? base.project(error)
     },
     unhandled: base.unhandled,
+    outage: base.outage,
+    typed: base.typed,
   }
 }
 
@@ -251,6 +310,33 @@ export const internalJsonPresenters = {
     return <R extends Record<K, boolean>>(result: R) => ({ success: result[key] })
   },
 } as const
+
+/**
+ * Renders the refusals a builder answers before the use case runs, for a surface that owes its
+ * callers its own error envelope. Without it a route answers `{ error }` and the limiter's 429.
+ */
+export interface InternalRefusalResponses {
+  unauthenticated(error: InternalUnauthenticatedError): JsonErrorResponseDescriptor
+  rateLimited(limited: NextResponse): NextResponse
+}
+
+/** The 401 for a failed authentication, in the route's envelope when it declares one. */
+export function unauthenticatedResponse(
+  error: InternalUnauthenticatedError,
+  refusals: InternalRefusalResponses | undefined
+): NextResponse {
+  return createJsonErrorResponse(
+    refusals?.unauthenticated(error) ?? internalErrorResponse(401, { error: error.message })
+  )
+}
+
+/** The limiter's refusal, in the route's envelope when it declares one. */
+export function rateLimitedResponse(
+  limited: NextResponse,
+  refusals: InternalRefusalResponses | undefined
+): Promise<NextResponse> {
+  return responseWithRequestId(refusals ? refusals.rateLimited(limited) : limited)
+}
 
 export interface InternalAuthPolicy<P extends Principal> {
   authenticate(
@@ -266,7 +352,11 @@ export interface InternalJsonResponseFinalization {
 
 type InternalJsonParseOptions = Pick<
   ParseRequestOptions,
-  'maxBodyBytes' | 'bypassesProxy' | 'validationErrorResponse' | 'optionalJsonBody'
+  | 'maxBodyBytes'
+  | 'bypassesProxy'
+  | 'validationErrorResponse'
+  | 'invalidJsonResponse'
+  | 'optionalJsonBody'
 >
 
 /**
@@ -280,7 +370,7 @@ type InternalJsonParseOptions = Pick<
  * {@link InternalJsonRouteOptions.finalizeResponse} already receive this pair;
  * this closes the same gap for `present`.
  */
-export interface InternalJsonPresenterContext<I, P extends Principal> {
+interface InternalJsonPresenterContext<I, P extends Principal> {
   principal: P
   input: I
 }
@@ -311,6 +401,7 @@ type InternalJsonRouteOptions<
   auth: InternalAuthPolicy<P>
   rateLimit: InternalRateLimitPolicy
   errorPolicy: InternalErrorPolicy
+  refusals?: InternalRefusalResponses
   /**
    * Whether this route's `GET` is safe enough for Next's `HEAD`→`GET` aliasing to run it.
    * Defaults to `true`, which is correct for a read. Set `false` when the `GET` writes a row: a
@@ -345,7 +436,8 @@ type InternalJsonRouteOptions<
   }): InternalJsonResponseFinalization | Promise<InternalJsonResponseFinalization>
 } & InternalJsonPresenter<C, I, R, P>
 
-function createJsonErrorResponse(descriptor: JsonErrorResponseDescriptor): NextResponse {
+/** Renders an error descriptor as a JSON response carrying the request id. */
+export function createJsonErrorResponse(descriptor: JsonErrorResponseDescriptor): NextResponse {
   return NextResponse.json(withRequestId(descriptor.body), {
     status: descriptor.status,
     headers: descriptor.headers,
@@ -413,14 +505,14 @@ export function defineInternalJsonRoute<
         principal = await options.auth.authenticate(request, rawParams)
       } catch (error) {
         if (error instanceof InternalUnauthenticatedError) {
-          return createJsonErrorResponse(internalErrorResponse(401, { error: error.message }))
+          return unauthenticatedResponse(error, options.refusals)
         }
         throw error
       }
       setRequestAuth(describePrincipalAuth(principal))
 
       const rateLimitResponse = await options.rateLimit.enforce(request, principal)
-      if (rateLimitResponse) return responseWithRequestId(rateLimitResponse)
+      if (rateLimitResponse) return rateLimitedResponse(rateLimitResponse, options.refusals)
       if (options.beforeParse) {
         try {
           await options.beforeParse({ request, principal, params: rawParams })
@@ -502,8 +594,8 @@ export function defineInternalJsonRoute<
         createJsonErrorResponse(
           internalErrorResponse(499, { error: 'Client cancelled request', requestId })
         ),
-      typedErrorResponse: ({ error, status, requestId }) =>
-        NextResponse.json({ error: error.message, requestId }, { status }),
+      typedErrorResponse: (typedError) =>
+        internalTypedErrorResponse(options.errorPolicy, typedError),
       unhandledErrorResponse: () =>
         createJsonErrorResponse(
           options.errorPolicy.unhandled?.() ??

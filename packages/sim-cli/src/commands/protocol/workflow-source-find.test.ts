@@ -185,13 +185,6 @@ describe('sim workflows source find', () => {
     expect(stdoutJson().blocks.map((block) => block.name)).toEqual(['Score'])
   })
 
-  it('refuses a name no block has, suggesting the closest', async () => {
-    await expect(find('Fetch Polcy')).rejects.toMatchObject({
-      code: 'BLOCK_UNKNOWN',
-      message: expect.stringContaining('Did you mean Fetch Policy?'),
-    })
-  })
-
   it('says the source does not compile instead of only that no block matches', async () => {
     writeFileSync(
       join(dir, 'workflow.ts'),

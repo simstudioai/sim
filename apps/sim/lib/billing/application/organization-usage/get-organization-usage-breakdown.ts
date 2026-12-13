@@ -49,7 +49,7 @@ export interface OrganizationUsageBreakdownInput {
   maxGroupedRows?: number
 }
 
-export interface OrganizationUsageBreakdownRow {
+interface OrganizationUsageBreakdownRow {
   id: string
   label: string
   credits: number

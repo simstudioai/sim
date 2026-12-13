@@ -27,14 +27,14 @@ import {
  */
 
 /** Simpler chunking config used by the public API (no `strategy`). */
-export const v1ChunkingConfigSchema = z.object({
+const v1ChunkingConfigSchema = z.object({
   maxSize: z.number().min(100).max(4000).default(DEFAULT_CHUNKING_CONFIG.maxSize),
   minSize: z.number().min(1).max(2000).default(DEFAULT_CHUNKING_CONFIG.minSize),
   overlap: z.number().min(0).max(500).default(DEFAULT_CHUNKING_CONFIG.overlap),
 })
 
 /** GET `/api/v1/knowledge` — list knowledge bases scoped to a workspace. */
-export const v1ListKnowledgeBasesQuerySchema = z.object({
+const v1ListKnowledgeBasesQuerySchema = z.object({
   workspaceId: requiredFieldSchema('workspaceId query parameter is required'),
 })
 
@@ -58,7 +58,7 @@ export const v1KnowledgeWorkspaceQuerySchema = z.object({
 })
 
 /** PUT `/api/v1/knowledge/[id]` — partial update with workspace scope in body. */
-export const v1UpdateKnowledgeBaseBodySchema = z
+const v1UpdateKnowledgeBaseBodySchema = z
   .object({
     workspaceId: workspaceIdSchema,
     name: z.string().min(1).max(255, 'Name must be 255 characters or less').optional(),
@@ -124,7 +124,7 @@ export const KNOWLEDGE_TAG_FILTER_OPERATORS_BY_FIELD_TYPE = {
 } as const satisfies Record<'text' | 'number' | 'date' | 'boolean', readonly string[]>
 
 /** Every operator any field type implements; the field type narrows it further. */
-export const KNOWLEDGE_TAG_FILTER_OPERATORS = [
+const KNOWLEDGE_TAG_FILTER_OPERATORS = [
   'eq',
   'neq',
   'contains',
@@ -197,13 +197,6 @@ export const v1KnowledgeSearchBodySchema = z
       message: 'Either query or tagFilters must be provided',
     }
   )
-
-export type V1ListKnowledgeBasesQuery = z.output<typeof v1ListKnowledgeBasesQuerySchema>
-export type V1CreateKnowledgeBaseBody = z.output<typeof v1CreateKnowledgeBaseBodySchema>
-export type V1KnowledgeWorkspaceQuery = z.output<typeof v1KnowledgeWorkspaceQuerySchema>
-export type V1UpdateKnowledgeBaseBody = z.output<typeof v1UpdateKnowledgeBaseBodySchema>
-export type V1ListKnowledgeDocumentsQuery = z.output<typeof v1ListKnowledgeDocumentsQuerySchema>
-export type V1KnowledgeSearchBody = z.output<typeof v1KnowledgeSearchBodySchema>
 
 const v1KnowledgeApiResponseSchema = successResponseSchema(z.unknown()).passthrough()
 

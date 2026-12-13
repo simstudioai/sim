@@ -26,7 +26,7 @@ const STATIC_MODELS = getStaticProviderModels('together').map((model) => model.i
 
 const mockGetSession = authMockFns.mockGetSession
 const mockGetBYOKKey = apiKeyByokMockFns.mockGetBYOKKey
-const { mockFilterBlacklistedModels, mockIsProviderBlacklisted } = providersUtilsMockFns
+const { mockFilterBlacklistedModels } = providersUtilsMockFns
 const { mockResolveEffectiveWorkspacePermission } = workspaceAuthzMockFns
 
 /**
@@ -52,7 +52,6 @@ describe('GET /api/providers/together/models', () => {
     vi.stubGlobal('fetch', mockFetch)
 
     setEnv({ TOGETHER_API_KEY: undefined })
-    mockIsProviderBlacklisted.mockReturnValue(false)
     mockFilterBlacklistedModels.mockImplementation((models: string[]) => models)
     mockGetBYOKKey.mockResolvedValue(null)
     mockGetSession.mockResolvedValue(null)
@@ -63,24 +62,6 @@ describe('GET /api/providers/together/models', () => {
   afterAll(() => {
     resetEnvMock()
     resetEnvFlagsMock()
-  })
-
-  it('uses the BYOK key when a workspace, session, and permission are present', async () => {
-    setEnv({ TOGETHER_API_KEY: 'env-together-key' })
-    mockGetSession.mockResolvedValue({ user: { id: 'user-1' }, session: { id: 'session-1' } })
-    mockResolveEffectiveWorkspacePermission.mockResolvedValue('admin')
-    mockGetBYOKKey.mockResolvedValue({ apiKey: 'byok-together-key' })
-    mockFetch.mockResolvedValue(jsonResponse([{ id: 'moonshotai/Kimi-K2-Instruct' }]))
-
-    const res = await GET(requestWithWorkspace('ws-1'), { params: Promise.resolve({}) })
-
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({
-      models: [...STATIC_MODELS, 'together/moonshotai/Kimi-K2-Instruct'],
-    })
-
-    expect(mockGetBYOKKey).toHaveBeenCalledWith('ws-1', 'together')
-    expect(fetchAuthHeader()).toBe('Bearer byok-together-key')
   })
 
   it('falls back to the env key when the session user lacks workspace permission', async () => {

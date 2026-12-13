@@ -1,5 +1,9 @@
 import { githubRepoPath } from '@/tools/github/request-path'
-import type { ListWorkflowRunsParams, ListWorkflowRunsResponse } from '@/tools/github/types'
+import type {
+  ListWorkflowRunsParams,
+  ListWorkflowRunsResponse,
+  ListWorkflowRunsV2Params,
+} from '@/tools/github/types'
 import {
   HEAD_COMMIT_OUTPUT,
   PR_REFERENCE_OUTPUT,
@@ -10,6 +14,44 @@ import {
 import { GITHUB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
+
+function workflowRunsUrl(params: ListWorkflowRunsParams): string {
+  /**
+   * A workflow id or filename selects the per-workflow endpoint
+   * `GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}/runs`, which
+   * accepts the same query filters as the repository-wide `/actions/runs`.
+   */
+  const workflowId =
+    params.workflow_id === undefined || params.workflow_id === null
+      ? ''
+      : String(params.workflow_id).trim()
+  const basePath = `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/actions`
+  const url = new URL(
+    workflowId === ''
+      ? `${basePath}/runs`
+      : `${basePath}/workflows/${safeUrlPathSegment(workflowId, 'workflow_id', { allowSeparators: true })}/runs`
+  )
+  if (params.actor) {
+    url.searchParams.append('actor', params.actor)
+  }
+  if (params.branch) {
+    url.searchParams.append('branch', params.branch)
+  }
+  if (params.event) {
+    url.searchParams.append('event', params.event)
+  }
+  /** `all` is the block's "no filter" option; GitHub has no such status and returns no runs for it. */
+  if (params.status && params.status !== 'all') {
+    url.searchParams.append('status', params.status)
+  }
+  if (params.per_page) {
+    url.searchParams.append('per_page', Number(params.per_page).toString())
+  }
+  if (params.page) {
+    url.searchParams.append('page', Number(params.page).toString())
+  }
+  return url.toString()
+}
 
 export const listWorkflowRunsTool: ToolConfig<ListWorkflowRunsParams, ListWorkflowRunsResponse> = {
   id: 'github_list_workflow_runs',
@@ -88,43 +130,7 @@ export const listWorkflowRunsTool: ToolConfig<ListWorkflowRunsParams, ListWorkfl
   },
 
   request: {
-    url: (params) => {
-      /**
-       * A workflow id or filename selects the per-workflow endpoint
-       * `GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}/runs`, which
-       * accepts the same query filters as the repository-wide `/actions/runs`.
-       */
-      const workflowId =
-        params.workflow_id === undefined || params.workflow_id === null
-          ? ''
-          : String(params.workflow_id).trim()
-      const basePath = `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/actions`
-      const url = new URL(
-        workflowId === ''
-          ? `${basePath}/runs`
-          : `${basePath}/workflows/${safeUrlPathSegment(workflowId, 'workflow_id', { allowSeparators: true })}/runs`
-      )
-      if (params.actor) {
-        url.searchParams.append('actor', params.actor)
-      }
-      if (params.branch) {
-        url.searchParams.append('branch', params.branch)
-      }
-      if (params.event) {
-        url.searchParams.append('event', params.event)
-      }
-      /** `all` is the block's "no filter" option; GitHub has no such status and returns no runs for it. */
-      if (params.status && params.status !== 'all') {
-        url.searchParams.append('status', params.status)
-      }
-      if (params.per_page) {
-        url.searchParams.append('per_page', Number(params.per_page).toString())
-      }
-      if (params.page) {
-        url.searchParams.append('page', Number(params.page).toString())
-      }
-      return url.toString()
-    },
+    url: workflowRunsUrl,
     method: 'GET',
     headers: (params) => ({
       Accept: 'application/vnd.github+json',
@@ -218,15 +224,38 @@ ${data.workflow_runs
   },
 }
 
-export const listWorkflowRunsV2Tool: ToolConfig<ListWorkflowRunsParams, any> = {
+export const listWorkflowRunsV2Tool: ToolConfig<ListWorkflowRunsV2Params, any> = {
   id: 'github_list_workflow_runs_v2',
   name: listWorkflowRunsTool.name,
   description: listWorkflowRunsTool.description,
   version: '2.0.0',
   effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
-  params: listWorkflowRunsTool.params,
-  request: listWorkflowRunsTool.request,
+  params: {
+    ...listWorkflowRunsTool.params,
+    created: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Only return runs created in this date range, in GitHub search syntax (e.g. >=2024-01-01)',
+    },
+    head_sha: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only return runs for this commit SHA',
+    },
+  },
+  request: {
+    ...listWorkflowRunsTool.request,
+    url: (params) => {
+      const url = new URL(workflowRunsUrl(params))
+      if (params.created) url.searchParams.append('created', params.created)
+      if (params.head_sha) url.searchParams.append('head_sha', params.head_sha)
+      return url.toString()
+    },
+  },
 
   transformResponse: async (response: Response) => {
     const data = await response.json()

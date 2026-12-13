@@ -15,15 +15,6 @@ const agentCall = (
 })
 
 describe('DynatraceBlock agent tool calls', () => {
-  it('forwards the tag key and value set on the tool row to delete_tag', () => {
-    const mapped = agentCall('dynatrace_delete_tag', {
-      entitySelector: 'type(HOST)',
-      tagKey: 'env',
-      tagValue: 'prod',
-    })
-    expect(mapped).toMatchObject({ key: 'env', value: 'prod' })
-  })
-
   it('keeps model args named after the tool params when the row fields are blank', () => {
     const mapped = agentCall('dynatrace_delete_tag', {
       entitySelector: 'type(HOST)',

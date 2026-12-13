@@ -22,31 +22,12 @@
 #     --set app.env.CRON_SECRET="$CRON_SECRET" \
 #     --set postgresql.auth.password="$POSTGRES_PASSWORD"
 #
-# Choosing a secret strategy
-# --------------------------
-# Pick one of three modes — see helm/sim/README.md for details.
-#
-#   1. Inline (default below): set values directly in app.env. The chart
-#      writes every key into a chart-managed Secret. Simplest, but stores
-#      plaintext in your values file.
-#
-#   2. existingSecret: pre-create a Kubernetes Secret out-of-band and
-#      reference it via app.secrets.existingSecret.name. You are
-#      responsible for ensuring the Secret contains every key your app
-#      needs (BETTER_AUTH_SECRET, ENCRYPTION_KEY, INTERNAL_API_SECRET,
-#      AZURE_OPENAI_API_KEY, AZURE_ACCOUNT_KEY, ...). The chart-managed
-#      Secret is not rendered in this mode, so anything missing from your
-#      Secret will be empty at runtime.
-#
-#   3. External Secrets Operator (ESO): sync from Azure Key Vault via the
-#      External Secrets Operator. Map every key via
-#      externalSecrets.remoteRefs.app.<KEY>. The chart fails template
-#      rendering if a key is set in app.env but not mapped — see the
-#      commented ESO block at the bottom of this file.
+# The --set flags above pass secrets inline. For production keep them out of Helm: use
+# values-existing-secret.yaml (a pre-created Secret) or values-external-secrets.yaml
+# (External Secrets Operator, e.g. Azure Key Vault).
 
 # Global configuration
 global:
-  imageRegistry: "ghcr.io"
   # Use "managed-csi-premium" for Premium SSD, "managed-csi" for Standard SSD
   # IMPORTANT: For production, use a StorageClass with reclaimPolicy: Retain
   # to protect database volumes from accidental deletion.
@@ -72,7 +53,6 @@ app:
   # Production URLs (REQUIRED - update with your actual domain names)
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    BETTER_AUTH_URL: "https://simstudio.acme.com"
     # SOCKET_SERVER_URL is auto-detected (uses internal service http://sim-realtime:3002)
     NEXT_PUBLIC_SOCKET_URL: "https://simstudio-ws.acme.com"  # Public WebSocket URL for browsers
     
@@ -91,15 +71,14 @@ app:
     NEXT_TELEMETRY_DISABLED: "1"
 
     # Azure OpenAI / Azure Anthropic (Azure AI Foundry) — set to use server-side credentials.
-    # When NEXT_PUBLIC_AZURE_CONFIGURED is true, the endpoint/key/version fields are hidden in
-    # the Agent block UI so users just pick a model and run.
+    # With both endpoint and API key pairs set, the endpoint/key/version fields are hidden in the
+    # Agent block UI so users just pick a model and run.
     AZURE_OPENAI_ENDPOINT: ""                             # e.g. https://your-resource.openai.azure.com
     AZURE_OPENAI_API_KEY: ""                              # Azure OpenAI API key
     AZURE_OPENAI_API_VERSION: ""                          # e.g. 2024-07-01-preview
     AZURE_ANTHROPIC_ENDPOINT: ""                          # Azure AI Foundry endpoint for Anthropic models
     AZURE_ANTHROPIC_API_KEY: ""                           # Azure Anthropic API key
     AZURE_ANTHROPIC_API_VERSION: ""                       # Azure Anthropic API version (e.g., 2023-06-01)
-    NEXT_PUBLIC_AZURE_CONFIGURED: "true"                  # Set to "true" once credentials are configured above
     KB_OPENAI_MODEL_NAME: ""                              # Azure deployment name serving the KB embedding model (used only when AZURE_OPENAI_* is set)
     WAND_OPENAI_MODEL_NAME: ""                            # Wand generation model deployment name
 
@@ -119,13 +98,7 @@ app:
     # Or use connection string instead of account name/key:
     # AZURE_CONNECTION_STRING: "DefaultEndpointsProtocol=https;AccountName=...;AccountKey=...;EndpointSuffix=core.windows.net"
     AZURE_STORAGE_CONTAINER_NAME: "workspace-files"       # Workspace files container
-    AZURE_STORAGE_KB_CONTAINER_NAME: "knowledge-base"     # Knowledge base documents container
     AZURE_STORAGE_EXECUTION_FILES_CONTAINER_NAME: "execution-files"  # Workflow execution outputs
-    AZURE_STORAGE_CHAT_CONTAINER_NAME: "chat-files"       # Deployed chat assets container
-    AZURE_STORAGE_COPILOT_CONTAINER_NAME: "copilot-files" # Copilot attachments container
-    AZURE_STORAGE_PROFILE_PICTURES_CONTAINER_NAME: "profile-pictures"  # User avatars container
-    AZURE_STORAGE_OG_IMAGES_CONTAINER_NAME: "og-images"   # OpenGraph preview images container
-    AZURE_STORAGE_WORKSPACE_LOGOS_CONTAINER_NAME: "workspace-logos"  # Workspace logos container
 
 # Realtime service
 realtime:
@@ -149,9 +122,6 @@ realtime:
   
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    BETTER_AUTH_URL: "https://simstudio.acme.com"
-    BETTER_AUTH_SECRET: ""  # Inherits app.env.BETTER_AUTH_SECRET when empty
-    ALLOWED_ORIGINS: "https://simstudio.acme.com"
     NODE_ENV: "production"
 
 # Database migrations
@@ -169,7 +139,6 @@ postgresql:
   
   # Database authentication (REQUIRED - set secure credentials)
   auth:
-    username: postgres
     password: ""  # Set via --set flag or external secret manager
     database: simstudio
   
@@ -185,13 +154,9 @@ postgresql:
   persistence:
     enabled: true
     storageClass: "managed-csi"
-    size: 10Gi
-  
   # SSL/TLS configuration (requires cert-manager to be installed)
   tls:
     enabled: false  # Set to true if cert-manager is installed
-    certificatesSecret: postgres-tls-secret
-  
   # PostgreSQL performance tuning for Azure infrastructure
   config:
     maxConnections: 1000
@@ -203,8 +168,6 @@ postgresql:
 # Set ollama.enabled: false if you don't need local AI models
 ollama:
   enabled: false
-  replicaCount: 1
-
   # GPU node targeting - uncomment and customize for GPU node pools
   # Recommended: NC6s_v3 or NC12s_v3 VMs
   # nodeSelector:
@@ -219,8 +182,6 @@ ollama:
   # GPU resource allocation for AI model serving
   gpu:
     enabled: true
-    count: 1
-  
   resources:
     limits:
       memory: "8Gi"
@@ -233,21 +194,11 @@ ollama:
   persistence:
     enabled: true
     storageClass: "managed-csi-premium"
-    size: 100Gi
-  
-  env:
-    NVIDIA_DRIVER_CAPABILITIES: "all"
-    OLLAMA_LOAD_TIMEOUT: "-1"
-    OLLAMA_KEEP_ALIVE: "-1"
-    OLLAMA_DEBUG: "1"
 
 # Ingress configuration
 ingress:
   enabled: true
-  className: nginx
-
   annotations:
-    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
     # cert-manager issues the certificate into ingress.tls.secretName below —
     # without this annotation (and cert-manager installed) nginx serves its
     # self-signed fake certificate forever.
@@ -256,10 +207,6 @@ ingress:
   # Main application
   app:
     host: simstudio.acme.com
-    paths:
-      - path: /
-        pathType: Prefix
-
   # Realtime service
   realtime:
     host: simstudio-ws.acme.com
@@ -283,58 +230,10 @@ ingressInternal:
   # Main application
   app:
     host: simstudio-internal.acme.local
-    paths:
-      - path: /
-        pathType: Prefix
-
   # Realtime service
   realtime:
     host: simstudio-internal.acme.local
-    paths:
-      - path: /socket.io
-        pathType: Prefix
-
   # TLS configuration
   tls:
     enabled: true
     secretName: simstudio-internal-tls-secret
-# -----------------------------------------------------------------------------
-# External Secrets Operator (ESO) — recommended for production on Azure
-# -----------------------------------------------------------------------------
-# To switch from inline secrets to ESO:
-#   1. Install external-secrets in the cluster (https://external-secrets.io).
-#   2. Create a ClusterSecretStore backed by Azure Key Vault and grant
-#      Workload Identity / managed-identity access from this namespace.
-#   3. Remove entries from app.env above (or leave them and the chart will
-#      fail-fast naming each unmapped key).
-#   4. Uncomment the block below and replace the paths with the names of the
-#      secrets in your Key Vault.
-#
-# externalSecrets:
-#   enabled: true
-#   secretStoreRef:
-#     name: "azure-keyvault-store"      # name of your ClusterSecretStore
-#     kind: "ClusterSecretStore"
-#   remoteRefs:
-#     app:
-#       BETTER_AUTH_SECRET:      "sim-better-auth-secret"
-#       ENCRYPTION_KEY:          "sim-encryption-key"
-#       INTERNAL_API_SECRET:     "sim-internal-api-secret"
-#       CRON_SECRET:             "sim-cron-secret"
-#       API_ENCRYPTION_KEY:      "sim-api-encryption-key"
-#       # Azure provider keys
-#       AZURE_OPENAI_API_KEY:    "sim-azure-openai-api-key"
-#       AZURE_ANTHROPIC_API_KEY: "sim-azure-anthropic-api-key"
-#       AZURE_ACCOUNT_KEY:       "sim-azure-storage-account-key"
-#       # Use AZURE_CONNECTION_STRING instead if you prefer a single connection string:
-#       # AZURE_CONNECTION_STRING: "sim-azure-storage-connection-string"
-#       OCR_AZURE_API_KEY:       "sim-azure-ocr-api-key"
-#       AZURE_ACS_CONNECTION_STRING: "sim-azure-acs-connection-string"
-#       # Non-secret config (deployment names, endpoints) — still required here: ESO mode requires
-#       # every non-empty app.env key to be mapped, even ones that aren't sensitive.
-#       KB_OPENAI_MODEL_NAME:    "sim-kb-openai-model-name"
-#       WAND_OPENAI_MODEL_NAME:  "sim-wand-openai-model-name"
-#       OCR_AZURE_ENDPOINT:      "sim-azure-ocr-endpoint"
-#       OCR_AZURE_MODEL_NAME:    "sim-azure-ocr-model-name"
-#     postgresql:
-#       password: "sim-postgresql-password"

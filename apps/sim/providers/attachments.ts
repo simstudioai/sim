@@ -24,7 +24,7 @@ import {
 } from '@/providers/models'
 import type { ProviderId } from '@/providers/types'
 
-export type AttachmentProvider =
+type AttachmentProvider =
   | 'openai'
   | 'anthropic'
   | 'google'
@@ -36,6 +36,7 @@ export type AttachmentProvider =
   | 'together'
   | 'baseten'
   | 'nebius'
+  | 'vercel-ai-gateway'
   | 'ollama'
   | 'vllm'
   | 'litellm'
@@ -179,6 +180,7 @@ const PROVIDER_SUPPORTED_LABELS: Record<AttachmentProvider, string> = {
   together: 'images through image_url message parts on vision models',
   baseten: 'images through image_url message parts on vision models',
   nebius: 'images through image_url message parts on vision models',
+  'vercel-ai-gateway': 'images through image_url message parts on vision models',
   ollama: 'images through image_url message parts on vision models',
   vllm: 'images through image_url message parts on multimodal models',
   litellm: 'images through image_url message parts on multimodal models',
@@ -195,7 +197,7 @@ const PROVIDER_SUPPORTED_LABELS: Record<AttachmentProvider, string> = {
   alibaba: 'images through image_url message parts on multimodal models',
 }
 
-export function getAttachmentProvider(providerId: ProviderId | string): AttachmentProvider | null {
+function getAttachmentProvider(providerId: ProviderId | string): AttachmentProvider | null {
   if (providerId === 'openai' || providerId === 'azure-openai') return 'openai'
   if (providerId === 'anthropic' || providerId === 'azure-anthropic') return 'anthropic'
   if (providerId === 'google' || providerId === 'vertex') return 'google'
@@ -207,6 +209,7 @@ export function getAttachmentProvider(providerId: ProviderId | string): Attachme
   if (providerId === 'together') return 'together'
   if (providerId === 'baseten') return 'baseten'
   if (providerId === 'nebius') return 'nebius'
+  if (providerId === 'vercel-ai-gateway') return 'vercel-ai-gateway'
   if (providerId === 'ollama' || providerId === 'ollama-cloud') return 'ollama'
   if (providerId === 'vllm') return 'vllm'
   if (providerId === 'litellm') return 'litellm'
@@ -425,6 +428,7 @@ function isMimeTypeSupportedByProvider(
     case 'together':
     case 'baseten':
     case 'nebius':
+    case 'vercel-ai-gateway':
     case 'ollama':
     case 'vllm':
     case 'litellm':

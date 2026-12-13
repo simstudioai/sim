@@ -523,13 +523,17 @@ export const knowledgeOperations = {
       ...ALL_PRINCIPAL_WITH_EXECUTOR_POLICY,
     })
   ),
+  /**
+   * A workspace file is as caller-chosen as an uploaded one, so it needs the same
+   * `knowledge.upload`; otherwise uploading to Files first would get around it.
+   */
   addWorkspaceFiles: defineKnowledgeOperation(
     defineWorkspaceOperation({
       id: 'knowledge.documents.add_workspace_files',
       oauthScope: 'api:write',
       minimumRole: 'write',
       workspaceApiKey: 'deny',
-      capability: 'knowledge.use',
+      capability: 'knowledge.upload',
       contentDelivery: 'none',
       ...HUMAN_AND_COPILOT_PRINCIPAL_POLICY,
     })

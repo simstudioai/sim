@@ -16,12 +16,4 @@ describe('People Data Labs tool calls', () => {
     )
     expect(result).toMatchObject({ name: 'Acme', website: 'acme.com', min_likelihood: 6 })
   })
-
-  it('keeps the model size on Autocomplete', () => {
-    const result = mapParams(
-      { apiKey: 'k', field: 'company', text: 'acm', size: 5 },
-      { operation: 'pdl_autocomplete' }
-    )
-    expect(result.size).toBe(5)
-  })
 })

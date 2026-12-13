@@ -21,6 +21,7 @@ import { executeModelRequestWithFallbacks } from '@/executor/utils/model-fallbac
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
 import type { ResolvedSecretInputPath } from '@/executor/utils/resolved-secret-trace-registry'
 import { resolveProxiedModelCost } from '@/providers/cost-policy'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 import { isAutoModel, SIM_AUTO_MODEL_ID } from '@/providers/models'
 import type { ProviderRequest } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'
@@ -87,7 +88,7 @@ export class RouterBlockHandler implements BlockHandler {
 
     const routerConfig = {
       prompt: modelInputProjection.value.prompt,
-      model: inputs.model || ROUTER.DEFAULT_MODEL,
+      model: inputs.model || resolveDeploymentDefaultModel(),
       apiKey: inputs.apiKey,
       vertexProject: inputs.vertexProject,
       vertexLocation: inputs.vertexLocation,
@@ -249,7 +250,7 @@ export class RouterBlockHandler implements BlockHandler {
 
     const routerConfig = {
       context: modelInputProjection.value.context,
-      model: inputs.model || ROUTER.DEFAULT_MODEL,
+      model: inputs.model || resolveDeploymentDefaultModel(),
       apiKey: inputs.apiKey,
       vertexProject: inputs.vertexProject,
       vertexLocation: inputs.vertexLocation,
@@ -473,7 +474,7 @@ export class RouterBlockHandler implements BlockHandler {
         hasResponseFormat,
         approxInputTokens: Math.ceil((systemPrompt.length + message.length) / 4),
       },
-      fallbackModel: ROUTER.DEFAULT_MODEL,
+      fallbackModel: resolveDeploymentDefaultModel(),
     })
 
     logger.info('Resolved sim-auto model for router', {

@@ -203,6 +203,7 @@ const SKIP_TRIGGER_PROVIDERS = new Set(['generic', 'rss', 'table', 'sim', 'slack
  * colours from the block registry.
  */
 const PROVIDER_TO_BLOCK_TYPE: Record<string, string> = {
+  'microsoft-ad': 'microsoft_ad',
   'microsoft-teams': 'microsoft_teams',
   'google-calendar': 'google_calendar',
   'google-drive': 'google_drive',
@@ -237,6 +238,7 @@ const TRIGGER_PROVIDER_DISPLAY_NAMES: Record<string, string> = {
   jira: 'Jira',
   lemlist: 'Lemlist',
   linear: 'Linear',
+  'microsoft-ad': 'Azure AD',
   'microsoft-teams': 'Microsoft Teams',
   notion: 'Notion',
   outlook: 'Outlook',
@@ -1310,13 +1312,31 @@ export function extractBlockSuppliedParamIds(
 }
 
 /**
+ * Replaces each `...NAME` in an operation options array with the elements of the same-file
+ * `const NAME = [...]`, so block versions can share one list. A spread that names no such array is
+ * left in place, for the caller to report as unreadable.
+ */
+function resolveConstArraySpreads(arrayContent: string, fileContent: string): string {
+  return arrayContent.replace(/\.\.\.(\w+)(?=\s*(?:,|$))/g, (spread, name: string) => {
+    const declaration = new RegExp(`^const ${name} = \\[`, 'm').exec(fileContent)
+    if (!declaration) return spread
+    const start = declaration.index + declaration[0].length - 1
+    const end = findMatchingClose(fileContent, start, '[', ']')
+    return end === -1 ? spread : fileContent.substring(start + 1, end - 1)
+  })
+}
+
+/**
  * Extract operation options from the subBlock with id: 'operation' (if present).
  * Preserves labels, operation identifiers and optional groups from the operation selector.
  * Identifiers construct tool IDs as `{blockType}_{id}`.
  * Parses the subBlocks array using brace/bracket counting to safely traverse
  * the nested structure without eval or a full AST parser.
  */
-function extractOperationsFromContent(blockContent: string): {
+function extractOperationsFromContent(
+  blockContent: string,
+  fileContent: string
+): {
   operations: BlockOperation[]
   unreadable: string[]
 } {
@@ -1349,7 +1369,10 @@ function extractOperationsFromContent(blockContent: string): {
         const optArrayStart = optionsMatch.index + optionsMatch[0].length - 1
         const optArrayEnd = findMatchingClose(objContent, optArrayStart, '[', ']')
         if (optArrayEnd === -1) return none
-        const optionsContent = objContent.substring(optArrayStart + 1, optArrayEnd - 1)
+        const optionsContent = resolveConstArraySpreads(
+          objContent.substring(optArrayStart + 1, optArrayEnd - 1),
+          fileContent
+        )
         const nonObjectOptions = stripSourceComments(optionsContent)
           .replace(/\{[^{}]*\}/g, '')
           .replace(/[\s,]/g, '')
@@ -2157,7 +2180,7 @@ async function writeIntegrationsJson(iconMapping: Record<string, IconRef>): Prom
           .replace(/^-|-$/g, '')
 
         const authType = extractAuthType(fileContent)
-        const oauthServiceId = authType === 'oauth' ? extractOAuthServiceId(fileContent) : undefined
+        const oauthServiceId = extractOAuthServiceId(fileContent)
         // OAuth integrations resolve their connect UI through the service id
         // (see `resolveOAuthServiceForIntegration`), so fail loudly rather than
         // shipping a catalog entry that silently falls back to the API-key path.
@@ -2216,6 +2239,10 @@ export interface IntegrationMetadata {
   slug: string
   name: string
   authType: 'oauth' | 'api-key' | 'none'
+  /**
+   * \`OAUTH_PROVIDERS\` service behind the block's credential picker. Present for
+   * every block with one, including API-key blocks that save a service-account credential.
+   */
   oauthServiceId?: string
   bgColor: string
   integrationType: string
@@ -2379,7 +2406,7 @@ function extractSpreadSubBlocksOperations(
   for (const match of blockContent.matchAll(/\.\.\.(\w+Block)\.subBlocks\s*[,\]]/g)) {
     const declaration = declarations.find((candidate) => candidate.name === match[1])
     const operations = declaration
-      ? extractOperationsFromContent(declaration.content).operations
+      ? extractOperationsFromContent(declaration.content, fileContent).operations
       : []
     if (operations.length > 0) return operations
   }
@@ -2497,7 +2524,7 @@ function extractBlockConfigFromContent(
     }
 
     const { operations: ownOperations, unreadable: unreadableOperations } =
-      extractOperationsFromContent(blockContent)
+      extractOperationsFromContent(blockContent, fileContent)
     const unreadableActions = [
       ...unreadableAccess,
       ...unreadableOperations,

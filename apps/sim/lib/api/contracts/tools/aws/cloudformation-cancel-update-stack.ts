@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
 
@@ -32,12 +28,6 @@ export const awsCloudformationCancelUpdateStackContract = defineRouteContract({
   body: CancelUpdateStackSchema,
   response: { mode: 'json', schema: CancelUpdateStackResponseSchema },
 })
-export type AwsCloudformationCancelUpdateStackRequest = ContractBodyInput<
-  typeof awsCloudformationCancelUpdateStackContract
->
 export type AwsCloudformationCancelUpdateStackBody = ContractBody<
-  typeof awsCloudformationCancelUpdateStackContract
->
-export type AwsCloudformationCancelUpdateStackResponse = ContractJsonResponse<
   typeof awsCloudformationCancelUpdateStackContract
 >

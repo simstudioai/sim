@@ -47,10 +47,7 @@ export interface PromoteCopySelection {
  * (the wire contract enum) so TS fails to compile if the copyable enum grows a kind without a
  * selection key here, keeping the two in lockstep.
  */
-export const FORK_COPYABLE_KIND_TO_SELECTION_KEY: Record<
-  ForkCopyableKind,
-  keyof PromoteCopySelection
-> = {
+const FORK_COPYABLE_KIND_TO_SELECTION_KEY: Record<ForkCopyableKind, keyof PromoteCopySelection> = {
   'knowledge-base': 'knowledgeBases',
   table: 'tables',
   'custom-tool': 'customTools',

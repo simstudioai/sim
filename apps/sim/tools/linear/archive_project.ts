@@ -8,7 +8,8 @@ export const linearArchiveProjectTool: ToolConfig<
 > = {
   id: 'linear_archive_project',
   name: 'Linear Archive Project',
-  description: 'Archive a project in Linear',
+  description:
+    'Archive a project in Linear. Linear moves the project to the trash, the same as Delete Project',
   version: '1.0.0',
   effect: 'write',
 

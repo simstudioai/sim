@@ -307,9 +307,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'running':
       return (
         <Wrap isEditing={isEditing}>
-          <BadgeTooltip tip='The block is running.'>
-            <StatusBadge status='running' />
-          </BadgeTooltip>
+          <StatusBadge status='running' />
         </Wrap>
       )
 
@@ -319,7 +317,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
           <BadgeTooltip
             tip={
               kind.paused
-                ? 'Paused — waiting on input to resume.'
+                ? 'Paused until it gets input.'
                 : 'Waiting on an earlier block in this run.'
             }
           >
@@ -331,7 +329,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'cancelled':
       return (
         <Wrap isEditing={isEditing}>
-          <BadgeTooltip tip='Stopped before finishing — re-run to retry.'>
+          <BadgeTooltip tip='Stopped before finishing. Re-run to try again.'>
             <StatusBadge status='cancelled' />
           </BadgeTooltip>
         </Wrap>
@@ -340,7 +338,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'queued':
       return (
         <Wrap isEditing={isEditing}>
-          <BadgeTooltip tip='In line to run — starts when a batch slot opens.'>
+          <BadgeTooltip tip='Waiting for its turn to run.'>
             <Badge variant='gray' dot size='sm'>
               Queued
             </Badge>
@@ -455,7 +453,7 @@ export function CellRender({ kind, isEditing }: CellRenderProps): React.ReactEle
     case 'not-found':
       return (
         <Wrap isEditing={isEditing}>
-          <BadgeTooltip tip='No match found for this row.'>
+          <BadgeTooltip tip='No match found for this row'>
             <Badge variant='gray' dot size='sm'>
               Not found
             </Badge>

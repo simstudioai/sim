@@ -74,16 +74,6 @@ const EVALUATORS: Record<Entitlement, EntitlementEvaluator> = {
       readChangelogAvailability.execute({ principal, input: { workspaceId } }),
     organization: ({ organizationId }) => isChangelogEnabled(organizationId),
   },
-  /**
-   * The `workflows source` and `workspaces source` commands, generally available. Vestigial: the
-   * Mothership worker stopped gating them and the workflow-source skill on it in Mothership #1043.
-   * Delete this evaluator only after prod Mothership runs #1043, via the `contracts:sync` that
-   * drops the name.
-   */
-  [ENTITLEMENTS.workflowCode]: {
-    workspace: () => Promise.resolve(true),
-    organization: () => Promise.resolve(true),
-  },
   /** The organization Assistant's `search_people`; the People use cases re-check it. */
   [ENTITLEMENTS.people]: {
     assistant: ({ principal, organizationId }) =>
@@ -91,8 +81,8 @@ const EVALUATORS: Record<Entitlement, EntitlementEvaluator> = {
   },
   /**
    * `list_my_activity` in organization chats, generally available; its use case authorizes every
-   * call. Vestigial like `workflowCode`: delete it once the Mothership worker stops gating the
-   * tool on it, via the `contracts:sync` that drops the name.
+   * call. Vestigial: delete it once the Mothership worker stops gating the tool on it, via the
+   * `contracts:sync` that drops the name.
    */
   [ENTITLEMENTS.myActivity]: {
     assistant: () => Promise.resolve(true),

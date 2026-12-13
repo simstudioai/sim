@@ -11,7 +11,7 @@ export interface ExistingWebhookRegistration<TRow extends { id: string }> {
   row: TRow
 }
 
-export type WebhookRegistrationReconciliationAction<TDesired, TRow extends { id: string }> =
+type WebhookRegistrationReconciliationAction<TDesired, TRow extends { id: string }> =
   | {
       kind: 'reuse'
       triggerId: string

@@ -16,7 +16,7 @@ const DISCOVERY_HEADERS = {
  * Public Search clients and the first-party CLI use `none` for token exchange
  * and revocation. Introspection is not exposed by Sim's protocol routes.
  */
-export async function getOAuthProviderMetadata() {
+async function getOAuthProviderMetadata() {
   const metadata = await auth.api.getOAuthServerConfig()
   const {
     introspection_endpoint: _introspectionEndpoint,

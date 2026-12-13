@@ -9,9 +9,9 @@ import { getBaseUrl } from '@/lib/core/utils/urls'
 
 const logger = createLogger('AdminUsersQuery')
 
-export const ADMIN_USER_LIST_STALE_TIME = 30 * 1000
+const ADMIN_USER_LIST_STALE_TIME = 30 * 1000
 
-export const adminUserKeys = {
+const adminUserKeys = {
   all: ['adminUsers'] as const,
   lists: () => [...adminUserKeys.all, 'list'] as const,
   list: (offset: number, limit: number, searchQuery: string) =>
@@ -28,7 +28,7 @@ export interface AdminUser {
   banReason: string | null
 }
 
-export interface AddUserInput {
+interface AddUserInput {
   name: string
   email: string
   /**
@@ -63,7 +63,7 @@ function mapUser(u: {
   }
 }
 
-export interface AddUserResult {
+interface AddUserResult {
   user: AdminUser
   /**
    * Why the provisioning reset email could not be sent, when the account itself
@@ -75,7 +75,7 @@ export interface AddUserResult {
   resetEmailError?: string
 }
 
-export async function addUser({
+async function addUser({
   name,
   email,
   password,
@@ -90,7 +90,7 @@ export async function addUser({
     ...(password ? { password } : {}),
   })
   if (error) throw new Error(error.message ?? 'Failed to add user')
-  if (!data?.user) throw new Error('Better Auth did not return the created user')
+  if (!data?.user) throw new Error('Failed to add user')
 
   const user = mapUser(data.user)
   if (password) return { user }
@@ -223,7 +223,7 @@ export function useResetUserTwoFactor() {
   return useMutation({
     mutationFn: async ({ userId }: { userId: string; email: string }) => {
       const result = await client.admin.resetTwoFactor({ userId })
-      if (result.error) throw new Error(result.error.message ?? 'Could not reset two-factor')
+      if (result.error) throw new Error(result.error.message ?? 'Failed to reset two-factor')
       return result.data
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: adminUserKeys.lists() }),

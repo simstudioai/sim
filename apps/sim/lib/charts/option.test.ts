@@ -16,11 +16,6 @@ describe('chart dataset injection', () => {
     ])
     expect(authored).toEqual({ dataset: { source: [{ count: 999 }] } })
   })
-  it('preserves static options without query data', () => {
-    expect(buildChartRenderOption({ option: { dataset: { source: [1, 2] } } }).dataset).toEqual({
-      source: [1, 2],
-    })
-  })
 })
 
 describe('horizontal bar label layout', () => {

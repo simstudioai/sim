@@ -9,7 +9,7 @@ import {
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/menus/suggestion-menu-chrome'
 
 /** A labeled run of items; `index` is each item's flat position, used for keyboard nav + scroll. */
-export interface SuggestionGroup<T> {
+interface SuggestionGroup<T> {
   group: string
   items: { item: T; index: number }[]
 }

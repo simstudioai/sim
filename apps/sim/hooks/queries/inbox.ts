@@ -18,13 +18,12 @@ import {
 
 export type { InboxConfig, InboxSendersResponseBody }
 export type InboxTaskItem = InboxTask
-export type InboxTasksResponse = InboxTasksResponseBody
 
-export const INBOX_CONFIG_STALE_TIME = 30 * 1000
-export const INBOX_SENDER_LIST_STALE_TIME = 60 * 1000
-export const INBOX_TASK_LIST_STALE_TIME = 15 * 1000
+const INBOX_CONFIG_STALE_TIME = 30 * 1000
+const INBOX_SENDER_LIST_STALE_TIME = 60 * 1000
+const INBOX_TASK_LIST_STALE_TIME = 15 * 1000
 
-export const inboxKeys = {
+const inboxKeys = {
   all: ['inbox'] as const,
   configs: () => [...inboxKeys.all, 'config'] as const,
   config: (workspaceId: string) => [...inboxKeys.configs(), workspaceId] as const,

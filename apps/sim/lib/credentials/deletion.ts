@@ -1,10 +1,8 @@
-import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import * as schema from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, eq, inArray, isNull, notExists, or, sql } from 'drizzle-orm'
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
-import type { NextRequest } from 'next/server'
 import {
   type ResourceOwner,
   type ResourceScope,
@@ -24,67 +22,9 @@ export type CredentialDeleteReason =
   | 'copilot_delete'
   | 'env_prune'
 
-interface DeleteCredentialParams {
-  credentialId: string
-  actorId: string
-  actorName?: string | null
-  actorEmail?: string | null
-  reason: CredentialDeleteReason
-  request?: NextRequest
-}
-
 export interface DeleteConnectionCredentialParams extends ResourceOwner {
   credentialId: string
   reason: CredentialDeleteReason
-}
-
-/**
- * Clears all stored references to the credential, deletes the row, and
- * records an audit entry. Idempotent when the row no longer exists.
- */
-export async function deleteCredential(params: DeleteCredentialParams): Promise<void> {
-  const { credentialId, actorId, actorName, actorEmail, reason, request } = params
-
-  const [row] = await db
-    .select({
-      id: schema.credential.id,
-      workspaceId: schema.credential.workspaceId,
-      organizationId: schema.credential.organizationId,
-      type: schema.credential.type,
-      displayName: schema.credential.displayName,
-      providerId: schema.credential.providerId,
-      accountId: schema.credential.accountId,
-    })
-    .from(schema.credential)
-    .where(eq(schema.credential.id, credentialId))
-    .limit(1)
-
-  if (!row) return
-
-  await clearCredentialRefs(credentialId, resourceScopeFromOwner(row))
-
-  await db.delete(schema.credential).where(eq(schema.credential.id, credentialId))
-
-  recordAudit({
-    workspaceId: row.workspaceId,
-    actorId,
-    actorName: actorName ?? undefined,
-    actorEmail: actorEmail ?? undefined,
-    action: AuditAction.CREDENTIAL_DELETED,
-    resourceType: AuditResourceType.CREDENTIAL,
-    resourceId: credentialId,
-    resourceName: row.displayName,
-    description: `Deleted ${row.type} credential "${row.displayName}" (${reason})`,
-    metadata: {
-      reason,
-      credentialType: row.type,
-      providerId: row.providerId,
-      accountId: row.accountId,
-    },
-    request,
-  })
-
-  logger.info('Deleted credential', { credentialId, workspaceId: row.workspaceId, reason })
 }
 
 /** Clears references and deletes one connection without surface audit attribution. */

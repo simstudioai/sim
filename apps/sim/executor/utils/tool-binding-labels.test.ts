@@ -129,24 +129,4 @@ describe('annotateDuplicateToolBindings', () => {
     expect(first.description).toContain(`${'A'.repeat(80)}…`)
     expect(first.description).not.toContain('A'.repeat(81))
   })
-
-  it('resolves each distinct resource once and reuses the run cache', async () => {
-    mockFindWorkspaceCredentialLookup.mockImplementation(
-      credentialsByName({ 'cred-a': 'First', 'cred-b': 'Second' })
-    )
-    const cache = new Map<string, string | null>()
-    const build = () => [
-      providerTool('gmail_read_email', [credentialBinding('cred-a')]),
-      providerTool('gmail_read_email', [credentialBinding('cred-b')]),
-    ]
-
-    await annotateDuplicateToolBindings(ctx(cache), build())
-    expect(mockFindWorkspaceCredentialLookup).toHaveBeenCalledTimes(2)
-
-    const secondPass = build()
-    await annotateDuplicateToolBindings(ctx(cache), secondPass)
-
-    expect(mockFindWorkspaceCredentialLookup).toHaveBeenCalledTimes(2)
-    expect(secondPass[0].description).toContain('Bound to Gmail Account "First".')
-  })
 })

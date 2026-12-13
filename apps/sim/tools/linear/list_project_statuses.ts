@@ -3,7 +3,7 @@ import type {
   LinearListProjectStatusesResponse,
 } from '@/tools/linear/types'
 import { PAGE_INFO_OUTPUT, PROJECT_STATUS_OUTPUT_PROPERTIES } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { linearAuthorizationHeader, linearPage } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListProjectStatusesTool: ToolConfig<
@@ -26,7 +26,7 @@ export const linearListProjectStatusesTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of statuses to return (default: 50)',
+      description: 'Number of statuses to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
@@ -72,8 +72,7 @@ export const linearListProjectStatusesTool: ToolConfig<
         }
       `,
       variables: {
-        first: params.first ? Number(params.first) : 50,
-        after: params.after?.trim() || undefined,
+        ...linearPage(params),
       },
     }),
   },

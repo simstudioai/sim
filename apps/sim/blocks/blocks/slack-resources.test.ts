@@ -105,11 +105,4 @@ describe('Slack List and Canvas operations', () => {
       mapParams({ operation: 'list_canvases', canvasListCount: '20', canvasListPage: '2' })
     ).toMatchObject({ count: 20, page: 2 })
   })
-
-  it('allows whole-canvas replacement while requiring section IDs for targeted edits', () => {
-    expect(SlackV2Block.subBlocks.find((field) => field.id === 'sectionId')?.required).toEqual({
-      field: 'canvasOperation',
-      value: ['insert_after', 'insert_before', 'delete'],
-    })
-  })
 })

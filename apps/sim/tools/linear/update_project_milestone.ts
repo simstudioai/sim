@@ -44,7 +44,7 @@ export const linearUpdateProjectMilestoneTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Updated target date (ISO 8601)',
+      description: 'Updated target date (YYYY-MM-DD)',
     },
   },
 

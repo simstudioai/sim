@@ -8,7 +8,7 @@ export const linearDeleteProjectTool: ToolConfig<
 > = {
   id: 'linear_delete_project',
   name: 'Linear Delete Project',
-  description: 'Delete a project in Linear',
+  description: 'Delete a project in Linear. Linear moves the project to the trash',
   version: '1.0.0',
   effect: 'write',
 

@@ -163,9 +163,7 @@ export async function requireSkillEditorAccess(
   }
 }
 
-export type SkillEditorTarget =
-  | { kind: 'user_id'; userId: string }
-  | { kind: 'email'; email: string }
+type SkillEditorTarget = { kind: 'user_id'; userId: string } | { kind: 'email'; email: string }
 
 async function resolveSkillEditorTarget(
   context: SkillContext,

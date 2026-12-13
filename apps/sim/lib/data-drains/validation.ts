@@ -70,7 +70,7 @@ const RESERVED_WEBHOOK_SIGNATURE_HEADER_NAMES = new Set([
 ])
 
 export const dataDrainSourceSchema = z.enum(SOURCE_TYPES)
-export const dataDrainDestinationTypeSchema = z.enum(DESTINATION_TYPES)
+const dataDrainDestinationTypeSchema = z.enum(DESTINATION_TYPES)
 export const dataDrainCadenceSchema = z.enum(CADENCE_TYPES)
 export const dataDrainRunStatusSchema = z.enum(['running', 'success', 'failed'])
 export const dataDrainRunTriggerSchema = z.enum(['cron', 'manual'])
@@ -348,7 +348,7 @@ const webhookCredentialsBodySchema = z.object({
  * `destinationCredentials`. On update, omitting `destinationCredentials`
  * leaves the encrypted blob in place.
  */
-export const dataDrainDestinationBodySchema = z.discriminatedUnion('destinationType', [
+const dataDrainDestinationBodySchema = z.discriminatedUnion('destinationType', [
   z.object({
     destinationType: z.literal('sentinel'),
     destinationConfig: sentinelConfigSchema,

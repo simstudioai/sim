@@ -450,21 +450,3 @@ async function evaluateOrganizationMemberUsageLimit(
       : undefined,
   }
 }
-
-/**
- * Account-scoped usage gate for operations without a workspace payer.
- *
- * Workspace-hosted operations must resolve a billing attribution snapshot and
- * use `checkAttributedUsageLimits` so the workspace payer pool and exact
- * `(organizationId, actorUserId)` member cap are enforced.
- */
-export async function checkActorUsageLimits(
-  userId: string
-): Promise<{ isExceeded: boolean; message?: string; scope?: 'pooled' | 'member' }> {
-  const pooled = await checkServerSideUsageLimits(userId)
-  if (pooled.isExceeded) {
-    return { isExceeded: true, message: pooled.message, scope: 'pooled' }
-  }
-
-  return { isExceeded: false }
-}

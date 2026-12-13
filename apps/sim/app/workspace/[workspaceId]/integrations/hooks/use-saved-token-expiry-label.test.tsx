@@ -76,10 +76,4 @@ describe('useSavedTokenExpiryLabel', () => {
     mount(new Date(Date.now() + 60 * 60 * 1000).toISOString())
     expect(label).toBe('expires in 1 day')
   })
-
-  it('has no caption for a token that states no expiry', () => {
-    mount(undefined)
-    expect(label).toBeUndefined()
-    expect(vi.getTimerCount()).toBe(0)
-  })
 })

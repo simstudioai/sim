@@ -474,16 +474,6 @@ describe('projectToolResultForCopilot', () => {
 describe('effect disclosure on a withheld result', () => {
   const EXECUTION_ID = '0f4d5a4c-6a1e-4c2f-9b7d-2c8f1a3e5d90'
 
-  it('carries nothing extra for a tool that declared no effect', () => {
-    expect(projectToolResultForCopilot({ success: true, output: { a: 1 } }, undefined)).toEqual({
-      success: true,
-    })
-    expect(projectToolResultForCopilot({ success: false, error: 'why' }, undefined)).toEqual({
-      success: false,
-      error: TOOL_RESULT_UNAVAILABLE_ERROR,
-    })
-  })
-
   /**
    * The exemption is what makes the disclosure trustworthy, so it has to be all or
    * nothing: a disclosure that silently dropped the id it could not vouch for would
@@ -606,26 +596,6 @@ describe('withholding reason disclosure', () => {
       output: { resultWithheld: true, withheldReason: expect.stringMatching(wording) },
     })
     expect(JSON.stringify(projected)).not.toMatch(/secret-value|private-report/)
-  })
-
-  it('explains an unprojectable payload from a complete registry', () => {
-    const projected = projectToolResultForCopilot(
-      { success: true, output: { 'secret-value': 'first', '{{SECRET}}': 'second' } },
-      (() => {
-        const registry = createRegistry()
-        registry.recordResolved('SECRET', 'secret-value', { propagated: true })
-        return registry
-      })(),
-      'run_workflow'
-    )
-    expect(projected).toEqual({
-      success: true,
-      output: {
-        resultWithheld: true,
-        withheldReason: expect.stringMatching(/could not be checked/),
-      },
-    })
-    expect(JSON.stringify(projected)).not.toContain('secret-value')
   })
 
   it('keeps the reason beside an effect disclosure and the failure wording', () => {

@@ -16,8 +16,8 @@ const logger = createLogger('EnvironmentQueries')
 /**
  * Query key factories for environment variable queries
  */
-export const PERSONAL_ENVIRONMENT_STALE_TIME = 60 * 1000
-export const WORKSPACE_ENVIRONMENT_STALE_TIME = 60 * 1000
+const PERSONAL_ENVIRONMENT_STALE_TIME = 60 * 1000
+const WORKSPACE_ENVIRONMENT_STALE_TIME = 60 * 1000
 
 export const environmentKeys = {
   all: ['environment'] as const,

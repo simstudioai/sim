@@ -53,6 +53,7 @@ beforeAll(async () => {
     'organization',
     'member',
     'subscription',
+    'subscription_sponsorship',
     'user',
     'user_stats',
     'invitation',

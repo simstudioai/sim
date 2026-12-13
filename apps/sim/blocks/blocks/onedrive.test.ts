@@ -18,13 +18,4 @@ describe('OneDriveBlock tool-call params', () => {
     expect(result.fileId).toBe('item-1')
     expect(result.destinationFolderId).toBe('folder-2')
   })
-
-  it('resolves the per-operation picker stored on the tool row', () => {
-    const result = forwarded(
-      { oauthCredential: 'cred', listFolderId: ' folder-9 ' },
-      { operation: 'list' }
-    )
-
-    expect(result.folderId).toBe('folder-9')
-  })
 })

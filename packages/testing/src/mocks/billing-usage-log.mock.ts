@@ -39,6 +39,14 @@ export class MockCumulativeUsagePeriodClosedError extends Error {
   }
 }
 
+/** Stand-in for `CumulativeUsagePeriodLimitError` with the real `name`, `eventKey`, and message. */
+export class MockCumulativeUsagePeriodLimitError extends Error {
+  constructor(readonly eventKey: string) {
+    super(`Cumulative usage event "${eventKey}" spans too many billing periods`)
+    this.name = 'CumulativeUsagePeriodLimitError'
+  }
+}
+
 /** Stand-in for `CumulativeUsageInFlightError` with the real `name`, `eventKey`, and message. */
 export class MockCumulativeUsageInFlightError extends Error {
   constructor(readonly eventKey: string) {
@@ -117,6 +125,7 @@ export const billingUsageLogMockFns = {
  * Static mock module for `@/lib/billing/core/usage-log`. Constants carry the real values;
  * `CumulativeUsageContextMismatchError` is {@link MockCumulativeUsageContextMismatchError},
  * `CumulativeUsagePeriodClosedError` is {@link MockCumulativeUsagePeriodClosedError},
+ * `CumulativeUsagePeriodLimitError` is {@link MockCumulativeUsagePeriodLimitError},
  * `CumulativeUsageInFlightError` is {@link MockCumulativeUsageInFlightError}, and
  * `UnknownUsageCursorError` is {@link MockUnknownUsageCursorError}.
  *
@@ -132,6 +141,7 @@ export const billingUsageLogMock = {
   UNKNOWN_CURSOR_MESSAGE,
   CumulativeUsageContextMismatchError: MockCumulativeUsageContextMismatchError,
   CumulativeUsagePeriodClosedError: MockCumulativeUsagePeriodClosedError,
+  CumulativeUsagePeriodLimitError: MockCumulativeUsagePeriodLimitError,
   CumulativeUsageInFlightError: MockCumulativeUsageInFlightError,
   UnknownUsageCursorError: MockUnknownUsageCursorError,
   isUnbilledUsageCategory: billingUsageLogMockFns.mockIsUnbilledUsageCategory,

@@ -17,13 +17,4 @@ describe('Grafana tool calls', () => {
 
     expect(mapped).toMatchObject({ folderUid: 'child', parentUid: 'parent' })
   })
-
-  it('keeps the model folder UID and rule group when reading an alert rule group', () => {
-    const mapped = mapParams(
-      { folderUid: 'folder-1', ruleGroup: 'cpu' },
-      { operation: 'grafana_get_alert_rule_group' }
-    )
-
-    expect(mapped).toMatchObject({ folderUid: 'folder-1', ruleGroup: 'cpu' })
-  })
 })

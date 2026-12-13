@@ -1,4 +1,4 @@
-import type { ScopedTerminalCommandEvent, ScopedTerminalTabsState } from '@sim/terminal-protocol'
+import type { ScopedTerminalTabsState } from '@sim/terminal-protocol'
 import { libDesktopMock, libDesktopMockFns } from '@sim/testing/mocks/lib-desktop.mock'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -126,18 +126,8 @@ import {
 libDesktopMockFns.mockGetDesktopBridge.mockReturnValue({ terminal: bridgeTerminal })
 
 describe('terminal transport chat scopes', () => {
-  /** Vitest clears mock call history before every test, so keep the registrations. */
-  const registrations = {
-    onTabs: [] as unknown[][],
-    onCommand: [] as unknown[][],
-    onScopeSuspended: [] as unknown[][],
-  }
-
   beforeAll(() => {
     initTerminalTransport()
-    registrations.onTabs = [...onTabs.mock.calls]
-    registrations.onCommand = [...onCommand.mock.calls]
-    registrations.onScopeSuspended = [...onScopeSuspended.mock.calls]
   })
 
   beforeEach(() => {
@@ -239,27 +229,6 @@ describe('terminal transport chat scopes', () => {
 
     expect(nativeStart).toHaveBeenCalledWith({ cols: 80, rows: 24 }, 'chat-b')
     expect(nativeOpenTerminal).not.toHaveBeenCalled()
-  })
-
-  it('routes pushed tab and command state to the scope carried by each event', () => {
-    const tabsListener = registrations.onTabs[0][0] as (state: ScopedTerminalTabsState) => void
-    const commandListener = registrations.onCommand[0][0] as (
-      event: ScopedTerminalCommandEvent
-    ) => void
-    const tabs = { scopeId: 'chat-a', tabs: [] as [], activeTerminalId: null }
-    const command = {
-      scopeId: 'chat-b',
-      terminalId: 'same-id',
-      phase: 'start' as const,
-      command: 'bun test',
-      toolCallId: 'tool-b',
-    }
-
-    tabsListener(tabs)
-    commandListener(command)
-
-    expect(setTabs).toHaveBeenCalledWith(tabs)
-    expect(applyCommandEvent).toHaveBeenCalledWith(command)
   })
 
   it('separates output handlers for overlapping terminal ids', () => {

@@ -1,10 +1,12 @@
 import type { OneDriveToolParams, OneDriveUploadResponse } from '@/tools/onedrive/types'
+import { DRIVE_ID_PARAM } from '@/tools/onedrive/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const uploadTool: InternalToolConfig<OneDriveToolParams, OneDriveUploadResponse> = {
   id: 'onedrive_upload',
   name: 'Upload to OneDrive',
-  description: 'Upload a file to OneDrive',
+  description:
+    'Upload a file to OneDrive. Stored files over 250 MB are sent in fragments through an upload session (generated documents and pages stay limited to 250 MB)',
   version: '1.0',
   effect: 'write',
 
@@ -20,6 +22,7 @@ export const uploadTool: InternalToolConfig<OneDriveToolParams, OneDriveUploadRe
       visibility: 'hidden',
       description: 'The access token for the OneDrive API',
     },
+    driveId: DRIVE_ID_PARAM,
     fileName: {
       type: 'string',
       required: true,
@@ -64,6 +67,7 @@ export const uploadTool: InternalToolConfig<OneDriveToolParams, OneDriveUploadRe
     input: (params) => {
       return {
         accessToken: params.accessToken,
+        driveId: params.driveId ?? null,
         fileName: params.fileName,
         file: params.file ?? null,
         content: params.content ?? null,

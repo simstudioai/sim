@@ -7,6 +7,7 @@ const TOKEN_UTILITY_PATHS = [
   '/slack-search',
   '/credential-groups/enroll',
   '/enterprise/claim',
+  '/offers/claim',
 ] as const
 
 const GOOGLE_CAMPAIGN_PARAMETERS = [...UTM_PARAMETERS, ...GOOGLE_CLICK_ID_PARAMETERS] as const

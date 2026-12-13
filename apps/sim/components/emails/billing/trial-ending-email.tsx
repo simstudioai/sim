@@ -23,26 +23,19 @@ export function TrialEndingEmail({
   return (
     <EmailLayout
       preview={`Sim: Your ${planName} free trial ends ${endsOn}`}
+      recipientName={userName}
       showUnsubscribe={false}
     >
-      <Text style={baseStyles.greeting}>{userName ? `Hi ${userName},` : 'Hi,'}</Text>
-
       <Text style={baseStyles.paragraph}>
-        Your <EmailStrong>{planName}</EmailStrong> free trial ends on{' '}
-        <EmailStrong>{endsOn}</EmailStrong>. Your card will then be charged{' '}
-        <EmailStrong>{price}</EmailStrong>, and the plan's full credits replace the trial allowance.
+        Your {planName} free trial ends on <EmailStrong>{endsOn}</EmailStrong>. Your card will then
+        be charged <EmailStrong>{price}</EmailStrong>, and the plan&apos;s full credits replace the
+        trial allowance.
       </Text>
-
       <Text style={baseStyles.paragraph}>
-        Nothing to do if you want to keep {planName}. To stop before the charge, cancel in Settings
-        → Subscription before {endsOn}.
+        There&apos;s nothing to do if you want to keep {planName}. To stop before the charge, cancel
+        in Settings → Subscription before {endsOn}.
       </Text>
-
       <EmailButton href={billingLink}>Manage subscription</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>Sent once, a few days before your trial ends.</Text>
     </EmailLayout>
   )
 }

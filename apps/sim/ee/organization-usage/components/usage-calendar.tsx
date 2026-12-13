@@ -23,7 +23,7 @@ export function UsageCalendar({ organizationId, timezone, workspaceId }: UsageCa
         <ChartFrame
           height={172}
           loading={calendar.isPending}
-          error={calendar.isError ? 'Could not load daily usage' : undefined}
+          error={calendar.isError ? 'Failed to load daily usage' : undefined}
           onRetry={() => void calendar.refetch()}
         >
           {null}

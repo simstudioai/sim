@@ -13,11 +13,3 @@ export const introspectionResponseSchema = z
     message: z.string(),
   })
   .passthrough()
-
-export const supabaseStorageUploadResponseSchema = z.object({
-  success: z.literal(true),
-  output: z.object({
-    message: z.string(),
-    results: z.record(z.string(), z.unknown()),
-  }),
-})

@@ -1,5 +1,9 @@
 import { githubRepoPath } from '@/tools/github/request-path'
-import type { CreateReleaseParams, ReleaseResponse } from '@/tools/github/types'
+import type {
+  CreateReleaseParams,
+  CreateReleaseV2Params,
+  ReleaseResponse,
+} from '@/tools/github/types'
 import {
   RELEASE_ASSET_OUTPUT_PROPERTIES,
   RELEASE_OUTPUT_PROPERTIES,
@@ -7,6 +11,30 @@ import {
 } from '@/tools/github/types'
 import { GITHUB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+
+function createReleaseBody(params: CreateReleaseParams): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    tag_name: params.tag_name,
+  }
+
+  if (params.target_commitish) {
+    body.target_commitish = params.target_commitish
+  }
+  if (params.name) {
+    body.name = params.name
+  }
+  if (params.body) {
+    body.body = params.body
+  }
+  if (params.draft !== undefined) {
+    body.draft = params.draft
+  }
+  if (params.prerelease !== undefined) {
+    body.prerelease = params.prerelease
+  }
+
+  return body
+}
 
 export const createReleaseTool: ToolConfig<CreateReleaseParams, ReleaseResponse> = {
   id: 'github_create_release',
@@ -87,29 +115,7 @@ export const createReleaseTool: ToolConfig<CreateReleaseParams, ReleaseResponse>
       Authorization: `Bearer ${params.apiKey}`,
       'X-GitHub-Api-Version': '2022-11-28',
     }),
-    body: (params) => {
-      const body: any = {
-        tag_name: params.tag_name,
-      }
-
-      if (params.target_commitish) {
-        body.target_commitish = params.target_commitish
-      }
-      if (params.name) {
-        body.name = params.name
-      }
-      if (params.body) {
-        body.body = params.body
-      }
-      if (params.draft !== undefined) {
-        body.draft = params.draft
-      }
-      if (params.prerelease !== undefined) {
-        body.prerelease = params.prerelease
-      }
-
-      return body
-    },
+    body: createReleaseBody,
   },
 
   transformResponse: async (response) => {
@@ -166,14 +172,40 @@ Download URLs:
   },
 }
 
-export const createReleaseV2Tool: ToolConfig = {
+export const createReleaseV2Tool: ToolConfig<CreateReleaseV2Params> = {
   id: 'github_create_release_v2',
   name: createReleaseTool.name,
   description: createReleaseTool.description,
   version: '2.0.0',
   effect: 'write',
-  params: createReleaseTool.params,
-  request: createReleaseTool.request,
+  params: {
+    ...createReleaseTool.params,
+    generate_release_notes: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Generate the release name and notes automatically. A given name is kept, and a given body is placed before the generated notes.',
+    },
+    make_latest: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Whether to mark this as the latest release: true, false, or legacy (by creation date and version). Drafts and prereleases cannot be the latest.',
+    },
+  },
+  request: {
+    ...createReleaseTool.request,
+    body: (params) => ({
+      ...createReleaseBody(params),
+      ...(String(params.generate_release_notes ?? '')
+        ? { generate_release_notes: params.generate_release_notes }
+        : {}),
+      // A model may send the boolean `false`, which must not fall back to GitHub's default of true.
+      ...(String(params.make_latest ?? '') ? { make_latest: String(params.make_latest) } : {}),
+    }),
+  },
   oauth: createReleaseTool.oauth,
   transformResponse: async (response: Response) => {
     const data = await response.json()

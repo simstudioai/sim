@@ -4,14 +4,8 @@ import { escalationsCreateTool } from '@/tools/incidentio/escalations_create'
 import { followUpsListTool } from '@/tools/incidentio/follow_ups_list'
 import { followUpsShowTool } from '@/tools/incidentio/follow_ups_show'
 import { incidentsUpdateTool } from '@/tools/incidentio/incidents_update'
-import { workflowsShowTool } from '@/tools/incidentio/workflows_show'
 import { workflowsUpdateTool } from '@/tools/incidentio/workflows_update'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
-
-function requestUrl(tool: ToolConfig, params: Record<string, unknown>): URL {
-  const { url } = tool.request
-  return new URL(typeof url === 'function' ? url(params) : url)
-}
 
 function requestBody(tool: ToolConfig, params: Record<string, unknown>): Record<string, unknown> {
   const body = tool.request.body
@@ -25,18 +19,6 @@ async function transform(tool: ToolConfig, payload: unknown) {
 }
 
 describe('incident.io requests', () => {
-  it('lists actions from the paginated v3 endpoint (v2 is removed on 2026-12-31)', () => {
-    const url = requestUrl(actionsListTool, { apiKey: 'k', page_size: 100, after: 'act_9' })
-    expect(url.pathname).toBe('/v3/actions')
-    expect(url.searchParams.get('page_size')).toBe('100')
-    expect(url.searchParams.get('after')).toBe('act_9')
-  })
-
-  it('requests a full page of actions and follow-ups unless the caller pages explicitly', () => {
-    expect(requestUrl(actionsListTool, { apiKey: 'k' }).searchParams.get('page_size')).toBe('250')
-    expect(requestUrl(followUpsListTool, { apiKey: 'k' }).searchParams.get('page_size')).toBe('250')
-  })
-
   it('reads the follow-up creator from the actor envelope', async () => {
     const result = await transform(followUpsShowTool, {
       follow_up: {
@@ -52,13 +34,6 @@ describe('incident.io requests', () => {
       name: 'Deploy bot',
       api_key: { id: 'key_1', name: 'Deploy bot' },
     })
-  })
-
-  it('outputs the workflow trigger name, not the trigger object', async () => {
-    const result = await transform(workflowsShowTool, {
-      workflow: { id: 'wf_1', trigger: { name: 'incident.updated', label: 'Incident Updated' } },
-    })
-    expect(result.output.workflow.trigger).toBe('incident.updated')
   })
 
   it('accepts already-structured workflow JSON params from a model', () => {

@@ -32,7 +32,7 @@ import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { permissionGroupKeys } from '@/hooks/queries/utils/permission-group-keys'
 import { workspaceUsageKeys } from '@/hooks/queries/utils/workspace-usage-keys'
 
-export const ACCESS_REQUESTS_POLL_INTERVAL = 30_000
+const ACCESS_REQUESTS_POLL_INTERVAL = 30_000
 export const ACCESS_REQUEST_PAGE_SIZE = ACCESS_REQUEST_LIST_PAGE_SIZE
 
 export function useDiscoverAccessRequests(query: DiscoverAccessRequestsQuery, enabled = true) {

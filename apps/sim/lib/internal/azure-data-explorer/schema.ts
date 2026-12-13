@@ -39,7 +39,7 @@ export function resolveEntraAuthority(clusterHost: string): string {
   return MICROSOFT_CLOUDS[cloud.credentialClouds[0]].loginOrigin
 }
 
-export function checkAzureDataExplorerClusterUri(
+function checkAzureDataExplorerClusterUri(
   rawUrl: string,
   label = 'clusterUri'
 ): { ok: true; url: URL } | { ok: false; message: string } {

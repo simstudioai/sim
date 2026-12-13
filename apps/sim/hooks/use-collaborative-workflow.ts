@@ -727,9 +727,7 @@ export function useCollaborativeWorkflow() {
         }
       } catch (error) {
         logger.error(`Failed to fetch workflow data after ${reason}`, { error })
-        failLatestReconciliation(
-          'Failed to sync the latest workflow changes. Refresh and try again.'
-        )
+        failLatestReconciliation('Failed to load the latest changes. Refresh and try again.')
         return false
       }
 
@@ -740,7 +738,7 @@ export function useCollaborativeWorkflow() {
 
       if (!workflowState) {
         logger.error(`No state found in workflow data after ${reason}`, { workflowId })
-        failLatestReconciliation('No workflow state was returned while syncing latest changes.')
+        failLatestReconciliation('Failed to load the latest changes. Refresh and try again.')
         return false
       }
 
@@ -904,7 +902,7 @@ export function useCollaborativeWorkflow() {
             diffStore.clearExternalUpdatePending(workflowId)
             diffStore.setWorkflowReconciliationError(
               workflowId,
-              'Failed to save local workflow changes before syncing external updates.'
+              'Failed to save your changes, so the latest updates were not loaded.'
             )
             return
           }
@@ -1130,7 +1128,7 @@ export function useCollaborativeWorkflow() {
 
       if (conflict?.reason === 'reserved') {
         logger.error(`Cannot rename block to reserved name: "${trimmedName}"`)
-        toast.error(`"${trimmedName}" is a reserved name and cannot be used`)
+        toast.error(`"${trimmedName}" is a reserved name`)
         return { success: false, error: `"${trimmedName}" is a reserved name` }
       }
 

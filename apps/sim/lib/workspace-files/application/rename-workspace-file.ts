@@ -16,7 +16,7 @@ import { fileOperations } from '@/lib/workspace-files/application/operations'
 
 const logger = createLogger('RenameWorkspaceFile')
 
-export interface RenameWorkspaceFileInput extends WorkspaceFileTargetInput {
+interface RenameWorkspaceFileInput extends WorkspaceFileTargetInput {
   name: string
 }
 

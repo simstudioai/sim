@@ -291,7 +291,7 @@ const WORKSPACE_KEY_PATTERN = /^workspace\/([a-f0-9-]{36})\/(\d+)-([a-z0-9]+)-(.
  * Check if a key matches workspace file pattern
  * Format: workspace/{workspaceId}/{timestamp}-{random}-{filename}
  */
-export function matchesWorkspaceFilePattern(key: string): boolean {
+function matchesWorkspaceFilePattern(key: string): boolean {
   if (!key || key.startsWith('/api/') || key.startsWith('http')) {
     return false
   }
@@ -1260,7 +1260,7 @@ export function suffixedName(name: string, n: number): string {
 const MAX_CHAT_DISPLAY_NAME_RETRIES = 1000
 
 /** Postgres constraint name for the partial unique index on `(chat_id, display_name)`. */
-export const CHAT_DISPLAY_NAME_INDEX = 'workspace_files_chat_display_name_unique'
+const CHAT_DISPLAY_NAME_INDEX = 'workspace_files_chat_display_name_unique'
 
 /**
  * The first `suffixedName(fileName, n)` free in the chat under {@link CHAT_DISPLAY_NAME_INDEX}.
@@ -1306,7 +1306,7 @@ async function nextFreeChatDisplayName(
  * it addresses another workspace, or it already has a `workspace_files` record
  * the caller does not own as an active chat upload.
  */
-export class WorkspaceFileKeyOwnershipError extends Error {
+class WorkspaceFileKeyOwnershipError extends Error {
   readonly code = 'KEY_NOT_OWNED' as const
   constructor(key: string) {
     super(`Storage key is not available for a chat attachment: ${key}`)
@@ -1532,7 +1532,7 @@ export async function trackChatUpload(
 /**
  * Check if a file with the same name already exists in workspace
  */
-export async function fileExistsInWorkspace(
+async function fileExistsInWorkspace(
   workspaceId: string,
   fileName: string,
   folderId?: string | null
@@ -3499,20 +3499,6 @@ export async function purgeCreatedWorkspaceFile(params: {
     reason: 'archive rollback',
   })
   return true
-}
-
-/**
- * Restore a soft-deleted workspace file.
- */
-export interface PermanentlyDeleteWorkspaceFileResult {
-  /** The record as it stood before its row was removed. */
-  file: WorkspaceFileRecord
-  /**
-   * Whether the stored object was removed. `false` means the row is gone but
-   * the object outlived it and is now an orphan for the storage sweep, which is
-   * a recoverable state; the reverse never happens by construction.
-   */
-  objectDeleted: boolean
 }
 
 export async function restoreWorkspaceFile(workspaceId: string, fileId: string): Promise<void> {

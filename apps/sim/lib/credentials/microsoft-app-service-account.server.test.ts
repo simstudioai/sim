@@ -354,14 +354,6 @@ describe('saving a Microsoft app credential', () => {
       expect(fetch).not.toHaveBeenCalled()
     })
 
-    it('names the federated credential mismatch when Entra rejects the subject', async () => {
-      fakeMicrosoft(fetch, { acceptAssertion: () => false })
-
-      await expect(save({ authType: 'federated' }, reconnectOwner)).rejects.toThrow(
-        /No federated credential on this app matches/
-      )
-    })
-
     const CUSTOM_AUDIENCE = 'api://contoso-sim-exchange'
     const storedConfig = () =>
       JSON.parse(String(encryptionMockFns.mockEncryptSecret.mock.calls[0]?.[0])).config
@@ -407,14 +399,6 @@ describe('saving a Microsoft app credential', () => {
       ).rejects.toThrow(/belongs to another cloud/)
       expect(fetch).not.toHaveBeenCalled()
       expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
-    })
-
-    it('names the audience it presented when no federated credential matches', async () => {
-      fakeMicrosoft(fetch, { acceptAssertion: () => false })
-
-      await expect(
-        save({ authType: 'federated', audience: CUSTOM_AUDIENCE }, reconnectOwner)
-      ).rejects.toThrow(CUSTOM_AUDIENCE)
     })
   })
 

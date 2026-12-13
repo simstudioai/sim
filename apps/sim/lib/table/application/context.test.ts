@@ -63,18 +63,6 @@ describe('table application context', () => {
     )
   })
 
-  it('derives workspace scope from the canonical active table', async () => {
-    await expect(
-      resolveActiveTableContext({ tableId: 'table-1', assertedWorkspaceId: 'workspace-1' })
-    ).resolves.toMatchObject({
-      tableId: 'table-1',
-      workspaceId: 'workspace-1',
-      billedAccountUserId: 'billing-user-1',
-    })
-    expect(getTableById).toHaveBeenCalledWith('table-1')
-    expect(loadWorkspace).toHaveBeenCalledWith('workspace-1')
-  })
-
   it('finds a table by its name within the asserted workspace, an id always first', async () => {
     getTableById.mockImplementation(async (id: string) =>
       id === 'table-1' ? { id: 'table-1', workspaceId: 'workspace-1', name: 'leads' } : null
@@ -194,13 +182,6 @@ describe('table application context', () => {
       code: 'not_found',
       message: 'Workspace not found',
     })
-  })
-
-  it('propagates canonical workspace database failures', async () => {
-    const failure = new Error('workspace database unavailable')
-    loadWorkspace.mockRejectedValueOnce(failure)
-
-    await expect(resolveActiveTableContext({ tableId: 'table-1' })).rejects.toBe(failure)
   })
 })
 

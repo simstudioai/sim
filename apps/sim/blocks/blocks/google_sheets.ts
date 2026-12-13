@@ -3,9 +3,13 @@ import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
+  blockFieldOrToolArg,
   createVersionedToolSelector,
+  failToolCallOnError,
   isToolCall,
   mapperOperation,
+  parseOptionalBooleanInput,
+  parseOptionalNumberInput,
   SERVICE_ACCOUNT_SUBBLOCKS,
   toolCallArg,
 } from '@/blocks/utils'
@@ -20,6 +24,196 @@ const SPREADSHEET_FIELD = ['spreadsheetId', 'manualSpreadsheetId'] as const
 
 /** Canonical basic/advanced pair for the sheet tab, on the v2 block only. */
 const SHEET_FIELD = ['sheetName', 'manualSheetName'] as const
+
+/** V2 operations that target one tab by its numeric ID (the `deleteSheetId` field). */
+const SHEET_ID_OPERATIONS = [
+  'delete_rows',
+  'delete_sheet',
+  'update_sheet_properties',
+  'insert_dimension',
+  'delete_columns',
+  'find_replace',
+  'sort_range',
+  'format_cells',
+  'delete_duplicates',
+  'trim_whitespace',
+  'set_data_validation',
+]
+
+/** Find and replace searches every sheet when no sheet ID is given. */
+const REQUIRED_SHEET_ID_OPERATIONS = SHEET_ID_OPERATIONS.filter((op) => op !== 'find_replace')
+
+/** V2 operations that take an A1 `range` on the chosen sheet. */
+const GRID_RANGE_OPERATIONS = [
+  'find_replace',
+  'sort_range',
+  'format_cells',
+  'delete_duplicates',
+  'trim_whitespace',
+  'set_data_validation',
+]
+
+/** Text-style dropdowns of Format Cells; each keeps, sets or clears its style. */
+const TEXT_STYLE_TOGGLES = [
+  { id: 'bold', title: 'Bold' },
+  { id: 'italic', title: 'Italic' },
+  { id: 'underline', title: 'Underline' },
+  { id: 'strikethrough', title: 'Strikethrough' },
+] as const
+
+/** V2 operations sent through `spreadsheets.batchUpdate` structure requests, mapped by {@link mapStructureParams}. */
+const STRUCTURE_OPERATIONS = new Set([
+  'add_sheet',
+  ...SHEET_ID_OPERATIONS.filter((op) => op !== 'delete_rows' && op !== 'delete_sheet'),
+])
+
+/** A Keep/On/Off dropdown (or a tool call's boolean) as the boolean to send, or undefined to keep. */
+function keepOrBoolean(value: unknown): boolean | undefined {
+  return value === 'keep' ? undefined : parseOptionalBooleanInput(value)
+}
+
+/** A "Keep as is" dropdown value as undefined, any other value as given. */
+function unlessKept(value: unknown): string | undefined {
+  return value === 'keep' || value === '' || value === null || value === undefined
+    ? undefined
+    : String(value)
+}
+
+function optionalString(value: unknown): string | undefined {
+  return value === undefined || value === null ? undefined : String(value)
+}
+
+/** A trimmed string, or undefined when blank. */
+function optionalText(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined
+  const text = String(value).trim()
+  return text || undefined
+}
+
+function requiredIndex(value: unknown, label: string): number {
+  const index = parseOptionalNumberInput(value, label, { integer: true, min: 0 })
+  if (index === undefined) throw new Error(`${label} is required`)
+  return index
+}
+
+/**
+ * Tool params for the batchUpdate structure operations. `params` carries the block's fields
+ * under the tool's param names (the sheet ID, title and index already resolved), so the canvas
+ * and a tool call map the same way. A blank field maps to an explicit `undefined`: the executor
+ * lays these params over the block's raw inputs, where `title` or `sheetId` can still hold a
+ * value typed for another operation, and the tools send only the fields that are set.
+ */
+function mapStructureParams(
+  operation: string,
+  params: Record<string, unknown>
+): Record<string, unknown> {
+  const base = { spreadsheetId: params.spreadsheetId, oauthCredential: params.oauthCredential }
+  const optionalNumber = (key: string, label: string) =>
+    parseOptionalNumberInput(params[key], label, { integer: true, min: 0 })
+  const toolParams = (fields: Record<string, unknown>) => ({ ...base, ...fields })
+
+  switch (operation) {
+    case 'add_sheet':
+      return toolParams({
+        title: optionalText(params.title),
+        index: optionalNumber('index', 'Tab position'),
+        rowCount: parseOptionalNumberInput(params.rowCount, 'Row count', { integer: true, min: 1 }),
+        columnCount: parseOptionalNumberInput(params.columnCount, 'Column count', {
+          integer: true,
+          min: 1,
+        }),
+      })
+    case 'update_sheet_properties':
+      return toolParams({
+        sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
+        title: optionalText(params.title),
+        index: optionalNumber('index', 'Tab position'),
+        frozenRowCount: optionalNumber('frozenRowCount', 'Frozen rows'),
+        frozenColumnCount: optionalNumber('frozenColumnCount', 'Frozen columns'),
+        tabColor: optionalText(params.tabColor),
+        hidden: keepOrBoolean(params.hidden),
+      })
+    case 'insert_dimension':
+      return toolParams({
+        sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
+        dimension: unlessKept(params.dimension) ?? 'ROWS',
+        startIndex: requiredIndex(params.startIndex, 'Start index'),
+        endIndex: requiredIndex(params.endIndex, 'End index'),
+        inheritFromBefore: parseOptionalBooleanInput(params.inheritFromBefore),
+      })
+    case 'delete_columns':
+      return toolParams({
+        sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
+        startIndex: requiredIndex(params.startIndex, 'Start index'),
+        endIndex: requiredIndex(params.endIndex, 'End index'),
+      })
+    case 'find_replace':
+      return toolParams({
+        sheetId: optionalNumber('sheetId', 'Sheet ID'),
+        range: optionalText(params.range),
+        find: optionalString(params.find),
+        replacement: optionalString(params.replacement),
+        matchCase: parseOptionalBooleanInput(params.matchCase),
+        matchEntireCell: parseOptionalBooleanInput(params.matchEntireCell),
+        searchByRegex: parseOptionalBooleanInput(params.searchByRegex),
+        includeFormulas: parseOptionalBooleanInput(params.includeFormulas),
+      })
+    case 'sort_range':
+      return toolParams({
+        sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
+        range: optionalText(params.range),
+        sortColumn: optionalText(params.sortColumn),
+        sortOrder: unlessKept(params.sortOrder),
+      })
+    case 'format_cells': {
+      const numberFormatType = unlessKept(params.numberFormatType)
+      return toolParams({
+        sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
+        range: optionalText(params.range),
+        ...Object.fromEntries(TEXT_STYLE_TOGGLES.map(({ id }) => [id, keepOrBoolean(params[id])])),
+        fontSize: parseOptionalNumberInput(params.fontSize, 'Font size', { integer: true, min: 1 }),
+        fontFamily: optionalText(params.fontFamily),
+        textColor: optionalText(params.textColor),
+        backgroundColor: optionalText(params.backgroundColor),
+        horizontalAlignment: unlessKept(params.horizontalAlignment),
+        verticalAlignment: unlessKept(params.verticalAlignment),
+        wrapStrategy: unlessKept(params.wrapStrategy),
+        numberFormatType,
+        numberFormatPattern: numberFormatType && optionalText(params.numberFormatPattern),
+      })
+    }
+    case 'delete_duplicates':
+      return toolParams({
+        sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
+        range: optionalText(params.range),
+        comparisonColumns: optionalText(params.comparisonColumns),
+      })
+    case 'trim_whitespace':
+      return toolParams({
+        sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
+        range: optionalText(params.range),
+      })
+    case 'set_data_validation': {
+      const validationType = unlessKept(params.validationType) ?? 'list'
+      return toolParams({
+        sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
+        range: optionalText(params.range),
+        validationType,
+        listValues: validationType === 'list' ? params.listValues : undefined,
+        strict: validationType === 'clear' ? undefined : parseOptionalBooleanInput(params.strict),
+        inputMessage: validationType === 'clear' ? undefined : optionalText(params.inputMessage),
+      })
+    }
+    default:
+      throw new Error(`Unhandled Google Sheets structure operation: ${operation}`)
+  }
+}
+
+const KEEP_ON_OFF_OPTIONS = [
+  { label: 'Keep as is', id: 'keep' },
+  { label: 'On', id: 'true' },
+  { label: 'Off', id: 'false' },
+]
 
 export const GoogleSheetsBlock: BlockConfig = {
   type: 'google_sheets',
@@ -315,6 +509,11 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
   },
   outputs: {
     data: { type: 'json', description: 'Sheet data' },
+    mayBeTruncated: {
+      type: 'boolean',
+      description:
+        'Present when a read had no range: true when the data reaches the edge of the default A1:Z1000 range',
+    },
     metadata: { type: 'json', description: 'Operation metadata' },
     updatedRange: { type: 'string', description: 'Updated range' },
     updatedRows: { type: 'number', description: 'Updated rows count' },
@@ -331,7 +530,7 @@ export const GoogleSheetsV2Block: BlockConfig = {
   authMode: AuthMode.OAuth,
   hideFromToolbar: false,
   longDescription:
-    'Select a sheet to read, write, append, update, or clear cell values. Create spreadsheets, inspect their metadata, copy sheets, and run batch range operations.',
+    'Select a sheet to read, write, append, update, or clear cell values. Create spreadsheets, inspect their metadata, add, rename, copy and delete sheets, insert or delete rows and columns, find and replace, sort, format cells, remove duplicates, trim whitespace, add dropdowns, and run batch range operations.',
   docsLink: 'https://docs.sim.ai/integrations/google_sheets',
   category: 'tools',
   integrationType: IntegrationType.Documents,
@@ -394,6 +593,53 @@ export const GoogleSheetsV2Block: BlockConfig = {
           { text: 'from', field: SPREADSHEET_FIELD, core: true },
         ],
         delete_spreadsheet: [{ text: 'Permanently delete', field: SPREADSHEET_FIELD, core: true }],
+        add_sheet: [
+          { text: 'Add sheet', field: 'sheetTitle', core: true },
+          { text: 'to', field: SPREADSHEET_FIELD, core: true },
+        ],
+        update_sheet_properties: [
+          { text: 'Update sheet', field: 'deleteSheetId', core: true },
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+        ],
+        insert_dimension: [
+          { text: 'Insert', field: 'dimension', core: true },
+          { text: 'into sheet', field: 'deleteSheetId', core: true },
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+        ],
+        delete_columns: [
+          { text: 'Delete columns from sheet', field: 'deleteSheetId', core: true },
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+        ],
+        find_replace: [
+          { text: 'Replace', field: 'find', core: true },
+          { text: 'with', field: 'replacement' },
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+        ],
+        sort_range: [
+          { text: 'Sort', field: 'range' },
+          { text: 'by column', field: 'sortColumn', core: true },
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+        ],
+        format_cells: [
+          { text: 'Format', field: 'range', core: true },
+          { text: 'on sheet', field: 'deleteSheetId' },
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+        ],
+        delete_duplicates: [
+          { text: 'Remove duplicates on sheet', field: 'deleteSheetId', core: true },
+          { text: 'in range', field: 'range' },
+          { text: 'of', field: SPREADSHEET_FIELD, core: true },
+        ],
+        trim_whitespace: [
+          { text: 'Trim whitespace on sheet', field: 'deleteSheetId', core: true },
+          { text: 'in range', field: 'range' },
+          { text: 'of', field: SPREADSHEET_FIELD, core: true },
+        ],
+        set_data_validation: [
+          { text: 'Set', field: 'validationType', core: true },
+          { text: 'validation on', field: 'range', core: true },
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+        ],
       },
     },
   },
@@ -417,6 +663,16 @@ export const GoogleSheetsV2Block: BlockConfig = {
         { label: 'Delete Rows', id: 'delete_rows' },
         { label: 'Delete Sheet', id: 'delete_sheet' },
         { label: 'Delete Spreadsheet', id: 'delete_spreadsheet' },
+        { label: 'Add Sheet', id: 'add_sheet' },
+        { label: 'Update Sheet Properties', id: 'update_sheet_properties' },
+        { label: 'Insert Rows or Columns', id: 'insert_dimension' },
+        { label: 'Delete Columns', id: 'delete_columns' },
+        { label: 'Find and Replace', id: 'find_replace' },
+        { label: 'Sort Range', id: 'sort_range' },
+        { label: 'Format Cells', id: 'format_cells' },
+        { label: 'Remove Duplicates', id: 'delete_duplicates' },
+        { label: 'Trim Whitespace', id: 'trim_whitespace' },
+        { label: 'Set Data Validation', id: 'set_data_validation' },
       ],
       value: () => 'read',
     },
@@ -856,24 +1112,336 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       title: 'Sheet ID',
       type: 'short-input',
       placeholder: 'Numeric ID of the sheet/tab (use Get Spreadsheet Info to find IDs)',
-      condition: { field: 'operation', value: ['delete_rows', 'delete_sheet'] },
-      required: true,
+      condition: { field: 'operation', value: SHEET_ID_OPERATIONS },
+      required: { field: 'operation', value: REQUIRED_SHEET_ID_OPERATIONS },
+    },
+    {
+      id: 'dimension',
+      title: 'Insert',
+      type: 'dropdown',
+      options: [
+        { label: 'Rows', id: 'ROWS' },
+        { label: 'Columns', id: 'COLUMNS' },
+      ],
+      value: () => 'ROWS',
+      condition: { field: 'operation', value: 'insert_dimension' },
     },
     {
       id: 'startIndex',
-      title: 'Start Row Index',
+      title: 'Start Index',
       type: 'short-input',
-      placeholder: '0-based, inclusive (e.g., 0 for the first row)',
-      condition: { field: 'operation', value: 'delete_rows' },
+      placeholder: '0-based, inclusive (0 is the first row, or column A)',
+      condition: {
+        field: 'operation',
+        value: ['delete_rows', 'insert_dimension', 'delete_columns'],
+      },
       required: true,
     },
     {
       id: 'endIndex',
-      title: 'End Row Index',
+      title: 'End Index',
       type: 'short-input',
-      placeholder: '0-based, exclusive (e.g., 5 to delete through the fifth row)',
-      condition: { field: 'operation', value: 'delete_rows' },
+      placeholder: '0-based, exclusive (e.g., 5 to cover through the fifth row, or column E)',
+      condition: {
+        field: 'operation',
+        value: ['delete_rows', 'insert_dimension', 'delete_columns'],
+      },
       required: true,
+    },
+    {
+      id: 'inheritFromBefore',
+      title: 'Copy Formatting From Before',
+      type: 'switch',
+      condition: { field: 'operation', value: 'insert_dimension' },
+      mode: 'advanced',
+    },
+    {
+      id: 'sheetTitle',
+      title: 'Sheet Name',
+      type: 'short-input',
+      placeholder: 'Name of the sheet/tab',
+      condition: { field: 'operation', value: ['add_sheet', 'update_sheet_properties'] },
+      required: { field: 'operation', value: 'add_sheet' },
+    },
+    {
+      id: 'sheetIndex',
+      title: 'Tab Position',
+      type: 'short-input',
+      placeholder: '0-based position of the tab (defaults to last)',
+      condition: { field: 'operation', value: ['add_sheet', 'update_sheet_properties'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'frozenRowCount',
+      title: 'Frozen Rows',
+      type: 'short-input',
+      placeholder: 'Rows to freeze at the top (0 unfreezes)',
+      condition: { field: 'operation', value: 'update_sheet_properties' },
+    },
+    {
+      id: 'frozenColumnCount',
+      title: 'Frozen Columns',
+      type: 'short-input',
+      placeholder: 'Columns to freeze at the left (0 unfreezes)',
+      condition: { field: 'operation', value: 'update_sheet_properties' },
+      mode: 'advanced',
+    },
+    {
+      id: 'tabColor',
+      title: 'Tab Color',
+      type: 'short-input',
+      placeholder: 'Hex color (e.g., #34A853)',
+      condition: { field: 'operation', value: 'update_sheet_properties' },
+      mode: 'advanced',
+    },
+    {
+      id: 'hidden',
+      title: 'Visibility',
+      type: 'dropdown',
+      options: [
+        { label: 'Keep as is', id: 'keep' },
+        { label: 'Hide sheet', id: 'true' },
+        { label: 'Show sheet', id: 'false' },
+      ],
+      value: () => 'keep',
+      condition: { field: 'operation', value: 'update_sheet_properties' },
+      mode: 'advanced',
+    },
+    {
+      id: 'find',
+      title: 'Find',
+      type: 'short-input',
+      placeholder: 'Text to find',
+      condition: { field: 'operation', value: 'find_replace' },
+      required: true,
+    },
+    {
+      id: 'replacement',
+      title: 'Replace With',
+      type: 'short-input',
+      placeholder: 'Replacement text (empty removes the matches)',
+      condition: { field: 'operation', value: 'find_replace' },
+    },
+    {
+      id: 'range',
+      title: 'Range',
+      type: 'short-input',
+      placeholder: 'A1 range without the sheet name (e.g., A2:D100). Empty for the whole sheet.',
+      condition: { field: 'operation', value: GRID_RANGE_OPERATIONS },
+      required: { field: 'operation', value: 'set_data_validation' },
+    },
+    {
+      id: 'matchCase',
+      title: 'Match Case',
+      type: 'switch',
+      condition: { field: 'operation', value: 'find_replace' },
+      mode: 'advanced',
+    },
+    {
+      id: 'matchEntireCell',
+      title: 'Match Entire Cell',
+      type: 'switch',
+      condition: { field: 'operation', value: 'find_replace' },
+      mode: 'advanced',
+    },
+    {
+      id: 'searchByRegex',
+      title: 'Use Regular Expression',
+      type: 'switch',
+      condition: { field: 'operation', value: 'find_replace' },
+      mode: 'advanced',
+    },
+    {
+      id: 'includeFormulas',
+      title: 'Search Formulas',
+      type: 'switch',
+      condition: { field: 'operation', value: 'find_replace' },
+      mode: 'advanced',
+    },
+    {
+      id: 'sortColumn',
+      title: 'Sort By Column',
+      type: 'short-input',
+      placeholder: 'Column letter (e.g., B)',
+      condition: { field: 'operation', value: 'sort_range' },
+      required: true,
+    },
+    {
+      id: 'sortOrder',
+      title: 'Sort Order',
+      type: 'dropdown',
+      options: [
+        { label: 'Ascending (A→Z)', id: 'ASCENDING' },
+        { label: 'Descending (Z→A)', id: 'DESCENDING' },
+      ],
+      value: () => 'ASCENDING',
+      condition: { field: 'operation', value: 'sort_range' },
+    },
+    ...TEXT_STYLE_TOGGLES.map(({ id, title }) => ({
+      id,
+      title,
+      type: 'dropdown' as const,
+      options: KEEP_ON_OFF_OPTIONS,
+      value: () => 'keep',
+      condition: { field: 'operation', value: 'format_cells' },
+      ...(id === 'bold' ? {} : { mode: 'advanced' as const }),
+    })),
+    {
+      id: 'backgroundColor',
+      title: 'Background Color',
+      type: 'short-input',
+      placeholder: 'Hex color (e.g., #FFF2CC)',
+      condition: { field: 'operation', value: 'format_cells' },
+    },
+    {
+      id: 'textColor',
+      title: 'Text Color',
+      type: 'short-input',
+      placeholder: 'Hex color (e.g., #1A73E8)',
+      condition: { field: 'operation', value: 'format_cells' },
+      mode: 'advanced',
+    },
+    {
+      id: 'fontSize',
+      title: 'Font Size',
+      type: 'short-input',
+      placeholder: 'Font size in points',
+      condition: { field: 'operation', value: 'format_cells' },
+      mode: 'advanced',
+    },
+    {
+      id: 'fontFamily',
+      title: 'Font',
+      type: 'short-input',
+      placeholder: 'Font family (e.g., Roboto)',
+      condition: { field: 'operation', value: 'format_cells' },
+      mode: 'advanced',
+    },
+    {
+      id: 'horizontalAlignment',
+      title: 'Horizontal Alignment',
+      type: 'dropdown',
+      options: [
+        { label: 'Keep as is', id: 'keep' },
+        { label: 'Left', id: 'LEFT' },
+        { label: 'Center', id: 'CENTER' },
+        { label: 'Right', id: 'RIGHT' },
+      ],
+      value: () => 'keep',
+      condition: { field: 'operation', value: 'format_cells' },
+      mode: 'advanced',
+    },
+    {
+      id: 'verticalAlignment',
+      title: 'Vertical Alignment',
+      type: 'dropdown',
+      options: [
+        { label: 'Keep as is', id: 'keep' },
+        { label: 'Top', id: 'TOP' },
+        { label: 'Middle', id: 'MIDDLE' },
+        { label: 'Bottom', id: 'BOTTOM' },
+      ],
+      value: () => 'keep',
+      condition: { field: 'operation', value: 'format_cells' },
+      mode: 'advanced',
+    },
+    {
+      id: 'wrapStrategy',
+      title: 'Text Wrapping',
+      type: 'dropdown',
+      options: [
+        { label: 'Keep as is', id: 'keep' },
+        { label: 'Overflow', id: 'OVERFLOW_CELL' },
+        { label: 'Wrap', id: 'WRAP' },
+        { label: 'Clip', id: 'CLIP' },
+      ],
+      value: () => 'keep',
+      condition: { field: 'operation', value: 'format_cells' },
+      mode: 'advanced',
+    },
+    {
+      id: 'numberFormatType',
+      title: 'Number Format',
+      type: 'dropdown',
+      options: [
+        { label: 'Keep as is', id: 'keep' },
+        { label: 'Text', id: 'TEXT' },
+        { label: 'Number', id: 'NUMBER' },
+        { label: 'Percent', id: 'PERCENT' },
+        { label: 'Currency', id: 'CURRENCY' },
+        { label: 'Date', id: 'DATE' },
+        { label: 'Time', id: 'TIME' },
+        { label: 'Date and Time', id: 'DATE_TIME' },
+        { label: 'Scientific', id: 'SCIENTIFIC' },
+      ],
+      value: () => 'keep',
+      condition: { field: 'operation', value: 'format_cells' },
+    },
+    {
+      id: 'numberFormatPattern',
+      title: 'Number Format Pattern',
+      type: 'short-input',
+      placeholder: 'Optional pattern (e.g., #,##0.00 or yyyy-mm-dd)',
+      condition: {
+        field: 'operation',
+        value: 'format_cells',
+        and: { field: 'numberFormatType', value: 'keep', not: true },
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'comparisonColumns',
+      title: 'Compare Columns',
+      type: 'short-input',
+      placeholder: 'Column letters that define a duplicate (e.g., A,C). Empty compares all.',
+      condition: { field: 'operation', value: 'delete_duplicates' },
+    },
+    {
+      id: 'validationType',
+      title: 'Validation',
+      type: 'dropdown',
+      options: [
+        { label: 'Dropdown list', id: 'list' },
+        { label: 'Checkbox', id: 'checkbox' },
+        { label: 'Clear validation', id: 'clear' },
+      ],
+      value: () => 'list',
+      condition: { field: 'operation', value: 'set_data_validation' },
+    },
+    {
+      id: 'listValues',
+      title: 'Dropdown Options',
+      type: 'short-input',
+      placeholder: 'Comma-separated options (e.g., Open, In progress, Done)',
+      condition: {
+        field: 'operation',
+        value: 'set_data_validation',
+        and: { field: 'validationType', value: 'list' },
+      },
+      required: true,
+    },
+    {
+      id: 'strict',
+      title: 'Reject Invalid Input',
+      type: 'switch',
+      condition: {
+        field: 'operation',
+        value: 'set_data_validation',
+        and: { field: 'validationType', value: 'clear', not: true },
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'inputMessage',
+      title: 'Help Text',
+      type: 'short-input',
+      placeholder: 'Shown when a user selects a validated cell',
+      condition: {
+        field: 'operation',
+        value: 'set_data_validation',
+        and: { field: 'validationType', value: 'clear', not: true },
+      },
+      mode: 'advanced',
     },
     ...getTrigger('google_sheets_poller').subBlocks,
   ],
@@ -893,6 +1461,16 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       'google_sheets_delete_rows_v2',
       'google_sheets_delete_sheet_v2',
       'google_sheets_delete_spreadsheet_v2',
+      'google_sheets_add_sheet_v2',
+      'google_sheets_update_sheet_properties_v2',
+      'google_sheets_insert_dimension_v2',
+      'google_sheets_delete_columns_v2',
+      'google_sheets_find_replace_v2',
+      'google_sheets_sort_range_v2',
+      'google_sheets_format_cells_v2',
+      'google_sheets_delete_duplicates_v2',
+      'google_sheets_trim_whitespace_v2',
+      'google_sheets_set_data_validation_v2',
     ],
     config: {
       tool: createVersionedToolSelector({
@@ -926,6 +1504,26 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
               return 'google_sheets_delete_sheet'
             case 'delete_spreadsheet':
               return 'google_sheets_delete_spreadsheet'
+            case 'add_sheet':
+              return 'google_sheets_add_sheet'
+            case 'update_sheet_properties':
+              return 'google_sheets_update_sheet_properties'
+            case 'insert_dimension':
+              return 'google_sheets_insert_dimension'
+            case 'delete_columns':
+              return 'google_sheets_delete_columns'
+            case 'find_replace':
+              return 'google_sheets_find_replace'
+            case 'sort_range':
+              return 'google_sheets_sort_range'
+            case 'format_cells':
+              return 'google_sheets_format_cells'
+            case 'delete_duplicates':
+              return 'google_sheets_delete_duplicates'
+            case 'trim_whitespace':
+              return 'google_sheets_trim_whitespace'
+            case 'set_data_validation':
+              return 'google_sheets_set_data_validation'
             default:
               throw new Error(`Invalid Google Sheets operation: ${params.operation}`)
           }
@@ -954,6 +1552,41 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
           filterMatchType,
           majorDimension,
           appendValueInputOption,
+          dimension,
+          inheritFromBefore,
+          sheetTitle,
+          sheetIndex,
+          frozenRowCount,
+          frozenColumnCount,
+          tabColor,
+          hidden,
+          find,
+          replacement,
+          range,
+          matchCase,
+          matchEntireCell,
+          searchByRegex,
+          includeFormulas,
+          sortColumn,
+          sortOrder,
+          bold,
+          italic,
+          underline,
+          strikethrough,
+          backgroundColor,
+          textColor,
+          fontSize,
+          fontFamily,
+          horizontalAlignment,
+          verticalAlignment,
+          wrapStrategy,
+          numberFormatType,
+          numberFormatPattern,
+          comparisonColumns,
+          validationType,
+          listValues,
+          strict,
+          inputMessage,
           ...rest
         } = params
 
@@ -1082,6 +1715,18 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
           }
         }
 
+        if (STRUCTURE_OPERATIONS.has(operation)) {
+          return failToolCallOnError(context, () =>
+            mapStructureParams(operation, {
+              ...params,
+              spreadsheetId: effectiveSpreadsheetId,
+              sheetId: blockFieldOrToolArg(context, deleteSheetId, sheetId),
+              title: blockFieldOrToolArg(context, sheetTitle, title),
+              index: blockFieldOrToolArg(context, sheetIndex, rest.index),
+            })
+          )
+        }
+
         const effectiveSheetName = sheetName ? String(sheetName).trim() : ''
 
         if (!effectiveSheetName) {
@@ -1152,16 +1797,57 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
     },
     deleteSheetId: {
       type: 'string',
-      description: 'Numeric sheet ID for delete rows/sheet operations',
+      description: 'Numeric sheet ID the sheet-level operations act on',
     },
     startIndex: {
       type: 'string',
-      description: 'Start row index (0-based, inclusive) for delete rows operation',
+      description: 'Start row or column index (0-based, inclusive)',
     },
     endIndex: {
       type: 'string',
-      description: 'End row index (0-based, exclusive) for delete rows operation',
+      description: 'End row or column index (0-based, exclusive)',
     },
+    dimension: { type: 'string', description: 'What to insert: ROWS or COLUMNS' },
+    inheritFromBefore: {
+      type: 'boolean',
+      description: 'Copy formatting from the row/column before the insertion',
+    },
+    sheetTitle: { type: 'string', description: 'Name of the sheet/tab to add or rename to' },
+    sheetIndex: { type: 'string', description: '0-based position of the tab' },
+    frozenRowCount: { type: 'string', description: 'Rows to freeze at the top' },
+    frozenColumnCount: { type: 'string', description: 'Columns to freeze at the left' },
+    tabColor: { type: 'string', description: 'Tab color as a hex value' },
+    hidden: { type: 'string', description: 'keep, true (hide) or false (show)' },
+    find: { type: 'string', description: 'Text to find' },
+    replacement: { type: 'string', description: 'Replacement text' },
+    range: { type: 'string', description: 'A1 range on the chosen sheet, without the sheet name' },
+    matchCase: { type: 'boolean', description: 'Case-sensitive find' },
+    matchEntireCell: { type: 'boolean', description: 'Find must match the whole cell' },
+    searchByRegex: { type: 'boolean', description: 'Treat the find text as a regular expression' },
+    includeFormulas: { type: 'boolean', description: 'Also search inside formulas' },
+    sortColumn: { type: 'string', description: 'Column letter to sort by' },
+    sortOrder: { type: 'string', description: 'ASCENDING or DESCENDING' },
+    bold: { type: 'string', description: 'keep, true or false' },
+    italic: { type: 'string', description: 'keep, true or false' },
+    underline: { type: 'string', description: 'keep, true or false' },
+    strikethrough: { type: 'string', description: 'keep, true or false' },
+    backgroundColor: { type: 'string', description: 'Cell background color as a hex value' },
+    textColor: { type: 'string', description: 'Text color as a hex value' },
+    fontSize: { type: 'string', description: 'Font size in points' },
+    fontFamily: { type: 'string', description: 'Font family' },
+    horizontalAlignment: { type: 'string', description: 'keep, LEFT, CENTER or RIGHT' },
+    verticalAlignment: { type: 'string', description: 'keep, TOP, MIDDLE or BOTTOM' },
+    wrapStrategy: { type: 'string', description: 'keep, OVERFLOW_CELL, WRAP or CLIP' },
+    numberFormatType: { type: 'string', description: 'keep or a Sheets number format type' },
+    numberFormatPattern: { type: 'string', description: 'Number format pattern' },
+    comparisonColumns: {
+      type: 'string',
+      description: 'Comma-separated column letters that define a duplicate',
+    },
+    validationType: { type: 'string', description: 'list, checkbox or clear' },
+    listValues: { type: 'string', description: 'Comma-separated dropdown options' },
+    strict: { type: 'boolean', description: 'Reject input that fails validation' },
+    inputMessage: { type: 'string', description: 'Help text for validated cells' },
     filterColumn: {
       type: 'string',
       description: 'Column header name to filter the read rows on (within the read range)',
@@ -1187,6 +1873,12 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
     values: {
       type: 'json',
       description: 'Cell values as 2D array',
+      condition: { field: 'operation', value: 'read' },
+    },
+    mayBeTruncated: {
+      type: 'boolean',
+      description:
+        'Present when no cell range was given: true when the data reaches row 1000 or column Z of the default A1:Z1000 range, so the sheet may hold more',
       condition: { field: 'operation', value: 'read' },
     },
     filter: {
@@ -1250,13 +1942,23 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
           'delete_rows',
           'delete_sheet',
           'delete_spreadsheet',
+          'add_sheet',
+          'update_sheet_properties',
+          'insert_dimension',
+          'delete_columns',
+          'find_replace',
+          'sort_range',
+          'format_cells',
+          'delete_duplicates',
+          'trim_whitespace',
+          'set_data_validation',
         ],
       },
     },
     title: {
       type: 'string',
-      description: 'Spreadsheet title (or copied sheet title for copy_sheet)',
-      condition: { field: 'operation', value: ['get_info', 'create', 'copy_sheet'] },
+      description: 'Spreadsheet title (or the sheet title for copy_sheet and add_sheet)',
+      condition: { field: 'operation', value: ['get_info', 'create', 'copy_sheet', 'add_sheet'] },
     },
     sheets: {
       type: 'json',
@@ -1315,14 +2017,108 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
     },
     sheetId: {
       type: 'number',
-      description:
-        'ID of the copied sheet in the destination, or the sheet the rows were deleted from',
-      condition: { field: 'operation', value: ['copy_sheet', 'delete_rows'] },
+      description: 'ID of the copied or added sheet, or of the sheet the operation acted on',
+      condition: {
+        field: 'operation',
+        value: [
+          'copy_sheet',
+          'delete_rows',
+          'add_sheet',
+          'update_sheet_properties',
+          'insert_dimension',
+          'delete_columns',
+          'sort_range',
+          'format_cells',
+          'delete_duplicates',
+          'trim_whitespace',
+          'set_data_validation',
+        ],
+      },
     },
     index: {
       type: 'number',
-      description: 'Position/index of the copied sheet',
-      condition: { field: 'operation', value: 'copy_sheet' },
+      description: 'Position/index of the copied or added sheet',
+      condition: { field: 'operation', value: ['copy_sheet', 'add_sheet'] },
+    },
+    rowCount: {
+      type: 'number',
+      description: 'Rows in the added sheet',
+      condition: { field: 'operation', value: 'add_sheet' },
+    },
+    columnCount: {
+      type: 'number',
+      description: 'Columns in the added sheet',
+      condition: { field: 'operation', value: 'add_sheet' },
+    },
+    updatedFields: {
+      type: 'json',
+      description: 'The sheet properties or cell format fields that were changed',
+      condition: { field: 'operation', value: ['update_sheet_properties', 'format_cells'] },
+    },
+    dimension: {
+      type: 'string',
+      description: 'ROWS or COLUMNS',
+      condition: { field: 'operation', value: 'insert_dimension' },
+    },
+    startIndex: {
+      type: 'number',
+      description: 'Start index of the inserted or deleted range (inclusive)',
+      condition: { field: 'operation', value: ['insert_dimension', 'delete_columns'] },
+    },
+    endIndex: {
+      type: 'number',
+      description: 'End index of the inserted or deleted range (exclusive)',
+      condition: { field: 'operation', value: ['insert_dimension', 'delete_columns'] },
+    },
+    occurrencesChanged: {
+      type: 'number',
+      description: 'Number of occurrences replaced',
+      condition: { field: 'operation', value: 'find_replace' },
+    },
+    valuesChanged: {
+      type: 'number',
+      description: 'Number of non-formula cells changed',
+      condition: { field: 'operation', value: 'find_replace' },
+    },
+    formulasChanged: {
+      type: 'number',
+      description: 'Number of formula cells changed',
+      condition: { field: 'operation', value: 'find_replace' },
+    },
+    rowsChanged: {
+      type: 'number',
+      description: 'Number of rows changed',
+      condition: { field: 'operation', value: 'find_replace' },
+    },
+    sheetsChanged: {
+      type: 'number',
+      description: 'Number of sheets changed',
+      condition: { field: 'operation', value: 'find_replace' },
+    },
+    sortColumn: {
+      type: 'string',
+      description: 'Column the rows were sorted by',
+      condition: { field: 'operation', value: 'sort_range' },
+    },
+    sortOrder: {
+      type: 'string',
+      description: 'ASCENDING or DESCENDING',
+      condition: { field: 'operation', value: 'sort_range' },
+    },
+    duplicatesRemovedCount: {
+      type: 'number',
+      description: 'Number of duplicate rows removed',
+      condition: { field: 'operation', value: 'delete_duplicates' },
+    },
+    cellsChangedCount: {
+      type: 'number',
+      description: 'Number of cells whose whitespace was trimmed',
+      condition: { field: 'operation', value: 'trim_whitespace' },
+    },
+    validationType: {
+      type: 'string',
+      description: 'list, checkbox or clear',
+      condition: { field: 'operation', value: 'set_data_validation' },
     },
     sheetType: {
       type: 'string',
@@ -1370,6 +2166,16 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
           'batch_clear',
           'delete_rows',
           'delete_sheet',
+          'add_sheet',
+          'update_sheet_properties',
+          'insert_dimension',
+          'delete_columns',
+          'find_replace',
+          'sort_range',
+          'format_cells',
+          'delete_duplicates',
+          'trim_whitespace',
+          'set_data_validation',
         ],
       },
     },
@@ -1473,7 +2279,7 @@ export const GoogleSheetsBlockMeta = {
       name: 'read-sheet-data',
       description: 'Read rows from a Google Sheet, optionally filtering by a column value.',
       content:
-        '# Read Sheet Data\n\nPull data out of a spreadsheet tab.\n\n## Steps\n1. Select the spreadsheet and the Sheet (tab) to read.\n2. Optionally set a Cell Range (e.g., A1:D100); leave blank to read the used range.\n3. To narrow rows, set Filter Column (a header name), Filter Value, and Match Type (contains, exact, gt, etc.).\n4. Run the Read Data operation and treat the first row as headers if present.\n\n## Output\nReturn the rows (as a 2D array or labeled objects keyed by header), the range read, and a filter summary if a filter was applied. Note the row count.',
+        '# Read Sheet Data\n\nPull data out of a spreadsheet tab.\n\n## Steps\n1. Select the spreadsheet and the Sheet (tab) to read.\n2. Optionally set a Cell Range (e.g., A1:D100); leave blank to read A1:Z1000, and check mayBeTruncated to see whether the data reached its edge.\n3. To narrow rows, set Filter Column (a header name), Filter Value, and Match Type (contains, exact, gt, etc.).\n4. Run the Read Data operation and treat the first row as headers if present.\n\n## Output\nReturn the rows (as a 2D array or labeled objects keyed by header), the range read, and a filter summary if a filter was applied. Note the row count.',
     },
     {
       name: 'append-rows-to-sheet',

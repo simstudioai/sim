@@ -13,7 +13,7 @@ export class StyleExtractionUnsupportedError extends Error {
   }
 }
 
-export interface StyleWorkspaceFileInput {
+interface StyleWorkspaceFileInput {
   fileId: string
   assertedWorkspaceId?: string
 }

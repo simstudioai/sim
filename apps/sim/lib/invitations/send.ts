@@ -397,7 +397,8 @@ async function extendPendingInvitation(
    * link. It only ever moves the deadline out, so it needs no compensation
    * when the send fails.
    */
-  const nextExpiresAt = existing.expiresAt > expiresAt ? existing.expiresAt : expiresAt
+  const nextExpiresAt =
+    addedGrants.length > 0 && expiresAt > existing.expiresAt ? expiresAt : existing.expiresAt
   if (addedGrants.length > 0) {
     await tx
       .update(invitation)
@@ -544,6 +545,7 @@ export interface SendInvitationEmailInput {
   organizationId: string | null
   organizationRole: 'admin' | 'member'
   grants: WorkspaceGrantInput[]
+  expiresAt: Date
 }
 
 export interface SendInvitationEmailResult {
@@ -573,7 +575,8 @@ export async function sendInvitationEmail(
     const emailHtml = await renderWorkspaceInvitationEmail(
       input.inviterName,
       workspaceNames,
-      inviteUrl
+      inviteUrl,
+      input.expiresAt
     )
     const subject =
       workspaceNames.length === 1
@@ -623,7 +626,8 @@ export async function sendInvitationEmail(
       organizationName,
       input.organizationRole,
       grantPayloads,
-      inviteUrl
+      inviteUrl,
+      input.expiresAt
     )
 
     const result = await sendEmail({
@@ -638,7 +642,12 @@ export async function sendInvitationEmail(
     return { success: true }
   }
 
-  const emailHtml = await renderInvitationEmail(input.inviterName, organizationName, inviteUrl)
+  const emailHtml = await renderInvitationEmail(
+    input.inviterName,
+    organizationName,
+    inviteUrl,
+    input.expiresAt
+  )
   const result = await sendEmail({
     to: input.email,
     subject: getEmailSubject('invitation'),

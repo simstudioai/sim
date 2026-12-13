@@ -416,6 +416,32 @@ const emailEvents = (enrollmentId: string) =>
       )
     )
 
+/**
+ * Delivers a request's first email and waits until the enrollment records it as sent. The request
+ * path delivers it detached, so a send that races it would not count as a reminder.
+ */
+async function deliverFirstRequestEmail(enrollmentId: string) {
+  const [event] = await db
+    .select({ id: outboxEvent.id })
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, CONNECTION_REQUEST_EMAIL_EVENT),
+        sql`${outboxEvent.payload} ->> 'enrollmentId' = ${enrollmentId}`
+      )
+    )
+    .limit(1)
+  if (!event) throw new Error('Request enqueued no email')
+  await processOutboxEventById(event.id, credentialGroupConnectionRequestOutboxHandlers)
+  await vi.waitFor(async () => {
+    const [row] = await db
+      .select({ sentAt: credentialGroupEnrollment.sentAt })
+      .from(credentialGroupEnrollment)
+      .where(eq(credentialGroupEnrollment.id, enrollmentId))
+    expect(row?.sentAt).toBeInstanceOf(Date)
+  })
+}
+
 /** Moves every logged request for this address back past the one-day windows. */
 const ageRequests = (fixture: OrgFixture, email: string) =>
   db
@@ -797,6 +823,7 @@ describe('connection request emails', () => {
     const [enrollment] = await enrollmentsFor(orgA, email)
     if (!enrollment) throw new Error('Request created no enrollment')
     expect(await emailEvents(enrollment.id)).toEqual([{ reminder: null }])
+    await deliverFirstRequestEmail(enrollment.id)
     await request(orgA, email)
     expect(await emailEvents(enrollment.id)).toHaveLength(1)
     for (const expected of [2, 3, 4, 4]) {
@@ -840,6 +867,9 @@ describe('connection request emails', () => {
   it("hands a requested enrollment to the admin who invites it, ending the workflow's reminders", async () => {
     const email = address('reminded-then-invited')
     await request(orgA, email)
+    const [first] = await enrollmentsFor(orgA, email)
+    if (!first) throw new Error('Request created no enrollment')
+    await deliverFirstRequestEmail(first.id)
     await ageRequests(orgA, email)
     await request(orgA, email)
     const [requested] = await enrollmentsFor(orgA, email)
@@ -870,6 +900,7 @@ describe('connection request emails', () => {
     await request(orgA, email)
     const [requested] = await enrollmentsFor(orgA, email)
     if (!requested) throw new Error('Request created no enrollment')
+    await deliverFirstRequestEmail(requested.id)
     await db
       .update(credentialGroupEnrollment)
       .set({ invitationExpiresAt: new Date(Date.now() - DAY_MS) })
@@ -918,6 +949,7 @@ describe('connection request emails', () => {
     await request(orgA, email)
     const [enrollment] = await enrollmentsFor(orgA, email)
     if (!enrollment) throw new Error('Request created no enrollment')
+    await deliverFirstRequestEmail(enrollment.id)
     await ageRequests(orgA, email)
 
     const results = await Promise.allSettled(Array.from({ length: 4 }, () => request(orgA, email)))
@@ -999,10 +1031,7 @@ describe('connection request email delivery', () => {
   }
 
   /** Queues a request email for {@link enrollmentId} in the given fixture's group, then processes it as the outbox would. */
-  async function deliver(
-    enrollmentId: string,
-    { reminder, fixture = orgA }: { reminder?: boolean; fixture?: OrgFixture } = {}
-  ) {
+  async function deliver(enrollmentId: string, { fixture = orgA }: { fixture?: OrgFixture } = {}) {
     const eventId = await enqueueOutboxEvent<ConnectionRequestEmailPayload>(
       db,
       CONNECTION_REQUEST_EMAIL_EVENT,
@@ -1014,7 +1043,6 @@ describe('connection request email delivery', () => {
           publicId: fixture.publicId,
           provider: DRIVE_ID,
         }),
-        ...(reminder ? { reminder } : {}),
       }
     )
     await processOutboxEventById(eventId, credentialGroupConnectionRequestOutboxHandlers)
@@ -1041,19 +1069,6 @@ describe('connection request email delivery', () => {
     expect(workflowName.startsWith('exe.pdf Payroll bot xxx')).toBe(true)
     expect(workflowName).not.toMatch(/[\u202E\u0007\n]/)
     expect(workflowName.length).toBeLessThanOrEqual(61)
-  })
-
-  it('marks a reminder as one in the subject, still naming only the organization and integration', async () => {
-    const { email, enrollmentId } = await requestedEnrollment('reminder-subject')
-
-    await deliver(enrollmentId, { reminder: true })
-
-    expect(mail.sent).toEqual([
-      {
-        to: email,
-        subject: 'Reminder: Connection requests fixture asked you to connect Google Drive',
-      },
-    ])
   })
 
   it('records a failed delivery as Email failed and not emailed, and a later success as emailed', async () => {

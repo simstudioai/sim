@@ -262,9 +262,7 @@ export function EnrichmentConfig({
         <div className='flex flex-col gap-[9.5px]'>
           <Label className='flex items-baseline gap-1.5 whitespace-nowrap pl-0.5'>Inputs</Label>
           {enrichment.inputs.length === 0 ? (
-            <p className='pl-0.5 text-[var(--text-tertiary)] text-caption'>
-              This enrichment needs no inputs.
-            </p>
+            <p className='pl-0.5 text-[var(--text-tertiary)] text-caption'>No inputs needed</p>
           ) : (
             <div className='flex flex-col gap-2'>
               {enrichment.inputs.map((input) => (
@@ -284,12 +282,12 @@ export function EnrichmentConfig({
                   <Label className='text-small'>Column</Label>
                   <ChipCombobox
                     searchable
-                    searchPlaceholder='Search columns…'
+                    searchPlaceholder='Search columns...'
                     className='w-full'
                     dropdownWidth='trigger'
                     maxHeight={240}
                     disabled={columnOptions.length === 0}
-                    emptyMessage='No columns.'
+                    emptyMessage='No columns'
                     placeholder='Select a column'
                     options={columnOptions}
                     value={inputMappings[input.id] ?? ''}

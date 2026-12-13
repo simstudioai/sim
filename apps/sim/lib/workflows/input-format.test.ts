@@ -3,31 +3,10 @@ import {
   collectInputFormatFiles,
   extractInputFieldsFromBlocks,
   isFileFieldType,
-  normalizeInputFormatValue,
   parseInputFormatFiles,
 } from '@/lib/workflows/input-format'
 
 describe('extractInputFieldsFromBlocks', () => {
-  it.concurrent('extracts fields from start_trigger block', () => {
-    const blocks = {
-      'trigger-1': {
-        type: 'start_trigger',
-        subBlocks: {
-          inputFormat: {
-            value: [
-              { name: 'query', type: 'string' },
-              { name: 'count', type: 'number' },
-            ],
-          },
-        },
-      },
-    }
-    expect(extractInputFieldsFromBlocks(blocks)).toEqual([
-      { name: 'query', type: 'string' },
-      { name: 'count', type: 'number' },
-    ])
-  })
-
   it.concurrent('preserves a stable field id when present, omits it when absent', () => {
     const blocks = {
       'trigger-1': {
@@ -114,16 +93,6 @@ describe('extractInputFieldsFromBlocks', () => {
       },
     }
     expect(extractInputFieldsFromBlocks(blocks)).toEqual([{ name: 'primary', type: 'string' }])
-  })
-})
-
-describe('normalizeInputFormatValue', () => {
-  it.concurrent('filters fields with valid names', () => {
-    const input = [
-      { name: 'valid1', type: 'string' },
-      { name: 'valid2', type: 'number' },
-    ]
-    expect(normalizeInputFormatValue(input)).toEqual(input)
   })
 })
 

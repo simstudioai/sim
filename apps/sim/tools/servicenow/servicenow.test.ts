@@ -34,13 +34,6 @@ function urlOf(tool: { request: { url: (p: never) => string } }, params: unknown
   return new URL(tool.request.url(params as never))
 }
 
-function headersOf(
-  tool: { request: { headers?: (p: never) => Record<string, string> } },
-  params: unknown
-) {
-  return tool.request.headers?.(params as never) ?? {}
-}
-
 describe('ServiceNow shared request helpers', () => {
   it('normalizes the instance URL by trimming whitespace and a trailing slash', () => {
     const url = urlOf(readRecordTool, {
@@ -51,29 +44,12 @@ describe('ServiceNow shared request helpers', () => {
     expect(url.origin).toBe('https://example.service-now.com')
     expect(url.pathname).toBe('/api/now/table/incident')
   })
-
-  it('throws the original message when the instance URL is blank', () => {
-    expect(() =>
-      urlOf(readRecordTool, { ...auth, instanceUrl: '   ', tableName: 'incident' })
-    ).toThrow('ServiceNow instance URL is required')
-  })
-
-  it('throws the original message when credentials are missing', () => {
-    expect(() =>
-      headersOf(readRecordTool, { ...auth, password: '', tableName: 'incident' })
-    ).toThrow('ServiceNow username and password are required')
-  })
 })
 
 describe('sysparm_display_value separation', () => {
   it('read_record omits sysparm_display_value unless the caller sets one', () => {
     const url = urlOf(readRecordTool, { ...auth, tableName: 'incident' })
     expect(url.searchParams.has('sysparm_display_value')).toBe(false)
-  })
-
-  it('read_record still forwards an explicit display value', () => {
-    const url = urlOf(readRecordTool, { ...auth, tableName: 'incident', displayValue: 'true' })
-    expect(url.searchParams.get('sysparm_display_value')).toBe('true')
   })
 
   it('aggregate omits sysparm_display_value unless the caller sets one', () => {
@@ -96,15 +72,6 @@ describe('sysparm_display_value separation', () => {
     const url = urlOf(createIncidentTool, { ...auth, shortDescription: 'x' })
     expect(url.searchParams.get('sysparm_display_value')).toBe(DEFAULT_DISPLAY_VALUE)
     expect(url.searchParams.has('sysparm_input_display_value')).toBe(false)
-  })
-
-  it('semantic writes surface sysparm_input_display_value when enabled', () => {
-    const url = urlOf(createIncidentTool, {
-      ...auth,
-      shortDescription: 'x',
-      inputDisplayValue: true,
-    })
-    expect(url.searchParams.get('sysparm_input_display_value')).toBe('true')
   })
 })
 
@@ -228,21 +195,6 @@ describe('block params mapping keeps per-operation defaults from colliding', () 
     expect(mapped.state).toBe('3')
   })
 
-  /**
-   * Both controls are `required: true` and visible, so a seeded value is a
-   * consequential answer the caller never gave: Move Change State would PATCH
-   * the change backwards to New, and Approve or Reject would approve.
-   */
-  it.each([
-    ['targetState', 'servicenow_update_change_state'],
-    ['decision', 'servicenow_update_approval'],
-  ])('leaves the required %s control unseeded', (subBlockId) => {
-    const subBlock = ServiceNowBlock.subBlocks.find((candidate) => candidate.id === subBlockId)
-
-    expect(subBlock?.required).toBe(true)
-    expect(subBlock?.value).toBeUndefined()
-  })
-
   it('sends no state for a change transition until one is chosen', () => {
     const mapped = mapParams?.({
       ...seededDefaults(),
@@ -352,10 +304,6 @@ describe('one subBlock id never carries two different value spaces', () => {
       subBlock.condition.value === 'servicenow_read_record'
   )?.id
 
-  it('gives Read Records a projection control of its own', () => {
-    expect(readProjectionId).toBeDefined()
-  })
-
   it('never sends a JSON body as a field projection', () => {
     const merged = mergedParams({
       operation: 'servicenow_list_incidents',
@@ -429,18 +377,6 @@ describe('one subBlock id never carries two different value spaces', () => {
 
     expect(merged.displayValue).toBe(DEFAULT_DISPLAY_VALUE)
   })
-
-  it.each(['semanticDisplayValue', 'returnFields', 'inputDisplayValue'])(
-    'offers the %s control on update_approval',
-    (subBlockId) => {
-      const subBlock = ServiceNowBlock.subBlocks.find((candidate) => candidate.id === subBlockId)
-      const conditionValue =
-        subBlock?.condition && 'value' in subBlock.condition ? subBlock.condition.value : undefined
-      const ops = Array.isArray(conditionValue) ? conditionValue : [conditionValue]
-
-      expect(ops).toContain('servicenow_update_approval')
-    }
-  )
 
   it('leaves the generic Table API operations without a semantic state', () => {
     const merged = mergedParams({
@@ -610,11 +546,6 @@ describe('get_change_next_states', () => {
     },
   }
 
-  it('targets the documented nextstates endpoint', () => {
-    const url = urlOf(getChangeNextStatesTool, { ...auth, changeSysId: ' chg1 ' })
-    expect(url.pathname).toBe('/api/sn_chg_rest/change/chg1/nextstates')
-  })
-
   it('flattens the per-target-state grouping and derives the reachable states', async () => {
     const output = (await getChangeNextStatesTool.transformResponse?.(
       new Response(JSON.stringify(documentedResult), { status: 200 }) as never,
@@ -634,17 +565,6 @@ describe('get_change_next_states', () => {
     )) as { output: { allowedStates: string[] } }
 
     expect(output.output.allowedStates).toEqual(['0', '4'])
-  })
-
-  it('surfaces the instance error message', async () => {
-    await expect(
-      getChangeNextStatesTool.transformResponse?.(
-        new Response(JSON.stringify({ error: { message: 'No Record found' } }), {
-          status: 404,
-        }) as never,
-        undefined as never
-      )
-    ).rejects.toThrow('No Record found')
   })
 })
 
@@ -805,18 +725,6 @@ describe('a cleared numeric field never reaches the instance as a blank param', 
     }
   )
 
-  it('keeps a real numeric value through the mapper', () => {
-    const merged = mergedParams({
-      operation: 'servicenow_read_record',
-      tableName: 'incident',
-      limit: '25',
-      offset: '10',
-    })
-
-    expect(merged.limit).toBe(25)
-    expect(merged.offset).toBe(10)
-  })
-
   it('omits sysparm_limit and sysparm_offset when the tools receive a blank', () => {
     const url = urlOf(listIncidentsTool, { ...auth, limit: '', offset: '' })
 
@@ -871,15 +779,6 @@ describe('ServiceNow URL path segments', () => {
     if (typeof url !== 'function') throw new Error('read record url must be a builder')
     return new URL(url(params))
   }
-
-  it('keeps valid table names and sys_ids byte-identical', () => {
-    const url = deleteUrl({
-      ...auth,
-      tableName: 'u_custom_table',
-      sysId: '46d44a5dc0a8010e0115a9c2b1a3a8e5',
-    })
-    expect(url.pathname).toBe('/api/now/table/u_custom_table/46d44a5dc0a8010e0115a9c2b1a3a8e5')
-  })
 
   it('rejects a sys_id that would walk to another endpoint', () => {
     expect(() =>

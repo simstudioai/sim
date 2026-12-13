@@ -95,11 +95,11 @@ function admitWithinSizeBudget<T extends SizedFile>(
   for (const file of candidates) {
     const size = file.size ?? 0
     if (size > maxFileBytes) {
-      rejection ??= `${file.name} exceeds the maximum file size of ${formatMegabytes(maxFileBytes)}`
+      rejection ??= `${file.name} is larger than ${formatMegabytes(maxFileBytes)}`
       continue
     }
     if (budget.maxTotalBytes !== undefined && totalBytes + size > budget.maxTotalBytes) {
-      rejection ??= `${file.name} would bring these files past the ${formatMegabytes(budget.maxTotalBytes)} total limit`
+      rejection ??= `${file.name} goes over the ${formatMegabytes(budget.maxTotalBytes)} total limit`
       continue
     }
     totalBytes += size
@@ -925,7 +925,7 @@ export function FileUpload({
   const comboboxOptions = useMemo(
     () => [
       {
-        label: 'Upload New File',
+        label: 'Upload new file',
         value: '__upload_new__',
         disabled: cloudUploadBlocked || folderScopeUploadBlocked,
       },
@@ -947,7 +947,7 @@ export function FileUpload({
   const singleFileOptions = useMemo(
     () => [
       {
-        label: 'Upload New File',
+        label: 'Upload new file',
         value: '__upload_new__',
         disabled: cloudUploadBlocked || folderScopeUploadBlocked,
       },
@@ -1017,14 +1017,13 @@ export function FileUpload({
 
       {showCloudStorageWarning && (
         <div className='mb-2 text-muted-foreground text-xs'>
-          Cloud storage (S3 or Blob) is required for file uploads. Configure S3_BUCKET_NAME and
-          AWS_REGION, or Azure Blob env vars.
+          File uploads require cloud storage. Ask an admin to set up S3 or Azure Blob.
         </div>
       )}
 
       {folderScopeUploadBlocked && !loadingFolderScope && (
         <div className='mb-2 text-muted-foreground text-xs'>
-          Choose one available folder to upload a new file. Existing files can still be selected.
+          Choose one available folder to upload a new file.
         </div>
       )}
 

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import {
   clearInheritedDatabaseUrls,
+  isolateIntegrationWorker,
   readTestDatabaseUrl,
   readTestRedisUrl,
 } from '@sim/db/testing/test-infrastructure'
@@ -13,6 +14,7 @@ import { afterAll } from 'vitest'
  * real application modules: none of the unit-test global mocks are installed here, so a suite
  * that needs a fixture declares it itself.
  */
+isolateIntegrationWorker()
 const databaseUrl = readTestDatabaseUrl()
 const redisUrl = readTestRedisUrl()
 const encryptionKey = process.env.TEST_ENCRYPTION_KEY ?? '0'.repeat(64)
@@ -53,15 +55,16 @@ Object.assign(process.env, {
 
 /**
  * Every file starts from an empty Redis database, so keys one file leaves behind never decide
- * another's outcome. Files run one at a time (`fileParallelism: false`). `readTestRedisUrl` only
- * accepts a credential-free loopback URL, and the flush additionally requires the URL to select a
- * non-zero database (`redis://127.0.0.1:6379/15`): a local Redis left on its default database 0 is
- * someone's dev data, and pointing TEST_REDIS_URL at it must fail here rather than wipe it.
+ * another's outcome. Files run in parallel, and each worker flushes only its own database
+ * (`isolateIntegrationWorker`). `readTestRedisUrl` only accepts a credential-free loopback URL,
+ * and the flush additionally requires the worker's URL to select a non-zero database
+ * (`redis://127.0.0.1:6379/1`): a local Redis left on its default database 0 is someone's dev data,
+ * and pointing TEST_REDIS_URL at it must fail here rather than wipe it.
  */
 const redisDatabase = Number(new URL(redisUrl).pathname.slice(1) || '0')
 if (!Number.isInteger(redisDatabase) || redisDatabase <= 0) {
   throw new Error(
-    'TEST_REDIS_URL must select a non-zero database (e.g. redis://127.0.0.1:6379/15): every integration file flushes it'
+    'TEST_REDIS_URL must select a non-zero database (e.g. redis://127.0.0.1:6379/1): every integration file flushes it'
   )
 }
 const redisReset = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1 })

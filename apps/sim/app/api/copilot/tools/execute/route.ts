@@ -6,8 +6,10 @@ import { copilotToolExecuteInternalBodySchema } from '@/lib/api/contracts/copilo
 import { validationErrorResponse } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { getRunSecretAuthority } from '@/lib/mothership/async-runs/repository'
+import { loadChatPolicy } from '@/lib/mothership/chat/policy'
 import { toolResultForModel } from '@/lib/mothership/chat/sim-key-redaction'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
+import type { ChatPolicy } from '@/lib/mothership/generated/chat-policy'
 import { MothershipStreamV1ToolOutcome } from '@/lib/mothership/generated/mothership-stream-v1'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
@@ -41,8 +43,19 @@ const logger = createLogger('CopilotToolExecuteInternalAPI')
  */
 const turnContextCache = new LRUCache<
   string,
-  { registry: ResolvedSecretTraceRegistry; secretAuthority: TurnSecretAuthority }
+  {
+    registry: ResolvedSecretTraceRegistry
+    secretAuthority: TurnSecretAuthority
+    chatPolicy: ChatPolicy | null
+  }
 >({ max: 256, ttl: 10 * 60 * 1000, updateAgeOnGet: true })
+
+/** The chat's policy could not be read, which is not the workspace's failure. */
+class ChatPolicyUnavailableError extends Error {
+  constructor(cause: unknown) {
+    super('Chat policy could not be read', { cause })
+  }
+}
 
 async function getTurnToolContext(
   userId: string,
@@ -51,19 +64,33 @@ async function getTurnToolContext(
   messageId: string | undefined,
   requestMode?: string,
   organizationId?: string
-): Promise<{ registry: ResolvedSecretTraceRegistry; secretAuthority: TurnSecretAuthority }> {
+): Promise<{
+  registry: ResolvedSecretTraceRegistry
+  secretAuthority: TurnSecretAuthority
+  chatPolicy: ChatPolicy | null
+}> {
   const key = `${userId}\u0000${workspaceId ?? ''}\u0000${organizationId ?? ''}\u0000${chatId ?? ''}\u0000${messageId ?? ''}\u0000${requestMode ?? ''}`
   const hit = turnContextCache.get(key)
   if (hit) return hit
-  const [environmentContext, secretAuthority] = await Promise.all([
+  /** A chat's policy never changes, so it is read once with the rest of the turn. */
+  const [environmentContext, secretAuthority, chatPolicy] = await Promise.all([
     prepareCopilotEnvironmentContext(userId, workspaceId, {
       includeSecrets: requestMode !== 'assistant',
     }),
     chatId && messageId
       ? getRunSecretAuthority({ streamId: messageId, userId, chatId })
       : NO_SECRET_AUTHORITY,
+    chatId
+      ? loadChatPolicy(chatId).catch((cause: unknown) => {
+          throw new ChatPolicyUnavailableError(cause)
+        })
+      : null,
   ])
-  const entry = { registry: environmentContext.resolvedSecretTraceRegistry, secretAuthority }
+  const entry = {
+    registry: environmentContext.resolvedSecretTraceRegistry,
+    secretAuthority,
+    chatPolicy,
+  }
   turnContextCache.set(key, entry)
   return entry
 }
@@ -151,6 +178,7 @@ export const POST = withRouteHandler((request: NextRequest) =>
       let toolRegistry: ResolvedSecretTraceRegistry
       let turnRegistry: ResolvedSecretTraceRegistry
       let secretAuthority: TurnSecretAuthority
+      let chatPolicy: ChatPolicy | null
       try {
         const turn = await getTurnToolContext(
           userId,
@@ -162,8 +190,23 @@ export const POST = withRouteHandler((request: NextRequest) =>
         )
         turnRegistry = turn.registry
         secretAuthority = turn.secretAuthority
+        chatPolicy = turn.chatPolicy
         toolRegistry = turnRegistry.forkForInputPaths([])
       } catch (err) {
+        if (err instanceof ChatPolicyUnavailableError) {
+          logger.error('Chat policy unavailable; refusing the call', {
+            toolName,
+            toolCallId,
+            chatId,
+            error: getErrorMessage(err.cause),
+          })
+          rootSpan.setAttributes({ [TraceAttr.ToolOutcome]: MothershipStreamV1ToolOutcome.error })
+          return NextResponse.json({
+            success: false,
+            error: `${toolName} was not run: what this chat may do could not be read. Try again.`,
+            output: { resultWithheld: true, effect: TOOL_EFFECT_PHASE.notAttempted },
+          })
+        }
         /**
          * Without a catalog the projection can vouch for nothing, so every result this call
          * could produce would be withheld. Running the tool anyway was the worst of both
@@ -221,6 +264,7 @@ export const POST = withRouteHandler((request: NextRequest) =>
           resolvedSecretTraceRegistry: toolRegistry,
           secretMountPolicy: secretAuthority.secretMountPolicy,
           secretActorUserId: secretAuthority.secretActorUserId,
+          chatPolicy,
         })
         const projection = inspectToolResultForCopilot(result, toolRegistry, toolName)
         const projected = projection.result

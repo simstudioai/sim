@@ -5,7 +5,7 @@ import { createContext, use } from 'react'
  * Null means no constraint (all blocks allowed — the default outside sandbox mode).
  * An empty array means no blocks may be added (configure/connect pre-placed blocks only).
  */
-export const SandboxBlockConstraintsContext = createContext<string[] | null>(null)
+const SandboxBlockConstraintsContext = createContext<string[] | null>(null)
 
 /** Returns the sandbox-allowed block types, or null if not in a sandbox context. */
 export function useSandboxBlockConstraints(): string[] | null {

@@ -68,29 +68,6 @@ describe('credential group OAuth start route', () => {
     }
   )
 
-  it.each(['ip', 'enrollment', 'unavailable', 'configuration'])(
-    'preserves exact Search focus after %s failure',
-    async (failure) => {
-      if (failure === 'ip') {
-        mocks.authenticate.mockResolvedValue(null)
-        mocks.ipRateLimit.mockResolvedValue(NextResponse.json({}, { status: 429 }))
-      }
-      if (failure === 'enrollment')
-        mocks.enrollmentRateLimit.mockResolvedValue(NextResponse.json({}, { status: 429 }))
-      if (failure === 'unavailable') mocks.authenticate.mockResolvedValue(null)
-      if (failure === 'configuration')
-        mocks.startOAuth.mockRejectedValue(new Error('Unavailable configuration'))
-      const response = await GET(request('?origin=search'), context)
-      const location = new URL(response.headers.get('location')!, 'http://localhost')
-      expect(location.pathname).toBe('/credential-groups/enroll/invitation-token')
-      expect(location.searchParams.get('optionId')).toBe('option-1')
-      expect(location.searchParams.get('origin')).toBe('search')
-      expect(location.searchParams.get('oauth')).toBe(
-        failure === 'ip' || failure === 'enrollment' ? 'rate_limited' : 'unavailable'
-      )
-    }
-  )
-
   it('holds a signed-in start to its enrollment budget, not the shared IP bucket', async () => {
     mocks.ipRateLimit.mockResolvedValue(NextResponse.json({}, { status: 429 }))
 

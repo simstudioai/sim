@@ -5,6 +5,8 @@ import {
   SANDBOX_AGENT_PORT,
   SANDBOX_AGENT_TOKEN_SHA256_ENV,
   SANDBOX_AGENT_USER_DIRS_ENV,
+  SANDBOX_NETWORK_GATE_PORT,
+  SANDBOX_NETWORK_GATE_PORT_ENV,
 } from '@sim/sandbox-agent-protocol'
 import {
   halfQuantity,
@@ -26,6 +28,9 @@ export const EXPIRES_AT_ANNOTATION = 'sim.ai/expires-at'
  * lease. Session lookups skip it; its deadline and the reaper treat it like any other pod.
  */
 export const RETIRED_ANNOTATION = 'sim.ai/retired'
+
+/** The network gate mode a pod was created under; absent on one whose agent started open. */
+const NETWORK_GATE_ANNOTATION = 'sim.ai/network-gate'
 /**
  * Keeps Karpenter (and EKS Auto Mode) from consolidating a node out from under a running sandbox,
  * which would end the user's code mid-run. The pod's own deadline still bounds how long it holds a node.
@@ -149,6 +154,9 @@ export function buildSandboxPod(input: SandboxPodInput): V1Pod {
       },
       annotations: {
         [EXPIRES_AT_ANNOTATION]: String(input.expiresAtMs),
+        ...(settings.networkGate === 'off'
+          ? {}
+          : { [NETWORK_GATE_ANNOTATION]: settings.networkGate }),
         [DO_NOT_DISRUPT_ANNOTATION]: 'true',
       },
     },
@@ -178,6 +186,11 @@ export function buildSandboxPod(input: SandboxPodInput): V1Pod {
             { name: SANDBOX_AGENT_TOKEN_SHA256_ENV, value: input.tokenDigest },
             { name: SANDBOX_AGENT_EXPIRES_AT_ENV, value: String(input.expiresAtMs) },
             { name: SANDBOX_AGENT_USER_DIRS_ENV, value: SANDBOX_USER_DIRECTORIES },
+            ...(settings.networkGate === 'off'
+              ? []
+              : [
+                  { name: SANDBOX_NETWORK_GATE_PORT_ENV, value: String(SANDBOX_NETWORK_GATE_PORT) },
+                ]),
           ],
           ports: [{ name: AGENT_PORT_NAME, containerPort: SANDBOX_AGENT_PORT, protocol: 'TCP' }],
           resources: {
@@ -227,6 +240,27 @@ export function agentBaseUrl(pod: V1Pod): string | null {
   const ip = pod.status?.podIP
   if (!ip) return null
   return `http://${ip.includes(':') ? `[${ip}]` : ip}:${SANDBOX_AGENT_PORT}`
+}
+
+/** One address of a pod, with the ports its agent serves there. */
+export interface AgentEndpoint {
+  host: string
+  agentPort: number
+  gatePort: number
+}
+
+/** Every address of the pod, its primary one first; two on a dual-stack cluster. */
+export function agentEndpoints(pod: V1Pod): AgentEndpoint[] {
+  const { podIP, podIPs } = pod.status ?? {}
+  const hosts = new Set([podIP, ...(podIPs ?? []).map(({ ip }) => ip)])
+  return [...hosts].flatMap((host) =>
+    host ? [{ host, agentPort: SANDBOX_AGENT_PORT, gatePort: SANDBOX_NETWORK_GATE_PORT }] : []
+  )
+}
+
+/** The network gate mode the pod was created under: `off` when its agent started open. */
+export function podNetworkGate(pod: V1Pod): string {
+  return pod.metadata?.annotations?.[NETWORK_GATE_ANNOTATION] ?? 'off'
 }
 
 /** The pod's `sim.ai/expires-at`, or null when it is missing or malformed. */

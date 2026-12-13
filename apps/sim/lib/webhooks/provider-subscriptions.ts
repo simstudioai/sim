@@ -84,6 +84,7 @@ const SYSTEM_MANAGED_FIELDS = new Set([
   'signingSecret',
   'secretToken',
   'historyId',
+  'partialRecord',
   'lastCheckedTimestamp',
   'lastSeenGuids',
   'etag',

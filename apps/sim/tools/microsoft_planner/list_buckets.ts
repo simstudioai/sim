@@ -3,7 +3,9 @@ import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   MicrosoftPlannerListBucketsResponse,
   MicrosoftPlannerToolParams,
+  PlannerBucket,
 } from '@/tools/microsoft_planner/types'
+import { collectPlannerPages, readPlannerJson } from '@/tools/microsoft_planner/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -60,11 +62,15 @@ export const listBucketsTool: ToolConfig<
     },
   },
 
-  transformResponse: async (response: Response) => {
-    const data = await response.json()
-    logger.info('List buckets response:', data)
-
-    const buckets = data.value || []
+  transformResponse: async (response, params, context) => {
+    const firstPage = await readPlannerJson(response, context?.signal)
+    const { items, hasMore } = await collectPlannerPages(
+      firstPage,
+      params?.accessToken,
+      context?.signal
+    )
+    const buckets = items as PlannerBucket[]
+    logger.info('Listed buckets', { count: buckets.length, hasMore })
 
     const result: MicrosoftPlannerListBucketsResponse = {
       success: true,
@@ -73,6 +79,7 @@ export const listBucketsTool: ToolConfig<
         metadata: {
           planId: buckets.length > 0 ? buckets[0].planId : null,
           count: buckets.length,
+          hasMore,
         },
       },
     }
@@ -85,10 +92,14 @@ export const listBucketsTool: ToolConfig<
     buckets: { type: 'array', description: 'Array of bucket objects' },
     metadata: {
       type: 'object',
-      description: 'Metadata including planId and count',
+      description: 'Metadata including planId, count, and hasMore',
       properties: {
         planId: { type: 'string', description: 'Plan ID', optional: true },
         count: { type: 'number', description: 'Number of buckets returned' },
+        hasMore: {
+          type: 'boolean',
+          description: 'True when more buckets exist beyond the page limit and were not returned',
+        },
       },
     },
   },

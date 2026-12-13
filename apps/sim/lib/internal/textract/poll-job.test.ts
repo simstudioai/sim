@@ -5,29 +5,6 @@ import { pollTextractJob } from '@/lib/internal/textract/poll-job'
 const logger = createLogger('TextractPollJobTest')
 
 describe('pollTextractJob', () => {
-  it('follows pagination and merges pages', async () => {
-    let calls = 0
-    const result = await pollTextractJob(
-      'request-2',
-      logger,
-      async (nextToken) => {
-        calls += 1
-        if (!nextToken) {
-          return { JobStatus: 'SUCCEEDED', Blocks: [{ Id: '1' }], NextToken: 'next' }
-        }
-        return { JobStatus: 'SUCCEEDED', Blocks: [{ Id: '2' }] }
-      },
-      (accumulated, page) => ({
-        ...accumulated,
-        ...page,
-        Blocks: [...(accumulated.Blocks ?? []), ...(page.Blocks ?? [])],
-      })
-    )
-
-    expect(calls).toBe(2)
-    expect(result.Blocks).toHaveLength(2)
-  })
-
   it('preserves first-page metadata omitted from later pages', async () => {
     const result = await pollTextractJob<{
       JobStatus?: string

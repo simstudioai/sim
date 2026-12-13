@@ -52,7 +52,7 @@ export interface SendRetry {
 }
 
 // Mutable fields an in-place edit overwrites; id and index are preserved by `replaceAt`.
-export type QueuedMessageEditPatch = Pick<
+type QueuedMessageEditPatch = Pick<
   QueuedMessage,
   | 'content'
   | 'fileAttachments'

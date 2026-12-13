@@ -21,7 +21,7 @@ export interface MoveWorkspaceFileItemsInput {
   targetFolderPath?: string
 }
 
-export interface MoveWorkspaceFileItemsResult {
+interface MoveWorkspaceFileItemsResult {
   movedItems: { files: number; folders: number }
   affectedIds: { fileIds: string[]; folderIds: string[] }
 }

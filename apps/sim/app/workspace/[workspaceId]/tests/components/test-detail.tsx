@@ -84,7 +84,7 @@ export function useTestRunAction({ workspaceId, name, running }: TestRunActionIn
   return {
     id: 'run',
     icon: PlayOutline,
-    text: busy ? 'Running…' : unsaved ? 'Unsaved' : 'Run',
+    text: busy ? 'Running...' : unsaved ? 'Unsaved' : 'Run',
     disabled: !canEdit || busy || unsaved,
     onSelect: () =>
       runTests.mutate(
@@ -153,7 +153,7 @@ export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
         enableFind
         onDirtyChange={(dirty) => setUnsaved(testKey, dirty)}
         onSaveError={(saveFailure) =>
-          setSaveError(getErrorMessage(saveFailure, 'The test file was not saved'))
+          setSaveError(getErrorMessage(saveFailure, 'Failed to save test'))
         }
         onSaveStatusChange={(status) => {
           if (status !== 'saved') return

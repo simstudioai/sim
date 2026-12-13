@@ -157,13 +157,11 @@ function EnrichmentDetailsContent({
 
       {isLoading ? (
         <div className='flex h-full items-center justify-center px-4 text-center'>
-          <span className='text-[var(--text-tertiary)] text-sm'>Loading…</span>
+          <span className='text-[var(--text-tertiary)] text-sm'>Loading...</span>
         </div>
       ) : !detail ? (
         <div className='flex h-full items-center justify-center px-4 text-center'>
-          <span className='text-[var(--text-tertiary)] text-sm'>
-            No enrichment details for this run
-          </span>
+          <span className='text-[var(--text-tertiary)] text-sm'>No details for this run</span>
         </div>
       ) : activeTab === 'result' ? (
         <div className='mt-4 min-h-0 flex-1 overflow-y-auto'>
@@ -350,7 +348,7 @@ export function EnrichmentDetails({
       {rowId && groupId && (
         <div className='flex h-full flex-col px-3.5 pt-3'>
           <div className='flex items-center justify-between'>
-            <h2 className='text-[var(--text-primary)] text-sm'>Enrichment Details</h2>
+            <h2 className='text-[var(--text-primary)] text-sm'>Enrichment details</h2>
             <Button variant='ghost' iconPadding='sm' onClick={onClose} aria-label='Close'>
               <X className='size-[14px]' />
             </Button>

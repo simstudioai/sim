@@ -14,7 +14,6 @@ import type {
 import {
   DEFAULT_GREP_CONTEXT,
   DEFAULT_GREP_RESULTS,
-  DEFAULT_READ_LINES,
   MAX_GREP_CONTEXT,
   MAX_GREP_RESULTS,
   MAX_READ_LINES,
@@ -197,7 +196,7 @@ async function read(
   const requestedLimit = optionalNumber(args.limit)
   const lineCount = Math.min(
     MAX_READ_LINES,
-    Math.max(1, Math.trunc(requestedLimit ?? DEFAULT_READ_LINES))
+    Math.max(1, Math.trunc(requestedLimit ?? MAX_READ_LINES))
   )
   const data = await invoke(context, {
     operation: 'read',

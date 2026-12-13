@@ -20,7 +20,7 @@ export const addConnectorParam = {
 const ENABLED_FILTERS = ['all', 'enabled', 'disabled'] as const
 
 /** Sortable document columns, matching the `Resource` sort menu / `DocumentSortField`. */
-export const KB_SORT_COLUMNS = [
+const KB_SORT_COLUMNS = [
   'filename',
   'fileSize',
   'tokenCount',

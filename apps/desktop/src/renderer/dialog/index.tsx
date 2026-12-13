@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   ChipModalBody,
   ChipModalDescription,
@@ -15,7 +16,8 @@ interface ShellDialogProps {
 }
 
 function ShellDialog({ configuration }: ShellDialogProps) {
-  const { text, buttons, defaultId, cancelId } = configuration
+  const { text, buttons, defaultId, cancelId, staysOpen } = configuration
+  const [pressed, setPressed] = useState(false)
   const primaryId = buttons.length === 1 ? 0 : buttons.findIndex((_, index) => index !== cancelId)
   const respond = (response: number) => shellWindow?.respond(response)
   const close = () => respond(cancelId)
@@ -50,7 +52,17 @@ function ShellDialog({ configuration }: ShellDialogProps) {
         }}
         secondaryActions={buttons.flatMap((label, index) =>
           index !== primaryId && index !== cancelId
-            ? [{ label, onClick: () => respond(index) }]
+            ? [
+                index === staysOpen?.button
+                  ? {
+                      label: pressed ? staysOpen.pressedLabel : label,
+                      onClick: () => {
+                        setPressed(true)
+                        respond(index)
+                      },
+                    }
+                  : { label, onClick: () => respond(index) },
+              ]
             : []
         )}
       />

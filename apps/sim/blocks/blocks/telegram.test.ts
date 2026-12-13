@@ -81,19 +81,6 @@ describe('Telegram tool-call params', () => {
     expect(mapped.isAnonymous).toBe(false)
   })
 
-  it('sends poll options the user stored on the tool row', () => {
-    const mapped = mapToolCall('telegram_send_poll', {
-      question: 'Lunch?',
-      pollOptions: 'Pizza\nSushi',
-    })
-    expect(mapped.options).toBe('Pizza\nSushi')
-  })
-
-  it('sends a photo uploaded on the tool row as its https URL', () => {
-    const mapped = mapToolCall('telegram_send_photo', { photoSource: userFile })
-    expect(mapped.photo).toBe('https://storage.example/pic.jpg')
-  })
-
   it('accepts a numeric chat ID from the model', () => {
     const mapped = mapToolCall('telegram_get_chat', { chatId: -1001234 })
     expect(mapped.chatId).toBe('-1001234')

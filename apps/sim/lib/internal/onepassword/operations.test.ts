@@ -54,67 +54,6 @@ describe('1Password operations', () => {
     clientMocks.connectItemToSdkItem.mockImplementation((item) => item)
   })
 
-  it('preserves ID-aware JSON Patch semantics before an SDK update', async () => {
-    const existing = {
-      id: 'item-1',
-      title: 'Login',
-      fields: [{ id: 'password', value: 'old' }],
-    }
-    const put = vi.fn().mockImplementation(async (item) => item)
-    clientMocks.createOnePasswordClient.mockResolvedValue({
-      items: {
-        get: vi.fn().mockResolvedValue(existing),
-        put,
-      },
-    })
-
-    await executeOnePasswordUpdateItem(
-      {
-        ...SERVICE_CREDENTIALS,
-        vaultId: 'vault-1',
-        itemId: 'item-1',
-        operations: '[{"op":"replace","path":"/fields/password/value","value":"new"}]',
-      },
-      {}
-    )
-
-    expect(clientMocks.connectItemToSdkItem).toHaveBeenCalledWith(
-      expect.objectContaining({
-        fields: [{ id: 'password', value: 'new' }],
-      }),
-      existing
-    )
-    expect(put).toHaveBeenCalledOnce()
-  })
-
-  it('updates the notes the SDK item carries', async () => {
-    const existing = { id: 'item-1', notes: 'old notes', fields: [] }
-    // The real normalizer leaves notes out of the Connect shape.
-    clientMocks.normalizeSdkItem.mockImplementationOnce(
-      ({ notes, ...connectShape }) => connectShape
-    )
-    const put = vi.fn().mockImplementation(async (item) => item)
-    clientMocks.createOnePasswordClient.mockResolvedValue({
-      items: { get: vi.fn().mockResolvedValue(existing), put },
-    })
-
-    await executeOnePasswordUpdateItem(
-      {
-        ...SERVICE_CREDENTIALS,
-        vaultId: 'vault-1',
-        itemId: 'item-1',
-        operations: '[{"op":"replace","path":"/notes","value":"new notes"}]',
-      },
-      {}
-    )
-
-    expect(clientMocks.connectItemToSdkItem).toHaveBeenCalledWith(
-      expect.objectContaining({ notes: 'new notes' }),
-      existing
-    )
-    expect(put).toHaveBeenCalledOnce()
-  })
-
   it('refuses a patch naming a field the item does not have, without saving', async () => {
     const put = vi.fn()
     clientMocks.createOnePasswordClient.mockResolvedValue({

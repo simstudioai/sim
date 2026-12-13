@@ -12,7 +12,6 @@ import {
 } from '@/lib/internal/mssql/query'
 import type {
   MssqlDeleteInput,
-  MssqlExecuteInput,
   MssqlInsertInput,
   MssqlIntrospectInput,
   MssqlQueryInput,
@@ -68,7 +67,7 @@ export function executeMssqlQuery(input: MssqlQueryInput, signal?: AbortSignal) 
   })
 }
 
-export function executeMssqlStatement(input: MssqlExecuteInput, signal?: AbortSignal) {
+export function executeMssqlStatement(input: MssqlQueryInput, signal?: AbortSignal) {
   requireValidQuery(input.query, false)
 
   return withMssqlConnection(input, signal, async (pool) => {

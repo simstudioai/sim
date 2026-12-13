@@ -198,7 +198,7 @@ export interface LiveFileDocMergeOrder {
   version?: number
 }
 
-export type LiveFileDocMergeStatus = 'applied' | 'no-live-room' | 'merge-unavailable' | 'stale'
+type LiveFileDocMergeStatus = 'applied' | 'no-live-room' | 'merge-unavailable' | 'stale'
 
 interface LiveFileDocMergeResponse {
   applied: boolean

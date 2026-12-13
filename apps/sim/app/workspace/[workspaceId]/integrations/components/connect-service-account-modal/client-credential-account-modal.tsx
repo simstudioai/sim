@@ -44,7 +44,7 @@ interface ClientCredentialErrorCopy {
   link?: { href: string; label: string }
 }
 
-const FALLBACK_ERROR_MESSAGE = "We couldn't save this credential. Try again in a moment."
+const FALLBACK_ERROR_MESSAGE = 'Failed to save credential. Try again.'
 
 /**
  * Maps server `error.code` values from client-credential verification (a real
@@ -65,7 +65,7 @@ function messageForClientCredentialError(
     switch (err.code) {
       case 'invalid_credentials':
         return {
-          message: `We couldn't authenticate with those credentials. Check that the ${fieldLabels} all belong to the same ${descriptor.serviceLabel} app and that the app is authorized.`,
+          message: `Failed to sign in with those credentials. Check that the ${fieldLabels} all belong to the same ${descriptor.serviceLabel} app and that the app is authorized.`,
         }
       case 'permission_conflict':
         return {
@@ -78,23 +78,23 @@ function messageForClientCredentialError(
         const hostFieldLabel =
           descriptor.fields.find((field) => field.id === 'orgId')?.label ?? 'host'
         return {
-          message: `We couldn't find a ${descriptor.serviceLabel} account at that host. Check the ${hostFieldLabel} field and try again.`,
+          message: `No ${descriptor.serviceLabel} account found at that host. Check the ${hostFieldLabel} field.`,
         }
       }
       case 'provider_unavailable':
         return {
-          message: `We couldn't reach ${descriptor.serviceLabel} to verify these credentials. Try again in a moment.`,
+          message: `Failed to reach ${descriptor.serviceLabel}. Try again in a moment.`,
         }
       case 'consent_required': {
         const redirectUri = window.location.origin
         const consentUrl = descriptor.consentUrl?.(values, redirectUri)
         return consentUrl
           ? {
-              message: `${descriptor.serviceLabel} needs the impersonated user's consent first. Add ${redirectUri} as a redirect URI on the integration key, then open the consent page signed in as that user, accept, and try again.`,
+              message: `${descriptor.serviceLabel} needs the impersonated user's consent. Add ${redirectUri} as a redirect URI on the integration key, open the consent page signed in as that user, accept, and try again.`,
               link: { href: consentUrl, label: 'Open consent page' },
             }
           : {
-              message: `${descriptor.serviceLabel} needs the impersonated user's consent first. See the setup guide.`,
+              message: `${descriptor.serviceLabel} needs the impersonated user's consent. See the setup guide.`,
             }
       }
       case 'account_not_found': {

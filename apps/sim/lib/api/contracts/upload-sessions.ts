@@ -114,7 +114,7 @@ export const createInternalFileUploadBodySchema = z.discriminatedUnion('purpose'
 ])
 export type CreateInternalFileUploadBody = z.input<typeof createInternalFileUploadBodySchema>
 
-export const internalFileUploadParamsSchema = z.object({
+const internalFileUploadParamsSchema = z.object({
   uploadId: z.string().min(1, 'uploadId is required'),
 })
 
@@ -127,7 +127,7 @@ const internalFileUploadSessionBaseShape = {
   error: z.string().nullable(),
 } as const
 
-export const internalUploadedAssetSchema = z
+const internalUploadedAssetSchema = z
   .object({
     path: z.string().min(1),
     key: z.string().min(1),
@@ -137,7 +137,7 @@ export const internalUploadedAssetSchema = z
   })
   .strict()
 
-export const internalExecutionAttachmentSchema = z
+const internalExecutionAttachmentSchema = z
   .object({
     id: z.string().min(1),
     name: z.string().min(1),
@@ -201,14 +201,13 @@ export const internalFileUploadSessionSchema = z.discriminatedUnion('purpose', [
 ])
 export type InternalFileUploadSession = z.output<typeof internalFileUploadSessionSchema>
 
-export const createInternalFileUploadDataSchema = z
+const createInternalFileUploadDataSchema = z
   .object({
     session: internalFileUploadSessionSchema,
     uploadToken: z.string().min(1),
     transfer: v2UploadTransferSchema,
   })
   .strict()
-export type CreateInternalFileUploadData = z.output<typeof createInternalFileUploadDataSchema>
 
 export const createInternalFileUploadContract = defineRouteContract({
   method: 'POST',
@@ -242,12 +241,12 @@ export const completeInternalFileUploadContract = defineRouteContract({
   response: { mode: 'json', schema: v2DataResponse(internalFileUploadSessionSchema) },
 })
 
-export const localUploadPartParamsSchema = z.object({
+const localUploadPartParamsSchema = z.object({
   uploadId: z.string().min(1, 'uploadId is required'),
   partNumber: z.coerce.number().int().min(1),
 })
 
-export const localUploadPartQuerySchema = z
+const localUploadPartQuerySchema = z
   .object({
     token: z.string().min(1, 'token is required'),
   })

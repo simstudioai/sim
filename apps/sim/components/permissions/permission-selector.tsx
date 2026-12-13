@@ -16,7 +16,7 @@ interface PermissionSelectorProps {
   size?: SelectorSize
 }
 
-export const PermissionSelector = React.memo<PermissionSelectorProps>(
+const PermissionSelector = React.memo<PermissionSelectorProps>(
   ({ value, onChange, disabled = false, className, size = 'default' }) => {
     const itemClass = size === 'compact' ? 'min-w-[38px]' : undefined
     return (
@@ -52,7 +52,7 @@ interface OrgRoleSelectorProps {
   size?: SelectorSize
 }
 
-export const OrgRoleSelector = React.memo<OrgRoleSelectorProps>(
+const OrgRoleSelector = React.memo<OrgRoleSelectorProps>(
   ({ value, onChange, disabled = false, className, size = 'compact' }) => {
     const itemClass = size === 'compact' ? 'min-w-[58px]' : undefined
     return (

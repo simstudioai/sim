@@ -42,11 +42,7 @@ import { getProviderFromModel } from '@/providers/utils'
  */
 export {
   getUserPermissionConfig,
-  getUserPermissionConfigForOrganization,
-  type ResolvedPermissionGroup,
   resolveVerifiedUserAccessControlContext,
-  resolveWorkspaceGroup,
-  type UserAccessControlContext,
 } from '@/lib/permission-groups/resolve.server'
 
 const logger = createLogger('PermissionCheck')

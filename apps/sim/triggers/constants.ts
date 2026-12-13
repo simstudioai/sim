@@ -50,6 +50,7 @@ const POLLING_PROVIDER_IDS = [
   'google-sheets',
   'hubspot',
   'imap',
+  'microsoft-ad',
   'outlook',
   'rss',
 ] as const

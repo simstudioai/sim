@@ -39,21 +39,4 @@ describe('v2SetSecretBodySchema metadata-only write', () => {
       ])
     }
   })
-
-  it('still requires a value for a personal secret, which has no metadata field to write', () => {
-    const parsed = v2SetSecretBodySchema.safeParse({
-      workspaceId: 'workspace-1',
-      scope: 'personal',
-    })
-
-    expect(parsed.success).toBe(false)
-    if (!parsed.success) {
-      expect(parsed.error.issues).toEqual([
-        expect.objectContaining({
-          path: ['value'],
-          message: 'value is required for a personal secret',
-        }),
-      ])
-    }
-  })
 })

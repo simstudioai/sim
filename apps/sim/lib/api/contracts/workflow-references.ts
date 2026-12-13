@@ -50,7 +50,7 @@ export const referenceOccurrenceSchema = z
       .describe('Registered encoding used to discover and rewrite the reference.'),
   })
   .strict()
-export const portableReferenceSchema = z
+const portableReferenceSchema = z
   .object({
     kind: portableResourceKindSchema.describe('Resource or operation kind.'),
     sourceId: z
@@ -87,4 +87,3 @@ export const workflowReferenceManifestSchema = z
       })
     }
   })
-export type WorkflowReferenceManifestBody = z.input<typeof workflowReferenceManifestSchema>

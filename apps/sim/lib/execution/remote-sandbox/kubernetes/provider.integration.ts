@@ -143,6 +143,8 @@ class FakeKubernetes {
   /** When set, every request is refused as unauthenticated, as for a revoked token. */
   rejectCredentials = false
   private hung: ServerResponse[] = []
+  /** Kept apart from `hung`: a dropped read is retried, and would land in a later test. */
+  private hungRuntimeClassReads: ServerResponse[] = []
   /** The API may return fewer items than `limit`; a small page exercises `continue`. */
   maxPageSize = Number.POSITIVE_INFINITY
   /** Runs after a pod is stored, standing in for the scheduler and kubelet. */
@@ -190,6 +192,12 @@ class FakeKubernetes {
     this.rejectCredentials = false
     for (const response of this.hung) response.destroy()
     this.hung = []
+    for (const response of this.hungRuntimeClassReads) {
+      response
+        .writeHead(404, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify(statusBody(404, 'NotFound', 'not found')))
+    }
+    this.hungRuntimeClassReads = []
     this.log = []
     this.maxPageSize = Number.POSITIVE_INFINITY
     this.onCreate = () => {}
@@ -274,7 +282,7 @@ class FakeKubernetes {
     const runtimeClass = /^\/apis\/node\.k8s\.io\/v1\/runtimeclasses\/([^/]+)$/.exec(url.pathname)
     if (runtimeClass && method === 'GET') {
       if (this.hangRuntimeClassReads) {
-        this.hung.push(response)
+        this.hungRuntimeClassReads.push(response)
         return
       }
       if (this.runtimeClassReadDelayMs > 0) {
@@ -520,6 +528,8 @@ function configure(
 ) {
   setEnv({
     SANDBOX_K8S_NAMESPACE: namespace,
+    // The stand-in agent has no gate; network-gate.integration.ts covers it with the real one.
+    SANDBOX_K8S_NETWORK_GATE: 'off',
     SANDBOX_K8S_RUNTIME_CLASS: isolation.runtimeClass ?? 'gvisor',
     SANDBOX_K8S_ALLOW_UNISOLATED: isolation.allowUnisolated ? 'true' : undefined,
     SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS: isolation.trustedHandlers,

@@ -52,20 +52,6 @@ function playlistPage(items: TestPlaylistItem[], nextPageToken?: string) {
   return { items, ...(nextPageToken ? { nextPageToken } : {}) }
 }
 
-function _fullVideo(id: string, duration: string) {
-  return {
-    id,
-    snippet: {
-      title: `Video ${id}`,
-      description: 'desc',
-      publishedAt: '2024-01-01T00:00:00Z',
-      channelTitle: 'Chan',
-    },
-    contentDetails: { duration },
-    status: { privacyStatus: 'public' },
-  }
-}
-
 /** Answers the playlist page and fails loudly on any unexpected second call. */
 function playlistOnly(items: TestPlaylistItem[], nextPageToken?: string) {
   return (url: string): Response => {

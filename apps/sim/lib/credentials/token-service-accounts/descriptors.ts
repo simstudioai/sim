@@ -2577,12 +2577,12 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     tokenNoun: 'API key',
     connectNoun: 'API key',
     fields: [
-      { id: 'apiToken', label: 'API key', placeholder: 'Paste your project API key', secret: true },
+      { id: 'apiToken', label: 'API key', placeholder: 'sb_secret_...', secret: true },
       { id: 'domain', label: 'Project ID', placeholder: 'abcdefghijklmnopqrst', secret: false },
     ],
     docsUrl: 'https://docs.sim.ai/integrations/supabase',
     helpText:
-      'Use a key from Project Settings > API Keys. A secret or service_role key bypasses row-level security; an anon or publishable key is limited by your policies.',
+      'Use a secret key (sb_secret_...) from Project Settings > API Keys, or a legacy service_role key. A publishable or anon key works only where your row-level security and storage policies allow, and cannot run Introspect.',
     invalidCredentialsHelp:
       "Supabase rejected this key. Check that it belongs to the project you entered and hasn't been revoked.",
   },

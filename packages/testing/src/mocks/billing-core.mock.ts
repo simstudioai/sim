@@ -19,6 +19,7 @@ import { getPlanPricing } from './billing-plan-logic'
 export const billingCoreMockFns = {
   mockGetPlanPricing: vi.fn(getPlanPricing),
   mockGetOrganizationSubscription: vi.fn(),
+  mockGetOrganizationSubscriptionsByIds: vi.fn(),
   mockIsSubscriptionOrgScoped: vi.fn(),
   mockComputeOrgOverageAmount: vi.fn(),
   mockCalculateSubscriptionOverage: vi.fn(),
@@ -36,6 +37,7 @@ export const billingCoreMockFns = {
 export const billingCoreMock = {
   getPlanPricing: billingCoreMockFns.mockGetPlanPricing,
   getOrganizationSubscription: billingCoreMockFns.mockGetOrganizationSubscription,
+  getOrganizationSubscriptionsByIds: billingCoreMockFns.mockGetOrganizationSubscriptionsByIds,
   isSubscriptionOrgScoped: billingCoreMockFns.mockIsSubscriptionOrgScoped,
   computeOrgOverageAmount: billingCoreMockFns.mockComputeOrgOverageAmount,
   calculateSubscriptionOverage: billingCoreMockFns.mockCalculateSubscriptionOverage,

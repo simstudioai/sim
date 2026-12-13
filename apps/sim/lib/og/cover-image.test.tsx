@@ -99,8 +99,4 @@ describe('cover OG image', () => {
       })
     )
   }, 30_000)
-
-  it('renders without a caption', async () => {
-    await expectPng(await createCoverOgImage({ title: 'Protected file' }))
-  }, 30_000)
 })

@@ -161,10 +161,3 @@ export const CONNECTOR_META_REGISTRY: ConnectorMetaRegistry = CONNECTOR_METAS
 export function getConnectorMeta(connectorId: string): ConnectorMeta | undefined {
   return CONNECTOR_META_REGISTRY[connectorId]
 }
-
-/**
- * Return all connector metadata as an ID-keyed record.
- */
-export function getAllConnectorMeta(): ConnectorMetaRegistry {
-  return CONNECTOR_META_REGISTRY
-}

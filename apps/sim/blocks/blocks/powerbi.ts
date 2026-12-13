@@ -2,7 +2,13 @@ import { PowerBIIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, parseOptionalNumberInput, toolCallArg } from '@/blocks/utils'
+import {
+  blockFieldOrToolArg,
+  mapperOperation,
+  parseOptionalBooleanInput,
+  parseOptionalNumberInput,
+  toolCallArg,
+} from '@/blocks/utils'
 
 const WORKSPACE_FIELD = ['workspaceSelector', 'manualWorkspaceId'] as const
 const DATASET_FIELD = ['datasetSelector', 'manualDatasetId'] as const
@@ -21,11 +27,22 @@ function parseIncludeNulls(value: unknown): boolean {
   throw new Error('Include nulls must be true or false.')
 }
 
+/** Accepts the block's comma-separated text or a tool call's array of page names. */
+function parsePageNames(value: unknown): string[] | undefined {
+  const names = Array.isArray(value)
+    ? value.map(String)
+    : typeof value === 'string'
+      ? value.split(/[\n,]/)
+      : []
+  const trimmed = names.map((name) => name.trim()).filter(Boolean)
+  return trimmed.length > 0 ? trimmed : undefined
+}
+
 export const PowerBIBlock: BlockConfig = {
   type: 'powerbi',
   name: 'Power BI',
   description: 'Query semantic models and manage reports and refreshes',
-  longDescription: `Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces, inspect reports and semantic models, execute DAX queries, request standard refreshes, and read refresh history. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Self-hosted installations use the shared Microsoft app registration and register /api/auth/oauth2/callback/microsoft-powerbi as a Web redirect URI. Workspace listing supports a result limit, offset, and OData filter; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: provider JSON reads are limited to 20 MiB, and workflow tool responses have a stricter 10 MiB inline budget. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, enhanced refresh, report exports, dashboards, and triggers are outside this version.`,
+  longDescription: `Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces, inspect reports and semantic models, execute DAX queries, request standard refreshes, read refresh history, and export reports to files. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Self-hosted installations use the shared Microsoft app registration and register /api/auth/oauth2/callback/microsoft-powerbi as a Web redirect URI. Workspace listing supports a result limit, offset, and OData filter; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: provider JSON reads are limited to 20 MiB, and workflow tool responses have a stricter 10 MiB inline budget. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, enhanced refresh, dashboards, and triggers are outside this version. Export Report needs a workspace on Premium, Embedded, or Fabric capacity (not shared capacity; Premium Per User supports only paginated reports, once per five minutes), waits up to its timeout, and returns the file (up to 100 MB). Paginated report parameters and identities are not supported.`,
   docsLink: 'https://docs.sim.ai/integrations/powerbi',
   category: 'tools',
   integrationType: IntegrationType.Analytics,
@@ -44,6 +61,10 @@ export const PowerBIBlock: BlockConfig = {
         powerbi_get_report: [
           { text: 'Read', field: REPORT_FIELD, core: true },
           { text: 'in', field: WORKSPACE_FIELD, core: true },
+        ],
+        powerbi_export_report: [
+          { text: 'Export', field: REPORT_FIELD, core: true },
+          { text: 'as', field: 'exportFormat' },
         ],
         powerbi_list_datasets: [
           { text: 'List semantic models in', field: WORKSPACE_FIELD, core: true },
@@ -76,6 +97,7 @@ export const PowerBIBlock: BlockConfig = {
         { label: 'List Workspaces', id: 'powerbi_list_workspaces' },
         { label: 'List Reports', id: 'powerbi_list_reports' },
         { label: 'Get Report', id: 'powerbi_get_report' },
+        { label: 'Export Report', id: 'powerbi_export_report' },
         { label: 'List Semantic Models', id: 'powerbi_list_datasets' },
         { label: 'Get Semantic Model', id: 'powerbi_get_dataset' },
         { label: 'Execute DAX Query', id: 'powerbi_execute_query' },
@@ -142,7 +164,7 @@ export const PowerBIBlock: BlockConfig = {
       placeholder: 'Select report',
       dependsOn: ['oauthCredential', 'groupId'],
       mode: 'basic',
-      condition: { field: 'operation', value: 'powerbi_get_report' },
+      condition: { field: 'operation', value: ['powerbi_get_report', 'powerbi_export_report'] },
       required: true,
     },
     {
@@ -153,7 +175,7 @@ export const PowerBIBlock: BlockConfig = {
       placeholder: 'Enter report ID',
       dependsOn: ['oauthCredential', 'groupId'],
       mode: 'advanced',
-      condition: { field: 'operation', value: 'powerbi_get_report' },
+      condition: { field: 'operation', value: ['powerbi_get_report', 'powerbi_export_report'] },
       required: true,
     },
     {
@@ -238,6 +260,81 @@ export const PowerBIBlock: BlockConfig = {
         'Request a standard refresh and return immediately. Check Get Refresh History separately for completion.',
     },
     {
+      id: 'exportFormat',
+      title: 'Format',
+      type: 'dropdown',
+      options: [
+        { label: 'PDF', id: 'PDF' },
+        { label: 'PowerPoint (PPTX)', id: 'PPTX' },
+        { label: 'PNG image', id: 'PNG' },
+        { label: 'Excel (paginated reports)', id: 'XLSX' },
+        { label: 'Word (paginated reports)', id: 'DOCX' },
+        { label: 'CSV (paginated reports)', id: 'CSV' },
+        { label: 'XML (paginated reports)', id: 'XML' },
+        { label: 'MHTML (paginated reports)', id: 'MHTML' },
+        { label: 'TIFF image (paginated reports)', id: 'IMAGE' },
+        { label: 'Accessible PDF (paginated reports)', id: 'ACCESSIBLEPDF' },
+      ],
+      value: () => 'PDF',
+      condition: { field: 'operation', value: 'powerbi_export_report' },
+      required: true,
+      tooltip:
+        'PNG needs the tenant setting "Export reports as image files"; a multi-page PNG export arrives as a .zip of pages.',
+    },
+    {
+      id: 'exportPageNames',
+      title: 'Pages',
+      type: 'short-input',
+      placeholder: 'ReportSection1, ReportSection2',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_export_report' },
+      tooltip:
+        'Comma-separated page names (the ReportSection IDs in the report URL, not display names). Leave empty to export every visible page.',
+    },
+    {
+      id: 'exportFilter',
+      title: 'Report Filter',
+      type: 'short-input',
+      placeholder: "Store/Territory eq 'NC'",
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_export_report' },
+      tooltip: 'Optional report-level filter in Power BI URL filter syntax.',
+    },
+    {
+      id: 'exportLocale',
+      title: 'Locale',
+      type: 'short-input',
+      placeholder: 'en-us',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_export_report' },
+    },
+    {
+      id: 'exportIncludeHiddenPages',
+      title: 'Include Hidden Pages',
+      type: 'switch',
+      defaultValue: false,
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_export_report' },
+    },
+    {
+      id: 'exportFileName',
+      title: 'File Name',
+      type: 'short-input',
+      placeholder: 'Defaults to the report name',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_export_report' },
+    },
+    {
+      id: 'exportTimeoutSeconds',
+      title: 'Timeout (seconds)',
+      type: 'short-input',
+      placeholder: 'Defaults to 600',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'powerbi_export_report' },
+      tooltip:
+        'How long to wait for Power BI to finish and download the export, from 30 to 3300 seconds.',
+    },
+    {
       id: 'workspaceTop',
       title: 'Maximum Workspaces',
       type: 'short-input',
@@ -286,6 +383,7 @@ export const PowerBIBlock: BlockConfig = {
       'powerbi_list_workspaces',
       'powerbi_list_reports',
       'powerbi_get_report',
+      'powerbi_export_report',
       'powerbi_list_datasets',
       'powerbi_get_dataset',
       'powerbi_execute_query',
@@ -321,6 +419,32 @@ export const PowerBIBlock: BlockConfig = {
                   { integer: true, min: 1 }
                 ) ?? 60,
             }
+          case 'powerbi_export_report':
+            return {
+              format: blockFieldOrToolArg(context, params.exportFormat, params.format) ?? 'PDF',
+              pageNames: parsePageNames(
+                blockFieldOrToolArg(context, params.exportPageNames, params.pageNames)
+              ),
+              reportLevelFilter: blockFieldOrToolArg(
+                context,
+                params.exportFilter,
+                params.reportLevelFilter
+              ),
+              locale: blockFieldOrToolArg(context, params.exportLocale, params.locale),
+              includeHiddenPages: parseOptionalBooleanInput(
+                blockFieldOrToolArg(
+                  context,
+                  params.exportIncludeHiddenPages,
+                  params.includeHiddenPages
+                )
+              ),
+              fileName: blockFieldOrToolArg(context, params.exportFileName, params.fileName),
+              timeoutSeconds: parseOptionalNumberInput(
+                blockFieldOrToolArg(context, params.exportTimeoutSeconds, params.timeoutSeconds),
+                'Timeout',
+                { integer: true, min: 30 }
+              ),
+            }
           case 'powerbi_execute_query':
             return { includeNulls: parseIncludeNulls(params.includeNulls) }
           case 'powerbi_refresh_dataset':
@@ -344,6 +468,16 @@ export const PowerBIBlock: BlockConfig = {
     workspaceSkip: { type: 'number', description: 'Workspace offset; defaults to 0' },
     workspaceFilter: { type: 'string', description: 'Optional OData workspace filter' },
     refreshHistoryTop: { type: 'number', description: 'Maximum refresh entries; defaults to 60' },
+    exportFormat: { type: 'string', description: 'Export file format; defaults to PDF' },
+    exportPageNames: { type: 'string', description: 'Comma-separated report page names to export' },
+    exportFilter: { type: 'string', description: 'Report-level filter for the export' },
+    exportLocale: { type: 'string', description: 'Locale to render the export in' },
+    exportIncludeHiddenPages: { type: 'boolean', description: 'Include hidden report pages' },
+    exportFileName: { type: 'string', description: 'Name for the exported file' },
+    exportTimeoutSeconds: {
+      type: 'number',
+      description: 'Seconds to wait for the export; defaults to 600',
+    },
   },
   outputs: {
     workspaces: {
@@ -440,6 +574,26 @@ export const PowerBIBlock: BlockConfig = {
       type: 'number',
       description: 'Refresh history entries returned',
       condition: { field: 'operation', value: 'powerbi_get_refresh_history' },
+    },
+    file: {
+      type: 'file',
+      description: 'The exported report file',
+      condition: { field: 'operation', value: 'powerbi_export_report' },
+    },
+    exportId: {
+      type: 'string',
+      description: 'Power BI export job ID',
+      condition: { field: 'operation', value: 'powerbi_export_report' },
+    },
+    reportName: {
+      type: 'string',
+      description: 'Exported report name, or null',
+      condition: { field: 'operation', value: 'powerbi_export_report' },
+    },
+    format: {
+      type: 'string',
+      description: 'Export format that was requested',
+      condition: { field: 'operation', value: 'powerbi_export_report' },
     },
   },
 }

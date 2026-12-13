@@ -90,6 +90,8 @@ Saved-key precedence is resolved separately for each provider:
 2. Otherwise, use its eligible organization key pool.
 3. Otherwise, use the next available configured source, including a Sim-hosted key where supported and your plan is paid.
 
+On Sim Cloud, for Vercel AI Gateway, Fireworks, Together AI, Baseten, Mistral, Nebius, MiniMax, Alibaba Cloud, Ollama Cloud, Thinking Machines, and Kie models, a saved key is enough: the Agent block's **API Key** field can stay empty, and a key entered there is used only when no saved key applies.
+
 A workspace OpenAI key does not override the organization's Anthropic key. The settings page marks inherited providers so you can inspect inheritance before adding an override. A nonempty workspace pool is exclusive; a corrupt workspace key is not a reason to borrow an organization key.
 
 ### Add or remove keys
@@ -130,6 +132,8 @@ The settings page groups keys into **Models**, **Search & web**, and **Enrichmen
     | Baseten | Model calls |
     | Nebius | Model calls |
     | Ollama Cloud | Model calls |
+    | Vercel AI Gateway | Model calls |
+    | LiteLLM | Model calls through your own OpenAI-compatible server (base URL and optional key) |
     | Kie | Model calls |
     | Thinking Machines | Model calls |
     | MiniMax | Model calls |
@@ -185,9 +189,9 @@ Pro and Max are available for individuals or teams. Team subscriptions pool cred
 
 ### Pro free trial
 
-A new individual Pro subscriber gets a 14-day free trial. Checkout requires a card, which is charged for Pro when the trial ends unless you cancel first under **Settings → Subscription**. During the trial you get Pro features and Sim-hosted models and tools, with a fixed allowance of 2,000 credits: there is no weekly refresh, the usage limit cannot be raised, and nothing is billed past it. When the trial converts, the full Pro allowance applies.
+A new individual Pro subscriber gets a 14-day free trial. Checkout requires a card, which is charged for Pro when the trial ends unless you cancel first under **Settings → Subscription**. During the trial you get Pro features and Sim-hosted models and tools, with a fixed allowance of 1,000 credits: there is no weekly refresh, the usage limit cannot be raised, and nothing is billed past it. When the trial converts, the full Pro allowance applies.
 
-Each account and each card can start one trial. A checkout whose card already started a trial is charged right away instead. Team plans and Max don't include a trial.
+A trial needs a credit or debit card: prepaid cards can't start a trial, and nothing is charged, so you can check out again with another card. Each account and each card can start one trial. A checkout whose card already started a trial is charged right away instead. Team plans and Max don't include a trial.
 
 See [current pricing](https://www.sim.ai/pricing) and **Settings → Subscription** for the plan available to your account. Internal membership, external eligibility, and workspace migration are explained in [Roles and permissions](/platform/permissions#internal-and-external-membership).
 

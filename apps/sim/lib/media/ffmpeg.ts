@@ -111,7 +111,7 @@ export interface FfmpegOptions {
   format?: string
 }
 
-export interface MediaProbe {
+interface MediaProbe {
   durationSeconds: number
   format: string
   width?: number
@@ -872,4 +872,4 @@ async function thumbnail(
   return readOut(outputPath, 'jpg')
 }
 
-export { extFromMime, mimeFromExt }
+export { extFromMime }

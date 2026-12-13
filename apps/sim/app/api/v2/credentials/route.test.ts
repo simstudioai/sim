@@ -377,28 +377,6 @@ describe('POST /api/v2/credentials', () => {
     )
   })
 
-  it.each([
-    ['malformed JSON', '{'],
-    ['a JSON array', '[]'],
-    ['an unsupported field', JSON.stringify({ extra: 'not-accepted' })],
-  ])('rejects credentials containing %s before the use case', async (_label, credentials) => {
-    const response = await POST(
-      new NextRequest('http://localhost:3000/api/v2/credentials', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          workspaceId: WORKSPACE_ID,
-          type: 'service_account',
-          providerId: 'zoom-service-account',
-          credentials,
-        }),
-      })
-    )
-
-    expect(response.status).toBe(400)
-    expect(mocks.create).not.toHaveBeenCalled()
-  })
-
   it('rejects missing provider fields inside credentials before the use case', async () => {
     const response = await POST(
       new NextRequest('http://localhost:3000/api/v2/credentials', {

@@ -1,4 +1,4 @@
-export type OpenRouterReasoningFormat =
+type OpenRouterReasoningFormat =
   | 'unknown'
   | 'openai-responses-v1'
   | 'azure-openai-responses-v1'

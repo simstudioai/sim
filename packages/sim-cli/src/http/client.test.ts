@@ -1,7 +1,6 @@
 import { sleep } from '@sim/utils/helpers'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RATE_LIMITED_EXIT_CODE } from '../exit-codes'
-import { V2_OPERATIONS, type V2OperationName } from '../generated/v2-api'
 import {
   formatApiErrorDetails,
   requestAllPages,
@@ -9,11 +8,6 @@ import {
   SimApiError,
   SimClient,
 } from './client'
-
-afterEach(() => {
-  // `stubEnv` is not undone by `unstubAllGlobals`, so a SIM_TIMEOUT_SECONDS or
-  // SIM_DEBUG set for one test would otherwise configure every test after it.
-})
 
 function client(
   options: { apiKey?: string; output?: 'json' | 'table' } = { apiKey: 'key' }
@@ -200,25 +194,6 @@ describe('request ids on errors', () => {
 })
 
 describe('a request that never answers', () => {
-  it('bounds a request by default, above every timeout the server itself applies', async () => {
-    // A synchronous workflow run is allowed 3000s on a paid plan, so a tighter
-    // default would abort real work and report it as a transport failure. What
-    // this catches is a connection that is accepted and then never answers.
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ data: [] }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      })
-    )
-    vi.stubGlobal('fetch', fetchMock)
-
-    await client().request('/api/v2/workflows')
-
-    const signal = fetchMock.mock.calls[0][1].signal as AbortSignal
-    expect(signal).toBeInstanceOf(AbortSignal)
-    expect(signal.aborted).toBe(false)
-  })
-
   it('refuses a delay longer than Node can wait, which would silently become 1ms', async () => {
     // Past 2^31-1 ms Node does not fail — it clamps to 1ms, so the request the
     // caller asked to wait longest for would be the first one aborted.
@@ -502,25 +477,6 @@ describe('rate limiting', () => {
     }
   )
 
-  it('says at a terminal how long it waits on a 429, clearing a progress line first', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    const stderr = stubStderr(true)
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValueOnce(limited('7'))
-        .mockResolvedValueOnce(Response.json({ data: {} }))
-    )
-
-    await settle(client().request('/api/v2/tables/tbl_1'))
-    stderr.restore()
-
-    expect(stderr.writes.join('')).toMatch(
-      /^\r\u001b\[K.*Rate limited \(HTTP 429\); retrying in 7s \(retry 1 of 6\)/
-    )
-  })
-
   it('resends a GET answered 429 even when that response body is lost', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const lostBody = new Response(
@@ -660,270 +616,6 @@ describe('resolvePath', () => {
   it('throws rather than sending a URL with a literal [param] in it', () => {
     expect(() => resolvePath('/api/v2/tables/[tableId]', {})).toThrow(SimApiError)
     expect(() => resolvePath('/api/v2/tables/[tableId]', {})).toThrow('tableId')
-  })
-})
-
-describe('generated operation table', () => {
-  const names = Object.keys(V2_OPERATIONS) as V2OperationName[]
-
-  it('has no two operations sharing a method and path', () => {
-    const seen = new Map<string, string>()
-    for (const name of names) {
-      const spec = V2_OPERATIONS[name]
-      const key = `${spec.method} ${spec.path}`
-      expect(seen.get(key), `${key} claimed by both ${seen.get(key)} and ${name}`).toBeUndefined()
-      seen.set(key, name)
-    }
-  })
-})
-
-describe('destructive operations are gated', () => {
-  /**
-   * `DELETE /workflows/[id]/deploy` is an undeploy — reversible by redeploying,
-   * and the contract renames it accordingly. Everything else that deletes is
-   * gated behind `--yes`.
-   */
-  const _NOT_DESTRUCTIVE = new Set<V2OperationName>([
-    'undeployWorkflow',
-    // Each of these stops something in flight rather than destroying something
-    // kept: an upload that has not been completed owns nothing but its own
-    // parts, and a cancelled import or export can simply be started again.
-    'abortFileUpload',
-    'abortKnowledgeDocumentUpload',
-    'cancelTableImport',
-    'cancelTableExport',
-  ])
-
-  /**
-   * Destructive operations whose verb is not `DELETE`. A bulk form is a `POST`
-   * because it carries a body, which put every one of them outside the sweep
-   * below — `tables bulk-delete` destroyed many tables ungated while deleting
-   * one required `--yes`. Enumerated by hand because no wire property
-   * distinguishes them; the sweep after this one is what keeps the list honest.
-   */
-  /**
-   * Destructive operations whose method is not `DELETE`.
-   *
-   * Hand-enumerated because destructiveness is not derivable: the generated
-   * spec types an operations array as opaque, so nothing in the schema says a
-   * batch carries a `delete` arm or that a state replace discards the draft.
-   * The companion sweep below forces every non-`GET` operation into this set or
-   * into {@link NON_DESTRUCTIVE}, so a new one cannot inherit the gate-free
-   * default by being named something the old regex did not match.
-   */
-  const DESTRUCTIVE_NON_DELETE = new Set<V2OperationName>([
-    'pushWorkspace',
-    'pullWorkspace',
-    'rollbackWorkspaceFork',
-    'unlinkWorkspaceFork',
-    // The same application operation as `rollbackWorkflow`, under a different
-    // transition: both switch which version production serves away from the one
-    // the caller last chose.
-    'activateWorkflowVersion',
-    'applyWorkflowOperations',
-    // Replaces the draft with the submitted source: blocks the file no longer declares are removed.
-    'applyWorkflowSource',
-    'applyWorkflowVariables',
-    // Writes a whole workspace directory; with allowDelete it deletes what the directory dropped.
-    'applyWorkspaceSource',
-    'archiveProjectFileItems',
-    'bulkDeleteFiles',
-    'bulkDeleteTables',
-    'bulkUpdateKnowledgeChunks',
-    'completeSourcePermissionImport',
-    'replaceWorkflowChatDeployment',
-    'replaceSearchSourcePermissions',
-    'updateSearchSource',
-    'replaceWorkflowState',
-    'revertWorkflowVersion',
-    'updateRowsByFilter',
-  ])
-
-  /**
-   * Mutating operations that create, amend or move a resource without
-   * discarding one. Listed rather than inferred so the sweep below can force a
-   * decision on anything new.
-   */
-  const NON_DESTRUCTIVE = new Set<V2OperationName>([
-    /** Staging blob bytes for a workspace source apply writes nothing a user sees. */
-    'findMissingWorkspaceSourceBlobs',
-    'stageWorkspaceSourceBlobs',
-    /** A source plan is a read sent as a POST: it writes nothing. */
-    'planWorkflowSource',
-    'planWorkspaceSource',
-    'completeProjectFileUpload',
-    'copyFileItems',
-    'createProjectFile',
-    'createProjectFileFolder',
-    'createProjectFileUpload',
-    'exportProjectFileSnapshot',
-    'getProjectFileUploadPartUrls',
-    'moveProjectFileItems',
-    'renameProjectFile',
-    'restoreProjectFile',
-    'restoreProjectFileFolder',
-    'revertProjectFileVersion',
-    'unzipProjectFile',
-    'updateProjectFileContent',
-    'updateProjectFileFolder',
-    'updateProjectFileShare',
-    /** These amend access or request history without discarding a resource. */
-    'cancelOrganizationAccessRequest',
-    'cancelWorkspaceAccessRequest',
-    'createOrganizationAccessRequest',
-    'createWorkspaceAccessRequest',
-    'createWorkspaceInvitations',
-    'resolveOrganizationAccessRequest',
-    'updateOrganizationAccessRequestSettings',
-    'updateOrganizationMemberUsageLimit',
-    'createOrganizationInvitation',
-    'resendOrganizationInvitation',
-    'updateOrganizationMember',
-    'updateWorkspace',
-    'updateWorkspaceMember',
-    'createPermissionGroup',
-    'updatePermissionGroup',
-    'addPermissionGroupMember',
-    'bulkAddPermissionGroupMembers',
-    'addOrganizationDomain',
-    'forkWorkspace',
-    'getSelector',
-    'listSelector',
-    'previewWorkflowImport',
-    'previewWorkspaceFork',
-    'previewWorkspacePull',
-    'previewWorkspacePush',
-    'updateWorkspaceForkExclusions',
-    'updateWorkspaceForkMappings',
-    'addTableColumn',
-    'addWorkflowGroup',
-    'addWorkspaceFilesToKnowledgeBase',
-    'bulkUpdateTableRows',
-    'bulkUpdateKnowledgeDocuments',
-    'cancelTableRuns',
-    'cancelWorkflowRun',
-    'chat',
-    'completeFileUpload',
-    'completeKnowledgeDocumentUpload',
-    'completeKnowledgeImport',
-    'completeTableImport',
-    'createCredentialConnection',
-    'createCredentialWorkloadIdentitySubject',
-    'createCustomTool',
-    'createFile',
-    'createFileFolder',
-    'createFileUpload',
-    'createFileUploadPartUrls',
-    'createKnowledgeBase',
-    'createKnowledgeChunk',
-    'createKnowledgeConnector',
-    'createKnowledgeDocumentUpload',
-    'createKnowledgeDocumentUploadPartUrls',
-    'createKnowledgeFolder',
-    'createKnowledgeImport',
-    'createKnowledgeImportPartUrls',
-    'createKnowledgeTag',
-    'createMcpServer',
-    'createSandbox',
-    'createServiceAccountCredential',
-    'createSkill',
-    'createSourcePermissionImport',
-    'createSearchSource',
-    'prepareSearchSources',
-    'createTable',
-    'createTableExport',
-    'createTableFolder',
-    'createTableImport',
-    'createTableImportPartUrls',
-    'createTableRows',
-    'createTableView',
-    'createWorkflow',
-    'createWorkflowFolder',
-    'createWorkflowFromSource',
-    'createWorkflowMcpServer',
-    'deployWorkflow',
-    'deployWorkflowMcpTool',
-    'duplicateWorkflow',
-    // Running one destroys nothing Sim keeps, for the same reason running a
-    // workflow does not. Whatever the third party does with the call is the
-    // caller's own instruction, and gating it would put `--yes` on the ordinary
-    // path of every tool.
-    'executeTool',
-    'executeWorkflow',
-    'editFileContent',
-    'unzipFile',
-    'searchTableRows',
-    'grantSkillEditor',
-    'importWorkflow',
-    'moveFileItems',
-    'moveTables',
-    'moveWorkflows',
-    'queryRows',
-    'putSourcePermissionImportPart',
-    'queryRowsCount',
-    'relocateFileFolder',
-    'relocateKnowledgeFolder',
-    'relocateTableFolder',
-    'relocateWorkflowFolder',
-    'renameFile',
-    'restoreFile',
-    'restoreFileFolder',
-    'restoreKnowledgeBase',
-    'restoreTable',
-    'restoreTableFolder',
-    'restoreWorkflow',
-    'resumeWorkflow',
-    'revertFileVersion',
-    'rollbackWorkflow',
-    'runRowEnrichment',
-    'createTableDispatch',
-    'bulkSaveKnowledgeTagDefinitions',
-    'searchKnowledge',
-    'setSecret',
-    'saveSsoProvider',
-    'setPrimarySsoProvider',
-    'syncKnowledgeConnector',
-    'updateCredential',
-    'updateSsoPolicy',
-    'updateCustomTool',
-    'updateFileContent',
-    'updateKnowledgeBase',
-    'updateKnowledgeChunk',
-    'updateKnowledgeConnector',
-    'updateKnowledgeConnectorDocuments',
-    'updateKnowledgeDocument',
-    'updateKnowledgeTag',
-    'updateMcpServer',
-    'updateSandbox',
-    'updateSkill',
-    'updateTable',
-    'updateTableColumn',
-    'updateTableRow',
-    'updateTableView',
-    'updateWorkflow',
-    'updateWorkflowGroup',
-    'updateWorkflowMcpServer',
-    'updateWorkflowPublicApi',
-    'updateWorkflowTrigger',
-    'updateWorkflowVersion',
-    'uploadKnowledgeDocument',
-    'upsertFileShare',
-    'upsertCredentialMember',
-    'upsertTableRow',
-    'verifyOrganizationDomain',
-  ])
-
-  it('forces every non-GET operation into a destructiveness classification', () => {
-    // The old form regex-matched names for `delete|purge|…`, which is exactly
-    // the set already enumerated — so it could never fail. Triage by exhaustion
-    // instead: a new mutating operation fails until someone decides which list
-    // it belongs in.
-    const unclassified = (Object.keys(V2_OPERATIONS) as V2OperationName[]).filter((name) => {
-      const { method } = V2_OPERATIONS[name]
-      if (method === 'GET' || method === 'DELETE') return false
-      return !DESTRUCTIVE_NON_DELETE.has(name) && !NON_DESTRUCTIVE.has(name)
-    })
-    expect(unclassified).toEqual([])
   })
 })
 

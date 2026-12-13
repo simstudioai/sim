@@ -15,6 +15,7 @@ import {
   string,
 } from '@/lib/sim-search/live/http'
 import { collectNativePages, joinMessages } from '@/lib/sim-search/live/pages'
+import { SEARCH_QUALIFIER, withoutStopwords } from '@/lib/sim-search/live/text-match'
 import {
   type LiveContributionRole,
   liveContributor,
@@ -291,9 +292,6 @@ function repositoryBatches(query: string, names: readonly string[], maxBytes: nu
   return batches
 }
 
-/** `key:value` or `key:"quoted value"`, excluding URLs such as `https://…`. */
-const GITHUB_QUALIFIER = /^-?[a-z][\w-]*:(?!\/\/)\S/i
-
 /** Search terms, quoted phrases, and `key:"quoted value"` qualifiers as GitHub tokenizes them. */
 const githubTokens = (query: string) => query.match(/-?[\w-]+:"[^"]*"|-?"[^"]*"|\S+/g) ?? []
 
@@ -305,8 +303,8 @@ const githubTokens = (query: string) => query.match(/-?[\w-]+:"[^"]*"|-?"[^"]*"|
 function groupGitHubText(query: string): string {
   if (!query || /[()]/.test(query) || hasGitHubBoolean(query)) return query
   const tokens = githubTokens(query)
-  const qualifiers = tokens.filter((token) => GITHUB_QUALIFIER.test(token))
-  const text = tokens.filter((token) => !GITHUB_QUALIFIER.test(token)).join(' ')
+  const qualifiers = tokens.filter((token) => SEARCH_QUALIFIER.test(token))
+  const text = tokens.filter((token) => !SEARCH_QUALIFIER.test(token)).join(' ')
   return [text ? `(${text})` : '', ...qualifiers].filter(Boolean).join(' ')
 }
 
@@ -315,8 +313,15 @@ const GITHUB_TEXT_CHARACTERS = 256
 /** Whether a query's search text exceeds GitHub's 256-character limit; qualifiers do not count toward it. */
 export const exceedsGitHubTextLimit = (query: string) =>
   githubTokens(query)
-    .filter((token) => !GITHUB_QUALIFIER.test(token))
+    .filter((token) => !SEARCH_QUALIFIER.test(token))
     .join(' ').length > GITHUB_TEXT_CHARACTERS
+
+/**
+ * Kinds whose text is prose. GitHub finds only items holding every word, stopwords included, so
+ * their searches drop stopwords in one pass (a retry would spend the per-minute search limit);
+ * code keeps them, since `if` or `for` can be what is searched for.
+ */
+const GITHUB_PROSE_KINDS: ReadonlySet<GitHubKind> = new Set<GitHubKind>(['issues', 'commits'])
 
 export async function searchGitHub(
   client: NativeClient,
@@ -434,7 +439,9 @@ export async function searchGitHub(
       'GitHub code search does not provide file modification dates. Date-filtered coverage includes issues and pull requests, not code.'
     )
   const dates = nativeDateBounds(input)
-  const text = nativeText(input)
+  const text = GITHUB_PROSE_KINDS.has(kind)
+    ? withoutStopwords(nativeText(input))
+    : nativeText(input)
   /**
    * GitHub ORs repeated qualifiers, so both bounds share one range qualifier, and a query that
    * already bounds the same date keeps its own range; results are still checked against the filters.

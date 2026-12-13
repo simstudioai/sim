@@ -1,6 +1,6 @@
 import { cn } from '@sim/emcn'
 
-export type BlockDiffStatus = 'new' | 'edited' | null | undefined
+type BlockDiffStatus = 'new' | 'edited' | null | undefined
 
 interface BlockRingOptions {
   /** Whether the block is executing (suppresses stale status rings) */

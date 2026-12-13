@@ -1,7 +1,7 @@
 import { parseAsStringLiteral } from 'nuqs/server'
 
 /** Mothership admin tabs. */
-export const MOTHERSHIP_TABS = ['overview', 'licenses', 'byok'] as const
+const MOTHERSHIP_TABS = ['overview', 'licenses', 'byok'] as const
 
 export type MothershipTab = (typeof MOTHERSHIP_TABS)[number]
 
@@ -10,9 +10,7 @@ export type MothershipTab = (typeof MOTHERSHIP_TABS)[number]
  * `default` member) so the literal parser accepts every value the selector and
  * query hooks emit, even though only dev/staging/prod are surfaced as buttons.
  */
-export const MOTHERSHIP_ENVIRONMENTS = ['default', 'dev', 'staging', 'prod'] as const
-
-export type MothershipEnvironmentParam = (typeof MOTHERSHIP_ENVIRONMENTS)[number]
+const MOTHERSHIP_ENVIRONMENTS = ['default', 'dev', 'staging', 'prod'] as const
 
 /**
  * Co-located, typed URL query-param definitions for the Mothership admin view.

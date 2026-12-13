@@ -26,6 +26,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { generateRandomHex } from '@sim/utils/random'
+import { desktopFeatures } from '@/shared/platform-features'
 
 const logger = createLogger('DesktopTmux')
 
@@ -96,12 +97,16 @@ export interface TmuxAttachment {
  */
 const TMUX_INSTALL_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/opt/local/bin']
 
+const TMUX_SUPPORTED = desktopFeatures(process.platform).tmux
+
 /**
- * The tmux binary for `env`: the first on its PATH, then the usual install directories. Looked up
- * on every call rather than remembered, so a tmux installed while Sim runs is found; a few `stat`s
- * cost far less than spawning a process that cannot start.
+ * The tmux binary for `env`: the first on its PATH, then the usual install directories, or none on
+ * a platform where tmux is never attached. Looked up on every call rather than remembered, so a
+ * tmux installed while Sim runs is found; a few `stat`s cost far less than spawning a process that
+ * cannot start.
  */
 function findTmux(env: NodeJS.ProcessEnv): string | null {
+  if (!TMUX_SUPPORTED) return null
   const dirs = [...(env.PATH ?? '').split(delimiter).filter(Boolean), ...TMUX_INSTALL_DIRS]
   for (const dir of dirs) {
     const candidate = join(dir, 'tmux')
@@ -195,7 +200,7 @@ export function parseFormatLines(stdout: string, fields: number, frame: string):
  * the client is usually a direct child, but a wrapper (`exec tmux` from an rc
  * file, a login shell in between) can put it further down.
  */
-export function parseProcessParents(psOutput: string): Map<number, number> {
+function parseProcessParents(psOutput: string): Map<number, number> {
   const parents = new Map<number, number>()
   for (const line of psOutput.split('\n')) {
     const [pid, ppid] = line.trim().split(/\s+/)

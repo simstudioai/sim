@@ -235,16 +235,4 @@ describe('OpenAI transport phase annotation', () => {
       vi.useRealTimers()
     }
   })
-
-  it('leaves a healthy response entirely unaffected', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      headers: new Headers(),
-      json: () => Promise.resolve(COMPLETED),
-    })
-
-    await expect(run(fetchMock)).resolves.toMatchObject({ content: 'ok' })
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-  })
 })

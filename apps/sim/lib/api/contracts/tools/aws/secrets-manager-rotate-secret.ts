@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const RotateSecretSchema = z
@@ -64,12 +60,6 @@ export const awsSecretsManagerRotateSecretContract = defineRouteContract({
   body: RotateSecretSchema,
   response: { mode: 'json', schema: RotateSecretResponseSchema },
 })
-export type AwsSecretsManagerRotateSecretRequest = ContractBodyInput<
-  typeof awsSecretsManagerRotateSecretContract
->
 export type AwsSecretsManagerRotateSecretBody = ContractBody<
-  typeof awsSecretsManagerRotateSecretContract
->
-export type AwsSecretsManagerRotateSecretResponse = ContractJsonResponse<
   typeof awsSecretsManagerRotateSecretContract
 >

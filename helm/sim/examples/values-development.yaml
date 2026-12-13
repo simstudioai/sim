@@ -25,8 +25,6 @@ global:
 # Main application
 app:
   enabled: true
-  replicaCount: 1
-  
   # Resource allocation for development environment
   resources:
     limits:
@@ -39,13 +37,12 @@ app:
   # Development URLs
   env:
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
-    BETTER_AUTH_URL: "http://localhost:3000"
     NEXT_PUBLIC_SOCKET_URL: "http://localhost:3002"
     
     # Example secrets for development (replace with secure values for production)
     # For production, generate using: openssl rand -hex 32
     BETTER_AUTH_SECRET: "dev-32-char-auth-secret-not-secure-dev"
-    ENCRYPTION_KEY: "dev-32-char-encryption-key-not-secure"
+    ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"  # dev only; must be 64 hex characters
     INTERNAL_API_SECRET: "dev-32-char-internal-secret-not-secure"
     CRON_SECRET: "dev-32-char-cron-secret-not-for-prod"
 
@@ -56,8 +53,6 @@ app:
 # Realtime service
 realtime:
   enabled: true
-  replicaCount: 1
-  
   # Resource allocation for realtime WebSocket service in development
   resources:
     limits:
@@ -69,9 +64,6 @@ realtime:
   
   env:
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
-    BETTER_AUTH_URL: "http://localhost:3000"
-    BETTER_AUTH_SECRET: "dev-32-char-auth-secret-not-secure-dev"
-    ALLOWED_ORIGINS: "http://localhost:3000"
 
 # Database migrations
 migrations:
@@ -83,7 +75,6 @@ postgresql:
   
   # Simple authentication for development
   auth:
-    username: postgres
     password: "postgres"
     database: simstudio
   
@@ -115,8 +106,6 @@ postgresql:
     maxConnections: 100
     sharedBuffers: "256MB"
     maxWalSize: "1GB"
-    minWalSize: "80MB"
-
 # Ollama AI models (disabled by default for development)
 ollama:
   enabled: false

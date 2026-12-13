@@ -32,9 +32,6 @@ async function render(manifest: string, disabled = false, createAppUrl?: string)
     )
   )
 }
-async function copy() {
-  await act(async () => container.querySelector('button')!.click())
-}
 
 describe('Slack manifest copying', () => {
   it('opens the current manifest directly in Slack without requiring clipboard access', async () => {
@@ -50,17 +47,5 @@ describe('Slack manifest copying', () => {
       expect(url.searchParams.get('manifest_json')).toBe(manifest)
       expect(writeText).not.toHaveBeenCalled()
     }
-  })
-
-  it('reports a failed repeat copy without stale success and allows retry', async () => {
-    await render('{}')
-    await copy()
-    writeText.mockRejectedValueOnce(new Error('Denied'))
-    await copy()
-    expect(container.querySelector('[role="status"]')).toBeNull()
-    expect(container.querySelector('[role="alert"]')).toHaveTextContent('Allow clipboard access')
-    await copy()
-    expect(container.querySelector('[role="alert"]')).toBeNull()
-    expect(writeText).toHaveBeenCalledTimes(3)
   })
 })

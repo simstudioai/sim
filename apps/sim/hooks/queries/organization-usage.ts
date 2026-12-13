@@ -19,14 +19,14 @@ import {
   organizationUsageKeys,
 } from '@/hooks/queries/utils/organization-usage-keys'
 
-export const ORGANIZATION_USAGE_OVERVIEW_STALE_TIME = 60 * 1000
+const ORGANIZATION_USAGE_OVERVIEW_STALE_TIME = 60 * 1000
 /**
  * Longer than the overview: a ranking does not move meaningfully within a minute, and
  * some dimensions heap-scan the ledger.
  */
-export const ORGANIZATION_USAGE_BREAKDOWN_STALE_TIME = 5 * 60 * 1000
+const ORGANIZATION_USAGE_BREAKDOWN_STALE_TIME = 5 * 60 * 1000
 const ORGANIZATION_USAGE_CALENDAR_STALE_TIME = 5 * 60 * 1000
-export const ORGANIZATION_USAGE_EVENTS_STALE_TIME = 30 * 1000
+const ORGANIZATION_USAGE_EVENTS_STALE_TIME = 30 * 1000
 
 const EVENTS_PAGE_SIZE = 50
 

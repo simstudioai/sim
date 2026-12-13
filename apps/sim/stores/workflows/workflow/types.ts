@@ -1,18 +1,14 @@
 import type {
   BlockData,
-  BlockLayoutState,
   BlockRetryConfig,
   BlockState,
   DragStartPosition,
   Loop,
-  LoopBlock,
   LoopConfig,
   Parallel,
-  ParallelBlock,
   ParallelConfig,
   Position,
   SubBlockState,
-  Subflow,
   SubflowType,
   Variable,
   WorkflowState,
@@ -21,26 +17,20 @@ import type { Edge } from '@xyflow/react'
 
 export type {
   BlockData,
-  BlockLayoutState,
   BlockRetryConfig,
   BlockState,
-  DragStartPosition,
   Loop,
-  LoopBlock,
   LoopConfig,
   Parallel,
-  ParallelBlock,
   ParallelConfig,
   Position,
   SubBlockState,
-  Subflow,
   SubflowType,
   Variable,
   WorkflowState,
 }
-export { SUBFLOW_TYPES } from '@sim/workflow-types/workflow'
 
-export interface WorkflowActions {
+interface WorkflowActions {
   updateNodeDimensions: (id: string, dimensions: { width: number; height: number }) => void
   batchUpdateBlocksWithParent: (
     updates: Array<{

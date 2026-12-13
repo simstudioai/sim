@@ -27,7 +27,7 @@ export function hashMarkdown(markdown: Buffer): string {
 }
 
 /** Both the projected markdown and the complete binary history identify a cached revision. */
-export interface CollabDocStateToken {
+interface CollabDocStateToken {
   sourceHash: string
   stateHash: string
 }

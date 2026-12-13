@@ -52,7 +52,7 @@ export interface CreateTableImportInput {
   body: CreateTableImportRequest
 }
 
-export interface TableImportResourceInput {
+interface TableImportResourceInput {
   importId: string
   workspaceId: string
 }

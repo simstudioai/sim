@@ -162,8 +162,8 @@ export function dynamicOutputPlan(
         typeParameter: { name: 'T', constraint: 'string', fallback: 'string', isConst: false },
         param: { name: spec.param, type: 'TableRef<T> | Value<string>' },
         paramOverrides: {
-          data: `${tableDataType(operation)}<T> | Template`,
-          rows: 'TableData<T>[] | Template',
+          data: `${tableDataType(operation)}<T> | RefTo<${tableDataType(operation)}<T>> | Template`,
+          rows: 'TableData<T>[] | RefTo<TableData<T>[]> | Template',
         },
         outputOverrides,
         outputExtension: null,

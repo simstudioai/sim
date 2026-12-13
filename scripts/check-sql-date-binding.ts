@@ -553,7 +553,7 @@ function analyzeSource(source: string, file = 'source.ts'): FileAnalysis {
  * so a source that never names the module yields no bindings and no violations. The scanner
  * decodes escaped string tokens before comparing them and also requires a possible `sql` binding.
  */
-export function mayBindDrizzleSql(source: string): boolean {
+function mayBindDrizzleSql(source: string): boolean {
   const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.JSX, source)
   let hasDrizzleModule = false
   let hasSqlToken = false

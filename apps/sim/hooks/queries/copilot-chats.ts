@@ -16,7 +16,7 @@ export const copilotChatsKeys = {
   list: (workflowId?: string) => [...copilotChatsKeys.lists(), workflowId ?? ''] as const,
 }
 
-export const COPILOT_CHAT_LIST_STALE_TIME = 30 * 1000
+const COPILOT_CHAT_LIST_STALE_TIME = 30 * 1000
 
 async function fetchCopilotChats(
   workflowId: string,

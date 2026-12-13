@@ -11,7 +11,7 @@ import type { InternalToolOperationContext } from '@/lib/internal/tool-operation
 import { createTrustedOrganizationCopilotPrincipal } from '@/lib/mothership/auth/application-delegation'
 import type { CodeNetwork } from '@/tools/side-effects'
 
-export type TrustedFunctionToolExecutionContext = InternalToolOperationContext
+type TrustedFunctionToolExecutionContext = InternalToolOperationContext
 
 export interface ExecuteFunctionToolInput {
   body: FunctionExecuteBody

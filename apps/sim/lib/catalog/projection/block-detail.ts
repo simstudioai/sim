@@ -46,7 +46,7 @@ const logger = createLogger('CatalogBlockProjection')
  */
 
 /** A block-level input definition, as declared on `BlockConfig.inputs`. */
-export interface CatalogInputDefinition {
+interface CatalogInputDefinition {
   type: string
   description?: string
   /** JSON-Schema-shaped structure for object and array params. Arbitrarily nested. */
@@ -60,7 +60,7 @@ export type CatalogBlockOutput = Pick<
 >
 
 /** One operation a block exposes, resolved to the tool that performs it. */
-export interface CatalogBlockOperation {
+interface CatalogBlockOperation {
   toolId?: string
   toolName?: string
   effect?: CatalogToolDetail['effect']
@@ -73,7 +73,7 @@ export interface CatalogBlockOperation {
 }
 
 /** One trigger a block can run on. */
-export interface CatalogBlockTrigger {
+interface CatalogBlockTrigger {
   id: string
   outputs: Record<string, CatalogBlockOutput>
   configFields: Record<string, CatalogTriggerConfigField>
@@ -101,7 +101,7 @@ function projectTriggerOutputs(
 }
 
 /** One configurable field of a trigger. */
-export interface CatalogTriggerConfigField {
+interface CatalogTriggerConfigField {
   type: string
   required: boolean
   title?: string
@@ -145,7 +145,7 @@ export interface BlockDetailProjectionOptions {
  * stored secret, a poller's cursor — that no authoring surface should publish,
  * whether the author is an agent or a human writing against the API.
  */
-export function hiddenParamKeys(block: BlockConfig): Set<string> {
+function hiddenParamKeys(block: BlockConfig): Set<string> {
   const hidden = new Set<string>()
   for (const subBlock of block.subBlocks ?? []) {
     if (!subBlock.hideFromCopilot) continue
@@ -219,7 +219,7 @@ function operationGate(subBlock: SubBlockConfig): { values: string[] } | undefin
  * fields take their description from the block's own input definitions when one
  * is declared, which is where the authored prose lives.
  */
-export function splitFieldsByOperation(
+function splitFieldsByOperation(
   subBlocks: SubBlockConfig[],
   inputDefinitions: Record<string, CatalogInputDefinition> = {},
   declaredInputs: BlockConfig['inputs'] = {}
@@ -257,7 +257,7 @@ export function splitFieldsByOperation(
 }
 
 /** Block-level inputs: those not scoped to a single operation and not block-supplied. */
-export function computeBlockLevelInputs(
+function computeBlockLevelInputs(
   block: BlockConfig,
   hidden = hiddenParamKeys(block)
 ): Record<string, CatalogInputDefinition> {
@@ -289,7 +289,7 @@ export function computeBlockLevelInputs(
  * accepts — even when the block declares its definition under the field's
  * `canonicalParamId`, which is the executor-side param and not a writable field.
  */
-export function computeOperationLevelInputs(
+function computeOperationLevelInputs(
   block: BlockConfig
 ): Record<string, Record<string, CatalogInputDefinition>> {
   const inputs = block.inputs ?? {}
@@ -318,10 +318,7 @@ export function computeOperationLevelInputs(
  * problem rather than a caller's, so it degrades to "no tool resolved" and is
  * logged, exactly as it did before this projection was extracted.
  */
-export function resolveToolIdForOperation(
-  block: BlockConfig,
-  operationId: string
-): string | undefined {
+function resolveToolIdForOperation(block: BlockConfig, operationId: string): string | undefined {
   const selector = block.tools?.config?.tool
   if (typeof selector !== 'function') return undefined
   try {
@@ -374,7 +371,7 @@ function projectBlockOutput(definition: OutputFieldDefinition): CatalogBlockOutp
  * routine registry shape rather than an authoring defect, so it logs at `debug`:
  * at `warn` the five core trigger blocks emitted seven warnings on every sweep.
  */
-export function projectBlockTriggers(block: BlockConfig): CatalogBlockTrigger[] {
+function projectBlockTriggers(block: BlockConfig): CatalogBlockTrigger[] {
   const triggers: CatalogBlockTrigger[] = []
   for (const triggerId of block.triggers?.available ?? []) {
     if (!isTriggerValid(triggerId)) {

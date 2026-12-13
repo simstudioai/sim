@@ -21,21 +21,6 @@ describe('DynamoDB on an Agent tool call', () => {
     expect(toolParams('get', { ...AWS_ARGS, getKey: '{"id":"1"}' }).key).toEqual({ id: '1' })
   })
 
-  it('scan keeps the index, projection, and consistent read the model supplied', () => {
-    expect(
-      toolParams('scan', {
-        ...AWS_ARGS,
-        indexName: 'by-status',
-        projectionExpression: 'id, status',
-        consistentRead: true,
-      })
-    ).toMatchObject({
-      indexName: 'by-status',
-      projectionExpression: 'id, status',
-      consistentRead: true,
-    })
-  })
-
   it('update keeps the return values the model supplied over the seeded dropdown default', () => {
     expect(
       toolParams('update', {

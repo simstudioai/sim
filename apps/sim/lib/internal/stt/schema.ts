@@ -5,11 +5,11 @@ import { RESOLVED_SECRET_PROVENANCE_FIELD } from '@/lib/execution/private-tool-m
 export const sttProviders = ['whisper', 'deepgram', 'elevenlabs', 'assemblyai', 'gemini'] as const
 const MISSING_STT_FIELDS_ERROR = 'Missing required fields: provider and apiKey'
 
-export const sttUserFileSchema = userFileSchema.extend({
+const sttUserFileSchema = userFileSchema.extend({
   type: z.string().optional().default(''),
 })
 
-export const sttUserFileInputSchema = z.union([sttUserFileSchema, z.array(sttUserFileSchema)])
+const sttUserFileInputSchema = z.union([sttUserFileSchema, z.array(sttUserFileSchema)])
 
 export const sttOperationInputSchema = z
   .object({

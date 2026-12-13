@@ -22,6 +22,24 @@
 set -euo pipefail
 
 group=${1:?usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-access|project-files|markdown-viewer|workflow-code-ui|mobile|public-routes>}
+
+# The Playwright browsers each group drives, as install-playwright.sh arguments (mobile chooses its
+# own below). `http-e2e.sh <group> --install-browsers` installs just these and exits, so CI can
+# install them while it waits for the production build rather than after it.
+case "$group" in
+  scim) group_browsers=(chromium) ;;
+  assistant-actions|organization-search|workflow-code-ui) group_browsers=(--only-shell chromium) ;;
+  browser-extension|browser-extension-*) group_browsers=(--no-shell chromium) ;;
+  markdown-viewer) group_browsers=(--only-shell chromium webkit) ;;
+  *) group_browsers=() ;;
+esac
+if [ "${2:-}" = --install-browsers ]; then
+  if [ "${#group_browsers[@]}" -gt 0 ]; then
+    exec bash "$GITHUB_WORKSPACE/.github/scripts/install-playwright.sh" "${group_browsers[@]}"
+  fi
+  exit 0
+fi
+
 report_dir="$RUNNER_TEMP/e2e"
 ready_timeout_seconds=600
 export REDIS_URL=${REDIS_URL:-redis://127.0.0.1:6379}
@@ -101,7 +119,6 @@ start_app() {
   app_tag="$name-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$$"
   local_app_url="http://127.0.0.1:$port"
   export NEXT_PUBLIC_APP_URL="${E2E_APP_PUBLIC_URL:-$local_app_url}"
-  export BETTER_AUTH_URL="$NEXT_PUBLIC_APP_URL"
   export DISABLE_TELEMETRY=true NEXT_TELEMETRY_DISABLED=1
   if [ "$app_server" = start ]; then
     if [ ! -f .next/BUILD_ID ]; then
@@ -167,7 +184,7 @@ case "$group" in
     export SIM_LINKS=true
     export PEOPLE=true
     export CRON_SECRET=people-directory-sync-local-e2e-secret
-    start_browser_install people chromium
+    start_browser_install people "${group_browsers[@]}"
     start_app scim 3017 SCIM record-http-status
     wait_for_browsers
     export PEOPLE_E2E_SCREENSHOT_DIR="$report_dir/people-ui-report.json.artifacts"
@@ -255,12 +272,11 @@ case "$group" in
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export COPILOT_TOOL_PERMISSIONS_ENABLED=true
     export KNOWLEDGE_MEMBER_ACCESS=true CREDENTIAL_GROUPS=true ACCESS_CONTROL_ENABLED=true
-    case "$group" in assistant-actions|organization-search) needs_browser=true ;; *) needs_browser=false ;; esac
-    if [ "$needs_browser" = true ]; then start_browser_install "$group" --only-shell chromium; fi
+    if [ "${#group_browsers[@]}" -gt 0 ]; then start_browser_install "$group" "${group_browsers[@]}"; fi
     export INTERNAL_API_SECRET=desktop-inbox-http-ci-local-secret-at-least-32-characters
     export DB_TX_TRIPWIRE=throw
     start_app "$group" 3019 "$group" record-http-status
-    if [ "$needs_browser" = true ]; then wait_for_browsers; fi
+    if [ "${#group_browsers[@]}" -gt 0 ]; then wait_for_browsers; fi
     case "$group" in
       desktop-inbox)
         DESKTOP_INBOX_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
@@ -307,7 +323,7 @@ case "$group" in
     export KNOWLEDGE_MEMBER_ACCESS=true CREDENTIAL_GROUPS=true ACCESS_CONTROL_ENABLED=true
     export SIM_LINKS=true
     export API_ENCRYPTION_KEY="$ENCRYPTION_KEY"
-    start_browser_install "$group" --no-shell chromium
+    start_browser_install "$group" "${group_browsers[@]}"
     extension_identity=$(bun - <<'JS'
       import { generateKeyPairSync, createHash } from 'node:crypto'
       const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
@@ -342,7 +358,7 @@ JS
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export INTERNAL_API_SECRET=markdown-viewer-http-ci-local-secret-at-least-32-characters
     export NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3027 SOCKET_SERVER_URL=http://127.0.0.1:3027
-    start_browser_install markdown-viewer --only-shell chromium webkit
+    start_browser_install markdown-viewer "${group_browsers[@]}"
     start_app markdown-viewer 3026 'Markdown viewer' record-http-status
     start_realtime markdown-viewer 3027
     wait_for_browsers
@@ -360,7 +376,7 @@ JS
     export NEXT_PUBLIC_CHAT_DISABLED=true
     export INTERNAL_API_SECRET=workflow-code-ui-http-ci-local-secret-at-least-32-characters
     export NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3029 SOCKET_SERVER_URL=http://127.0.0.1:3029
-    start_browser_install workflow-code-ui --only-shell chromium
+    start_browser_install workflow-code-ui "${group_browsers[@]}"
     start_app workflow-code-ui 3028 'workflow Code tab' record-http-status
     start_realtime workflow-code-ui 3029
     wait_for_browsers

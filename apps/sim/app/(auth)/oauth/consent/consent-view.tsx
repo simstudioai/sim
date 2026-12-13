@@ -16,7 +16,7 @@ import {
   useOAuthSwitchAccount,
 } from '@/hooks/queries/oauth-provider'
 
-export type OAuthConsentRefusal = 'expired' | 'missing' | 'tampered' | 'unsigned'
+type OAuthConsentRefusal = 'expired' | 'missing' | 'tampered' | 'unsigned'
 
 const REFUSAL_MESSAGES: Record<OAuthConsentRefusal, string> = {
   expired: 'This authorization request has expired. Start sign-in again from the app.',

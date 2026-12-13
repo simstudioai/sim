@@ -3,8 +3,8 @@ import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { SLACK_APP_CREATION_URL_MAX_LENGTH } from '@/lib/integrations/slack-manifest'
 
-export const slackSearchOrganizationQuerySchema = z.object({ organizationId: organizationIdSchema })
-export const slackSearchInstallationSchema = z.object({
+const slackSearchOrganizationQuerySchema = z.object({ organizationId: organizationIdSchema })
+const slackSearchInstallationSchema = z.object({
   id: z.string().min(1).max(200),
   credentialId: z.string().min(1).max(200),
   appId: z.string().min(1).max(200),
@@ -16,7 +16,7 @@ export const slackSearchInstallationSchema = z.object({
   lastOutcome: z.string().max(100).nullable(),
   lastEventAt: z.string().datetime().nullable(),
 })
-export const listSlackSearchResponseSchema = z.object({
+const listSlackSearchResponseSchema = z.object({
   sharedAppAvailable: z.boolean(),
   /** The app the organization's Slack member sign-in uses, when configured. */
   memberAppKind: z.enum(['custom', 'shared']).nullable(),
@@ -25,15 +25,13 @@ export const listSlackSearchResponseSchema = z.object({
     .array(z.object({ id: z.string().min(1).max(200), displayName: z.string().max(500) }))
     .max(100),
 })
-export type SlackSearchInstallationView = z.output<typeof slackSearchInstallationSchema>
-export type SlackSearchList = z.output<typeof listSlackSearchResponseSchema>
 export const listSlackSearchContract = defineRouteContract({
   method: 'GET',
   path: '/api/knowledge/slack',
   query: slackSearchOrganizationQuerySchema,
   response: { mode: 'json', schema: listSlackSearchResponseSchema },
 })
-export const configureSlackSearchBodySchema = z.object({
+const configureSlackSearchBodySchema = z.object({
   organizationId: organizationIdSchema,
   credentialId: z.string().min(1).max(200),
   enabled: z.boolean(),
@@ -45,7 +43,7 @@ export const configureSlackSearchContract = defineRouteContract({
   body: configureSlackSearchBodySchema,
   response: { mode: 'json', schema: z.object({ id: z.string().min(1).max(200) }) },
 })
-export const removeSlackSearchParamsSchema = z.object({
+const removeSlackSearchParamsSchema = z.object({
   installationId: z.string().min(1).max(200),
 })
 export const removeSlackSearchContract = defineRouteContract({
@@ -56,12 +54,11 @@ export const removeSlackSearchContract = defineRouteContract({
   response: { mode: 'json', schema: z.object({ id: z.string().min(1).max(200) }) },
 })
 
-export const prepareSlackSearchBodySchema = z.object({
+const prepareSlackSearchBodySchema = z.object({
   organizationId: organizationIdSchema,
   name: z.string().trim().min(1).max(35),
   description: z.string().trim().min(1).max(140),
 })
-export type PrepareSlackSearchBody = z.input<typeof prepareSlackSearchBodySchema>
 export const prepareSlackSearchContract = defineRouteContract({
   method: 'POST',
   path: '/api/knowledge/slack/setup',
@@ -94,7 +91,7 @@ export const startSlackSearchOAuthContract = defineRouteContract({
   response: { mode: 'json', schema: z.object({ authorizationUrl: z.string().url().max(4000) }) },
 })
 
-export const connectCustomSlackSearchBodySchema = startSlackSearchOAuthBodySchema
+const connectCustomSlackSearchBodySchema = startSlackSearchOAuthBodySchema
   .omit({ mode: true })
   .extend({
     botToken: z
@@ -112,12 +109,11 @@ export const connectCustomSlackSearchContract = defineRouteContract({
   response: { mode: 'json', schema: z.object({ organizationId: organizationIdSchema }) },
 })
 
-export const slackSearchOAuthCallbackQuerySchema = z.object({
+const slackSearchOAuthCallbackQuerySchema = z.object({
   state: z.string().max(200).optional(),
   code: z.string().min(1).max(2000).optional(),
   error: z.string().min(1).max(200).optional(),
 })
-export type SlackSearchOAuthCallbackQuery = z.input<typeof slackSearchOAuthCallbackQuerySchema>
 export const slackSearchOAuthCallbackContract = defineRouteContract({
   method: 'GET',
   path: '/api/knowledge/slack/oauth/callback',
@@ -127,7 +123,7 @@ export const slackSearchOAuthCallbackContract = defineRouteContract({
 
 export const slackSearchOnboardingInputSchema = z.object({ token: z.string().uuid() })
 export type SlackSearchOnboardingInput = z.input<typeof slackSearchOnboardingInputSchema>
-export const slackSearchOnboardingViewSchema = z.discriminatedUnion('status', [
+const slackSearchOnboardingViewSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('wrong_account') }),
   z.object({ status: z.literal('verify_email') }),
   z.object({ status: z.literal('membership_required') }),
@@ -140,7 +136,6 @@ export const slackSearchOnboardingViewSchema = z.discriminatedUnion('status', [
     slackUrl: z.string().url().max(3000),
   }),
 ])
-export type SlackSearchOnboardingView = z.output<typeof slackSearchOnboardingViewSchema>
 export const getSlackSearchOnboardingContract = defineRouteContract({
   method: 'GET',
   path: '/api/knowledge/slack/onboarding',

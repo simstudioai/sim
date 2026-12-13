@@ -27,7 +27,7 @@ const diffEngine = new WorkflowDiffEngine()
  * Canonical state patch that clears the diff overlay back to `none`: the
  * none-derived flags plus a wipe of all diff payload fields.
  */
-export const RESET_DIFF_STATE = {
+const RESET_DIFF_STATE = {
   ...deriveDiffFlags('none'),
   baselineWorkflow: null,
   baselineWorkflowId: null,
@@ -413,7 +413,7 @@ export const useWorkflowDiffStore = create<WorkflowDiffState & WorkflowDiffActio
             get().setWorkflowReconciliationInProgress(baselineWorkflowId, false)
             get().setWorkflowReconciliationError(
               baselineWorkflowId,
-              'Failed to save rejected copilot changes. Refresh and try again.'
+              'Failed to reject the changes. Refresh and try again.'
             )
             if (
               (get().pendingExternalUpdates[baselineWorkflowId] ?? 0) >

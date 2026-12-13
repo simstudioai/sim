@@ -25,6 +25,7 @@ import {
   capabilityDeniedBy,
 } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
 
 /**
  * The person whose permission group governs `principal`, or `null` when no
@@ -54,6 +55,7 @@ export function capabilityGovernedPrincipalUserId(principal: Principal): string 
     case 'scim_connection':
     case 'slack_installation':
     case 'slack_app':
+    case 'admin':
       return null
     case 'resource_delegated':
     case 'organization_delegated':
@@ -237,7 +239,7 @@ async function requireCapability(
  * authorization skip the consent endpoint, and a refresh token keeps minting
  * access tokens for a month. Withdrawing the capability has to stop the
  * credential in use, not only the next fresh grant, so it is asked again here,
- * on the request. Without an explicit executor, the personal-key check that runs
+ * on the request. Without an explicit executor, the `oauth_apps.use` check that runs
  * just before this one has already cached the group config, so it costs no extra query.
  *
  * Three surfaces authorize themselves instead of entering through the funnel.
@@ -246,7 +248,7 @@ async function requireCapability(
  * does not, and should not: it answers only with facts about the credential
  * the caller already holds, so there is nothing there to withhold.
  */
-export async function requireCliAccessAllowed(
+async function requireCliAccessAllowed(
   clientId: string,
   userId: string,
   context: WorkspaceAuthorizationContext,
@@ -273,23 +275,47 @@ export async function requireUserCredentialCapabilities(
   context: WorkspaceAuthorizationContext,
   executor?: DbOrTx
 ): Promise<void> {
-  await requirePersonalApiKeysAllowed(principal.userId, context, executor)
-  if (principal.kind === 'oauth_access_token') {
-    /** permission-group-enforced: oauth_apps.use — applies to every OAuth principal after the role check. */
-    if (context.workspaceOrganizationId !== null) {
-      await assertWorkspaceCapability(
+  if (principal.kind === 'personal_api_key') {
+    await requirePersonalApiKeysAllowed(principal.userId, context, executor)
+    return
+  }
+  /** permission-group-enforced: oauth_apps.use — applies to every OAuth principal after the role check. */
+  if (context.workspaceOrganizationId !== null) {
+    await assertWorkspaceCapability(
+      principal.userId,
+      context.workspaceId,
+      'oauth_apps.use',
+      context.workspaceOrganizationId,
+      executor
+    )
+  }
+  await requireCliAccessAllowed(principal.clientId, principal.userId, context, executor)
+  await requireOAuthClientAllowed(principal, context, executor)
+}
+
+/** permission-group-enforced: oauth_apps.client — every request rechecks the app, so removing it ends existing grants. */
+async function requireOAuthClientAllowed(
+  principal: OAuthAccessTokenPrincipal,
+  context: WorkspaceAuthorizationContext,
+  executor?: DbOrTx
+): Promise<void> {
+  if (context.workspaceOrganizationId === null) return
+  const config = executor
+    ? await resolvePermissionGroupConfig(
         principal.userId,
         context.workspaceId,
-        'oauth_apps.use',
         context.workspaceOrganizationId,
         executor
       )
-    }
-    await requireCliAccessAllowed(principal.clientId, principal.userId, context, executor)
-  }
+    : await resolvePermissionGroupConfig(
+        principal.userId,
+        context.workspaceId,
+        context.workspaceOrganizationId
+      )
+  await assertOAuthClientAllowed(config, principal.clientId, executor)
 }
 
-export async function requirePersonalApiKeysAllowed(
+async function requirePersonalApiKeysAllowed(
   userId: string,
   context: WorkspaceAuthorizationContext,
   executor?: DbOrTx

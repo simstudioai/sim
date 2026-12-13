@@ -3431,6 +3431,69 @@
       "when": 1796334996916,
       "tag": "0490_credential_group_connect",
       "breakpoints": true
+    },
+    {
+      "idx": 491,
+      "version": "7",
+      "when": 1796459539675,
+      "tag": "0491_admin_service_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 492,
+      "version": "7",
+      "when": 1796790319341,
+      "tag": "0492_byok_base_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 493,
+      "version": "7",
+      "when": 1796796135180,
+      "tag": "0493_issued_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 494,
+      "version": "7",
+      "when": 1796848590546,
+      "tag": "0494_api_query_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 495,
+      "version": "7",
+      "when": 1796947550569,
+      "tag": "0495_connection_reauth_notified",
+      "breakpoints": true
+    },
+    {
+      "idx": 496,
+      "version": "7",
+      "when": 1796962971614,
+      "tag": "0496_meetings",
+      "breakpoints": true
+    },
+    {
+      "idx": 497,
+      "version": "7",
+      "when": 1796972602590,
+      "tag": "0497_meeting_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 498,
+      "version": "7",
+      "when": 1796998553288,
+      "tag": "0498_meeting_summary_request",
+      "breakpoints": true
+    },
+    {
+      "idx": 499,
+      "version": "7",
+      "when": 1796998663731,
+      "tag": "0499_meeting_chats",
+      "breakpoints": true
     }
   ]
 }

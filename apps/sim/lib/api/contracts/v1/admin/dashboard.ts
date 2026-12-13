@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
+import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   adminV1IdParamsSchema,
   adminV1ListResponseSchema,
@@ -34,7 +34,7 @@ const positiveCreditAlignedDollarAmountSchema = creditAlignedDollarAmountSchema.
  */
 const adminDashboardWorkflowRunsSchema = z.number().int().min(0).nullable()
 
-export const adminDashboardUserSchema = z.object({
+const adminDashboardUserSchema = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
@@ -68,7 +68,7 @@ const adminDashboardWorkspaceMoveProgressSchema = z.object({
     z.object({ eventId: z.string(), workspaceId: z.string(), error: z.string().nullable() })
   ),
 })
-const adminDashboardInvitationSpecSchema = z.object({
+export const adminDashboardInvitationSpecSchema = z.object({
   email: z.string().trim().email(),
   role: z.enum(['admin', 'member']).default('member'),
   permission: z.enum(['admin', 'write', 'read']).default('write'),
@@ -105,7 +105,7 @@ const adminDashboardFollowUpProgressSchema = z.object({
 const adminDashboardDateOnlySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const adminDashboardInvoiceAmountSchema = z.number().min(0.01).max(10_000_000).multipleOf(0.01)
 
-export const adminDashboardProvisioningSchema = z.object({
+const adminDashboardProvisioningSchema = z.object({
   id: z.string(),
   ownerUserId: z.string(),
   organizationId: z.string(),
@@ -113,7 +113,8 @@ export const adminDashboardProvisioningSchema = z.object({
   invoiceAmountUsd: z.number(),
   billingInterval: adminDashboardBillingIntervalSchema,
   reportingPeriodAnchorDate: z.string().nullable(),
-  usageLimitDollars: creditAlignedDollarAmountSchema,
+  /** Credits over 200 in floating point, so large limits are not exact $0.005 multiples. */
+  usageLimitDollars: dollarAmountSchema,
   seats: z.number().int().positive(),
   concurrencyLimit: z.number().int().positive().max(MAX_BILLING_CONCURRENCY_LIMIT),
   workflowExecutionTimeoutSeconds: z
@@ -122,6 +123,8 @@ export const adminDashboardProvisioningSchema = z.object({
     .positive()
     .max(MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS),
   pausePaymentCollection: z.boolean(),
+  /** Set when the contract was issued as a sponsorship (a pilot) ending at this ISO time. */
+  sponsorshipEndsAt: z.string().nullable(),
   stripeSubscriptionId: z.string().nullable(),
   error: z.string().nullable(),
   createdAt: z.string(),
@@ -160,118 +163,111 @@ export const adminDashboardOrganizationSummarySchema = z.object({
   provisioning: adminDashboardProvisioningSchema.nullable(),
 })
 
-export const adminDashboardOrganizationDetailSchema =
-  adminDashboardOrganizationSummarySchema.extend({
-    configurationUpdate: z
-      .object({
-        id: z.string(),
-        status: z.enum(['pending', 'processing', 'failed']),
-        requestedUsageLimitDollars: dollarAmountSchema.nullable(),
-        requestedReportingPeriodInterval: adminDashboardBillingIntervalSchema.nullable(),
-        requestedReportingPeriodAnchorDate: adminDashboardDateOnlySchema.nullable(),
-        requestedSeats: z.number().int().positive().nullable(),
-        requestedSelfServe: z.boolean().nullable(),
-        requestedSeatPriceUsd: z.number().positive().nullable(),
-        requestedConcurrencyLimit: z
-          .number()
-          .int()
-          .positive()
-          .max(MAX_BILLING_CONCURRENCY_LIMIT)
-          .nullable(),
-        requestedWorkflowExecutionTimeoutSeconds: z
-          .number()
-          .int()
-          .positive()
-          .max(MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS)
-          .nullable(),
-        providerAccepted: z.boolean(),
-        retryable: z.boolean(),
-        error: z.string().nullable(),
-      })
-      .nullable(),
-    /** Self-serve billing for an Enterprise contract; null for every other plan. */
-    selfServe: z
-      .object({
-        enabled: z.boolean(),
-        /** Rate for each seat past the contract, per seat per month. */
-        seatPriceUsd: z.number().positive().nullable(),
-        /** The usage limit the customer chose, above the contract's included usage. */
-        customerUsageLimitDollars: dollarAmountSchema.nullable(),
-        seatTrueUps: z.array(
-          z.object({
-            windowStart: z.string(),
-            windowEnd: z.string(),
-            /** Most members past the contract seen while the window was open. */
-            peakExtraSeats: z.number().int().min(0),
-            /** The seat rate the window opened with, per seat per month. */
-            seatPriceUsd: z.number().positive(),
-            amountUsd: z.number().min(0).nullable(),
-            billedAt: z.string().nullable(),
-          })
-        ),
-      })
-      .nullable(),
-    historicalActorUsage: z.object({
-      usedDollars: dollarAmountSchema,
-      usedCredits: z.number().int().min(0),
+const adminDashboardOrganizationDetailSchema = adminDashboardOrganizationSummarySchema.extend({
+  /**
+   * The requested values echo the subscription's stored metadata unchecked, so a legacy
+   * out-of-range value must not fail the whole organization read.
+   */
+  configurationUpdate: z
+    .object({
+      id: z.string(),
+      status: z.enum(['pending', 'processing', 'failed']),
+      requestedUsageLimitDollars: z.number().nullable(),
+      requestedReportingPeriodInterval: adminDashboardBillingIntervalSchema.nullable(),
+      requestedReportingPeriodAnchorDate: z.string().nullable(),
+      requestedSeats: z.number().int().nullable(),
+      requestedSelfServe: z.boolean().nullable(),
+      requestedSeatPriceUsd: z.number().nullable(),
+      requestedConcurrencyLimit: z.number().int().nullable(),
+      requestedWorkflowExecutionTimeoutSeconds: z.number().int().nullable(),
+      providerAccepted: z.boolean(),
+      retryable: z.boolean(),
+      error: z.string().nullable(),
+    })
+    .nullable(),
+  /** Self-serve billing for an Enterprise contract; null for every other plan. */
+  selfServe: z
+    .object({
+      enabled: z.boolean(),
+      /** Rate for each seat past the contract, per seat per month. */
+      seatPriceUsd: z.number().positive().nullable(),
+      /** The usage limit the customer chose, above the contract's included usage. */
+      customerUsageLimitDollars: dollarAmountSchema.nullable(),
+      seatTrueUps: z.array(
+        z.object({
+          windowStart: z.string(),
+          windowEnd: z.string(),
+          /** Most members past the contract seen while the window was open. */
+          peakExtraSeats: z.number().int().min(0),
+          /** The seat rate the window opened with, per seat per month. */
+          seatPriceUsd: z.number().positive(),
+          amountUsd: z.number().min(0).nullable(),
+          billedAt: z.string().nullable(),
+        })
+      ),
+    })
+    .nullable(),
+  historicalActorUsage: z.object({
+    usedDollars: dollarAmountSchema,
+    usedCredits: z.number().int().min(0),
+    workflowRuns: adminDashboardWorkflowRunsSchema,
+    actorCount: z.number().int().min(0),
+  }),
+  members: z.array(
+    z.object({
+      id: z.string(),
+      userId: z.string(),
+      name: z.string(),
+      email: z.string(),
+      role: z.string(),
+      usageLimitDollars: dollarAmountSchema.nullable(),
+      usageDollars: dollarAmountSchema,
+      usageCredits: z.number().int().min(0),
       workflowRuns: adminDashboardWorkflowRunsSchema,
-      actorCount: z.number().int().min(0),
-    }),
-    members: z.array(
-      z.object({
-        id: z.string(),
-        userId: z.string(),
-        name: z.string(),
-        email: z.string(),
-        role: z.string(),
-        usageLimitDollars: dollarAmountSchema.nullable(),
-        usageDollars: dollarAmountSchema,
-        usageCredits: z.number().int().min(0),
-        workflowRuns: adminDashboardWorkflowRunsSchema,
-      })
-    ),
-    externalCollaborators: z.array(
-      z.object({
-        userId: z.string(),
-        name: z.string(),
-        email: z.string(),
-        workspaceCount: z.number().int().min(1),
-        usageLimitDollars: dollarAmountSchema.nullable(),
-        usageDollars: dollarAmountSchema,
-        usageCredits: z.number().int().min(0),
-        workflowRuns: adminDashboardWorkflowRunsSchema,
-      })
-    ),
-    workspaces: z.array(z.object({ id: z.string(), name: z.string() })),
-    memberPagination: adminV1PaginationMetaSchema,
-    externalCollaboratorPagination: adminV1PaginationMetaSchema,
-    workspacePagination: adminV1PaginationMetaSchema,
-    subscription: z
-      .object({
-        id: z.string(),
-        plan: z.string(),
-        status: z.string().nullable(),
-        cancelAtPeriodEnd: z.boolean().nullable(),
-        periodStart: z.string().nullable(),
-        periodEnd: z.string().nullable(),
-        stripeSubscriptionId: z.string().nullable(),
-        invoiceAmountUsd: z.number().nullable(),
-      })
-      .nullable(),
-  })
+    })
+  ),
+  externalCollaborators: z.array(
+    z.object({
+      userId: z.string(),
+      name: z.string(),
+      email: z.string(),
+      workspaceCount: z.number().int().min(1),
+      usageLimitDollars: dollarAmountSchema.nullable(),
+      usageDollars: dollarAmountSchema,
+      usageCredits: z.number().int().min(0),
+      workflowRuns: adminDashboardWorkflowRunsSchema,
+    })
+  ),
+  workspaces: z.array(z.object({ id: z.string(), name: z.string() })),
+  memberPagination: adminV1PaginationMetaSchema,
+  externalCollaboratorPagination: adminV1PaginationMetaSchema,
+  workspacePagination: adminV1PaginationMetaSchema,
+  subscription: z
+    .object({
+      id: z.string(),
+      plan: z.string(),
+      status: z.string().nullable(),
+      cancelAtPeriodEnd: z.boolean().nullable(),
+      periodStart: z.string().nullable(),
+      periodEnd: z.string().nullable(),
+      stripeSubscriptionId: z.string().nullable(),
+      invoiceAmountUsd: z.number().nullable(),
+    })
+    .nullable(),
+})
 
-export const adminDashboardSearchQuerySchema = adminV1PaginationQuerySchema.extend({
+const adminDashboardSearchQuerySchema = adminV1PaginationQuerySchema.extend({
   search: adminV1QueryStringSchema.default(''),
 })
 
-export const adminDashboardOrganizationDetailQuerySchema = z.object({
+const adminDashboardOrganizationDetailQuerySchema = z.object({
   limit: adminV1PaginationQuerySchema.shape.limit.default(50),
   memberOffset: adminV1PaginationQuerySchema.shape.offset.default(0),
   externalCollaboratorOffset: adminV1PaginationQuerySchema.shape.offset.default(0),
   workspaceOffset: adminV1PaginationQuerySchema.shape.offset.default(0),
 })
 
-export const adminDashboardIssueEnterpriseBodySchema = z
+const adminDashboardIssueEnterpriseBodySchema = z
   .object({
     ownerUserId: z.string().min(1),
     organizationName: z.string().trim().min(1).max(120).optional(),
@@ -293,82 +289,74 @@ export const adminDashboardIssueEnterpriseBodySchema = z
   })
   .strict()
 
-export const adminDashboardEnterpriseOwnerClaimBodySchema = z
-  .object({
-    ownerEmail: z.string().trim().email(),
-    organizationName: z.string().trim().min(1).max(120),
-    invoiceAmountUsd: adminDashboardInvoiceAmountSchema,
-    billingInterval: adminDashboardBillingIntervalSchema.default('year'),
-    invitations: z.array(adminDashboardInvitationSpecSchema).max(MAX_INVITE_EMAILS).default([]),
-    usageLimitDollars: creditAlignedDollarAmountSchema.optional(),
-    seats: z.number().int().positive().max(100_000),
-    concurrencyLimit: z.number().int().positive().max(MAX_BILLING_CONCURRENCY_LIMIT).optional(),
-    workflowExecutionTimeoutSeconds: z
-      .number()
-      .int()
-      .positive()
-      .max(MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS)
-      .optional(),
-    pausePaymentCollection: z.boolean().optional(),
-  })
-  .strict()
+const adminDashboardSponsorshipBaseShape = {
+  ownerUserId: z.string().min(1),
+  organizationName: z.string().trim().min(1).max(120).optional(),
+  /** ISO time the sponsorship ends; the subscription cancels then. */
+  endsAt: z.string().datetime({ offset: true }),
+  /** Owner's personal workspaces to move into the organization, as on an Enterprise issue. */
+  workspaceIds: z.array(z.string().min(1)).max(1_000).default([]),
+  invitations: z.array(adminDashboardInvitationSpecSchema).max(MAX_INVITE_EMAILS).default([]),
+}
 
-const adminDashboardEnterpriseOwnerClaimSchema = z.object({
-  id: z.string(),
-  ownerEmail: z.string().email(),
-  organizationName: z.string(),
-  organizationId: z.string().nullable(),
-  provisioningOperationId: z.string().nullable(),
-  stage: z.enum([
-    'owner_email',
-    'owner_acceptance',
-    'activation',
-    'stripe_provisioning',
-    'complete',
-  ]),
-  status: z.enum([
-    'sending',
-    'awaiting_owner',
-    'activating',
-    'provisioning',
-    'applied',
-    'failed',
-    'expired',
-    'revoked',
-  ]),
-  error: z.string().nullable(),
-  expiresAt: z.string(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-})
+/**
+ * Issues a sponsorship: a fully discounted, hard-capped subscription that ends on `endsAt`. Pro for
+ * Teams and Max for Teams use the catalog plans; Enterprise is an Enterprise issue with
+ * sponsorship terms, for pilots. Every plan moves only the owner's workspaces the admin selects
+ * (listed by the Enterprise preflight) and invites people to them once they move.
+ */
+const adminDashboardIssueSponsorshipBodySchema = z.discriminatedUnion('plan', [
+  z
+    .object({
+      ...adminDashboardSponsorshipBaseShape,
+      plan: z.enum(['pro_for_teams', 'max_for_teams']),
+      seats: z.number().int().positive().max(500),
+    })
+    .strict(),
+  z
+    .object({
+      ...adminDashboardSponsorshipBaseShape,
+      plan: z.literal('enterprise'),
+      seats: z.number().int().positive().max(100_000),
+      invoiceAmountUsd: adminDashboardInvoiceAmountSchema,
+      billingInterval: adminDashboardBillingIntervalSchema.default('year'),
+      reportingPeriodAnchorDate: adminDashboardDateOnlySchema.optional(),
+      usageLimitDollars: creditAlignedDollarAmountSchema.optional(),
+      concurrencyLimit: z.number().int().positive().max(MAX_BILLING_CONCURRENCY_LIMIT).optional(),
+      workflowExecutionTimeoutSeconds: z
+        .number()
+        .int()
+        .positive()
+        .max(MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS)
+        .optional(),
+    })
+    .strict(),
+])
 
-const adminDashboardEnterpriseOwnerClaimReviewSchema = z.object({
-  ownerEmail: z.string().email(),
-  organizationName: z.string(),
-  activationTiming: z.literal('after_owner_acceptance'),
-  invoiceAmountUsd: adminDashboardInvoiceAmountSchema,
-  billingInterval: adminDashboardBillingIntervalSchema,
-  usageLimitCredits: z.number().int().nonnegative(),
-  invitations: z.object({ requested: z.number().int().min(0).max(MAX_INVITE_EMAILS) }),
-  workspaces: z.object({ resolvedAtAcceptance: z.literal(true) }),
-  seats: z.object({
-    ownerSeats: z.literal(1),
-    newInvitationSeats: z.number().int().min(0).max(MAX_INVITE_EMAILS),
-    requiredSeats: z.number().int().positive(),
-    capacity: z.number().int().positive().max(100_000),
-    sufficient: z.boolean(),
+const adminDashboardSponsorshipResultSchema = z.discriminatedUnion('plan', [
+  z.object({
+    plan: z.enum(['pro_for_teams', 'max_for_teams']),
+    operationId: z.string(),
+    organizationId: z.string(),
+    subscriptionId: z.string(),
+    seats: z.number().int().positive(),
+    endsAt: z.string(),
   }),
-})
+  z.object({
+    plan: z.literal('enterprise'),
+    provisioning: adminDashboardProvisioningSchema,
+  }),
+])
 
-export const adminDashboardSeatsBodySchema = z.object({
+const adminDashboardSeatsBodySchema = z.object({
   seats: z.number().int().positive().max(100_000),
 })
 
-export const adminDashboardRenameOrganizationBodySchema = z.object({
+const adminDashboardRenameOrganizationBodySchema = z.object({
   name: z.string().trim().min(1).max(120),
 })
 
-export const adminDashboardInvitePeopleBodySchema = z.object({
+const adminDashboardInvitePeopleBodySchema = z.object({
   operationId: z.string().uuid(),
   emails: z.array(z.string().trim().email()).min(1).max(MAX_INVITE_EMAILS),
   workspaceIds: z.array(z.string().min(1)).min(1).max(MAX_INVITE_WORKSPACES),
@@ -376,13 +364,13 @@ export const adminDashboardInvitePeopleBodySchema = z.object({
   permission: z.enum(['admin', 'write', 'read']).default('write'),
 })
 
-export const adminDashboardCancelSubscriptionBodySchema = z.object({
+const adminDashboardCancelSubscriptionBodySchema = z.object({
   operationId: z.string().uuid(),
   timing: z.enum(['period_end', 'immediate']).default('period_end'),
   reason: z.string().trim().min(1).max(500).optional(),
 })
 
-export const adminDashboardRefundBodySchema = z.object({
+const adminDashboardRefundBodySchema = z.object({
   operationId: z.string().uuid(),
   chargeId: z.string().min(1),
   amountCents: z.number().int().positive(),
@@ -390,7 +378,7 @@ export const adminDashboardRefundBodySchema = z.object({
   note: z.string().trim().min(1).max(500).optional(),
 })
 
-export const adminDashboardLimitsBodySchema = z
+const adminDashboardLimitsBodySchema = z
   .object({
     usageLimitDollars: creditAlignedDollarAmountSchema.optional(),
     concurrencyLimit: z
@@ -434,7 +422,7 @@ export const adminDashboardBalanceGrantBodySchema = z.object({
   reason: z.string().trim().min(1).max(500).optional(),
 })
 
-export const adminDashboardAddMemberBodySchema = z.object({
+const adminDashboardAddMemberBodySchema = z.object({
   operationId: z.string().uuid(),
   userId: z.string().min(1),
   role: z.enum(['admin', 'member']),
@@ -442,13 +430,13 @@ export const adminDashboardAddMemberBodySchema = z.object({
   personalWorkspaceIds: z.array(z.string().min(1)).max(1_000).default([]),
 })
 
-export const adminDashboardMemberPreflightQuerySchema = adminDashboardSearchQuerySchema.extend({
+const adminDashboardMemberPreflightQuerySchema = adminDashboardSearchQuerySchema.extend({
   userId: z.string().min(1),
   limit: adminV1PaginationQuerySchema.shape.limit.default(50),
   offset: adminV1PaginationQuerySchema.shape.offset.default(0),
 })
 
-export const adminDashboardMemberPreflightSchema = z.object({
+const adminDashboardMemberPreflightSchema = z.object({
   user: z.object({ id: z.string(), name: z.string(), email: z.string() }),
   currentOrganization: z.object({ id: z.string(), name: z.string(), role: z.string() }).nullable(),
   personalWorkspaces: z.array(
@@ -495,7 +483,7 @@ export const adminDashboardMemberPreflightSchema = z.object({
   reason: z.string().nullable(),
 })
 
-export const adminDashboardEnterprisePreflightQuerySchema = adminDashboardSearchQuerySchema.extend({
+const adminDashboardEnterprisePreflightQuerySchema = adminDashboardSearchQuerySchema.extend({
   ownerUserId: z.string().min(1),
   limit: adminV1PaginationQuerySchema.shape.limit.default(50),
   offset: adminV1PaginationQuerySchema.shape.offset.default(0),
@@ -513,7 +501,7 @@ export const adminDashboardEnterprisePreflightQuerySchema = adminDashboardSearch
     .optional(),
 })
 
-export const adminDashboardEnterprisePreflightSchema = z.object({
+const adminDashboardEnterprisePreflightSchema = z.object({
   owner: z.object({ id: z.string(), name: z.string(), email: z.string() }),
   organization: z.object({ id: z.string(), name: z.string(), role: z.string() }).nullable(),
   personalWorkspaces: z.array(
@@ -565,7 +553,7 @@ export const adminDashboardEnterprisePreflightSchema = z.object({
   reason: z.string().nullable(),
 })
 
-export const adminDashboardEnterpriseReviewSchema = z.object({
+const adminDashboardEnterpriseReviewSchema = z.object({
   owner: z.object({ id: z.string(), name: z.string(), email: z.string() }),
   organization: z.object({ id: z.string(), name: z.string(), role: z.string() }).nullable(),
   billingPreview: z.object({
@@ -593,22 +581,22 @@ export const adminDashboardEnterpriseReviewSchema = z.object({
   }),
 })
 
-export const adminDashboardReportingPeriodBodySchema = z.object({
+const adminDashboardReportingPeriodBodySchema = z.object({
   reportingPeriodInterval: adminDashboardBillingIntervalSchema,
   reportingPeriodAnchorDate: adminDashboardDateOnlySchema,
 })
 
-export const adminDashboardReportingPeriodPreviewSchema = z.object({
+const adminDashboardReportingPeriodPreviewSchema = z.object({
   reportingPeriod: adminDashboardReportingPeriodSchema,
   usage: adminDashboardUsageSchema,
   exceedsLimit: z.boolean(),
 })
 
-export const adminDashboardMemberParamsSchema = adminV1IdParamsSchema.extend({
+const adminDashboardMemberParamsSchema = adminV1IdParamsSchema.extend({
   memberId: z.string().min(1),
 })
 
-export const adminDashboardExternalCollaboratorParamsSchema = adminV1IdParamsSchema.extend({
+const adminDashboardExternalCollaboratorParamsSchema = adminV1IdParamsSchema.extend({
   userId: z.string().min(1),
 })
 
@@ -621,15 +609,15 @@ export const adminDashboardUpdateMemberBodySchema = z
     error: 'At least one member field must be provided',
   })
 
-export const adminDashboardExternalCollaboratorLimitBodySchema = z.object({
+const adminDashboardExternalCollaboratorLimitBodySchema = z.object({
   usageLimitDollars: dollarAmountSchema.nullable(),
 })
 
-export const adminDashboardTransferOwnershipBodySchema = z.object({
+const adminDashboardTransferOwnershipBodySchema = z.object({
   newOwnerUserId: z.string().min(1),
 })
 
-export const adminDashboardRetryConfigurationUpdateBodySchema = z.object({
+const adminDashboardRetryConfigurationUpdateBodySchema = z.object({
   operationId: z.string().min(1),
 })
 
@@ -785,6 +773,16 @@ export const adminDashboardIssueEnterpriseContract = defineRouteContract({
   },
 })
 
+export const adminDashboardIssueSponsorshipContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/v1/admin/dashboard/sponsored-organizations',
+  body: adminDashboardIssueSponsorshipBodySchema,
+  response: {
+    mode: 'json',
+    schema: adminV1SingleResponseSchema(adminDashboardSponsorshipResultSchema),
+  },
+})
+
 const adminDashboardAwsMarketplaceLicenseSchema = z.object({
   id: z.string(),
   licenseArn: z.string(),
@@ -822,56 +820,6 @@ export const adminDashboardLinkAwsMarketplaceLicenseContract = defineRouteContra
   response: {
     mode: 'json',
     schema: adminV1SingleResponseSchema(z.object({ id: z.string(), organizationId: z.string() })),
-  },
-})
-
-export const adminDashboardCreateEnterpriseOwnerClaimContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/v1/admin/dashboard/enterprise-owner-claims',
-  body: adminDashboardEnterpriseOwnerClaimBodySchema,
-  response: {
-    mode: 'json',
-    schema: adminV1SingleResponseSchema(adminDashboardEnterpriseOwnerClaimSchema),
-  },
-})
-
-export const adminDashboardListEnterpriseOwnerClaimsContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/v1/admin/dashboard/enterprise-owner-claims',
-  query: adminV1PaginationQuerySchema,
-  response: {
-    mode: 'json',
-    schema: adminV1ListResponseSchema(adminDashboardEnterpriseOwnerClaimSchema),
-  },
-})
-
-export const adminDashboardReviewEnterpriseOwnerClaimContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/v1/admin/dashboard/enterprise-owner-claims/review',
-  body: adminDashboardEnterpriseOwnerClaimBodySchema,
-  response: {
-    mode: 'json',
-    schema: adminV1SingleResponseSchema(adminDashboardEnterpriseOwnerClaimReviewSchema),
-  },
-})
-
-export const adminDashboardRetryEnterpriseOwnerClaimContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/v1/admin/dashboard/enterprise-owner-claims/[id]/retry',
-  params: adminV1IdParamsSchema,
-  response: {
-    mode: 'json',
-    schema: adminV1SingleResponseSchema(adminDashboardEnterpriseOwnerClaimSchema),
-  },
-})
-
-export const adminDashboardRevokeEnterpriseOwnerClaimContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/v1/admin/dashboard/enterprise-owner-claims/[id]/revoke',
-  params: adminV1IdParamsSchema,
-  response: {
-    mode: 'json',
-    schema: adminV1SingleResponseSchema(adminDashboardEnterpriseOwnerClaimSchema),
   },
 })
 
@@ -1188,16 +1136,3 @@ export const adminDashboardTransferOwnershipContract = defineRouteContract({
     schema: adminV1SingleResponseSchema(adminDashboardMutationResultSchema),
   },
 })
-
-export type AdminDashboardListUsersResponse = ContractJsonResponse<
-  typeof adminDashboardListUsersContract
->
-export type AdminDashboardListOrganizationsResponse = ContractJsonResponse<
-  typeof adminDashboardListOrganizationsContract
->
-export type AdminDashboardGetOrganizationResponse = ContractJsonResponse<
-  typeof adminDashboardGetOrganizationContract
->
-export type AdminDashboardIssueEnterpriseResponse = ContractJsonResponse<
-  typeof adminDashboardIssueEnterpriseContract
->

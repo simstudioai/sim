@@ -30,8 +30,8 @@ import { loadActiveWorkspaceContext } from '@/lib/uploads/contexts/workspace'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 import { createResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
-export type SecretScope = 'workspace' | 'personal'
-export type SecretSortBy = 'name' | 'createdAt' | 'updatedAt'
+type SecretScope = 'workspace' | 'personal'
+type SecretSortBy = 'name' | 'createdAt' | 'updatedAt'
 
 interface SecretWorkspaceContext {
   workspaceId: string

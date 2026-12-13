@@ -35,7 +35,7 @@ export interface ToolResourceBinding {
  *   embeds its server (`createMcpToolId`), so two MCP entries only collide when the server and
  *   tool are identical and there is nothing left to distinguish.
  */
-export const BINDABLE_SUBBLOCK_KINDS: Partial<Record<SubBlockType, BoundResourceKind>> = {
+const BINDABLE_SUBBLOCK_KINDS: Partial<Record<SubBlockType, BoundResourceKind>> = {
   'oauth-input': 'credential',
   'knowledge-base-selector': 'knowledgeBase',
   'workflow-selector': 'workflow',

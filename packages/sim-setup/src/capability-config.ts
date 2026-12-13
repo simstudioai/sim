@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import {
   ASYNC_JOBS_CAPABILITY,
   type CapabilityDefinition,
@@ -20,6 +21,7 @@ import {
   SANDBOX_CAPABILITY,
   STORAGE_CAPABILITY,
 } from '@sim/deployment-config/env-capabilities'
+import { isTruthyEnv } from '@sim/utils/coerce'
 
 /** Where the configuration being written runs: a source checkout, Compose, or a cluster. */
 export type SetupDeployment = 'development' | 'compose' | 'kubernetes'
@@ -39,7 +41,7 @@ export type SetupCondition =
   | { kind: 'any'; conditions: readonly SetupCondition[] }
   | { kind: 'not'; condition: SetupCondition }
 
-export interface SetupFieldPrompt {
+interface SetupFieldPrompt {
   type: 'field'
   key: string
   input: 'text' | 'secret'
@@ -51,7 +53,7 @@ export interface SetupFieldPrompt {
   when?: SetupCondition
 }
 
-export interface SetupConfirmPrompt {
+interface SetupConfirmPrompt {
   type: 'confirm'
   key: string
   message: string
@@ -59,7 +61,7 @@ export interface SetupConfirmPrompt {
   when?: SetupCondition
 }
 
-export interface SetupChoiceOption {
+interface SetupChoiceOption {
   id: string
   label: string
   hint?: string
@@ -68,7 +70,7 @@ export interface SetupChoiceOption {
   prompts?: readonly SetupPrompt[]
 }
 
-export interface SetupChoicePrompt {
+interface SetupChoicePrompt {
   type: 'choice'
   id: string
   message: string
@@ -80,7 +82,7 @@ export type SetupPrompt = SetupFieldPrompt | SetupConfirmPrompt | SetupChoicePro
 
 type ProviderId<TDefinition extends CapabilityDefinition> = TDefinition['providers'][number]['id']
 
-export interface ProviderSetupDefinition {
+interface ProviderSetupDefinition {
   hint?: SetupHint
   env?: Readonly<Record<string, string>>
   prompts: readonly SetupPrompt[]
@@ -432,6 +434,13 @@ export const STORAGE_SETUP = defineCapabilitySetup(STORAGE_CAPABILITY, {
         { type: 'field', key: 'AWS_REGION', input: 'text', required: true },
         { type: 'field', key: 'S3_BUCKET_NAME', input: 'text', required: true },
         {
+          type: 'field',
+          key: 'S3_EXECUTION_FILES_BUCKET_NAME',
+          input: 'text',
+          hint: 'a second bucket for workflow execution files',
+          required: true,
+        },
+        {
           type: 'choice',
           id: 'aws-credentials',
           message: 'AWS credentials?',
@@ -547,6 +556,13 @@ export const STORAGE_SETUP = defineCapabilitySetup(STORAGE_CAPABILITY, {
 
 /** Every override the Kubernetes Customize choice prompts for; any one set makes it current. */
 const KUBERNETES_OVERRIDE_PROMPTS = [
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_NETWORK_GATE',
+    input: 'text',
+    validate: true,
+    hint: 'enforce, ingress, or off; required when Sim runs outside the cluster',
+  },
   { type: 'field', key: 'SANDBOX_K8S_AGENT_IMAGE', input: 'text' },
   { type: 'field', key: 'SANDBOX_K8S_FUNCTION_IMAGE', input: 'text' },
   { type: 'field', key: 'SANDBOX_K8S_PI_IMAGE', input: 'text' },
@@ -778,7 +794,7 @@ export const JOBS_SETUP = defineCapabilitySetup(ASYNC_JOBS_CAPABILITY, {
   optionOrder: ['database', 'trigger-dev'],
 })
 
-export const KNOWLEDGE_SETUP = defineCapabilitySetup(OCR_CAPABILITY, {
+const KNOWLEDGE_SETUP = defineCapabilitySetup(OCR_CAPABILITY, {
   label: 'Knowledge and OCR',
   message: 'PDF OCR provider?',
   actions: {},
@@ -1058,11 +1074,35 @@ export const KNOWLEDGE_EMBEDDINGS_SETUP = defineCapabilitySetup(KNOWLEDGE_EMBEDD
         },
       ],
     },
+    bedrock: {
+      hint: 'Amazon Titan Text Embeddings V2; lends the deployment AWS credentials to every Bedrock call that brings none; works in GovCloud',
+      /**
+       * Like Gemini, picking Bedrock is the choice of model: Titan Text
+       * Embeddings V2 is the one Bedrock model knowledge bases can use, and the
+       * only one Bedrock serves in both GovCloud Regions. It has one width
+       * knowledge bases can store, so that is written too. Titan signs with the
+       * deployment's AWS credentials, which Sim lends to Bedrock calls only
+       * with `BEDROCK_USE_DEPLOYMENT_CREDENTIALS`, so that is written as well.
+       */
+      env: {
+        KB_EMBEDDING_MODEL: 'amazon.titan-embed-text-v2:0',
+        EMBEDDING_OUTPUT_DIMS: '1024',
+        BEDROCK_USE_DEPLOYMENT_CREDENTIALS: 'true',
+      },
+      prompts: [
+        {
+          type: 'field',
+          key: 'AWS_BEDROCK_REGION',
+          input: 'text',
+          hint: 'optional — defaults to AWS_REGION in GovCloud, else us-east-1',
+        },
+      ],
+    },
   },
-  optionOrder: ['openai', 'azure-openai', 'gemini', 'ollama', 'openrouter'],
+  optionOrder: ['openai', 'azure-openai', 'gemini', 'bedrock', 'ollama', 'openrouter'],
 })
 
-export const CAPABILITY_SETUPS = [
+const CAPABILITY_SETUPS = [
   EMAIL_SETUP,
   STORAGE_SETUP,
   SANDBOX_SETUP,
@@ -1081,7 +1121,7 @@ if (missingCapabilitySetups.length > 0) {
   )
 }
 
-export type CapabilitySetupId = (typeof CAPABILITY_SETUPS)[number]['definition']['id']
+type CapabilitySetupId = (typeof CAPABILITY_SETUPS)[number]['definition']['id']
 export type SetupFeatureId = CapabilitySetupId | 'chat' | 'llm' | 'integration'
 
 export const SETUP_FEATURES: readonly { id: SetupFeatureId; label: string }[] = [
@@ -1090,7 +1130,7 @@ export const SETUP_FEATURES: readonly { id: SetupFeatureId; label: string }[] = 
     label: setup.label,
   })),
   { id: 'chat', label: 'Chat' },
-  { id: 'llm', label: 'LLM API keys' },
+  { id: 'llm', label: 'LLM providers' },
   { id: 'integration', label: 'OAuth integration' },
 ]
 
@@ -1109,7 +1149,7 @@ type OAuthClientSetupFields = {
   >
 }
 
-export const OAUTH_CLIENT_SETUP_FIELDS = {
+const OAUTH_CLIENT_SETUP_FIELDS = {
   apollo: {
     APOLLO_CLIENT_ID: { input: 'text' },
     APOLLO_CLIENT_SECRET: { input: 'secret' },
@@ -1284,11 +1324,11 @@ export function matchesSetupCondition(
 ): boolean {
   if (condition.kind === 'present') return hasEnvCapabilityValue(values, condition.key)
   if (condition.kind === 'truthy') {
-    const value =
+    return isTruthyEnv(
       values instanceof Map
         ? values.get(condition.key)
         : (values as Readonly<Record<string, unknown>>)[condition.key]
-    return value === true || value === 1 || String(value).toLowerCase() === 'true'
+    )
   }
   if (condition.kind === 'equals') {
     const value =

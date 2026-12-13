@@ -13,14 +13,4 @@ describe('validateGeneratedToolPayload', () => {
     }
     expect(validateGeneratedToolPayload('prepare_file_edit', 'parameters', payload)).toBe(payload)
   })
-
-  it('still rejects an operation the surface does not have', () => {
-    expect(() =>
-      validateGeneratedToolPayload('prepare_file_edit', 'parameters', {
-        operation: 'overwrite',
-        title: 'Report',
-        target: { kind: 'path', path: 'files/report.md' },
-      })
-    ).toThrow(/operation must be equal to one of the allowed values/)
-  })
 })

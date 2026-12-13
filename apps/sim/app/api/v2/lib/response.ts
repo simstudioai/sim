@@ -118,7 +118,7 @@ function v2AuthChallenge(tried: 'api_key' | 'bearer' = 'api_key'): string {
  * the request needs. The challenge names the scope to ask for (RFC 6750 §3.1)
  * and the detail code lets a client branch without parsing prose.
  */
-export function v2InsufficientScope(error: InsufficientScopeError): NextResponse {
+function v2InsufficientScope(error: InsufficientScopeError): NextResponse {
   return v2Error('FORBIDDEN', error.message, {
     details: { code: error.detailCode },
     headers: {

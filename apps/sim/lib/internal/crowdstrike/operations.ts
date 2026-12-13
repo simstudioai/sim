@@ -51,13 +51,13 @@ type ExtendedBody = Extract<CrowdstrikeQueryBody, { operation: ExtendedOperation
 
 type SensorBody = Exclude<CrowdstrikeQueryBody, ExtendedBody>
 
-export interface OperationFailure {
+interface OperationFailure {
   ok: false
   status: number
   error: string
 }
 
-export interface OperationSuccess {
+interface OperationSuccess {
   ok: true
   output: Record<string, unknown>
 }
@@ -69,7 +69,7 @@ export type OperationResult = OperationSuccess | OperationFailure
  * that as HTTP 200 would read as a success, so fall back to the per-item error
  * code the envelope supplies, and to 502 when it supplies none.
  */
-export function failureStatus(result: CrowdStrikeCallResult): number {
+function failureStatus(result: CrowdStrikeCallResult): number {
   if (!result.ok) {
     return result.status
   }
@@ -94,10 +94,7 @@ function fail(result: CrowdStrikeCallResult, fallback: string): OperationFailure
  * CrowdStrike answers 200 with a populated `errors` array when only some IDs
  * fail. Treat that as an outright failure only when nothing came back at all.
  */
-export function failedWithoutResources(
-  result: CrowdStrikeCallResult,
-  resourceCount: number
-): boolean {
+function failedWithoutResources(result: CrowdStrikeCallResult, resourceCount: number): boolean {
   return resourceCount === 0 && getEnvelopeErrors(result.data).length > 0
 }
 
@@ -268,7 +265,7 @@ async function executeSensorOperation(
  * 8 KB, so batches are sized to keep each generated URL at or under half of that,
  * leaving the rest of the budget for headers.
  */
-export const MAX_ID_URL_BYTES = 4096
+const MAX_ID_URL_BYTES = 4096
 
 /**
  * Batches by cumulative encoded length rather than by a fixed count: Falcon IDs

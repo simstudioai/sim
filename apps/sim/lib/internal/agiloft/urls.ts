@@ -19,7 +19,7 @@ import type { HttpMethod } from '@/tools/types'
  * answers 200 even on failure, which is what forces callers to infer errors
  * from the body shape.
  */
-export const AGILOFT_JSON_ERROR_CODES = 'err_code_resp=1'
+const AGILOFT_JSON_ERROR_CODES = 'err_code_resp=1'
 
 /**
  * Reduces an Agiloft error body to its message.

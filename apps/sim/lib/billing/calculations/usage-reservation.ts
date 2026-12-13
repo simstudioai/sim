@@ -250,7 +250,7 @@ export class UsageReservationUnavailableError extends Error {
 /**
  * Stable reservation key for the already-resolved workspace payer.
  */
-export function resolveBillingEntityKey(billingEntity: BillingEntity): string {
+function resolveBillingEntityKey(billingEntity: BillingEntity): string {
   const id = requireBoundedIdentifier(billingEntity.id, 'billing entity')
   return `${billingEntity.type === 'organization' ? 'org' : 'user'}:${id}`
 }

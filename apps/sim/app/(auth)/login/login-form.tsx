@@ -45,7 +45,7 @@ const validateEmailField = (emailValue: string): string[] => {
 
   const validation = quickValidateEmail(normalizeEmail(emailValue))
   if (!validation.isValid) {
-    errors.push(validation.reason || 'Please enter a valid email address.')
+    errors.push(validation.reason || 'Enter a valid email address.')
   }
 
   return errors
@@ -140,7 +140,7 @@ export default function LoginPage({
   const [showEmailValidationError, setShowEmailValidationError] = useState(false)
   const [resetSuccessMessage, setResetSuccessMessage] = useState<string | null>(() =>
     searchParams?.get('resetSuccess') === 'true'
-      ? 'Password reset successful. Please sign in with your new password.'
+      ? 'Password reset. Sign in with your new password.'
       : null
   )
 
@@ -216,11 +216,12 @@ export default function LoginPage({
             }
 
             /**
-             * A policy refusal explains itself — an organization requiring single sign-on, or a
-             * suspended account. It belongs in the form-level slot: the password is not what is
-             * wrong, so marking that field would send the person to reset a password that is fine.
+             * A policy refusal explains itself — an organization requiring single sign-on, a
+             * suspended account, or too many attempts. It belongs in the form-level slot: the
+             * password is not what is wrong, so marking that field would send the person to reset a
+             * password that is fine.
              */
-            if (ctx.error.status === 403 && ctx.error.message) {
+            if ((ctx.error.status === 403 || ctx.error.status === 429) && ctx.error.message) {
               errorHandled = true
               setResetSuccessMessage(null)
               setPasswordErrors([])
@@ -236,35 +237,25 @@ export default function LoginPage({
               ctx.error.code?.includes('BAD_REQUEST') ||
               ctx.error.message?.includes('Email and password sign in is not enabled')
             ) {
-              errorMessage.push('Email sign in is currently disabled.')
+              errorMessage.push('Email sign-in is disabled.')
             } else if (
               ctx.error.code?.includes('INVALID_CREDENTIALS') ||
               ctx.error.message?.includes('invalid password')
             ) {
-              errorMessage.push('Invalid email or password. Please try again.')
+              errorMessage.push('Invalid email or password. Try again.')
             } else if (
               ctx.error.code?.includes('USER_NOT_FOUND') ||
               ctx.error.message?.includes('not found')
             ) {
               errorMessage.push('No account found with this email. Please sign up first.')
             } else if (ctx.error.code?.includes('MISSING_CREDENTIALS')) {
-              errorMessage.push('Please enter both email and password.')
+              errorMessage.push('Enter both email and password.')
             } else if (ctx.error.code?.includes('EMAIL_PASSWORD_DISABLED')) {
-              errorMessage.push('Email and password login is disabled.')
+              errorMessage.push('Email and password sign-in is disabled.')
             } else if (ctx.error.code?.includes('FAILED_TO_CREATE_SESSION')) {
-              errorMessage.push('Failed to create session. Please try again later.')
-            } else if (ctx.error.code?.includes('too many attempts')) {
-              errorMessage.push(
-                'Too many login attempts. Please try again later or reset your password.'
-              )
-            } else if (ctx.error.code?.includes('account locked')) {
-              errorMessage.push(
-                'Your account has been locked for security. Please reset your password.'
-              )
+              errorMessage.push('Failed to sign in. Try again later.')
             } else if (ctx.error.code?.includes('network')) {
-              errorMessage.push('Network error. Please check your connection and try again.')
-            } else if (ctx.error.message?.includes('rate limit')) {
-              errorMessage.push('Too many requests. Please wait a moment before trying again.')
+              errorMessage.push('Network error. Check your connection and try again.')
             }
 
             setResetSuccessMessage(null)
@@ -278,7 +269,7 @@ export default function LoginPage({
         // Show error if not already handled by onError callback
         if (!errorHandled) {
           setResetSuccessMessage(null)
-          const errorMessage = result?.error?.message || 'Login failed. Please try again.'
+          const errorMessage = result?.error?.message || 'Failed to sign in. Try again.'
           setPasswordErrors([errorMessage])
           setShowValidationError(true)
         }
@@ -315,7 +306,7 @@ export default function LoginPage({
     if (!forgotPasswordEmail) {
       setResetStatus({
         type: 'error',
-        message: 'Please enter your email address',
+        message: 'Enter your email address',
       })
       return
     }
@@ -324,7 +315,7 @@ export default function LoginPage({
     if (!emailValidation.isValid) {
       setResetStatus({
         type: 'error',
-        message: 'Please enter a valid email address',
+        message: 'Enter a valid email address',
       })
       return
     }
@@ -347,9 +338,9 @@ export default function LoginPage({
           errorMessage.includes('Invalid body parameters') ||
           errorMessage.includes('invalid email')
         ) {
-          errorMessage = 'Please enter a valid email address'
+          errorMessage = 'Enter a valid email address'
         } else if (errorMessage.includes('Email is required')) {
-          errorMessage = 'Please enter your email address'
+          errorMessage = 'Enter your email address'
         } else if (
           errorMessage.includes('user not found') ||
           errorMessage.includes('User not found')
@@ -405,7 +396,7 @@ export default function LoginPage({
     return (
       <AuthHeader
         title='Sign-in is unavailable'
-        description='No sign-in methods are available on this deployment. Ask your administrator to enable a sign-in method.'
+        description='Ask your admin to enable a sign-in method.'
       />
     )
 
@@ -414,7 +405,7 @@ export default function LoginPage({
       <AuthStack>
         <AuthHeader
           title='Reset your password'
-          description='Enter your email and we’ll send you a reset link if an account exists.'
+          description='We’ll send you a reset link if an account exists.'
         />
         <form
           className='au:space-y-5'
@@ -442,7 +433,7 @@ export default function LoginPage({
           )}
           <AuthSubmitButton
             loading={isSubmittingReset}
-            loadingLabel='Sending…'
+            loadingLabel='Sending...'
             disabled={!forgotPasswordEmail.trim()}
           >
             Send reset link
@@ -466,7 +457,7 @@ export default function LoginPage({
         {connectFlow ? (
           <AuthHeader title='Sign in to connect your account' />
         ) : (
-          <AuthHeader title='Sign in' description='Welcome back to Sim.' />
+          <AuthHeader title='Sign in' />
         )}
 
         {connectFlow && showBottomSection && socialButtons}
@@ -539,7 +530,11 @@ export default function LoginPage({
               </AuthFormMessage>
             )}
 
-            <AuthSubmitButton loading={isLoading} loadingLabel='Signing in…' disabled={!canSubmit}>
+            <AuthSubmitButton
+              loading={isLoading}
+              loadingLabel='Signing in...'
+              disabled={!canSubmit}
+            >
               Sign in
             </AuthSubmitButton>
           </form>

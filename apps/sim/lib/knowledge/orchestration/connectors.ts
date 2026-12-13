@@ -160,7 +160,7 @@ export interface SourceConfigRejection {
 }
 
 /** The knowledge base a connector operation targets, already authorized by the caller. */
-export interface ConnectorKnowledgeBase {
+interface ConnectorKnowledgeBase {
   id: string
   name: string
   workspaceId: string | null

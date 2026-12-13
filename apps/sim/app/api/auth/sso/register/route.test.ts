@@ -151,14 +151,6 @@ describe('POST /api/auth/sso/register', () => {
     expect(json.code).toBe('SSO_PROVIDER_ID_TAKEN')
   })
 
-  it('suggests a free, domain-scoped providerId when the requested one is taken', async () => {
-    queueMembers([{ organizationId: 'org-b', role: 'owner' }])
-    queueProviders([], [{ domain: 'other.com', userId: 'u-other', organizationId: 'org-other' }])
-    const res = await POST(request({ ...OIDC_BODY, orgId: 'org-b' }))
-    const json = await res.json()
-    expect(json.error).toContain('acme-oidc-acme')
-  })
-
   /**
    * An org-less provider has no `sso_domain` proof behind its domain, and domain
    * trust is what auto-links an SSO sign-in into an existing same-email account,

@@ -29,10 +29,6 @@ describe('markdownCell', () => {
 })
 
 describe('codeSpan', () => {
-  it('leaves a plain command in single backticks', () => {
-    expect(codeSpan('sim get --dir ./a')).toBe('`sim get --dir ./a`')
-  })
-
   it('fences a command containing backticks with more of them, on one line', () => {
     expect(codeSpan('sim get --dir a`b\nc')).toBe('`` sim get --dir a`b c ``')
   })

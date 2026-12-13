@@ -605,13 +605,13 @@ async function releaseSyncLockOnDeletedConnector(
  * rows. Its document writes still landed; only its connector-level bookkeeping
  * was discarded, in favour of whoever reclaimed the row.
  */
-export const SUPERSEDED_SYNC_ERROR = 'sync_superseded'
+const SUPERSEDED_SYNC_ERROR = 'sync_superseded'
 
 /**
  * Marks a superseded run with typed control flow so provider diagnostics can
  * never collide with a lifecycle reason.
  */
-export function markSyncSuperseded(result: SyncResult): SyncResult {
+function markSyncSuperseded(result: SyncResult): SyncResult {
   return { ...result, skipReason: SUPERSEDED_SYNC_ERROR }
 }
 
@@ -833,7 +833,7 @@ export function buildSyncSuccessUpdate(
  * A credential the source revoked: the refresh path recorded a revocation for it, so no retry
  * can produce a token until the credential is reauthorized.
  */
-export class ConnectorCredentialRevokedError extends Error {
+class ConnectorCredentialRevokedError extends Error {
   constructor(
     readonly credentialId: string,
     readonly errorCode: string

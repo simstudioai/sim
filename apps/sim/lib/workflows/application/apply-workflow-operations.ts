@@ -62,7 +62,7 @@ import { withBlockVisibility } from '@/blocks/visibility/server-context'
 const logger = createLogger('ApplyWorkflowOperations')
 
 /** One enable/disable request riding along with an edit batch. */
-export interface WorkflowBlockEnabledChange {
+interface WorkflowBlockEnabledChange {
   blockId: string
   enabled: boolean
 }

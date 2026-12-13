@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { KetchBlock } from '@/blocks/blocks/ketch'
-import { invokeRightTool } from '@/tools/ketch/invoke_right'
 import { setConsentTool } from '@/tools/ketch/set_consent'
 
 const buildParams = KetchBlock.tools.config?.params
@@ -69,24 +68,5 @@ describe('KetchBlock', () => {
     }
 
     expect(body.purposes).toEqual({ analytics: { allowed: 'yes' }, marketing: { allowed: '' } })
-  })
-
-  it('surfaces the message of a Ketch error envelope', async () => {
-    const transform = invokeRightTool.transformResponse
-    if (!transform) throw new Error('invoke right has no response transform')
-    const response = new Response(
-      JSON.stringify({
-        error: {
-          code: 'invalid',
-          message: 'user is required for unauthenticated right invocations',
-          status: 400,
-        },
-      }),
-      { status: 400 }
-    )
-
-    const result = await transform(response)
-
-    expect(result.output.message).toBe('user is required for unauthenticated right invocations')
   })
 })

@@ -10,9 +10,7 @@ vi.mock('@/blocks', () => ({
 
 import {
   resolveDropdownLabel,
-  resolveFallbackModelsLabel,
   resolveFolderPathLabel,
-  resolveSandboxLabel,
   resolveToolsLabel,
   resolveWorkflowSelectionLabel,
 } from '@/lib/workflows/subblocks/display'
@@ -20,7 +18,6 @@ import type { SubBlockConfig } from '@/blocks/types'
 
 const workflowSelector = { id: 'workflowId', type: 'workflow-selector' } as SubBlockConfig
 const toolInput = { id: 'tools', type: 'tool-input' } as SubBlockConfig
-const sandboxPicker = { id: 'sandboxId', type: 'combobox' } as SubBlockConfig
 
 describe('workflow selection labels', () => {
   const lookup = { workflowMap: { 'wf-1': { name: 'Billing' } }, ready: true }
@@ -56,28 +53,6 @@ describe('resolveToolsLabel', () => {
     expect(
       resolveToolsLabel(toolInput, [{ type: 'mcp', toolId: 'mcp-1', title: 'Snapshot' }], [])
     ).toBe('Snapshot')
-  })
-})
-
-describe('resolveFallbackModelsLabel', () => {
-  const fallbackList = { id: 'fallbackModels', type: 'model-fallback-list' } as SubBlockConfig
-
-  it('lists the models in order and never the row keys', () => {
-    expect(
-      resolveFallbackModelsLabel(fallbackList, [
-        { id: 'a', model: 'gpt-5' },
-        { id: 'b', model: 'openrouter/x', apiKey: '{{OPENROUTER_API_KEY}}' },
-        { id: 'c', model: 'gemini-3.6-flash' },
-      ])
-    ).toBe('gpt-5, openrouter/x +1')
-  })
-})
-
-describe('resolveSandboxLabel', () => {
-  const sandboxes = [{ id: '443f4934-26ab-44ab-8000-000000000000', name: 'Test' }]
-
-  it('resolves the stored id to the name so the card never shows a uuid', () => {
-    expect(resolveSandboxLabel(sandboxPicker, sandboxes[0].id, sandboxes)).toBe('Test')
   })
 })
 

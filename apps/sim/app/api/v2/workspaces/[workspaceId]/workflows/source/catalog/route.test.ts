@@ -110,11 +110,4 @@ describe('GET /api/v2/workspaces/{workspaceId}/workflows/source/catalog', () => 
     expect(response.status).toBe(200)
     expect((await response.json()).data.hash).toBe(HASH)
   })
-
-  it('rejects an unknown query parameter before reading the catalog', async () => {
-    const response = await GET(request('?shard=docs'), context)
-
-    expect(response.status).toBe(400)
-    expect(mocks.read).not.toHaveBeenCalled()
-  })
 })

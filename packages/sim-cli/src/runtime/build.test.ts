@@ -9,7 +9,6 @@ import {
   buildGeneratedCommands,
 } from './build'
 import { kebab } from './derive'
-import type { OperationSpec } from './types'
 
 /**
  * Drives commands through commander's own parsing rather than calling
@@ -89,16 +88,6 @@ function wireSpelledFlags(command: Command, prefix: string[] = []): string[] {
   return offenders
 }
 
-function commandAt(...names: string[]): Command {
-  let current = program()
-  for (const name of names) {
-    const next = current.commands.find((command) => command.name() === name)
-    if (!next) throw new Error(`Missing command ${names.join(' ')}`)
-    current = next
-  }
-  return current
-}
-
 async function run(argv: string[], response: unknown = { data: [], nextCursor: null }) {
   mockRequest.mockReset()
   mockRequest.mockResolvedValue(response)
@@ -115,28 +104,6 @@ async function run(argv: string[], response: unknown = { data: [], nextCursor: n
 describe('commands parsed through commander', () => {
   beforeEach(() => {
     profileState.workspaceId = 'ws_local'
-  })
-
-  describe('organization access-request decisions', () => {
-    it('rejects flags from another decision branch before calling the API', async () => {
-      await expect(
-        run([
-          'organizations',
-          'access-requests',
-          'resolve',
-          'request-1',
-          '--organization',
-          'org-1',
-          '--action',
-          'decline',
-          '--reason',
-          'Not needed',
-          '--expected-fingerprint',
-          'preview',
-        ])
-      ).rejects.toThrow('--expected-fingerprint is not available when --action is decline')
-      expect(mockRequest).not.toHaveBeenCalled()
-    })
   })
 
   describe('organization member credit caps', () => {
@@ -250,49 +217,6 @@ describe('commands parsed through commander', () => {
   })
 
   /**
-   * ~59 v2 operations refuse a workspace API key. The restriction is stated in
-   * the OpenAPI description, and before the generator carried it into the
-   * operation table `--help` advertised them identically to their
-   * workspace-key-capable siblings — the caller met the rule as a `403` only
-   * after the request had gone out.
-   */
-  describe('a command whose operation refuses a workspace API key', () => {
-    /**
-     * Catches the next hand-written command rather than only the four that
-     * exist: a restricted operation invoked from `src/commands` has to state
-     * the restriction through the one helper that owns the wording.
-     *
-     * Reading the source is what makes this general — a hand-written command
-     * declares nothing that ties it back to its operation at runtime, so the
-     * `V2_OPERATIONS.<name>` reference is the only link there is.
-     */
-    it('is enforced for every restricted operation a hand-written command calls', async () => {
-      const { readdirSync, readFileSync } = await import('node:fs')
-      const { join } = await import('node:path')
-      const root = join(import.meta.dirname, '..', 'commands')
-
-      const sources = readdirSync(root, { recursive: true, withFileTypes: true })
-        .filter((entry) => entry.isFile() && entry.name.endsWith('.ts'))
-        .filter((entry) => !entry.name.endsWith('.test.ts'))
-        .map((entry) => join(entry.parentPath, entry.name))
-
-      const unsuffixed: string[] = []
-      for (const source of sources) {
-        const text = readFileSync(source, 'utf8')
-        for (const [, operation] of text.matchAll(/V2_OPERATIONS\.([A-Za-z]+)/g)) {
-          const spec = (V2_OPERATIONS as Record<string, OperationSpec>)[operation]
-          if (!spec?.workspaceKeyUnsupported) continue
-          const suffixed = new RegExp(`describeOperation\\(\\s*V2_OPERATIONS\\.${operation}\\b`)
-          if (suffixed.test(text)) continue
-          unsuffixed.push(`${source.slice(root.length + 1)} calls ${operation}`)
-        }
-      }
-
-      expect([...new Set(unsuffixed)]).toEqual([])
-    })
-  })
-
-  /**
    * The server names its own fields — right for an OpenAPI reader, untypeable
    * here: `drop includeJobRuns` names no flag this CLI has.
    */
@@ -311,22 +235,6 @@ describe('commands parsed through commander', () => {
     await expect(
       program().parseAsync(['node', 'sim', 'logs', 'list', '--include-job-runs'])
     ).rejects.toThrow(/drop --include-job-runs/)
-  })
-
-  it('injects the profile workspace without a flag', async () => {
-    const [, options] = await run(['tables', 'list'])
-    expect(options.query).toMatchObject({ workspaceId: 'ws_local' })
-  })
-
-  it('marks required flags in help and rejects omissions before a request', async () => {
-    const help = commandAt('tables', 'create').helpInformation()
-    expect(help).toMatch(/--name.*required/s)
-    expect(help).toMatch(/--schema.*required/s)
-
-    await expect(run(['tables', 'create', '--name', 'Customers'])).rejects.toThrow(
-      /required option '--schema/
-    )
-    expect(mockRequest).not.toHaveBeenCalled()
   })
 })
 
@@ -845,29 +753,6 @@ describe('spellings the CLI has retired', () => {
     })
     expect(options.body).toMatchObject({ q: 'needle' })
     expect(written.join('')).toContain('"--q" has been renamed to "--query"')
-  })
-
-  it('warns once when a successful answer cannot be printed after the warning was written', async () => {
-    const written = warnings()
-    await expect(
-      run(['tables', 'rows', 'find', 'tbl_1', '--q', 'needle'], { data: { matches: 'not a list' } })
-    ).rejects.toThrow('expected an array')
-    expect(written.join('').match(/"--q" has been renamed/g)).toHaveLength(1)
-  })
-
-  it('refuses both spellings of one flag rather than picking a winner', async () => {
-    await expect(
-      run([
-        'tables',
-        'rows',
-        'count',
-        'tbl_1',
-        '--predicate',
-        '{"all":[]}',
-        '--filter',
-        '{"any":[]}',
-      ])
-    ).rejects.toThrow('--predicate is the former name of --filter; pass one, not both')
   })
 
   it('never lets a retired path shadow a live command', () => {

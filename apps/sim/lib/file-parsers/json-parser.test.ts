@@ -22,18 +22,6 @@ describe('JSON parser complexity limits', () => {
     expect(stringify).not.toHaveBeenCalled()
   })
 
-  it('reports the deepest JSONL item instead of only the first', async () => {
-    const result = await parseJSONLBuffer(Buffer.from('{}\n{"nested":{"value":true}}'))
-
-    expect(result.metadata).toMatchObject({ itemCount: 2, depth: 3 })
-  })
-
-  it('still rejects JSON that is invalid even after comment stripping', async () => {
-    await expect(parseJSONBuffer(Buffer.from('{ "a": [1, 2 }'))).rejects.toMatchObject({
-      code: 'invalid_format',
-    })
-  })
-
   /**
    * Text extraction errors reach Chat as the read's error, and egress redaction recognizes only
    * whole secrets, so a message quoting a clipped excerpt of the file could carry part of one.

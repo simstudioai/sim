@@ -1,3 +1,5 @@
+import { isTruthyEnv } from '@sim/utils/coerce'
+
 /**
  * Parse OTLP headers per the OTEL spec format `key1=value1,key2=value2`.
  * Values are URL-decoded; the raw value is preserved if decoding fails.
@@ -33,9 +35,9 @@ export function parseOtlpHeaders(raw: string): Record<string, string> {
  */
 export const ANONYMOUS_TELEMETRY_ENDPOINT = 'https://telemetry.simstudio.ai/v1/traces'
 
-/** True when the operator turned telemetry off (`NEXT_TELEMETRY_DISABLED=1`). */
+/** True when the operator turned telemetry off (`NEXT_TELEMETRY_DISABLED=1`, `true`, …). */
 export function isTelemetryDisabled(): boolean {
-  return process.env.NEXT_TELEMETRY_DISABLED === '1'
+  return isTruthyEnv(process.env.NEXT_TELEMETRY_DISABLED)
 }
 
 /** True when `endpoint` names the anonymous collector's host, however the URL is spelled. */
@@ -50,20 +52,27 @@ function isAnonymousCollector(endpoint: string): boolean {
 /**
  * The collector this process sends telemetry to: `OTEL_EXPORTER_OTLP_ENDPOINT`, then the legacy
  * `TELEMETRY_ENDPOINT`, then `fallback` (a fork's `telemetry.config.ts` endpoint, or the anonymous
- * collector). `OTEL_EXPORTER_OTLP_HEADERS` belong to the operator's own collector, so they are
- * never sent to the anonymous one.
+ * collector). `null` when that would be the anonymous collector while OTLP headers are set: the
+ * exporters read those from the environment themselves and would send the operator's credentials
+ * to it.
  */
 export function resolveOtlpTarget(fallback: string = ANONYMOUS_TELEMETRY_ENDPOINT): {
   endpoint: string
   headers: Record<string, string>
   anonymous: boolean
-} {
+} | null {
   const endpoint =
     process.env.OTEL_EXPORTER_OTLP_ENDPOINT || process.env.TELEMETRY_ENDPOINT || fallback
   const anonymous = isAnonymousCollector(endpoint)
+  if (
+    anonymous &&
+    (process.env.OTEL_EXPORTER_OTLP_HEADERS || process.env.OTEL_EXPORTER_OTLP_TRACES_HEADERS)
+  ) {
+    return null
+  }
   return {
     endpoint,
-    headers: anonymous ? {} : parseOtlpHeaders(process.env.OTEL_EXPORTER_OTLP_HEADERS || ''),
+    headers: parseOtlpHeaders(process.env.OTEL_EXPORTER_OTLP_HEADERS || ''),
     anonymous,
   }
 }

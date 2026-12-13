@@ -94,7 +94,7 @@ function classifyImportFailure(error: unknown, requestId: string, tableId: strin
  * Omitted entirely when nothing was lost, so a clean import's payload stays
  * exactly what it has always been.
  */
-export interface ImportRejectionFields {
+interface ImportRejectionFields {
   rejections?: TableImportRejectionSummary
 }
 
@@ -245,7 +245,7 @@ export interface PerformTableCsvImportParams {
   capabilityGovernedUserId: string | null
 }
 
-export interface TableCsvImportData extends ImportRejectionFields {
+interface TableCsvImportData extends ImportRejectionFields {
   tableId: string
   mode: 'append' | 'replace'
   insertedCount: number
@@ -483,7 +483,7 @@ export interface PerformCreateTableFromCsvParams {
   requestId?: string
 }
 
-export interface CreatedTableFromCsv {
+interface CreatedTableFromCsv {
   id: string
   name: string
   description: string | null

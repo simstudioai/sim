@@ -1,11 +1,16 @@
-import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
+import { ADMIN_API_ACTOR_ID, AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
-import { outboxEvent, subscription } from '@sim/db/schema'
-import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { outboxEvent, subscription, subscriptionSponsorship } from '@sim/db/schema'
+import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import type { AdminMutationActor } from '@/lib/admin/dashboard'
+import {
+  getSubscriptionBillingPolicy,
+  PERIOD_END_CANCEL_REFUSAL,
+} from '@/lib/billing/core/billing-policy'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
@@ -82,7 +87,7 @@ async function getLatestOrganizationStripeSubscription(organizationId: string) {
   if (!row?.stripeSubscriptionId) {
     throw new Error('Stripe organization subscription not found')
   }
-  return row
+  return { ...row, stripeSubscriptionId: row.stripeSubscriptionId }
 }
 
 async function resolveInvoicePaymentCharge(
@@ -231,7 +236,7 @@ export async function getDashboardSubscriptionBillingActions(organizationId: str
   const subscriptionRow = await getLatestOrganizationStripeSubscription(organizationId)
   const stripe = requireStripeClient()
   const [paymentHistory, cancellationSync] = await Promise.all([
-    listRecentSubscriptionPayments(stripe, subscriptionRow.stripeSubscriptionId as string),
+    listRecentSubscriptionPayments(stripe, subscriptionRow.stripeSubscriptionId),
     getDashboardCancellationSync(organizationId, subscriptionRow.id),
   ])
   return {
@@ -321,6 +326,12 @@ export async function requestDashboardSubscriptionCancellation({
       }
       if (existingOperation.status === 'dead_letter') {
         if (existingOperation.eventType === OUTBOX_EVENT_TYPES.STRIPE_SYNC_CANCEL_AT_PERIOD_END) {
+          // A period-end cancel dead-letters when a sponsorship refused it; retrying it would set
+          // the flag the refusal cleared and dead-letter again.
+          const found = await getSubscriptionBillingPolicy(tx, existingOperation.subscriptionId)
+          if (found && !found.policy.changes.cancelAtPeriodEnd) {
+            throw new Error(PERIOD_END_CANCEL_REFUSAL)
+          }
           const [restoredSubscription] = await tx
             .update(subscription)
             .set({ cancelAtPeriodEnd: true })
@@ -368,8 +379,12 @@ export async function requestDashboardSubscriptionCancellation({
     }
 
     const subscriptionRows = await tx
-      .select()
+      .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
       .from(subscription)
+      .leftJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscription.id)
+      )
       .where(
         and(
           eq(subscription.referenceId, organizationId),
@@ -377,7 +392,7 @@ export async function requestDashboardSubscriptionCancellation({
         )
       )
       .orderBy(desc(subscription.periodStart), desc(subscription.id))
-      .for('update')
+      .for('update', { of: subscription })
       .limit(2)
     if (subscriptionRows.length > 1) {
       throw new Error(
@@ -387,6 +402,12 @@ export async function requestDashboardSubscriptionCancellation({
     const [subscriptionRow] = subscriptionRows
     if (!subscriptionRow?.stripeSubscriptionId) {
       throw new Error('Active Stripe organization subscription not found')
+    }
+    if (
+      timing === 'period_end' &&
+      !billingPolicy(subscriptionRow, subscriptionRow.sponsorship).changes.cancelAtPeriodEnd
+    ) {
+      throw new Error(PERIOD_END_CANCEL_REFUSAL)
     }
 
     if (timing === 'immediate') {
@@ -503,7 +524,7 @@ export async function refundDashboardSubscriptionPayment({
   const subscriptionRow = await getLatestOrganizationStripeSubscription(organizationId)
   const paymentHistory = await listRecentSubscriptionPayments(
     stripe,
-    subscriptionRow.stripeSubscriptionId as string
+    subscriptionRow.stripeSubscriptionId
   )
   const payment = paymentHistory.payments.find((candidate) => candidate.chargeId === chargeId)
   if (!payment) {
@@ -529,7 +550,7 @@ export async function refundDashboardSubscriptionPayment({
         simAdminOperationId: operationId,
         organizationId,
         simSubscriptionId: subscriptionRow.id,
-        requestedByEmail: actor.email ?? 'admin-api',
+        requestedByEmail: actor.email ?? ADMIN_API_ACTOR_ID,
         ...(note ? { adminNote: note } : {}),
       },
     },

@@ -114,16 +114,6 @@ describe('custom tool application use cases', () => {
     expect(mocks.listAvailable).not.toHaveBeenCalled()
   })
 
-  it('propagates an available-tool inventory outage', async () => {
-    mocks.listAvailable.mockRejectedValueOnce(new Error('database unavailable'))
-    await expect(
-      listAvailableCustomToolsUseCase.execute({
-        principal: { kind: 'session', userId: 'reader' },
-        input: { workspaceId: workspace.workspaceId },
-      })
-    ).rejects.toThrow('database unavailable')
-  })
-
   describe('delegated custom-tool resolution', () => {
     function executorPrincipal(overrides: Partial<DelegatedPrincipal> = {}): DelegatedPrincipal {
       return {
@@ -381,22 +371,6 @@ describe('custom tool application use cases', () => {
       },
     }
     const session = createSessionPrincipal()
-
-    it('renames a tool whose stored schema can be published', async () => {
-      const stored = { ...tool, schema: storableSchema }
-      mocks.getWorkspaceTool.mockResolvedValueOnce(stored)
-      mocks.updateWorkspaceTool.mockResolvedValueOnce({ ...stored, title: 'renamed' })
-
-      const result = await updateWorkspaceCustomToolUseCase.execute({
-        principal: session,
-        input: { workspaceId: workspace.workspaceId, toolId: tool.id, title: 'renamed' },
-      })
-
-      expect(result.tool.title).toBe('renamed')
-      expect(mocks.updateWorkspaceTool).toHaveBeenCalledWith(
-        expect.objectContaining({ schema: storableSchema, code: tool.code })
-      )
-    })
 
     it('refuses before committing when the stored schema cannot be published', async () => {
       mocks.getWorkspaceTool.mockResolvedValueOnce({

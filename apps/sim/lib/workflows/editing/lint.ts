@@ -69,17 +69,17 @@ export interface WorkflowLintBlockRef {
   blockType?: string
 }
 
-export interface WorkflowLintEmptyOutgoingPort extends WorkflowLintBlockRef {
+interface WorkflowLintEmptyOutgoingPort extends WorkflowLintBlockRef {
   handle: string
   label: string
 }
 
-export interface WorkflowLintInvalidBranchPort extends WorkflowLintBlockRef {
+interface WorkflowLintInvalidBranchPort extends WorkflowLintBlockRef {
   sourceHandle: string
   reason: string
 }
 
-export interface WorkflowLintInvalidConnectionTarget {
+interface WorkflowLintInvalidConnectionTarget {
   sourceBlockId: string
   sourceBlockName?: string
   sourceHandle?: string
@@ -87,7 +87,7 @@ export interface WorkflowLintInvalidConnectionTarget {
   reason: string
 }
 
-export interface WorkflowLintResult {
+interface WorkflowLintResult {
   /** Every non-note block with no incoming edge (trigger blocks are naturally sources). */
   sources: WorkflowLintBlockRef[]
   /** Every non-note block with no outgoing edge. */
@@ -431,7 +431,7 @@ function literalSubBlockText(block: BlockState, id: string): string | undefined 
 }
 
 /** The table id a Table block is statically bound to, or `undefined` when it is a reference or unset. */
-export function tableBlockBoundTableId(block: BlockState): string | undefined {
+function tableBlockBoundTableId(block: BlockState): string | undefined {
   if (block.type !== TABLE_BLOCK_TYPE) return undefined
   for (const id of TABLE_ID_SUB_BLOCKS) {
     const value = literalSubBlockText(block, id)

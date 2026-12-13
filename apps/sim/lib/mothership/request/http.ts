@@ -10,7 +10,7 @@ import { env } from '@/lib/core/config/env'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { ASYNC_TOOL_CONFIRMATION_STATUS } from '@/lib/mothership/async-runs/lifecycle'
 
-export const NotificationStatus = {
+const NotificationStatus = {
   pending: 'pending',
   ...ASYNC_TOOL_CONFIRMATION_STATUS,
 } as const
@@ -51,7 +51,7 @@ export function createInternalServerErrorResponse(message: string): NextResponse
   return NextResponse.json({ error: message }, { status: 500 })
 }
 
-export function createRequestId(): string {
+function createRequestId(): string {
   return generateId()
 }
 

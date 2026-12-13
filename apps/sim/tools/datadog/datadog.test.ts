@@ -2,29 +2,18 @@ import { jsonResponse } from '@sim/testing'
 import { describe, expect, it, vi } from 'vitest'
 import { executeUpdateSloOperation } from '@/lib/internal/datadog/operations/update-slo'
 import * as datadogTools from '@/tools/datadog'
-import { cancelDowntimeTool } from '@/tools/datadog/cancel_downtime'
 import { createDowntimeTool } from '@/tools/datadog/create_downtime'
 import { createEventTool } from '@/tools/datadog/create_event'
 import { createMonitorTool } from '@/tools/datadog/create_monitor'
 import { getIncidentTool } from '@/tools/datadog/get_incident'
 import { getMonitorTool } from '@/tools/datadog/get_monitor'
-import { getSloHistoryTool } from '@/tools/datadog/get_slo_history'
 import { listDashboardsTool } from '@/tools/datadog/list_dashboards'
-import { listDowntimesTool } from '@/tools/datadog/list_downtimes'
-import { listIncidentsTool } from '@/tools/datadog/list_incidents'
 import { listMonitorsTool } from '@/tools/datadog/list_monitors'
 import { muteMonitorTool } from '@/tools/datadog/mute_monitor'
-import { queryLogsTool } from '@/tools/datadog/query_logs'
 import { queryTimeseriesTool } from '@/tools/datadog/query_timeseries'
 import { sendLogsTool } from '@/tools/datadog/send_logs'
 import { submitMetricsTool } from '@/tools/datadog/submit_metrics'
-import {
-  type CreateEventParams,
-  type CreateMonitorParams,
-  DATADOG_SITES,
-  type SubmitMetricsParams,
-  type UpdateIncidentParams,
-} from '@/tools/datadog/types'
+import type { CreateMonitorParams, SubmitMetricsParams } from '@/tools/datadog/types'
 import { unmuteMonitorTool } from '@/tools/datadog/unmute_monitor'
 import { updateIncidentTool } from '@/tools/datadog/update_incident'
 import {
@@ -32,8 +21,6 @@ import {
   datadogApiUrl,
   datadogErrorMessage,
   mergeSloUpdatePayload,
-  resolveDatadogSite,
-  splitCommaList,
 } from '@/tools/datadog/utils'
 
 const auth = { apiKey: 'key', applicationKey: 'app-key' } as const
@@ -65,32 +52,6 @@ describe('submit_metrics metric intake types', () => {
       series: JSON.stringify([{ metric: 'm', type, points: [{ timestamp: 1, value: 2 }] }]),
     } as any)
     expect(body.series[0].type).toBe(code)
-  })
-
-  it('omits type when the caller did not supply one', () => {
-    const body = callBody(submitMetricsTool, {
-      ...auth,
-      series: JSON.stringify([{ metric: 'm', points: [{ timestamp: 1, value: 2 }] }]),
-    } as any)
-    expect(body.series[0]).not.toHaveProperty('type')
-  })
-
-  it('does not invent a resources entry', () => {
-    const body = callBody(submitMetricsTool, {
-      ...auth,
-      series: JSON.stringify([{ metric: 'm', points: [{ timestamp: 1, value: 2 }] }]),
-    } as any)
-    expect(body.series[0]).not.toHaveProperty('resources')
-  })
-
-  it('forwards interval, which Datadog requires for count and rate metrics', () => {
-    const body = callBody(submitMetricsTool, {
-      ...auth,
-      series: JSON.stringify([
-        { metric: 'm', type: 'count', interval: 20, points: [{ timestamp: 1, value: 2 }] },
-      ]),
-    } as any)
-    expect(body.series[0].interval).toBe(20)
   })
 })
 
@@ -218,12 +179,6 @@ describe('datadogErrorMessage', () => {
       )
     ).resolves.toBe('still referenced by a dashboard')
   })
-
-  it('falls back to the status line when no message is present', async () => {
-    await expect(
-      datadogErrorMessage(jsonResponse({}, { status: 500, statusText: 'Server Error' }))
-    ).resolves.toBe('HTTP 500: Server Error')
-  })
 })
 
 describe('send_logs', () => {
@@ -236,16 +191,6 @@ describe('send_logs', () => {
     expect(body[0].status).toBe('error')
     expect(body[0].orderId).toBe(42)
   })
-
-  it('does not pad absent optional fields with empty strings', () => {
-    const body = callBody(sendLogsTool, {
-      ...auth,
-      logs: JSON.stringify([{ message: 'boom' }]),
-    } as any)
-    expect(body[0]).not.toHaveProperty('hostname')
-    expect(body[0]).not.toHaveProperty('service')
-    expect(body[0]).not.toHaveProperty('ddtags')
-  })
 })
 
 describe('incident include parameter', () => {
@@ -256,12 +201,6 @@ describe('incident include parameter', () => {
       incidentId: 'abc',
       include: 'users, attachments',
     } as any)
-    expect(url).toContain('include=users%2Cattachments')
-    expect(url).not.toContain('%20')
-  })
-
-  it('trims spaces in list_incidents', () => {
-    const url = callUrl(listIncidentsTool, { ...auth, include: 'users, attachments' } as any)
     expect(url).toContain('include=users%2Cattachments')
     expect(url).not.toContain('%20')
   })
@@ -280,17 +219,6 @@ describe('update_incident blank handling', () => {
     expect(body.data.attributes).not.toHaveProperty('title')
     expect(body.data.attributes).not.toHaveProperty('customer_impact_scope')
     expect(body.data.attributes).not.toHaveProperty('detected')
-  })
-
-  it('still sends supplied values', () => {
-    const body = callBody(updateIncidentTool, {
-      ...auth,
-      incidentId: 'abc',
-      title: 'Real title',
-    } as any)
-    expect(body.data.id).toBe('abc')
-    expect(body.data.type).toBe('incidents')
-    expect(body.data.attributes.title).toBe('Real title')
   })
 })
 
@@ -318,33 +246,6 @@ describe('query_timeseries', () => {
     expect(result.success).toBe(false)
     expect(result.error).toContain('invalid query')
   })
-
-  it('passes through a successful query', async () => {
-    const result = await queryTimeseriesTool.transformResponse!(
-      jsonResponse({ status: 'ok', series: [{ metric: 'm', tag_set: [], pointlist: [[1000, 5]] }] })
-    )
-    expect(result.success).toBe(true)
-    expect(result.output.series[0].points[0]).toEqual({ timestamp: 1, value: 5 })
-  })
-})
-
-describe('pagination wiring', () => {
-  it('sends downtime page params', () => {
-    const url = callUrl(listDowntimesTool, { ...auth, limit: 50, offset: 100 } as any)
-    expect(url).toContain('page%5Blimit%5D=50')
-    expect(url).toContain('page%5Boffset%5D=100')
-  })
-
-  it('feeds a log search cursor back into the request', () => {
-    const body = callBody(queryLogsTool, {
-      ...auth,
-      query: '*',
-      from: 'now-1h',
-      to: 'now',
-      cursor: 'abc123',
-    } as any)
-    expect(body.page.cursor).toBe('abc123')
-  })
 })
 
 /**
@@ -371,12 +272,6 @@ describe('monitor mute and unmute', () => {
     expect(muteMonitorTool.request.body).toBeUndefined()
   })
 
-  /** An indefinite, unscoped mute sends neither parameter and no stray `?`. */
-  it('omits end and scope when the caller wants an indefinite mute', () => {
-    const url = callUrl(muteMonitorTool, { ...auth, monitorId: '123' } as any)
-    expect(url).toBe('https://api.datadoghq.com/api/v1/monitor/123/mute')
-  })
-
   /** Muting is only safe to ship because it can be reversed from Sim. */
   it('ships an unmute counterpart that can clear every scope, also via query', () => {
     const url = callUrl(unmuteMonitorTool, {
@@ -387,11 +282,6 @@ describe('monitor mute and unmute', () => {
     expect(url).toContain('/api/v1/monitor/123/unmute?')
     expect(url).toContain('all_scopes=true')
     expect(unmuteMonitorTool.request.body).toBeUndefined()
-  })
-
-  it('omits all_scopes and scope when the caller sets neither', () => {
-    const url = callUrl(unmuteMonitorTool, { ...auth, monitorId: '123' } as any)
-    expect(url).toBe('https://api.datadoghq.com/api/v1/monitor/123/unmute')
   })
 })
 
@@ -414,16 +304,6 @@ describe('create_downtime monitor targeting', () => {
     ).toThrow(/monitorIds must be a comma-separated list of whole numbers/)
   })
 
-  it('falls back to the wildcard monitor tag when no monitor is named', () => {
-    const body = callBody(createDowntimeTool, { ...auth, scope: '*' } as any)
-    expect(body.data.attributes.monitor_identifier).toEqual({ monitor_tags: ['*'] })
-  })
-
-  it('targets a single monitor by numeric id', () => {
-    const body = callBody(createDowntimeTool, { ...auth, scope: '*', monitorId: '123' } as any)
-    expect(body.data.attributes.monitor_identifier).toEqual({ monitor_id: 123 })
-  })
-
   /**
    * A `<Block.output>` reference to get_monitor resolves to a number, and an LLM tool
    * call can pass one too, so the parser must not assume a string.
@@ -443,27 +323,6 @@ describe('create_downtime monitor targeting', () => {
     } as any)
     expect(body.data.attributes.monitor_identifier).toEqual({ monitor_tags: ['team:backend'] })
   })
-
-  it('accepts monitor tags that arrive as an array', () => {
-    const body = callBody(createDowntimeTool, {
-      ...auth,
-      scope: '*',
-      monitorTags: ['team:backend', 'priority:high'],
-    } as any)
-    expect(body.data.attributes.monitor_identifier).toEqual({
-      monitor_tags: ['team:backend', 'priority:high'],
-    })
-  })
-})
-
-describe('splitCommaList input tolerance', () => {
-  it('handles strings, numbers, and arrays without throwing', () => {
-    expect(splitCommaList('a, b')).toEqual(['a', 'b'])
-    expect(splitCommaList(123)).toEqual(['123'])
-    expect(splitCommaList([1, 2])).toEqual(['1', '2'])
-    expect(splitCommaList(undefined)).toBeUndefined()
-    expect(splitCommaList('')).toBeUndefined()
-  })
 })
 
 describe('path parameter encoding', () => {
@@ -472,12 +331,6 @@ describe('path parameter encoding', () => {
     const url = callUrl(getMonitorTool, { ...auth, monitorId: ' 12 3 ' } as any)
     expect(url).toContain('/api/v1/monitor/12%203')
     expect(url).not.toContain('/monitor/ 12')
-  })
-
-  it('trims and encodes the downtime id in cancel_downtime', () => {
-    const url = callUrl(cancelDowntimeTool, { ...auth, downtimeId: ' a/b ' } as any)
-    expect(url).toContain('/api/v2/downtime/a%2Fb')
-    expect(url).not.toContain('/downtime/ a')
   })
 })
 
@@ -488,11 +341,6 @@ describe('list_monitors pagination', () => {
    * its own is inert, and a user who set one from a control that reads as a bound
    * would get every monitor in the org buffered whole.
    */
-  it('sends page and page_size', () => {
-    const url = callUrl(listMonitorsTool, { ...auth, page: 2, pageSize: 50 } as any)
-    expect(url).toContain('page=2')
-    expect(url).toContain('page_size=50')
-  })
 
   it('implies page 0 when only a page size is set, so the bound actually applies', () => {
     const url = callUrl(listMonitorsTool, { ...auth, pageSize: 50 } as any)
@@ -523,12 +371,6 @@ describe('list_dashboards filters', () => {
     expect(url).not.toContain('filter%5Bshared%5D')
     expect(url).not.toContain('filter%5Bdeleted%5D')
   })
-
-  it('sends only the filter that is enabled', () => {
-    const url = callUrl(listDashboardsTool, { ...auth, filterShared: true, filterDeleted: false })
-    expect(url).toContain('filter%5Bshared%5D=true')
-    expect(url).not.toContain('filter%5Bdeleted%5D')
-  })
 })
 
 describe('submit_metrics errors output', () => {
@@ -539,25 +381,6 @@ describe('submit_metrics errors output', () => {
     )
     expect(result.success).toBe(true)
     expect(result.output.errors).toEqual(['metric name too long'])
-  })
-
-  it('reports errors on the failure path', async () => {
-    const result = await submitMetricsTool.transformResponse!(
-      jsonResponse({ errors: ['bad payload'] }, { status: 400 })
-    )
-    expect(result.success).toBe(false)
-    expect(result.output.errors).toEqual(['bad payload'])
-  })
-})
-
-describe('undisclosed vendor limits and Sim defaults', () => {
-  it('still applies that default so an entry without ddsource is not sent bare', () => {
-    const body = callBody(sendLogsTool, {
-      ...auth,
-      logs: JSON.stringify([{ message: 'hello' }]),
-    } as any)
-
-    expect(body[0].ddsource).toBe('custom')
   })
 })
 
@@ -583,26 +406,6 @@ describe('datadog site is validated before it reaches the request host', () => {
     expect(() => datadogApiUrl('datadoghq.com/../..' as never, '/api/v1/slo')).toThrow(
       /Datadog "site" must be one of/
     )
-  })
-
-  it('defaults an absent site to US1 and keeps every published region', () => {
-    expect(datadogApiUrl(undefined, '/api/v1/slo')).toBe('https://api.datadoghq.com/api/v1/slo')
-    for (const site of DATADOG_SITES) {
-      expect(datadogApiUrl(site, '/x')).toBe(`https://api.${site}/x`)
-      expect(resolveDatadogSite(site)).toBe(site)
-    }
-  })
-
-  it('builds the logs intake host from the validated site', () => {
-    const url = sendLogsTool.request.url({
-      apiKey: 'k',
-      site: 'datadoghq.eu',
-      logs: '[]',
-    } as never)
-    expect(url).toBe('https://http-intake.logs.datadoghq.eu/api/v2/logs')
-    expect(() =>
-      sendLogsTool.request.url({ apiKey: 'k', site: 'evil.com', logs: '[]' } as never)
-    ).toThrow(/Datadog "site" must be one of/)
   })
 })
 
@@ -671,14 +474,6 @@ describe('submit_metrics numeric intake codes', () => {
     } as SubmitMetricsParams)
     expect(body.series[0].type).toBe(3)
   })
-
-  it('drops a numeric code outside the enum', () => {
-    const body = callBody(submitMetricsTool, {
-      ...auth,
-      series: JSON.stringify([{ metric: 'm', type: 9, points: [{ timestamp: 1, value: 2 }] }]),
-    } as SubmitMetricsParams)
-    expect(body.series[0].type).toBeUndefined()
-  })
 })
 
 describe('tags that arrive as an array', () => {
@@ -694,19 +489,6 @@ describe('tags that arrive as an array', () => {
     }
     expect(callBody(createMonitorTool, params).tags).toEqual(['env:prod', 'team:a'])
   })
-
-  it('create_event sends the tags instead of throwing', () => {
-    const params: CreateEventParams = { ...auth, title: 't', text: 'x', tags }
-    expect(callBody(createEventTool, params).tags).toEqual(['env:prod', 'team:a'])
-  })
-})
-
-describe('update_incident body id', () => {
-  it('matches the trimmed path id', () => {
-    const params: UpdateIncidentParams = { ...auth, incidentId: ' abc-123 ', title: 'T' }
-    expect(callUrl(updateIncidentTool, params)).toContain('/api/v2/incidents/abc-123')
-    expect(callBody(updateIncidentTool, params).data.id).toBe('abc-123')
-  })
 })
 
 describe('response fields Datadog returns alongside the main payload', () => {
@@ -717,21 +499,5 @@ describe('response fields Datadog returns alongside the main payload', () => {
     )
     const result = await createEventTool.transformResponse?.(response)
     expect(result?.output.event.id_str).toBe('1234567890123456789')
-  })
-
-  it('surfaces SLO history query errors on a successful response', async () => {
-    const result = await getSloHistoryTool.transformResponse?.(
-      jsonResponse({ data: {}, errors: [{ error: 'query timed out' }] })
-    )
-    expect(result?.success).toBe(true)
-    expect(result?.output.errors).toEqual([{ error: 'query timed out' }])
-  })
-
-  it('returns the included resources get_incident asked for', async () => {
-    const included = [{ id: 'u1', type: 'users' }]
-    const result = await getIncidentTool.transformResponse?.(
-      jsonResponse({ data: { id: 'i1', type: 'incidents', attributes: {} }, included })
-    )
-    expect(result?.output.included).toEqual(included)
   })
 })

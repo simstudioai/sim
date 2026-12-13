@@ -11,6 +11,7 @@ import {
   trace,
 } from '@opentelemetry/api'
 import { setRequestTraceId } from '@sim/logger'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { describeError, toError } from '@sim/utils/errors'
 import {
   CopilotBranchKind,
@@ -35,8 +36,7 @@ const GENAI_CAPTURE_ENV = 'OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT'
 const GENAI_MESSAGE_ATTR_MAX_BYTES = 60 * 1024
 
 function isGenAIMessageCaptureEnabled(): boolean {
-  const raw = (process.env[GENAI_CAPTURE_ENV] || '').toLowerCase().trim()
-  return raw === 'true' || raw === '1' || raw === 'yes'
+  return isTruthyEnv(process.env[GENAI_CAPTURE_ENV])
 }
 
 // True iff `err` represents the user explicitly clicking Stop — the
@@ -59,7 +59,7 @@ function isGenAIMessageCaptureEnabled(): boolean {
 // Anything that doesn't resolve to an explicit-stop reason (plain
 // AbortError with no identifiable cause, timeout-flavored aborts,
 // arbitrary Error instances) returns false and gets `status=error`.
-export function isExplicitUserStopError(err: unknown): boolean {
+function isExplicitUserStopError(err: unknown): boolean {
   if (err == null) return false
   if (typeof err === 'string') return isExplicitStopReason(err)
   if (typeof err === 'object') {

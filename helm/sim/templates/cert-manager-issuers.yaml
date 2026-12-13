@@ -25,8 +25,7 @@ kind: ClusterIssuer
 metadata:
   name: {{ .Values.certManager.selfSignedIssuer.name }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: cert-manager
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "cert-manager") | nindent 4 }}
 spec:
   selfSigned: {}
 
@@ -42,8 +41,7 @@ metadata:
   name: {{ .Values.certManager.rootCA.certificateName }}
   namespace: {{ .Values.certManager.rootCA.namespace | default "cert-manager" }}  # Must match cert-manager's cluster-resource-namespace
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: cert-manager
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "cert-manager") | nindent 4 }}
 spec:
   isCA: true
   commonName: {{ .Values.certManager.rootCA.commonName }}
@@ -76,8 +74,7 @@ kind: ClusterIssuer
 metadata:
   name: {{ .Values.certManager.caIssuer.name }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: cert-manager
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "cert-manager") | nindent 4 }}
 spec:
   ca:
     secretName: {{ .Values.certManager.rootCA.secretName }}

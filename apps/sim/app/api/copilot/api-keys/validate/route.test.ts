@@ -467,6 +467,43 @@ describe('POST /api/copilot/api-keys/validate billing protocols', () => {
       ...ACCOUNT_BILLING_DECISION,
       payerSubscriptionId: ACCOUNT_SUBSCRIPTION.id,
       payerBillsOverage: true,
+      payerCapEnforcement: 'none',
+      payerPlan: ACCOUNT_SUBSCRIPTION.plan,
+      payerStatus: ACCOUNT_SUBSCRIPTION.status,
+      payerSponsorship: null,
+    })
+  })
+
+  it('records a sponsored direct-v1 payer as capped mid-run, with the overage flag older pods read', async () => {
+    mockSerializeAccountBillingDecisionHeader.mockImplementation((decision: object) =>
+      encodeURIComponent(JSON.stringify(decision))
+    )
+    mockGetHighestPrioritySubscription.mockResolvedValueOnce({
+      id: 'sponsored-subscription',
+      plan: 'team_6000',
+      status: 'active',
+      metadata: {},
+      sponsorship: { kind: 'team', continuedAt: null },
+    })
+
+    const res = await POST(
+      request(
+        { userId: 'user-1', workspaceId: 'local-self-hosted-workspace' },
+        {
+          'x-sim-billing-protocol': 'direct-v1',
+          'x-sim-billing-request-id': '0190c03f-9f7d-4b79-8b58-e7f779fd29e1',
+        }
+      ),
+      createRouteContext({})
+    )
+
+    expect(res.status).toBe(200)
+    expect(
+      JSON.parse(decodeURIComponent(res.headers.get('x-sim-billing-account-decision') ?? ''))
+    ).toMatchObject({
+      payerSubscriptionId: 'sponsored-subscription',
+      payerBillsOverage: true,
+      payerCapEnforcement: 'strict',
     })
   })
 
@@ -685,6 +722,28 @@ describe('validation lifecycle purposes', () => {
   it('refuses a free direct-v1 continuation whose usage cannot be read', async () => {
     mockCheckUsageStatus.mockResolvedValue({ isExceeded: true, unavailable: true })
     expect((await POST(request(body, directHeaders), {})).status).toBe(402)
+  })
+
+  it('refuses a sponsored direct-v1 continuation whose usage cannot be read with its admitted card', async () => {
+    mockCheckUsageStatus.mockResolvedValue({ isExceeded: true, unavailable: true })
+    const sponsoredHeaders = {
+      ...directHeaders,
+      'x-sim-billing-account-decision': encode({
+        ...ACCOUNT_BILLING_DECISION,
+        payerSubscriptionId: 'sponsored-subscription',
+        payerCapEnforcement: 'strict',
+        payerPlan: 'team_6000',
+        payerStatus: 'active',
+        payerSponsorship: 'team',
+      }),
+    }
+
+    const response = await POST(request(body, sponsoredHeaders), {})
+
+    expect(response.status).toBe(402)
+    await expect(response.json()).resolves.toMatchObject({
+      usageUpgrade: { action: 'increase_limit', message: expect.stringContaining('sponsored') },
+    })
   })
 
   it.each([

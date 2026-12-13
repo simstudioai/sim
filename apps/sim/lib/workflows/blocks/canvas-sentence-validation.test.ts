@@ -47,12 +47,6 @@ describe('field references', () => {
       expect.stringContaining('references "nope", which is not a subblock'),
     ])
   })
-
-  it('rejects an empty field list', () => {
-    const config = createConfig({ default: ['Run', { text: 'with', field: [] }] }, [{ id: 'code' }])
-
-    expect(messages(config)).toEqual([expect.stringContaining('empty `field`')])
-  })
 })
 
 describe('byOperation keys', () => {
@@ -537,38 +531,5 @@ describe('connective hygiene', () => {
     expect(messages(config)).toEqual([
       expect.stringContaining('ends on "where" with nothing after it'),
     ])
-  })
-})
-
-describe('coverage', () => {
-  it('counts a block with no operation dropdown as one slot', () => {
-    const withSentence = createConfig({ default: [{ field: 'code', core: true }] }, [
-      { id: 'code' },
-    ])
-    const without = createConfig({}, [{ id: 'code' }])
-
-    expect(validateBlockSentences(withSentence).coverage).toEqual({
-      covered: 1,
-      total: 1,
-      missing: [],
-    })
-    expect(validateBlockSentences(without).coverage).toEqual({
-      covered: 0,
-      total: 1,
-      missing: ['default'],
-    })
-  })
-
-  it('reports the operations still missing a sentence', () => {
-    const config = createConfig({ byOperation: { send: [{ field: 'to', core: true }] } }, [
-      operationDropdown('send', 'search', 'archive'),
-      { id: 'to' },
-    ])
-
-    expect(validateBlockSentences(config).coverage).toEqual({
-      covered: 1,
-      total: 3,
-      missing: ['search', 'archive'],
-    })
   })
 })

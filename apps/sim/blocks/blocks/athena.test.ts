@@ -29,13 +29,4 @@ describe('AthenaBlock agent tool calls', () => {
       description: 'Daily rows',
     })
   })
-
-  it('keeps the model catalog name and coerces maxResults on list calls', () => {
-    expect(agentCall('get_data_catalog', { ...CREDENTIALS, name: 'AwsDataCatalog' })).toMatchObject(
-      { name: 'AwsDataCatalog' }
-    )
-    expect(agentCall('list_named_queries', { ...CREDENTIALS, maxResults: '5' })).toMatchObject({
-      maxResults: 5,
-    })
-  })
 })

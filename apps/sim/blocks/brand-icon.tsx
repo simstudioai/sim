@@ -1,6 +1,6 @@
 import type { ComponentType, CSSProperties } from 'react'
 import { cn } from '@sim/emcn'
-import { getAllBlocks } from '@/blocks/registry'
+import { getAllBlockDisplays } from '@/blocks/display'
 
 /** A brand icon component that accepts standard styling props. */
 export type StyleableIcon = ComponentType<{ className?: string; style?: CSSProperties }>
@@ -9,7 +9,7 @@ export type StyleableIcon = ComponentType<{ className?: string; style?: CSSPrope
  * Lazily-built lookup from a block's icon component to its theme-safe brand
  * `BlockConfig.iconColor`. Keyed by component reference so callers that
  * already hold the icon never need to thread a block type or hand-pick a
- * color. Built once on first read since the block registry is static for the
+ * color. Built once on first read since the block catalog is static for the
  * app's lifetime.
  */
 let iconColorByComponent: Map<StyleableIcon, string> | null = null
@@ -17,7 +17,7 @@ let iconColorByComponent: Map<StyleableIcon, string> | null = null
 function getIconColor(icon: StyleableIcon): string | undefined {
   if (!iconColorByComponent) {
     const map = new Map<StyleableIcon, string>()
-    for (const block of getAllBlocks()) {
+    for (const block of getAllBlockDisplays()) {
       if (block.iconColor) map.set(block.icon, block.iconColor)
     }
     iconColorByComponent = map
@@ -43,8 +43,8 @@ export interface BrandIconProps {
  * ignore it; anything with no registered color falls back to `--text-icon` so
  * a glyph never inherits an arbitrary surrounding text color.
  *
- * Reaches the block registry, so it is for workspace surfaces only; surfaces
- * that must stay registry-free use the helpers in `@/blocks/icon-color`.
+ * Reads the block display catalog (`@/blocks/display`), not the executable
+ * registry, so any surface can render it.
  */
 export function BrandIcon({ icon: Icon, className }: BrandIconProps) {
   const color = getIconColor(Icon)

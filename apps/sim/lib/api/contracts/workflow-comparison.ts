@@ -14,9 +14,8 @@ export const compareWorkflowVersionsQuerySchema = z
     title: 'Workflow comparison parameters',
     description: 'Two numeric deployment versions belonging to the workflow in the path.',
   })
-export type CompareWorkflowVersionsQuery = z.input<typeof compareWorkflowVersionsQuerySchema>
 
-export const workflowComparisonValueSchema = z.discriminatedUnion('kind', [
+const workflowComparisonValueSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('unset').describe('The field has no configured value.') }),
   z.object({
     kind: z.literal('redacted').describe('The value is withheld by the credential policy.'),
@@ -27,7 +26,6 @@ export const workflowComparisonValueSchema = z.discriminatedUnion('kind', [
     value: z.unknown().describe('The complete user-authored field value.'),
   }),
 ])
-export type WorkflowComparisonValue = z.output<typeof workflowComparisonValueSchema>
 
 const fieldChangeSchema = z.object({
   field: z.string().describe('Changed field identifier.'),
@@ -59,7 +57,7 @@ const edgeDetailSchema = z.object({
   targetName: z.string().describe('Target block name.'),
 })
 
-export const workflowComparisonSummarySchema = z.object({
+const workflowComparisonSummarySchema = z.object({
   addedBlocks: z.array(blockSchema).describe('Blocks present only in the target.'),
   removedBlocks: z.array(blockSchema).describe('Blocks present only in the base.'),
   modifiedBlocks: z
@@ -108,7 +106,6 @@ export const workflowComparisonSummarySchema = z.object({
     .describe('Variable change counts and names.'),
   hasChanges: z.boolean().describe('Whether any semantic change was found.'),
 })
-export type WorkflowComparisonSummary = z.output<typeof workflowComparisonSummarySchema>
 
 export const compareWorkflowVersionsDataSchema = z
   .object({

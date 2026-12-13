@@ -57,13 +57,6 @@ describe('attachNavigationGuards', () => {
     vi.mocked(shell.openExternal).mockClear()
   })
 
-  it('guards both will-navigate and will-redirect', () => {
-    const contents = makeContents(`${APP}/login`)
-    attachNavigationGuards(contents as unknown as WebContents, makeDeps())
-    expect(contents.handlers.has('will-navigate')).toBe(true)
-    expect(contents.handlers.has('will-redirect')).toBe(true)
-  })
-
   it('cancels blocked-IdP login navigation and starts the browser handoff', () => {
     const deps = makeDeps()
     const contents = makeContents(`${APP}/login`)

@@ -13,24 +13,19 @@ import {
   type ConnectorData,
   type ConnectorDetailData,
   type ConnectorDocumentsData,
-  type ConnectorMemberSummary,
   createKnowledgeConnectorContract,
   deleteKnowledgeConnectorContract,
   getKnowledgeConnectorContract,
   listKnowledgeConnectorDocumentsContract,
   listKnowledgeConnectorsContract,
   listSearchSourcesContract,
-  type MemberSyncLogData,
   patchKnowledgeConnectorDocumentsContract,
-  type SearchSourceSummary,
   type StartKnowledgeConnectorMemberEnrollmentData,
-  type SyncLogData,
   startKnowledgeConnectorMemberEnrollmentContract,
   triggerKnowledgeConnectorSyncContract,
   type UpdateConnectorAccessBody,
   updateKnowledgeConnectorAccessContract,
   updateKnowledgeConnectorContract,
-  type ViewerConnectorMembership,
 } from '@/lib/api/contracts/knowledge'
 import type {
   CreateConnectorBody,
@@ -63,20 +58,11 @@ import { organizationAccountsKeys } from '@/hooks/queries/utils/organization-acc
 import { searchIntegrationKeys } from '@/hooks/queries/utils/search-integration-keys'
 import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
 
-export type {
-  SearchSourceSummary,
-  ViewerConnectorMembership,
-  ConnectorData,
-  ConnectorDetailData,
-  ConnectorMemberSummary,
-  MemberSyncLogData,
-  SyncLogData,
-  UpdateConnectorAccessBody,
-}
+export type { ConnectorData, ConnectorDetailData }
 
-export const CONNECTOR_LIST_STALE_TIME = 30 * 1000
-export const CONNECTOR_DETAIL_STALE_TIME = 30 * 1000
-export const CONNECTOR_DOCUMENT_LIST_STALE_TIME = 30 * 1000
+const CONNECTOR_LIST_STALE_TIME = 30 * 1000
+const CONNECTOR_DETAIL_STALE_TIME = 30 * 1000
+const CONNECTOR_DOCUMENT_LIST_STALE_TIME = 30 * 1000
 
 /**
  * A knowledge base has exactly one connector list, so `lists` is both the
@@ -116,7 +102,7 @@ async function fetchConnectorDetail(
   return result.data
 }
 
-export const CONNECTOR_SYNC_POLL_INTERVAL_MS = 3000
+const CONNECTOR_SYNC_POLL_INTERVAL_MS = 3000
 
 /**
  * Whether a sync is queued or running for this connector.
@@ -419,7 +405,7 @@ async function startConnectorMemberEnrollment({
   return response.data
 }
 
-export const searchIndexKeys = {
+const searchIndexKeys = {
   all: ['search-index'] as const,
   details: () => [...searchIndexKeys.all, 'detail'] as const,
   detail: (scope: ResourceScope) =>
@@ -732,7 +718,7 @@ type ConnectorDocumentListOptions = Partial<
   Pick<ConnectorDocumentsQuery, 'includeExcluded' | 'failedOnly' | 'filter' | 'search'>
 >
 
-export const connectorDocumentKeys = {
+const connectorDocumentKeys = {
   all: (knowledgeBaseId?: string, connectorId?: string) =>
     [...connectorKeys.detail(knowledgeBaseId, connectorId), 'documents'] as const,
   lists: (knowledgeBaseId?: string, connectorId?: string) =>

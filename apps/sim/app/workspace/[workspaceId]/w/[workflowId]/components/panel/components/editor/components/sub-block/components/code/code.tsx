@@ -151,7 +151,7 @@ const WORKFLOW_SEARCH_MATCH_PLACEHOLDER = '__WORKFLOW_SEARCH_MATCH__'
  * @param codeToHighlight - The plaintext editor contents
  * @returns Escaped markup with every character replaced by a mask glyph
  */
-export const highlightMaskedCode = (codeToHighlight: string): string =>
+const highlightMaskedCode = (codeToHighlight: string): string =>
   escapeHtml(maskSecretText(codeToHighlight))
 
 /**

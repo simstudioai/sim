@@ -1,17 +1,14 @@
 /**
  * @vitest-environment jsdom
  */
-import { act, type ReactNode, useState } from 'react'
+import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   Modal,
-  ModalClose,
   ModalContent,
-  ModalTrigger,
   NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT,
   type NativeSurfaceOcclusionPrepareDetail,
-  useNativeSurfaceOcclusionReady,
 } from './modal'
 
 vi.mock('next/navigation', () => ({
@@ -44,32 +41,6 @@ function FullModal({ open = true }: { open?: boolean }) {
     <Modal open={open}>
       <ModalContent srTitle='Test modal'>
         <input aria-label='Modal field' />
-      </ModalContent>
-    </Modal>
-  )
-}
-
-function _CustomTakeover() {
-  const ready = useNativeSurfaceOcclusionReady(true, 'takeover')
-  return <div data-testid='takeover' data-ready={ready ? 'true' : 'false'} />
-}
-
-function _TriggeredModal() {
-  const [open, setOpen] = useState(false)
-  return (
-    <Modal open={open} onOpenChange={setOpen}>
-      <ModalTrigger asChild>
-        <button type='button' data-testid='modal-trigger'>
-          Open
-        </button>
-      </ModalTrigger>
-      <ModalContent srTitle='Triggered modal'>
-        <input aria-label='Triggered modal field' />
-        <ModalClose asChild>
-          <button type='button' data-testid='modal-close'>
-            Close
-          </button>
-        </ModalClose>
       </ModalContent>
     </Modal>
   )
