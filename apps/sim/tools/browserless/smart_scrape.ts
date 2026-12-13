@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import { filterUndefined, toRecord } from '@sim/utils/object'
 import type {
   BrowserlessSmartScrapeParams,
@@ -13,7 +14,6 @@ import {
   mapPageMetadata,
   parseJsonObject,
   readNumber,
-  readString,
   readStringArray,
   splitList,
   trimmed,
@@ -167,8 +167,8 @@ export const browserlessSmartScrapeTool: ToolConfig<
     const data = toRecord(await response.json())
     if (data.ok === false) {
       throw new Error(
-        readString(data.message) ??
-          readString(data.failureReason) ??
+        toStringOrNull(data.message) ??
+          toStringOrNull(data.failureReason) ??
           'Browserless could not scrape this page'
       )
     }
@@ -177,24 +177,26 @@ export const browserlessSmartScrapeTool: ToolConfig<
       output: {
         ok: true,
         statusCode: readNumber(data.statusCode),
-        strategy: readString(data.strategy),
-        content: readString(data.content),
-        contentType: readString(data.contentType),
-        markdown: readString(data.markdown),
+        strategy: toStringOrNull(data.strategy),
+        content: toStringOrNull(data.content),
+        contentType: toStringOrNull(data.contentType),
+        markdown: toStringOrNull(data.markdown),
         html:
-          readString(data.html) ??
-          (readString(data.contentType)?.includes('html') ? readString(data.content) : null),
-        rawText: readString(data.rawText),
+          toStringOrNull(data.html) ??
+          (toStringOrNull(data.contentType)?.includes('html')
+            ? toStringOrNull(data.content)
+            : null),
+        rawText: toStringOrNull(data.rawText),
         links: readStringArray(data.links),
         images: readStringArray(data.images),
         json: data.json ?? null,
-        summary: readString(data.summary),
-        screenshot: readString(data.screenshot),
+        summary: toStringOrNull(data.summary),
+        screenshot: toStringOrNull(data.screenshot),
         metadata: mapPageMetadata(data.metadata),
-        message: readString(data.message),
-        failureReason: readString(data.failureReason),
+        message: toStringOrNull(data.message),
+        failureReason: toStringOrNull(data.failureReason),
         retryable: typeof data.retryable === 'boolean' ? data.retryable : null,
-        warning: readString(data.warning),
+        warning: toStringOrNull(data.warning),
         units: readNumber(data.units),
       },
     }

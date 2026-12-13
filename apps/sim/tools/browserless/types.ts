@@ -76,6 +76,7 @@ export interface BrowserlessSearchResult {
   markdown: string | null
   html: string | null
   links: string[]
+  screenshot: string | null
 }
 
 export interface BrowserlessSearchResponse extends ToolResponse {

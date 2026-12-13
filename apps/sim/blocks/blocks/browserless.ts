@@ -287,17 +287,17 @@ export const BrowserlessBlock: BlockConfig = {
     {
       id: 'includePaths',
       title: 'Include Paths',
-      type: 'short-input',
+      type: 'long-input',
       condition: { field: 'operation', value: 'browserless_start_crawl' },
-      placeholder: '/blog/.*',
+      placeholder: 'One regex pattern per line, e.g. /blog/.*',
       mode: 'advanced',
     },
     {
       id: 'excludePaths',
       title: 'Exclude Paths',
-      type: 'short-input',
+      type: 'long-input',
       condition: { field: 'operation', value: 'browserless_start_crawl' },
-      placeholder: '/tag/.*',
+      placeholder: 'One regex pattern per line, e.g. /tag/.*',
       mode: 'advanced',
     },
     {

@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import { toArray, toRecordOrNull } from '@sim/utils/object'
 import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
 import type { BrowserlessPageMetadata } from '@/tools/browserless/types'
@@ -62,6 +63,23 @@ export function browserlessHeaders(params: BrowserlessAuth): Record<string, stri
     'Content-Type': 'application/json',
     Accept: 'application/json',
   }
+}
+
+/**
+ * Splits a newline separated list into trimmed, non-empty entries. Used for regex
+ * patterns, which can contain commas.
+ */
+export function splitLines(value: unknown): string[] | undefined {
+  if (Array.isArray(value)) {
+    const items = value.map((item) => String(item).trim()).filter(Boolean)
+    return items.length > 0 ? items : undefined
+  }
+  if (typeof value !== 'string') return undefined
+  const items = value
+    .split('\n')
+    .map((item) => item.trim())
+    .filter(Boolean)
+  return items.length > 0 ? items : undefined
 }
 
 /** Splits a comma or newline separated list into trimmed, non-empty entries. */
@@ -136,10 +154,6 @@ export const BROWSERLESS_CRAWL_SUMMARY_PROPERTIES = {
   completedAt: { type: 'string', description: 'When the crawl finished', nullable: true },
 } as const satisfies Record<string, OutputProperty>
 
-export function readString(value: unknown): string | null {
-  return typeof value === 'string' ? value : null
-}
-
 export function readNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
@@ -152,10 +166,10 @@ export function mapPageMetadata(value: unknown): BrowserlessPageMetadata | null 
   const record = toRecordOrNull(value)
   if (!record) return null
   return {
-    title: readString(record.title),
-    description: readString(record.description),
-    language: readString(record.language),
-    sourceURL: readString(record.sourceURL),
+    title: toStringOrNull(record.title),
+    description: toStringOrNull(record.description),
+    language: toStringOrNull(record.language),
+    sourceURL: toStringOrNull(record.sourceURL),
     statusCode: readNumber(record.statusCode),
   }
 }

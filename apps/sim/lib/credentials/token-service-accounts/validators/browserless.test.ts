@@ -1,14 +1,10 @@
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { inputValidationMock } from '@sim/testing/mocks/input-validation.mock'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
 import { validateBrowserlessServiceAccount } from '@/lib/credentials/token-service-accounts/validators/token-checks'
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
 
 describe('Browserless saved API token verification', () => {
   it('accepts a token the scraper catalog answers with 200', async () => {

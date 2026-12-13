@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import { filterUndefined, toRecord } from '@sim/utils/object'
 import type {
   BrowserlessStartCrawlParams,
@@ -10,7 +11,7 @@ import {
   browserlessHeaders,
   browserlessUrl,
   readNumber,
-  readString,
+  splitLines,
   splitList,
   trimmed,
 } from '@/tools/browserless/utils'
@@ -52,13 +53,13 @@ export const browserlessStartCrawlTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Comma-separated regex patterns; only matching paths are crawled (e.g., "/blog/.*")',
+        'Regex patterns, one per line; only matching paths are crawled (e.g., "/blog/.*")',
     },
     excludePaths: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Comma-separated regex patterns of paths to skip (e.g., "/tag/.*")',
+      description: 'Regex patterns, one per line, of paths to skip (e.g., "/tag/.*")',
     },
     allowSubdomains: {
       type: 'boolean',
@@ -118,8 +119,8 @@ export const browserlessStartCrawlTool: ToolConfig<
         url,
         limit: readNumber(params.limit) ?? undefined,
         maxDepth: readNumber(params.maxDepth) ?? undefined,
-        includePaths: splitList(params.includePaths),
-        excludePaths: splitList(params.excludePaths),
+        includePaths: splitLines(params.includePaths),
+        excludePaths: splitLines(params.excludePaths),
         allowSubdomains: params.allowSubdomains,
         allowExternalLinks: params.allowExternalLinks,
         sitemap: trimmed(params.sitemap),
@@ -134,13 +135,15 @@ export const browserlessStartCrawlTool: ToolConfig<
   },
   transformResponse: async (response) => {
     const data = toRecord(await response.json())
-    const id = readString(data.id)
+    const id = toStringOrNull(data.id)
     if (data.success === false || !id) {
       throw new Error(
-        readString(data.message) ?? readString(data.error) ?? 'Browserless did not start the crawl'
+        toStringOrNull(data.message) ??
+          toStringOrNull(data.error) ??
+          'Browserless did not start the crawl'
       )
     }
-    return { success: true, output: { id, url: readString(data.url) } }
+    return { success: true, output: { id, url: toStringOrNull(data.url) } }
   },
   outputs: {
     id: { type: 'string', description: 'Crawl ID to pass to Get Crawl' },

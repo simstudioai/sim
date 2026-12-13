@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import { filterUndefined, toArray, toRecord } from '@sim/utils/object'
 import type {
   BrowserlessSearchParams,
@@ -11,7 +12,6 @@ import {
   browserlessHeaders,
   browserlessUrl,
   readNumber,
-  readString,
   readStringArray,
   splitList,
   trimmed,
@@ -40,21 +40,27 @@ const SEARCH_RESULT_PROPERTIES = {
     description: 'Links on the page, when scraping was requested',
     items: { type: 'string' },
   },
+  screenshot: {
+    type: 'string',
+    description: 'Base64 screenshot of the result page, when the screenshot format was requested',
+    nullable: true,
+  },
 } as const satisfies Record<string, OutputProperty>
 
 function mapResults(value: unknown): BrowserlessSearchResult[] {
   return toArray(value).map((item) => {
     const record = toRecord(item)
     return {
-      title: readString(record.title),
-      url: readString(record.url),
-      description: readString(record.description),
+      title: toStringOrNull(record.title),
+      url: toStringOrNull(record.url),
+      description: toStringOrNull(record.description),
       position: readNumber(record.position),
-      date: readString(record.date),
-      imageUrl: readString(record.imageUrl),
-      markdown: readString(record.markdown),
-      html: readString(record.html),
+      date: toStringOrNull(record.date),
+      imageUrl: toStringOrNull(record.imageUrl),
+      markdown: toStringOrNull(record.markdown),
+      html: toStringOrNull(record.html),
       links: readStringArray(record.links),
+      screenshot: toStringOrNull(record.screenshot),
     }
   })
 }
@@ -166,9 +172,9 @@ export const browserlessSearchTool: ToolConfig<BrowserlessSearchParams, Browserl
     },
     transformResponse: async (response) => {
       const data = toRecord(await response.json())
-      const errorCode = readString(data.errorCode)
+      const errorCode = toStringOrNull(data.errorCode)
       if (data.success === false && errorCode !== 'no_results') {
-        throw new Error(readString(data.error) ?? 'Browserless search failed')
+        throw new Error(toStringOrNull(data.error) ?? 'Browserless search failed')
       }
       const results = toRecord(data.data)
       return {

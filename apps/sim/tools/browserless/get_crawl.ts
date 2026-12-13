@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import { toArray, toRecord, toRecordOrNull } from '@sim/utils/object'
 import type {
   BrowserlessCrawlPage,
@@ -13,14 +14,13 @@ import {
   browserlessUrl,
   mapPageMetadata,
   readNumber,
-  readString,
 } from '@/tools/browserless/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 /** Reads the `skip` offset from the `next` URL Browserless returns for the following page. */
 function nextSkip(next: unknown): number | null {
-  const value = readString(next)
+  const value = toStringOrNull(next)
   if (!value) return null
   const match = /[?&]skip=(\d+)/.exec(value)
   return match ? Number(match[1]) : null
@@ -31,11 +31,15 @@ function mapPage(value: unknown): BrowserlessCrawlPage {
   const metadata = toRecordOrNull(record.metadata)
   const base = mapPageMetadata(metadata)
   return {
-    status: readString(record.status),
-    contentUrl: readString(record.contentUrl),
+    status: toStringOrNull(record.status),
+    contentUrl: toStringOrNull(record.contentUrl),
     metadata:
       base && metadata
-        ? { ...base, scrapedAt: readString(metadata.scrapedAt), error: readString(metadata.error) }
+        ? {
+            ...base,
+            scrapedAt: toStringOrNull(metadata.scrapedAt),
+            error: toStringOrNull(metadata.error),
+          }
         : null,
   }
 }
@@ -84,11 +88,11 @@ export const browserlessGetCrawlTool: ToolConfig<
     return {
       success: true,
       output: {
-        status: readString(data.status) ?? 'unknown',
+        status: toStringOrNull(data.status) ?? 'unknown',
         total: readNumber(data.total) ?? 0,
         completed: readNumber(data.completed) ?? 0,
         failed: readNumber(data.failed) ?? 0,
-        expiresAt: readString(data.expiresAt),
+        expiresAt: toStringOrNull(data.expiresAt),
         nextSkip: nextSkip(data.next),
         pages: toArray(data.data).map(mapPage),
       },

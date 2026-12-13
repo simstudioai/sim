@@ -142,8 +142,8 @@ Start a Browserless crawl that follows links from a URL and scrapes every page i
 | `url` | string | Yes | Where the crawl starts \(e.g., "https://docs.example.com") |
 | `limit` | number | No | Most pages to crawl. Default: 100 |
 | `maxDepth` | number | No | How many links deep to follow, from 0 to 20. Default: 5 |
-| `includePaths` | string | No | Comma-separated regex patterns; only matching paths are crawled \(e.g., "/blog/.*"\) |
-| `excludePaths` | string | No | Comma-separated regex patterns of paths to skip \(e.g., "/tag/.*"\) |
+| `includePaths` | string | No | Regex patterns, one per line; only matching paths are crawled \(e.g., "/blog/.*"\) |
+| `excludePaths` | string | No | Regex patterns, one per line, of paths to skip \(e.g., "/tag/.*"\) |
 | `allowSubdomains` | boolean | No | Follow links to subdomains of the starting site |
 | `allowExternalLinks` | boolean | No | Follow links to other websites |
 | `sitemap` | string | No | Use the sitemap: auto \(default\), force, or skip |

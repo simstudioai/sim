@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import { filterUndefined, toArray, toRecord } from '@sim/utils/object'
 import type { BrowserlessMapParams, BrowserlessMapResponse } from '@/tools/browserless/types'
 import {
@@ -7,7 +8,6 @@ import {
   browserlessHeaders,
   browserlessUrl,
   readNumber,
-  readString,
   trimmed,
 } from '@/tools/browserless/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -87,13 +87,19 @@ export const browserlessMapTool: ToolConfig<BrowserlessMapParams, BrowserlessMap
   transformResponse: async (response) => {
     const data = toRecord(await response.json())
     if (data.success === false) {
-      throw new Error(readString(data.error) ?? 'Browserless could not map this site')
+      throw new Error(toStringOrNull(data.error) ?? 'Browserless could not map this site')
     }
     const links = toArray(data.links).flatMap((item) => {
       const record = toRecord(item)
-      const url = readString(record.url)
+      const url = toStringOrNull(record.url)
       return url
-        ? [{ url, title: readString(record.title), description: readString(record.description) }]
+        ? [
+            {
+              url,
+              title: toStringOrNull(record.title),
+              description: toStringOrNull(record.description),
+            },
+          ]
         : []
     })
     const coverage = toRecord(data.coverage)
@@ -103,7 +109,7 @@ export const browserlessMapTool: ToolConfig<BrowserlessMapParams, BrowserlessMap
         links,
         count: links.length,
         timedOut: coverage.timedOut === true,
-        warning: readString(data.warning),
+        warning: toStringOrNull(data.warning),
       },
     }
   },

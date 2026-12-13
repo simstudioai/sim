@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import { toArray, toRecord } from '@sim/utils/object'
 import type {
   BrowserlessCrawlSummary,
@@ -12,7 +13,6 @@ import {
   browserlessHeaders,
   browserlessUrl,
   readNumber,
-  readString,
   trimmed,
 } from '@/tools/browserless/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -68,21 +68,21 @@ export const browserlessListCrawlsTool: ToolConfig<
     const data = toRecord(await response.json())
     const crawls = toArray(data.crawls).flatMap((item): BrowserlessCrawlSummary[] => {
       const record = toRecord(item)
-      const id = readString(record.id)
+      const id = toStringOrNull(record.id)
       if (!id) return []
       return [
         {
           id,
-          url: readString(record.url) ?? '',
-          status: readString(record.status) ?? 'unknown',
+          url: toStringOrNull(record.url) ?? '',
+          status: toStringOrNull(record.status) ?? 'unknown',
           total: readNumber(record.total) ?? 0,
           completed: readNumber(record.completed) ?? 0,
-          createdAt: readString(record.createdAt),
-          completedAt: readString(record.completedAt),
+          createdAt: toStringOrNull(record.createdAt),
+          completedAt: toStringOrNull(record.completedAt),
         },
       ]
     })
-    return { success: true, output: { crawls, nextCursor: readString(data.nextCursor) } }
+    return { success: true, output: { crawls, nextCursor: toStringOrNull(data.nextCursor) } }
   },
   outputs: {
     crawls: {

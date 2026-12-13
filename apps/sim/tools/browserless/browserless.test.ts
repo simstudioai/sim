@@ -1,3 +1,4 @@
+import { jsonResponse } from '@sim/testing/helpers/http'
 import { describe, expect, it } from 'vitest'
 import { browserlessGetCrawlTool } from '@/tools/browserless/get_crawl'
 import { browserlessListCrawlsTool } from '@/tools/browserless/list_crawls'
@@ -17,12 +18,6 @@ const resolveBody = <P>(tool: ToolConfig<P, never>, params: P): Record<string, u
   if (!build) throw new Error('tool has no body')
   return build(params) as Record<string, unknown>
 }
-
-const jsonOk = (body: unknown) =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  })
 
 describe('browserless request routing', () => {
   it('uses the San Francisco region when none is set', () => {
@@ -165,12 +160,23 @@ describe('browserless request bodies', () => {
       webhook: { url: 'https://hooks.example.com/crawl' },
     })
   })
+
+  it('keeps commas inside crawl path patterns', () => {
+    const body = resolveBody(browserlessStartCrawlTool as never, {
+      accessToken: token,
+      url: 'https://docs.example.com',
+      includePaths: '/docs/v{1,2}/.*\n/blog/.*',
+      excludePaths: '/tag/(a,b)/.*',
+    })
+    expect(body.includePaths).toEqual(['/docs/v{1,2}/.*', '/blog/.*'])
+    expect(body.excludePaths).toEqual(['/tag/(a,b)/.*'])
+  })
 })
 
 describe('browserless responses', () => {
   it('maps a smart scrape result', async () => {
     const result = await browserlessSmartScrapeTool.transformResponse?.(
-      jsonOk({
+      jsonResponse({
         ok: true,
         statusCode: 200,
         strategy: 'http',
@@ -195,14 +201,14 @@ describe('browserless responses', () => {
   it('fails a smart scrape Browserless could not complete', async () => {
     await expect(
       browserlessSmartScrapeTool.transformResponse?.(
-        jsonOk({ ok: false, message: 'Blocked by the site', failureReason: 'blocked' })
+        jsonResponse({ ok: false, message: 'Blocked by the site', failureReason: 'blocked' })
       )
     ).rejects.toThrow('Blocked by the site')
   })
 
   it('treats a search with no results as an empty success', async () => {
     const result = await browserlessSearchTool.transformResponse?.(
-      jsonOk({ success: false, data: {}, errorCode: 'no_results' })
+      jsonResponse({ success: false, data: {}, errorCode: 'no_results' })
     )
     expect(result?.output).toEqual({
       web: [],
@@ -213,9 +219,20 @@ describe('browserless responses', () => {
     })
   })
 
+  it('keeps screenshots on scraped search results', async () => {
+    const result = await browserlessSearchTool.transformResponse?.(
+      jsonResponse({
+        success: true,
+        data: { web: [{ title: 'A', url: 'https://example.com/a', screenshot: 'iVBORw0KGgo' }] },
+        totalResults: 1,
+      })
+    )
+    expect(result?.output.web[0]?.screenshot).toBe('iVBORw0KGgo')
+  })
+
   it('maps map links and drops entries without a URL', async () => {
     const result = await browserlessMapTool.transformResponse?.(
-      jsonOk({
+      jsonResponse({
         success: true,
         links: [{ url: 'https://example.com/a', title: 'A' }, { title: 'no url' }],
         coverage: { timedOut: true },
@@ -231,7 +248,7 @@ describe('browserless responses', () => {
 
   it('reads the next skip offset from a crawl page', async () => {
     const result = await browserlessGetCrawlTool.transformResponse?.(
-      jsonOk({
+      jsonResponse({
         status: 'in-progress',
         total: 40,
         completed: 20,
@@ -256,7 +273,9 @@ describe('browserless responses', () => {
 
   it('requires a crawl id when starting a crawl', async () => {
     await expect(
-      browserlessStartCrawlTool.transformResponse?.(jsonOk({ success: false, error: 'bad url' }))
+      browserlessStartCrawlTool.transformResponse?.(
+        jsonResponse({ success: false, error: 'bad url' })
+      )
     ).rejects.toThrow('bad url')
   })
 })
