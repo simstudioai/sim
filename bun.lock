@@ -1021,6 +1021,7 @@
     "isolated-vm",
   ],
   "patchedDependencies": {
+    "@better-auth/stripe@1.6.27": "patches/@better-auth%2Fstripe@1.6.27.patch",
     "echarts@6.1.0": "patches/echarts@6.1.0.patch",
     "oracledb@7.0.1": "patches/oracledb@7.0.1.patch",
     "zod@4.3.6": "patches/zod@4.3.6.patch",

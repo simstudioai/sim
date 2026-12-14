@@ -7,7 +7,12 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two-factor'
 import { trackGoogleEvent } from '@/lib/analytics/google'
 import { client, useSession } from '@/lib/auth/client'
-import { DISPOSABLE_EMAIL_ERROR_CODE, DISPOSABLE_EMAIL_MESSAGE } from '@/lib/auth/constants'
+import {
+  ACCESS_RESTRICTED_ERROR_CODE,
+  ACCESS_RESTRICTED_MESSAGE,
+  DISPOSABLE_EMAIL_ERROR_CODE,
+  DISPOSABLE_EMAIL_MESSAGE,
+} from '@/lib/auth/constants'
 import { useTrackingConsent } from '@/lib/consent/tracking-consent'
 import { getEnv } from '@/lib/core/config/env'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
@@ -308,6 +313,9 @@ function SignupFormContent({
             } else if (ctx.error.code === DISPOSABLE_EMAIL_ERROR_CODE) {
               errorCode = 'disposable_email'
               setEmailError(DISPOSABLE_EMAIL_MESSAGE)
+            } else if (ctx.error.code === ACCESS_RESTRICTED_ERROR_CODE) {
+              errorCode = 'access_restricted'
+              setEmailError(ACCESS_RESTRICTED_MESSAGE)
             } else if (
               ctx.error.code?.includes('BAD_REQUEST') ||
               ctx.error.message?.includes('Email and password sign up is not enabled')
