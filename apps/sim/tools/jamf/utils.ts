@@ -120,6 +120,7 @@ export const jamfConfirmParam = {
     type: 'boolean',
     required: true,
     visibility: 'user-only',
+    requiresHumanConfirmation: true,
     description: 'Explicit user confirmation to run this action on the device',
   },
 } as const satisfies ToolConfig['params']
@@ -129,6 +130,7 @@ export const jamfConfirmLockParam = {
     type: 'boolean',
     required: true,
     visibility: 'user-only',
+    requiresHumanConfirmation: true,
     description: 'Explicit user confirmation to lock the device',
   },
 } as const satisfies ToolConfig['params']
@@ -138,6 +140,7 @@ export const jamfConfirmUnmanageParam = {
     type: 'boolean',
     required: true,
     visibility: 'user-only',
+    requiresHumanConfirmation: true,
     description: 'Explicit user confirmation to stop managing the device',
   },
 } as const satisfies ToolConfig['params']
@@ -147,6 +150,7 @@ export const jamfConfirmEraseParam = {
     type: 'boolean',
     required: true,
     visibility: 'user-only',
+    requiresHumanConfirmation: true,
     description: 'Explicit user confirmation to permanently erase the device',
   },
 } as const satisfies ToolConfig['params']

@@ -7,6 +7,7 @@ import { prepareToolExecution, transformBlockTool } from '@/providers/utils'
 import { extractBlockParams } from '@/serializer/index'
 import { prepareBlockState } from '@/stores/workflows/prepare-block-state'
 import * as jamfTools from '@/tools/jamf'
+import { createUserToolSchema } from '@/tools/params'
 import type { ToolConfig } from '@/tools/types'
 
 const TOOLS: ToolConfig[] = Object.values(jamfTools)
@@ -169,10 +170,20 @@ describe('Jamf writes from an agent', () => {
     expect(() => body({ maxDeferrals: 3 })).toThrow('deferral')
   })
 
-  it('never lets the model confirm a destructive action', async () => {
-    const operation = 'jamf_erase_computer'
+  it.each([
+    ['jamf_restart_device', 'confirmAction'],
+    ['jamf_enable_lost_mode', 'confirmAction'],
+    ['jamf_create_software_update_plan', 'confirmAction'],
+    ['jamf_lock_device', 'confirmLock'],
+    ['jamf_unmanage_computer', 'confirmUnmanage'],
+    ['jamf_unmanage_mobile_device', 'confirmUnmanage'],
+    ['jamf_erase_computer', 'confirmErase'],
+    ['jamf_erase_mobile_device', 'confirmErase'],
+  ])('never lets an agent or Copilot confirm %s', async (operation, confirmation) => {
     const { offered, call } = await agentTool(operation)
-    expect(offered).not.toContain('confirmErase')
-    expect(call({ computerId: '7', confirmErase: true })).toMatchObject({ confirmErase: false })
+    expect(offered).not.toContain(confirmation)
+    expect(call({ [confirmation]: true })).toMatchObject({ [confirmation]: false })
+    const copilot = createUserToolSchema(toolFor(operation), { surface: 'copilot' })
+    expect(Object.keys(copilot.properties)).not.toContain(confirmation)
   })
 })
