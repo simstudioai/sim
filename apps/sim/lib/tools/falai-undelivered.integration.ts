@@ -1,7 +1,7 @@
 /**
  * Hosted fal jobs that complete but never reach the workflow, against a real usage ledger: fal has
- * charged Sim's key, so the run's payer is billed what fal charged, once. Runs the real tool
- * executor; only fal's HTTP API, file storage and the Trigger.dev client are stubbed.
+ * charged Sim's key, so the run's payer is billed what fal charged. Runs the real tool executor;
+ * only fal's HTTP API, file storage, the Trigger.dev client and the deployment flags are stubbed.
  */
 import { db } from '@sim/db'
 import {
@@ -18,6 +18,7 @@ import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
+import { waitForInFlightWork } from '@/lib/execution/in-flight-work'
 import { observeServiceCosts } from '@/lib/mothership/billing/service-observer'
 import { settleFalAICost } from '@/lib/tools/falai-settlement'
 import { executeTool } from '@/tools'
@@ -135,30 +136,32 @@ function runTool(
   )
 }
 
-/** fal completing a job, with its charge already recorded or (null) not recorded yet. */
-function stubFal(chargeDollars: number | null, onResult?: () => void) {
+/** fal's billing-events answer once it has recorded the charge for `requestId`. */
+function billingEvents(requestId: string) {
+  return Response.json({
+    billing_events: [
+      {
+        request_id: requestId,
+        endpoint_id: 'fal-ai/fixture',
+        cost_estimate_nano_usd: Math.round(FAL_CHARGE_DOLLARS * 1_000_000_000),
+      },
+    ],
+  })
+}
+
+/** fal completing a job, with its charge already recorded or still missing. */
+function stubFal(options: { recorded: boolean; onResult?: () => void }) {
   const requestId = `fal-request-${generateId()}`
   const media = { url: 'data:video/mp4;base64,bWVkaWE=' }
   vi.stubGlobal('fetch', async (input: string | URL) => {
     const { pathname } = new URL(input)
     if (pathname.endsWith('/billing-events')) {
-      return Response.json({
-        billing_events:
-          chargeDollars === null
-            ? []
-            : [
-                {
-                  request_id: requestId,
-                  endpoint_id: 'fal-ai/fixture',
-                  cost_estimate_nano_usd: Math.round(chargeDollars * 1_000_000_000),
-                },
-              ],
-      })
+      return options.recorded ? billingEvents(requestId) : Response.json({ billing_events: [] })
     }
     if (pathname.endsWith('/estimate')) return Response.json({ total_cost: 0.25 })
     if (pathname.endsWith('/status')) return Response.json({ status: 'COMPLETED' })
     if (pathname.includes('/requests/')) {
-      onResult?.()
+      options.onResult?.()
       return Response.json({ video: media, images: [media] })
     }
     return Response.json({ request_id: requestId })
@@ -213,11 +216,21 @@ describe('a hosted fal job the workflow never receives', () => {
     "bills the run's payer what fal charged when %s cannot be stored",
     async (toolId) => {
       const run = await createPaidRun()
-      stubFal(FAL_CHARGE_DOLLARS)
+      stubFal({ recorded: true })
 
-      const result = await runTool(toolId, run)
+      const chatReconciliations: string[] = []
+
+      const result = await observeServiceCosts(
+        async () => {},
+        () => runTool(toolId, run),
+        async (error) => {
+          chatReconciliations.push(error)
+        }
+      )
 
       expect(result.success).toBe(false)
+      expect(mockUploadExecutionFile).toHaveBeenCalledOnce()
+      expect(chatReconciliations).toEqual([])
       const rows = await ledgerRows(run)
       expect(rows).toHaveLength(1)
       expect(Number(rows[0].cost)).toBeCloseTo(FAL_CHARGE_DOLLARS, 6)
@@ -234,7 +247,7 @@ describe('a hosted fal job the workflow never receives', () => {
   it('bills a job that completes as the run is stopped', async () => {
     const run = await createPaidRun()
     const stop = new AbortController()
-    stubFal(FAL_CHARGE_DOLLARS, () => stop.abort())
+    stubFal({ recorded: true, onResult: () => stop.abort() })
 
     const result = await runTool('video_falai', run, {}, { signal: stop.signal })
 
@@ -242,26 +255,30 @@ describe('a hosted fal job the workflow never receives', () => {
     expect(await billedDollars(run)).toBeCloseTo(FAL_CHARGE_DOLLARS, 6)
   })
 
-  it('tops an estimated charge up to what fal records later', async () => {
+  it('keeps a stopped run waiting until the abandoned job is billed', async () => {
     const run = await createPaidRun()
-    stubFal(null)
+    const stop = new AbortController()
+    stubFal({ recorded: true, onResult: () => stop.abort() })
+
+    const abandoned = runTool('video_falai', run, {}, { signal: stop.signal })
+    await new Promise<void>((resolve) => stop.signal.addEventListener('abort', () => resolve()))
+    await waitForInFlightWork(run.executionId)
+
+    expect(await billedDollars(run)).toBeCloseTo(FAL_CHARGE_DOLLARS, 6)
+    await abandoned
+  })
+
+  it('bills only what fal records when the charge is not recorded yet', async () => {
+    const run = await createPaidRun()
+    stubFal({ recorded: false })
 
     await runTool('video_falai', run)
 
-    expect(await billedDollars(run)).toBeCloseTo(0.25, 6)
+    expect(await ledgerRows(run)).toHaveLength(0)
     expect(mockTrigger).toHaveBeenCalledOnce()
     const payload = mockTrigger.mock.calls[0][1]
-    vi.stubGlobal('fetch', async () =>
-      Response.json({
-        billing_events: [
-          {
-            request_id: payload.requestId,
-            endpoint_id: payload.endpointId,
-            cost_estimate_nano_usd: FAL_CHARGE_DOLLARS * 1_000_000_000,
-          },
-        ],
-      })
-    )
+    vi.stubGlobal('fetch', async () => billingEvents(payload.requestId))
+    expect(await settleFalAICost(payload)).toBe('charged')
     expect(await settleFalAICost(payload)).toBe('charged')
     expect(await billedDollars(run)).toBeCloseTo(FAL_CHARGE_DOLLARS, 6)
   })
@@ -270,7 +287,7 @@ describe('a hosted fal job the workflow never receives', () => {
 describe('a fal job that must not be billed as undelivered', () => {
   it('leaves a delivered job to the cost on its result', async () => {
     const run = await createPaidRun()
-    stubFal(FAL_CHARGE_DOLLARS)
+    stubFal({ recorded: true })
     mockUploadExecutionFile.mockResolvedValue({
       id: 'file-1',
       name: 'video.mp4',
@@ -289,16 +306,17 @@ describe('a fal job that must not be billed as undelivered', () => {
 
   it("bills nothing for a job on the customer's own key", async () => {
     const run = await createPaidRun()
-    stubFal(FAL_CHARGE_DOLLARS)
+    stubFal({ recorded: true })
 
     const result = await runTool('video_falai', run, { apiKey: 'customer-key' })
 
     expect(result.error).toContain('Failed to store video')
     expect(await ledgerRows(run)).toHaveLength(0)
   })
+
   it("leaves a Chat job to Chat's own reconciliation", async () => {
     const run = await createPaidRun()
-    stubFal(FAL_CHARGE_DOLLARS)
+    stubFal({ recorded: true })
     const reconciliations: string[] = []
 
     await observeServiceCosts(

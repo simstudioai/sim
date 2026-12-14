@@ -68,7 +68,7 @@ const {
   mockExecutorExecute,
   mockResolveSnapshot,
   mockAdmitCustomBlockChildExecution,
-  mockTrackChildRun,
+  mockTrackInFlightWork,
   mockBuildTraceSpans,
   mockDispose,
   mockReadWorkflowDefinitionAsExecutor,
@@ -77,7 +77,7 @@ const {
   mockExecutorExecute: vi.fn(),
   mockResolveSnapshot: vi.fn(),
   mockAdmitCustomBlockChildExecution: vi.fn(),
-  mockTrackChildRun: vi.fn(),
+  mockTrackInFlightWork: vi.fn(),
   mockBuildTraceSpans: vi.fn(),
   mockDispose: vi.fn(),
   mockReadWorkflowDefinitionAsExecutor: vi.fn(),
@@ -92,9 +92,12 @@ vi.mock('@/lib/logs/execution/trace-spans/trace-spans', () => ({
 
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 
+vi.mock('@/lib/execution/in-flight-work', () => ({
+  trackInFlightWork: mockTrackInFlightWork,
+}))
+
 vi.mock('@/lib/workflows/custom-blocks/child-execution', () => ({
   admitCustomBlockChildExecution: mockAdmitCustomBlockChildExecution,
-  trackChildRun: mockTrackChildRun,
   buildCustomBlockCorrelation: (params: Record<string, any>) =>
     params.invokerExecutionId
       ? { source: 'custom_block', executionId: params.invokerExecutionId }
@@ -1386,14 +1389,14 @@ describe('WorkflowBlockHandler', () => {
       // still inside `execute`, so registering after it would find nothing.
       let registeredBeforeExecute = false
       mockExecutorExecute.mockImplementation(async () => {
-        registeredBeforeExecute = mockTrackChildRun.mock.calls.length === 1
+        registeredBeforeExecute = mockTrackInFlightWork.mock.calls.length === 1
         return { success: true, output: { data: 'ok' } }
       })
 
       await handler.execute(customBlockContext(), customBlock(), {})
 
       expect(registeredBeforeExecute).toBe(true)
-      const [invokerId, childRun] = mockTrackChildRun.mock.calls[0]
+      const [invokerId, childRun] = mockTrackInFlightWork.mock.calls[0]
       expect(invokerId).toBe('parent-execution-id')
       // Settled in `finally`, so the invoking run's drain can complete.
       await expect(childRun).resolves.toBeUndefined()

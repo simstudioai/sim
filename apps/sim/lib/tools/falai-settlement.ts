@@ -4,6 +4,7 @@ import { tasks } from '@trigger.dev/sdk'
 import {
   type BillingAttributionSnapshot,
   refreshAttributionPeriod,
+  toBillingContext,
 } from '@/lib/billing/core/attribution'
 import { type RecordUsageParams, recordUsage, stableEventKey } from '@/lib/billing/core/usage-log'
 import { resolveTriggerRegion } from '@/lib/core/async-jobs/region'
@@ -74,9 +75,10 @@ export async function scheduleFalAICostSettlement(
   if (!isHosted || !isBillingEnabled) return
   if (cost.source === 'billing_events' || !billingAttribution) return
   if (!isTriggerDevEnabled || !env.TRIGGER_SECRET_KEY) {
-    logger.warn('Trigger.dev not configured; fal charge stays on its estimate', {
+    logger.warn('Trigger.dev not configured; fal charge is not settled', {
       endpointId: cost.endpointId,
       requestId: cost.requestId,
+      billedProviderCostDollars: cost.costDollars,
     })
     return
   }
@@ -102,18 +104,22 @@ export async function scheduleFalAICostSettlement(
       region: await resolveTriggerRegion(),
     })
   } catch (error) {
-    logger.warn('Failed to schedule the fal exact-cost settlement; the estimate stays billed', {
-      endpointId: cost.endpointId,
-      requestId: cost.requestId,
-      error: getErrorMessage(error),
-    })
+    logger.warn(
+      'Failed to schedule the fal exact-cost settlement; the amount already billed stands',
+      {
+        endpointId: cost.endpointId,
+        requestId: cost.requestId,
+        error: getErrorMessage(error),
+      }
+    )
   }
 }
 
 /**
  * Bills a hosted fal job that completed but never reached the caller: fal charged Sim's key, and
- * no tool result carries the cost. The row is keyed by the fal request, and a charge fal has not
- * recorded yet is settled like any other estimate. Never throws, so the run keeps its own error.
+ * no tool result carries the cost. Only fal's exact charge is billed, since an estimate is never
+ * corrected down: now if fal has recorded it, otherwise by the settlement once it does. Both write
+ * the request's one settlement row. Never throws, so the run keeps its own error.
  */
 export async function billUndeliveredFalAICost(
   params: Omit<ScheduleFalAICostSettlementParams, 'markupMultiplier'>
@@ -122,15 +128,19 @@ export async function billUndeliveredFalAICost(
   const { endpointId, requestId, costDollars } = cost
   try {
     if (!billingAttribution) throw new Error('The run has no billing attribution')
-    await recordFalAICharge(
-      { source, workflowId, executionId, billingAttribution },
-      {
-        description: `fal undelivered generation: ${endpointId}`,
-        cost: costDollars,
-        eventKey: stableEventKey({ kind: 'falai-undelivered', requestId }),
-        metadata: { endpointId, requestId, providerCostDollars: costDollars },
-      }
-    )
+    if (cost.source !== 'billing_events') {
+      await scheduleFalAICostSettlement({
+        ...params,
+        cost: { ...cost, costDollars: 0 },
+        markupMultiplier: UNDELIVERED_FAL_AT_COST_MULTIPLIER,
+      })
+      return
+    }
+    await recordFalAICharge({ source, workflowId, executionId, billingAttribution }, requestId, {
+      description: `fal undelivered generation: ${endpointId}`,
+      cost: costDollars * UNDELIVERED_FAL_AT_COST_MULTIPLIER,
+      metadata: { endpointId, requestId, exactProviderCostDollars: costDollars },
+    })
   } catch (error) {
     logger.error('Failed to bill an undelivered fal generation; reconciliation required', {
       endpointId,
@@ -138,21 +148,17 @@ export async function billUndeliveredFalAICost(
       costDollars,
       error: getErrorMessage(error),
     })
-    return
   }
-  await scheduleFalAICostSettlement({
-    ...params,
-    markupMultiplier: UNDELIVERED_FAL_AT_COST_MULTIPLIER,
-  })
 }
 
 /**
- * Writes one fal charge to the usage ledger. A charge that outlives the run's billing period
+ * Writes a fal request's one settlement row to the usage ledger. A charge that outlives the run's billing period
  * bills the payer's current period, since the ended one may already be closed and invoiced.
  */
 async function recordFalAICharge(
   ledger: FalAICostSettlementPayload['ledger'],
-  entry: Pick<RecordUsageParams['entries'][number], 'description' | 'cost' | 'eventKey' | 'metadata'>
+  requestId: string,
+  entry: Pick<RecordUsageParams['entries'][number], 'description' | 'cost' | 'metadata'>
 ): Promise<void> {
   const attribution =
     Date.parse(ledger.billingAttribution.billingPeriod.end) <= Date.now()
@@ -163,12 +169,15 @@ async function recordFalAICharge(
     workspaceId: attribution.workspaceId ?? undefined,
     workflowId: ledger.workflowId,
     executionId: ledger.executionId,
-    billingEntity: { ...attribution.billingEntity },
-    billingPeriod: {
-      start: new Date(attribution.billingPeriod.start),
-      end: new Date(attribution.billingPeriod.end),
-    },
-    entries: [{ category: 'tool', source: ledger.source, ...entry }],
+    ...toBillingContext(attribution),
+    entries: [
+      {
+        category: 'tool',
+        source: ledger.source,
+        eventKey: stableEventKey({ kind: 'falai-cost-settlement', requestId }),
+        ...entry,
+      },
+    ],
   })
 }
 
@@ -199,10 +208,9 @@ export async function settleFalAICost(
   }
   if (shortfallDollars === 0) return 'exact'
 
-  await recordFalAICharge(ledger, {
+  await recordFalAICharge(ledger, requestId, {
     description: `fal exact cost settlement: ${endpointId}`,
     cost: shortfallDollars,
-    eventKey: stableEventKey({ kind: 'falai-cost-settlement', requestId }),
     metadata: {
       endpointId,
       requestId,

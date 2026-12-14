@@ -15,6 +15,7 @@ import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.ser
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { getExecutionEnvironment } from '@/lib/environment/utils'
 import { buildNextCallChain, validateCallChain } from '@/lib/execution/call-chain'
+import { trackInFlightWork } from '@/lib/execution/in-flight-work'
 import { readWorkflowDefinitionAsExecutor } from '@/lib/internal/workflows/read-definition'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { snapshotService } from '@/lib/logs/execution/snapshot/service'
@@ -24,7 +25,6 @@ import {
   admitCustomBlockChildExecution,
   buildCustomBlockCorrelation,
   createChildCancellationSignal,
-  trackChildRun,
 } from '@/lib/workflows/custom-blocks/child-execution'
 import { getCustomBlockAuthority } from '@/lib/workflows/custom-blocks/operations'
 import {
@@ -365,7 +365,7 @@ export class WorkflowBlockHandler implements BlockHandler {
     let sharedLargeValueIds: string[] | undefined
     let childCancellation: { signal: AbortSignal; dispose: () => void } | undefined
     let childExecutorDelegationOrigin: ExecutorDelegationOrigin | undefined
-    /** Settled in `finally` once the child is fully done — see `trackChildRun`. */
+    /** Settled in `finally` once the child is fully done — see `trackInFlightWork`. */
     let settleChildRun: (() => void) | undefined
     try {
       if (!ctx.principal) {
@@ -714,7 +714,7 @@ export class WorkflowBlockHandler implements BlockHandler {
         // tracked promise spans execution AND the terminal log write. A cancelled
         // parent drains at a moment when the child is still inside `execute`, so
         // registering only the finalization step would find nothing to await.
-        trackChildRun(
+        trackInFlightWork(
           ctx.executionId,
           new Promise<void>((resolve) => {
             settleChildRun = resolve

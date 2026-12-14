@@ -68,8 +68,8 @@ export interface InternalToolOperationCall {
   requestId: string
   signal?: AbortSignal
   /**
-   * Receives what fal charged Sim's key as soon as the job completes, before delivery can fail.
-   * Set when the tool executor bills an undelivered job itself; Chat's service meter covers the rest.
+   * Receives what a completed job cost on Sim's fal key, before delivery can fail. Setting it makes
+   * the tool executor bill an undelivered job, so the operation files none with Chat's service meter.
    */
   onFalCost?: (cost: FalAICostMetadata) => void
 }

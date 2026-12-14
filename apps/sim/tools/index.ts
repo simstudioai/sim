@@ -59,6 +59,7 @@ import {
   INTERNAL_EXECUTION_DEADLINE_HEADER,
   serializeExecutionDeadlineHeader,
 } from '@/lib/execution/deadline-header'
+import { trackInFlightWork } from '@/lib/execution/in-flight-work'
 import {
   addModelInputProvenanceToRequest,
   createModelInputProvenanceRequestMetadata,
@@ -1881,6 +1882,7 @@ async function executeToolImplementation(
   let completePendingSecretActivation: (() => void) | undefined
   /** Set while fal has charged Sim's key for a job whose cost no result carries yet. */
   let billUndeliveredFalJob: (() => Promise<void>) | undefined
+  let settleHostedFalCall: (() => void) | undefined
 
   try {
     let tool: ExecutableToolConfig | undefined
@@ -2425,6 +2427,17 @@ async function executeToolImplementation(
             })
           : undefined
       const { envVarName } = hostedKeyInfo
+      const billsUndeliveredFalJob =
+        tool.hosting?.exactCostSettlement === 'falai' && !scope.copilotToolExecution
+      if (envVarName && billsUndeliveredFalJob) {
+        // A stopped run abandons this call, so it waits for the cost to be billed.
+        trackInFlightWork(
+          scope.executionId,
+          new Promise<void>((resolve) => {
+            settleHostedFalCall = resolve
+          })
+        )
+      }
       const result = await executeDeclaredInternalOperation({
         toolId: normalizedToolId,
         tool,
@@ -2439,7 +2452,7 @@ async function executeToolImplementation(
         authorizedServiceAccountCredential,
         codeNetwork,
         onFalCost:
-          envVarName && !scope.copilotToolExecution
+          envVarName && billsUndeliveredFalJob
             ? (cost) => {
                 billUndeliveredFalJob = () =>
                   billUndeliveredFalAICost({ cost, envVarName, ...falAIChargeScope(scope) })
@@ -2762,6 +2775,7 @@ async function executeToolImplementation(
   } finally {
     completePendingSecretActivation?.()
     await billUndeliveredFalJob?.()
+    settleHostedFalCall?.()
   }
 }
 
