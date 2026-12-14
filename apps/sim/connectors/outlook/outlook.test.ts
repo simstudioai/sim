@@ -324,3 +324,21 @@ describe('listDocuments in a US Government deployment', () => {
     expect(result.documents.map((d) => d.externalId)).toEqual(['gov'])
   })
 })
+
+describe('listDocuments continuation', () => {
+  it('refuses a saved cursor that is not on the Graph origin', async () => {
+    routeFetch([deletedItemsRoute, childFoldersRoute])
+
+    await expect(
+      outlookConnector.listDocuments(
+        'token',
+        { folder: 'all' },
+        'https://attacker.example/v1.0/me/messages?$skiptoken=1',
+        {}
+      )
+    ).rejects.toThrow('non-Microsoft Graph')
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('attacker.example'))).toBe(
+      false
+    )
+  })
+})

@@ -5,6 +5,7 @@ import {
 import { stripVersionSuffix } from '@sim/utils/string'
 import type { BlockVisibilityState } from '@/lib/core/config/block-visibility'
 import { env } from '@/lib/core/config/env'
+import { microsoftConfigurationError } from '@/lib/credentials/microsoft-endpoints'
 import {
   type IntegrationAvailability,
   resolveIntegrationAvailability,
@@ -80,8 +81,11 @@ export function isOAuthServiceDeploymentAvailable(serviceId: string): boolean {
   const normalized = serviceId.toLowerCase()
   const cached = oauthServiceAvailability.get(normalized)
   if (cached !== undefined) return cached
-  const available = resolveOAuthClientCapabilityId(normalized)
-    ? inspectOAuthClientCapability(normalized, env).state === 'ready'
+  const capabilityId = resolveOAuthClientCapabilityId(normalized)
+  // Invalid Microsoft settings drop every Microsoft provider from sign-in, so none is offered.
+  const available = capabilityId
+    ? inspectOAuthClientCapability(normalized, env).state === 'ready' &&
+      !(capabilityId === 'microsoft' && microsoftConfigurationError() !== null)
     : true
   oauthServiceAvailability.set(normalized, available)
   return available
