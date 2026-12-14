@@ -8,16 +8,16 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
 
 async function loadRuntime() {
-  const [{ db }, schema, { eq, sql }, domains, membership, locks, primary] = await Promise.all([
+  const [{ db }, schema, { eq, sql }, domains, identityLock, locks, primary] = await Promise.all([
     import('@sim/db'),
     import('@sim/db/schema'),
     import('drizzle-orm'),
     import('@/lib/organizations/application/domain-settings'),
-    import('@/lib/billing/organizations/membership'),
+    import('@/lib/billing/organizations/identity-lock'),
     import('@/lib/db/advisory-locks'),
     import('@sim/db/sso-primary-provider'),
   ])
-  return { db, schema, eq, sql, ...domains, ...membership, ...locks, ...primary }
+  return { db, schema, eq, sql, ...domains, ...identityLock, ...locks, ...primary }
 }
 
 describe('Organization domain mutation concurrency in PostgreSQL', () => {

@@ -1,1 +1,2 @@
-export { parseQuestionAnswerMessage, QuestionDisplay } from './question'
+export { parseQuestionAnswerMessage } from './answers'
+export { QuestionDisplay } from './question'

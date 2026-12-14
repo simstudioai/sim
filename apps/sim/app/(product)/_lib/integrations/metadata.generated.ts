@@ -590,12 +590,23 @@ export const credentialGroupCatalog = [
   { key: 'mcp:zoom', provider: 'zoom', method: 'mcp', name: 'Zoom (member access)' },
 ] as const
 export const gmailToolMetadata = [
-  { id: 'gmail_send_v2', label: 'Gmail Send', description: 'Send emails using Gmail.' },
-  { id: 'gmail_draft_v2', label: 'Gmail Draft', description: 'Draft emails using Gmail.' },
+  {
+    id: 'gmail_send_v2',
+    label: 'Gmail Send',
+    description: 'Send emails using Gmail.',
+    kind: 'write',
+  },
+  {
+    id: 'gmail_draft_v2',
+    label: 'Gmail Draft',
+    description: 'Draft emails using Gmail.',
+    kind: 'write',
+  },
   {
     id: 'gmail_list_labels_v2',
     label: 'Gmail List Labels',
     description: 'List all labels in a Gmail account',
+    kind: 'read',
   },
 ] as const
 export const memberSecretMetadata = {

@@ -48,7 +48,7 @@ async function loadRuntime() {
     import('@/background/cleanup-oauth-tokens'),
     import('@/lib/permission-groups/user-scope.server'),
     import('@/lib/permission-groups/locks'),
-    import('@/lib/billing/organizations/membership'),
+    import('@/lib/billing/organizations/identity-lock'),
     import('@/lib/core/application/organization-authorization'),
   ])
   const adapter = createSimAuthAdapter({

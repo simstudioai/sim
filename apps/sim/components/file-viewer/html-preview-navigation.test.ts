@@ -63,6 +63,12 @@ it('honors navigation handoffs only from its own preview frame', async () => {
       disconnect() {}
     }
   )
+  vi.stubGlobal('matchMedia', (media: string) => ({
+    matches: false,
+    media,
+    addEventListener() {},
+    removeEventListener() {},
+  }))
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
     new DOMRect(0, 0, 800, 600)
   )

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   canDuplicateAny,
+  disambiguateLabelByFolder,
   findLockedAncestorFolder,
+  isFolderEffectivelyLocked,
   isFolderOrAncestorLocked,
   isWorkflowEffectivelyLocked,
 } from '@/hooks/queries/utils/folder-tree'
@@ -79,6 +81,29 @@ describe('canDuplicateAny', () => {
 
   it('allows a selection while any item in it can be duplicated', () => {
     expect(canDuplicateAny([{ folderId: 'locked' }, { folderId: null }], [], folders)).toBe(true)
+  })
+})
+
+describe('isFolderEffectivelyLocked', () => {
+  it('returns true when an ancestor folder is locked', () => {
+    const folders = {
+      eng: makeFolder({ id: 'eng', locked: true }),
+      be: makeFolder({ id: 'be', parentId: 'eng' }),
+    }
+    expect(isFolderEffectivelyLocked({ locked: false, parentId: 'eng' }, folders)).toBe(true)
+  })
+})
+
+describe('disambiguateLabelByFolder', () => {
+  const folders = {
+    sales: makeFolder({ id: 'sales', name: 'Sales' }),
+    emea: makeFolder({ id: 'emea', name: 'EMEA', parentId: 'sales' }),
+  }
+
+  it('appends the full folder path to a colliding name', () => {
+    expect(disambiguateLabelByFolder('Leads', 'emea', folders, new Set(['Leads']))).toBe(
+      'Leads (Sales / EMEA)'
+    )
   })
 
   it('names the partial path resolved before a missing ancestor', () => {

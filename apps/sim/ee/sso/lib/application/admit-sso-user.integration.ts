@@ -34,7 +34,7 @@ async function loadRuntime() {
     import('@sim/db/schema'),
     import('drizzle-orm'),
     import('@/ee/sso/lib/application/admit-sso-user'),
-    import('@/lib/billing/organizations/membership'),
+    import('@/lib/billing/organizations/identity-lock'),
     import('@/lib/organizations/provision-personal'),
     import('@/lib/invitations/locks'),
     import('@/lib/db/advisory-locks'),

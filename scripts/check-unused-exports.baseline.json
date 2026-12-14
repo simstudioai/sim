@@ -1,9 +1,5 @@
 [
   "apps/desktop/src/main/browser-agent/panel.ts#getActivePanelScopeId",
-  "apps/sim/app/workspace/[workspaceId]/logs/components/dashboard/index.ts#default",
-  "apps/sim/app/workspace/[workspaceId]/settings/[section]/search-params.ts#credentialGroupTabParam",
-  "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/column-config-sidebar/column-types.ts#PLAIN_COLUMN_TYPE_OPTIONS",
-  "apps/sim/blocks/accent.ts#DEFAULT_BLOCK_TILE_COLOR",
   "apps/sim/blocks/blocks/embeddings.ts#EMBEDDING_BLOCK_PROVIDERS",
   "apps/sim/blocks/blocks/embeddings.ts#TOOL_ID_BY_PROVIDER",
   "apps/sim/blocks/blocks/evaluator.ts#generateEvaluatorPrompt",

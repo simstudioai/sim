@@ -14,6 +14,9 @@ vi.mock('next/navigation', () => nextNavigationMock)
 const sink = vi.hoisted(() => ({ warning: vi.fn(), success: vi.fn(), error: vi.fn() }))
 vi.mock('@/lib/toast/sink', () => ({ toast: sink }))
 vi.mock('@/hooks/queries/tables', () => ({ useImportFileAsTable: () => ({ mutate: vi.fn() }) }))
+vi.mock('@/hooks/use-permission-config', () => ({
+  usePermissionConfig: () => ({ isCapabilityAllowed: () => true }),
+}))
 vi.mock('@/hooks/queries/workspace-file-table', () => ({
   useWorkspaceCsvPreview: () => ({
     data: { headers: ['a'], rows: [['1']], truncated: true },

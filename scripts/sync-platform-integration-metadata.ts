@@ -197,7 +197,7 @@ const providers = ids.sort().map((id) => {
 const gmailTools = (GmailV2Block.tools?.access ?? []).flatMap((id) => {
   const tool = getToolMetadata(id)
   return tool?.oauth && tool.assistant && tool.name && tool.description
-    ? [{ id, label: tool.name, description: tool.description, kind: tool.assistant.effect }]
+    ? [{ id, label: tool.name, description: tool.description, kind: tool.effect }]
     : []
 })
 const secretGuide = 'generic-secrets'
