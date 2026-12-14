@@ -14,7 +14,8 @@ import {
 import { ChevronDown, Search } from '@sim/emcn/icons'
 import { CohereIcon, FalIcon } from '@/components/icons'
 import {
-  ORGANIZATION_SCOPED_FEATURE_NOTE,
+  featureScopeNote,
+  isFeatureInertForGroup,
   type PermissionGroupPlatformFeature,
 } from '@/lib/permission-groups/features'
 import type { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
@@ -194,22 +195,24 @@ function PermissionRow({
 
 interface PlatformPermissionRowProps extends PermissionEditorControls {
   feature: PermissionGroupPlatformFeature
-  inert: boolean
+  groupIsDefault: boolean
   children?: ReactNode
 }
 
 /** Edits a platform feature with optional child controls; inert organization-only rows stay disabled. */
 export function PlatformPermissionRow({
   feature,
-  inert,
+  groupIsDefault,
   children,
   ...controls
 }: PlatformPermissionRowProps) {
+  const inert = isFeatureInertForGroup(feature, groupIsDefault)
+  const note = featureScopeNote(feature, groupIsDefault)
   return (
     <PermissionRow
       label={feature.label}
       target={{ kind: 'feature', configKey: feature.configKey }}
-      description={inert ? `${feature.hint} ${ORGANIZATION_SCOPED_FEATURE_NOTE}` : feature.hint}
+      description={note ? `${feature.hint} ${note}` : feature.hint}
       badge={inert ? <ChipTag variant='gray'>Organization</ChipTag> : undefined}
       disabled={inert}
       {...controls}
