@@ -1,5 +1,5 @@
 import { isMicrosoftContentUrl } from '@/lib/core/security/input-validation'
-import { microsoftGraphOrigin } from '@/lib/credentials/microsoft-endpoints'
+import { isMicrosoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type { OneDriveCopyStatusResponse, OneDriveToolParams } from '@/tools/onedrive/types'
 import type { ToolConfig } from '@/tools/types'
 
@@ -11,7 +11,7 @@ function assertCopyMonitorUrl(monitorUrl: string | undefined): string {
   const trimmed = monitorUrl?.trim()
   if (!trimmed) throw new Error('monitorUrl is required')
   const url = new URL(trimmed)
-  const allowed = url.origin === microsoftGraphOrigin() || isMicrosoftContentUrl(trimmed)
+  const allowed = isMicrosoftGraphUrl(url) || isMicrosoftContentUrl(trimmed)
   if (url.protocol !== 'https:' || !allowed) {
     throw new Error('monitorUrl must be the monitorUrl returned by Copy File')
   }

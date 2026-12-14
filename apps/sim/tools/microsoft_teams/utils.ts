@@ -2,7 +2,7 @@ import { createLogger } from '@sim/logger'
 import { toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike, toRecord, toRecordOrNull } from '@sim/utils/object'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
-import { microsoftGraphOrigin, microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
+import { isMicrosoftGraphUrl, microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import {
   AttachmentDownloadBudget,
   readAttachmentJson,
@@ -167,10 +167,9 @@ export function extractMessageDetails(message: unknown): TeamsMessageDetails {
  */
 export function extractNextPageToken(nextLink: unknown): string | null {
   if (typeof nextLink !== 'string' || !nextLink) return null
-  const graphOrigin = microsoftGraphOrigin()
+  if (!isMicrosoftGraphUrl(nextLink)) return null
   try {
     const url = new URL(nextLink)
-    if (url.origin !== graphOrigin) return null
     return url.searchParams.get('$skiptoken') ?? url.searchParams.get('$skipToken')
   } catch {
     return null

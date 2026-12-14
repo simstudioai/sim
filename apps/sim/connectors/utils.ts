@@ -4,7 +4,7 @@ import {
   isPayloadSizeLimitError,
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
-import { microsoftGraphOrigin } from '@/lib/credentials/microsoft-endpoints'
+import { isMicrosoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { decodeTextBuffer } from '@/lib/file-parsers/utils'
 import { MAX_FILE_SIZE as KB_DOCUMENT_MAX_BYTES } from '@/lib/uploads/utils/validation'
 import type { ExternalDocument } from '@/connectors/types'
@@ -138,7 +138,7 @@ function assertBoundedGraphString(
 export function assertMicrosoftGraphNextLink(value: unknown): string {
   assertBoundedGraphString(value, MICROSOFT_GRAPH_MAX_NEXT_LINK_BYTES, 'nextLink')
   const url = new URL(value.trim())
-  if (url.origin !== microsoftGraphOrigin()) {
+  if (!isMicrosoftGraphUrl(url)) {
     throw new Error('Refusing to follow a non-Microsoft Graph @odata.nextLink')
   }
   return url.toString()

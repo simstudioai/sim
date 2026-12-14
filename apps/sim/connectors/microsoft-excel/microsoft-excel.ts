@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
-import { microsoftGraphOrigin } from '@/lib/credentials/microsoft-endpoints'
+import { isMicrosoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import type { RetryOptions } from '@/lib/knowledge/documents/utils'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
@@ -294,7 +294,7 @@ async function fetchWorksheets(
 
     const next = data['@odata.nextLink']
     // A server-supplied link carries the bearer token when followed, so one off the Graph origin is dropped.
-    if (next && !next.startsWith(`${microsoftGraphOrigin()}/`)) {
+    if (next && !isMicrosoftGraphUrl(next)) {
       logger.warn('Dropping off-origin @odata.nextLink while listing worksheets', { basePath })
       truncated = true
       url = undefined

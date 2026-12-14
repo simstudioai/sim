@@ -320,7 +320,9 @@ async function propagateFreshSlackConnect(account: {
   }
 }
 
-const microsoftSignInOptions = microsoftSignInProviderOptions()
+/** Resolved only when Microsoft sign-in is configured, so a mistyped Microsoft cloud or tenant can't break other sign-in methods. */
+const microsoftSignInOptions =
+  env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET ? microsoftSignInProviderOptions() : null
 
 export const auth = betterAuth({
   baseURL: getBaseUrl(),

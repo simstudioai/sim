@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
-import { microsoftGraphOrigin, microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
+import { isMicrosoftGraphUrl, microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import {
@@ -88,7 +88,7 @@ function resolveGraphUrl(path: string): string {
   if (!path.startsWith('https://')) return microsoftGraphUrl(`/v1.0${path}`)
 
   const url = new URL(path.trim())
-  if (url.origin !== microsoftGraphOrigin()) {
+  if (!isMicrosoftGraphUrl(url)) {
     throw new Error('Refusing to follow a non-Microsoft Graph @odata.nextLink')
   }
   return url.toString()

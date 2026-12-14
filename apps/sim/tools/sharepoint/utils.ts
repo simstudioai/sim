@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { toBooleanFromInput } from '@sim/utils/coerce'
 import { toArray } from '@sim/utils/object'
-import { microsoftGraphOrigin, microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
+import { isMicrosoftGraphUrl, microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   CanvasLayout,
   SharepointChangesResponse,
@@ -52,7 +52,7 @@ export function getGraphNextPageUrl(data: object): string | undefined {
 export function assertGraphNextPageUrl(nextPageUrl: string): string {
   const trimmed = nextPageUrl.trim()
   const url = new URL(trimmed)
-  if (url.origin !== microsoftGraphOrigin()) {
+  if (!isMicrosoftGraphUrl(url)) {
     throw new Error('nextPageUrl must be a Microsoft Graph @odata.nextLink URL')
   }
   return url.toString()

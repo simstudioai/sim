@@ -35,7 +35,7 @@ export function getDeploymentMicrosoftCloud(): MicrosoftCloudId {
  * The tenant a single-tenant Entra app signs in to, or `undefined` when the deployment uses a
  * multi-tenant app. Throws on a value that is neither a tenant GUID nor a domain.
  */
-export function getDeploymentMicrosoftTenant(): string | undefined {
+function getDeploymentMicrosoftTenant(): string | undefined {
   const configured = env.MICROSOFT_TENANT_ID?.trim()
   if (!configured) return undefined
   if (!TENANT_ID_PATTERN.test(configured)) {
@@ -68,20 +68,29 @@ export function microsoftGraphUrl(path: string): string {
 }
 
 /**
- * The Entra authority for member sign-in: the configured tenant, or `fallback` (`common` or
- * `organizations`, whichever the connection accepted before) for a multi-tenant app.
+ * Whether `url` is on the deployment's Microsoft Graph origin, the only host a Graph bearer token
+ * may be sent to. An unparseable URL is not.
  */
-export function microsoftAuthority(fallback: 'common' | 'organizations'): string {
-  const tenant = getDeploymentMicrosoftTenant()
-  return `${microsoftLoginOrigin()}/${tenant ? encodeURIComponent(tenant) : fallback}`
+export function isMicrosoftGraphUrl(url: string | URL): boolean {
+  const graphOrigin = microsoftGraphOrigin()
+  try {
+    return new URL(url).origin === graphOrigin
+  } catch {
+    return false
+  }
 }
 
-/** The OAuth 2.0 v2 authorize and token URLs for member sign-in. */
+/**
+ * The OAuth 2.0 v2 authorize and token URLs for member sign-in: at the configured tenant, or at
+ * `fallback` (`common` or `organizations`, whichever the connection accepted before) for a
+ * multi-tenant app.
+ */
 export function microsoftOAuthEndpoints(fallback: 'common' | 'organizations'): {
   authorizationUrl: string
   tokenUrl: string
 } {
-  const authority = microsoftAuthority(fallback)
+  const tenant = getDeploymentMicrosoftTenant()
+  const authority = `${microsoftLoginOrigin()}/${tenant ? encodeURIComponent(tenant) : fallback}`
   return {
     authorizationUrl: `${authority}/oauth2/v2.0/authorize`,
     tokenUrl: `${authority}/oauth2/v2.0/token`,
