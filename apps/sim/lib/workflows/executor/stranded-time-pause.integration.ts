@@ -7,6 +7,7 @@
 import { db } from '@sim/db'
 import {
   pausedExecutions,
+  permissions,
   resumeQueue,
   user,
   webhook,
@@ -16,6 +17,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import {
   executionPreprocessingMock,
   executionPreprocessingMockFns,
@@ -27,9 +29,20 @@ import {
 } from '@sim/testing/mocks/webhooks-processor.mock'
 import { generateId } from '@sim/utils/id'
 import { eq, sql } from 'drizzle-orm'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from 'vitest'
 import { ADMISSION_REJECTION_CODE } from '@/lib/core/admission/rejection'
 import { getExecutionSignalHub } from '@/lib/execution/signal'
+import { resumeWorkflowRun } from '@/lib/workflows/application/resume-run'
 import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
 import type { AutomaticResumeFailureKind } from '@/lib/workflows/executor/resume-policy'
 import { GET as pollDueWaits } from '@/app/api/resume/poll/route'
@@ -70,11 +83,38 @@ async function pausedWait(
     trigger,
     startedAt: new Date(),
   })
+  const billingAttribution = {
+    actorUserId: ownerId,
+    workspaceId,
+    organizationId: null,
+    billedAccountUserId: ownerId,
+    billingEntity: { type: 'user', id: ownerId },
+    billingPeriod: { start: '2026-07-01T00:00:00.000Z', end: '2026-08-01T00:00:00.000Z' },
+    payerSubscription: null,
+  }
   await db.insert(pausedExecutions).values({
     id,
     workflowId,
     executionId,
-    executionSnapshot: {},
+    executionSnapshot: {
+      snapshot: JSON.stringify({
+        metadata: {
+          requestId: generateId(),
+          workflowId,
+          executionId,
+          workspaceId,
+          userId: ownerId,
+          billingAttribution,
+          triggerType: 'api',
+          startTime: new Date().toISOString(),
+        },
+        workflow: { version: '1', blocks: [], connections: [] },
+        input: {},
+        workflowVariables: {},
+        selectedOutputs: [],
+      }),
+      triggerIds: [],
+    },
     pausePoints: {
       wait: {
         contextId: 'wait',
@@ -94,15 +134,7 @@ async function pausedWait(
     metadata: {
       executorUserId: ownerId,
       workspaceId,
-      billingAttribution: {
-        actorUserId: ownerId,
-        workspaceId,
-        organizationId: null,
-        billedAccountUserId: ownerId,
-        billingEntity: { type: 'user', id: ownerId },
-        billingPeriod: { start: '2026-07-01T00:00:00.000Z', end: '2026-08-01T00:00:00.000Z' },
-        payerSubscription: null,
-      },
+      billingAttribution,
     },
   })
   return { id, executionId }
@@ -191,6 +223,13 @@ beforeAll(async () => {
     ownerId,
     billedAccountUserId: ownerId,
   })
+  await db.insert(permissions).values({
+    id: generateId(),
+    userId: ownerId,
+    entityType: 'workspace',
+    entityId: workspaceId,
+    permissionType: 'admin',
+  })
   await db.insert(workflow).values(
     [workflowId, subscriberId].map((id) => ({
       id,
@@ -222,6 +261,7 @@ afterAll(async () => {
     .delete(workflowExecutionSnapshots)
     .where(eq(workflowExecutionSnapshots.id, stateSnapshotId))
   await db.delete(workflow).where(eq(workflow.workspaceId, workspaceId))
+  await db.delete(permissions).where(eq(permissions.entityId, workspaceId))
   await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
   await db.delete(user).where(eq(user.id, ownerId))
 })
@@ -446,51 +486,49 @@ describe('a resume run that is refused', () => {
   })
 })
 
-describe('resuming a stranded timed wait by hand', () => {
-  it('admits a due wait on the human resume path, with no input', async () => {
+describe('resuming a timed wait by hand', () => {
+  let startResume: MockInstance<typeof PauseResumeManager.startResumeExecution>
+
+  beforeEach(() => {
+    startResume = vi
+      .spyOn(PauseResumeManager, 'startResumeExecution')
+      .mockResolvedValue({ success: true, output: {}, logs: [] })
+    mockPreprocessExecution.mockResolvedValueOnce({ success: true, actorUserId: ownerId })
+  })
+
+  afterEach(() => {
+    startResume.mockRestore()
+    mockPreprocessExecution.mockReset()
+  })
+
+  function resumeByHand(wait: PausedFixture) {
+    return resumeWorkflowRun.execute({
+      principal: createSessionPrincipal({ userId: ownerId, sessionId: generateId() }),
+      input: {
+        workflowId,
+        runId: wait.executionId,
+        contextId: 'wait',
+        resumeInput: { injected: true },
+        surface: 'v2',
+      },
+    })
+  }
+
+  it('resumes a due wait in a run with no approval, with no input', async () => {
     const wait = await pausedWait(new Date(Date.now() - 1000))
-    await PauseResumeManager.setAutomaticResumeWaiting({
-      pausedExecutionId: wait.id,
-      contextId: 'wait',
-      reason: 'Account suspended',
-      failure: 'permanent',
-    })
 
-    const result = await PauseResumeManager.enqueueOrStartResume({
-      executionId: wait.executionId,
-      workflowId,
-      contextId: 'wait',
-      resumeInput: { injected: true },
-      userId: ownerId,
-      resumedBy: { subjectUserId: ownerId },
-      allowedPauseKinds: ['human'],
-      allowDueTimePause: true,
-    })
+    expect(await resumeByHand(wait)).toMatchObject({ kind: 'started' })
 
-    expect(result.status).toBe('starting')
-    const [entry] = await db
-      .select({ resumeInput: resumeQueue.resumeInput })
-      .from(resumeQueue)
-      .where(eq(resumeQueue.pausedExecutionId, wait.id))
-    expect(entry.resumeInput).toEqual({})
+    expect(startResume).toHaveBeenCalledWith(expect.objectContaining({ resumeInput: {} }))
     expect(await resumeStatusOf(wait.id)).toBe('resuming')
   })
 
   it('refuses a wait that is not due yet', async () => {
     const wait = await pausedWait(new Date(Date.now() + HOUR_MS))
 
-    await expect(
-      PauseResumeManager.enqueueOrStartResume({
-        executionId: wait.executionId,
-        workflowId,
-        contextId: 'wait',
-        resumeInput: {},
-        userId: ownerId,
-        resumedBy: { subjectUserId: ownerId },
-        allowedPauseKinds: ['human'],
-        allowDueTimePause: true,
-      })
-    ).rejects.toMatchObject({ statusCode: 400 })
+    await expect(resumeByHand(wait)).rejects.toMatchObject({ statusCode: 400 })
+
+    expect(startResume).not.toHaveBeenCalled()
     expect(await resumeStatusOf(wait.id)).toBe('paused')
   })
 })

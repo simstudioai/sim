@@ -3723,6 +3723,25 @@ export class PauseResumeManager {
     return view && { ...view, executionSnapshot: row.executionSnapshot as SerializedSnapshot }
   }
 
+  /** What a resume restores the run from, whatever kind of pause it waits at. */
+  static async getPausedExecutionSnapshot(
+    options: PausedExecutionKey
+  ): Promise<Pick<
+    typeof pausedExecutions.$inferSelect,
+    'workflowId' | 'executionId' | 'executionSnapshot'
+  > | null> {
+    const [row] = await execDb
+      .select({
+        workflowId: pausedExecutions.workflowId,
+        executionId: pausedExecutions.executionId,
+        executionSnapshot: pausedExecutions.executionSnapshot,
+      })
+      .from(pausedExecutions)
+      .where(pausedExecutionKeyFilter(options))
+      .limit(1)
+    return row ?? null
+  }
+
   private static async buildPausedExecutionView(
     row: PausedExecutionSummaryRow & { pausePoints: unknown }
   ): Promise<PausedExecutionView | null> {

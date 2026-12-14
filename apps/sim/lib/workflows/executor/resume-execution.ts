@@ -179,7 +179,7 @@ export async function executeResumeWorkflow({
   requestHeaders,
 }: ExecuteResumeWorkflowOptions): Promise<ResumeWorkflowExecutionResult> {
   const requestId = generateRequestId()
-  const pausedExecution = await PauseResumeManager.getPausedExecutionDetail({
+  const pausedExecution = await PauseResumeManager.getPausedExecutionSnapshot({
     workflowId,
     executionId,
   })
