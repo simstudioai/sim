@@ -4,13 +4,13 @@ import {
   JAMF_COMPUTER_PROPERTIES,
   JAMF_TOTAL_OUTPUT,
   jamfAuthParams,
-  jamfComputer,
   jamfComputerSections,
   jamfComputerSectionsParam,
   jamfOAuth,
   jamfPage,
   jamfPageParams,
   jamfReadRequest,
+  jamfRequestedSections,
   jamfText,
   jamfUrl,
   readJamfPage,
@@ -57,10 +57,11 @@ export const jamfListComputersTool: ToolConfig<JamfListComputersParams, JamfList
     },
     transformResponse: async (response, params) => {
       const { results, totalCount } = await readJamfPage(response)
+      const sections = jamfComputerSections(params?.sections)
       return {
         success: true,
         output: {
-          computers: results.map((computer) => jamfComputer(computer, params?.sections)),
+          computers: results.map((computer) => jamfRequestedSections(computer, sections)),
           totalCount,
         },
       }

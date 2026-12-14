@@ -14,7 +14,6 @@ import {
   jamfText,
   jamfUrl,
   jamfWriteRequest,
-  readJamfRecord,
 } from '@/tools/jamf/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -81,24 +80,8 @@ export const jamfUpdateMobileDeviceTool: ToolConfig<
         updatedExtensionAttributes: jamfExtensionAttributes(params.extensionAttributes),
       }),
   },
-  transformResponse: async (response) => {
-    return { success: true, output: { mobileDevice: await readJamfRecord(response) } }
-  },
+  transformResponse: async () => ({ success: true, output: { updated: true } }),
   outputs: {
-    mobileDevice: {
-      type: 'object',
-      description: 'Mobile device record',
-      properties: {
-        id: { type: 'string', description: 'Jamf Pro mobile device ID' },
-        name: { type: 'string', description: 'Device name' },
-        serialNumber: { type: 'string', description: 'Serial number' },
-        udid: { type: 'string', description: 'UDID' },
-        osVersion: { type: 'string', description: 'OS version' },
-        managed: { type: 'boolean', description: 'Whether Jamf Pro manages the device' },
-        lastInventoryUpdateTimestamp: { type: 'string', description: 'Last inventory update' },
-        location: { type: 'object', description: 'Assigned person and location', open: true },
-      },
-      open: true,
-    },
+    updated: { type: 'boolean', description: 'Jamf Pro saved the change' },
   },
 }

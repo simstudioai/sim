@@ -253,7 +253,7 @@ export function jamfList(value: unknown, name: string): string[] {
   return [...new Set(entries)]
 }
 
-export function jamfSections(
+function jamfSections(
   value: unknown,
   allowed: readonly string[],
   defaults: readonly string[]
@@ -313,17 +313,52 @@ export function jamfComputerSections(value: unknown): readonly string[] {
   return jamfSections(value, COMPUTER_SECTIONS, DEFAULT_COMPUTER_SECTIONS)
 }
 
+const MOBILE_DEVICE_SECTIONS = [
+  'GENERAL',
+  'HARDWARE',
+  'USER_AND_LOCATION',
+  'PURCHASING',
+  'SECURITY',
+  'APPLICATIONS',
+  'EBOOKS',
+  'NETWORK',
+  'SERVICE_SUBSCRIPTIONS',
+  'CERTIFICATES',
+  'PROFILES',
+  'USER_PROFILES',
+  'PROVISIONING_PROFILES',
+  'SHARED_USERS',
+  'GROUPS',
+  'EXTENSION_ATTRIBUTES',
+] as const
+
+const DEFAULT_MOBILE_DEVICE_SECTIONS = ['GENERAL', 'HARDWARE', 'USER_AND_LOCATION'] as const
+
+export const jamfMobileDeviceSectionsParam = {
+  sections: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'Comma-separated inventory sections to return. Default: GENERAL,HARDWARE,USER_AND_LOCATION. Anything else, such as APPLICATIONS, SECURITY, PROFILES, CERTIFICATES, GROUPS, or EXTENSION_ATTRIBUTES, is returned only when listed',
+  },
+} as const satisfies ToolConfig['params']
+
+export function jamfMobileDeviceSections(value: unknown): readonly string[] {
+  return jamfSections(value, MOBILE_DEVICE_SECTIONS, DEFAULT_MOBILE_DEVICE_SECTIONS)
+}
+
 /**
  * Jamf puts an extension attribute inside whichever section an admin chose for it, so the
  * default sections can carry them too. They are kept only when their own section was asked for.
  */
-export function jamfComputer(
-  computer: Record<string, unknown>,
-  sections: unknown
+export function jamfRequestedSections(
+  device: Record<string, unknown>,
+  sections: readonly string[]
 ): Record<string, unknown> {
-  if (jamfComputerSections(sections).includes('EXTENSION_ATTRIBUTES')) return computer
+  if (sections.includes('EXTENSION_ATTRIBUTES')) return device
   return Object.fromEntries(
-    Object.entries(computer).map(([key, section]) => [
+    Object.entries(device).map(([key, section]) => [
       key,
       isRecordLike(section) ? omit(section, ['extensionAttributes']) : section,
     ])
@@ -579,5 +614,28 @@ export const JAMF_COMPUTER_PROPERTIES = {
       departmentId: { type: 'string', description: 'Department ID' },
       buildingId: { type: 'string', description: 'Building ID' },
     },
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const JAMF_MOBILE_DEVICE_PROPERTIES = {
+  mobileDeviceId: { type: 'string', description: 'Jamf Pro mobile device ID' },
+  deviceType: { type: 'string', description: 'Device type, such as iOS' },
+  general: {
+    type: 'object',
+    optional: true,
+    description: 'General section, including managementId and displayName',
+    open: true,
+  },
+  hardware: {
+    type: 'object',
+    optional: true,
+    description: 'Hardware section, including serialNumber and model',
+    open: true,
+  },
+  userAndLocation: {
+    type: 'object',
+    optional: true,
+    description: 'Assigned person and location',
+    open: true,
   },
 } as const satisfies Record<string, OutputProperty>

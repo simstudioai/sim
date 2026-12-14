@@ -3,12 +3,12 @@ import type { JamfGetComputerParams, JamfGetComputerResponse } from '@/tools/jam
 import {
   JAMF_COMPUTER_PROPERTIES,
   jamfAuthParams,
-  jamfComputer,
   jamfComputerSections,
   jamfComputerSectionsParam,
   jamfId,
   jamfOAuth,
   jamfReadRequest,
+  jamfRequestedSections,
   jamfUrl,
   readJamfRecord,
 } from '@/tools/jamf/utils'
@@ -45,7 +45,8 @@ export const jamfGetComputerTool: ToolConfig<JamfGetComputerParams, JamfGetCompu
       ),
   },
   transformResponse: async (response, params) => {
-    const computer = jamfComputer(await readJamfRecord(response), params?.sections)
+    const sections = jamfComputerSections(params?.sections)
+    const computer = jamfRequestedSections(await readJamfRecord(response), sections)
     return { success: true, output: { computer } }
   },
   outputs: {

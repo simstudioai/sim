@@ -665,7 +665,12 @@ Return ONLY the filter.`,
       mode: 'advanced',
       condition: {
         field: 'operation',
-        value: ['jamf_list_computers', 'jamf_get_computer', 'jamf_list_mobile_devices'],
+        value: [
+          'jamf_list_computers',
+          'jamf_get_computer',
+          'jamf_list_mobile_devices',
+          'jamf_get_mobile_device',
+        ],
       },
     },
     {
@@ -851,7 +856,7 @@ Return ONLY the filter.`,
     mobileDevices: {
       type: 'json',
       description:
-        'Mobile devices (mobileDeviceId, deviceType, general, hardware, userAndLocation), or group members (mobileDeviceId, managementId, displayName, model, osVersion)',
+        'Mobile devices (mobileDeviceId, deviceType, general, hardware, userAndLocation, plus any other requested section), or group members (mobileDeviceId, managementId, displayName, serialNumber, model, osVersion, username, managed)',
       condition: {
         field: 'operation',
         value: ['jamf_list_mobile_devices', 'jamf_list_mobile_device_group_members'],
@@ -860,10 +865,10 @@ Return ONLY the filter.`,
     mobileDevice: {
       type: 'json',
       description:
-        'Mobile device record (id, name, serialNumber, udid, osVersion, managed, location, ios, tvos, extensionAttributes)',
+        'Mobile device record (mobileDeviceId, deviceType, general, hardware, userAndLocation, plus any other requested section)',
       condition: {
         field: 'operation',
-        value: ['jamf_get_mobile_device', 'jamf_update_mobile_device'],
+        value: ['jamf_get_mobile_device'],
       },
     },
     groups: {
@@ -926,6 +931,7 @@ Return ONLY the filter.`,
         field: 'operation',
         value: [
           'jamf_update_computer',
+          'jamf_update_mobile_device',
           'jamf_update_computer_group_members',
           'jamf_update_mobile_device_group_members',
         ],

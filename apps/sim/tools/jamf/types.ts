@@ -90,6 +90,7 @@ export interface JamfListMobileDevicesResponse extends ToolResponse {
 
 export interface JamfGetMobileDeviceParams extends JamfAuth {
   mobileDeviceId: string
+  sections?: string
 }
 
 export interface JamfGetMobileDeviceResponse extends ToolResponse {
@@ -106,7 +107,7 @@ export interface JamfUpdateMobileDeviceParams extends JamfAuth, JamfDeviceFields
 
 export interface JamfUpdateMobileDeviceResponse extends ToolResponse {
   output: {
-    mobileDevice: Record<string, unknown>
+    updated: boolean
   }
 }
 
@@ -145,7 +146,17 @@ export interface JamfListMobileDeviceGroupMembersParams extends JamfAuth, JamfPa
 
 export interface JamfListMobileDeviceGroupMembersResponse extends ToolResponse {
   output: {
-    mobileDevices: Record<string, unknown>[]
+    mobileDevices: {
+      mobileDeviceId: string | null
+      managementId: string | null
+      displayName: string | null
+      serialNumber: string | null
+      udid: string | null
+      model: string | null
+      osVersion: string | null
+      username: string | null
+      managed: boolean | null
+    }[]
     totalCount: number | null
   }
 }

@@ -1,12 +1,16 @@
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { JamfGetMobileDeviceParams, JamfGetMobileDeviceResponse } from '@/tools/jamf/types'
 import {
+  JAMF_MOBILE_DEVICE_PROPERTIES,
   jamfAuthParams,
   jamfId,
+  jamfMobileDeviceSections,
+  jamfMobileDeviceSectionsParam,
   jamfOAuth,
   jamfReadRequest,
+  jamfRequestedSections,
   jamfUrl,
-  readJamfRecord,
+  readJamfPage,
 } from '@/tools/jamf/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -16,7 +20,8 @@ export const jamfGetMobileDeviceTool: ToolConfig<
 > = {
   id: 'jamf_get_mobile_device',
   name: 'Jamf Get Mobile Device',
-  description: 'Read the full record of one iPhone, iPad, Apple TV, or Vision Pro',
+  description:
+    'Read the inventory record of one iPhone, iPad, Apple TV, or Vision Pro: its details, hardware, and assigned person, plus any other sections asked for',
   version: '1.0.0',
   effect: 'read',
   errorExtractor: ErrorExtractorId.JAMF_ERRORS,
@@ -29,35 +34,32 @@ export const jamfGetMobileDeviceTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Jamf Pro mobile device ID (a number)',
     },
+    ...jamfMobileDeviceSectionsParam,
   },
   request: {
     ...jamfReadRequest,
     method: 'GET',
+    /** Reading one device by its own path always returns every section; only the list narrows. */
     url: (params) =>
-      jamfUrl(
-        params.instanceUrl,
-        'api',
-        `/v2/mobile-devices/${jamfId(params.mobileDeviceId, 'Mobile device ID')}/detail`
-      ),
+      jamfUrl(params.instanceUrl, 'api', '/v2/mobile-devices/detail', {
+        section: jamfMobileDeviceSections(params.sections),
+        filter: `mobileDeviceId=="${jamfId(params.mobileDeviceId, 'Mobile device ID')}"`,
+        'page-size': 1,
+      }),
   },
-  transformResponse: async (response) => {
-    return { success: true, output: { mobileDevice: await readJamfRecord(response) } }
+  transformResponse: async (response, params) => {
+    const { results } = await readJamfPage(response)
+    const id = jamfId(params?.mobileDeviceId, 'Mobile device ID')
+    const device = results.find((result) => String(result.mobileDeviceId) === id)
+    if (!device) throw new Error('Jamf Pro has no mobile device with that ID')
+    const sections = jamfMobileDeviceSections(params?.sections)
+    return { success: true, output: { mobileDevice: jamfRequestedSections(device, sections) } }
   },
   outputs: {
     mobileDevice: {
       type: 'object',
-      description: 'Mobile device record',
-      properties: {
-        id: { type: 'string', description: 'Jamf Pro mobile device ID' },
-        managementId: { type: 'string', description: 'Management ID used for MDM commands' },
-        name: { type: 'string', description: 'Device name' },
-        serialNumber: { type: 'string', description: 'Serial number' },
-        udid: { type: 'string', description: 'UDID' },
-        osVersion: { type: 'string', description: 'OS version' },
-        managed: { type: 'boolean', description: 'Whether Jamf Pro manages the device' },
-        lastInventoryUpdateTimestamp: { type: 'string', description: 'Last inventory update' },
-        location: { type: 'object', description: 'Assigned person and location', open: true },
-      },
+      description: 'Mobile device record with the requested sections',
+      properties: JAMF_MOBILE_DEVICE_PROPERTIES,
       open: true,
     },
   },

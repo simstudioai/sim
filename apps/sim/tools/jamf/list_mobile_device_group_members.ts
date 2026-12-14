@@ -1,3 +1,4 @@
+import { toBooleanOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   JamfListMobileDeviceGroupMembersParams,
@@ -61,7 +62,23 @@ export const jamfListMobileDeviceGroupMembersTool: ToolConfig<
   },
   transformResponse: async (response) => {
     const { results, totalCount } = await readJamfPage(response)
-    return { success: true, output: { mobileDevices: results, totalCount } }
+    return {
+      success: true,
+      output: {
+        mobileDevices: results.map((device) => ({
+          mobileDeviceId: toStringOrNull(device.mobileDeviceId),
+          managementId: toStringOrNull(device.managementId),
+          displayName: toStringOrNull(device.displayName),
+          serialNumber: toStringOrNull(device.serialNumber),
+          udid: toStringOrNull(device.udid),
+          model: toStringOrNull(device.model),
+          osVersion: toStringOrNull(device.osVersion),
+          username: toStringOrNull(device.username),
+          managed: toBooleanOrNull(device.managed),
+        })),
+        totalCount,
+      },
+    }
   },
   outputs: {
     mobileDevices: {
@@ -73,12 +90,13 @@ export const jamfListMobileDeviceGroupMembersTool: ToolConfig<
           mobileDeviceId: { type: 'string', description: 'Jamf Pro mobile device ID' },
           managementId: { type: 'string', description: 'Management ID used for MDM commands' },
           displayName: { type: 'string', description: 'Device name' },
+          serialNumber: { type: 'string', description: 'Serial number' },
           udid: { type: 'string', description: 'UDID' },
           model: { type: 'string', description: 'Model' },
           osVersion: { type: 'string', description: 'OS version' },
+          username: { type: 'string', description: 'Assigned username' },
           managed: { type: 'boolean', description: 'Whether Jamf Pro manages the device' },
         },
-        open: true,
       },
     },
     totalCount: JAMF_TOTAL_OUTPUT,

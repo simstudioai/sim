@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { redactErrorData } from '@/tools/error-extractors'
 import * as jamfTools from '@/tools/jamf'
 import { jamfGroupMembersXml, jamfUrl, readJamfRecord } from '@/tools/jamf/utils'
+import type { ToolConfig } from '@/tools/types'
 
 const INSTANCE = 'https://acme.jamfcloud.com'
 
@@ -92,19 +93,60 @@ describe('Jamf request building', () => {
   })
 })
 
-describe('Jamf computer sections', () => {
+describe.each([
+  {
+    tool: jamfTools.jamfGetComputerTool,
+    defaults: ['GENERAL', 'HARDWARE', 'OPERATING_SYSTEM', 'USER_AND_LOCATION'],
+    reply: (record: object) => record,
+    output: 'computer',
+  },
+  {
+    tool: jamfTools.jamfListComputersTool,
+    defaults: ['GENERAL', 'HARDWARE', 'OPERATING_SYSTEM', 'USER_AND_LOCATION'],
+    reply: (record: object) => ({ totalCount: 1, results: [record] }),
+    output: 'computers.0',
+  },
+  {
+    tool: jamfTools.jamfGetMobileDeviceTool,
+    defaults: ['GENERAL', 'HARDWARE', 'USER_AND_LOCATION'],
+    reply: (record: object) => ({ totalCount: 1, results: [record] }),
+    output: 'mobileDevice',
+  },
+  {
+    tool: jamfTools.jamfListMobileDevicesTool,
+    defaults: ['GENERAL', 'HARDWARE', 'USER_AND_LOCATION'],
+    reply: (record: object) => ({ totalCount: 1, results: [record] }),
+    output: 'mobileDevices.0',
+  },
+])('Sections of $tool.id', ({ tool, defaults, reply, output }) => {
   const sectionsOf = (sections?: string) => {
-    const build = jamfTools.jamfGetComputerTool.request.url as (input: unknown) => string
+    const build = tool.request.url as (input: unknown) => string
     return new URL(build({ ...params, sections })).searchParams.getAll('section')
+  }
+  const read = async (sections?: string) => {
+    const general = { name: 'Mac', extensionAttributes: [{ name: 'Salary band' }] }
+    const transform = tool.transformResponse as ToolConfig['transformResponse']
+    return transform?.(Response.json(reply({ mobileDeviceId: '7', general })), {
+      ...params,
+      sections,
+    })
   }
 
   it('asks for a small set by default, and for more only when told to', () => {
-    expect(sectionsOf()).toEqual(['GENERAL', 'HARDWARE', 'OPERATING_SYSTEM', 'USER_AND_LOCATION'])
+    expect(sectionsOf()).toEqual(defaults)
     expect(sectionsOf('security, applications')).toEqual(['SECURITY', 'APPLICATIONS'])
   })
 
   it('names an unknown section and the ones it can use', () => {
     expect(() => sectionsOf('GENERAL,SALARY')).toThrow(/Unknown section "SALARY".*GENERAL/)
+  })
+
+  it('returns extension attributes only when their section is asked for', async () => {
+    expect(await read()).toHaveProperty(`output.${output}.general`, { name: 'Mac' })
+    expect(await read('general,extension_attributes')).toHaveProperty(
+      `output.${output}.general.extensionAttributes`,
+      [{ name: 'Salary band' }]
+    )
   })
 })
 
@@ -124,22 +166,11 @@ describe('Jamf responses', () => {
     })
   })
 
-  it('returns extension attributes only when their section is asked for', async () => {
-    const read = async (sections?: string) => {
-      const record = {
-        id: '7',
-        general: { name: 'Mac', extensionAttributes: [{ name: 'Salary band' }] },
-      }
-      const result = await jamfTools.jamfGetComputerTool.transformResponse?.(
-        Response.json(record),
-        { ...params, sections }
-      )
-      return result?.output.computer
-    }
-    expect(await read()).toEqual({ id: '7', general: { name: 'Mac' } })
-    expect(await read('general,extension_attributes')).toMatchObject({
-      general: { extensionAttributes: [{ name: 'Salary band' }] },
-    })
+  it('never returns a different mobile device from the one asked for', async () => {
+    const transform = jamfTools.jamfGetMobileDeviceTool.transformResponse
+    await expect(
+      transform?.(Response.json({ totalCount: 1, results: [{ mobileDeviceId: '8' }] }), params)
+    ).rejects.toThrow('no mobile device')
   })
 
   it('drops the HTML page the Classic API answers errors with', () => {
