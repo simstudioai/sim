@@ -183,7 +183,7 @@ export const updateTextStyleTool: ToolConfig<UpdateTextStyleParams, UpdateTextSt
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Advanced: explicit FieldMask. If omitted, the mask is computed from the fields you provided (or "*" when styleJson is used without explicit fields).',
+        'Advanced: explicit FieldMask. If omitted, the mask covers only the fields you provided, or the keys of styleJson when it is the only input. "*" resets every style property you leave out.',
     },
   },
 

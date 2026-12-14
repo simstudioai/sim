@@ -74,7 +74,7 @@ describe('an update with "No change" selected', () => {
       sent: { firstName: 'New' },
     },
   ])('does not send $field', ({ block, build, inputs, sent }) => {
-    expect(JSON.parse(JSON.stringify(request(block, build, inputs)))).toEqual(sent)
+    expect(request(block, build, inputs)).toEqual(sent)
   })
 
   describe.each([
