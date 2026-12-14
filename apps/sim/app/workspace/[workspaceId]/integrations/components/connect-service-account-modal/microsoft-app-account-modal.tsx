@@ -182,7 +182,7 @@ function MicrosoftAppAccountForm({
           options={CLOUD_OPTIONS}
           placeholder='Choose the app’s cloud'
           required
-          hint='Where the app is registered. Only Azure Data Explorer works outside the global cloud.'
+          hint='Where the app is registered. Azure Data Explorer accepts any cloud; Azure AD, SharePoint and Intune need the deployment’s cloud.'
         />
         <ChipModalField
           type='input'
