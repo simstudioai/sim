@@ -2420,9 +2420,11 @@ Return ONLY the JSON array - no explanations, no extra text.`,
             return {
               ...baseParams,
               projectId,
-              state:
-                (params.issueState !== 'all' ? params.issueState : undefined) ||
-                toolCallArg(context, params.state),
+              state: params.issueState
+                ? params.issueState === 'all'
+                  ? undefined
+                  : params.issueState
+                : toolCallArg(context, params.state),
               labels: optionalText(params.labels),
               search: optionalText(params.searchQuery) || toolCallArg(context, params.search),
               assigneeId: (() => {
@@ -2507,7 +2509,7 @@ Return ONLY the JSON array - no explanations, no extra text.`,
               projectId,
               issueIid: Number(params.issueIid),
               body,
-              internal: params.internalNote || toolCallArg(context, params.internal) || undefined,
+              internal: blockFlagOrToolArg(context, params.internalNote, params.internal),
             }
           }
 
@@ -2518,9 +2520,11 @@ Return ONLY the JSON array - no explanations, no extra text.`,
             return {
               ...baseParams,
               projectId,
-              state:
-                (params.mrState !== 'all' ? params.mrState : undefined) ||
-                toolCallArg(context, params.state),
+              state: params.mrState
+                ? params.mrState === 'all'
+                  ? undefined
+                  : params.mrState
+                : toolCallArg(context, params.state),
               labels: optionalText(params.labels),
               sourceBranch:
                 textOrToolArg(params.sourceBranchFilter, params.sourceBranch) || undefined,
@@ -2602,8 +2606,11 @@ Return ONLY the JSON array - no explanations, no extra text.`,
               mergeCommitMessage: optionalText(params.mergeCommitMessage),
               squashCommitMessage: optionalText(params.squashCommitMessage),
               squash: switchInput(params.squash, context),
-              shouldRemoveSourceBranch:
-                params.removeSourceBranch || toolCallArg(context, params.shouldRemoveSourceBranch),
+              shouldRemoveSourceBranch: blockFlagOrToolArg(
+                context,
+                params.removeSourceBranch,
+                params.shouldRemoveSourceBranch
+              ),
               mergeWhenPipelineSucceeds: switchInput(params.mergeWhenPipelineSucceeds, context),
               sha: textOrToolArg(params.mergeSha, params.sha) || undefined,
             }
@@ -2618,7 +2625,7 @@ Return ONLY the JSON array - no explanations, no extra text.`,
               projectId,
               mergeRequestIid: Number(params.mergeRequestIid),
               body,
-              internal: params.internalNote || toolCallArg(context, params.internal) || undefined,
+              internal: blockFlagOrToolArg(context, params.internalNote, params.internal),
             }
           }
 
@@ -2894,8 +2901,7 @@ Return ONLY the JSON array - no explanations, no extra text.`,
               ...baseParams,
               resourceType: params.resourceType || 'project',
               resourceId,
-              directOnly:
-                params.directMembersOnly || toolCallArg(context, params.directOnly) || undefined,
+              directOnly: blockFlagOrToolArg(context, params.directMembersOnly, params.directOnly),
               query: optionalText(params.query),
               userIds: textOrToolArg(params.memberUserIds, params.userIds) || undefined,
               state: params.memberState || toolCallArg(context, params.state) || undefined,

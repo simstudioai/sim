@@ -141,7 +141,7 @@ describe('GitLabBlock mapper on tool calls', () => {
       mapToolCall('gitlab_update_member', { resourceId: '42', userId: 7, accessLevel: 30 })
     ).toMatchObject({ accessLevel: 30 })
     expect(
-      mapToolCall('gitlab_list_issues', { projectId: '1', issueState: 'all', state: 'closed' })
+      mapToolCall('gitlab_list_issues', { projectId: '1', issueState: '', state: 'closed' })
     ).toMatchObject({ state: 'closed' })
   })
 

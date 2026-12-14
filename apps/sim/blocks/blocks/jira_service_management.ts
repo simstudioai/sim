@@ -1307,11 +1307,17 @@ Return ONLY the comment text - no explanations.`,
               isPublic:
                 params.includePublicComments === 'false'
                   ? false
-                  : toolCallArg(context, params.isPublic),
+                  : toolCallArg(
+                      context,
+                      blockFlagOrToolArg(context, params.includePublicComments, params.isPublic)
+                    ),
               internal:
                 params.includeInternalComments === 'false'
                   ? false
-                  : toolCallArg(context, params.internal),
+                  : toolCallArg(
+                      context,
+                      blockFlagOrToolArg(context, params.includeInternalComments, params.internal)
+                    ),
               expand: params.expand,
               ...pagination,
             }
@@ -1667,7 +1673,14 @@ Return ONLY the comment text - no explanations.`,
               excludeAbstract:
                 params.assetExcludeAbstract === 'true'
                   ? true
-                  : toolCallArg(context, params.excludeAbstract),
+                  : toolCallArg(
+                      context,
+                      blockFlagOrToolArg(
+                        context,
+                        params.assetExcludeAbstract,
+                        params.excludeAbstract
+                      )
+                    ),
             }
           }
           case 'get_object_type_attributes': {
@@ -1682,7 +1695,14 @@ Return ONLY the comment text - no explanations.`,
               onlyValueEditable:
                 params.assetOnlyValueEditable === 'true'
                   ? true
-                  : toolCallArg(context, params.onlyValueEditable),
+                  : toolCallArg(
+                      context,
+                      blockFlagOrToolArg(
+                        context,
+                        params.assetOnlyValueEditable,
+                        params.onlyValueEditable
+                      )
+                    ),
               query: params.assetAttributeQuery || toolCallArg(context, params.query),
             }
           }
@@ -1701,7 +1721,14 @@ Return ONLY the comment text - no explanations.`,
               includeAttributes:
                 params.assetIncludeAttributes === 'false'
                   ? false
-                  : toolCallArg(context, params.includeAttributes),
+                  : toolCallArg(
+                      context,
+                      blockFlagOrToolArg(
+                        context,
+                        params.assetIncludeAttributes,
+                        params.includeAttributes
+                      )
+                    ),
               objectTypeId: params.assetObjectTypeId || toolCallArg(context, params.objectTypeId),
               objectSchemaId:
                 params.assetObjectSchemaId || toolCallArg(context, params.objectSchemaId),

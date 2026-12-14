@@ -11,11 +11,13 @@ import { DiscordV2Block } from '@/blocks/blocks/discord'
 import { DocuSignBlock } from '@/blocks/blocks/docusign'
 import { DubBlock } from '@/blocks/blocks/dub'
 import { DynamoDBBlock } from '@/blocks/blocks/dynamodb'
+import { GitLabBlock } from '@/blocks/blocks/gitlab'
 import { GoogleDriveBlock } from '@/blocks/blocks/google_drive'
 import { HubSpotBlock } from '@/blocks/blocks/hubspot'
 import { IncidentioBlock } from '@/blocks/blocks/incidentio'
 import { JiraServiceManagementBlock } from '@/blocks/blocks/jira_service_management'
 import { KetchBlock } from '@/blocks/blocks/ketch'
+import { KnowledgeBlock } from '@/blocks/blocks/knowledge'
 import { MicrosoftDataverseBlock } from '@/blocks/blocks/microsoft_dataverse'
 import { MicrosoftExcelV2Block } from '@/blocks/blocks/microsoft_excel'
 import { OktaBlock } from '@/blocks/blocks/okta'
@@ -24,6 +26,7 @@ import { PolymarketBlock } from '@/blocks/blocks/polymarket'
 import { QuiverBlock } from '@/blocks/blocks/quiver'
 import { RB2BBlock } from '@/blocks/blocks/rb2b'
 import { RipplingBlock } from '@/blocks/blocks/rippling'
+import { ShopifyBlock } from '@/blocks/blocks/shopify'
 import { SlackBlock } from '@/blocks/blocks/slack'
 import { WealthboxBlock } from '@/blocks/blocks/wealthbox'
 import { XBlock } from '@/blocks/blocks/x'
@@ -85,9 +88,16 @@ const CASES: ReadonlyArray<
     { eventType: 'ASSET_OBSERVATION' },
   ],
   [DiscordV2Block, 'discord_create_thread', { threadVisibility: 'private' }, { isPublic: true }],
+  [
+    DiscordV2Block,
+    'discord_create_channel',
+    { botToken: 'bot', serverId: '1', name: 'vc', channelType: '0' },
+    { type: 2 },
+  ],
   [DocuSignBlock, 'send_envelope', { envelopeStatus: 'sent' }, { status: 'created' }],
   [DubBlock, 'update_link', { linkArchived: 'false' }, { archived: true }],
   [DynamoDBBlock, 'update', { updateReturnValues: 'ALL_NEW' }, { returnValues: 'NONE' }],
+  [GitLabBlock, 'gitlab_list_issues', { projectId: '1', issueState: 'all' }, { state: 'closed' }],
   [GoogleDriveBlock, 'list', { listDriveId: 'drive-pinned' }, { driveId: 'drive-model' }],
   [
     GoogleDriveBlock,
@@ -108,6 +118,12 @@ const CASES: ReadonlyArray<
     { assetIncludeCounts: 'false' },
     { includeCounts: true },
   ],
+  [
+    KnowledgeBlock,
+    'list_chunks',
+    { knowledgeBaseId: 'kb-1', documentId: 'doc-1', chunkEnabledFilter: 'all' },
+    { enabled: 'true' },
+  ],
   [KetchBlock, 'get_consent', { jurisdictionCodeOptional: 'gdpr' }, { jurisdictionCode: 'ccpa' }],
   [MicrosoftDataverseBlock, 'search', { searchEntities: 'account' }, { entities: 'contact' }],
   [MicrosoftExcelV2Block, 'insert_range', { insertShift: 'Down' }, { shift: 'Right' }],
@@ -122,6 +138,12 @@ const CASES: ReadonlyArray<
     { email: 'model@example.com' },
   ],
   [RipplingBlock, 'create_custom_object_field', { fieldRequired: 'false' }, { required: true }],
+  [
+    ShopifyBlock,
+    'shopify_cancel_order',
+    { orderId: '1', reason: 'OTHER', refundOriginalPayment: 'false' },
+    { refundMethod: { originalPaymentMethodsRefund: true } },
+  ],
   [SlackBlock, 'invite_to_conversation', { inviteForce: 'false' }, { force: true }],
   [WealthboxBlock, 'write_task', { content: 'Pinned task' }, { description: 'Model task' }],
   [XBlock, 'x_manage_block', { blockAction: 'block' }, { action: 'unblock' }],

@@ -3,12 +3,7 @@ import { isPlainRecord } from '@sim/utils/object'
 import { PackageSearchIcon } from '@/components/icons'
 import { DEFAULT_RERANKER_MODEL, SUPPORTED_RERANKER_MODELS } from '@/lib/knowledge/reranker-models'
 import type { BlockConfig } from '@/blocks/types'
-import {
-  getCohereRerankerApiKeyCondition,
-  mapperOperation,
-  NO_CHANGE_OPTION,
-  toolCallArg,
-} from '@/blocks/utils'
+import { getCohereRerankerApiKeyCondition, mapperOperation, NO_CHANGE_OPTION } from '@/blocks/utils'
 
 /*
  * Canonical basic/advanced pairs, shared by the card sentences below. Listing
@@ -497,15 +492,7 @@ export const KnowledgeBlock: BlockConfig = {
         // Map list_chunks sub-block fields to tool params
         if (operation === 'list_chunks') {
           if (params.chunkSearch) params.search = params.chunkSearch
-          if (params.chunkEnabledFilter) {
-            const modelEnabled =
-              params.chunkEnabledFilter === 'all' ? toolCallArg(context, params.enabled) : undefined
-            /* The tool takes a string; a model may send the boolean `false`, which must survive. */
-            params.enabled =
-              modelEnabled === undefined || modelEnabled === null || modelEnabled === ''
-                ? params.chunkEnabledFilter
-                : String(modelEnabled)
-          }
+          if (params.chunkEnabledFilter) params.enabled = params.chunkEnabledFilter
         }
 
         // Map upsert sub-block field to tool param

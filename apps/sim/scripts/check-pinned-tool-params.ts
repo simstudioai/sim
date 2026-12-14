@@ -26,6 +26,12 @@
 
 process.env.LOG_LEVEL ??= 'ERROR'
 
+const GITLAB_CLEAR_EXPIRY =
+  "The Clear switch only removes an expiry; off means don't clear, and the date is the model's when the row leaves Expires At blank."
+
+const LINEAR_TIER_DISPLAY_NAME =
+  'The display name only defaults to the pinned tier name while the row leaves Display Name blank.'
+
 const SLACK_BLOCKS_TEXT =
   'With blocks format the text is only a blank fallback; the person pins the blocks, not the text.'
 
@@ -38,8 +44,14 @@ const ALLOWED: Record<string, string> = {
     'The pinned field is the source folder; the model names the destination and falls back to the root under the same name.',
   'file_v5/file_update_folder/destinationPath<-manualFolderPath':
     'The pinned field is the source folder; the model names the destination and falls back to the root under the same name.',
+  'gitlab/gitlab_update_member/expiresAt<-clearExpiresAt': GITLAB_CLEAR_EXPIRY,
+  'gitlab_v2/gitlab_update_member/expiresAt<-clearExpiresAt': GITLAB_CLEAR_EXPIRY,
+  'linear/linear_create_customer_tier/displayName<-tierName': LINEAR_TIER_DISPLAY_NAME,
+  'linear_v2/linear_create_customer_tier/displayName<-tierName': LINEAR_TIER_DISPLAY_NAME,
   'logs_v2/query/startDate<-timeRange':
     'Explicit dates override the Time Range preset, as the block documents; the preset only fills a missing start.',
+  'microsoft_dynamics_365/list_records/entitySetName<-recordType':
+    'Record Type is not a tool param, so an agent tool row never shows it; the model names the entity set and the tool validates it.',
   'slack/ephemeral/text<-messageFormat': SLACK_BLOCKS_TEXT,
   'slack/send/text<-messageFormat': SLACK_BLOCKS_TEXT,
   'slack/update/text<-messageFormat': SLACK_BLOCKS_TEXT,
@@ -182,6 +194,8 @@ const violations = new Set<string>()
 const matchedAllowances = new Set<string>()
 const unresolved: string[] = []
 let pairsChecked = 0
+/** Pinned rows the transform rejects outright: such a call fails, so the model cannot win. */
+let rejectedPins = 0
 
 for (const block of getAllBlocks()) {
   if (blockFilter && block.type !== blockFilter) continue
@@ -216,6 +230,16 @@ for (const block of getAllBlocks()) {
       if (value !== undefined) seeded[subBlock.id] = value
     }
 
+    // A row with every required field filled, for mappers that reject a row holding only seeds.
+    const filled: Params = { ...seeded }
+    for (const subBlock of block.subBlocks) {
+      if (subBlock.id === 'operation' || filled[subBlock.id] !== undefined) continue
+      if (subBlock.type === 'oauth-input') filled[subBlock.id] = 'credential-1'
+      else if (subBlock.required && !SKIPPED_FIELD_TYPES.has(subBlock.type)) {
+        filled[subBlock.id] = optionIds(subBlock, operationValues)[0] ?? `filled-${subBlock.id}`
+      }
+    }
+
     const blockOnlyFields = block.subBlocks.filter(
       (subBlock) => subBlock.id !== 'operation' && !Object.hasOwn(toolParams, subBlock.id)
     )
@@ -237,19 +261,31 @@ for (const block of getAllBlocks()) {
 
     for (const field of blockOnlyFields) {
       for (const [pinned, other] of pinValues(field, operationValues)) {
-        const stored = omitConditionHiddenParams(
-          block.subBlocks,
-          { ...seeded, ...revealingValues(field, seeded), [field.id]: pinned },
-          operation
+        const rows = [seeded, filled].map((base) =>
+          omitConditionHiddenParams(
+            block.subBlocks,
+            { ...base, ...revealingValues(field, base), [field.id]: pinned },
+            operation
+          )
         )
-        if (!isNonEmpty(stored[field.id])) continue
-        const storedOther = { ...stored, [field.id]: other }
-        // Both rows pin the same keys, so one transform serves both.
-        const transform = transformFor(stored)
-        if (!transform) continue
-        const base = call(transform, stored, {})
-        const baseOther = call(transform, storedOther, {})
-        if (!base || !baseOther) continue
+        if (!isNonEmpty(rows[0][field.id])) continue
+        // Each row pins the same keys as its variant, so one transform serves both.
+        const accepted = rows
+          .map((stored) => {
+            const storedOther = { ...stored, [field.id]: other }
+            const transform = transformFor(stored)
+            const base = transform && call(transform, stored, {})
+            const baseOther = transform && call(transform, storedOther, {})
+            return transform && base && baseOther
+              ? { stored, storedOther, transform, base, baseOther }
+              : undefined
+          })
+          .find((row) => row !== undefined)
+        if (!accepted) {
+          rejectedPins++
+          continue
+        }
+        const { stored, storedOther, transform, base, baseOther } = accepted
 
         const modelParams = Object.entries(toolParams).filter(
           ([paramId, param]) =>
@@ -318,5 +354,7 @@ if (violations.size > 0 || staleAllowances.length > 0 || unresolved.length > 0) 
   process.exit(1)
 }
 
-console.log(`✓ pinned tool params (${pairsChecked} pinned field/tool param pairs checked)`)
+console.log(
+  `✓ pinned tool params (${pairsChecked} pinned field/tool param pairs checked; ${rejectedPins} pinned rows the transform rejects, so those calls fail)`
+)
 process.exit(0)

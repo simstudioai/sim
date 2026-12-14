@@ -1701,10 +1701,11 @@ export const ShopifyBlock: BlockConfig = {
                   parseOptionalBooleanInput(params.cancelNotifyCustomer) ??
                   toolCallArg(context, parseOptionalBooleanInput(params.notifyCustomer)),
                 refundMethod:
-                  params.refundMethod ||
-                  (parseOptionalBooleanInput(params.refundOriginalPayment) === true
-                    ? { originalPaymentMethodsRefund: true }
-                    : undefined),
+                  parseOptionalBooleanInput(params.refundOriginalPayment) === undefined
+                    ? params.refundMethod || undefined
+                    : parseOptionalBooleanInput(params.refundOriginalPayment)
+                      ? { originalPaymentMethodsRefund: true }
+                      : undefined,
                 staffNote: params.staffNote?.trim(),
               }
             }

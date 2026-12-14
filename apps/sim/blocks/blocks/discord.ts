@@ -153,9 +153,9 @@ function discordToolParams(
         archived: parseOptionalBooleanInput(params.archived) ?? false,
       }
     case 'discord_create_channel': {
-      const type =
-        toolCallArg(context, params.type) ??
-        (params.channelType ? Number(params.channelType) : undefined)
+      const type = params.channelType
+        ? Number(params.channelType)
+        : toolCallArg(context, params.type)
       return {
         ...commonParams,
         name: params.name,
@@ -209,9 +209,9 @@ function discordToolParams(
         ...(params.reason && { reason: params.reason }),
       }
     case 'discord_ban_member': {
-      const deleteMessageSeconds =
-        toolCallArg(context, params.deleteMessageSeconds) ??
-        (params.deleteMessageDays ? Number(params.deleteMessageDays) * 86400 : undefined)
+      const deleteMessageSeconds = params.deleteMessageDays
+        ? Number(params.deleteMessageDays) * 86400
+        : toolCallArg(context, params.deleteMessageSeconds)
       return {
         ...commonParams,
         userId: params.userId,

@@ -94,12 +94,12 @@ describe('Discord agent tool calls', () => {
     )
   })
 
-  it("creates the model's channel type over the tool row's seeded text-channel option", () => {
+  it("creates the channel type the tool row stores over the model's", () => {
     const agent = sentParams(
       { botToken: 'bot', serverId: '1', name: 'vc', channelType: '0', type: 2 },
       { operation: 'discord_create_channel' }
     )
-    expect(requestBody(discordCreateChannelTool, agent)).toEqual({ name: 'vc', type: 2 })
+    expect(requestBody(discordCreateChannelTool, agent)).toEqual({ name: 'vc', type: 0 })
 
     const canvas = sentParams({
       operation: 'discord_create_channel',
@@ -111,7 +111,7 @@ describe('Discord agent tool calls', () => {
     expect(requestBody(discordCreateChannelTool, canvas)).toEqual({ name: 'vc', type: 2 })
   })
 
-  it("bans with the model's message purge window over the tool row's seeded zero days", () => {
+  it("bans with the message purge window the tool row stores over the model's", () => {
     const agent = sentParams(
       {
         botToken: 'bot',
@@ -122,7 +122,7 @@ describe('Discord agent tool calls', () => {
       },
       { operation: 'discord_ban_member' }
     )
-    expect(requestBody(discordBanMemberTool, agent)).toEqual({ delete_message_seconds: 604800 })
+    expect(requestBody(discordBanMemberTool, agent)).toEqual({ delete_message_seconds: 0 })
 
     const canvas = sentParams({
       operation: 'discord_ban_member',
