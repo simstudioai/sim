@@ -5,12 +5,14 @@ import {
   resetDbChainMock,
   schemaMock,
 } from '@sim/testing'
+import { knowledgeProcessingOutboxEventMock } from '@sim/testing/mocks/knowledge-processing-outbox-event.mock'
 import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/knowledge/documents/processing-outbox-event', () => ({
-  enqueueKnowledgeDocumentProcessing: vi.fn(),
-}))
+vi.mock(
+  '@/lib/knowledge/documents/processing-outbox-event',
+  () => knowledgeProcessingOutboxEventMock
+)
 vi.mock('@/lib/uploads', () => uploadsMock)
 vi.mock('@/connectors/registry.server', () => ({ CONNECTOR_REGISTRY: {} }))
 
