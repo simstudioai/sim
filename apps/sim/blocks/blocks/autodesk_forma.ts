@@ -1,6 +1,6 @@
 import { AutodeskIcon } from '@/components/icons'
 import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
-import type { BlockConfig, BlockToolParamsContext, OutputCondition } from '@/blocks/types'
+import type { BlockConfig, BlockToolParamsContext } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   blockFieldOrToolArg,
@@ -218,8 +218,6 @@ const TIMESTAMP_WAND = {
 
 /** Issue, RFI, submittal, sheet, and admin operations, run by the `autodesk_forma_*` tools. */
 const FORMA_OPERATIONS = [...FORMA_PROJECT_OPERATIONS, ...ACCOUNT_OPERATIONS]
-
-const FORMA_OUTPUT_CONDITION: OutputCondition = { field: 'operation', value: FORMA_OPERATIONS }
 
 const DEFAULT_OPERATION = 'list_folder_contents'
 
@@ -1987,7 +1985,7 @@ export const AutodeskFormaBlock: BlockConfig = {
       type: 'json',
       description:
         'Projects. List Projects: id, name, scopes, extensionType, projectType, hubId, rootFolderId, webViewUrl. List Account Projects: id, name, status, platform, jobNumber, address, ...',
-      condition: { field: 'operation', value: ['list_projects', ...FORMA_OPERATIONS] },
+      condition: { field: 'operation', value: ['list_projects', 'list_account_projects'] },
     },
     project: {
       type: 'json',
@@ -2049,7 +2047,7 @@ export const AutodeskFormaBlock: BlockConfig = {
     file: {
       type: 'file',
       description: 'Downloaded file, or the exported sheets PDF',
-      condition: { field: 'operation', value: ['download_file', ...FORMA_OPERATIONS] },
+      condition: { field: 'operation', value: ['download_file', 'export_sheets'] },
     },
     objectId: {
       type: 'string',
@@ -2076,188 +2074,188 @@ export const AutodeskFormaBlock: BlockConfig = {
       type: 'json',
       description:
         'Issues (id, displayId, title, description, status, issueSubtypeId, assignedTo, dueDate, customAttributes, placements, permittedStatuses, ...)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'list_issues' },
     },
     issue: {
       type: 'json',
       description:
         'The issue (id, displayId, title, description, status, issueTypeId, issueSubtypeId, assignedTo, assignedToType, dueDate, customAttributes, ...)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: ['get_issue', 'create_issue', 'update_issue'] },
     },
     issueTypes: {
       type: 'json',
       description: 'Issue types (id, title, isActive, subtypes with id, title, code)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'list_issue_types' },
     },
     attributeDefinitions: {
       type: 'json',
       description:
         'Issue custom attribute definitions (id, title, dataType, metadata.list.options)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'list_issue_attribute_definitions' },
     },
     rootCauseCategories: {
       type: 'json',
       description: 'Root cause categories (id, title, isActive, rootCauses with id and title)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'list_issue_root_causes' },
     },
     comments: {
       type: 'json',
       description: 'Issue comments (id, body, createdAt, createdBy)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'list_issue_comments' },
     },
     comment: {
       type: 'json',
       description: 'The new comment (id, body, createdAt, createdBy)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'add_issue_comment' },
     },
     rfis: {
       type: 'json',
       description:
         'RFIs (id, customIdentifier, title, question, status, assignedTo, dueDate, officialResponse, priority, ...)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'search_rfis' },
     },
     rfi: {
       type: 'json',
       description:
         'The RFI (id, customIdentifier, title, question, status, workflowType, assignedTo, dueDate, officialResponse, ...)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: ['get_rfi', 'create_rfi', 'update_rfi'] },
     },
     responses: {
       type: 'json',
       description: 'RFI responses (id, state, text, status, createdBy, onBehalf, createdAt, ...)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'get_rfi' },
     },
     draftResponses: {
       type: 'json',
       description: 'RFI draft responses (id, state, text, status, createdBy, createdAt, ...)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'get_rfi' },
     },
     rfiTypes: {
       type: 'json',
       description:
         'RFI types (id, name, wfType, status, isDefault, manager, projectReviewer, discipline, category, ...)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'list_rfi_types' },
     },
     user: {
       type: 'json',
       description: 'The signed-in user for RFIs (id, name, role)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'get_my_rfi_permissions' },
     },
     workflow: {
       type: 'json',
       description: 'RFI workflow (type, roles)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'get_my_rfi_permissions' },
     },
     defaultRfiType: {
       type: 'string',
       description: 'Default RFI type ID',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'get_my_rfi_permissions' },
     },
     createRfi: {
       type: 'json',
       description:
         'Statuses the user can create RFIs in per workflow (wfUS, wfEU), with required and permitted attributes',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'get_my_rfi_permissions' },
     },
     attributeMappings: {
       type: 'json',
       description:
         'Custom attribute mappings (id, attributeDefinitionId, mappedItemType, mappedItemId, order)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'list_issue_attribute_mappings' },
     },
     id: {
       type: 'string',
       description: 'Autodesk ID of the signed-in user',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'get_my_issue_permissions' },
     },
     isProjectAdmin: {
       type: 'boolean',
       description: 'Whether the user is a project admin',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'get_my_issue_permissions' },
     },
     permissionLevels: {
       type: 'json',
       description: 'Issue permission levels (create, read, write)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'get_my_issue_permissions' },
     },
     newIssue: {
       type: 'json',
       description:
         'What the user may set on a new issue (permittedStatuses, permittedAttributes, permittedActions)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'get_my_issue_permissions' },
     },
     packages: {
       type: 'json',
       description: 'Submittal packages (id, identifier, title, specId, specIdentifier, ...)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'list_submittal_packages' },
     },
     specs: {
       type: 'json',
       description: 'Submittal spec sections (id, identifier, title, ...)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'list_submittal_specs' },
     },
     submittalItems: {
       type: 'json',
       description:
         'Submittal items (id, identifier, title, specIdentifier, stateId, statusId, ballInCourtUsers, dueDate, ...)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'list_submittal_items' },
     },
     submittalItem: {
       type: 'json',
       description:
         'The submittal item (id, identifier, title, description, stateId, statusId, ballInCourtUsers, dueDate, ...)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'get_submittal_item' },
     },
     sheets: {
       type: 'json',
       description: 'Sheets (id, number, title, versionSet, isCurrent, tags, viewable, ...)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'list_sheets' },
     },
     versionSets: {
       type: 'json',
       description: 'Version sets (id, name, issuanceDate, collection, ...)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'list_version_sets' },
     },
     exportId: {
       type: 'string',
       description: 'Sheet export job ID',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: ['export_sheets', 'get_sheet_export'] },
     },
     status: {
       type: 'string',
       description: 'Sheet export status: processing, successful, failed',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: ['export_sheets', 'get_sheet_export'] },
     },
     signedUrl: {
       type: 'string',
       description: 'Download URL of the exported PDF (valid one hour)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: ['export_sheets', 'get_sheet_export'] },
     },
     exportError: {
       type: 'json',
       description: 'Export failure (code, title, detail)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: ['export_sheets', 'get_sheet_export'] },
     },
     users: {
       type: 'json',
       description:
         'Project members (id, autodeskId, email, name, companyName, roles, accessLevels, ...)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'list_project_users' },
     },
     companies: {
       type: 'json',
       description: 'Account companies (id, name, trade, addresses, erpId, ...)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'list_companies' },
     },
     pagination: {
       type: 'json',
       description: 'Paging details (limit, offset, totalResults, nextUrl, previousUrl)',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: LIST_OPERATIONS },
     },
     nextOffset: {
       type: 'number',
       description: 'Offset of the next page, or null on the last',
-      condition: FORMA_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: LIST_OPERATIONS },
     },
   },
   triggers: {

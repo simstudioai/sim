@@ -1,6 +1,6 @@
 import { AutodeskIcon } from '@/components/icons'
 import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
-import type { BlockConfig, OutputCondition } from '@/blocks/types'
+import type { BlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { mapperOperation } from '@/blocks/utils'
 import { AEC_REGION_DROPDOWN_OPTIONS } from '@/tools/autodesk/shared'
@@ -91,9 +91,6 @@ const MFG_MODEL_OPERATIONS = ['mfg_get_assembly', 'mfg_get_physical_properties']
 const MFG_FOLDER_OPERATIONS = ['mfg_list_folders', 'mfg_list_items']
 
 const PAGED_OPERATIONS = [...AEC_PAGED_OPERATIONS, ...MFG_PAGED_OPERATIONS]
-
-const AEC_OUTPUT_CONDITION: OutputCondition = { field: 'operation', value: AEC_OPERATIONS }
-const MFG_OUTPUT_CONDITION: OutputCondition = { field: 'operation', value: MFG_OPERATIONS }
 
 function optionalNumber(value: unknown): number | undefined {
   const text = typeof value === 'string' ? value.trim() : value
@@ -676,183 +673,242 @@ export const AutodeskDataModelBlock: BlockConfig = {
     hubs: {
       type: 'json',
       description: 'Hubs (id, name; Fusion also region, hubDataVersion, dataManagementHubId)',
+      condition: { field: 'operation', value: ['aec_list_hubs', 'mfg_list_hubs'] },
     },
     projects: {
       type: 'json',
       description:
         'Projects (id, name, dataManagementProjectId; Fusion also isArchived, projectStatus, fusionWebUrl)',
+      condition: { field: 'operation', value: ['aec_list_projects', 'mfg_list_projects'] },
     },
     elementGroups: {
       type: 'json',
       description:
         'Element groups (id, name, fileUrn, fileVersionUrn, versionNumber, versionCreatedOn, lastModifiedOn, parentFolderId, parentFolderName)',
-      condition: AEC_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'aec_list_element_groups' },
     },
     elements: {
       type: 'json',
       description:
         'Elements (id, name, externalElementId, revitElementId, properties[name, value, displayValue, definitionId, units]; plus elementGroupId, elementGroupName for Query Project Elements)',
-      condition: AEC_OUTPUT_CONDITION,
+      condition: {
+        field: 'operation',
+        value: [
+          'aec_query_elements',
+          'aec_query_project_elements',
+          'aec_list_referencing_elements',
+        ],
+      },
     },
     totalCount: {
       type: 'number',
       description: 'Total elements matching the filter',
-      condition: AEC_OUTPUT_CONDITION,
+      condition: {
+        field: 'operation',
+        value: ['aec_query_elements', 'aec_list_referencing_elements'],
+      },
     },
-    id: { type: 'string', description: 'Element ID (Revit) or item ID (Fusion)' },
-    name: { type: 'string', description: 'Element name (Revit) or item name (Fusion)' },
+    id: {
+      type: 'string',
+      description: 'Element ID (Revit) or item ID (Fusion)',
+      condition: {
+        field: 'operation',
+        value: ['aec_get_element', 'mfg_get_design', 'mfg_get_component'],
+      },
+    },
+    name: {
+      type: 'string',
+      description: 'Element name (Revit) or item name (Fusion)',
+      condition: {
+        field: 'operation',
+        value: ['aec_get_element', 'mfg_get_design', 'mfg_get_component'],
+      },
+    },
     elementGroupId: {
       type: 'string',
       description: 'Element group ID of the element',
-      condition: AEC_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'aec_get_element' },
     },
     elementGroupName: {
       type: 'string',
       description: 'Element group name of the element',
-      condition: AEC_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'aec_get_element' },
     },
     properties: {
       type: 'json',
       description:
         'Element or component properties (name, value, displayValue, definitionId, specification, units; Revit also definitionName)',
+      condition: { field: 'operation', value: ['aec_get_element', 'mfg_get_component'] },
     },
     references: {
       type: 'json',
       description: 'Elements the element references (name, displayValue, elementId, elementName)',
-      condition: AEC_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'aec_get_element' },
     },
     propertyDefinitions: {
       type: 'json',
       description:
         'Property definitions (id, name, specification, description, isHidden, isReadOnly, units)',
-      condition: AEC_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'aec_list_property_definitions' },
     },
     results: {
       type: 'json',
       description:
         'Revit: distinct property values per definition (definitionId, values[value, count]). Fusion: search results (name, score, type, id, matches[propertyId, text])',
+      condition: { field: 'operation', value: ['aec_get_distinct_property_values', 'mfg_search'] },
     },
     definitionId: {
       type: 'string',
       description: 'Property definition ID counted',
-      condition: AEC_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'aec_get_distinct_property_values_by_id' },
     },
     values: {
       type: 'json',
       description: 'Distinct values (value, count)',
-      condition: AEC_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'aec_get_distinct_property_values_by_id' },
     },
     folders: {
       type: 'json',
       description: 'Folders (id, name, path, objectCount, lastModifiedOn)',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_list_folders' },
     },
     items: {
       type: 'json',
       description:
         'Items (type, id, name, extensionType, mimeType, size, lastModifiedOn, tipRootModelId)',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_list_items' },
     },
     type: {
       type: 'string',
       description: 'Item kind, e.g. DesignItem',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_design' },
     },
     extensionType: {
       type: 'string',
       description: 'Item extension type',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_design' },
     },
-    hubId: { type: 'string', description: 'Hub ID of the item', condition: MFG_OUTPUT_CONDITION },
+    hubId: {
+      type: 'string',
+      description: 'Hub ID of the item',
+      condition: { field: 'operation', value: 'mfg_get_design' },
+    },
     hubName: {
       type: 'string',
       description: 'Hub name of the item',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_design' },
     },
     projectId: {
       type: 'string',
       description: 'Project ID of the item',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_design' },
     },
     projectName: {
       type: 'string',
       description: 'Project name of the item',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_design' },
     },
-    modelId: { type: 'string', description: 'Root model ID', condition: MFG_OUTPUT_CONDITION },
-    modelName: { type: 'string', description: 'Root model name', condition: MFG_OUTPUT_CONDITION },
+    modelId: {
+      type: 'string',
+      description: 'Root model ID',
+      condition: {
+        field: 'operation',
+        value: ['mfg_get_design', 'mfg_get_assembly', 'mfg_get_physical_properties'],
+      },
+    },
+    modelName: {
+      type: 'string',
+      description: 'Root model name',
+      condition: {
+        field: 'operation',
+        value: ['mfg_get_design', 'mfg_get_assembly', 'mfg_get_physical_properties'],
+      },
+    },
     componentId: {
       type: 'string',
       description: 'Root component ID',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_design' },
     },
     componentName: {
       type: 'string',
       description: 'Root component name',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_design' },
     },
     partNumber: {
       type: 'string',
       description: 'Root component part number',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: ['mfg_get_design', 'mfg_get_component'] },
     },
     description: {
       type: 'string',
       description: 'Component description',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_component' },
     },
     materialName: {
       type: 'string',
       description: 'Component material name',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_component' },
     },
     component: {
       type: 'json',
       description: 'BOM component (id, name, partNumber, hasChildren, componentState)',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_bom' },
     },
     relations: {
       type: 'json',
       description:
         'BOM rows (id, sequenceNumber, quantity, quantityDisplay, toComponentState, toComponent with its modelId) or assembly relations (id, createdOn, isDistributedDesign, toModelInstanceIndex, fromModelId, fromModelName, toModelId, toModelName)',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: ['mfg_get_bom', 'mfg_get_assembly'] },
     },
     status: {
       type: 'string',
       description: 'Physical properties calculation status',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_physical_properties' },
     },
     mass: {
       type: 'json',
       description: 'Mass (value, displayValue, unit)',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_physical_properties' },
     },
     volume: {
       type: 'json',
       description: 'Volume (value, displayValue, unit)',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_physical_properties' },
     },
     area: {
       type: 'json',
       description: 'Surface area (value, displayValue, unit)',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_physical_properties' },
     },
     density: {
       type: 'json',
       description: 'Density (value, displayValue, unit)',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_physical_properties' },
     },
     boundingBox: {
       type: 'json',
       description: 'Bounding box in cm (length, width, height; each value, displayValue)',
-      condition: MFG_OUTPUT_CONDITION,
+      condition: { field: 'operation', value: 'mfg_get_physical_properties' },
     },
-    data: { type: 'json', description: 'Custom query data' },
+    data: {
+      type: 'json',
+      description: 'Custom query data',
+      condition: { field: 'operation', value: ['aec_custom_query', 'mfg_custom_query'] },
+    },
     pointValue: {
       type: 'number',
       description: 'Rate-limit points the custom query cost (null until Autodesk returns it)',
+      condition: { field: 'operation', value: ['aec_custom_query', 'mfg_custom_query'] },
     },
-    nextCursor: { type: 'string', description: 'Cursor for the next page, or null' },
-    pageSize: { type: 'number', description: 'Results in this page' },
+    nextCursor: {
+      type: 'string',
+      description: 'Cursor for the next page, or null',
+      condition: { field: 'operation', value: PAGED_OPERATIONS },
+    },
+    pageSize: {
+      type: 'number',
+      description: 'Results in this page',
+      condition: { field: 'operation', value: PAGED_OPERATIONS },
+    },
   },
 }
