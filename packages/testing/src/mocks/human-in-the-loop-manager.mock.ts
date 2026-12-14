@@ -56,7 +56,6 @@ const pauseResumeManagerMockFns = {
   mockSetNextResumeAt: vi.fn(),
   mockListPausedExecutions: vi.fn(),
   mockGetPausedExecutionById: vi.fn(),
-  mockGetPausedExecutionDetail: vi.fn(),
   mockGetPausedExecutionSnapshot: vi.fn(),
   mockGetPauseContextDetail: vi.fn(),
   mockGetPausedExecutionView: vi.fn(),
@@ -74,13 +73,13 @@ const pauseResumeManagerMockFns = {
  *
  * `mockCreateResumeAttemptTimeoutController` and `mockExtractResumeBillingAttributionFromSnapshot`
  * are bare, as is every `PauseResumeManager` static (`mockProcessQueuedResumes`,
- * `mockStartResumeExecution`, `mockGetPausedExecutionDetail`, …).
+ * `mockStartResumeExecution`, `mockGetPausedExecutionSnapshot`, …).
  *
  * @example
  * ```ts
  * import { humanInTheLoopManagerMockFns } from '@sim/testing/mocks/human-in-the-loop-manager.mock'
  *
- * humanInTheLoopManagerMockFns.mockGetPausedExecutionDetail.mockResolvedValue(null)
+ * humanInTheLoopManagerMockFns.mockGetPausedExecutionSnapshot.mockResolvedValue(null)
  * ```
  */
 export const humanInTheLoopManagerMockFns = {
@@ -221,7 +220,6 @@ export const humanInTheLoopManagerMock = {
     setNextResumeAt: pauseResumeManagerMockFns.mockSetNextResumeAt,
     listPausedExecutions: pauseResumeManagerMockFns.mockListPausedExecutions,
     getPausedExecutionById: pauseResumeManagerMockFns.mockGetPausedExecutionById,
-    getPausedExecutionDetail: pauseResumeManagerMockFns.mockGetPausedExecutionDetail,
     getPausedExecutionSnapshot: pauseResumeManagerMockFns.mockGetPausedExecutionSnapshot,
     getPauseContextDetail: pauseResumeManagerMockFns.mockGetPauseContextDetail,
     getPausedExecutionView: pauseResumeManagerMockFns.mockGetPausedExecutionView,

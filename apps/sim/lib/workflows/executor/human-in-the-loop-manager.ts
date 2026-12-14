@@ -503,10 +503,6 @@ interface PausedExecutionView extends PausedExecutionSummary {
   queue: ResumeQueueEntrySummary[]
 }
 
-interface PausedExecutionDetail extends PausedExecutionView {
-  executionSnapshot: SerializedSnapshot
-}
-
 interface PauseContextDetail {
   execution: PausedExecutionSummary
   pausePoint: PausePointWithQueue
@@ -3705,24 +3701,6 @@ export class PauseResumeManager {
       .where(pausedExecutionKeyFilter(options))
       .limit(1)
     return row ? PauseResumeManager.buildPausedExecutionView(row) : null
-  }
-
-  /** {@link getPausedExecutionView} plus the execution snapshot a resume restores from. */
-  static async getPausedExecutionDetail(
-    options: PausedExecutionKey
-  ): Promise<PausedExecutionDetail | null> {
-    const [row] = await execDb
-      .select({
-        ...pausedExecutionViewColumns,
-        executionSnapshot: pausedExecutions.executionSnapshot,
-      })
-      .from(pausedExecutions)
-      .where(pausedExecutionKeyFilter(options))
-      .limit(1)
-    if (!row) return null
-
-    const view = await PauseResumeManager.buildPausedExecutionView(row)
-    return view && { ...view, executionSnapshot: row.executionSnapshot as SerializedSnapshot }
   }
 
   /** What a resume restores the run from, whatever kind of pause it waits at. */
