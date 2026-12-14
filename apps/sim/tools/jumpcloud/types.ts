@@ -140,3 +140,33 @@ export interface JumpCloudQueryEventsResponse extends ToolResponse {
     searchAfter: unknown[] | null
   }
 }
+
+export interface JumpCloudLockDeviceParams extends JumpCloudGetDeviceParams {
+  confirmLock: boolean
+}
+
+export interface JumpCloudRestartDeviceParams extends JumpCloudGetDeviceParams {
+  confirmRestart: boolean
+}
+
+export interface JumpCloudEraseDeviceParams extends JumpCloudGetDeviceParams {
+  confirmErase: boolean
+}
+
+export interface JumpCloudDeviceActionResponse extends ToolResponse {
+  output: { deviceId: string; success: boolean }
+}
+
+export interface JumpCloudRunCommandParams extends JumpCloudAuthParams {
+  commandId: string
+  deviceIds: string
+  confirmRunCommand: boolean
+}
+
+export interface JumpCloudRunCommandResponse extends ToolResponse {
+  output: { deviceIds: string[]; queueIds: string[]; workflowInstanceId: string | null }
+}
+
+export interface JumpCloudDeleteUserParams extends JumpCloudUserIdParams {
+  confirmDeleteUser: boolean
+}

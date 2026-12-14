@@ -1,3 +1,4 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import { JumpCloudIcon } from '@/components/icons'
 import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
@@ -15,6 +16,7 @@ const USER_ID_OPERATIONS = [
   'jumpcloud_list_user_devices',
   'jumpcloud_add_user_to_group',
   'jumpcloud_remove_user_from_group',
+  'jumpcloud_delete_user',
 ]
 
 const GROUP_ID_OPERATIONS = [
@@ -23,7 +25,13 @@ const GROUP_ID_OPERATIONS = [
   'jumpcloud_remove_user_from_group',
 ]
 
-const DEVICE_ID_OPERATIONS = ['jumpcloud_get_device', 'jumpcloud_list_device_users']
+const DEVICE_ID_OPERATIONS = [
+  'jumpcloud_get_device',
+  'jumpcloud_list_device_users',
+  'jumpcloud_lock_device',
+  'jumpcloud_restart_device',
+  'jumpcloud_erase_device',
+]
 
 const PROFILE_OPERATIONS = ['jumpcloud_create_user', 'jumpcloud_update_user']
 
@@ -93,7 +101,7 @@ export const JumpCloudBlock: BlockConfig = {
   name: 'JumpCloud',
   description: 'Manage JumpCloud users, groups, and devices',
   longDescription:
-    'Onboard and offboard people in JumpCloud: find, create, update, activate, and suspend users, unlock accounts, reset MFA, expire passwords, manage user group membership, look up devices and who can sign in to them, and query Directory Insights events.',
+    'Onboard and offboard people in JumpCloud: find, create, update, activate, suspend, and delete users, unlock accounts, reset MFA, expire passwords, manage user group membership, look up devices and who can sign in to them, lock, restart, or erase Windows and Linux devices, run saved commands, and query Directory Insights events.',
   docsLink: 'https://docs.sim.ai/integrations/jumpcloud',
   category: 'tools',
   integrationType: IntegrationType.Security,
@@ -142,6 +150,14 @@ export const JumpCloudBlock: BlockConfig = {
         jumpcloud_list_device_users: [
           { text: 'List users of device', field: 'deviceId', core: true },
         ],
+        jumpcloud_lock_device: [{ text: 'Lock device', field: 'deviceId', core: true }],
+        jumpcloud_restart_device: [{ text: 'Restart device', field: 'deviceId', core: true }],
+        jumpcloud_erase_device: [{ text: 'Erase device', field: 'deviceId', core: true }],
+        jumpcloud_run_command: [
+          { text: 'Run command', field: 'commandId', core: true },
+          { text: 'on devices', field: 'deviceIds', core: true },
+        ],
+        jumpcloud_delete_user: [{ text: 'Delete user', field: 'userId', core: true }],
         jumpcloud_query_events: [
           { text: 'Query', field: 'services', core: true },
           { text: 'events since', field: 'startTime', core: true },
@@ -174,6 +190,11 @@ export const JumpCloudBlock: BlockConfig = {
         { label: 'List User Devices', id: 'jumpcloud_list_user_devices' },
         { label: 'List Device Users', id: 'jumpcloud_list_device_users' },
         { label: 'Query Events', id: 'jumpcloud_query_events' },
+        { label: 'Lock Device', id: 'jumpcloud_lock_device' },
+        { label: 'Restart Device', id: 'jumpcloud_restart_device' },
+        { label: 'Run Command', id: 'jumpcloud_run_command' },
+        { label: 'Erase Device', id: 'jumpcloud_erase_device' },
+        { label: 'Delete User', id: 'jumpcloud_delete_user' },
       ],
       value: () => 'jumpcloud_search_users',
     },
@@ -257,6 +278,57 @@ export const JumpCloudBlock: BlockConfig = {
       placeholder: 'JumpCloud device (system) ID',
       condition: { field: 'operation', value: DEVICE_ID_OPERATIONS },
       required: { field: 'operation', value: DEVICE_ID_OPERATIONS },
+    },
+    {
+      id: 'commandId',
+      title: 'Command ID',
+      type: 'short-input',
+      placeholder: 'JumpCloud command ID',
+      condition: { field: 'operation', value: 'jumpcloud_run_command' },
+      required: true,
+    },
+    {
+      id: 'deviceIds',
+      title: 'Device IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated JumpCloud device IDs',
+      condition: { field: 'operation', value: 'jumpcloud_run_command' },
+      required: true,
+    },
+    {
+      id: 'confirmLock',
+      title: 'Confirm Lock',
+      type: 'switch',
+      condition: { field: 'operation', value: 'jumpcloud_lock_device' },
+      required: true,
+    },
+    {
+      id: 'confirmRestart',
+      title: 'Confirm Restart',
+      type: 'switch',
+      condition: { field: 'operation', value: 'jumpcloud_restart_device' },
+      required: true,
+    },
+    {
+      id: 'confirmRunCommand',
+      title: 'Confirm Run Command',
+      type: 'switch',
+      condition: { field: 'operation', value: 'jumpcloud_run_command' },
+      required: true,
+    },
+    {
+      id: 'confirmErase',
+      title: 'Confirm Erase',
+      type: 'switch',
+      condition: { field: 'operation', value: 'jumpcloud_erase_device' },
+      required: true,
+    },
+    {
+      id: 'confirmDeleteUser',
+      title: 'Confirm Delete User',
+      type: 'switch',
+      condition: { field: 'operation', value: 'jumpcloud_delete_user' },
+      required: true,
     },
     {
       id: 'username',
@@ -456,6 +528,11 @@ export const JumpCloudBlock: BlockConfig = {
       'jumpcloud_list_user_devices',
       'jumpcloud_list_device_users',
       'jumpcloud_query_events',
+      'jumpcloud_lock_device',
+      'jumpcloud_restart_device',
+      'jumpcloud_run_command',
+      'jumpcloud_erase_device',
+      'jumpcloud_delete_user',
     ],
     config: {
       tool: (params) => params.operation,
@@ -486,6 +563,11 @@ export const JumpCloudBlock: BlockConfig = {
           ),
           skip: optionalNumber(params.skip),
           exclusionDays: optionalNumber(params.exclusionDays),
+          confirmLock: toBooleanFromInput(params.confirmLock) === true,
+          confirmRestart: toBooleanFromInput(params.confirmRestart) === true,
+          confirmRunCommand: toBooleanFromInput(params.confirmRunCommand) === true,
+          confirmErase: toBooleanFromInput(params.confirmErase) === true,
+          confirmDeleteUser: toBooleanFromInput(params.confirmDeleteUser) === true,
         }
       },
     },
@@ -496,6 +578,16 @@ export const JumpCloudBlock: BlockConfig = {
     userId: { type: 'string', description: 'JumpCloud user ID' },
     groupId: { type: 'string', description: 'JumpCloud user group ID' },
     deviceId: { type: 'string', description: 'JumpCloud device (system) ID' },
+    commandId: { type: 'string', description: 'JumpCloud command ID' },
+    deviceIds: { type: 'string', description: 'Comma-separated devices to run the command on' },
+    confirmLock: { type: 'boolean', description: 'Confirm locking the device' },
+    confirmRestart: { type: 'boolean', description: 'Confirm restarting the device' },
+    confirmRunCommand: {
+      type: 'boolean',
+      description: 'Confirm running the command on the listed devices',
+    },
+    confirmErase: { type: 'boolean', description: 'Confirm permanently erasing the device' },
+    confirmDeleteUser: { type: 'boolean', description: 'Confirm permanently deleting the user' },
     searchTerm: { type: 'string', description: 'Partial text to search users or devices for' },
     searchFields: { type: 'string', description: 'Comma-separated fields to search' },
     filter: { type: 'string', description: 'Exact-match search filter as JSON' },
@@ -538,6 +630,10 @@ export const JumpCloudBlock: BlockConfig = {
     totalCount: { type: 'number', description: 'Total results matching a search' },
     userId: { type: 'string', description: 'User an action was applied to' },
     groupId: { type: 'string', description: 'User group a membership change applied to' },
+    deviceId: { type: 'string', description: 'Device an action was sent to' },
+    deviceIds: { type: 'json', description: 'Devices a command was sent to' },
+    queueIds: { type: 'json', description: 'IDs of the queued command runs' },
+    workflowInstanceId: { type: 'string', description: 'ID JumpCloud gave a command run' },
     success: { type: 'boolean', description: 'Whether JumpCloud accepted the action' },
     groups: {
       type: 'json',

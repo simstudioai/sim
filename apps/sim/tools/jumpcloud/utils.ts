@@ -35,14 +35,14 @@ const JUMPCLOUD_INSIGHTS_ORIGINS: Record<typeof JUMPCLOUD_REGIONS.defaultRegion,
   in: 'https://api.in.jumpcloud.com',
 }
 
-/** JumpCloud organization IDs are opaque alphanumeric ids; anything else could inject a header. */
-const JUMPCLOUD_ORG_ID = /^[A-Za-z0-9]{1,64}$/
+/** JumpCloud IDs are opaque alphanumeric ids; anything else could inject a header or name no object. */
+const JUMPCLOUD_ID = /^[A-Za-z0-9]{1,64}$/
 
 /** Returns the organization ID trimmed, or undefined when none is set; refuses anything else. */
 export function normalizeJumpCloudOrgId(value: string | undefined): string | undefined {
   const orgId = value?.trim()
   if (!orgId) return undefined
-  if (!JUMPCLOUD_ORG_ID.test(orgId)) throw new Error('Invalid JumpCloud organization ID')
+  if (!JUMPCLOUD_ID.test(orgId)) throw new Error('Invalid JumpCloud organization ID')
   return orgId
 }
 
@@ -583,3 +583,49 @@ export function jumpcloudRequiredId(value: unknown, name: string): string {
   if (!id) throw new Error(`${name} is required`)
   return id
 }
+
+/**
+ * The confirmation param of one destructive operation. Each operation has its own, so a
+ * confirmation left on for one never carries over when the operation changes.
+ */
+export function jumpcloudConfirmParam(action: string) {
+  return {
+    type: 'boolean',
+    required: true,
+    visibility: 'user-only',
+    requiresHumanConfirmation: true,
+    description: `Explicit user confirmation to ${action}`,
+  } as const satisfies ToolConfig['params'][string]
+}
+
+/** Refuses a destructive operation unless a person turned its confirmation on. */
+export function requireJumpCloudConfirmation(confirmed: unknown, field: string): void {
+  if (confirmed !== true) throw new Error(`Turn on ${field} before running this`)
+}
+
+/**
+ * The devices a command runs on, from a comma-separated list or a JSON array. Never empty:
+ * JumpCloud runs a command sent without a device list on every device bound to it.
+ */
+export function jumpcloudDeviceIds(value: unknown): string[] {
+  const list =
+    typeof value === 'string' && value.trim().startsWith('[')
+      ? parseJumpCloudJson(value.trim(), 'Device IDs')
+      : value
+  const deviceIds = [...new Set(jumpcloudList(list))]
+  if (deviceIds.length === 0) {
+    throw new Error('List at least one device ID; the command is never sent without one')
+  }
+  if (!deviceIds.every((id) => JUMPCLOUD_ID.test(id))) {
+    throw new Error('Device IDs must be JumpCloud device IDs separated by commas')
+  }
+  return deviceIds
+}
+
+export const JUMPCLOUD_DEVICE_ACTION_OUTPUTS = {
+  deviceId: { type: 'string', description: 'The device the action was sent to' },
+  success: {
+    type: 'boolean',
+    description: 'Whether JumpCloud accepted the action; an offline device runs it when it returns',
+  },
+} as const satisfies Record<string, OutputProperty>

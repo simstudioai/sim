@@ -999,6 +999,11 @@ const NETSUITE_TOOL_IDS = [
   'netsuite_upsert_record',
 ] as const
 
+const JUMPCLOUD_TOOL_IDS = [
+  'jumpcloud_erase_device',
+  'jumpcloud_lock_device',
+  'jumpcloud_restart_device',
+] as const
 const OKTA_TOOL_IDS = ['okta_update_group'] as const
 const SALESFORCE_TOOL_IDS = ['salesforce_update_custom_field'] as const
 
@@ -1778,6 +1783,9 @@ registerFamily(handlerLoaders, MICROSOFT_AD_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, NETSUITE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/netsuite/execute-tool')).executeNetsuiteTool
+})
+registerFamily(handlerLoaders, JUMPCLOUD_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/jumpcloud/execute-tool')).executeJumpCloudTool
 })
 registerFamily(handlerLoaders, OKTA_TOOL_IDS, async () => {
   return (await import('@/lib/internal/okta/execute-tool')).executeOktaTool
