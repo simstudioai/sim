@@ -301,6 +301,17 @@ describe('AWS Bedrock as the only LLM provider', () => {
     )
   })
 
+  it('keeps a reference when its key moves to the numbered name', async () => {
+    install({ MY_KEY: 'sk-rotated', OPENAI_API_KEY: `\${MY_KEY}` })
+    installation.containerEnv = ['OPENAI_API_KEY=sk-old']
+    mockSelect.mockResolvedValue('openai')
+    mockPassword.mockReset().mockResolvedValue('')
+
+    await runFeatureSetup('llm', [])
+
+    expect(writtenEnv()).toEqual({ MY_KEY: 'sk-rotated', OPENAI_API_KEY_1: `\${MY_KEY}` })
+  })
+
   it.each([
     ['warns', 'text-embedding-3-small', 1],
     ['stays quiet', BEDROCK_ONLY.KB_EMBEDDING_MODEL, 0],

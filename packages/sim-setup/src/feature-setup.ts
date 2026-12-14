@@ -22,7 +22,7 @@ import {
 } from './capability-setup'
 import { isBedrockOnly } from './capability-status'
 import { type ConfigurationSource, discoverConfigurationSources } from './configuration-sources'
-import { type EnvTarget, readEnvFile, reconcileEnvValues } from './env-files'
+import { type EnvTarget, holdsReference, readEnvFile, reconcileEnvValues } from './env-files'
 import * as p from './prompter'
 import { chatFlagValues, mothershipOverride, promptCopilotKey } from './steps'
 import { theme } from './theme'
@@ -261,6 +261,24 @@ export function resolveFeatureSetupDestination(
   return { source, target: 'sim', vars: source.values, deployment: 'development' }
 }
 
+/** Swaps each kept value back to the reference it was resolved from, also when its key is renamed. */
+function restoreReferences(
+  { target, vars }: FeatureSetupDestination,
+  remove: readonly string[],
+  values: Record<string, string>
+): Record<string, string> {
+  const file = readEnvFile(target)
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => {
+      const candidates = file.vars.has(key) ? [key] : remove
+      const source = candidates.find(
+        (name) => holdsReference(file, name) && vars.get(name) === value
+      )
+      return [key, (source && file.vars.get(source)) ?? value]
+    })
+  )
+}
+
 export async function runFeatureSetup(feature: string, args: readonly string[]): Promise<void> {
   if (!isSetupFeatureId(feature)) {
     throw new Error(`Unknown setup feature "${feature}". Expected: ${SETUP_FEATURE_USAGE}`)
@@ -294,12 +312,7 @@ export async function runFeatureSetup(feature: string, args: readonly string[]):
     throw new Error(`Setup feature ${feature} has no handler`)
   }
 
-  if (destination.deployment === 'compose') {
-    for (const [key, text] of readEnvFile('root').vars) {
-      if (values[key] !== undefined && values[key] === vars.get(key)) values[key] = text
-    }
-  }
-  reconcileEnvValues(target, remove, values)
+  reconcileEnvValues(target, remove, restoreReferences(destination, remove, values))
   const label = SETUP_FEATURES.find((item) => item.id === feature)?.label
   p.outro(
     theme.accent(

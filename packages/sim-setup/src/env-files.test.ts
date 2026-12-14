@@ -87,6 +87,7 @@ describe('reconcileEnvContent', () => {
     expect(reconcileEnvContent(content, ['BASE', 'OLD', 'STALE'], { KEY_1: `\${OLD}` })).toBe(
       `BASE=sk\nOLD=\${BASE}\nKEY_1=\${OLD}\nOTHER=\${STALE}\n`
     )
+    expect(reconcileEnvContent(content, ['BASE'], { KEY_1: `\${OLD}` })).toBe(content)
     expect(reconcileEnvContent(content, ['BASE', 'OLD', 'STALE'], { KEY_1: 'new' })).toBe(
       `KEY_1=new\nOTHER=\${STALE}\n`
     )

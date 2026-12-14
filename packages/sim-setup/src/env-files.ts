@@ -210,13 +210,12 @@ export function reconcileEnvContent(
     if (reference && reference === current) continue
     reconciled = upsertEnvText(reconciled, key, reference ?? formatEnvValue(key, value))
   }
-  const removalKeys = new Set(remove.filter((key) => !Object.hasOwn(values, key)))
+  const removalKeys = new Set(remove)
   const updated = parseVerbatim(reconciled)
-  const kept = Object.keys(values)
+  const kept = new Set(Object.keys(values))
   for (const key of kept) {
-    for (const name of referencedNames(updated.get(key))) {
-      if (removalKeys.delete(name)) kept.push(name)
-    }
+    removalKeys.delete(key)
+    for (const name of referencedNames(updated.get(key))) kept.add(name)
   }
   return reconciled
     .split('\n')
