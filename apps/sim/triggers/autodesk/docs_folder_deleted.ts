@@ -1,6 +1,6 @@
 import { AutodeskIcon } from '@/components/icons'
 import {
-  autodeskDocsTriggerOptions,
+  autodeskFormaTriggerOptions,
   autodeskSetupInstructions,
   buildAutodeskDataManagementOutputs,
   buildAutodeskTriggerFields,
@@ -18,7 +18,7 @@ export const autodeskDocsFolderDeletedTrigger: TriggerConfig = {
 
   subBlocks: buildTriggerSubBlocks({
     triggerId: 'autodesk_docs_folder_deleted',
-    triggerOptions: autodeskDocsTriggerOptions,
+    triggerOptions: autodeskFormaTriggerOptions,
     setupInstructions: autodeskSetupInstructions('Folder Deleted'),
     fieldsBeforeWebhookUrl: buildAutodeskTriggerFields('autodesk_docs_folder_deleted'),
   }),

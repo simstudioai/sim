@@ -19,7 +19,6 @@ export const autodeskFormaIssueCreatedTrigger: TriggerConfig = {
   subBlocks: buildTriggerSubBlocks({
     triggerId: 'autodesk_forma_issue_created',
     triggerOptions: autodeskFormaTriggerOptions,
-    includeDropdown: true,
     setupInstructions: autodeskSetupInstructions('Issue Created'),
     fieldsBeforeWebhookUrl: buildAutodeskTriggerFields('autodesk_forma_issue_created'),
   }),

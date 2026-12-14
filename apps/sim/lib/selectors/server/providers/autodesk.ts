@@ -248,28 +248,27 @@ async function executeFolders(args: ExecuteServerSelectorArgs) {
 const credential = { kind: 'stored', field: 'oauthCredential', serviceIds: ['autodesk'] } as const
 
 /**
- * Every block whose picker (or trigger field) uses each key. Named here because the Autodesk blocks
- * are previews, absent from the integration catalog the gate otherwise derives them from.
+ * The block whose pickers (and trigger fields) use these keys. Named here because the Autodesk
+ * blocks are previews, absent from the integration catalog the gate otherwise derives them from.
  */
-const hubAndProjectBlockTypes = ['autodesk_docs', 'autodesk_forma'] as const
-const folderBlockTypes = ['autodesk_docs'] as const
+const integrationBlockTypes = ['autodesk_forma'] as const
 
 export const autodeskSelectorAttachments = {
   'autodesk.hubs': {
     credential,
-    integrationBlockTypes: hubAndProjectBlockTypes,
+    integrationBlockTypes,
     destination: 'fixed',
     execute: executeHubs,
   },
   'autodesk.projects': {
     credential,
-    integrationBlockTypes: hubAndProjectBlockTypes,
+    integrationBlockTypes,
     destination: 'fixed',
     execute: executeProjects,
   },
   'autodesk.folders': {
     credential,
-    integrationBlockTypes: folderBlockTypes,
+    integrationBlockTypes,
     destination: 'fixed',
     execute: executeFolders,
   },

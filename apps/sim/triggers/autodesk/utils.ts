@@ -74,7 +74,13 @@ export function getAutodeskTriggerEvent(triggerId: string): AutodeskTriggerEvent
     : undefined
 }
 
-export const autodeskDocsTriggerOptions = [
+export const autodeskModelDerivativeTriggerOptions = [
+  { label: 'Translation Finished', id: 'autodesk_model_derivative_translation_finished' },
+  { label: 'Translation Progress', id: 'autodesk_model_derivative_translation_updated' },
+]
+
+/** Trigger options of the Autodesk Forma block: Autodesk Docs file and folder events, then issues. */
+export const autodeskFormaTriggerOptions = [
   { label: 'File Version Added', id: 'autodesk_docs_version_added' },
   { label: 'File Version Modified', id: 'autodesk_docs_version_modified' },
   { label: 'File Version Deleted', id: 'autodesk_docs_version_deleted' },
@@ -84,14 +90,6 @@ export const autodeskDocsTriggerOptions = [
   { label: 'Folder Modified', id: 'autodesk_docs_folder_modified' },
   { label: 'Folder Moved', id: 'autodesk_docs_folder_moved' },
   { label: 'Folder Deleted', id: 'autodesk_docs_folder_deleted' },
-]
-
-export const autodeskModelDerivativeTriggerOptions = [
-  { label: 'Translation Finished', id: 'autodesk_model_derivative_translation_finished' },
-  { label: 'Translation Progress', id: 'autodesk_model_derivative_translation_updated' },
-]
-
-export const autodeskFormaTriggerOptions = [
   { label: 'Issue Created', id: 'autodesk_forma_issue_created' },
   { label: 'Issue Updated', id: 'autodesk_forma_issue_updated' },
   { label: 'Issue Deleted', id: 'autodesk_forma_issue_deleted' },

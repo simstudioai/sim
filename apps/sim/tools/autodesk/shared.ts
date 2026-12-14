@@ -75,7 +75,7 @@ export const AUTODESK_REGION_DROPDOWN_OPTIONS: Array<{ label: string; id: string
   })),
 ]
 
-/** Region dropdown options for the AEC Data Model block: the blank option sends US. */
+/** Region dropdown options for the Revit (AEC Data Model) operations: the blank option sends US. */
 export const AEC_REGION_DROPDOWN_OPTIONS = AUTODESK_REGION_DROPDOWN_OPTIONS.map((option) =>
   option.id === '' ? { ...option, label: 'Default (US)' } : option
 )
@@ -87,7 +87,7 @@ export const DESIGN_AUTOMATION_REGIONS = [
   'DEU',
 ] as const satisfies readonly AutodeskRegion[]
 
-/** Region dropdown options for the Design Automation block: the connection default plus its three regions. */
+/** Region dropdown options for the Design Automation operations: the connection default plus their three regions. */
 export const DESIGN_AUTOMATION_REGION_DROPDOWN_OPTIONS = AUTODESK_REGION_DROPDOWN_OPTIONS.filter(
   (option) =>
     option.id === '' || (DESIGN_AUTOMATION_REGIONS as readonly string[]).includes(option.id)
@@ -100,7 +100,7 @@ export const DESIGN_AUTOMATION_REGION_DROPDOWN_OPTIONS = AUTODESK_REGION_DROPDOW
  */
 export const MFG_REGIONS = ['US', 'IND', 'DEU'] as const satisfies readonly AutodeskRegion[]
 
-/** Region dropdown options for the Manufacturing Data Model block: blank (US) plus {@link MFG_REGIONS}. */
+/** Region dropdown options for the Fusion (Manufacturing Data Model) operations: blank (US) plus {@link MFG_REGIONS}. */
 export const MFG_REGION_DROPDOWN_OPTIONS = AUTODESK_REGION_DROPDOWN_OPTIONS.filter(
   (option) => option.id === '' || (MFG_REGIONS as readonly string[]).includes(option.id)
 ).map((option) => (option.id === '' ? { ...option, label: 'Default (US)' } : option))

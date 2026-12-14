@@ -1,6 +1,6 @@
 import { AutodeskIcon } from '@/components/icons'
 import {
-  autodeskDocsTriggerOptions,
+  autodeskFormaTriggerOptions,
   autodeskSetupInstructions,
   buildAutodeskDataManagementOutputs,
   buildAutodeskTriggerFields,
@@ -18,7 +18,7 @@ export const autodeskDocsVersionModifiedTrigger: TriggerConfig = {
 
   subBlocks: buildTriggerSubBlocks({
     triggerId: 'autodesk_docs_version_modified',
-    triggerOptions: autodeskDocsTriggerOptions,
+    triggerOptions: autodeskFormaTriggerOptions,
     setupInstructions: autodeskSetupInstructions('File Version Modified'),
     fieldsBeforeWebhookUrl: buildAutodeskTriggerFields('autodesk_docs_version_modified'),
   }),
