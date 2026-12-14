@@ -39,3 +39,13 @@ export function workspaceFeatureDiscoveryQuery(workspaceId: string) {
     offset: 0,
   } as const satisfies DiscoverAccessRequestsQuery
 }
+
+/** Every connector with its state, under one key for the picker and the controls that open it. */
+export function knowledgeConnectorDiscoveryQuery(scope: AccessRequestScope) {
+  return {
+    ...scope,
+    targetKind: 'knowledge_connector',
+    limit: 100,
+    offset: 0,
+  } as const satisfies DiscoverAccessRequestsQuery
+}

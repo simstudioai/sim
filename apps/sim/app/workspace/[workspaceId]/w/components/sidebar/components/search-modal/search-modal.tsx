@@ -89,6 +89,7 @@ import {
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { SIDEBAR_SCROLL_EVENT } from '@/app/workspace/[workspaceId]/w/components/sidebar/sidebar'
 import { useWorkspaceAccessRequestFeatures } from '@/ee/access-requests/components/permission-access-boundary'
+import { useKnowledgeConnectorAccess } from '@/ee/access-requests/components/use-knowledge-connector-access'
 import { useFolderMap } from '@/hooks/queries/folders'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
 import { useTablesList } from '@/hooks/queries/tables'
@@ -178,9 +179,12 @@ function SearchModalContent({
   const {
     config: permissionConfig,
     isCapabilityAllowed,
-    hasAllowedKnowledgeConnector,
     isInvitationsDisabled,
   } = usePermissionConfig()
+  const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess(
+    { kind: 'workspace', workspaceId },
+    canEdit && pageContext === 'knowledgeBase'
+  )
   const openFileId = typeof params.fileId === 'string' ? params.fileId : undefined
   const canShareOpenFile = useCanOpenFileShare(workspaceId, openFileId)
   const canUseChat = Boolean(deployment.chatEnabled) && isCapabilityAllowed('copilot.use')
@@ -608,7 +612,7 @@ function SearchModalContent({
         },
         {
           id: 'knowledge-base-new-connector',
-          allowed: hasAllowedKnowledgeConnector,
+          allowed: canAddConnector,
           name: 'New connector',
           keywords: 'add sync source connect',
           icon: Integration,
@@ -688,7 +692,7 @@ function SearchModalContent({
   }, [
     workspaceId,
     isCapabilityAllowed,
-    hasAllowedKnowledgeConnector,
+    canAddConnector,
     isInvitationsDisabled,
     canShareOpenFile,
     canEdit,

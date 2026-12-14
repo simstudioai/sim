@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import {
   Checkbox,
   Chip,
@@ -76,7 +76,8 @@ import {
 import { useGitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
-import { RequestMoreAccess } from '@/ee/access-requests/components/request-more-access'
+import { RequestAccessAction } from '@/ee/access-requests/components/request-access-action'
+import { useKnowledgeConnectorAccess } from '@/ee/access-requests/components/use-knowledge-connector-access'
 import { useCreateConnector } from '@/hooks/queries/kb/connectors'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 import { useSourceAccounts } from '@/hooks/queries/source-accounts'
@@ -160,6 +161,7 @@ export function AddConnectorModal({
     setupDraftKey ? useConnectorSetupStore.getState().getDraft(setupDraftKey) : undefined
   )
   const [step, setStep] = useState<Step>(() => (initialType ? 'configure' : 'select-type'))
+  const connectorAccess = useKnowledgeConnectorAccess(scope, step === 'select-type')
   const [selectedType, setSelectedType] = useState<string | null>(initialType)
   const [syncInterval, setSyncInterval] = useState(
     isSearchIndex ? SIM_SEARCH_SYNC_INTERVAL_MINUTES : initialSyncIntervalMinutes
@@ -624,17 +626,16 @@ export function AddConnectorModal({
   }
 
   const term = searchTerm.toLowerCase().trim()
-  const entries = CONNECTOR_ENTRIES.filter(
-    ([type, config]) =>
-      (!isSearchIndex || config.search) && isCapabilityAllowed('knowledge.connectors', type)
+  const isListed = (config: ConnectorMeta) =>
+    (!isSearchIndex || config.search) &&
+    (config.name.toLowerCase().includes(term) || config.description.toLowerCase().includes(term))
+  const availableEntries = CONNECTOR_ENTRIES.filter(
+    ([type, config]) => isListed(config) && connectorAccess.isAvailable(type)
   )
-  const filteredEntries = term
-    ? entries.filter(
-        ([, config]) =>
-          config.name.toLowerCase().includes(term) ||
-          config.description.toLowerCase().includes(term)
-      )
-    : entries
+  const requestableEntries = connectorAccess.requestable.flatMap(({ type, pendingRequestId }) => {
+    const config = CONNECTOR_META_REGISTRY[type]
+    return config && isListed(config) ? [{ type, config, pendingRequestId }] : []
+  })
 
   return (
     <>
@@ -685,7 +686,7 @@ export function AddConnectorModal({
               />
               <div className='max-h-[390px] min-h-0 overflow-y-auto [scrollbar-gutter:stable]'>
                 <div className='flex flex-col gap-0.5 pt-2.5 pr-1 pb-4.5'>
-                  {filteredEntries.map(([type, config]) => (
+                  {availableEntries.map(([type, config]) => (
                     <ConnectorTypeCard
                       key={type}
                       type={type}
@@ -693,16 +694,40 @@ export function AddConnectorModal({
                       onClick={() => handleSelectType(type)}
                     />
                   ))}
-                  {filteredEntries.length === 0 && (
-                    <SettingsEmptyState variant='inline'>
-                      {entries.length === 0 ? 'No sources available' : 'No sources found'}
-                    </SettingsEmptyState>
+                  {requestableEntries.map(({ type, config, pendingRequestId }) => (
+                    <ConnectorTypeCard
+                      key={type}
+                      type={type}
+                      config={config}
+                      trailing={
+                        <RequestAccessAction
+                          scope={scope}
+                          target={{ kind: 'knowledge_connector', id: type }}
+                          label={config.name}
+                          pendingRequestId={pendingRequestId}
+                        />
+                      }
+                    />
+                  ))}
+                  {connectorAccess.hasFailed ? (
+                    <SettingsQueryErrorState
+                      variant='inline'
+                      error={connectorAccess.discovery.error}
+                      isRetrying={connectorAccess.discovery.isFetching}
+                      fallback='Failed to load the sources you can request'
+                      onRetry={() => void connectorAccess.discovery.refetch()}
+                    />
+                  ) : (
+                    availableEntries.length + requestableEntries.length === 0 && (
+                      <SettingsEmptyState variant='inline'>
+                        {connectorAccess.discovery.isLoading
+                          ? 'Loading...'
+                          : term
+                            ? 'No sources found'
+                            : 'No sources available'}
+                      </SettingsEmptyState>
+                    )
                   )}
-                  <RequestMoreAccess
-                    scope={scope}
-                    kind='knowledge_connector'
-                    prompt='Need another source?'
-                  />
                 </div>
               </div>
             </div>
@@ -1084,10 +1109,12 @@ export function AddConnectorModal({
 interface ConnectorTypeCardProps {
   type: string
   config: ConnectorMeta
-  onClick: () => void
+  /** Opens the connector's setup; leave it out for one the viewer can only request. */
+  onClick?: () => void
+  trailing?: ReactNode
 }
 
-function ConnectorTypeCard({ type, config, onClick }: ConnectorTypeCardProps) {
+function ConnectorTypeCard({ type, config, onClick, trailing }: ConnectorTypeCardProps) {
   return (
     <SettingsResourceRow
       iconVariant='custom'
@@ -1096,7 +1123,8 @@ function ConnectorTypeCard({ type, config, onClick }: ConnectorTypeCardProps) {
       description={config.description}
       onClick={onClick}
       clickLabel={config.name}
-      navigable
+      navigable={Boolean(onClick)}
+      trailing={trailing}
     />
   )
 }

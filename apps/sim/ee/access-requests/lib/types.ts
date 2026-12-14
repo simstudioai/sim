@@ -90,7 +90,6 @@ export type AccessRequestPreview = Omit<
 
 /** The kinds a list can send a viewer to request, and what the catalog calls each. */
 export const ACCESS_REQUEST_CATALOG_KINDS = {
-  knowledge_connector: 'knowledge base connectors',
   provider: 'model providers',
 } as const
 
