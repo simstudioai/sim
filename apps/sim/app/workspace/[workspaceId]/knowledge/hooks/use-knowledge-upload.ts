@@ -59,7 +59,7 @@ export interface UseKnowledgeUploadOptions {
   workspaceId?: string
 }
 
-class KnowledgeUploadError extends Error {
+export class KnowledgeUploadError extends Error {
   constructor(
     message: string,
     public code: string,
@@ -187,7 +187,7 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
         `Failed to upload ${failed.length} of ${files.length} files: ${failed
           .map(({ file, error }) => `${file.name} (${error.message})`)
           .join(', ')}`,
-        'PARTIAL_UPLOAD_FAILURE',
+        succeeded.length > 0 ? 'PARTIAL_UPLOAD_FAILURE' : 'UPLOAD_FAILED',
         { failedFiles: failed, uploadedDocuments: succeeded }
       )
     }
@@ -231,7 +231,7 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
       /**
        * A partial batch failure still created every document that did upload, so the caches
        * must reconcile on this path too — otherwise the list is missing rows that exist until
-       * its staleTime expires. Admission failures create nothing and need no refetch.
+       * its staleTime expires. When nothing uploaded there is nothing to refetch.
        */
       if (err instanceof KnowledgeUploadError && err.code === 'PARTIAL_UPLOAD_FAILURE') {
         void invalidateKnowledgeCaches(knowledgeBaseId)

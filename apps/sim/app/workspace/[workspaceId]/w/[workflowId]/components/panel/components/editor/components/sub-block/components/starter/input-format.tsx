@@ -269,8 +269,9 @@ function FieldFormat({
     }
 
     const files = parseInputFormatFiles(field.value)
-    const next = controlValueToFiles(update(filesToControlValue(files)), files)
-    const value = serializeInputFormatFiles(next)
+    const updated = update(filesToControlValue(files))
+    if (updated === undefined) return false
+    const value = serializeInputFormatFiles(controlValueToFiles(updated, files))
     setStoreValueRef.current(current.map((f) => (f.id === id ? { ...f, value } : f)))
     return true
   }

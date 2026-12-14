@@ -165,6 +165,9 @@ export async function exportWorkflowsToZip(workflows: WorkflowExportData[]): Pro
   return await zip.generateAsync({ type: 'blob' })
 }
 
+/** The longest folder name the API accepts. */
+const MAX_FOLDER_NAME_LENGTH = 255
+
 /**
  * Numbers folders that would otherwise share a ZIP path with a sibling: folders selected from
  * different parents can have the same name, and names can differ only in characters a path
@@ -176,8 +179,9 @@ function uniquifyFolderPaths(folders: FolderExportData[]): FolderExportData[] {
   return folders.map((folder) => {
     const pathKey = (name: string) => `${folder.parentId ?? ''}/${sanitizePathSegment(name)}`
     let name = folder.name
-    for (let suffix = 1; taken.has(pathKey(name)); suffix++) {
-      name = `${folder.name} (${suffix})`
+    for (let count = 1; taken.has(pathKey(name)); count++) {
+      const suffix = ` (${count})`
+      name = `${folder.name.slice(0, MAX_FOLDER_NAME_LENGTH - suffix.length)}${suffix}`
     }
     taken.add(pathKey(name))
     return { ...folder, name }

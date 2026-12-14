@@ -18,24 +18,27 @@ import { expect, it, vi } from 'vitest'
 
 const { mockUpload } = vi.hoisted(() => ({ mockUpload: vi.fn() }))
 
-vi.mock('@sim/emcn', () => {
-  const Passthrough = ({ children }: { children?: ReactNode }) => <div>{children}</div>
-  const Empty = () => null
-  return {
-    ...emcnMock,
-    Badge: Passthrough,
-    Button: Empty,
-    Combobox: Empty,
-    Expandable: Passthrough,
-    ExpandableContent: Passthrough,
-    Input: Empty,
-    Label: Passthrough,
-    Tooltip: { Root: Passthrough, Trigger: Passthrough, Content: Empty },
-    languages: {},
-    highlight: (code: string) => code,
-    handleKeyboardActivation: () => {},
-  }
-})
+function Passthrough({ children }: { children?: ReactNode }) {
+  return <div>{children}</div>
+}
+function Empty() {
+  return null
+}
+
+vi.mock('@sim/emcn', () => ({
+  ...emcnMock,
+  Badge: Passthrough,
+  Button: Empty,
+  Combobox: Empty,
+  Expandable: Passthrough,
+  ExpandableContent: Passthrough,
+  Input: Empty,
+  Label: Passthrough,
+  Tooltip: { Root: Passthrough, Trigger: Passthrough, Content: Empty },
+  languages: {},
+  highlight: (code: string) => code,
+  handleKeyboardActivation: () => {},
+}))
 vi.mock('@sim/emcn/icons', () => emcnIconsMock)
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 vi.mock('@/lib/uploads/client/session-upload', () => ({

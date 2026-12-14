@@ -33,8 +33,11 @@ import {
 } from '@/lib/uploads/client/admission'
 import { formatFileSize, validateKnowledgeBaseFile } from '@/lib/uploads/utils/file'
 import { ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
-import { useKnowledgeUpload } from '@/app/workspace/[workspaceId]/knowledge/hooks/use-knowledge-upload'
-import { useCreateKnowledgeBase } from '@/hooks/queries/kb/knowledge'
+import {
+  KnowledgeUploadError,
+  useKnowledgeUpload,
+} from '@/app/workspace/[workspaceId]/knowledge/hooks/use-knowledge-upload'
+import { useCreateKnowledgeBase, useDeleteKnowledgeBase } from '@/hooks/queries/kb/knowledge'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 
 const logger = createLogger('CreateBaseModal')
@@ -177,6 +180,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
 
   const { isCapabilityAllowed } = usePermissionConfig()
   const createKnowledgeBaseMutation = useCreateKnowledgeBase()
+  const deleteKnowledgeBaseMutation = useDeleteKnowledgeBase()
 
   const [submitStatus, setSubmitStatus] = useState<SubmitStatus | null>(null)
   const [files, setFiles] = useState<File[]>([])
@@ -267,7 +271,8 @@ export const CreateBaseModal = memo(function CreateBaseModal({
     setFiles((prev) => prev.filter((_, i) => i !== index))
   }
 
-  const isSubmitting = createKnowledgeBaseMutation.isPending || isUploading
+  const isSubmitting =
+    createKnowledgeBaseMutation.isPending || deleteKnowledgeBaseMutation.isPending || isUploading
 
   const onInvalid = (formErrors: FieldErrors<FormInputValues>) => {
     const firstMessage = Object.values(formErrors).find(
@@ -313,11 +318,22 @@ export const CreateBaseModal = memo(function CreateBaseModal({
           logger.info(`Successfully uploaded ${uploadedFiles.length} files`)
           logger.info(`Started processing ${uploadedFiles.length} documents in the background`)
         } catch (uploadError) {
-          /**
-           * The knowledge base and any uploaded files exist by now, so submitting this form
-           * again would create a second one. It closes, and the files are added from there.
-           */
           logger.error('Failed to upload files to the new knowledge base', { error: uploadError })
+          const hasUploadedFiles =
+            uploadError instanceof KnowledgeUploadError &&
+            uploadError.code === 'PARTIAL_UPLOAD_FAILURE'
+          if (!hasUploadedFiles) {
+            /** Nothing to keep: clear the way for this form to be submitted again. */
+            try {
+              await deleteKnowledgeBaseMutation.mutateAsync({
+                knowledgeBaseId: newKnowledgeBase.id,
+              })
+            } catch (deleteError) {
+              logger.error('Failed to delete the empty knowledge base', { error: deleteError })
+            }
+            throw uploadError
+          }
+          /** Submitting this form again would create a second one, so it closes. */
           toast.error(`Created "${newKnowledgeBase.name}", but not every file uploaded`, {
             description: getErrorMessage(uploadError, 'Add the files again.'),
             duration: 0,

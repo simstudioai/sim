@@ -9,7 +9,6 @@ import { generateShortId } from '@sim/utils/id'
 import { randomFloat } from '@sim/utils/random'
 import { useQueryClient } from '@tanstack/react-query'
 import { Progress } from '@/components/ui/progress'
-import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { fileDeleteContract } from '@/lib/api/contracts/storage-transfer'
 import { ROOT_FOLDER_PATH } from '@/lib/folders/paths'
@@ -149,9 +148,10 @@ type FileUploadValue = UploadedFile | UploadedFile[] | null
 
 /**
  * Computes the next value from the files on the field when it is written. An upload can take
- * long enough for the field to be edited, or unmounted, after it started.
+ * long enough for the field to be edited, or unmounted, after it started. Returning undefined
+ * leaves the field as it is.
  */
-export type FileValueUpdate = (current: UploadedFile[]) => FileUploadValue
+export type FileValueUpdate = (current: UploadedFile[]) => FileUploadValue | undefined
 
 function toFileArray(value: FileUploadValue | undefined): UploadedFile[] {
   return Array.isArray(value) ? value : value ? [value] : []
@@ -238,7 +238,6 @@ interface SingleFileSelectorProps {
   disabled: boolean
   isLoading: boolean
   truncateMiddle: (text: string, start?: number, end?: number) => string
-  isDeleting: boolean
   workflowSearchHighlight?: ReturnType<typeof getWorkflowSearchLabelHighlight>
 }
 
@@ -261,7 +260,6 @@ function SingleFileSelector({
   disabled,
   isLoading,
   truncateMiddle,
-  isDeleting,
   workflowSearchHighlight,
 }: SingleFileSelectorProps) {
   const displayLabel = `${truncateMiddle(file.name, 20, 12)} (${workspaceFileSizeLabel(file.size)})`
@@ -302,7 +300,7 @@ function SingleFileSelector({
         isLoadingMore={isLoadingMore}
         onLoadMore={onLoadMore}
         placeholder={isLoading ? 'Loading files...' : 'Select or upload file'}
-        disabled={disabled || isDeleting}
+        disabled={disabled}
         editable={true}
         filterOptions={isEditing}
         isLoading={isLoading}
@@ -323,13 +321,8 @@ function SingleFileSelector({
         variant='ghost'
         className='-translate-y-1/2 absolute top-1/2 right-[28px] z-10 size-6 p-0'
         onClick={onClear}
-        disabled={isDeleting}
       >
-        {isDeleting ? (
-          <div className='size-4 animate-spin rounded-full border-[1.5px] border-current border-t-transparent' />
-        ) : (
-          <X className='size-4 opacity-50 hover-hover:opacity-100' />
-        )}
+        <X className='size-4 opacity-50 hover-hover:opacity-100' />
       </Button>
     </div>
   )
@@ -367,7 +360,7 @@ export function FileUpload({
    * owns persistence; in store mode we write through the subblock store and notify
    * collaborators.
    *
-   * An upload or removal can finish after the field closed. The stores hold only the active
+   * An upload can finish after the field closed. The stores hold only the active
    * workflow, so a write after leaving it would land in another one, and a tool's field
    * reaches its block only through the mounted tool editor.
    */
@@ -384,7 +377,9 @@ export function FileUpload({
       if (isControlled) return onValueChange(update)
 
       const stored = useSubBlockStore.getState().getValue(blockId, subBlockId) as FileUploadValue
-      setStoreValue(update(toFileArray(stored)))
+      const next = update(toFileArray(stored))
+      if (next === undefined) return false
+      setStoreValue(next)
       useWorkflowStore.getState().triggerUpdate()
       return true
     },
@@ -395,8 +390,6 @@ export function FileUpload({
   const [uploadProgress, setUploadProgress] = useState(0)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [inputValue, setInputValue] = useState('')
-
-  const [deletingFiles, setDeletingFiles] = useState<Record<string, boolean>>({})
 
   const { workspaceId } = useWorkflowScope()
 
@@ -425,12 +418,6 @@ export function FileUpload({
   const sizeBudget = {
     maxFileBytes: maxSizeInBytes,
     maxTotalBytes: maxTotalSize === undefined ? undefined : maxTotalSize * BYTES_PER_MB,
-  }
-
-  /** Shows an error on the field, or as a toast once the field has closed. */
-  const reportError = (title: string, message: string) => {
-    if (fileInputRef.current) setUploadError(message)
-    else toast.error(title, { description: message })
   }
 
   const showRejection = (message: string) => {
@@ -695,6 +682,7 @@ export function FileUpload({
       })
     }, 200)
 
+    const replacedPath = filesArray[0]?.path
     const uploadedFiles: UploadedFile[] = []
     const failures = [...rejections]
 
@@ -734,16 +722,21 @@ export function FileUpload({
       setTimeout(clearUploads, 500)
     } else {
       clearUploads()
-      reportError('Failed to upload files', failures.join('; '))
+      const message = failures.join('; ')
+      /** The field's own error is gone once the field has closed. */
+      if (fileInputRef.current) setUploadError(message)
+      else toast.error('Failed to upload files', { description: message })
     }
 
     if (uploadedFiles.length > 0) {
       void invalidateWorkspaceFileReads(queryClient, workspaceId)
       void queryClient.invalidateQueries({ queryKey: workspaceFilesKeys.storageInfo() })
 
-      const wasAdded = commitValue((current) =>
-        multiple ? mergeFiles(current, uploadedFiles) : uploadedFiles[0]
-      )
+      const wasAdded = commitValue((current) => {
+        if (multiple) return mergeFiles(current, uploadedFiles)
+        const wasChangedMeanwhile = current.length > 0 && current[0].path !== replacedPath
+        return wasChangedMeanwhile ? undefined : uploadedFiles[0]
+      })
       if (!wasAdded) {
         toast.error('Uploaded files were not added to the block', {
           description: `Select them from your workspace files: ${uploadedFiles.map((file) => file.name).join(', ')}`,
@@ -792,7 +785,8 @@ export function FileUpload({
   }
 
   /**
-   * Handles deletion of a single file
+   * Takes a file off the field, then deletes it from storage unless it belongs to the workspace.
+   * In that order, so the field never points at a file that is already gone.
    */
   const handleRemoveFile = async (file: UploadedFile, e?: React.MouseEvent) => {
     if (e) {
@@ -800,53 +794,26 @@ export function FileUpload({
       e.stopPropagation()
     }
 
-    setDeletingFiles((prev) => ({ ...prev, [file.path || '']: true }))
     setUploadError(null)
+    const wasRemoved = commitValue((current) =>
+      toFieldValue(
+        current.filter((f) => f.path !== file.path),
+        multiple
+      )
+    )
+    if (!wasRemoved) return
+
+    const decodedPath = file.path ? decodeURIComponent(file.path) : ''
+    if (decodedPath.includes(`${workspaceId}/`)) return
 
     try {
-      const decodedPath = file.path ? decodeURIComponent(file.path) : ''
-      const isWorkspaceFile =
-        workspaceId &&
-        (decodedPath.includes(`/${workspaceId}/`) || decodedPath.includes(`${workspaceId}/`))
-
-      if (!isWorkspaceFile) {
-        try {
-          await requestJson(fileDeleteContract, {
-            body: { filePath: file.path },
-          })
-        } catch (err) {
-          if (isApiClientError(err)) {
-            throw new Error(err.message || `Failed to delete file: ${err.status}`)
-          }
-          throw err
-        }
-      }
-
-      const wasRemoved = commitValue((current) =>
-        toFieldValue(
-          current.filter((f) => f.path !== file.path),
-          multiple
-        )
-      )
-      if (!wasRemoved) throw new Error('The field can no longer be edited')
+      await requestJson(fileDeleteContract, { body: { filePath: file.path } })
     } catch (error) {
-      logger.error('Failed to remove file', { workflowId: activeWorkflowId, error })
-      reportError(
-        'Failed to remove file',
-        `Failed to remove ${file.name}: ${getErrorMessage(error, 'Try again.')}`
-      )
-    } finally {
-      setDeletingFiles((prev) => {
-        const updated = { ...prev }
-        delete updated[file.path || '']
-        return updated
-      })
+      logger.error('Failed to delete a removed file from storage', { error })
     }
   }
 
   const renderFileItem = (file: UploadedFile, index: number) => {
-    const fileKey = file.path || ''
-    const isDeleting = deletingFiles[fileKey]
     const displayName = truncateMiddle(file.name)
     const workflowSearchHighlight = getWorkflowSearchLabelHighlight({
       activeSearchTarget,
@@ -858,7 +825,7 @@ export function FileUpload({
 
     return (
       <div
-        key={fileKey}
+        key={file.path || ''}
         className='relative rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] px-2 py-1.5 hover-hover:bg-[var(--surface-active)] dark:bg-[var(--surface-5)]'
       >
         <div className='truncate pr-6 text-sm' title={file.name}>
@@ -875,13 +842,8 @@ export function FileUpload({
           variant='ghost'
           className='-translate-y-1/2 absolute top-1/2 right-[4px] size-6 p-0'
           onClick={(e) => handleRemoveFile(file, e)}
-          disabled={isDeleting}
         >
-          {isDeleting ? (
-            <div className='size-4 animate-spin rounded-full border-[1.5px] border-current border-t-transparent' />
-          ) : (
-            <X className='size-4 opacity-50' />
-          )}
+          <X className='size-4 opacity-50' />
         </Button>
       </div>
     )
@@ -1081,7 +1043,6 @@ export function FileUpload({
           disabled={disabled}
           isLoading={loadingWorkspaceFiles}
           truncateMiddle={truncateMiddle}
-          isDeleting={deletingFiles[filesArray[0]?.path || '']}
           workflowSearchHighlight={getWorkflowSearchLabelHighlight({
             activeSearchTarget,
             blockId,

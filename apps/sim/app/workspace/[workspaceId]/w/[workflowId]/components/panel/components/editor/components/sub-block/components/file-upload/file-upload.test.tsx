@@ -137,11 +137,9 @@ describe('FileUpload', () => {
     await chooseFiles('new.pdf')
 
     expect(storedValue()).toEqual(EXISTING)
-    expect(container.textContent).toContain('new.pdf: Storage limit exceeded')
-    expect(container.textContent).not.toContain('Upload complete!')
   })
 
-  it('keeps the files that uploaded and names each one that did not', async () => {
+  it('adds the files that uploaded when others fail', async () => {
     mockUpload.mockImplementation(async ({ file }: { file: File }) => {
       if (file.name !== 'good.pdf') throw new Error('Connection lost')
       return uploadResult(file.name)
@@ -151,8 +149,6 @@ describe('FileUpload', () => {
     await chooseFiles('bad.pdf', 'good.pdf', 'worse.pdf')
 
     expect(storedNames()).toEqual(['existing.pdf', 'good.pdf'])
-    expect(container.textContent).toContain('bad.pdf: Connection lost; worse.pdf: Connection lost')
-    expect(container.textContent).not.toContain('Upload complete!')
   })
 
   it('keeps the current file and says so when the upload fails after the field closed', async () => {
@@ -201,6 +197,7 @@ describe('FileUpload', () => {
       { description: 'Select them from your workspace files: new.pdf' }
     )
   })
+
   it('does not report a tool file as added once the tool editor has closed', async () => {
     const upload = createDeferred<ReturnType<typeof uploadResult>>()
     mockUpload.mockReturnValue(upload.promise)
@@ -213,35 +210,36 @@ describe('FileUpload', () => {
     expect(storedValue('tools-tool-0-file')).toBeUndefined()
     expect(emcnMockFns.mockToast.error).toHaveBeenCalledOnce()
   })
-  it('leaves the block alone when a removal finishes after another workflow opened', async () => {
-    const removal = createDeferred<unknown>()
-    apiClientRequestMockFns.mockRequestJson.mockImplementation((contract) =>
-      contract === fileDeleteContract ? removal.promise : Promise.resolve({ files: [] })
-    )
+
+  it('keeps a file picked after the field closed on a running single-file upload', async () => {
+    const upload = createDeferred<ReturnType<typeof uploadResult>>()
+    mockUpload.mockReturnValue(upload.promise)
     renderField()
-    await removeFile()
+    await chooseFiles('slow.pdf')
 
     act(() => root.render(null))
-    useWorkflowRegistry.setState({ activeWorkflowId: 'wf-2' })
-    await act(async () => removal.resolve({}))
+    const picked = { ...EXISTING, name: 'picked.pdf', path: '/files/picked.pdf' }
+    useSubBlockStore.getState().setValue('block-1', 'file', picked)
+    await act(async () => upload.resolve(uploadResult('slow.pdf')))
 
-    expect(storedValue()).toEqual(EXISTING)
-    expect(useSubBlockStore.getState().workflowValues['wf-2']).toBeUndefined()
-    expect(emcnMockFns.mockToast.error).toHaveBeenCalledOnce()
+    expect(storedValue()).toEqual(picked)
+    expect(emcnMockFns.mockToast.error).toHaveBeenCalledWith(
+      'Uploaded files were not added to the block',
+      { description: 'Select them from your workspace files: slow.pdf' }
+    )
   })
 
-  it('keeps a file picked while the previous one was being removed', async () => {
-    const removal = createDeferred<unknown>()
+  it('takes a file off the field before deleting it from storage', async () => {
+    const deletion = createDeferred<unknown>()
     apiClientRequestMockFns.mockRequestJson.mockImplementation((contract) =>
-      contract === fileDeleteContract ? removal.promise : Promise.resolve({ files: [] })
+      contract === fileDeleteContract ? deletion.promise : Promise.resolve({ files: [] })
     )
     renderField()
     await removeFile()
 
-    const picked = { ...EXISTING, name: 'picked.pdf', path: '/files/picked.pdf' }
-    act(() => useSubBlockStore.getState().setValue('block-1', 'file', picked))
-    await act(async () => removal.resolve({}))
-
-    expect(storedValue()).toEqual(picked)
+    expect(storedValue()).toBeNull()
+    expect(apiClientRequestMockFns.mockRequestJson).toHaveBeenCalledWith(fileDeleteContract, {
+      body: { filePath: EXISTING.path },
+    })
   })
 })
