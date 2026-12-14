@@ -10,7 +10,7 @@ const logger = createLogger('ApiKeyCrypto')
 
 function getApiEncryptionKey(): Buffer | null {
   const key = env.API_ENCRYPTION_KEY
-  if (!key) {
+  if (!key?.trim()) {
     logger.warn(
       'API_ENCRYPTION_KEY not set - API keys will be stored in plain text. Consider setting this for better security.'
     )

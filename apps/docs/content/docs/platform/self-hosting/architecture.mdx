@@ -19,7 +19,7 @@ description: Services, request paths, and durable state in a self-hosted deploym
 
 **App.** The Next.js app serves the editor, the API, and workflow execution. Plain JavaScript runs in isolated-vm workers inside the app container and shares its memory; other code runs in a [remote sandbox](/platform/self-hosting/sandboxes). Background jobs run in the app on a database-backed queue.
 
-**Realtime.** A Bun Socket.IO server for collaborative editing and live execution updates, served at `/socket.io`. It shares PostgreSQL, `BETTER_AUTH_SECRET`, and Redis with the app, so users sign in once. In Helm, `realtime.enabled: false` is only for pointing `SOCKET_SERVER_URL` at a realtime server you run elsewhere.
+**Realtime.** A Bun Socket.IO server for collaborative editing and live execution updates, served at `/socket.io`. It shares PostgreSQL, `BETTER_AUTH_SECRET`, and Redis with the app, so users sign in once. In Helm, `realtime.enabled: false` is only for pointing `SOCKET_SERVER_URL` at realtime you run elsewhere.
 
 **Migrations.** Apply schema and data migrations, then exit. Compose runs them before the app starts; Helm runs them as an init container on every app pod, and already-applied migrations are skipped. They are forward-only; see [Upgrades](/platform/self-hosting/upgrades).
 

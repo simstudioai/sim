@@ -333,12 +333,41 @@ describe('Compose root .env required keys', () => {
     expect(about('POSTGRES_PASSWORD', findings)).toEqual([])
   })
 
+  it('warns about a short CRON_SECRET instead of failing it, since the app accepts any length', async () => {
+    const findings = await schemaFindings(`${secrets}\nCRON_SECRET=abc`, prodFile)
+
+    expect(about('CRON_SECRET', findings)).toEqual([expect.objectContaining({ status: 'warn' })])
+  })
+
   it('holds a checkout running docker-compose.local.yml to neither production-only key', async () => {
     const findings = await schemaFindings(secrets, localFile)
 
     expect(about('POSTGRES_PASSWORD', findings)).toEqual([])
     expect(about('CRON_SECRET', findings)).toEqual([])
   })
+})
+
+describe('required keys written as a reference', () => {
+  const reference = `\${MY_KEY}`
+  const valid = {
+    BETTER_AUTH_SECRET: 'a'.repeat(32),
+    ENCRYPTION_KEY: 'b'.repeat(64),
+    INTERNAL_API_SECRET: 'c'.repeat(32),
+  }
+
+  it.each(['ENCRYPTION_KEY', 'BETTER_AUTH_SECRET'])(
+    'does not judge the reference text of %s as its value',
+    async (key) => {
+      const findings = await runChecks(rootContext({ ...valid, [key]: reference }), ['schema'])
+
+      expect(findings.filter((finding) => finding.status === 'fail')).toEqual([])
+      expect(findings).toContainEqual({
+        group: 'schema',
+        status: 'skip',
+        message: `.env: ${key} is written as a reference; not checked`,
+      })
+    }
+  )
 })
 
 describe('registration mode checks', () => {
@@ -441,6 +470,19 @@ describe('doctor live checks', () => {
   })
 })
 
+describe('doctor probing the database of a Compose install', () => {
+  it('leaves a DATABASE_URL that Compose sets to Compose instead of calling it unusable', async () => {
+    mockPgProbe.mockClear()
+
+    const findings = await runChecks({ ...rootContext({}), live: true }, ['live'])
+
+    expect(findings.filter((finding) => finding.message.startsWith('database'))).toEqual([
+      { group: 'live', status: 'skip', message: 'database: DATABASE_URL is set by Compose' },
+    ])
+    expect(mockPgProbe).not.toHaveBeenCalled()
+  })
+})
+
 describe('doctor running the app self-check', () => {
   const SECRET = 'c'.repeat(64)
 
@@ -457,6 +499,17 @@ describe('doctor running the app self-check', () => {
   it('skips without a CRON_SECRET to authenticate with', async () => {
     expect(await selfCheckFindings({})).toEqual([
       { group: 'live', status: 'skip', message: 'self-check: CRON_SECRET is not set' },
+    ])
+    expect(mockSelfCheckReport).not.toHaveBeenCalled()
+  })
+
+  it('does not send a CRON_SECRET written as a reference as the bearer token', async () => {
+    expect(await selfCheckFindings({ CRON_SECRET: `\${MY_CRON_SECRET}` })).toEqual([
+      {
+        group: 'live',
+        status: 'skip',
+        message: 'self-check: CRON_SECRET is written as a reference, so doctor cannot send it',
+      },
     ])
     expect(mockSelfCheckReport).not.toHaveBeenCalled()
   })

@@ -88,6 +88,8 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "sim.tolerations" .Values | nindent 6 }}
+      {{- include "sim.affinity" .Values | nindent 6 }}
       {{- include "sim.podSecurityContext" .Values.copilot.postgresql | nindent 6 }}
       containers:
         - name: postgresql

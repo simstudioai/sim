@@ -4,6 +4,10 @@ import {
   deploymentSettingKeys,
   isGeneratedSetting,
 } from '@sim/deployment-config/deployment-settings'
+import {
+  type EnvCapabilityValues,
+  getRedisConfigurationError,
+} from '@sim/deployment-config/env-capabilities'
 import { isHexEncryptionKey } from '@sim/security/encryption'
 import { generateRandomHex } from '@sim/utils/random'
 import { writeTextFileAtomic } from './atomic-file'
@@ -32,21 +36,23 @@ export const SHARED_KEYS = deploymentSettingKeys((setting) => setting.services.i
 /** Keys setup generates as random values and keeps once usable. */
 export const SECRET_KEYS = deploymentSettingKeys(isGeneratedSetting)
 
+const SECRET_KEY_SET: ReadonlySet<string> = new Set(SECRET_KEYS)
+
+/** Whether setup generates `key` as a random value. */
+export function isSecretKey(key: string): boolean {
+  return SECRET_KEY_SET.has(key)
+}
+
 /** Keys whose value must parse as a URL. */
-export const URL_KEYS: ReadonlySet<string> = new Set(
+const URL_KEYS: ReadonlySet<string> = new Set(
   deploymentSettingKeys((setting) => setting.kind === 'url')
 )
 
+/** The dev defaults in docker-compose.local.yml; `.env.example` stubs start with `your_`. */
 const PLACEHOLDER_VALUES = new Set([
-  'your_password',
-  'your_secret_key',
-  'your_encryption_key',
-  'your_internal_api_secret',
-  'your_api_encryption_key',
-  'your_better_auth_secret_min_32_chars',
   'dev-secret-at-least-32-characters-long',
-  'dev-encryption-key-at-least-32-chars',
   'dev-internal-api-secret-min-32-chars',
+  'dev-cron-secret-at-least-32-characters',
 ])
 
 export interface EnvFile {
@@ -279,13 +285,28 @@ export function generateSecret(): string {
  * Lives here so setup (which replaces an unusable secret) and doctor (which
  * reports one) apply the same rule — they disagreed while it was duplicated.
  */
-const HEX_SECRET_KEYS = new Set<string>(
+export const HEX_SECRET_KEYS: ReadonlySet<string> = new Set<string>(
   deploymentSettingKeys((setting) => setting.kind === 'hexKey')
 )
 
+/**
+ * Secrets the app holds to 32 characters: only the required ones (`deploymentSettingProblems` in
+ * the app). An optional one such as `CRON_SECRET` works at any length.
+ */
+const LENGTH_CHECKED_SECRET_KEYS: ReadonlySet<string> = new Set<string>(
+  deploymentSettingKeys((setting) => setting.kind === 'secret' && setting.required)
+)
+
+/** Whether the app accepts `value` for the generated secret `key`. */
 export function isUsableSecret(key: string, value: string): boolean {
   if (isPlaceholder(value)) return false
-  return HEX_SECRET_KEYS.has(key) ? isHexEncryptionKey(value) : value.length >= 32
+  if (HEX_SECRET_KEYS.has(key)) return isHexEncryptionKey(value)
+  return !LENGTH_CHECKED_SECRET_KEYS.has(key) || value.length >= 32
+}
+
+/** Whether a secret the app accepts is still shorter than the 32 characters setup generates. */
+export function isShortSecret(key: string, value: string): boolean {
+  return isSecretKey(key) && !HEX_SECRET_KEYS.has(key) && value.length < 32
 }
 
 /** Human-readable reason a secret is unusable, for doctor's finding message. */
@@ -293,6 +314,41 @@ export function secretRequirement(key: string): string {
   return HEX_SECRET_KEYS.has(key)
     ? 'must be exactly 64 hex characters (32-byte AES key)'
     : 'must be at least 32 characters'
+}
+
+export type SettingValueProblem =
+  | { reason: 'placeholder' }
+  | { reason: 'invalid secret' }
+  | { reason: 'invalid URL' }
+  | { reason: 'invalid Redis configuration'; detail: string }
+
+/**
+ * What the app would reject in the set `value` of the deployment setting `key`, or `undefined`
+ * when it accepts it. `values` holds the rest of the configuration, which Redis is judged with.
+ * Doctor and `config` both judge values here so they cannot disagree.
+ */
+export function settingValueProblem(
+  key: string,
+  value: string,
+  values: EnvCapabilityValues
+): SettingValueProblem | undefined {
+  if (isPlaceholder(value)) return { reason: 'placeholder' }
+  if (isSecretKey(key)) {
+    return isUsableSecret(key, value) ? undefined : { reason: 'invalid secret' }
+  }
+  if (URL_KEYS.has(key)) {
+    try {
+      new URL(value)
+      return undefined
+    } catch {
+      return { reason: 'invalid URL' }
+    }
+  }
+  if (key === 'REDIS_URL') {
+    const detail = getRedisConfigurationError(values)
+    return detail ? { reason: 'invalid Redis configuration', detail } : undefined
+  }
+  return undefined
 }
 
 export function isPlaceholder(value: string): boolean {
