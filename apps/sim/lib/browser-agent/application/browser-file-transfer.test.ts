@@ -296,7 +296,7 @@ describe('browser file transfer use cases', () => {
     expect(mocks.createFile).toHaveBeenCalledTimes(1)
   })
 
-  describe('in an organization chat, which has no workspace of its own', () => {
+  describe('which workspace a transfer reaches', () => {
     const organizationRun = {
       id: 'run-1',
       userId: 'user-1',
@@ -304,169 +304,179 @@ describe('browser file transfer use cases', () => {
       organizationId: 'org-1',
       chatId: 'chat-1',
     }
+    /** Stored files by workspace and reference; a lookup anywhere else finds nothing. */
+    const stored: Record<string, Record<string, { id: string; name: string }>> = {
+      'workspace-1': {
+        'files/resume.pdf': { id: 'ws1-resume', name: 'resume.pdf' },
+        'uploads/shot.png': { id: 'ws1-chat-shot', name: 'shot.png' },
+      },
+      'workspace-2': { 'files/resume.pdf': { id: 'ws2-resume', name: 'resume.pdf' } },
+    }
+    /** Workspaces the organization chat may target. */
+    const chatTargets = new Set(['workspace-2'])
 
-    beforeEach(() => {
-      mocks.getRunSegment.mockResolvedValue(organizationRun)
-      mocks.resolveTarget.mockResolvedValue({ workspaceId: 'workspace-2', userId: 'user-1' })
-    })
-
-    it('reads from the workspace the call names, once authorized as a target of the chat', async () => {
-      mocks.getAsyncToolCall.mockResolvedValue(
-        claimedCall('browser_upload_file', { paths: ['files/resume.pdf'] }, 'workspace-2')
-      )
-
-      await expect(
-        readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
-      ).resolves.toEqual({ name: file.name, content: Buffer.from('pdf') })
-
-      expect(mocks.resolveTarget).toHaveBeenCalledWith(
-        { userId: 'user-1', chatId: 'chat-1', workspaceId: undefined, organizationId: 'org-1' },
-        'workspace-2'
-      )
-      expect(mocks.resolveReference).toHaveBeenCalledWith(
-        principal,
-        { workspaceId: 'workspace-2', reference: 'files/resume.pdf', chatId: 'chat-1' },
-        { includeChatUploads: true }
-      )
-    })
-
-    it('saves a download into the workspace the call names', async () => {
-      mocks.getAsyncToolCall.mockResolvedValue(
-        claimedCall('browser_save_download', { downloadId: 'd1' }, 'workspace-2')
-      )
-
-      await saveBrowserDownload.execute({
+    function read(index = 0) {
+      return readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index } })
+    }
+    function save() {
+      return saveBrowserDownload.execute({
         principal,
         input: { toolCallId: 'call-1', name: 'report.csv', content: Buffer.from('a,b') },
       })
+    }
 
-      expect(loadWorkspace).toHaveBeenCalledWith('workspace-2')
-      expect(mocks.createFile).toHaveBeenCalledOnce()
-    })
-
-    it('tells the model to name a workspace when the call has none', async () => {
-      mocks.getAsyncToolCall.mockResolvedValue(
-        claimedCall('browser_upload_file', { paths: ['files/resume.pdf'] })
+    beforeEach(() => {
+      mocks.resolveReference.mockImplementation(
+        async (_principal, input: { workspaceId: string; reference: string; chatId: string }) => {
+          const found = input.chatId === 'chat-1' && stored[input.workspaceId]?.[input.reference]
+          if (!found) throw Object.assign(new Error('File not found'), { code: 'not_found' })
+          return { ...workspace, workspaceId: input.workspaceId, fileId: found.id, file: found }
+        }
       )
-
-      await expect(
-        readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
-      ).rejects.toMatchObject({
-        code: 'validation',
-        message: expect.stringContaining('workspaceId'),
-      })
-      expect(mocks.resolveTarget).not.toHaveBeenCalled()
-      expect(mocks.resolveReference).not.toHaveBeenCalled()
-    })
-
-    it('moves nothing when the named workspace is not a target of the chat', async () => {
-      mocks.getAsyncToolCall.mockResolvedValue(
-        claimedCall('browser_save_download', { downloadId: 'd1' }, 'workspace-9')
-      )
-      mocks.resolveTarget.mockRejectedValue(
-        Object.assign(new Error('Workspace not found'), { code: 'not_found' })
-      )
-
-      await expect(
-        saveBrowserDownload.execute({
-          principal,
-          input: { toolCallId: 'call-1', name: 'report.csv', content: Buffer.from('a,b') },
+      fetchBuffer.mockImplementation(async (record: { id: string }) => Buffer.from(record.id))
+      loadWorkspace.mockImplementation(async (workspaceId: string) => ({
+        ...workspace,
+        workspaceId,
+      }))
+      mocks.createFile.mockImplementation(
+        async ({ input }: { input: { workspaceId: string; name: string } }) => ({
+          file: { ...file, id: `${input.workspaceId}-saved`, name: input.name },
         })
-      ).rejects.toMatchObject({ code: 'not_found' })
-      expect(mocks.claimDownload).not.toHaveBeenCalled()
-      expect(mocks.createFile).not.toHaveBeenCalled()
+      )
+      mocks.resolveTarget.mockImplementation(
+        async (owner: { workspaceId?: string; organizationId?: string }, requested: string) => {
+          const allowed = owner.organizationId
+            ? chatTargets.has(requested)
+            : requested === owner.workspaceId
+          if (!allowed) throw Object.assign(new Error('Workspace not found'), { code: 'not_found' })
+          return { workspaceId: requested, userId: 'user-1' }
+        }
+      )
+      mocks.readAttachment.mockImplementation(
+        async ({ input }: { input: { chatId: string; reference: string } }) => {
+          if (input.chatId !== 'chat-1' || input.reference !== 'uploads/shot.png')
+            throw Object.assign(new Error('Chat attachment not found'), { code: 'not_found' })
+          return { name: 'shot.png', buffer: Buffer.from('org-chat-shot') }
+        }
+      )
     })
 
-    it("reads the chat's own upload through the chat, with no workspace named", async () => {
-      mocks.getAsyncToolCall.mockResolvedValue(
-        claimedCall('browser_upload_file', { paths: ['uploads/shot.png'] })
-      )
-      mocks.readAttachment.mockResolvedValue({ name: 'shot.png', buffer: Buffer.from('png') })
-
-      await expect(
-        readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
-      ).resolves.toEqual({ name: 'shot.png', content: Buffer.from('png') })
-
-      expect(mocks.readAttachment).toHaveBeenCalledWith({
-        principal,
-        input: { chatId: 'chat-1', reference: 'uploads/shot.png', maxBytes: 100 * 1024 * 1024 },
+    describe('in an organization chat, which has no workspace of its own', () => {
+      beforeEach(() => {
+        mocks.getRunSegment.mockResolvedValue(organizationRun)
       })
-      expect(mocks.resolveTarget).not.toHaveBeenCalled()
-      expect(mocks.resolveReference).not.toHaveBeenCalled()
+
+      it('reads from the workspace the call names', async () => {
+        mocks.getAsyncToolCall.mockResolvedValue(
+          claimedCall('browser_upload_file', { paths: ['files/resume.pdf'] }, 'workspace-2')
+        )
+
+        await expect(read()).resolves.toEqual({
+          name: 'resume.pdf',
+          content: Buffer.from('ws2-resume'),
+        })
+      })
+
+      it('saves a download into the workspace the call names', async () => {
+        mocks.getAsyncToolCall.mockResolvedValue(
+          claimedCall('browser_save_download', { downloadId: 'd1' }, 'workspace-2')
+        )
+
+        const { file: saved } = await save()
+
+        expect(saved.id).toBe('workspace-2-saved')
+      })
+
+      it('tells the model to name a workspace when the call has none', async () => {
+        mocks.getAsyncToolCall.mockResolvedValue(
+          claimedCall('browser_upload_file', { paths: ['files/resume.pdf'] })
+        )
+
+        await expect(read()).rejects.toMatchObject({
+          code: 'validation',
+          message: expect.stringContaining('workspaceId'),
+        })
+      })
+
+      it('moves nothing when the named workspace is not a target of the chat', async () => {
+        mocks.getAsyncToolCall.mockResolvedValue(
+          claimedCall('browser_save_download', { downloadId: 'd1' }, 'workspace-1')
+        )
+
+        await expect(save()).rejects.toMatchObject({ code: 'not_found' })
+        expect(mocks.claimDownload).not.toHaveBeenCalled()
+        expect(mocks.createFile).not.toHaveBeenCalled()
+      })
+
+      it("reads the chat's own upload through the chat, with or without a named workspace", async () => {
+        mocks.getAsyncToolCall.mockResolvedValue(
+          claimedCall('browser_upload_file', { paths: ['uploads/shot.png'] })
+        )
+        await expect(read()).resolves.toEqual({
+          name: 'shot.png',
+          content: Buffer.from('org-chat-shot'),
+        })
+
+        mocks.getAsyncToolCall.mockResolvedValue(
+          claimedCall('browser_upload_file', { paths: ['uploads/shot.png'] }, 'workspace-2')
+        )
+        await expect(read()).resolves.toEqual({
+          name: 'shot.png',
+          content: Buffer.from('org-chat-shot'),
+        })
+      })
+
+      it("refuses an upload the chat's attachment rules refuse", async () => {
+        mocks.getAsyncToolCall.mockResolvedValue(
+          claimedCall('browser_upload_file', { paths: ['uploads/other.png'] }, 'workspace-2')
+        )
+
+        await expect(read()).rejects.toMatchObject({ code: 'not_found' })
+      })
+
+      it('conceals a run with neither a workspace nor an organization', async () => {
+        mocks.getRunSegment.mockResolvedValue({ ...organizationRun, organizationId: null })
+        mocks.getAsyncToolCall.mockResolvedValue(
+          claimedCall('browser_upload_file', { paths: ['files/resume.pdf'] }, 'workspace-2')
+        )
+
+        await expect(read()).rejects.toMatchObject({ code: 'not_found' })
+      })
     })
 
-    it("refuses an upload the chat's attachment rules refuse", async () => {
-      mocks.getAsyncToolCall.mockResolvedValue(
-        claimedCall('browser_upload_file', { paths: ['uploads/shot.png'] }, 'workspace-2')
-      )
-      mocks.readAttachment.mockRejectedValue(
-        Object.assign(new Error('Chat attachment not found'), { code: 'not_found' })
-      )
+    describe('in a workspace chat', () => {
+      it("reads the chat's upload as a chat upload in its workspace", async () => {
+        mocks.getAsyncToolCall.mockResolvedValue(
+          claimedCall('browser_upload_file', { paths: ['uploads/shot.png'] })
+        )
 
-      await expect(
-        readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
-      ).rejects.toMatchObject({ code: 'not_found' })
-      expect(mocks.resolveReference).not.toHaveBeenCalled()
+        await expect(read()).resolves.toEqual({
+          name: 'shot.png',
+          content: Buffer.from('ws1-chat-shot'),
+        })
+      })
+
+      it('stays in its own workspace whatever its arguments say', async () => {
+        mocks.getAsyncToolCall.mockResolvedValue(
+          claimedCall('browser_upload_file', {
+            paths: ['files/resume.pdf'],
+            workspaceId: 'workspace-2',
+          })
+        )
+
+        await expect(read()).resolves.toEqual({
+          name: 'resume.pdf',
+          content: Buffer.from('ws1-resume'),
+        })
+      })
+
+      it('refuses a call whose target is another workspace', async () => {
+        mocks.getAsyncToolCall.mockResolvedValue(
+          claimedCall('browser_upload_file', { paths: ['files/resume.pdf'] }, 'workspace-2')
+        )
+
+        await expect(read()).rejects.toMatchObject({ code: 'not_found' })
+      })
     })
-
-    it('conceals a run with neither a workspace nor an organization', async () => {
-      mocks.getRunSegment.mockResolvedValue({ ...organizationRun, organizationId: null })
-      mocks.getAsyncToolCall.mockResolvedValue(
-        claimedCall('browser_upload_file', { paths: ['files/resume.pdf'] }, 'workspace-2')
-      )
-
-      await expect(
-        readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
-      ).rejects.toMatchObject({ code: 'not_found' })
-      expect(mocks.resolveTarget).not.toHaveBeenCalled()
-    })
-  })
-
-  it("reads a workspace chat's upload as a chat upload in its workspace", async () => {
-    mocks.getAsyncToolCall.mockResolvedValue(
-      claimedCall('browser_upload_file', { paths: ['uploads/shot.png'] })
-    )
-
-    await readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
-
-    expect(mocks.readAttachment).not.toHaveBeenCalled()
-    expect(mocks.resolveReference).toHaveBeenCalledWith(
-      principal,
-      { workspaceId: 'workspace-1', reference: 'uploads/shot.png', chatId: 'chat-1' },
-      { includeChatUploads: true }
-    )
-  })
-
-  it('keeps a workspace chat in its own workspace whatever its arguments say', async () => {
-    mocks.getAsyncToolCall.mockResolvedValue(
-      claimedCall('browser_upload_file', { paths: ['files/resume.pdf'], workspaceId: 'other' })
-    )
-
-    await readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
-
-    expect(mocks.resolveTarget).not.toHaveBeenCalled()
-    expect(mocks.resolveReference).toHaveBeenCalledWith(
-      principal,
-      { workspaceId: 'workspace-1', reference: 'files/resume.pdf', chatId: 'chat-1' },
-      { includeChatUploads: true }
-    )
-  })
-
-  it('checks a workspace chat call that names a workspace against the chat', async () => {
-    mocks.getAsyncToolCall.mockResolvedValue(
-      claimedCall('browser_upload_file', { paths: ['files/resume.pdf'] }, 'other')
-    )
-    mocks.resolveTarget.mockRejectedValue(
-      Object.assign(new Error('Workspace not found in this conversation'), { code: 'not_found' })
-    )
-
-    await expect(
-      readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
-    ).rejects.toMatchObject({ code: 'not_found' })
-    expect(mocks.resolveTarget).toHaveBeenCalledWith(
-      { userId: 'user-1', chatId: 'chat-1', workspaceId: 'workspace-1', organizationId: undefined },
-      'other'
-    )
-    expect(mocks.resolveReference).not.toHaveBeenCalled()
   })
 })
