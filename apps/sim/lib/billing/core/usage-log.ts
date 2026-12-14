@@ -816,7 +816,10 @@ function assertCumulativeUsageLedgerBinding(
     expected.allowLaterPeriod === true &&
     existing.billingPeriodStart !== null &&
     existing.billingPeriodStart.getTime() > frozenPeriod.start.getTime()
-  if (!samePeriod && !laterPeriod) {
+  // A reporting period counts rows by creation time, so its stamp binds nothing, and a contract
+  // that has since moved onto Stripe's period has had its rows restamped.
+  const stampBinds = frozenPeriod.source !== 'reporting'
+  if (stampBinds && !samePeriod && !laterPeriod) {
     mismatchedFields.push('billing period')
   }
 

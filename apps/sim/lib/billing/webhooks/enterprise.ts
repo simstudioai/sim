@@ -17,6 +17,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { getEmailSubject, renderEnterpriseSubscriptionEmail } from '@/components/emails'
 import { invalidateMembershipCache } from '@/lib/auth/security-policy'
+import { resolveSubscriptionUsagePeriod } from '@/lib/billing/core/reporting-period'
 import { deriveEnterpriseCreditLimits } from '@/lib/billing/enterprise-credit-limits'
 import {
   type EnterpriseProvisionPayload,
@@ -50,6 +51,7 @@ import {
   hasPaidSubscriptionStatus,
   isSelfServeEnterpriseMetadata,
 } from '@/lib/billing/subscriptions/utils'
+import { enqueueUsagePeriodRestatement } from '@/lib/billing/usage-period-restatement'
 import { Decimal, toDecimal } from '@/lib/billing/utils/decimal'
 import { enqueueOutboxEvent, patchOutboxEventPayload } from '@/lib/core/outbox/service'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
@@ -398,6 +400,8 @@ async function reconcileManualEnterpriseSubscription(
         referenceId: subscription.referenceId,
         status: subscription.status,
         metadata: subscription.metadata,
+        plan: subscription.plan,
+        billingInterval: subscription.billingInterval,
       })
       .from(subscription)
       .where(eq(subscription.stripeSubscriptionId, stripeSubscription.id))
@@ -469,6 +473,17 @@ async function reconcileManualEnterpriseSubscription(
           metadata: subscriptionRow.metadata,
         })
         .where(eq(subscription.id, existing.id))
+      const usagePeriod = resolveSubscriptionUsagePeriod(subscriptionRow)
+      if (
+        resolveSubscriptionUsagePeriod(existing)?.source === 'reporting' &&
+        usagePeriod?.source === 'stripe'
+      ) {
+        await enqueueUsagePeriodRestatement(tx, {
+          subscriptionId: existing.id,
+          organizationId: referenceId,
+          period: usagePeriod,
+        })
+      }
     } else {
       await tx.insert(subscription).values(subscriptionRow)
     }
