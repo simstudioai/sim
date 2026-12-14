@@ -24,7 +24,15 @@ interface HumanConfirmationFinding {
 type Blocks = Record<string, BlockState>
 
 /** Block attributes that change neither what a block runs nor when, so a confirmation outlives them. */
-const INERT_ATTRIBUTES: ReadonlySet<string> = new Set(['name', 'outputs', 'locked'])
+const INERT_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'name',
+  'outputs',
+  'locked',
+  'data.pendingConnections',
+])
+
+/** The flags a save stores as `false` when a write leaves them out. */
+const UNSET_FLAGS = { advancedMode: false, triggerMode: false, errorEnabled: false }
 
 /** Every key a block type stores a confirmation under: tool param ids and their subblock ids. */
 function confirmationKeys(blockType: unknown): string[] {
@@ -48,7 +56,12 @@ function changedBesides(keys: string[], before: BlockState, block: BlockState): 
       (field) =>
         !keys.includes(field) &&
         !isEqual(before.subBlocks?.[field]?.value ?? null, block.subBlocks?.[field]?.value ?? null)
-    ) || Boolean(diffBlock(before, block)?.attributes.some((name) => !INERT_ATTRIBUTES.has(name)))
+    ) ||
+    Boolean(
+      diffBlock({ ...UNSET_FLAGS, ...before }, { ...UNSET_FLAGS, ...block })?.attributes.some(
+        (name) => !INERT_ATTRIBUTES.has(name)
+      )
+    )
   )
 }
 

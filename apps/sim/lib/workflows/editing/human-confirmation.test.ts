@@ -106,6 +106,11 @@ describe('takeBackHumanConfirmations', () => {
       { b1: { ...wipe(true).b1, name: 'Wipe', position: { x: 9, y: 9 } } },
     ],
     [
+      'when the write omits flags stored as off',
+      { b1: { ...wipe(true).b1, advancedMode: false, triggerMode: false, errorEnabled: false } },
+      wipe(true),
+    ],
+    [
       'on a tool entry that only shifts position',
       agent([wipeTool()]),
       agent([

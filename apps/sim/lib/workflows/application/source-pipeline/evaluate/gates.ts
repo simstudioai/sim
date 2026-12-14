@@ -93,16 +93,24 @@ export async function gateSourceGraph(
   if (isCopilot) {
     const confirmations = takeBackHumanConfirmations(storedGraph.blocks, blocks)
     blocks = confirmations.blocks
-    const report = (
-      findings: typeof confirmations.given,
-      verdict: Pick<Diagnostic, 'code' | 'severity'>
-    ) => {
-      for (const { blockId, field, message } of findings) {
-        gateFindings.push({ ...verdict, message, blockId, blockKey: keyOf(blockId), param: field })
-      }
-    }
-    report(confirmations.given, { code: 'E_APPLY_INVALID_SUBBLOCK_FIELD', severity: 'error' })
-    report(confirmations.cleared, { code: 'W_APPLY_VALUE_NORMALIZED', severity: 'warning' })
+    const located = ({ blockId, field, message }: (typeof confirmations.given)[number]) => ({
+      message,
+      blockId,
+      blockKey: keyOf(blockId),
+      param: field,
+    })
+    gateFindings.push(
+      ...confirmations.given.map((finding) => ({
+        code: 'E_APPLY_INVALID_SUBBLOCK_FIELD' as const,
+        severity: 'error' as const,
+        ...located(finding),
+      })),
+      ...confirmations.cleared.map((finding) => ({
+        code: 'W_APPLY_VALUE_NORMALIZED' as const,
+        severity: 'warning' as const,
+        ...located(finding),
+      }))
+    )
   }
 
   return { storedGraph, droppedStoredEdges, graphDiff, blocks, edges, gateFindings }
