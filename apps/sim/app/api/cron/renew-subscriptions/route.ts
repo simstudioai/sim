@@ -119,7 +119,7 @@ async function renewSubscription(
   ).toISOString()
 
   const res = await outboundFetch(
-    microsoftGraphUrl(`/v1.0/subscriptions/${externalSubscriptionId}`),
+    microsoftGraphUrl(`/v1.0/subscriptions/${encodeURIComponent(externalSubscriptionId)}`),
     {
       method: 'PATCH',
       headers: {

@@ -727,7 +727,7 @@ export const microsoftTeamsHandler: WebhookProviderHandler = {
     if (existingSubscriptionId) {
       try {
         const checkRes = await outboundFetch(
-          microsoftGraphUrl(`/v1.0/subscriptions/${existingSubscriptionId}`),
+          microsoftGraphUrl(`/v1.0/subscriptions/${encodeURIComponent(existingSubscriptionId)}`),
           { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` } }
         )
         if (checkRes.ok) {
@@ -859,7 +859,7 @@ export const microsoftTeamsHandler: WebhookProviderHandler = {
       }
 
       const res = await outboundFetch(
-        microsoftGraphUrl(`/v1.0/subscriptions/${externalSubscriptionId}`),
+        microsoftGraphUrl(`/v1.0/subscriptions/${encodeURIComponent(externalSubscriptionId)}`),
         {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${accessToken}` },
