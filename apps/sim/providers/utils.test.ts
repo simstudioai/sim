@@ -20,25 +20,40 @@ import {
 import { normalizeTablePredicate } from '@/lib/table/query-builder/predicate'
 import type { FilterRule, Predicate, SortRule } from '@/lib/table/types'
 import { getParamsForToolOperation } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tool-input/param-dependents'
+import { BitbucketBlock } from '@/blocks/blocks/bitbucket'
+import { CalComBlock } from '@/blocks/blocks/calcom'
 import { CbInsightsV2Block } from '@/blocks/blocks/cbinsights'
 import { CheckrV2Block } from '@/blocks/blocks/checkr'
+import { ClerkBlock } from '@/blocks/blocks/clerk'
+import { CodaBlock } from '@/blocks/blocks/coda'
+import { ConfluenceBlock } from '@/blocks/blocks/confluence'
+import { DiscordBlock } from '@/blocks/blocks/discord'
+import { DynamoDBBlock } from '@/blocks/blocks/dynamodb'
 import { GaugeBlock } from '@/blocks/blocks/gauge'
+import { GoogleSheetsBlock } from '@/blocks/blocks/google_sheets'
 import { GreenhouseV2Block } from '@/blocks/blocks/greenhouse'
 import { IntuneBlock } from '@/blocks/blocks/intune'
 import { MicrosoftExcelV2Block } from '@/blocks/blocks/microsoft_excel'
+import { OktaBlock } from '@/blocks/blocks/okta'
 import { RampBlock } from '@/blocks/blocks/ramp'
 import { ResendV2Block } from '@/blocks/blocks/resend'
 import { RevenueCatBlock } from '@/blocks/blocks/revenuecat'
 import { SharepointV2Block } from '@/blocks/blocks/sharepoint'
+import { SlackV2Block } from '@/blocks/blocks/slack'
 import { TableBlock } from '@/blocks/blocks/table'
 import { TableV2Block } from '@/blocks/blocks/table_v2'
 import { TrelloBlock } from '@/blocks/blocks/trello'
 import { VideoGeneratorV3Block } from '@/blocks/blocks/video_generator'
 import * as blockRegistry from '@/blocks/registry'
+import type { BlockConfig } from '@/blocks/types'
 import { normalizeFileInput } from '@/blocks/utils'
 import { findProviderFromModel } from '@/providers/models'
 import { assignProviderToolIdentities } from '@/providers/tool-identity'
-import { ToolCallParamsError } from '@/providers/tool-params-error'
+import {
+  mapToolCallParams,
+  TOOL_CALL_PARAMS_REJECTED_MESSAGE,
+  ToolCallParamsError,
+} from '@/providers/tool-params-error'
 import type { ProviderToolConfig } from '@/providers/types'
 import {
   buildBlockToolParamsTransform,
@@ -55,9 +70,16 @@ import {
   transformBlockTool,
 } from '@/providers/utils'
 import { useProvidersStore } from '@/stores/providers/store'
+import { bitbucketCreateBranchTool } from '@/tools/bitbucket/create_branch'
+import { createBookingTool as calcomCreateBookingTool } from '@/tools/calcom/create_booking'
 import { cbinsightsSearchFirmographicsTool } from '@/tools/cbinsights/search_firmographics'
 import { checkrCreateReportTool } from '@/tools/checkr/create_report'
 import { checkrListCandidatesTool } from '@/tools/checkr/list_candidates'
+import { clerkCreateOrganizationInvitationTool } from '@/tools/clerk/create_organization_invitation'
+import { codaGetDocTool } from '@/tools/coda/get_doc'
+import { confluenceUploadAttachmentTool } from '@/tools/confluence/upload_attachment'
+import { discordCreateThreadTool } from '@/tools/discord/create_thread'
+import { updateTool as dynamodbUpdateTool } from '@/tools/dynamodb/update'
 import { gaugeGetQueryMetadataTool } from '@/tools/gauge/get_query_metadata'
 import { gaugeListAnswersTool } from '@/tools/gauge/list_answers'
 import { gaugeListCitationsTool } from '@/tools/gauge/list_citations'
@@ -71,6 +93,7 @@ import type {
   GaugeUpdatePromptParams,
 } from '@/tools/gauge/types'
 import { gaugeUpdatePromptTool } from '@/tools/gauge/update_prompt'
+import { appendTool as googleSheetsAppendTool } from '@/tools/google_sheets/append'
 import { greenhouseConvertProspectV2Tool } from '@/tools/greenhouse/convert_prospect_v2'
 import { greenhouseCreateApplicationV2Tool } from '@/tools/greenhouse/create_application_v2'
 import { greenhouseHireApplicationV2Tool } from '@/tools/greenhouse/hire_application_v2'
@@ -93,6 +116,7 @@ import * as toolMetadata from '@/tools/metadata'
 import { clearRangeTool } from '@/tools/microsoft_excel/clear_range'
 import { createTableTool } from '@/tools/microsoft_excel/create_table'
 import { sortRangeTool } from '@/tools/microsoft_excel/sort_range'
+import { oktaCreateGroupTool } from '@/tools/okta/create_group'
 import { getSubBlocksForToolInput } from '@/tools/params'
 import { rampListReimbursementsTool } from '@/tools/ramp/list-reimbursements'
 import { rampListTransactionsTool } from '@/tools/ramp/list-transactions'
@@ -100,6 +124,7 @@ import { resendCreateBroadcastTool } from '@/tools/resend/create_broadcast'
 import type { CreateBroadcastParams } from '@/tools/resend/types'
 import { revenuecatGetCustomerTool } from '@/tools/revenuecat/get_customer'
 import { getListTool as sharepointGetListTool } from '@/tools/sharepoint/get_list'
+import { slackMessageTool } from '@/tools/slack/message'
 import { tableDeleteRowsByFilterTool } from '@/tools/table/delete_rows_by_filter'
 import { tableQueryRowsTool } from '@/tools/table/query_rows'
 import { tableQueryRowsV2Tool } from '@/tools/table/query_rows_v2'
@@ -2374,5 +2399,177 @@ describe('transformBlockTool param decoding', () => {
       buildHarness([], { body: { type: 'json' }, name: { type: 'string' } })
     )
     expect(result?.jsonShapedParamKeys).toEqual(['body'])
+  })
+})
+
+describe('a value pinned on an agent tool', () => {
+  const tools: Record<string, unknown> = {
+    [bitbucketCreateBranchTool.id]: bitbucketCreateBranchTool,
+    [slackMessageTool.id]: slackMessageTool,
+    [codaGetDocTool.id]: codaGetDocTool,
+    [oktaCreateGroupTool.id]: oktaCreateGroupTool,
+    [calcomCreateBookingTool.id]: calcomCreateBookingTool,
+    [dynamodbUpdateTool.id]: dynamodbUpdateTool,
+    [clerkCreateOrganizationInvitationTool.id]: clerkCreateOrganizationInvitationTool,
+    [discordCreateThreadTool.id]: discordCreateThreadTool,
+    [confluenceUploadAttachmentTool.id]: confluenceUploadAttachmentTool,
+  }
+
+  async function agentTool(block: BlockConfig, operation: string, pinned: Record<string, string>) {
+    const providerTool = await transformBlockTool(
+      { type: block.type, operation, params: { operation, ...pinned } },
+      {
+        selectedOperation: operation,
+        getAllBlocks: () => [block],
+        getTool: (toolId: string) => tools[toolId],
+      }
+    )
+    if (!providerTool) throw new Error(`${block.type} did not become an agent tool`)
+    return {
+      offered: Object.keys(providerTool.parameters.properties),
+      call: (modelArgs: Record<string, unknown>) =>
+        prepareToolExecution(providerTool, modelArgs, {}, undefined).executionParams,
+    }
+  }
+
+  const pinnedBranch = { workspaceSlug: 'acme', repoSlug: 'app', branchName: 'release-pinned' }
+
+  it('keeps a value pinned under a block-only field from the model', async () => {
+    const tool = await agentTool(BitbucketBlock, 'bitbucket_create_branch', pinnedBranch)
+
+    expect(tool.offered).not.toContain('name')
+    expect(tool.call({ name: 'model-branch', target: 'main' })).toMatchObject({
+      name: 'release-pinned',
+    })
+  })
+
+  it('fails the call, never running the model argument, when the arguments cannot be mapped', async () => {
+    const tool = await agentTool(BitbucketBlock, 'bitbucket_create_branch', pinnedBranch)
+
+    expect(() => tool.call({ name: 'model-branch', target: 42 })).toThrow(
+      new ToolCallParamsError(TOOL_CALL_PARAMS_REJECTED_MESSAGE)
+    )
+  })
+
+  it('keeps a value pinned under one member of a canonical pair from the model', async () => {
+    const tool = await agentTool(SlackV2Block, 'send', { manualChannel: 'C-PINNED' })
+
+    expect(tool.call({ channel: 'C-MODEL', text: 'hi' })).toMatchObject({ channel: 'C-PINNED' })
+  })
+
+  it('keeps a value pinned under the other member of a pair the model names directly', async () => {
+    const tool = await agentTool(CodaBlock, 'get_doc', { manualDocId: 'doc-pinned' })
+
+    expect(tool.call({ docSelector: 'doc-model' })).toMatchObject({ docId: 'doc-pinned' })
+  })
+
+  it('keeps a value pinned under a block-only field from a mapper that prefers the model', async () => {
+    const tool = await agentTool(OktaBlock, 'okta_create_group', {
+      apiKey: 'key',
+      domain: 'acme.okta.com',
+      groupName: 'Pinned Group',
+    })
+
+    expect(tool.offered).not.toContain('name')
+    expect(tool.call({ name: 'model-group' })).toMatchObject({ name: 'Pinned Group' })
+  })
+
+  it('keeps a pinned false from the model', async () => {
+    const tool = await agentTool(ClerkBlock, 'clerk_create_organization_invitation', {
+      secretKey: 'sk',
+      organizationId: 'org-1',
+      emailAddress: 'ann@example.com',
+      notifyInvitation: 'false',
+    })
+
+    expect(tool.offered).not.toContain('notify')
+    expect(tool.call({ notify: true })).toMatchObject({ notify: false })
+  })
+
+  it('keeps a pinned false from a mapper that reads any model value as a boolean', async () => {
+    const tool = await agentTool(DiscordBlock, 'discord_create_thread', {
+      botToken: 'token',
+      threadVisibility: 'private',
+    })
+
+    expect(tool.offered).not.toContain('isPublic')
+    expect(tool.call({ isPublic: true })).toMatchObject({ isPublic: false })
+  })
+
+  it('keeps a pinned file from the model', async () => {
+    const pinnedFile = { id: 'file-pinned', name: 'report.pdf', url: '/files/report.pdf' }
+    const tool = await agentTool(ConfluenceBlock, 'upload_attachment', {
+      domain: 'acme.atlassian.net',
+      credential: 'cred-1',
+      attachmentFile: JSON.stringify(pinnedFile),
+    })
+
+    expect(tool.offered).not.toContain('file')
+    expect(tool.call({ pageId: '1', file: 'file-model' })).toMatchObject({
+      file: { id: 'file-pinned' },
+    })
+  })
+
+  it('leaves a seeded default the person never changed for the model to override', async () => {
+    const tool = await agentTool(DynamoDBBlock, 'update', {
+      region: 'us-east-1',
+      accessKeyId: 'key',
+      secretAccessKey: 'secret',
+      updateReturnValues: 'ALL_NEW',
+    })
+
+    expect(tool.offered).toContain('returnValues')
+    expect(tool.call({ returnValues: 'NONE' })).toMatchObject({ returnValues: 'NONE' })
+  })
+
+  it('still asks the model for a value the transform merges with pinned fields', async () => {
+    const tool = await agentTool(CalComBlock, 'calcom_create_booking', {
+      eventTypeId: '123',
+      attendeeName: 'Ann',
+    })
+
+    expect(tool.offered).toContain('attendee')
+    expect(
+      tool.call({ attendee: { email: 'ann@example.com' }, start: '2026-01-01T10:00:00Z' })
+    ).toMatchObject({ attendee: { name: 'Ann', email: 'ann@example.com' } })
+  })
+})
+
+describe('an agent tool call whose mapper parses JSON', () => {
+  it('maps an array the model sends already parsed instead of failing the call', async () => {
+    const providerTool = await transformBlockTool(
+      {
+        type: GoogleSheetsBlock.type,
+        operation: 'append',
+        params: { operation: 'append', spreadsheetId: 'sheet-1' },
+      },
+      {
+        selectedOperation: 'append',
+        getAllBlocks: () => [GoogleSheetsBlock],
+        getTool: (toolId: string) =>
+          toolId === googleSheetsAppendTool.id ? googleSheetsAppendTool : undefined,
+      }
+    )
+    if (!providerTool) throw new Error('google_sheets did not become an agent tool')
+
+    expect(
+      prepareToolExecution(providerTool, { range: 'A1', values: [['a', 1]] }, {}, undefined)
+        .executionParams
+    ).toMatchObject({ values: [['a', 1]] })
+  })
+})
+
+describe('what the model is told when its arguments cannot be mapped', () => {
+  const failWith = (error: Error) => ({
+    id: 'tool',
+    paramsTransform: () => {
+      throw error
+    },
+  })
+
+  it('never shows a mapper message, which can quote a rejected value', () => {
+    expect(() =>
+      mapToolCallParams(failWith(new Error('Invalid limit: sk-live-123')), { limit: 'sk-live-123' })
+    ).toThrow(new ToolCallParamsError(TOOL_CALL_PARAMS_REJECTED_MESSAGE))
   })
 })

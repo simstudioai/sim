@@ -1,5 +1,5 @@
 import { createLogger, type Logger } from '@sim/logger'
-import { omit } from '@sim/utils/object'
+import { canonicalJson, omit } from '@sim/utils/object'
 import {
   buildCanonicalIndex,
   type CanonicalGroup,
@@ -58,10 +58,10 @@ import {
   getProviderToolModelInputRegistry,
   registerPreparedProviderToolInputProvenance,
 } from '@/providers/tool-input-provenance'
-import { ToolCallParamsError } from '@/providers/tool-params-error'
+import { mapToolCallParams } from '@/providers/tool-params-error'
 import type { ModelPricing, ProviderId, ProviderToolConfig } from '@/providers/types'
 import { isNonEmpty, mergeToolParameters, stripModelBlockedParams } from '@/tools/merge-params'
-import { buildToolParamShapes, decodeToolParams } from '@/tools/param-shape'
+import { buildToolParamShapes, decodeToolParams, encodeToolParamValue } from '@/tools/param-shape'
 import type { WorkflowToolExecutionContext } from '@/tools/types'
 
 const logger = createLogger('ProviderUtils')
@@ -616,6 +616,157 @@ export function buildBlockToolParamsTransform(config: {
   return { paramsTransform, jsonShapedParamKeys }
 }
 
+const STRING_PROBE = 'sim-pinned-param-probe'
+const OBJECT_PROBE = { simPinnedParamProbe: true }
+const ARRAY_PROBE = [STRING_PROBE]
+
+/**
+ * Model values no mapper would derive from anything a person pins, of the type the model's schema
+ * allows for the param (every type when it declares none). Two booleans, because a mapper may
+ * coerce whatever the model sends to one; the object and array show a mapper that merges the
+ * model's value with pinned fields.
+ */
+function probesFor(type: string | undefined): readonly unknown[] {
+  switch (type) {
+    case 'boolean':
+      return [true, false]
+    case 'number':
+    case 'integer':
+      return [7_919, 7_907]
+    case 'string':
+      return [STRING_PROBE]
+    case 'array':
+      return [ARRAY_PROBE]
+    case 'object':
+      return [OBJECT_PROBE]
+    default:
+      return [STRING_PROBE, 7_919, true, false, OBJECT_PROBE, ARRAY_PROBE]
+  }
+}
+
+function tryTransform(
+  paramsTransform: BlockToolParamsFn,
+  params: Record<string, unknown>
+): ReturnType<BlockToolParamsFn> | undefined {
+  try {
+    return paramsTransform(params)
+  } catch {
+    return undefined
+  }
+}
+
+/** A value a person could have meant to pin, rather than a mapper's `NaN` for a missing one. */
+function isPinnableValue(value: unknown): boolean {
+  return isNonEmpty(value) && !Number.isNaN(value)
+}
+
+/** The value a new block seeds a field with, as `prepareBlockState` and the dropdown do. */
+function readSeededValue(subBlock: SubBlockConfig): unknown {
+  try {
+    if (typeof subBlock.value === 'function') return subBlock.value({})
+    if (subBlock.defaultValue !== undefined) return subBlock.defaultValue
+    if (subBlock.type === 'dropdown' || subBlock.type === 'combobox') {
+      const options = typeof subBlock.options === 'function' ? subBlock.options() : subBlock.options
+      return options?.[0]?.id
+    }
+  } catch {}
+  return undefined
+}
+
+/**
+ * The tool params a person pinned under another name: a stored block-only field (`branchName`,
+ * either member of a canonical pair) that the block's transform writes to the tool's own param
+ * (`name`). Stored values win over the model's arguments only by name, so these are hidden from
+ * the model and blocked instead.
+ *
+ * Canonical pairs resolve as the transform resolves them (`canonicalParams`). Other mappings are
+ * read from the transform itself: a param counts when its output follows a stored block-only
+ * string and every probe value sent under its own name either leaves the pinned value or
+ * replaces it, so the output no longer follows the pinned field (a mapper that prefers the
+ * model's argument, however it then shapes it). The second case counts only
+ * when the person changed that field from the value it is seeded with, so a default they never
+ * touched stays the model's to override. A param the transform merges with the model's value, or
+ * that cannot be probed (the transform throws), stays with the model.
+ */
+function findParamsPinnedUnderOtherNames(config: {
+  paramsTransform: BlockToolParamsFn | undefined
+  storedParams: Record<string, unknown>
+  canonicalParams: Record<string, unknown>
+  toolParams: Record<string, unknown>
+  subBlocks: SubBlockConfig[]
+  /** The params the model is offered (neither stored nor resolved from a canonical pair). */
+  offeredParams: Record<string, { type?: string }>
+}): string[] {
+  const { paramsTransform, storedParams, canonicalParams, toolParams, subBlocks, offeredParams } =
+    config
+  const pinnedByPair = Object.keys(toolParams).filter(
+    (paramId) => !isNonEmpty(storedParams[paramId]) && isNonEmpty(canonicalParams[paramId])
+  )
+  const blockOnlyStrings = Object.entries(storedParams).filter(
+    (entry): entry is [string, string] =>
+      entry[0] !== 'operation' &&
+      !Object.hasOwn(toolParams, entry[0]) &&
+      typeof entry[1] === 'string' &&
+      entry[1] !== ''
+  )
+  const offeredIds = Object.keys(offeredParams)
+  if (!paramsTransform || offeredIds.length === 0 || blockOnlyStrings.length === 0) {
+    return pinnedByPair
+  }
+  const pinned = tryTransform(paramsTransform, storedParams)
+  const pinnable = pinned ? offeredIds.filter((paramId) => isPinnableValue(pinned[paramId])) : []
+  if (!pinned || pinnable.length === 0) return pinnedByPair
+  const blockOnlyVariants = blockOnlyStrings.flatMap(([id, value]) => {
+    const variantParams = { ...storedParams, [id]: `${value}-probe` }
+    const output = tryTransform(paramsTransform, variantParams)
+    if (!output) return []
+    const changedFromSeed = subBlocks
+      .filter((subBlock) => subBlock.id === id)
+      .every((subBlock) => {
+        const seeded = readSeededValue(subBlock)
+        return seeded === undefined || seeded === null || encodeToolParamValue(seeded) !== value
+      })
+    return [{ variantParams, output, changedFromSeed }]
+  })
+
+  const pinnedByTransform = pinnable.filter((paramId) => {
+    try {
+      const value = canonicalJson(pinned[paramId])
+      const followed = blockOnlyVariants.filter(
+        ({ output }) => canonicalJson(output[paramId]) !== value
+      )
+      if (followed.length === 0) return false
+      let modelWins = false
+      const unchangedOrReplaced = probesFor(offeredParams[paramId]?.type).every((probe, index) => {
+        const probed = tryTransform(paramsTransform, { ...storedParams, [paramId]: probe })
+        // The first probe must map; another one the transform rejects fails the call anyway.
+        if (probed === undefined) return index > 0
+        const output = canonicalJson(probed[paramId])
+        if (output === value) return true
+        // The model's value replaced the pin when the output no longer follows any pinned field;
+        // one that still does is a merge.
+        const replaced = followed.every(({ variantParams }) => {
+          const probedVariant = tryTransform(paramsTransform, {
+            ...variantParams,
+            [paramId]: probe,
+          })
+          return probedVariant !== undefined && canonicalJson(probedVariant[paramId]) === output
+        })
+        if (!replaced) return false
+        modelWins = true
+        return true
+      })
+      return (
+        unchangedOrReplaced &&
+        (!modelWins || followed.some(({ changedFromSeed }) => changedFromSeed))
+      )
+    } catch {
+      return false
+    }
+  })
+  return [...pinnedByPair, ...pinnedByTransform]
+}
+
 /** Reads a multi-select value that may still be JSON-encoded from `StoredTool.params`. */
 function readMountedSecretNames(raw: unknown): string[] {
   let value = raw
@@ -774,7 +925,7 @@ export async function transformBlockTool(
     return null
   }
 
-  const { createLLMToolSchema } = await import('@/tools/params')
+  const { createLLMToolSchema, filterSchemaForLLM } = await import('@/tools/params')
 
   const operation =
     selectedOperation ??
@@ -851,12 +1002,32 @@ export async function transformBlockTool(
     storedParams: userProvidedParams,
   })
 
+  const pinnedUnderOtherNames = findParamsPinnedUnderOtherNames({
+    paramsTransform,
+    storedParams: userProvidedParams,
+    canonicalParams: resolvedResourceParams,
+    toolParams: toolConfig.params,
+    subBlocks: blockDef?.subBlocks ?? [],
+    offeredParams: llmSchema.properties,
+  })
+
+  // The model is offered only the tool's own params. A block-only field it sends anyway (the basic
+  // member of a pair whose advanced member is pinned) would steer the transform past a pinned value.
+  const blockOnlyFieldIds = (blockDef?.subBlocks ?? [])
+    .map(({ id }) => id)
+    .filter((id) => !Object.hasOwn(toolConfig.params, id))
+
   const providerTool: ProviderToolConfig = {
     id: toolConfig.id,
     description: toolDescription,
     params: userProvidedParams,
-    parameters: llmSchema,
-    modelBlockedParams,
+    parameters: filterSchemaForLLM(
+      llmSchema,
+      Object.fromEntries(pinnedUnderOtherNames.map((paramId) => [paramId, true]))
+    ),
+    modelBlockedParams: [
+      ...new Set([...(modelBlockedParams ?? []), ...pinnedUnderOtherNames, ...blockOnlyFieldIds]),
+    ],
     paramsTransform,
     ...(jsonShapedParamKeys.length > 0 && { jsonShapedParamKeys }),
   }
@@ -1541,23 +1712,13 @@ export function prepareToolExecution(
     ? mergeToolParameters(inputProvenance?.projectedParams ?? tool.params ?? {}, modelParams)
     : undefined
 
-  if (tool.paramsTransform) {
-    let transformed = false
+  toolParams = mapToolCallParams(tool, toolParams)
+  if (tool.paramsTransform && projectedToolParams && inputRegistry) {
     try {
-      toolParams = tool.paramsTransform(toolParams)
-      transformed = true
-    } catch (err) {
-      if (err instanceof ToolCallParamsError) throw err
-      logger.warn('paramsTransform failed, using raw params', { error: err })
-    }
-
-    if (transformed && projectedToolParams && inputRegistry) {
-      try {
-        projectedToolParams = tool.paramsTransform(projectedToolParams)
-      } catch {
-        inputRegistry.markIncomplete('tool-params-transform-failed')
-        projectedToolParams = undefined
-      }
+      projectedToolParams = tool.paramsTransform(projectedToolParams)
+    } catch {
+      inputRegistry.markIncomplete('tool-params-transform-failed')
+      projectedToolParams = undefined
     }
   }
 

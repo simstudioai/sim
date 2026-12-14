@@ -9,6 +9,7 @@ import {
   isToolCall,
   mapperOperation,
   parseOptionalBooleanInput,
+  parseOptionalJsonInput,
   parseOptionalNumberInput,
   SERVICE_ACCOUNT_SUBBLOCKS,
   toolCallArg,
@@ -481,7 +482,7 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       params: (params) => {
         const { oauthCredential, values, spreadsheetId, ...rest } = params
 
-        const parsedValues = values ? JSON.parse(values as string) : undefined
+        const parsedValues = parseOptionalJsonInput(values, 'Values')
 
         const effectiveSpreadsheetId = spreadsheetId ? String(spreadsheetId).trim() : ''
 
