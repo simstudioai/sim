@@ -14,6 +14,7 @@ import {
   iruUrl,
   readIruPage,
   textOrNull,
+  withoutIruSecrets,
 } from '@/tools/iru/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -26,7 +27,7 @@ export const iruListDeviceActivityTool: ToolConfig<
   id: 'iru_list_device_activity',
   name: 'Iru List Device Activity',
   description:
-    'List the activity history of one Iru device, such as enrollment, blueprint changes, and policy updates.',
+    'List the activity history of one Iru device, such as enrollment, blueprint changes, and policy updates. PINs, passcodes, and recovery keys are removed.',
   version: '1.0.0',
   effect: 'read',
   oauth: IRU_OAUTH,
@@ -69,7 +70,7 @@ export const iruListDeviceActivityTool: ToolConfig<
             id: toNumberOrNull(entry.id),
             createdAt: textOrNull(entry.created_at),
             actionType: textOrNull(entry.action_type),
-            details: toRecordOrNull(entry.details),
+            details: withoutIruSecrets(entry.details),
             blueprint: blueprint
               ? { id: textOrNull(blueprint.id), name: textOrNull(blueprint.name) }
               : null,
@@ -96,7 +97,8 @@ export const iruListDeviceActivityTool: ToolConfig<
           },
           details: {
             type: 'json',
-            description: 'Details for this kind of activity',
+            description:
+              'Details for this kind of activity, without any PIN, passcode, or recovery key',
             nullable: true,
           },
           blueprint: {

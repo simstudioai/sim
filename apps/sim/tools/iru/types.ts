@@ -1,4 +1,9 @@
-import type { mapIruBlueprint, mapIruDevice, mapIruUser } from '@/tools/iru/utils'
+import type {
+  mapIruBlueprint,
+  mapIruDevice,
+  mapIruUser,
+  mapIruVulnerability,
+} from '@/tools/iru/utils'
 import type { ToolResponse } from '@/tools/types'
 
 export interface IruAuthParams {
@@ -9,6 +14,7 @@ export interface IruAuthParams {
 type IruDevice = ReturnType<typeof mapIruDevice>
 type IruUser = ReturnType<typeof mapIruUser>
 type IruBlueprint = ReturnType<typeof mapIruBlueprint>
+type IruVulnerability = ReturnType<typeof mapIruVulnerability>
 
 export interface IruDeviceParams extends IruAuthParams {
   deviceId: string
@@ -210,4 +216,63 @@ interface IruAuditEvent {
 
 export interface IruListAuditEventsResponse extends ToolResponse {
   output: { events: IruAuditEvent[]; nextCursor: string | null }
+}
+
+export interface IruVulnerabilityPageParams {
+  vulnerabilityFilter?: string | Record<string, unknown>
+  vulnerabilitySort?: string
+  limit?: number
+  page?: number
+}
+
+export interface IruListVulnerabilitiesParams extends IruAuthParams, IruVulnerabilityPageParams {}
+
+export interface IruListVulnerabilitiesResponse extends ToolResponse {
+  output: {
+    vulnerabilities: (IruVulnerability & { software: string[]; status: string | null })[]
+    count: number | null
+    hasMore: boolean
+  }
+}
+
+export interface IruGetVulnerabilityParams extends IruAuthParams {
+  cveId: string
+}
+
+export interface IruGetVulnerabilityResponse extends ToolResponse {
+  output: {
+    vulnerability: IruVulnerability & {
+      description: string | null
+      epssScore: number | null
+      softwareCount: number | null
+      publishedAt: string | null
+      modifiedAt: string | null
+    }
+  }
+}
+
+export interface IruListVulnerabilityDevicesParams
+  extends IruGetVulnerabilityParams,
+    IruVulnerabilityPageParams {}
+
+interface IruAffectedDevice {
+  deviceId: string | null
+  deviceName: string | null
+  serialNumber: string | null
+  model: string | null
+  osVersion: string | null
+  blueprintId: string | null
+  blueprintName: string | null
+  assignedUser: string | null
+  installCount: number | null
+  software: {
+    name: string | null
+    version: string | null
+    path: string | null
+    detectionDate: string | null
+  } | null
+}
+
+export interface IruListVulnerabilityDevicesResponse extends ToolResponse {
+  output: { affectedDevices: IruAffectedDevice[]; count: number | null; hasMore: boolean }
 }

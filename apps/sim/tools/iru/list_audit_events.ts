@@ -1,4 +1,4 @@
-import { toRecord, toRecordOrNull } from '@sim/utils/object'
+import { toRecord } from '@sim/utils/object'
 import type { IruListAuditEventsParams, IruListAuditEventsResponse } from '@/tools/iru/types'
 import {
   IRU_AUTH_PARAMS,
@@ -10,6 +10,7 @@ import {
   iruNextCursor,
   iruUrl,
   textOrNull,
+  withoutIruSecrets,
 } from '@/tools/iru/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -22,7 +23,7 @@ export const iruListAuditEventsTool: ToolConfig<
   id: 'iru_list_audit_events',
   name: 'Iru List Audit Events',
   description:
-    'List Iru audit log events: blueprint and library item changes, access to FileVault and recovery keys, device enrollment and removal, directory user changes, and vulnerability and EDR events.',
+    'List Iru audit log events: blueprint and library item changes, access to FileVault and recovery keys, device enrollment and removal, directory user changes, and vulnerability and EDR events. PINs, passcodes, and recovery keys are removed.',
   version: '1.0.0',
   effect: 'read',
   oauth: IRU_OAUTH,
@@ -90,8 +91,8 @@ export const iruListAuditEventsTool: ToolConfig<
             targetId: textOrNull(event.target_id),
             targetType: textOrNull(event.target_type),
             targetComponent: textOrNull(event.target_component),
-            newState: toRecordOrNull(event.new_state),
-            metadata: toRecordOrNull(event.metadata),
+            newState: withoutIruSecrets(event.new_state),
+            metadata: withoutIruSecrets(event.metadata),
           }
         }),
         nextCursor: iruNextCursor(data.next),
@@ -125,8 +126,16 @@ export const iruListAuditEventsTool: ToolConfig<
             description: 'Part of the target that changed, such as library_items',
             nullable: true,
           },
-          newState: { type: 'json', description: 'State after the change', nullable: true },
-          metadata: { type: 'json', description: 'Extra event metadata', nullable: true },
+          newState: {
+            type: 'json',
+            description: 'State after the change, without any PIN, passcode, or recovery key',
+            nullable: true,
+          },
+          metadata: {
+            type: 'json',
+            description: 'Extra event metadata, without any PIN, passcode, or recovery key',
+            nullable: true,
+          },
         },
       },
     },

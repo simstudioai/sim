@@ -2,7 +2,8 @@ import { toBooleanOrNull, toNumberOrNull, toStringOrNull } from '@sim/utils/coer
 import { isRecordLike, toArray, toRecord, toRecordOrNull } from '@sim/utils/object'
 import { stripTrailingSlashes } from '@sim/utils/string'
 import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
-import type { IruAuthParams } from '@/tools/iru/types'
+import { isSensitiveKey } from '@/lib/core/security/redaction'
+import type { IruAuthParams, IruVulnerabilityPageParams } from '@/tools/iru/types'
 import type { OutputProperty, ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -161,6 +162,59 @@ export function iruNextCursor(next: unknown): string | null {
   } catch {
     return null
   }
+}
+
+/** A page number left blank stays unset, which Iru reads as the first page. */
+function iruPageNumber(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  const page = Number(value)
+  if (!Number.isInteger(page) || page < 1)
+    throw new Error('Page must be a whole number of 1 or more')
+  return page
+}
+
+/** Passes on a JSON filter given as text or as an object, refusing anything else before sending. */
+function iruJsonFilter(value: unknown): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  const text = typeof value === 'string' ? value : JSON.stringify(value)
+  try {
+    if (isRecordLike(JSON.parse(text))) return text
+  } catch {}
+  throw new Error('Filter must be a JSON object, such as {"severity":{"in":["High"]}}')
+}
+
+/**
+ * Key names, split into words, that hold a device secret: an unlock PIN, a passcode, a FileVault
+ * or recovery key, an Activation Lock bypass code (`albc`), or an enrollment code. A bare `key` is
+ * what Iru's API calls the FileVault recovery key.
+ */
+const IRU_SECRET_KEY =
+  /^key$|(^|_)(pins?|albc|prk)(_|$)|pin_?code|(unlock|lock|device|erase)_?pin|passcode|(recovery|filevault)_?key|bypass_?code|enrollment_?code/
+
+function isIruSecretKey(key: string): boolean {
+  const words = key
+    .replace(/([a-z\d])([A-Z])|([A-Z])(?=[A-Z][a-z])/g, '$1$3_$2')
+    .replace(/[^A-Za-z\d]+/g, '_')
+    .toLowerCase()
+  return IRU_SECRET_KEY.test(words) || isSensitiveKey(key)
+}
+
+/**
+ * Drops device secrets, at any depth, from a record Iru returns without documenting its fields. A
+ * flag such as `has_passcode` stays, since a boolean or null holds no secret.
+ */
+export function withoutIruSecrets(value: unknown): Record<string, unknown> | null {
+  return isRecordLike(value) ? (dropSecrets(value) as Record<string, unknown>) : null
+}
+
+function dropSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(dropSecrets)
+  if (!isRecordLike(value)) return value
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key, held]) => held === null || typeof held === 'boolean' || !isIruSecretKey(key))
+      .map(([key, held]) => [key, dropSecrets(held)])
+  )
 }
 
 /** Iru reports a blank value as `""`; outputs report it as null. */
@@ -347,6 +401,70 @@ export function readIruPage(value: unknown): {
     hasMore: Boolean(toStringOrNull(data.next)),
   }
 }
+
+/** Vulnerability lists are numbered pages, at most 50 records each. */
+const MAX_VULNERABILITIES_PER_PAGE = 50
+
+export function iruVulnerabilityQuery(params: IruVulnerabilityPageParams) {
+  return {
+    filter: iruJsonFilter(params.vulnerabilityFilter),
+    sort_by: params.vulnerabilitySort,
+    page: iruPageNumber(params.page),
+    size: iruLimit(params.limit, MAX_VULNERABILITIES_PER_PAGE) ?? MAX_VULNERABILITIES_PER_PAGE,
+  }
+}
+
+/** Reads a `{total, results}` page; `total` against the page asked for says whether more follow. */
+export function readIruVulnerabilityPage(
+  value: unknown,
+  params: IruVulnerabilityPageParams | undefined
+): { results: unknown[]; count: number | null; hasMore: boolean } {
+  const data = toRecord(value)
+  if (!Array.isArray(data.results)) throw new Error('Iru returned an unexpected list')
+  const { page = 1, size } = iruVulnerabilityQuery(params ?? {})
+  const count = toNumberOrNull(data.total)
+  return { results: data.results, count, hasMore: count !== null && page * size < count }
+}
+
+export const IRU_VULNERABILITY_PAGE_PARAMS = {
+  limit: {
+    type: 'number',
+    required: false,
+    visibility: 'user-or-llm',
+    description: `Results per page, 1 to ${MAX_VULNERABILITIES_PER_PAGE} (default ${MAX_VULNERABILITIES_PER_PAGE})`,
+  },
+  page: {
+    type: 'number',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Page number, starting at 1',
+  },
+} as const satisfies ToolConfig['params']
+
+/** The fields a vulnerability has both in the list and on its own. */
+export function mapIruVulnerability(data: Record<string, unknown>) {
+  return {
+    cveId: textOrNull(data.cve_id),
+    severity: textOrNull(data.severity),
+    cvssScore: toNumberOrNull(data.cvss_score),
+    kevScore: toNumberOrNull(data.kev_score),
+    cveLink: textOrNull(data.cve_link),
+    firstDetectionDate: textOrNull(data.first_detection_date),
+    latestDetectionDate: textOrNull(data.latest_detection_date),
+    deviceCount: toNumberOrNull(data.device_count),
+  }
+}
+
+export const IRU_VULNERABILITY_PROPERTIES = {
+  cveId: { type: 'string', description: 'CVE ID', nullable: true },
+  severity: { type: 'string', description: 'Severity, such as High', nullable: true },
+  cvssScore: { type: 'number', description: 'CVSS score', nullable: true },
+  kevScore: { type: 'number', description: 'KEV score Iru reports', nullable: true },
+  cveLink: { type: 'string', description: 'Link to the CVE record', nullable: true },
+  firstDetectionDate: { type: 'string', description: 'When it was first detected', nullable: true },
+  latestDetectionDate: { type: 'string', description: 'When it was last detected', nullable: true },
+  deviceCount: { type: 'number', description: 'Number of affected devices', nullable: true },
+} as const satisfies Record<string, OutputProperty>
 
 export const IRU_ACTION_OUTPUTS = {
   accepted: {

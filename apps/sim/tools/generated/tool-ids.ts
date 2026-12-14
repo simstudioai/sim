@@ -5568,6 +5568,8 @@ const toolIds: string[] = JSON.parse(
 ,\
 "iru_get_user"\
 ,\
+"iru_get_vulnerability"\
+,\
 "iru_list_audit_events"\
 ,\
 "iru_list_blueprints"\
@@ -5581,6 +5583,10 @@ const toolIds: string[] = JSON.parse(
 "iru_list_devices"\
 ,\
 "iru_list_users"\
+,\
+"iru_list_vulnerabilities"\
+,\
+"iru_list_vulnerability_devices"\
 ,\
 "iru_lock_device"\
 ,\

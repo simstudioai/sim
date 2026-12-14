@@ -34,6 +34,8 @@ const OFFSET_PAGED_OPERATIONS = [
 
 const CURSOR_PAGED_OPERATIONS = ['iru_list_users', 'iru_list_audit_events']
 
+const NUMBERED_PAGE_OPERATIONS = ['iru_list_vulnerabilities', 'iru_list_vulnerability_devices']
+
 /**
  * Iru (formerly Kandji) device management. Every disruptive action has its own confirmation, so one
  * left on never carries over when the operation changes. Its title says what it agrees to, because a
@@ -44,7 +46,7 @@ export const IruBlock: BlockConfig = {
   name: 'Iru',
   description: 'Find and manage Apple, Windows, and Android devices in Iru (formerly Kandji)',
   longDescription:
-    'Search device inventory in Iru (formerly Kandji), read device details, installed apps, library item status, activity, and MDM command history, and change a device’s blueprint, user, asset tag, or tags. Send a blank push, run a daily check-in, rename an Apple device, or unlock a locked Mac account. Lock, restart, shut down, erase, or delete a device, clear its passcode, or turn Lost Mode on or off, each only after a person confirms it. Read directory users, blueprints, and the audit log. Connects with an Iru API token and the tenant API URL; each operation needs its endpoint ticked on the token.',
+    'Search device inventory in Iru (formerly Kandji), read device details, installed apps, library item status, activity, and MDM command history, and change a device’s blueprint, user, asset tag, or tags. Send a blank push, run a daily check-in, rename an Apple device, or unlock a locked Mac account. Lock, restart, shut down, erase, or delete a device, clear its passcode, or turn Lost Mode on or off, each only after a person confirms it. Read directory users, blueprints, vulnerabilities and the devices they affect, and the audit log. Connects with an Iru API token and the tenant API URL; each operation needs its endpoint ticked on the token.',
   docsLink: 'https://docs.sim.ai/integrations/iru',
   category: 'tools',
   integrationType: IntegrationType.Security,
@@ -91,6 +93,11 @@ export const IruBlock: BlockConfig = {
         iru_list_users: ['List users', { text: 'matching', field: 'email' }],
         iru_get_user: [{ text: 'Read user', field: 'userId', core: true }],
         iru_list_blueprints: ['List blueprints', { text: 'named', field: 'blueprintName' }],
+        iru_list_vulnerabilities: ['List vulnerabilities'],
+        iru_get_vulnerability: [{ text: 'Read vulnerability', field: 'cveId', core: true }],
+        iru_list_vulnerability_devices: [
+          { text: 'List devices affected by', field: 'cveId', core: true },
+        ],
         iru_list_audit_events: ['List audit events', { text: 'since', field: 'startDate' }],
       },
     },
@@ -124,6 +131,9 @@ export const IruBlock: BlockConfig = {
         { label: 'List Users', id: 'iru_list_users' },
         { label: 'Get User', id: 'iru_get_user' },
         { label: 'List Blueprints', id: 'iru_list_blueprints' },
+        { label: 'List Vulnerabilities', id: 'iru_list_vulnerabilities' },
+        { label: 'Get Vulnerability', id: 'iru_get_vulnerability' },
+        { label: 'List Vulnerability Devices', id: 'iru_list_vulnerability_devices' },
         { label: 'List Audit Events', id: 'iru_list_audit_events' },
       ],
       value: () => 'iru_list_devices',
@@ -392,6 +402,39 @@ export const IruBlock: BlockConfig = {
       condition: { field: 'operation', value: 'iru_list_blueprints' },
     },
     {
+      id: 'cveId',
+      title: 'CVE ID',
+      type: 'short-input',
+      placeholder: 'CVE-2024-12345',
+      condition: {
+        field: 'operation',
+        value: ['iru_get_vulnerability', 'iru_list_vulnerability_devices'],
+      },
+      required: true,
+    },
+    {
+      id: 'vulnerabilityFilter',
+      title: 'Filter (JSON)',
+      type: 'long-input',
+      placeholder: '{"severity":{"in":["High"]}}',
+      condition: { field: 'operation', value: NUMBERED_PAGE_OPERATIONS },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate an Iru filter: a JSON object mapping a column to an operator and value. Vulnerability lists filter on cve_id, software, severity, first_detection_date, and status; lists of affected devices filter on name and detection_datetime. Text columns take "in", "not_in", "like", or "not_like" with an array of strings; date columns take "lt", "gt", "lte", or "gte" with an ISO 8601 date. Example: {"severity":{"in":["High"]}}. Return ONLY the JSON object.',
+        generationType: 'json-object',
+      },
+    },
+    {
+      id: 'vulnerabilitySort',
+      title: 'Sort By',
+      type: 'short-input',
+      placeholder: 'cvss_score or device_count; name for affected devices',
+      condition: { field: 'operation', value: NUMBERED_PAGE_OPERATIONS },
+      mode: 'advanced',
+    },
+    {
       id: 'startDate',
       title: 'Start Date',
       type: 'short-input',
@@ -437,7 +480,11 @@ export const IruBlock: BlockConfig = {
       placeholder: 'Results per page',
       condition: {
         field: 'operation',
-        value: [...OFFSET_PAGED_OPERATIONS, ...CURSOR_PAGED_OPERATIONS],
+        value: [
+          ...OFFSET_PAGED_OPERATIONS,
+          ...CURSOR_PAGED_OPERATIONS,
+          ...NUMBERED_PAGE_OPERATIONS,
+        ],
       },
       mode: 'advanced',
     },
@@ -447,6 +494,14 @@ export const IruBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Results to skip, such as 300',
       condition: { field: 'operation', value: OFFSET_PAGED_OPERATIONS },
+      mode: 'advanced',
+    },
+    {
+      id: 'page',
+      title: 'Page',
+      type: 'short-input',
+      placeholder: 'Page number, starting at 1',
+      condition: { field: 'operation', value: NUMBERED_PAGE_OPERATIONS },
       mode: 'advanced',
     },
     {
@@ -483,6 +538,9 @@ export const IruBlock: BlockConfig = {
       'iru_list_users',
       'iru_get_user',
       'iru_list_blueprints',
+      'iru_list_vulnerabilities',
+      'iru_get_vulnerability',
+      'iru_list_vulnerability_devices',
       'iru_list_audit_events',
     ],
     config: {
@@ -490,6 +548,7 @@ export const IruBlock: BlockConfig = {
       params: (params) => ({
         limit: parseOptionalNumberInput(params.limit, 'Limit'),
         offset: parseOptionalNumberInput(params.offset, 'Offset'),
+        page: parseOptionalNumberInput(params.page, 'Page'),
         confirmLock: toBooleanFromInput(params.confirmLock) === true,
         confirmRestart: toBooleanFromInput(params.confirmRestart) === true,
         confirmShutdown: toBooleanFromInput(params.confirmShutdown) === true,
@@ -558,11 +617,15 @@ export const IruBlock: BlockConfig = {
     archived: { type: 'string', description: 'Archived filter (true or false)' },
     integrationId: { type: 'string', description: 'Directory integration UUID' },
     blueprintName: { type: 'string', description: 'Blueprint name filter' },
+    cveId: { type: 'string', description: 'CVE ID' },
+    vulnerabilityFilter: { type: 'string', description: 'JSON filter for vulnerability lists' },
+    vulnerabilitySort: { type: 'string', description: 'Sort field for vulnerability lists' },
     startDate: { type: 'string', description: 'Earliest audit event time' },
     endDate: { type: 'string', description: 'Latest audit event time' },
     sortBy: { type: 'string', description: 'Audit event order' },
     limit: { type: 'number', description: 'Results per page' },
     offset: { type: 'number', description: 'Results to skip' },
+    page: { type: 'number', description: 'Page number' },
     cursor: { type: 'string', description: 'Cursor from the previous page' },
   },
   outputs: {
@@ -601,7 +664,8 @@ export const IruBlock: BlockConfig = {
     },
     activity: {
       type: 'json',
-      description: 'Activity entries (id, createdAt, actionType, details, blueprint)',
+      description:
+        'Activity entries (id, createdAt, actionType, details, blueprint), without any PIN, passcode, or recovery key',
       condition: { field: 'operation', value: 'iru_list_device_activity' },
     },
     commands: {
@@ -648,21 +712,45 @@ export const IruBlock: BlockConfig = {
       description: 'Blueprints (id, name, description, type, deviceCount)',
       condition: { field: 'operation', value: 'iru_list_blueprints' },
     },
+    vulnerabilities: {
+      type: 'json',
+      description:
+        'Vulnerabilities (cveId, severity, cvssScore, kevScore, cveLink, firstDetectionDate, latestDetectionDate, deviceCount, software, status)',
+      condition: { field: 'operation', value: 'iru_list_vulnerabilities' },
+    },
+    vulnerability: {
+      type: 'json',
+      description:
+        'Vulnerability (cveId, severity, cvssScore, kevScore, epssScore, cveLink, description, firstDetectionDate, latestDetectionDate, deviceCount, softwareCount, publishedAt, modifiedAt)',
+      condition: { field: 'operation', value: 'iru_get_vulnerability' },
+    },
+    affectedDevices: {
+      type: 'json',
+      description:
+        'Affected devices (deviceId, deviceName, serialNumber, model, osVersion, blueprintId, blueprintName, assignedUser, installCount, software)',
+      condition: { field: 'operation', value: 'iru_list_vulnerability_devices' },
+    },
     events: {
       type: 'json',
       description:
-        'Audit events (id, action, occurredAt, actorId, actorType, targetId, targetType, targetComponent, newState, metadata)',
+        'Audit events (id, action, occurredAt, actorId, actorType, targetId, targetType, targetComponent, newState, metadata), without any PIN, passcode, or recovery key',
       condition: { field: 'operation', value: 'iru_list_audit_events' },
     },
     count: {
       type: 'number',
       description: 'Devices on this page, or total results for other list operations',
-      condition: { field: 'operation', value: OFFSET_PAGED_OPERATIONS },
+      condition: {
+        field: 'operation',
+        value: [...OFFSET_PAGED_OPERATIONS, ...NUMBERED_PAGE_OPERATIONS],
+      },
     },
     hasMore: {
       type: 'boolean',
-      description: 'Whether more results may follow at the next offset',
-      condition: { field: 'operation', value: OFFSET_PAGED_OPERATIONS },
+      description: 'Whether more results may follow at the next offset or page',
+      condition: {
+        field: 'operation',
+        value: [...OFFSET_PAGED_OPERATIONS, ...NUMBERED_PAGE_OPERATIONS],
+      },
     },
     nextCursor: {
       type: 'string',
