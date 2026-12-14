@@ -19,6 +19,7 @@ import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import type { MyInvitation } from '@/lib/api/contracts/invitations'
 import { getInvitationErrorMessage } from '@/lib/invitations/error-messages'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
+import { buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { InvitationDisclosure } from '@/app/invite/components/invitation-disclosure'
 import { InvitationWorkspaceAccess } from '@/app/invite/components/invitation-workspace-access'
 import {
@@ -61,7 +62,9 @@ interface ViewInvitationsModalProps {
  * switcher's "View invitations" entry. Accepting is session-bound (no token),
  * so it works regardless of which browser the invite email was opened in —
  * including the desktop app. Accepting closes the modal and navigates into
- * the joined workspace; declining keeps it open for the remaining rows.
+ * the joined workspace; declining keeps it open for the remaining rows. A refusal
+ * for an unverified email closes it, because its overlay covers the toast that
+ * offers to verify.
  */
 export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModalProps) {
   const invitationsQuery = useMyPendingInvitations(open)
@@ -71,6 +74,22 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
   const router = useRouter()
 
   const isBusy = acceptInvitation.isPending || declineInvitation.isPending
+
+  const showFailure = (error: unknown, inv: MyInvitation, fallback: string) => {
+    const code = getErrorMessage(error, '')
+    const message = getInvitationErrorMessage(code, fallback)
+    if (code !== 'email-not-verified') {
+      toast.error(message)
+      return
+    }
+    onOpenChange(false)
+    toast.error(message, {
+      action: {
+        label: 'Verify email',
+        onClick: () => router.push(buildVerifyEmailPath(`/invite/${inv.id}`)),
+      },
+    })
+  }
 
   const handleAccept = async (inv: MyInvitation) => {
     if (isBusy || (inv.membershipIntent === 'internal' && !inv.joinPreview)) return
@@ -85,12 +104,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
       router.push(result.redirectPath)
     } catch (error) {
       logger.error('Failed to accept invitation', { error })
-      toast.error(
-        getInvitationErrorMessage(
-          getErrorMessage(error, ''),
-          'Failed to accept invitation. It may have expired.'
-        )
-      )
+      showFailure(error, inv, 'Failed to accept invitation. It may have expired.')
     }
   }
 
@@ -99,9 +113,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
       await declineInvitation.mutateAsync({ invitationId: inv.id })
     } catch (error) {
       logger.error('Failed to decline invitation', { error })
-      toast.error(
-        getInvitationErrorMessage(getErrorMessage(error, ''), 'Failed to decline invitation')
-      )
+      showFailure(error, inv, 'Failed to decline invitation')
     }
   }
 
