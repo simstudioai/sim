@@ -120,7 +120,7 @@ export interface PausePoint {
    * Default values of {@link inputFields} by field name, kept only where the block configures
    * the default as a literal (no `<block.output>`, `<variable.name>`, or `{{ENV_VAR}}`
    * reference), so each is the value anyone reading the workflow already sees in its editor.
-   * Scrubbed with {@link inputFields}; null when no field has a literal default.
+   * Scrubbed on their own; null when no field has a literal default or scrubbing is unprovable.
    */
   inputDefaults?: Record<string, unknown> | null
 }

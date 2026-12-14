@@ -659,9 +659,7 @@ export class PauseResumeManager {
         pauseKind: point.pauseKind,
         resumeAt: point.resumeAt,
         ...scrubbedPauseDisplay(point),
-        ...(point.displayScrubbed === true && point.inputDefaults
-          ? { inputDefaults: point.inputDefaults }
-          : {}),
+        inputDefaults: point.inputDefaults ?? undefined,
       }
       return acc
     }, {})

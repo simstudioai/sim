@@ -1,4 +1,5 @@
 import { isRecordLike, toRecordOrNull } from '@sim/utils/object'
+import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { containsReference } from '@/lib/workflows/sanitization/references'
 import type {
   ExecutionContext,
@@ -91,23 +92,15 @@ function toPauseInputField(field: unknown): PauseInputField | null {
 }
 
 /**
- * The defaults of `fields` the block configures as literals, read from its configured (not
+ * The field defaults the block configures as literals, read from its configured (not
  * resolved) input format, so a default bound to a reference is never kept, resolved or not.
  */
-function literalInputDefaults(
-  configuredInputFormat: unknown,
-  fields: PauseInputField[] | null
-): Record<string, unknown> | null {
-  if (!fields?.length || !Array.isArray(configuredInputFormat)) return null
-  const names = new Set(fields.map((field) => field.name.trim()))
+function literalInputDefaults(configuredInputFormat: unknown): Record<string, unknown> | null {
   const defaults: Record<string, unknown> = {}
-  for (const field of configuredInputFormat) {
-    if (!isRecordLike(field) || typeof field.name !== 'string') continue
-    const name = field.name.trim()
-    const value = field.value
-    if (!names.has(name) || value === undefined || value === null || value === '') continue
+  for (const { name, value } of normalizeInputFormatValue(configuredInputFormat)) {
+    if (!name || value === undefined || value === null || value === '') continue
     if (containsReference(typeof value === 'string' ? value : JSON.stringify(value))) continue
-    defaults[name] = value
+    defaults[name.trim()] = value
   }
   return Object.keys(defaults).length > 0 ? defaults : null
 }
@@ -153,15 +146,11 @@ export function capturePauseDisplay(
     return projection.safe ? projection.value : null
   }
   const projectedFields = inputFields ? project(inputFields) : null
-  const scrubbedFields = Array.isArray(projectedFields)
-    ? (projectedFields as PauseInputField[])
-    : null
-  const defaults = literalInputDefaults(configuredInputFormat, scrubbedFields)
-  const projectedDefaults = defaults ? project(defaults) : null
+  const defaults = literalInputDefaults(configuredInputFormat)
   return {
     displayScrubbed: true,
     display: project(content) ?? null,
-    inputFields: scrubbedFields,
-    inputDefaults: toRecordOrNull(projectedDefaults),
+    inputFields: Array.isArray(projectedFields) ? (projectedFields as PauseInputField[]) : null,
+    inputDefaults: defaults ? toRecordOrNull(project(defaults)) : null,
   }
 }

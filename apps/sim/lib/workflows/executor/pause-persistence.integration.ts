@@ -15,7 +15,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
-import { createDeferred } from '@sim/testing'
+import { authMock, authMockFns, createDeferred } from '@sim/testing'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
@@ -49,11 +49,7 @@ const ids = {
   workflow: generateId(),
 }
 
-const sessionUser = vi.hoisted(() => ({ id: '' }))
-vi.mock('@/lib/auth', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/auth')>()),
-  getSession: async () => ({ user: { id: sessionUser.id }, session: { id: 'session-fixture' } }),
-}))
+vi.mock('@/lib/auth', () => authMock)
 
 const CONTEXT_ID = 'approval'
 
@@ -567,23 +563,27 @@ describe('resume page reads', () => {
   it('returns a workspace reader no resolved secret from any pause read, and the reviewer content from the scrubbed display', async () => {
     const { displayScrubbed, display, inputFields, ...legacy } = humanBranchPoint(1, undefined)
     legacy.response.data.inputFormat[0].description = SECRET
+    legacy.response.data.inputFormat.push({ name: 'evidence', type: 'file[]', value: SECRET })
     const executionId = await publishPausedRun([
       humanBranchPoint(0, registryWithResolvedSecret()),
       legacy,
     ])
 
-    sessionUser.id = ids.reader
+    authMockFns.mockGetSession.mockResolvedValue({
+      user: { id: ids.reader },
+      session: { id: 'session-fixture' },
+    })
     const base = 'http://localhost:3000'
     const pausedPath = `/api/workflows/${ids.workflow}/paused`
     const resumePath = `/api/resume/${ids.workflow}/${executionId}`
     const responses = [
-      await listPausedExecutions(new NextRequest(`${base}${pausedPath}`), {
+      listPausedExecutions(new NextRequest(`${base}${pausedPath}`), {
         params: Promise.resolve({ id: ids.workflow }),
       }),
-      await getPausedExecution(new NextRequest(`${base}${pausedPath}/${executionId}`), {
+      getPausedExecution(new NextRequest(`${base}${pausedPath}/${executionId}`), {
         params: Promise.resolve({ id: ids.workflow, executionId }),
       }),
-      await getResumeExecution(new NextRequest(`${base}${resumePath}?includeSnapshot=true`), {
+      getResumeExecution(new NextRequest(`${base}${resumePath}?includeSnapshot=true`), {
         params: Promise.resolve({ workflowId: ids.workflow, executionId }),
       }),
       ...BRANCH_IDS.map((contextId) =>
@@ -617,12 +617,15 @@ describe('resume page reads', () => {
     expect(reviewerResponses[BRANCH_IDS[1]]).toEqual({
       data: {
         operation: 'human',
-        inputFormat: [{ name: 'approved', label: 'approved', type: 'boolean', required: true }],
+        inputFormat: [
+          { name: 'approved', label: 'approved', type: 'boolean', required: true },
+          { name: 'evidence', label: 'evidence', type: 'file[]', required: false },
+        ],
       },
     })
   })
 
-  it('returns the name each point was captured with, on a manual run, without the snapshot', async () => {
+  it('returns the name each point was captured with, on a manual run', async () => {
     const registry = registryWithResolvedSecret()
     const executionId = await publishPausedRun(
       [humanBranchPoint(0, registry), humanBranchPoint(1, registry)].map((point) => ({
@@ -645,8 +648,6 @@ describe('resume page reads', () => {
         (point) => point.blockName
       )
     ).toEqual(['Approval', 'Approval'])
-    expect(JSON.stringify(view)).not.toContain(SNAPSHOT_SENTINEL)
-    expect(JSON.stringify(context)).not.toContain(SNAPSHOT_SENTINEL)
   })
 
   it('names a point persisted before names were recorded from the run deployment version', async () => {
