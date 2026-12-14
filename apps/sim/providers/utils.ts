@@ -660,13 +660,15 @@ function isPinnableValue(value: unknown): boolean {
   return isNonEmpty(value) && !Number.isNaN(value)
 }
 
-/** The value a new block seeds a field with, as `prepareBlockState` and the dropdown do. */
-function readSeededValue(subBlock: SubBlockConfig): unknown {
+/** The value a field is seeded with, as `prepareBlockState` and the dropdown do. */
+function readSeededValue(subBlock: SubBlockConfig, values: Record<string, unknown>): unknown {
   try {
-    if (typeof subBlock.value === 'function') return subBlock.value({})
+    const generated = typeof subBlock.value === 'function' ? subBlock.value(values) : undefined
+    if (generated !== undefined) return generated
     if (subBlock.defaultValue !== undefined) return subBlock.defaultValue
     if (subBlock.type === 'dropdown' || subBlock.type === 'combobox') {
-      const options = typeof subBlock.options === 'function' ? subBlock.options() : subBlock.options
+      const options =
+        typeof subBlock.options === 'function' ? subBlock.options({ values }) : subBlock.options
       return options?.[0]?.id
     }
   } catch {}
@@ -723,7 +725,7 @@ function findParamsPinnedUnderOtherNames(config: {
     const changedFromSeed = subBlocks
       .filter((subBlock) => subBlock.id === id)
       .every((subBlock) => {
-        const seeded = readSeededValue(subBlock)
+        const seeded = readSeededValue(subBlock, storedParams)
         return seeded === undefined || seeded === null || encodeToolParamValue(seeded) !== value
       })
     return [{ variantParams, output, changedFromSeed }]

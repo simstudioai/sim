@@ -32,6 +32,7 @@ import { DynamoDBBlock } from '@/blocks/blocks/dynamodb'
 import { GaugeBlock } from '@/blocks/blocks/gauge'
 import { GoogleSheetsBlock } from '@/blocks/blocks/google_sheets'
 import { GreenhouseV2Block } from '@/blocks/blocks/greenhouse'
+import { IncidentioBlock } from '@/blocks/blocks/incidentio'
 import { IntuneBlock } from '@/blocks/blocks/intune'
 import { MicrosoftExcelV2Block } from '@/blocks/blocks/microsoft_excel'
 import { OktaBlock } from '@/blocks/blocks/okta'
@@ -110,6 +111,7 @@ import type {
   GreenhouseUpdateApplicationV2Params,
 } from '@/tools/greenhouse/types'
 import { greenhouseUpdateApplicationV2Tool } from '@/tools/greenhouse/update_application_v2'
+import { alertEventsCreateTool as incidentioAlertEventsCreateTool } from '@/tools/incidentio/alert_events_create'
 import { intuneListDetectedAppsTool } from '@/tools/intune/list-detected-apps'
 import { intuneListDevicesTool } from '@/tools/intune/list-devices'
 import * as toolMetadata from '@/tools/metadata'
@@ -2413,6 +2415,7 @@ describe('a value pinned on an agent tool', () => {
     [clerkCreateOrganizationInvitationTool.id]: clerkCreateOrganizationInvitationTool,
     [discordCreateThreadTool.id]: discordCreateThreadTool,
     [confluenceUploadAttachmentTool.id]: confluenceUploadAttachmentTool,
+    [incidentioAlertEventsCreateTool.id]: incidentioAlertEventsCreateTool,
   }
 
   async function agentTool(block: BlockConfig, operation: string, pinned: Record<string, string>) {
@@ -2520,6 +2523,19 @@ describe('a value pinned on an agent tool', () => {
 
     expect(tool.offered).toContain('returnValues')
     expect(tool.call({ returnValues: 'NONE' })).toMatchObject({ returnValues: 'NONE' })
+  })
+
+  it('reads the seeded default the selected operation gives a field', async () => {
+    const tool = await agentTool(IncidentioBlock, 'incidentio_alert_events_create', {
+      alert_source_config_id: 'src-1',
+      alert_source_token: 'token',
+      alert_status: 'firing',
+    })
+
+    expect(tool.offered).toContain('status')
+    expect(tool.call({ title: 'Disk full', status: 'resolved' })).toMatchObject({
+      status: 'resolved',
+    })
   })
 
   it('still asks the model for a value the transform merges with pinned fields', async () => {
