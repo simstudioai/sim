@@ -294,6 +294,11 @@ export async function runFeatureSetup(feature: string, args: readonly string[]):
     throw new Error(`Setup feature ${feature} has no handler`)
   }
 
+  if (destination.deployment === 'compose') {
+    for (const [key, text] of readEnvFile('root').vars) {
+      if (values[key] !== undefined && values[key] === vars.get(key)) values[key] = text
+    }
+  }
   reconcileEnvValues(target, remove, values)
   const label = SETUP_FEATURES.find((item) => item.id === feature)?.label
   p.outro(

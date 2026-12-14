@@ -284,15 +284,21 @@ describe('AWS Bedrock as the only LLM provider', () => {
     expect(writtenEnv().ALLOWED_MODEL_PROVIDERS).toBe('bedrock,google,anthropic')
   })
 
-  it('keeps a key written as a reference working when it is left unchanged', async () => {
-    install({ OPENAI_API_KEY: 'sk-live', OPENAI_API_KEY_1: `\${OPENAI_API_KEY}` })
-    installation.containerEnv = ['OPENAI_API_KEY=sk-live', 'OPENAI_API_KEY_1=sk-live']
+  it.each([
+    ['a container started before the key was rotated', ['OPENAI_API_KEY_1=sk-old']],
+    ['no container', null],
+  ])('keeps a reference and the variable it uses, with %s', async (_, containerEnv) => {
+    const env = { OPENAI_API_KEY: 'sk-rotated', OPENAI_API_KEY_1: `\${OPENAI_API_KEY}` }
+    install(env)
+    installation.containerEnv = containerEnv
     mockSelect.mockResolvedValue('openai')
     mockPassword.mockReset().mockResolvedValue('')
 
     await runFeatureSetup('llm', [])
 
-    expect(writtenEnv()).toEqual({ OPENAI_API_KEY_1: 'sk-live' })
+    expect(readFileSync(path.join(installation.root, '.env'), 'utf8')).toBe(
+      `OPENAI_API_KEY=sk-rotated\nOPENAI_API_KEY_1=\${OPENAI_API_KEY}\n`
+    )
   })
 
   it.each([

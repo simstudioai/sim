@@ -64,6 +64,33 @@ describe('reconcileEnvContent', () => {
     ).toThrow('Duplicate active RESEND_API_KEY entries')
     expect(parseEnv(content).get('SMTP_HOST')).toBe('old-host')
   })
+
+  it('writes a reference back as a reference, under its own name or a new one', () => {
+    const content = `KEEP="\${BASE}" # shared\nOLD='\${BASE}'\nLITERAL="\\\${BASE}"\n`
+
+    expect(reconcileEnvContent(content, [], { KEEP: `\${BASE}` })).toBe(content)
+    expect(reconcileEnvContent(`OLD="\${BASE}"\n`, ['OLD'], { KEY_1: `\${BASE}` })).toBe(
+      `KEY_1="\${BASE}"\n`
+    )
+  })
+
+  it('writes a literal as a literal when the file holds the same text as something else', () => {
+    expect(reconcileEnvContent('KEY=sk$abc\n', [], { KEY: 'sk$abc' })).toBe('KEY="sk\\$abc"\n')
+
+    const content = `A=\${BASE}\nKEY="\\\${BASE}"\n`
+    expect(reconcileEnvContent(content, [], { KEY: `\${BASE}` })).toBe(content)
+  })
+
+  it('removes a variable unless a written reference depends on it', () => {
+    const content = `BASE=sk\nOLD=\${BASE}\nKEY_1=\${OLD}\nSTALE=x\nOTHER=\${STALE}\n`
+
+    expect(reconcileEnvContent(content, ['BASE', 'OLD', 'STALE'], { KEY_1: `\${OLD}` })).toBe(
+      `BASE=sk\nOLD=\${BASE}\nKEY_1=\${OLD}\nOTHER=\${STALE}\n`
+    )
+    expect(reconcileEnvContent(content, ['BASE', 'OLD', 'STALE'], { KEY_1: 'new' })).toBe(
+      `KEY_1=new\nOTHER=\${STALE}\n`
+    )
+  })
 })
 
 describe('writeEnvFile', () => {
