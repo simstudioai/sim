@@ -184,7 +184,9 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
 
     if (failed.length > 0) {
       throw new KnowledgeUploadError(
-        `Failed to upload ${failed.length} file(s)`,
+        `Failed to upload ${failed.length} of ${files.length} files: ${failed
+          .map(({ file, error }) => `${file.name} (${error.message})`)
+          .join(', ')}`,
         'PARTIAL_UPLOAD_FAILURE',
         { failedFiles: failed, uploadedDocuments: succeeded }
       )

@@ -585,7 +585,7 @@ export function DeployModal({
               deployReadiness={deployReadiness}
               onPromoteToLive={handlePromoteToLive}
               onLoadDeploymentComplete={handleCloseModal}
-              onLoadDeploymentBlocked={setDeployError}
+              onLoadDeploymentError={setDeployError}
             />
           )}
           {activeTab === 'api' && (

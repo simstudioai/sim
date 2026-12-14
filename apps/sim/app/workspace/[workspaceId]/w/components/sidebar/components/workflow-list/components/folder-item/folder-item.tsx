@@ -45,6 +45,7 @@ import {
 import { useCreateFolder, useFolderMap, useUpdateFolder } from '@/hooks/queries/folders'
 import { getFolderMap } from '@/hooks/queries/utils/folder-cache'
 import {
+  canDuplicateAny,
   isFolderEffectivelyLocked,
   isFolderOrAncestorLocked,
 } from '@/hooks/queries/utils/folder-tree'
@@ -99,6 +100,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
   } | null>(null)
 
   const [canDeleteSelection, setCanDeleteSelection] = useState(true)
+  const [canDuplicateSelection, setCanDuplicateSelection] = useState(true)
 
   const { isDeleting: isDeletingThisFolder, handleDeleteFolder: handleDeleteThisFolder } =
     useDeleteFolder({
@@ -320,6 +322,13 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     const canDeleteAllFolders = folderIds.every((id) => canDeleteFolder(id))
     const canDeleteAllWorkflows = workflowIds.length === 0 || canDeleteWorkflows(workflowIds)
     setCanDeleteSelection(canDeleteAllFolders && canDeleteAllWorkflows)
+    setCanDuplicateSelection(
+      canDuplicateAny(
+        workflows.filter((w) => finalWorkflowSelection.has(w.id)),
+        folderIds,
+        folderMap
+      )
+    )
   }, [folder.id, canDeleteFolder, canDeleteWorkflows])
 
   const handleContextMenu = useCallback(
@@ -591,6 +600,9 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         showCreateFolder={!isMixedSelection && selectedFolders.size <= 1}
         showRename={!isMixedSelection && selectedFolders.size <= 1}
         showDuplicate={true}
+        duplicateLockReason={
+          canDuplicateSelection ? undefined : 'Unlock the containing folder to duplicate'
+        }
         showExport={true}
         disableRename={!userPermissions.canEdit || effectiveLocked}
         disableCreate={
@@ -600,7 +612,10 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
           !userPermissions.canEdit || effectiveLocked || createFolderMutation.isPending
         }
         disableDuplicate={
-          !userPermissions.canEdit || isDuplicatingSelection || !hasExportableContent
+          !userPermissions.canEdit ||
+          isDuplicatingSelection ||
+          !hasExportableContent ||
+          !canDuplicateSelection
         }
         disableExport={!userPermissions.canEdit || isExporting || !hasExportableContent}
         showDelete={userPermissions.canEdit}

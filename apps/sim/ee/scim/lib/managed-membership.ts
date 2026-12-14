@@ -1,10 +1,14 @@
-import { scimConnection, scimUser } from '@sim/db/schema'
+import { db } from '@sim/db'
+import { member, scimConnection, scimUser } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
 import { type AnyColumn, and, Column, eq, getTableName, is, type SQL, sql } from 'drizzle-orm'
 import { ForbiddenOperationError } from '@/lib/core/application'
 import type { DbOrTx } from '@/lib/db/types'
 import { isScimDeploymentEnabled, isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
 import { currentGrants, loadMappingRows } from '@/ee/scim/lib/projection/directory-grants'
 import { resolveDesiredGrants } from '@/ee/scim/lib/projection/grants'
+
+const logger = createLogger('ScimManagedMembership')
 
 /**
  * Refusing membership edits that the organization's directory owns.
@@ -114,6 +118,31 @@ async function refuseIfDirectoryManaged(
    */
   if (!(await isScimEntitledForOrganization(params.organizationId, params.executor))) return
   throw new ForbiddenOperationError('SCIM_MANAGED_MEMBERSHIP', message)
+}
+
+/**
+ * The members whose organization role {@link assertMembershipNotScimManaged} refuses to change,
+ * for showing it as locked. Only a display hint: when the plan cannot be read, the members stay
+ * listed rather than failing the caller, and the refusal still decides.
+ */
+export async function listDirectoryManagedMemberIds(organizationId: string): Promise<Set<string>> {
+  if (!isScimDeploymentEnabled()) return new Set()
+  const rows = await db
+    .select({ userId: member.userId })
+    .from(member)
+    .where(
+      and(
+        eq(member.organizationId, organizationId),
+        scimManagedUserPredicate(organizationId, member.userId)
+      )
+    )
+  if (rows.length === 0) return new Set()
+  try {
+    if (!(await isScimEntitledForOrganization(organizationId))) return new Set()
+  } catch (error) {
+    logger.error('Failed to read the plan for directory-managed members', { organizationId, error })
+  }
+  return new Set(rows.map((row) => row.userId))
 }
 
 /** Refuses an invitation that would add someone the directory provisions to the organization. */

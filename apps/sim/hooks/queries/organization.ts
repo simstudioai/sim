@@ -1,3 +1,5 @@
+import { toast } from '@sim/emcn'
+import { getErrorMessage } from '@sim/utils/errors'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { ApiClientError } from '@/lib/api/client/errors'
@@ -318,6 +320,9 @@ export function useUpdateOrganizationMemberRole() {
         body: { role },
       })
     },
+    onError: (error) => {
+      toast.error('Failed to update role', { description: getErrorMessage(error, 'Try again.') })
+    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
@@ -428,6 +433,11 @@ export function useUpdateInvitation() {
         body: { role, grants },
       })
     },
+    onError: (error) => {
+      toast.error('Failed to update invitation', {
+        description: getErrorMessage(error, 'Try again.'),
+      })
+    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
@@ -461,6 +471,11 @@ export function useCancelInvitation() {
         query: {},
       })
     },
+    onError: (error) => {
+      toast.error('Failed to revoke invitation', {
+        description: getErrorMessage(error, 'Try again.'),
+      })
+    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
@@ -492,6 +507,11 @@ export function useResendInvitation() {
     mutationFn: async ({ invitationId }: ResendInvitationParams) => {
       return requestJson(resendInvitationContract, {
         params: { id: invitationId },
+      })
+    },
+    onError: (error) => {
+      toast.error('Failed to resend invitation', {
+        description: getErrorMessage(error, 'Try again.'),
       })
     },
     onSettled: (_data, _error, variables) => {

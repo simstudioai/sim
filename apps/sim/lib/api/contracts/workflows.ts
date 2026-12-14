@@ -173,7 +173,6 @@ const workflowVariableWriteSchema = z.object({
  * Routes stamping this field:
  * - `apps/sim/app/api/workflows/[id]/route.ts` (GET) on `data.variables`
  * - `apps/sim/app/api/workflows/[id]/state/route.ts` (GET) on `variables`
- * - `apps/sim/app/api/workflows/[id]/variables/route.ts` (GET) on `data`
  */
 const workflowVariableReadSchema = workflowVariableWriteSchema.extend({
   workflowId: z.string(),
@@ -851,18 +850,6 @@ export const workflowVariablesContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: workflowVariablesResponseSchema,
-  },
-})
-
-export const getWorkflowVariablesContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/workflows/[id]/variables',
-  params: workflowIdParamsSchema,
-  response: {
-    mode: 'json',
-    schema: z.object({
-      data: z.record(z.string(), workflowVariableReadSchema),
-    }),
   },
 })
 

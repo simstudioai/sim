@@ -18,6 +18,7 @@ vi.mock('@/ee/scim/lib/entitlement', () => ({
 import {
   assertInviteeNotScimManaged,
   assertMembershipNotScimManaged,
+  listDirectoryManagedMemberIds,
 } from '@/ee/scim/lib/managed-membership'
 
 const params = { organizationId: 'org-1', userId: 'user-1', executor: db }
@@ -64,5 +65,16 @@ describe('assertInviteeNotScimManaged', () => {
     await expect(
       assertInviteeNotScimManaged({ organizationId: 'org-1', managed: true })
     ).resolves.toBeUndefined()
+  })
+})
+
+describe('listDirectoryManagedMemberIds', () => {
+  it('keeps members listed as managed when the plan cannot be read', async () => {
+    resetDbChainMock()
+    mockDeploymentEnabled.mockReturnValue(true)
+    mockEntitled.mockRejectedValue(new Error('Billing is unavailable'))
+    dbChainMockFns.where.mockResolvedValueOnce([{ userId: 'user-1' }])
+
+    await expect(listDirectoryManagedMemberIds('org-1')).resolves.toEqual(new Set(['user-1']))
   })
 })
