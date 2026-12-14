@@ -1,4 +1,5 @@
-import { workflowAuthzMockFns } from '@sim/testing'
+import { workflowExecutionLogs } from '@sim/db/schema'
+import { queueTableRows, resetDbChainMock, workflowAuthzMockFns } from '@sim/testing'
 import {
   webhooksProcessorMock,
   webhooksProcessorMockFns,
@@ -338,6 +339,7 @@ describe('emitScheduleDisabledEvent', () => {
 
 describe('emitRunStrandedEvent', () => {
   beforeEach(() => {
+    resetDbChainMock()
     mockGetActiveWorkflowContext.mockResolvedValue({
       workflow: { id: 'wf-source', name: 'Source Workflow' },
       workspaceId: 'ws-1',
@@ -346,12 +348,12 @@ describe('emitRunStrandedEvent', () => {
   })
 
   it('tells run-error subscribers which run stopped and why', async () => {
+    queueTableRows(workflowExecutionLogs, [{ trigger: 'api' }])
     mockFetchSubscriptions.mockResolvedValueOnce([makeSubscription(makeConfig())])
 
     await emitRunStrandedEvent({
       workflowId: 'wf-source',
       executionId: 'exec-1',
-      trigger: 'api',
       reason: 'Automatic resume requires manual intervention: Account suspended',
     })
 
@@ -365,12 +367,12 @@ describe('emitRunStrandedEvent', () => {
   })
 
   it('never emits for a run the sim trigger started (loop guard)', async () => {
+    queueTableRows(workflowExecutionLogs, [{ trigger: 'sim' }])
     mockFetchSubscriptions.mockResolvedValueOnce([makeSubscription(makeConfig())])
 
     await emitRunStrandedEvent({
       workflowId: 'wf-source',
       executionId: 'exec-1',
-      trigger: 'sim',
       reason: 'Account suspended',
     })
 

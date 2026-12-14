@@ -37,8 +37,6 @@ export interface AutomaticResumeWaitingMetadata {
   recordedAt: string
   state: 'waiting' | 'intervention_required'
   retryCount: number
-  /** The kind of the latest refusal; a change of kind starts its own retry budget. */
-  failure?: AutomaticResumeFailureKind
 }
 
 export type AutomaticResumeAdmissionFailureDecision =
@@ -105,6 +103,12 @@ export function resolveAutomaticResumeAdmissionFailure(args: {
     retryCount,
     retryAt: new Date(args.now.getTime() + delayMs),
   }
+}
+
+/** Whether a pause's `resumeAt` is a valid time that has passed. */
+export function isResumeDue(resumeAt: string | null | undefined, now: Date): boolean {
+  if (!resumeAt) return false
+  return new Date(resumeAt).getTime() <= now.getTime()
 }
 
 export function normalizeAutomaticResumeWaitingReason(reason: string): string {

@@ -12,16 +12,6 @@ describe('automatic resume admission policy', () => {
   const now = new Date('2026-07-10T12:00:00.000Z')
   const HOUR_MS = 60 * 60 * 1000
 
-  it('keeps retrying a short outage past the old three one-minute tries', () => {
-    const decision = resolveAutomaticResumeAdmissionFailure({
-      currentRetryCount: 3,
-      failure: 'transient',
-      now,
-    })
-    expect(decision.state).toBe('waiting')
-    expect(decision.retryCount).toBe(4)
-  })
-
   it('backs off a transient failure up to an hour and gives up after about three days', () => {
     let retryCount = 0
     let waitedMs = 0

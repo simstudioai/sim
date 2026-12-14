@@ -1,6 +1,9 @@
+import { db } from '@sim/db'
+import { workflowExecutionLogs } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getActiveWorkflowContext } from '@sim/platform-authz/workflow'
 import { generateShortId } from '@sim/utils/id'
+import { eq } from 'drizzle-orm'
 import type { WorkflowExecutionLog } from '@/lib/logs/types'
 import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
 import {
@@ -162,9 +165,8 @@ export async function emitExecutionCompletedEvent(log: WorkflowExecutionLog): Pr
 
 /**
  * Shared dispatch loop for events raised outside a completed run (workflow
- * lifecycle, a stranded paused run): matches subscriptions
- * on event type and workflow scope, never notifying the source workflow about
- * itself. Fire-and-forget: failures never affect the lifecycle operation.
+ * lifecycle, a stranded paused run): matches subscriptions on event type and
+ * workflow scope, never notifying the source workflow about itself. Fire-and-forget: failures never affect the lifecycle operation.
  */
 async function emitWorkflowLifecycleEvent(params: {
   eventType: 'workflow_deployed' | 'workflow_undeployed' | 'schedule_disabled' | 'execution_error'
@@ -266,9 +268,9 @@ export async function emitScheduleDisabledEvent(params: {
 
 /**
  * Emits an execution_error event for a paused run that Sim stopped resuming on
- * its own (a due wait it could not admit and will not retry), so the workspace's
- * run-error subscribers learn it needs a person: an editor can resume it by hand.
- * The run has no result yet, so `finalOutput` carries why it stopped.
+ * its own, so the workspace's run-error subscribers learn it needs a person: an
+ * editor can resume it by hand. The run has no result yet, so `finalOutput`
+ * carries why it stopped. Runs the Sim trigger started, and test runs, never emit.
  *
  * Fired once per stranding. Fire-and-forget: failures never affect the resume
  * bookkeeping that raised it.
@@ -276,12 +278,15 @@ export async function emitScheduleDisabledEvent(params: {
 export async function emitRunStrandedEvent(params: {
   workflowId: string
   executionId: string
-  /** The run's trigger: runs the Sim trigger started, and test runs, never emit. */
-  trigger: string | null
   reason: string
 }): Promise<void> {
   try {
-    if (params.trigger && EVENTLESS_EXECUTION_TRIGGERS.includes(params.trigger)) return
+    const [run] = await db
+      .select({ trigger: workflowExecutionLogs.trigger })
+      .from(workflowExecutionLogs)
+      .where(eq(workflowExecutionLogs.executionId, params.executionId))
+      .limit(1)
+    if (!run || EVENTLESS_EXECUTION_TRIGGERS.includes(run.trigger)) return
 
     const workflowContext = await getActiveWorkflowContext(params.workflowId)
     if (!workflowContext?.workspaceId) return

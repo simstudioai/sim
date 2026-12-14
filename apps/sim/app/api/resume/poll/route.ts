@@ -29,6 +29,7 @@ import {
 import {
   type AutomaticResumeFailureKind,
   classifyAutomaticResumeFailure,
+  isResumeDue,
   normalizeAutomaticResumeWaitingReason,
 } from '@/lib/workflows/executor/resume-policy'
 import { ExecutionSnapshot } from '@/executor/execution/snapshot'
@@ -363,11 +364,7 @@ async function dispatchRow(row: PreparedDueRow, now: Date): Promise<RowResult> {
     (point) =>
       point.pauseKind === 'time' && (!point.resumeStatus || point.resumeStatus === 'paused')
   )
-  const duePoints = eligiblePoints.filter((point) => {
-    if (!point.resumeAt) return false
-    const at = new Date(point.resumeAt)
-    return !Number.isNaN(at.getTime()) && at <= now
-  })
+  const duePoints = eligiblePoints.filter((point) => isResumeDue(point.resumeAt, now))
 
   const failures: DispatchFailure[] = []
   let dispatched = 0
