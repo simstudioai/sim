@@ -19,10 +19,12 @@ import {
 } from '@/lib/permission-groups/capabilities'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import { governedSubjectUserId } from '@/lib/permission-groups/governed-subject'
 import {
   resolveAccessControlBlockType,
   toAccessControlAllowlist,
 } from '@/lib/permission-groups/integration-allowlist'
+import { MODEL_VENDORS, type ModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 import {
   getUserPermissionConfig,
@@ -53,6 +55,15 @@ export class ProviderNotAllowedError extends Error {
       `Provider "${providerId}" is not allowed for model "${model}" based on your permission group settings`
     )
     this.name = 'ProviderNotAllowedError'
+  }
+}
+
+/** A vendor of non-chat models the group blocks. */
+export class ModelVendorNotAllowedError extends Error {
+  constructor(vendor: ModelVendorId) {
+    const name = MODEL_VENDORS.find(({ id }) => id === vendor)?.name ?? vendor
+    super(`${name} is not allowed based on your permission group settings`)
+    this.name = 'ModelVendorNotAllowedError'
   }
 }
 
@@ -182,29 +193,6 @@ export async function validateChatDeployAuth(
     })
     refuseCapability('deploy.chat.auth_mode')
   }
-}
-
-/**
- * The person a run's group gates are decided about.
- *
- * A run's actor and its gate subject are not the same id. `userId` is the
- * billing/rate actor and the credential subject, and for a trigger with no
- * acting person — a table cell dispatched by a workspace API key — it names the
- * workspace's billing owner. Gating on that bystander denies tools nobody meant
- * to deny and skips the denylist of whoever actually asked, so a trigger that
- * knows its acting person declares it on the run's metadata instead.
- *
- * `undefined` there means "not declared": the surface has always had exactly
- * one person, and the actor stays the subject. A declared `null` is the
- * actorless run — no group, hence no group gate.
- */
-function governedSubjectUserId(
-  actorUserId: string | undefined,
-  ctx: ExecutionContext | undefined
-): string | undefined {
-  const declared = ctx?.metadata?.capabilityGovernedUserId
-  if (declared === undefined) return actorUserId
-  return declared ?? undefined
 }
 
 const PERMISSION_CONFIG_LOAD_MAX_ATTEMPTS = 3
@@ -575,6 +563,8 @@ interface PermissionAssertion {
    */
   toolId?: string
   toolKind?: ToolKind
+  /** The non-chat model vendor the call sends data to. */
+  modelVendor?: ModelVendorId
   ctx?: ExecutionContext
   /** Caller cancellation, observed while loading a config that is not shared through a run cache. */
   signal?: AbortSignal
@@ -595,12 +585,12 @@ interface PermissionAssertion {
 /** permission-group-enforced: custom_tools.use — gates tool invocation during a run, not an operation */
 /** permission-group-enforced: skills.use — gates skill loading during a run, not an operation */
 export async function assertPermissionsAllowed(req: PermissionAssertion): Promise<void> {
-  const { workspaceId, model, blockType, toolId, toolKind, ctx, signal } = req
+  const { workspaceId, model, blockType, toolId, toolKind, modelVendor, ctx, signal } = req
   const userId = governedSubjectUserId(req.userId, ctx)
 
   const blockTypeExempt = blockType ? isBlockTypeAccessControlExempt(blockType) : false
 
-  if (blockTypeExempt && !model && !toolKind && !toolId) {
+  if (blockTypeExempt && !model && !toolKind && !toolId && !modelVendor) {
     return
   }
 
@@ -613,6 +603,11 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
 
   if (model && config) {
     assertModelAllowed(config, model, subject)
+  }
+
+  if (modelVendor && config?.deniedModelVendors.includes(modelVendor)) {
+    logger.warn('Model vendor blocked by permission group', { ...subject, modelVendor })
+    throw new ModelVendorNotAllowedError(modelVendor)
   }
 
   if (blockType && !blockTypeExempt && config) {

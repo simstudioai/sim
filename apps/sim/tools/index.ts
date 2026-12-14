@@ -112,6 +112,8 @@ import {
 } from '@/lib/mothership/secret-mount-policy'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import type { CredentialTokenPayload } from '@/lib/oauth/token-resolution'
+import { governedSubjectUserId } from '@/lib/permission-groups/governed-subject'
+import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { type FalAICostMetadata, isFalAICostSource } from '@/lib/tools/falai-pricing'
 import { billUndeliveredFalAICost, scheduleFalAICostSettlement } from '@/lib/tools/falai-settlement'
 import { resolveWorkspaceFileReference } from '@/lib/uploads/contexts/workspace/file-manager'
@@ -255,6 +257,7 @@ function createInternalToolOperationContext(
     workspaceId: context.workspaceId,
     executionId: context.executionId,
     userId: context.userId,
+    governedUserId: governedSubjectUserId(context.userId, context) ?? null,
     executorDelegationOrigin: context.executorDelegationOrigin,
     mcpBlockId: context.mcpBlockId,
     copilotToolExecution: context.copilotToolExecution,
@@ -2053,12 +2056,19 @@ async function executeToolImplementation(
     await resolveToolEnvReferences(tool, contextParams, scope, resolvedSecretTraceRegistry)
 
     const directModel = getDirectToolModel(normalizedToolId, contextParams)
-    if (directModel && scope.userId && scope.workspaceId) {
+    /** Judged after references resolve, since one can name the provider. */
+    const modelVendor = asModelVendorId(
+      !tool.hosting?.enabled || tool.hosting.enabled(contextParams)
+        ? tool.hosting?.byokProviderId
+        : undefined
+    )
+    if ((directModel || modelVendor) && scope.userId && scope.workspaceId) {
       effectiveSignal?.throwIfAborted()
       await assertPermissionsAllowed({
         userId: scope.userId,
         workspaceId: scope.workspaceId,
         model: directModel,
+        modelVendor,
         ctx: executionContext,
         signal: effectiveSignal,
       })

@@ -49,6 +49,7 @@ const checks: { name: string; status: 'passed' | 'failed'; durationMs: number; e
   []
 const startedAt = new Date().toISOString()
 
+/** Connectors named here take API keys: one that needs an OAuth app is requestable only where the app exists. */
 const RESTRICTIONS = {
   disableKnowledgeBaseFileUpload: true,
   allowedKnowledgeConnectors: ['notion'],
@@ -174,26 +175,34 @@ async function run() {
         await page.getByRole('button', { name: 'New connector' }).click()
         const dialog = page.getByRole('dialog')
         await expect(dialog.getByText('Notion', { exact: true })).toBeVisible()
-        await expect(dialog.getByText('Confluence', { exact: true })).toHaveCount(offered)
+        await expect(dialog.getByRole('button', { name: 'Discord', exact: true })).toHaveCount(
+          offered
+        )
         await capture(page, `${viewer}-connectors`)
       })
 
-      await check(`${viewer}: a way to request a missing connector`, async () => {
-        const link = page.getByRole('dialog').getByRole('link', { name: 'Request access' })
-        await expect(link).toHaveCount(1 - offered)
+      await check(`${viewer}: a request in place of a blocked connector's form`, async () => {
+        const dialog = page
+          .getByRole('dialog')
+          .filter({ has: page.getByPlaceholder('Search sources...') })
+        const request = dialog.getByRole('button', { name: 'Request access to Discord' })
+        await expect(request).toHaveCount(1 - offered)
+        await expect(dialog.getByRole('button', { name: 'Request access to Notion' })).toHaveCount(
+          0
+        )
         if (viewer === 'open') return
-        await link.click()
-        await expect(page.getByText('Showing knowledge base connectors')).toBeVisible({
-          timeout: 180_000,
-        })
-        const requests = page.getByRole('button', { name: /^Request access to / })
-        await expect(requests.first()).toBeVisible()
-        await expect(page.getByRole('button', { name: 'Request access to Notion' })).toHaveCount(0)
-        await capture(page, `${viewer}-request-connectors`)
+        await request.click()
+        await page.getByRole('button', { name: 'Send request' }).click()
+        const pending = dialog.getByRole('link', { name: 'View request for Discord' })
+        await expect(pending).toBeVisible()
+        await expect(request).toHaveCount(0)
+        await dialog.getByPlaceholder('Search sources...').fill('discord')
+        await expect(pending).toBeVisible()
+        await capture(page, `${viewer}-requested-connector`)
       })
 
       await check(`${viewer}: a link to one connector`, async () => {
-        await visit(page, `/knowledge/${knowledgeBaseId}?addConnector=confluence`)
+        await visit(page, `/knowledge/${knowledgeBaseId}?addConnector=discord`)
         const dialog = page.getByRole('dialog')
         await expect(dialog).toBeVisible()
         await expect(dialog.getByPlaceholder('Search sources...')).toHaveCount(1 - offered)
@@ -216,13 +225,41 @@ async function run() {
             .locator('span[data-overflow-text]')
             .filter({ hasText: new RegExp(`^${escapeRegExp(name)}$`) })
         await expect(provider('Anthropic')).toBeVisible({ timeout: 180_000 })
-        for (const name of ['OpenAI', 'Mistral', 'Cohere', 'Fal.ai']) {
+        /** The open member blocks Fal.ai for the group below, before the restricted one arrives. */
+        for (const name of ['OpenAI', 'Mistral', 'Fal.ai']) {
           await expect(provider(name)).toHaveCount(offered)
         }
+        await expect(provider('Cohere')).toBeVisible()
         await expect(provider('Firecrawl')).toBeVisible()
         await expect(page.getByRole('link', { name: 'Request access' })).toHaveCount(1 - offered)
         await capture(page, `${viewer}-byok`)
       })
+
+      if (viewer === 'open') {
+        await check('open: an admin can block Fal.ai', async () => {
+          await page.goto(
+            new URL(
+              `/o/${organizationId}/settings/access-control?group-id=${organizationId}&group-tab=providers`,
+              baseUrl
+            ).href,
+            { waitUntil: 'domcontentloaded', timeout: 240_000 }
+          )
+          const access = page.getByLabel(/^Fal\.ai: /)
+          await access.scrollIntoViewIfNeeded({ timeout: 180_000 })
+          await expect(access).toHaveAccessibleName('Fal.ai: Allowed')
+          await access.click()
+          await page.getByRole('menuitem', { name: 'Unavailable' }).click()
+          await capture(page, 'admin-providers')
+          await page.getByRole('button', { name: 'Save' }).click()
+          await expect
+            .poll(async () => {
+              const [group] =
+                await sql`select config from permission_group where id = ${organizationId}`
+              return group.config.deniedModelVendors
+            })
+            .toEqual(['falai'])
+        })
+      }
 
       await check(`${viewer}: table creation`, async () => {
         await visit(page, '/tables')
@@ -259,22 +296,106 @@ async function run() {
         )
       })
       if (viewer === 'restricted') {
-        await check('restricted: nothing to request when connectors are unavailable', async () => {
-          const deniedAccessRequests = Object.keys(CONNECTOR_META_REGISTRY).map((id) =>
-            getAccessRequestTargetKey({ kind: 'knowledge_connector', id })
-          )
-          await sql`update permission_group
-            set config = ${sql.json({ ...RESTRICTIONS, deniedAccessRequests })}
+        const deniedAccessRequests = Object.keys(CONNECTOR_META_REGISTRY).map((id) =>
+          getAccessRequestTargetKey({ kind: 'knowledge_connector', id })
+        )
+        const restrict = (changes: Record<string, string[]>) =>
+          sql`update permission_group
+            set config = ${sql.json({ ...RESTRICTIONS, ...changes })}
             where id = ${organizationId}`
+        /** Leaves the page first, so the answer read is the new page's and not an earlier poll. */
+        const openBase = async () => {
+          await page.goto('about:blank')
+          const [discovered] = await Promise.all([
+            page.waitForResponse(
+              (response) => response.url().includes('targetKind=knowledge_connector'),
+              { timeout: 240_000 }
+            ),
+            visit(page, `/knowledge/${knowledgeBaseId}`),
+          ])
+          await expect(page.getByText('No documents yet')).toBeVisible({ timeout: 180_000 })
+          return discovered.json()
+        }
+        const newConnector = page.getByRole('button', { name: 'New connector' })
+        const picker = page
+          .getByRole('dialog')
+          .filter({ has: page.getByPlaceholder('Search sources...') })
+
+        await check('restricted: an approval while the list is open', async () => {
+          await restrict({})
+          await openBase()
+          await newConnector.click()
+          const row = picker.getByText('Discord', { exact: true })
+          const setUp = picker.getByRole('button', { name: 'Discord', exact: true })
+          await expect(row).toHaveCount(1)
+          await expect(setUp).toHaveCount(0)
+          await restrict({ allowedKnowledgeConnectors: ['notion', 'discord'] })
+          const deadline = Date.now() + 90_000
+          while ((await setUp.count()) === 0) {
+            assert.equal(await row.count(), 1, 'Discord left the list or was listed twice')
+            assert(Date.now() < deadline, 'The approval never reached the open list')
+            await page.waitForTimeout(100)
+          }
+          await setUp.click()
+          await expect(page.getByRole('heading', { name: 'Configure Discord' })).toBeVisible()
+        })
+
+        await check('restricted: connectors to request when none are allowed', async () => {
+          await restrict({ allowedKnowledgeConnectors: [] })
+          await openBase()
+          await newConnector.click()
+          await expect(picker.getByRole('button', { name: 'Request access to Gong' })).toBeVisible()
+        })
+
+        await check('restricted: retrying when the choices fail to load', async () => {
+          const discovery = '**/api/access-requests/discovery?*targetKind=knowledge_connector*'
+          await page.goto('about:blank')
+          await page.route(discovery, (route) => route.abort())
           await visit(page, `/knowledge/${knowledgeBaseId}`)
-          const discovered = page.waitForResponse((response) =>
-            response.url().includes('targetKind=knowledge_connector')
-          )
-          await page.getByRole('button', { name: 'New connector' }).click()
-          await discovered
-          const dialog = page.getByRole('dialog')
-          await expect(dialog.getByText('Notion', { exact: true })).toBeVisible()
-          await expect(dialog.getByRole('link', { name: 'Request access' })).toHaveCount(0)
+          await expect(page.getByText('No documents yet')).toBeVisible({ timeout: 180_000 })
+          await newConnector.click()
+          const retry = picker.getByRole('button', { name: 'Try again' })
+          await expect(retry).toBeVisible()
+          await page.unroute(discovery)
+          await page.route(discovery, async (route) => {
+            await page.waitForTimeout(2_000)
+            await route.continue()
+          })
+          await retry.click()
+          await expect(picker.getByRole('button', { name: 'Retrying…' })).toBeVisible()
+          await expect(picker.getByRole('button', { name: 'Request access to Gong' })).toBeVisible()
+          await page.unroute(discovery)
+        })
+
+        await check('restricted: an earlier request while new ones are paused', async () => {
+          await sql`insert into organization_access_request_settings (organization_id, allow_requests)
+            values (${organizationId}, false)
+            on conflict (organization_id) do update set allow_requests = false`
+          await openBase()
+          await newConnector.click()
+          await expect(picker.getByRole('link', { name: 'View request for Discord' })).toBeVisible()
+          await expect(picker.getByRole('button', { name: /^Request access to / })).toHaveCount(0)
+          await sql`delete from organization_access_request_settings
+            where organization_id = ${organizationId}`
+        })
+
+        await check('restricted: no connectors when all are unavailable', async () => {
+          await restrict({ allowedKnowledgeConnectors: [], deniedAccessRequests })
+          const { entries } = await openBase()
+          assert(entries.length > 0)
+          assert(entries.every(({ state }: { state: string }) => state === 'unavailable'))
+          /** The button is also absent until the answer renders, so give a wrong one time to show. */
+          await page.waitForTimeout(3_000)
+          await expect(newConnector).toHaveCount(0)
+        })
+
+        await check('restricted: an unavailable connector is not listed', async () => {
+          await restrict({ deniedAccessRequests })
+          await openBase()
+          await newConnector.click()
+          await expect(picker.getByText('Notion', { exact: true })).toBeVisible()
+          await picker.getByPlaceholder('Search sources...').fill('discord')
+          await expect(picker.getByText('No sources found')).toBeVisible()
         })
       }
       await context.close()

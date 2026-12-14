@@ -50,6 +50,8 @@ The shared ingestion path rejects password-protected PDFs, files labeled as PDF 
 
 Provider HTTP 400, 415, and 422 responses are recorded as `ocr_request_rejected`, distinct from invalid source bytes. Automatic Trigger and outbox retries stop, while an explicit retry remains available after repairing the file or correcting the OCR model configuration. Provider error bodies are bounded and discarded; logs and stored failures contain safe HTTP status information, never echoed source content. HTTP 429 and transient service failures retain their existing recovery policy.
 
+Mistral refusing a workspace's or organization's own Mistral key with HTTP 401, 402, or 403 is recorded as `ocr_credentials_rejected` and stops the same way: only the customer can fix the key or its Mistral billing, after which an explicit retry indexes the document. The same responses for the deployment's own `MISTRAL_API_KEY`, and Sim's own authorization failures, keep the transient policy and keep alerting, because the operator must act on them.
+
 ## Durable imports and abandoned processing
 
 The shared workspace-file import operation copies the authorized, rendered artifact into immutable KB-owned storage before registering the document and its processing outbox event. It rechecks source identity, authorization and secret provenance, and uses the same upload reservation/cleanup guard as connector ingestion. Queue delay and deletion of the original workspace file do not invalidate the admitted copy. This does not change the contract for arbitrary external URLs submitted through legacy document registration.

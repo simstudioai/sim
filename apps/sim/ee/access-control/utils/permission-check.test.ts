@@ -30,6 +30,7 @@ import {
   InvitationsNotAllowedError,
   McpToolsNotAllowedError,
   ModelNotAllowedError,
+  ModelVendorNotAllowedError,
   ProviderNotAllowedError,
   resolveVerifiedUserAccessControlContext,
   ToolNotAllowedError,
@@ -421,6 +422,33 @@ describe('assertPermissionsAllowed (MCP tools)', () => {
     await expect(
       assertPermissionsAllowed({ userId: 'user-123', workspaceId: 'workspace-1', toolKind: 'mcp' })
     ).rejects.toBeInstanceOf(McpToolsNotAllowedError)
+  })
+})
+
+describe('assertPermissionsAllowed (model vendors)', () => {
+  const callFal = () =>
+    assertPermissionsAllowed({
+      userId: 'user-123',
+      workspaceId: 'workspace-1',
+      modelVendor: 'falai',
+    })
+
+  beforeEach(() => {
+    resetDbChainMock()
+    mockGetAllowedIntegrationsFromEnv.mockReturnValue(null)
+    setEnterpriseOrgWorkspace()
+  })
+
+  it('refuses a vendor the group blocks', async () => {
+    queueGroupResolution([{ config: { deniedModelVendors: ['falai'] } }])
+    await expect(callFal()).rejects.toBeInstanceOf(ModelVendorNotAllowedError)
+  })
+
+  it('keeps a vendor running under an allowlist written without it', async () => {
+    queueGroupResolution([
+      { config: { allowedModelProviders: ['anthropic'], deniedModelVendors: ['cohere'] } },
+    ])
+    await expect(callFal()).resolves.toBeUndefined()
   })
 })
 

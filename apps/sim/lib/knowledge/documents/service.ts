@@ -2491,6 +2491,9 @@ export async function processDocumentAsync(
             status: error.status,
           }
         : {}),
+      ...(ocrRequestRejected
+        ? { code: ocrRequestRejected.code, status: ocrRequestRejected.status }
+        : {}),
     }
     const logMessage = deferredUntil
       ? `Deferred document processing after ${processingTime}ms:`

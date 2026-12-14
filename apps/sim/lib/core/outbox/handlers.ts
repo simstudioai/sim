@@ -20,6 +20,7 @@ import {
   SPONSORSHIP_END_EVENT_TYPE,
   SPONSORSHIP_SYNC_EVENT_TYPE,
 } from '@/lib/billing/sponsorships/constants'
+import { USAGE_PERIOD_RESTATEMENT_EVENT_TYPE } from '@/lib/billing/usage-period-restatement-event'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
   CHAT_BACKEND_CLEANUP_EVENT,
@@ -154,6 +155,15 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
         '@/lib/billing/enterprise-provisioning'
       )
       return enterpriseIssuanceOutboxHandlers
+    },
+  },
+  {
+    events: [USAGE_PERIOD_RESTATEMENT_EVENT_TYPE],
+    load: async () => {
+      const { usagePeriodRestatementOutboxHandlers } = await import(
+        '@/lib/billing/usage-period-restatement'
+      )
+      return usagePeriodRestatementOutboxHandlers
     },
   },
   {

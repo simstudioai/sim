@@ -4164,6 +4164,7 @@ export type CreatePermissionGroupBody = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors?: Array<'cohere' | 'falai'>
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4241,6 +4242,7 @@ type CreatePermissionGroupResponseRef0 = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string
@@ -8663,6 +8665,7 @@ type GetPermissionGroupResponseRef0 = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string
@@ -11160,6 +11163,7 @@ type GetWorkspacePermissionConfigResponseRef0 = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   } | null
   entitled: boolean
   organizationId: string | null
@@ -13360,6 +13364,7 @@ type ListPermissionGroupsResponseRef0 = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string
@@ -15849,6 +15854,7 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
       | 'allowedOAuthApps'
+      | 'deniedModelVendors'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -16009,6 +16015,7 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
       | 'allowedOAuthApps'
+      | 'deniedModelVendors'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -19548,6 +19555,7 @@ export type UpdatePermissionGroupBody = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors?: Array<'cohere' | 'falai'>
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -19625,6 +19633,7 @@ type UpdatePermissionGroupResponseRef0 = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string

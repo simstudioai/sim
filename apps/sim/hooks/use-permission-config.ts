@@ -15,6 +15,7 @@ import {
   type PermissionGroupConfig,
 } from '@/lib/permission-groups/fields'
 import { createModelAccessGate } from '@/lib/permission-groups/model-access'
+import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import {
@@ -37,9 +38,8 @@ export interface PermissionConfigResult {
    * loads, like the other predicates here.
    */
   isCapabilityAllowed: IsCapabilityAllowed
+  /** Whether the group allows a chat model provider or a vendor of other models, such as Cohere. */
   isModelProviderAllowed: (providerId: string) => boolean
-  /** Whether the group allows any knowledge base connector, for an entry point that lists them. */
-  hasAllowedKnowledgeConnector: boolean
   /**
    * Whether a block's integration access is `available`. Fails open while the
    * policies load, as the workflow toolbar and tool pickers always have; a
@@ -145,12 +145,14 @@ export function usePermissionConfig(): PermissionConfigResult {
   const isCapabilityAllowed = useMemo(() => createCapabilityGate(config), [config])
 
   const isModelProviderAllowed = useMemo(
-    () => (providerId: string) => !allowlistDenies(config.allowedModelProviders, providerId),
-    [config.allowedModelProviders]
+    () => (providerId: string) => {
+      const vendor = asModelVendorId(providerId)
+      return vendor
+        ? !config.deniedModelVendors.includes(vendor)
+        : !allowlistDenies(config.allowedModelProviders, providerId)
+    },
+    [config.allowedModelProviders, config.deniedModelVendors]
   )
-
-  const hasAllowedKnowledgeConnector =
-    isCapabilityAllowed('knowledge.use') && config.allowedKnowledgeConnectors?.length !== 0
 
   const isInvitationsDisabled =
     Boolean(deployment.invitationsDisabled) || !isCapabilityAllowed('invitations.send')
@@ -173,7 +175,6 @@ export function usePermissionConfig(): PermissionConfigResult {
       filterBlocks,
       isCapabilityAllowed,
       isModelProviderAllowed,
-      hasAllowedKnowledgeConnector,
       isBlockAllowed,
       isBlockRequestable,
       isModelUsable,
@@ -198,7 +199,6 @@ export function usePermissionConfig(): PermissionConfigResult {
       filterBlocks,
       isCapabilityAllowed,
       isModelProviderAllowed,
-      hasAllowedKnowledgeConnector,
       isBlockAllowed,
       isBlockRequestable,
       isModelUsable,

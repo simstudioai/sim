@@ -258,6 +258,7 @@ describe('knowledge content delivery', () => {
         headers: new Headers({
           [PRIVATE_TOOL_METADATA_REQUEST_HEADER]: RESOLVED_SECRET_PROVENANCE_METADATA_V1,
         }),
+        governedUserId: undefined,
       }
       const result = await listDocumentsOperation(
         ids.knowledgeBaseId,

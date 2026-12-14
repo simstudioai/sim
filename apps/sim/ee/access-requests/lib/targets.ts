@@ -14,6 +14,7 @@ import {
   resolveAccessControlBlockType,
   toAccessControlAllowlist,
 } from '@/lib/permission-groups/integration-allowlist'
+import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 
 export type AccessRequestScope =
   | { kind: 'workspace'; workspaceId: string }
@@ -138,6 +139,7 @@ const LIST_FIELD_LABELS = {
   allowedIntegrations: 'Allowed integrations and blocks',
   allowedModelProviders: 'Allowed model providers',
   deniedModels: 'Blocked models',
+  deniedModelVendors: 'Blocked model vendors',
   deniedTools: 'Blocked tools',
   allowedKnowledgeConnectors: 'Allowed knowledge base connectors',
   allowedFileShareAuthTypes: 'Allowed file sharing authentication',
@@ -345,10 +347,13 @@ function directlyDenied(target: AccessRequestTarget, config: PermissionGroupConf
       return config[target.configKey]
     case 'integration':
       return integrationDenied(config, target.id)
-    case 'provider':
+    case 'provider': {
+      const vendor = asModelVendorId(target.id)
+      if (vendor) return config.deniedModelVendors.includes(vendor)
       return (
         config.allowedModelProviders !== null && !config.allowedModelProviders.includes(target.id)
       )
+    }
     case 'model':
       return config.deniedModels.some((id) => id.toLowerCase() === target.id.toLowerCase())
     case 'tool':
@@ -423,7 +428,11 @@ export function buildAccessRequestPolicyDelta(
       allowIntegration(next, canonical.id)
       break
     case 'provider':
-      next.allowedModelProviders = allowMember(next.allowedModelProviders, canonical.id)
+      if (asModelVendorId(canonical.id)) {
+        next.deniedModelVendors = next.deniedModelVendors.filter((id) => id !== canonical.id)
+      } else {
+        next.allowedModelProviders = allowMember(next.allowedModelProviders, canonical.id)
+      }
       break
     case 'model': {
       const model = catalog.models.get(canonical.id.toLowerCase())

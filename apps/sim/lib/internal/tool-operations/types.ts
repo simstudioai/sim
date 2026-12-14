@@ -26,6 +26,8 @@ export interface InternalToolOperationContext {
   organizationId?: string
   executionId?: string
   userId?: string
+  /** The person the run's group gates decide about, `null` for none; absent outside a run. */
+  governedUserId?: string | null
   executorDelegationOrigin?: ExecutorDelegationOrigin
   /**
    * The saved service-account credential the executor authorized for this call,

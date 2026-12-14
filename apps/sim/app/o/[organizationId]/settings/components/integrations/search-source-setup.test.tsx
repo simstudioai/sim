@@ -98,6 +98,7 @@ vi.mock('@/hooks/queries/access-requests', () => ({
 }))
 vi.mock('@/hooks/use-permission-config', () => ({
   usePermissionConfig: () => ({
+    config: { allowedKnowledgeConnectors: null },
     isCapabilityAllowed: () => true,
     integrationAvailability: new Map([
       ['slack', { oauthAvailable: true, state: 'ready' }],
