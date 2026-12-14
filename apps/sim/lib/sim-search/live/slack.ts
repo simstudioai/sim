@@ -811,7 +811,7 @@ function unreadPart(part: string, error: unknown, signal: AbortSignal | undefine
     : error.status === 'rate_limited'
       ? 'Slack rate-limited the request'
       : error.message.replace(/\.$/, '')
-  return `${part} could not be read (${reason})`
+  return `${part} could not be read: ${reason}`
 }
 
 /** A thread read, with what it left out. */
@@ -878,6 +878,7 @@ async function readSlackThread(
     }
     add(page.messages)
   }
+  const read = messages.size
   if (!messages.has(id)) {
     /** Past the cap the requested reply is read on its own; after a failed page it is not retried. */
     let later: SlackThreadPage | undefined
@@ -889,22 +890,25 @@ async function readSlackThread(
         failure = error
         if (anchor) omitted.push(part)
       }
+    /** Said in the same place whether the replies after the requested reply were read or not. */
+    const skipped = {
+      at: read,
+      note: `messages between the first ${read} and the requested reply are left out`,
+    }
     if (later?.messages.some((message) => string(message.ts) === id)) {
-      gap = {
-        at: messages.size,
-        note: `messages between the first ${messages.size} and the requested reply are left out`,
-      }
+      gap = skipped
       add(later.messages)
       if (later.more) omitted.push('the thread continues after the messages read here')
       capped = false
     } else if (anchor) {
+      if (capped) gap = skipped
       add([anchor])
     } else {
       /** Without the message, a thread named by the reference alone is not shown in its place. */
       throw failure ?? new NativeSearchError('unavailable', 'The message is no longer accessible.')
     }
   }
-  if (capped) omitted.push(`the thread has more than the ${messages.size} messages read here`)
+  if (capped) omitted.push(`the thread has more than the ${read} messages read here`)
   const rows = [...messages.values()]
   const requested = messages.get(id)
   return {
