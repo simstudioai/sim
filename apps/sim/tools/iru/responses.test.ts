@@ -20,6 +20,10 @@ const SECRETS = {
   filevaultkey: '9A2U-CDK6',
   user_based_albc: 'A00M6-04XTY',
   bypass_code: 'A00M6-04XTY',
+  fileVaultKey: '9A2U-CDK6',
+  passCode: 'pass-code',
+  wipepin: '496406',
+  code: { new: '374732', old: '314402' },
   enrollment_code: { code: '123456', is_active: true },
 }
 const SAFE = {
@@ -44,7 +48,7 @@ describe('Iru secrets in pass-through fields', () => {
       Response.json({ next: null, results: [{ id: 'a', new_state: details, metadata: details }] })
     )
     expect(result?.output.events[0]).toMatchObject({ newState: kept, metadata: kept })
-    expect(JSON.stringify(result)).not.toMatch(/496406|9A2U|AAAAA|A00M6|pass-code|123456/)
+    expect(JSON.stringify(result)).not.toMatch(/496406|9A2U|AAAAA|A00M6|pass-code|123456|374732/)
   })
 })
 

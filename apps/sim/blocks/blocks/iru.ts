@@ -665,7 +665,7 @@ export const IruBlock: BlockConfig = {
     activity: {
       type: 'json',
       description:
-        'Activity entries (id, createdAt, actionType, details, blueprint), without any PIN, passcode, or recovery key',
+        'Activity entries (id, createdAt, actionType, details, blueprint), without fields named as a PIN, passcode, recovery key, or enrollment code',
       condition: { field: 'operation', value: 'iru_list_device_activity' },
     },
     commands: {
@@ -733,7 +733,7 @@ export const IruBlock: BlockConfig = {
     events: {
       type: 'json',
       description:
-        'Audit events (id, action, occurredAt, actorId, actorType, targetId, targetType, targetComponent, newState, metadata), without any PIN, passcode, or recovery key',
+        'Audit events (id, action, occurredAt, actorId, actorType, targetId, targetType, targetComponent, newState, metadata), without fields named as a PIN, passcode, recovery key, or enrollment code',
       condition: { field: 'operation', value: 'iru_list_audit_events' },
     },
     count: {

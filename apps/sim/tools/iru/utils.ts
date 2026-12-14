@@ -183,20 +183,27 @@ function iruJsonFilter(value: unknown): string | undefined {
   throw new Error('Filter must be a JSON object, such as {"severity":{"in":["High"]}}')
 }
 
+/** Short names that only count as a whole word, so `mapping` and `shipping` stay. */
+const IRU_SECRET_WORD = /(^|_)(pins?\d*|prk)(_|$)/
+
 /**
- * Key names, split into words, that hold a device secret: an unlock PIN, a passcode, a FileVault
- * or recovery key, an Activation Lock bypass code (`albc`), or an enrollment code. A bare `key` is
- * what Iru's API calls the FileVault recovery key.
+ * Names, without separators, that hold a device secret: an unlock PIN, a passcode, a FileVault or
+ * recovery key, an Activation Lock bypass code (`albc`), or an enrollment code. Iru's API calls the
+ * FileVault recovery key a bare `key`, and a changed enrollment code a bare `code`.
  */
-const IRU_SECRET_KEY =
-  /^key$|(^|_)(pins?|albc|prk)(_|$)|pin_?code|(unlock|lock|device|erase)_?pin|passcode|(recovery|filevault)_?key|bypass_?code|enrollment_?code/
+const IRU_SECRET_NAME =
+  /^(key|code)$|albc|passcode|pincode|(unlock|lock|device|erase|wipe|firmware)pin|(recovery|filevault|fv2?|escrow(ed)?|bitlocker)key|(bypass|enrollment|unlock|recovery)code/
 
 function isIruSecretKey(key: string): boolean {
   const words = key
     .replace(/([a-z\d])([A-Z])|([A-Z])(?=[A-Z][a-z])/g, '$1$3_$2')
     .replace(/[^A-Za-z\d]+/g, '_')
     .toLowerCase()
-  return IRU_SECRET_KEY.test(words) || isSensitiveKey(key)
+  return (
+    IRU_SECRET_WORD.test(words) ||
+    IRU_SECRET_NAME.test(words.replaceAll('_', '')) ||
+    isSensitiveKey(key)
+  )
 }
 
 /**

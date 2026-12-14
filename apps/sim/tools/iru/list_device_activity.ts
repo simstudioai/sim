@@ -27,7 +27,7 @@ export const iruListDeviceActivityTool: ToolConfig<
   id: 'iru_list_device_activity',
   name: 'Iru List Device Activity',
   description:
-    'List the activity history of one Iru device, such as enrollment, blueprint changes, and policy updates. PINs, passcodes, and recovery keys are removed.',
+    'List the activity history of one Iru device, such as enrollment, blueprint changes, and policy updates. Fields named as a PIN, passcode, recovery key, or enrollment code are removed.',
   version: '1.0.0',
   effect: 'read',
   oauth: IRU_OAUTH,
@@ -98,7 +98,7 @@ export const iruListDeviceActivityTool: ToolConfig<
           details: {
             type: 'json',
             description:
-              'Details for this kind of activity, without any PIN, passcode, or recovery key',
+              'Details for this kind of activity, without fields named as a PIN, passcode, recovery key, or enrollment code',
             nullable: true,
           },
           blueprint: {

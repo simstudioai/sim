@@ -23,7 +23,7 @@ export const iruListAuditEventsTool: ToolConfig<
   id: 'iru_list_audit_events',
   name: 'Iru List Audit Events',
   description:
-    'List Iru audit log events: blueprint and library item changes, access to FileVault and recovery keys, device enrollment and removal, directory user changes, and vulnerability and EDR events. PINs, passcodes, and recovery keys are removed.',
+    'List Iru audit log events: blueprint and library item changes, access to FileVault and recovery keys, device enrollment and removal, directory user changes, and vulnerability and EDR events. Fields named as a PIN, passcode, recovery key, or enrollment code are removed.',
   version: '1.0.0',
   effect: 'read',
   oauth: IRU_OAUTH,
@@ -128,12 +128,14 @@ export const iruListAuditEventsTool: ToolConfig<
           },
           newState: {
             type: 'json',
-            description: 'State after the change, without any PIN, passcode, or recovery key',
+            description:
+              'State after the change, without fields named as a PIN, passcode, recovery key, or enrollment code',
             nullable: true,
           },
           metadata: {
             type: 'json',
-            description: 'Extra event metadata, without any PIN, passcode, or recovery key',
+            description:
+              'Extra event metadata, without fields named as a PIN, passcode, recovery key, or enrollment code',
             nullable: true,
           },
         },
