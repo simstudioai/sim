@@ -149,6 +149,7 @@ import {
   ReductoIcon,
   ResendIcon,
   RipplingIcon,
+  RoamIcon,
   RocketlaneIcon,
   RootlyIcon,
   SailPointIcon,
@@ -4001,6 +4002,24 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'monaco',
+  },
+  roam: {
+    name: 'Roam',
+    icon: RoamIcon,
+    services: {
+      roam: {
+        name: 'Roam',
+        description:
+          'Search and read Roam meetings and transcripts, read and post chat messages, and schedule meetings.',
+        providerId: 'roam',
+        serviceAccountProviderId: 'roam-service-account',
+        icon: RoamIcon,
+        baseProviderIcon: RoamIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'roam',
   },
   linkedin: {
     name: 'LinkedIn',

@@ -235,6 +235,7 @@ import {
   ResendIcon,
   RevenueCatIcon,
   RipplingIcon,
+  RoamIcon,
   RocketlaneIcon,
   RootlyIcon,
   RssIcon,
@@ -15624,6 +15625,82 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['scheduled', 'agent', 'workflows'],
       category: 'operations',
       tags: ['hr', 'reporting', 'enterprise'],
+    },
+  ],
+  roam: [
+    {
+      icon: RoamIcon,
+      title: 'Roam weekly meeting digest',
+      prompt:
+        "Build a scheduled workflow that runs every Friday afternoon, lists this week's Roam meetings with their summaries and action items, has an agent write a digest of key decisions and open action items, and posts it to our team's Roam group.",
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['meetings', 'reporting'],
+      featured: true,
+    },
+    {
+      icon: RoamIcon,
+      title: 'Roam action item tracker',
+      prompt:
+        "Create a scheduled workflow that lists yesterday's Roam meetings with action items, adds every incomplete item to a Sim table with its meeting, owner, and description, and DMs me the items assigned to me.",
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'productivity',
+      tags: ['meetings', 'tasks'],
+    },
+    {
+      icon: RoamIcon,
+      title: 'Roam transcript archive',
+      prompt:
+        'Build a scheduled workflow that lists new Roam meetings since the last run, fetches each transcript and summary, and adds them to a knowledge base so agents can answer questions about past meetings.',
+      modules: ['scheduled', 'knowledge-base', 'workflows'],
+      category: 'operations',
+      tags: ['meetings', 'knowledge'],
+    },
+    {
+      icon: RoamIcon,
+      title: 'Roam decision log',
+      prompt:
+        'Create a workflow that searches Roam meetings for decisions made in the last two weeks, reads the matching meetings, and has an agent write each decision with what was decided, when, and by whom into a Sim table.',
+      modules: ['agent', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['meetings', 'documentation'],
+    },
+    {
+      icon: RoamIcon,
+      title: 'Roam project status report',
+      prompt:
+        'Build a workflow that takes a project name, searches Roam meetings and chat messages that mention it, and has an agent write a status report with progress, blockers, and next steps, then posts it to the project group in Roam.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['reporting', 'projects'],
+    },
+    {
+      icon: RoamIcon,
+      title: 'Roam alerts from GitHub',
+      prompt:
+        'Create a workflow triggered when a GitHub pull request is merged to main that posts a short markdown note with the title, author, and link to our engineering group in Roam.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['notifications', 'devops'],
+      alsoIntegrations: ['github'],
+    },
+    {
+      icon: RoamIcon,
+      title: 'Roam chat recap',
+      prompt:
+        'Build a scheduled workflow that runs every morning, searches Roam chat for messages from the last day that mention me, has an agent pick out the ones that still need a reply, and DMs me the list.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['messaging', 'triage'],
+    },
+    {
+      icon: RoamIcon,
+      title: 'Roam meeting scheduler',
+      prompt:
+        'Create a workflow that takes a meeting request with a topic, attendees, and preferred time, has an agent pick the title and duration, creates a calendar event with a Roam meeting link, and replies with the link.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['scheduling', 'calendar'],
     },
   ],
   rocketlane: [

@@ -251,6 +251,7 @@ import {
   ResponseIcon,
   RevenueCatIcon,
   RipplingIcon,
+  RoamIcon,
   RocketlaneIcon,
   RootlyIcon,
   RssIcon,
@@ -3146,6 +3147,7 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     icon: RipplingIcon,
     hideFromToolbar: false,
   },
+  roam: { type: 'roam', name: 'Roam', category: 'tools', bgColor: '#1E1D24', icon: RoamIcon },
   rocketlane: {
     type: 'rocketlane',
     name: 'Rocketlane',

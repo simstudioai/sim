@@ -245,6 +245,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   response: 'Response',
   revenuecat: 'RevenueCat',
   rippling_v2: 'Rippling',
+  roam: 'Roam',
   rocketlane_v2: 'Rocketlane',
   rootly_v2: 'Rootly',
   router_v2: 'Router',

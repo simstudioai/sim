@@ -129,6 +129,7 @@ export const SERVICE_ACCOUNT_PROVIDER_BY_OAUTH_SERVICE_ID = {
   reducto: 'reducto-service-account',
   resend: 'resend-service-account',
   rippling: 'rippling-service-account',
+  roam: 'roam-service-account',
   rocketlane: 'rocketlane-service-account',
   rootly: 'rootly-service-account',
   sailpoint: 'sailpoint-service-account',

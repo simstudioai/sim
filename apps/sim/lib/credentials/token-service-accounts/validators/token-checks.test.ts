@@ -38,6 +38,7 @@ import {
   validateQdrantServiceAccount,
   validateRailwayServiceAccount,
   validateResendServiceAccount,
+  validateRoamServiceAccount,
   validateServiceNowServiceAccount,
   validateSplunkServiceAccount,
   validateSupabaseServiceAccount,
@@ -356,6 +357,39 @@ describe('Resend saved API key verification', () => {
     )
 
     await expect(validateResendServiceAccount({ apiToken: 're_bad' })).rejects.toMatchObject({
+      code: 'invalid_credentials',
+    })
+  })
+})
+
+describe('Roam saved personal access token verification', () => {
+  it('reads token.info with the token and names the credential after its workspace', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        user: { id: 'b893c426-6d54-4d9a-8e71-6bd53b26124e', name: 'Sam' },
+        clientId: '8f3a1c2e-9b4d-4f6a-bc11-2d3e4f5a6b7c',
+        scopes: ['meetings:read', 'chat:history'],
+        roam: { id: '12QJUIKR29', name: 'Acme Corp' },
+      })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(validateRoamServiceAccount({ apiToken: 'rmp-valid' })).resolves.toMatchObject({
+      displayName: 'Roam (Acme Corp)',
+    })
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toBe('https://api.ro.am/v1/token.info')
+    expect(new Headers(init.headers).get('authorization')).toBe('Bearer rmp-valid')
+  })
+
+  it('rejects a revoked token', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse({ ok: false, error: 'token_revoked' }, 401))
+    )
+
+    await expect(validateRoamServiceAccount({ apiToken: 'rmp-revoked' })).rejects.toMatchObject({
       code: 'invalid_credentials',
     })
   })

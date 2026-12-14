@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-14",
   "integrations": [
     {
       "type": "onepassword",
@@ -25139,6 +25139,67 @@
       "integrationType": "hr",
       "tags": ["hiring"],
       "updatedAt": "2026-11-10"
+    },
+    {
+      "type": "roam",
+      "slug": "roam",
+      "name": "Roam",
+      "description": "Search Roam meetings and chat, read transcripts, and post messages",
+      "longDescription": "Integrate Roam, the virtual office for teams, into your workflow. Search and list meetings, read their AI summaries, action items, and transcripts, search chat and read chat history, post messages to chats, groups, and DMs, create calendar events with a Roam meeting link, and create or update meeting links. Connects with a Roam personal access token.",
+      "bgColor": "#1E1D24",
+      "iconName": "RoamIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/roam",
+      "operations": [
+        {
+          "name": "Search Meetings",
+          "description": "Search the transcripts and summaries of the token owner's Roam meetings with AI-powered search, returning matching meetings with highlighted excerpts."
+        },
+        {
+          "name": "List Meetings",
+          "description": "List Roam meetings the token owner took part in, newest first, optionally with each meeting's AI summary, action items, and chapters."
+        },
+        {
+          "name": "Get Meeting",
+          "description": "Get a Roam meeting's details, including its AI-generated summary, action items, chapters, and participants."
+        },
+        {
+          "name": "Get Meeting Transcript",
+          "description": "Get a Roam meeting's transcript as timed cues with speaker IDs, plus the spoken text joined in order."
+        },
+        {
+          "name": "Search Chat",
+          "description": "Full-text search over the Roam chat messages the token owner can read, across DMs, group chats, and channels. With no query, returns the most recent messages."
+        },
+        {
+          "name": "Get Chat History",
+          "description": "Read messages from one Roam chat, given by chat ID, group ID, or the user IDs of a DM, or the replies in one of its threads. Newest first unless a start time is given."
+        },
+        {
+          "name": "Send Message",
+          "description": "Post a markdown message to a Roam chat, group, or DM as the token owner's personal bot, optionally as a thread reply or scheduled for later."
+        },
+        {
+          "name": "Create Calendar Event",
+          "description": "Create an event on the host's connected calendar (Google or Microsoft) with a Roam meeting link attached. Roam emails the attendees."
+        },
+        {
+          "name": "Create Meeting Link",
+          "description": "Create a Roam meeting link that guests can use to join a meeting."
+        },
+        {
+          "name": "Update Meeting Link",
+          "description": "Update the name, times, or guest email verification of a Roam meeting link the token owner hosts. The host cannot change, and Roam needs the name on every update."
+        }
+      ],
+      "operationCount": 10,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "roam",
+      "category": "tools",
+      "integrationType": "communication",
+      "tags": ["meeting", "messaging", "calendar", "scheduling", "automation"],
+      "updatedAt": "2026-12-14"
     },
     {
       "type": "rocketlane_v2",

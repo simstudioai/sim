@@ -365,6 +365,7 @@ import { ResendBlock, ResendBlockMeta, ResendV2Block } from '@/blocks/blocks/res
 import { ResponseBlock } from '@/blocks/blocks/response'
 import { RevenueCatBlock, RevenueCatBlockMeta } from '@/blocks/blocks/revenuecat'
 import { RipplingBlock, RipplingBlockMeta, RipplingV2Block } from '@/blocks/blocks/rippling'
+import { RoamBlock, RoamBlockMeta } from '@/blocks/blocks/roam'
 import { RocketlaneBlock, RocketlaneBlockMeta, RocketlaneV2Block } from '@/blocks/blocks/rocketlane'
 import { RootlyBlock, RootlyBlockMeta, RootlyV2Block } from '@/blocks/blocks/rootly'
 import { RouterBlock, RouterV2Block } from '@/blocks/blocks/router'
@@ -864,6 +865,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   revenuecat: RevenueCatBlock,
   rippling: RipplingBlock,
   rippling_v2: RipplingV2Block,
+  roam: RoamBlock,
   rocketlane: RocketlaneBlock,
   rocketlane_v2: RocketlaneV2Block,
   rootly: RootlyBlock,
@@ -1252,6 +1254,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   resend: ResendBlockMeta,
   revenuecat: RevenueCatBlockMeta,
   rippling: RipplingBlockMeta,
+  roam: RoamBlockMeta,
   rocketlane: RocketlaneBlockMeta,
   rootly: RootlyBlockMeta,
   rss: RssBlockMeta,
