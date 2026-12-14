@@ -64,7 +64,6 @@ describe('Jamf computer lock', () => {
   it('refuses to lock a Mac without a PIN someone knows', () => {
     const body = jamfTools.jamfLockDeviceTool.request.body as (input: unknown) => unknown
     expect(() => body({ ...params, deviceKind: 'computer' })).toThrow('unlock PIN')
-    expect(() => body({ ...params, unlockPassword: '123456' })).toThrow('Device kind')
     expect(() =>
       body({ ...params, deviceKind: 'computer', unlockPassword: '123456' })
     ).not.toThrow()

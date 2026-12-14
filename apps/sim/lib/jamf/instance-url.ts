@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { refuseUnsafeTypedUrl } from '@/lib/core/security/input-validation'
 
 /**
@@ -14,6 +15,6 @@ export function normalizeJamfInstanceUrl(value: string): string {
   if (!url || url.protocol !== 'https:' || url.username || url.password) throw invalid()
   if (url.hostname.endsWith('.jamfcloud.com')) return url.origin
   if (url.search || url.hash || /%(?:2f|5c|2e)/i.test(url.pathname)) throw invalid()
-  const path = url.pathname.replace(/\/+$/, '').replace(/\/(?:api|JSSResource)(?:\/.*)?$/i, '')
+  const path = stripTrailingSlashes(url.pathname).replace(/\/(?:api|JSSResource)(?:\/.*)?$/i, '')
   return `${url.origin}${path}`
 }

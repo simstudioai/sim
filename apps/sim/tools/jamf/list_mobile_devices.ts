@@ -1,7 +1,6 @@
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { JamfListMobileDevicesParams, JamfListMobileDevicesResponse } from '@/tools/jamf/types'
 import {
-  DEFAULT_MOBILE_DEVICE_SECTIONS,
   JAMF_TOTAL_OUTPUT,
   jamfAuthParams,
   jamfOAuth,
@@ -11,10 +10,30 @@ import {
   jamfSections,
   jamfText,
   jamfUrl,
-  MOBILE_DEVICE_SECTIONS,
   readJamfPage,
 } from '@/tools/jamf/utils'
 import type { ToolConfig } from '@/tools/types'
+
+const MOBILE_DEVICE_SECTIONS = [
+  'GENERAL',
+  'HARDWARE',
+  'USER_AND_LOCATION',
+  'PURCHASING',
+  'SECURITY',
+  'APPLICATIONS',
+  'EBOOKS',
+  'NETWORK',
+  'SERVICE_SUBSCRIPTIONS',
+  'CERTIFICATES',
+  'PROFILES',
+  'USER_PROFILES',
+  'PROVISIONING_PROFILES',
+  'SHARED_USERS',
+  'GROUPS',
+  'EXTENSION_ATTRIBUTES',
+] as const
+
+const DEFAULT_MOBILE_DEVICE_SECTIONS = ['GENERAL', 'HARDWARE', 'USER_AND_LOCATION'] as const
 
 export const jamfListMobileDevicesTool: ToolConfig<
   JamfListMobileDevicesParams,

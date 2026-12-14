@@ -1,5 +1,4 @@
 import { createLogger } from '@sim/logger'
-import { sha256Hex } from '@sim/security/hash'
 import { toRecord } from '@sim/utils/object'
 import { NextResponse } from 'next/server'
 import type {
@@ -9,7 +8,7 @@ import type {
   FormatInputResult,
   WebhookProviderHandler,
 } from '@/lib/webhooks/providers/types'
-import { verifyTokenAuth } from '@/lib/webhooks/providers/utils'
+import { buildFallbackDeliveryFingerprint, verifyTokenAuth } from '@/lib/webhooks/providers/utils'
 
 const logger = createLogger('WebhookProvider:Jamf')
 
@@ -50,6 +49,6 @@ export const jamfHandler: WebhookProviderHandler = {
   extractIdempotencyId(body: unknown) {
     const { id, eventTimestamp } = toRecord(toRecord(body).webhook)
     if (id === undefined || eventTimestamp === undefined) return null
-    return `jamf:${id}:${eventTimestamp}:${sha256Hex(JSON.stringify(body))}`
+    return `jamf:${id}:${eventTimestamp}:${buildFallbackDeliveryFingerprint(body)}`
   },
 }

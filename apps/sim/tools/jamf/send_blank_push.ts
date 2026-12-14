@@ -1,3 +1,4 @@
+import { toArray } from '@sim/utils/object'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { JamfSendBlankPushParams, JamfSendBlankPushResponse } from '@/tools/jamf/types'
 import {
@@ -43,7 +44,7 @@ export const jamfSendBlankPushTool: ToolConfig<JamfSendBlankPushParams, JamfSend
         success: true,
         output: {
           accepted: true,
-          failedIds: Array.isArray(body.errorUuids) ? body.errorUuids : [],
+          failedIds: toArray(body.errorUuids),
         },
       }
     },

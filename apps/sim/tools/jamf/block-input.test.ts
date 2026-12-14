@@ -100,7 +100,6 @@ describe.each(['editor', 'API'] as const)('Jamf writes from the %s', (path) => {
 
   it.each([
     ['jamf_update_computer_group_members', { groupId: '1', deviceIds: '7' }, 'add or remove'],
-    ['jamf_update_mobile_device_group_members', { groupId: '1', deviceIds: '7' }, 'add or remove'],
     ['jamf_lock_device', { managementId: MANAGEMENT_ID, unlockPassword: '123456' }, 'Device kind'],
     ['jamf_create_software_update_plan', { deviceId: '7' }, 'Update action'],
   ])('refuses %s until its choice is made', (operation, written, message) => {

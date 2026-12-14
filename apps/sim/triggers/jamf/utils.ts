@@ -144,6 +144,19 @@ export function buildJamfOutputs(kind: JamfEventKind): Record<string, TriggerOut
   }
 }
 
+function deviceInput(device: Record<string, unknown>): Record<string, unknown> {
+  return {
+    deviceId: toNumberOrNull(device.jssID),
+    deviceName: toStringOrNull(device.deviceName),
+    serialNumber: toStringOrNull(device.serialNumber),
+    udid: toStringOrNull(device.udid),
+    managementId: toStringOrNull(device.managementId),
+    model: toStringOrNull(device.model),
+    osVersion: toStringOrNull(device.osVersion),
+    username: toStringOrNull(device.username),
+  }
+}
+
 function kindInput(kind: JamfEventKind, event: Record<string, unknown>): Record<string, unknown> {
   switch (kind) {
     case 'group':
@@ -173,27 +186,20 @@ function kindInput(kind: JamfEventKind, event: Record<string, unknown>): Record<
       }
     case 'any':
       return {}
-    default: {
-      const device = kind === 'policy' ? toRecord(event.computer) : event
+    case 'device':
+      return deviceInput(event)
+    case 'policy':
       return {
-        deviceId: toNumberOrNull(device.jssID),
-        deviceName: toStringOrNull(device.deviceName),
-        serialNumber: toStringOrNull(device.serialNumber),
-        udid: toStringOrNull(device.udid),
-        managementId: toStringOrNull(device.managementId),
-        model: toStringOrNull(device.model),
-        osVersion: toStringOrNull(device.osVersion),
-        username: toStringOrNull(device.username),
-        ...(kind === 'policy' && {
-          policyId: toNumberOrNull(event.policyId),
-          successful: toBooleanOrNull(event.successful),
-        }),
-        ...(kind === 'command' && {
-          mdmCommand: toStringOrNull(event.mdmCommand),
-          mdmCommandUuid: toStringOrNull(event.mdmCommandUUID),
-        }),
+        ...deviceInput(toRecord(event.computer)),
+        policyId: toNumberOrNull(event.policyId),
+        successful: toBooleanOrNull(event.successful),
       }
-    }
+    case 'command':
+      return {
+        ...deviceInput(event),
+        mdmCommand: toStringOrNull(event.mdmCommand),
+        mdmCommandUuid: toStringOrNull(event.mdmCommandUUID),
+      }
   }
 }
 

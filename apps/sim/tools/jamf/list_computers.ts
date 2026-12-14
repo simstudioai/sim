@@ -1,8 +1,6 @@
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { JamfListComputersParams, JamfListComputersResponse } from '@/tools/jamf/types'
 import {
-  COMPUTER_SECTIONS,
-  DEFAULT_COMPUTER_SECTIONS,
   JAMF_COMPUTER_PROPERTIES,
   JAMF_TOTAL_OUTPUT,
   jamfAuthParams,
@@ -16,6 +14,38 @@ import {
   readJamfPage,
 } from '@/tools/jamf/utils'
 import type { ToolConfig } from '@/tools/types'
+
+const COMPUTER_SECTIONS = [
+  'GENERAL',
+  'DISK_ENCRYPTION',
+  'PURCHASING',
+  'APPLICATIONS',
+  'STORAGE',
+  'USER_AND_LOCATION',
+  'CONFIGURATION_PROFILES',
+  'PRINTERS',
+  'SERVICES',
+  'HARDWARE',
+  'LOCAL_USER_ACCOUNTS',
+  'CERTIFICATES',
+  'ATTACHMENTS',
+  'PACKAGE_RECEIPTS',
+  'SECURITY',
+  'OPERATING_SYSTEM',
+  'LICENSED_SOFTWARE',
+  'IBEACONS',
+  'SOFTWARE_UPDATES',
+  'EXTENSION_ATTRIBUTES',
+  'CONTENT_CACHING',
+  'GROUP_MEMBERSHIPS',
+] as const
+
+const DEFAULT_COMPUTER_SECTIONS = [
+  'GENERAL',
+  'HARDWARE',
+  'OPERATING_SYSTEM',
+  'USER_AND_LOCATION',
+] as const
 
 export const jamfListComputersTool: ToolConfig<JamfListComputersParams, JamfListComputersResponse> =
   {

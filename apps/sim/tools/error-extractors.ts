@@ -19,7 +19,7 @@
  * 2. Add the ID to ErrorExtractorId constant at the bottom of this file
  */
 
-import { isRecordLike, toRecord } from '@sim/utils/object'
+import { isRecordLike, toArray, toRecord } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import {
   explainGoogleCalendarDeleteError,
@@ -328,7 +328,7 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     explicitOnly: true,
     extract: (errorInfo) => {
       const errors = toRecord(errorInfo?.data).errors
-      const detail = (Array.isArray(errors) ? errors : [])
+      const detail = toArray(errors)
         .map((entry) => {
           const { field, description, code } = toRecord(entry)
           const text = typeof description === 'string' && description ? description : code

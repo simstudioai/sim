@@ -5,7 +5,7 @@ import { getTrigger } from '@/triggers'
 
 /** A number field's value, or undefined when it was left blank. */
 function optionalNumber(value: unknown): number | undefined {
-  return value === undefined || value === null || value === '' ? undefined : Number(value)
+  return String(value ?? '').trim() ? Number(value) : undefined
 }
 
 /**

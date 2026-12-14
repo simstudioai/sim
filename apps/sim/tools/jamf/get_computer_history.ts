@@ -8,6 +8,7 @@ import {
   jamfClassicRecord,
   jamfId,
   jamfOAuth,
+  jamfOneOf,
   jamfReadRequest,
   jamfUrl,
   readJamfRecord,
@@ -24,12 +25,6 @@ const HISTORY_TYPES = [
   'ScreenSharingLogs',
   'MacAppStoreApplications',
 ]
-
-function historyType(value: unknown): string {
-  const type = HISTORY_TYPES.find((known) => known === value)
-  if (!type) throw new Error(`History type must be one of: ${HISTORY_TYPES.join(', ')}`)
-  return type
-}
 
 export const jamfGetComputerHistoryTool: ToolConfig<
   JamfGetComputerHistoryParams,
@@ -65,7 +60,7 @@ export const jamfGetComputerHistoryTool: ToolConfig<
       jamfUrl(
         params.instanceUrl,
         'JSSResource',
-        `/computerhistory/id/${jamfId(params.computerId, 'Computer ID')}/subset/${historyType(params.historyType)}`
+        `/computerhistory/id/${jamfId(params.computerId, 'Computer ID')}/subset/${jamfOneOf(params.historyType, HISTORY_TYPES, 'History type')}`
       ),
   },
   transformResponse: async (response) => {

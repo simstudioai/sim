@@ -58,9 +58,7 @@ export const jamfUpdateMobileDeviceGroupMembersTool: ToolConfig<
     body: (params) =>
       jamfGroupMembersXml('mobile_device', params.membershipAction, params.deviceIds),
   },
-  transformResponse: async (response) => {
-    return { success: true, output: { updated: response.ok } }
-  },
+  transformResponse: async () => ({ success: true, output: { updated: true } }),
   outputs: {
     updated: { type: 'boolean', description: 'Jamf Pro saved the group change' },
   },

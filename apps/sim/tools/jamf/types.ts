@@ -10,6 +10,36 @@ interface JamfPaged {
   pageSize?: number
 }
 
+interface JamfDeviceFields {
+  name?: string
+  assetTag?: string
+  siteId?: string
+  username?: string
+  realName?: string
+  email?: string
+  position?: string
+  phone?: string
+  departmentId?: string
+  buildingId?: string
+  room?: string
+}
+
+/** A queued MDM command. */
+interface JamfMdmCommandResponse extends ToolResponse {
+  output: {
+    accepted: boolean
+    commandId: string | null
+  }
+}
+
+/** An action queued on one device record. */
+interface JamfDeviceActionResponse extends ToolResponse {
+  output: {
+    accepted: boolean
+    commandUuid: string | null
+  }
+}
+
 export interface JamfListComputersParams extends JamfAuth, JamfPaged {
   sections?: string
   filter?: string
@@ -33,19 +63,8 @@ export interface JamfGetComputerResponse extends ToolResponse {
   }
 }
 
-export interface JamfUpdateComputerParams extends JamfAuth {
+export interface JamfUpdateComputerParams extends JamfAuth, JamfDeviceFields {
   computerId: string
-  name?: string
-  assetTag?: string
-  siteId?: string
-  username?: string
-  realName?: string
-  email?: string
-  position?: string
-  phone?: string
-  departmentId?: string
-  buildingId?: string
-  room?: string
   extensionAttributes?: unknown
 }
 
@@ -78,19 +97,8 @@ export interface JamfGetMobileDeviceResponse extends ToolResponse {
   }
 }
 
-export interface JamfUpdateMobileDeviceParams extends JamfAuth {
+export interface JamfUpdateMobileDeviceParams extends JamfAuth, JamfDeviceFields {
   mobileDeviceId: string
-  name?: string
-  assetTag?: string
-  siteId?: string
-  username?: string
-  realName?: string
-  email?: string
-  position?: string
-  phone?: string
-  departmentId?: string
-  buildingId?: string
-  room?: string
   enforceName?: boolean
   extensionAttributes?: unknown
 }
@@ -183,12 +191,7 @@ export interface JamfRestartDeviceParams extends JamfAuth {
   notifyUser?: boolean
 }
 
-export interface JamfRestartDeviceResponse extends ToolResponse {
-  output: {
-    accepted: boolean
-    commandId: string | null
-  }
-}
+export type JamfRestartDeviceResponse = JamfMdmCommandResponse
 
 export interface JamfLockDeviceParams extends JamfAuth {
   managementId: string
@@ -199,12 +202,7 @@ export interface JamfLockDeviceParams extends JamfAuth {
   unlockPassword?: string
 }
 
-export interface JamfLockDeviceResponse extends ToolResponse {
-  output: {
-    accepted: boolean
-    commandId: string | null
-  }
-}
+export type JamfLockDeviceResponse = JamfMdmCommandResponse
 
 export interface JamfEnableLostModeParams extends JamfAuth {
   managementId: string
@@ -214,23 +212,13 @@ export interface JamfEnableLostModeParams extends JamfAuth {
   footnote?: string
 }
 
-export interface JamfEnableLostModeResponse extends ToolResponse {
-  output: {
-    accepted: boolean
-    commandId: string | null
-  }
-}
+export type JamfEnableLostModeResponse = JamfMdmCommandResponse
 
 export interface JamfDisableLostModeParams extends JamfAuth {
   managementId: string
 }
 
-export interface JamfDisableLostModeResponse extends ToolResponse {
-  output: {
-    accepted: boolean
-    commandId: string | null
-  }
-}
+export type JamfDisableLostModeResponse = JamfMdmCommandResponse
 
 export interface JamfSendBlankPushParams extends JamfAuth {
   managementIds: string | string[]
@@ -247,12 +235,7 @@ export interface JamfRedeployManagementFrameworkParams extends JamfAuth {
   computerId: string
 }
 
-export interface JamfRedeployManagementFrameworkResponse extends ToolResponse {
-  output: {
-    accepted: boolean
-    commandUuid: string | null
-  }
-}
+export type JamfRedeployManagementFrameworkResponse = JamfDeviceActionResponse
 
 export interface JamfEraseComputerParams extends JamfAuth {
   computerId: string
@@ -260,12 +243,7 @@ export interface JamfEraseComputerParams extends JamfAuth {
   unlockPassword?: string
 }
 
-export interface JamfEraseComputerResponse extends ToolResponse {
-  output: {
-    accepted: boolean
-    commandUuid: string | null
-  }
-}
+export type JamfEraseComputerResponse = JamfDeviceActionResponse
 
 export interface JamfEraseMobileDeviceParams extends JamfAuth {
   mobileDeviceId: string
@@ -276,36 +254,21 @@ export interface JamfEraseMobileDeviceParams extends JamfAuth {
   returnToService?: boolean
 }
 
-export interface JamfEraseMobileDeviceResponse extends ToolResponse {
-  output: {
-    accepted: boolean
-    commandUuid: string | null
-  }
-}
+export type JamfEraseMobileDeviceResponse = JamfDeviceActionResponse
 
 export interface JamfUnmanageComputerParams extends JamfAuth {
   computerId: string
   confirmUnmanage: boolean
 }
 
-export interface JamfUnmanageComputerResponse extends ToolResponse {
-  output: {
-    accepted: boolean
-    commandUuid: string | null
-  }
-}
+export type JamfUnmanageComputerResponse = JamfDeviceActionResponse
 
 export interface JamfUnmanageMobileDeviceParams extends JamfAuth {
   mobileDeviceId: string
   confirmUnmanage: boolean
 }
 
-export interface JamfUnmanageMobileDeviceResponse extends ToolResponse {
-  output: {
-    accepted: boolean
-    commandUuid: string | null
-  }
-}
+export type JamfUnmanageMobileDeviceResponse = JamfDeviceActionResponse
 
 export interface JamfCreateSoftwareUpdatePlanParams extends JamfAuth {
   deviceId: string

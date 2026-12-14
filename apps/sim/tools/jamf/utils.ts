@@ -1,63 +1,11 @@
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
+import { isValidUuid } from '@sim/utils/id'
 import { filterUndefined, isRecordLike, toRecord } from '@sim/utils/object'
 import { normalizeJamfInstanceUrl } from '@/lib/jamf/instance-url'
 import type { OutputProperty, ToolConfig, ToolRetryConfig } from '@/tools/types'
 
 const MAX_PAGE_SIZE = 1000
 const MAX_LIST_ENTRIES = 500
-
-export const COMPUTER_SECTIONS = [
-  'GENERAL',
-  'DISK_ENCRYPTION',
-  'PURCHASING',
-  'APPLICATIONS',
-  'STORAGE',
-  'USER_AND_LOCATION',
-  'CONFIGURATION_PROFILES',
-  'PRINTERS',
-  'SERVICES',
-  'HARDWARE',
-  'LOCAL_USER_ACCOUNTS',
-  'CERTIFICATES',
-  'ATTACHMENTS',
-  'PACKAGE_RECEIPTS',
-  'SECURITY',
-  'OPERATING_SYSTEM',
-  'LICENSED_SOFTWARE',
-  'IBEACONS',
-  'SOFTWARE_UPDATES',
-  'EXTENSION_ATTRIBUTES',
-  'CONTENT_CACHING',
-  'GROUP_MEMBERSHIPS',
-] as const
-
-export const DEFAULT_COMPUTER_SECTIONS = [
-  'GENERAL',
-  'HARDWARE',
-  'OPERATING_SYSTEM',
-  'USER_AND_LOCATION',
-] as const
-
-export const MOBILE_DEVICE_SECTIONS = [
-  'GENERAL',
-  'HARDWARE',
-  'USER_AND_LOCATION',
-  'PURCHASING',
-  'SECURITY',
-  'APPLICATIONS',
-  'EBOOKS',
-  'NETWORK',
-  'SERVICE_SUBSCRIPTIONS',
-  'CERTIFICATES',
-  'PROFILES',
-  'USER_PROFILES',
-  'PROVISIONING_PROFILES',
-  'SHARED_USERS',
-  'GROUPS',
-  'EXTENSION_ATTRIBUTES',
-] as const
-
-export const DEFAULT_MOBILE_DEVICE_SECTIONS = ['GENERAL', 'HARDWARE', 'USER_AND_LOCATION'] as const
 
 export const jamfOAuth = {
   required: true,
@@ -96,7 +44,77 @@ export const jamfPageParams = {
   },
 } as const satisfies ToolConfig['params']
 
-/** Required on every call that interrupts a device. */
+/** The inventory fields both update tools can change. */
+export const jamfDeviceFieldParams = {
+  name: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'New device name',
+  },
+  assetTag: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Asset tag',
+  },
+  siteId: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Site ID to move the device to',
+  },
+  username: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Assigned username',
+  },
+  realName: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Full name of the assigned person',
+  },
+  email: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Email of the assigned person',
+  },
+  position: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Job title of the assigned person',
+  },
+  phone: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Phone number of the assigned person',
+  },
+  departmentId: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Department ID',
+  },
+  buildingId: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Building ID',
+  },
+  room: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Room',
+  },
+} as const satisfies ToolConfig['params']
+
+/** One confirmation per kind of action, so one left on for a milder action never carries over. */
 export const jamfConfirmParam = {
   confirmAction: {
     type: 'boolean',
@@ -106,7 +124,6 @@ export const jamfConfirmParam = {
   },
 } as const satisfies ToolConfig['params']
 
-/** Its own field, so a confirmation left on for a milder action never carries over to this one. */
 export const jamfConfirmLockParam = {
   confirmLock: {
     type: 'boolean',
@@ -116,7 +133,6 @@ export const jamfConfirmLockParam = {
   },
 } as const satisfies ToolConfig['params']
 
-/** Its own field, so a confirmation left on for a milder action never carries over to this one. */
 export const jamfConfirmUnmanageParam = {
   confirmUnmanage: {
     type: 'boolean',
@@ -126,7 +142,6 @@ export const jamfConfirmUnmanageParam = {
   },
 } as const satisfies ToolConfig['params']
 
-/** Its own field, so a confirmation left on for a milder action never carries over to this one. */
 export const jamfConfirmEraseParam = {
   confirmErase: {
     type: 'boolean',
@@ -155,7 +170,6 @@ function jamfHeaders(params: { accessToken: string }): Record<string, string> {
   }
 }
 
-/** Request settings for reads. */
 export const jamfReadRequest = {
   headers: jamfHeaders,
   retry: JAMF_READ_RETRY,
@@ -208,7 +222,7 @@ export function jamfId(value: unknown, name: string): string {
 /** A device's MDM management ID is a UUID, unlike its numeric Jamf Pro ID. */
 export function jamfManagementId(value: unknown): string {
   const id = String(value ?? '').trim()
-  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+  if (!isValidUuid(id)) {
     throw new Error('Management ID must be a UUID, not the numeric Jamf Pro ID')
   }
   return id
@@ -253,6 +267,12 @@ export function jamfSections(
   return sections
 }
 
+export function jamfOneOf(value: unknown, allowed: string[], name: string): string {
+  const match = allowed.find((option) => option === value)
+  if (!match) throw new Error(`${name} must be one of: ${allowed.join(', ')}`)
+  return match
+}
+
 export function jamfPage(params: { page?: number; pageSize?: number }) {
   const page = params.page ?? 0
   const pageSize = params.pageSize ?? 100
@@ -287,17 +307,17 @@ export function jamfPin(value: unknown): string | undefined {
   return pin
 }
 
-/** Drops blank fields, and refuses an update that would change nothing. */
-export function jamfChanges(value: Record<string, unknown>): Record<string, unknown> {
-  const changes = filterUndefined(value)
-  if (Object.keys(changes).length === 0) throw new Error('Enter at least one field to update')
-  return changes
-}
-
 /** An object of the fields that were filled in, or undefined when none were. */
 export function jamfGroup(value: Record<string, unknown>): Record<string, unknown> | undefined {
   const fields = filterUndefined(value)
   return Object.keys(fields).length > 0 ? fields : undefined
+}
+
+/** Drops blank fields, and refuses an update that would change nothing. */
+export function jamfChanges(value: Record<string, unknown>): Record<string, unknown> {
+  const changes = jamfGroup(value)
+  if (!changes) throw new Error('Enter at least one field to update')
+  return changes
 }
 
 export function jamfExtensionAttributes(value: unknown): Record<string, unknown>[] | undefined {

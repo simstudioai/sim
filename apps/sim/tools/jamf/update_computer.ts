@@ -3,6 +3,7 @@ import type { JamfUpdateComputerParams, JamfUpdateComputerResponse } from '@/too
 import {
   jamfAuthParams,
   jamfChanges,
+  jamfDeviceFieldParams,
   jamfExtensionAttributes,
   jamfGroup,
   jamfId,
@@ -33,72 +34,7 @@ export const jamfUpdateComputerTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Jamf Pro computer ID (a number)',
     },
-    name: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'New device name',
-    },
-    assetTag: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Asset tag',
-    },
-    siteId: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Site ID to move the device to',
-    },
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Assigned username',
-    },
-    realName: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Full name of the assigned person',
-    },
-    email: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Email of the assigned person',
-    },
-    position: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Job title of the assigned person',
-    },
-    phone: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Phone number of the assigned person',
-    },
-    departmentId: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Department ID',
-    },
-    buildingId: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Building ID',
-    },
-    room: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Room',
-    },
+    ...jamfDeviceFieldParams,
     extensionAttributes: {
       type: 'json',
       required: false,
@@ -136,9 +72,7 @@ export const jamfUpdateComputerTool: ToolConfig<
         extensionAttributes: jamfExtensionAttributes(params.extensionAttributes),
       }),
   },
-  transformResponse: async (response) => {
-    return { success: true, output: { updated: response.ok } }
-  },
+  transformResponse: async () => ({ success: true, output: { updated: true } }),
   outputs: {
     updated: { type: 'boolean', description: 'Jamf Pro saved the change' },
   },

@@ -1,5 +1,5 @@
 import { toStringOrNull } from '@sim/utils/coerce'
-import { filterUndefined, toRecord } from '@sim/utils/object'
+import { filterUndefined, toArray, toRecord } from '@sim/utils/object'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   JamfCreateSoftwareUpdatePlanParams,
@@ -10,6 +10,7 @@ import {
   jamfConfirmParam,
   jamfId,
   jamfOAuth,
+  jamfOneOf,
   jamfText,
   jamfUrl,
   jamfWriteRequest,
@@ -28,15 +29,9 @@ const UPDATE_ACTIONS = [
 ]
 const VERSION_TYPES = ['LATEST_MAJOR', 'LATEST_MINOR', 'LATEST_ANY', 'SPECIFIC_VERSION']
 
-function oneOf(value: unknown, allowed: string[], name: string): string {
-  const match = allowed.find((option) => option === value)
-  if (!match) throw new Error(`${name} must be one of: ${allowed.join(', ')}`)
-  return match
-}
-
 function updatePlan(params: JamfCreateSoftwareUpdatePlanParams): Record<string, unknown> {
-  const updateAction = oneOf(params.updateAction, UPDATE_ACTIONS, 'Update action')
-  const versionType = oneOf(params.versionType, VERSION_TYPES, 'Version type')
+  const updateAction = jamfOneOf(params.updateAction, UPDATE_ACTIONS, 'Update action')
+  const versionType = jamfOneOf(params.versionType, VERSION_TYPES, 'Version type')
   const specificVersion = jamfText(params.specificVersion)
   if (versionType === 'SPECIFIC_VERSION' && !specificVersion) {
     throw new Error('Enter the OS version to install')
@@ -63,7 +58,7 @@ function updatePlan(params: JamfCreateSoftwareUpdatePlanParams): Record<string, 
     devices: [
       {
         deviceId: jamfId(params.deviceId, 'Device ID'),
-        objectType: oneOf(params.objectType, OBJECT_TYPES, 'Device type'),
+        objectType: jamfOneOf(params.objectType, OBJECT_TYPES, 'Device type'),
       },
     ],
     config: filterUndefined({
@@ -146,7 +141,7 @@ export const jamfCreateSoftwareUpdatePlanTool: ToolConfig<
   },
   transformResponse: async (response) => {
     const { plans } = await readJamfAccepted(response)
-    const plan = toRecord(Array.isArray(plans) ? plans[0] : undefined)
+    const plan = toRecord(toArray(plans)[0])
     return { success: true, output: { accepted: true, planId: toStringOrNull(plan.planId) } }
   },
   outputs: {

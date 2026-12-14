@@ -56,7 +56,7 @@ export const jamfListMobileDeviceGroupMembersTool: ToolConfig<
         params.instanceUrl,
         'api',
         `/v2/mobile-device-groups/${groupKind(params.groupKind)}-group-membership/${jamfId(params.groupId, 'Group ID')}`,
-        { ...jamfPage(params) }
+        jamfPage(params)
       ),
   },
   transformResponse: async (response) => {
