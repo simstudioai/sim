@@ -1,3 +1,4 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import { IruIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, IntegrationType } from '@/blocks/types'
 import { parseOptionalNumberInput } from '@/blocks/utils'
@@ -14,6 +15,14 @@ const DEVICE_OPERATIONS = [
   'iru_check_in_device',
   'iru_set_device_name',
   'iru_unlock_account',
+  'iru_lock_device',
+  'iru_restart_device',
+  'iru_shutdown_device',
+  'iru_clear_passcode',
+  'iru_enable_lost_mode',
+  'iru_disable_lost_mode',
+  'iru_erase_device',
+  'iru_delete_device',
 ]
 
 const OFFSET_PAGED_OPERATIONS = [
@@ -26,15 +35,16 @@ const OFFSET_PAGED_OPERATIONS = [
 const CURSOR_PAGED_OPERATIONS = ['iru_list_users', 'iru_list_audit_events']
 
 /**
- * Iru (formerly Kandji) device management. Commands that erase, lock, shut down, restart, or
- * remove a device are deliberately absent until a person-must-confirm marker exists for them.
+ * Iru (formerly Kandji) device management. Every disruptive action has its own confirmation, so one
+ * left on never carries over when the operation changes. Its title says what it agrees to, because a
+ * switch shows no other help text.
  */
 export const IruBlock: BlockConfig = {
   type: 'iru',
   name: 'Iru',
   description: 'Find and manage Apple, Windows, and Android devices in Iru (formerly Kandji)',
   longDescription:
-    'Search device inventory in Iru (formerly Kandji), read device details, installed apps, library item status, activity, and MDM command history, and change a device’s blueprint, user, asset tag, or tags. Send a blank push, run a daily check-in, rename an Apple device, or unlock a locked Mac account. Read directory users, blueprints, and the audit log. Connects with an Iru API token and the tenant API URL; each operation needs its endpoint ticked on the token.',
+    'Search device inventory in Iru (formerly Kandji), read device details, installed apps, library item status, activity, and MDM command history, and change a device’s blueprint, user, asset tag, or tags. Send a blank push, run a daily check-in, rename an Apple device, or unlock a locked Mac account. Lock, restart, shut down, erase, or delete a device, clear its passcode, or turn Lost Mode on or off, each only after a person confirms it. Read directory users, blueprints, and the audit log. Connects with an Iru API token and the tenant API URL; each operation needs its endpoint ticked on the token.',
   docsLink: 'https://docs.sim.ai/integrations/iru',
   category: 'tools',
   integrationType: IntegrationType.Security,
@@ -70,6 +80,14 @@ export const IruBlock: BlockConfig = {
           { text: 'Unlock', field: 'userName', core: true },
           { text: 'on', field: 'deviceId', core: true },
         ],
+        iru_lock_device: [{ text: 'Lock', field: 'deviceId', core: true }],
+        iru_restart_device: [{ text: 'Restart', field: 'deviceId', core: true }],
+        iru_shutdown_device: [{ text: 'Shut down', field: 'deviceId', core: true }],
+        iru_clear_passcode: [{ text: 'Clear the passcode on', field: 'deviceId', core: true }],
+        iru_enable_lost_mode: [{ text: 'Turn on Lost Mode for', field: 'deviceId', core: true }],
+        iru_disable_lost_mode: [{ text: 'Turn off Lost Mode for', field: 'deviceId', core: true }],
+        iru_erase_device: [{ text: 'Erase', field: 'deviceId', core: true }],
+        iru_delete_device: [{ text: 'Delete', field: 'deviceId', core: true }],
         iru_list_users: ['List users', { text: 'matching', field: 'email' }],
         iru_get_user: [{ text: 'Read user', field: 'userId', core: true }],
         iru_list_blueprints: ['List blueprints', { text: 'named', field: 'blueprintName' }],
@@ -95,6 +113,14 @@ export const IruBlock: BlockConfig = {
         { label: 'Run Daily Check-in', id: 'iru_check_in_device' },
         { label: 'Set Device Name', id: 'iru_set_device_name' },
         { label: 'Unlock User Account', id: 'iru_unlock_account' },
+        { label: 'Lock Device', id: 'iru_lock_device' },
+        { label: 'Restart Device', id: 'iru_restart_device' },
+        { label: 'Shut Down Device', id: 'iru_shutdown_device' },
+        { label: 'Clear Passcode', id: 'iru_clear_passcode' },
+        { label: 'Enable Lost Mode', id: 'iru_enable_lost_mode' },
+        { label: 'Disable Lost Mode', id: 'iru_disable_lost_mode' },
+        { label: 'Erase Device', id: 'iru_erase_device' },
+        { label: 'Delete Device', id: 'iru_delete_device' },
         { label: 'List Users', id: 'iru_list_users' },
         { label: 'Get User', id: 'iru_get_user' },
         { label: 'List Blueprints', id: 'iru_list_blueprints' },
@@ -247,6 +273,90 @@ export const IruBlock: BlockConfig = {
       required: true,
     },
     {
+      id: 'confirmLock',
+      title: 'Confirm lock: a Mac restarts and needs the PIN shown in Iru',
+      type: 'switch',
+      condition: { field: 'operation', value: 'iru_lock_device' },
+      required: true,
+    },
+    {
+      id: 'confirmRestart',
+      title: 'Confirm restart: interrupts whoever is using the device',
+      type: 'switch',
+      condition: { field: 'operation', value: 'iru_restart_device' },
+      required: true,
+    },
+    {
+      id: 'confirmShutdown',
+      title: 'Confirm shutdown: interrupts whoever is using the device',
+      type: 'switch',
+      condition: { field: 'operation', value: 'iru_shutdown_device' },
+      required: true,
+    },
+    {
+      id: 'confirmClearPasscode',
+      title: 'Confirm: remove the passcode from this device',
+      type: 'switch',
+      condition: { field: 'operation', value: 'iru_clear_passcode' },
+      required: true,
+    },
+    {
+      id: 'confirmEnableLostMode',
+      title: 'Confirm Lost Mode: nobody can use the device, and it is tracked',
+      type: 'switch',
+      condition: { field: 'operation', value: 'iru_enable_lost_mode' },
+      required: true,
+    },
+    {
+      id: 'confirmDisableLostMode',
+      title: 'Confirm: turn off Lost Mode, so whoever has the device can use it',
+      type: 'switch',
+      condition: { field: 'operation', value: 'iru_disable_lost_mode' },
+      required: true,
+    },
+    {
+      id: 'confirmErase',
+      title: 'Confirm erase: deletes everything on the device for good',
+      type: 'switch',
+      condition: { field: 'operation', value: 'iru_erase_device' },
+      required: true,
+    },
+    {
+      id: 'confirmDelete',
+      title: 'Confirm delete: unenrolls the device and deletes its Iru record for good',
+      type: 'switch',
+      condition: { field: 'operation', value: 'iru_delete_device' },
+      required: true,
+    },
+    {
+      id: 'notifyUser',
+      title: 'Ask the person to restart (macOS 11.3 or later)',
+      type: 'switch',
+      condition: { field: 'operation', value: 'iru_restart_device' },
+    },
+    {
+      id: 'message',
+      title: 'Message',
+      type: 'short-input',
+      placeholder: 'Message shown on the device',
+      condition: { field: 'operation', value: ['iru_lock_device', 'iru_enable_lost_mode'] },
+    },
+    {
+      id: 'phoneNumber',
+      title: 'Phone Number',
+      type: 'short-input',
+      placeholder: 'Phone number shown on the device',
+      condition: { field: 'operation', value: ['iru_lock_device', 'iru_enable_lost_mode'] },
+    },
+    {
+      id: 'footnote',
+      title: 'Footnote',
+      type: 'short-input',
+      placeholder: 'Footnote shown on the Lost Mode screen',
+      condition: { field: 'operation', value: 'iru_enable_lost_mode' },
+      mode: 'advanced',
+    },
+    {
       id: 'email',
       title: 'Email',
       type: 'short-input',
@@ -361,6 +471,14 @@ export const IruBlock: BlockConfig = {
       'iru_check_in_device',
       'iru_set_device_name',
       'iru_unlock_account',
+      'iru_lock_device',
+      'iru_restart_device',
+      'iru_shutdown_device',
+      'iru_clear_passcode',
+      'iru_enable_lost_mode',
+      'iru_disable_lost_mode',
+      'iru_erase_device',
+      'iru_delete_device',
       'iru_list_users',
       'iru_get_user',
       'iru_list_blueprints',
@@ -371,6 +489,14 @@ export const IruBlock: BlockConfig = {
       params: (params) => ({
         limit: parseOptionalNumberInput(params.limit, 'Limit'),
         offset: parseOptionalNumberInput(params.offset, 'Offset'),
+        confirmLock: toBooleanFromInput(params.confirmLock) === true,
+        confirmRestart: toBooleanFromInput(params.confirmRestart) === true,
+        confirmShutdown: toBooleanFromInput(params.confirmShutdown) === true,
+        confirmClearPasscode: toBooleanFromInput(params.confirmClearPasscode) === true,
+        confirmEnableLostMode: toBooleanFromInput(params.confirmEnableLostMode) === true,
+        confirmDisableLostMode: toBooleanFromInput(params.confirmDisableLostMode) === true,
+        confirmErase: toBooleanFromInput(params.confirmErase) === true,
+        confirmDelete: toBooleanFromInput(params.confirmDelete) === true,
       }),
     },
   },
@@ -391,6 +517,42 @@ export const IruBlock: BlockConfig = {
     tags: { type: 'string', description: 'Comma-separated tags' },
     newDeviceName: { type: 'string', description: 'New device name' },
     userName: { type: 'string', description: 'Local Mac account to unlock' },
+    confirmLock: {
+      type: 'boolean',
+      description: 'Confirmation to lock the device, set by a person',
+    },
+    confirmRestart: {
+      type: 'boolean',
+      description: 'Confirmation to restart the device, set by a person',
+    },
+    confirmShutdown: {
+      type: 'boolean',
+      description: 'Confirmation to shut down the device, set by a person',
+    },
+    confirmClearPasscode: {
+      type: 'boolean',
+      description: 'Confirmation to clear the passcode, set by a person',
+    },
+    confirmEnableLostMode: {
+      type: 'boolean',
+      description: 'Confirmation to turn on Lost Mode, set by a person',
+    },
+    confirmDisableLostMode: {
+      type: 'boolean',
+      description: 'Confirmation to turn off Lost Mode, set by a person',
+    },
+    confirmErase: {
+      type: 'boolean',
+      description: 'Confirmation to erase the device, set by a person',
+    },
+    confirmDelete: {
+      type: 'boolean',
+      description: 'Confirmation to delete the device, set by a person',
+    },
+    notifyUser: { type: 'boolean', description: 'Ask the person at the Mac to restart' },
+    message: { type: 'string', description: 'Message shown on the device' },
+    phoneNumber: { type: 'string', description: 'Phone number shown on the device' },
+    footnote: { type: 'string', description: 'Footnote shown on the Lost Mode screen' },
     email: { type: 'string', description: 'User email filter' },
     archived: { type: 'string', description: 'Archived filter (true or false)' },
     integrationId: { type: 'string', description: 'Directory integration UUID' },
@@ -457,6 +619,14 @@ export const IruBlock: BlockConfig = {
           'iru_check_in_device',
           'iru_set_device_name',
           'iru_unlock_account',
+          'iru_lock_device',
+          'iru_restart_device',
+          'iru_shutdown_device',
+          'iru_clear_passcode',
+          'iru_enable_lost_mode',
+          'iru_disable_lost_mode',
+          'iru_erase_device',
+          'iru_delete_device',
         ],
       },
     },

@@ -1,23 +1,37 @@
 import type { IruDeviceActionResponse, IruDeviceParams } from '@/tools/iru/types'
 import {
+  IRU_ACTION_OUTPUTS,
   IRU_AUTH_PARAMS,
   IRU_DEVICE_ID_PARAM,
   IRU_OAUTH,
   IRU_REDIRECT_POLICY,
+  iruConfirmParam,
   iruDevicePath,
   iruHeaders,
   iruUrl,
+  requireIruConfirmation,
 } from '@/tools/iru/utils'
 import type { ToolConfig } from '@/tools/types'
 
-/** Device commands Iru carries out without interrupting the person using the device. */
-type IruBenignAction = 'blankpush' | 'dailycheckin' | 'setname' | 'unlockaccount'
+type IruDeviceAction =
+  | 'blankpush'
+  | 'clearpasscode'
+  | 'dailycheckin'
+  | 'disablelostmode'
+  | 'enablelostmode'
+  | 'erase'
+  | 'restart'
+  | 'setname'
+  | 'shutdown'
+  | 'unlockaccount'
 
 interface IruDeviceActionDefinition<P extends IruDeviceParams> {
   id: string
   name: string
   description: string
-  action: IruBenignAction
+  action: IruDeviceAction
+  /** Required of a disruptive action: the field a person turns on, and what doing so agrees to. */
+  confirm?: { param: keyof P & string; action: string; description: string }
   params?: ToolConfig<P, IruDeviceActionResponse>['params']
   body?: (params: P) => Record<string, unknown>
 }
@@ -29,6 +43,7 @@ interface IruDeviceActionDefinition<P extends IruDeviceParams> {
 export function createIruDeviceActionTool<P extends IruDeviceParams>(
   definition: IruDeviceActionDefinition<P>
 ): ToolConfig<P, IruDeviceActionResponse> {
+  const { confirm } = definition
   return {
     id: definition.id,
     name: definition.name,
@@ -39,11 +54,14 @@ export function createIruDeviceActionTool<P extends IruDeviceParams>(
     params: {
       ...IRU_AUTH_PARAMS,
       ...IRU_DEVICE_ID_PARAM,
+      ...(confirm ? { [confirm.param]: iruConfirmParam(confirm.description) } : {}),
       ...definition.params,
     },
     request: {
-      url: (params) =>
-        iruUrl(params, iruDevicePath(params.deviceId, `action/${definition.action}`)),
+      url: (params) => {
+        if (confirm) requireIruConfirmation(params[confirm.param], confirm.action)
+        return iruUrl(params, iruDevicePath(params.deviceId, `action/${definition.action}`))
+      },
       method: 'POST',
       headers: iruHeaders,
       body: definition.body,
@@ -51,11 +69,6 @@ export function createIruDeviceActionTool<P extends IruDeviceParams>(
       retry: { enabled: false },
     },
     transformResponse: async () => ({ success: true, output: { accepted: true } }),
-    outputs: {
-      accepted: {
-        type: 'boolean',
-        description: 'Iru accepted the command; this does not confirm the device ran it',
-      },
-    },
+    outputs: IRU_ACTION_OUTPUTS,
   }
 }

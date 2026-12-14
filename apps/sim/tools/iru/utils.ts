@@ -58,6 +58,22 @@ export const IRU_DEVICE_ID_PARAM = {
   },
 } as const satisfies ToolConfig['params']
 
+/** A confirmation only a person can give. Each action has its own, so none carries over. */
+export function iruConfirmParam(description: string) {
+  return {
+    type: 'boolean',
+    required: true,
+    visibility: 'user-only',
+    requiresHumanConfirmation: true,
+    description,
+  } as const satisfies ToolConfig['params'][string]
+}
+
+/** Refuses a disruptive action, before any request, unless its own confirmation is on. */
+export function requireIruConfirmation(confirmed: unknown, action: string): void {
+  if (confirmed !== true) throw new Error(`Confirm that you want to ${action} before running this`)
+}
+
 export const IRU_OAUTH = {
   required: true,
   provider: 'iru',
@@ -331,3 +347,10 @@ export function readIruPage(value: unknown): {
     hasMore: Boolean(toStringOrNull(data.next)),
   }
 }
+
+export const IRU_ACTION_OUTPUTS = {
+  accepted: {
+    type: 'boolean',
+    description: 'Iru accepted the command; this does not confirm the device ran it',
+  },
+} as const satisfies Record<string, OutputProperty>

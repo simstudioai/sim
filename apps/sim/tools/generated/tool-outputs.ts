@@ -5548,6 +5548,16 @@ const toolOutputs: Record<string, unknown> = JSON.parse(
 ,\
 "iru_check_in_device":{"accepted":{"type":"boolean","description":"Iru accepted the command; this does not confirm the device ran it"}}\
 ,\
+"iru_clear_passcode":{"accepted":{"type":"boolean","description":"Iru accepted the command; this does not confirm the device ran it"}}\
+,\
+"iru_delete_device":{"accepted":{"type":"boolean","description":"Iru deleted the record; the device removes management when it next checks in"}}\
+,\
+"iru_disable_lost_mode":{"accepted":{"type":"boolean","description":"Iru accepted the command; this does not confirm the device ran it"}}\
+,\
+"iru_enable_lost_mode":{"accepted":{"type":"boolean","description":"Iru accepted the command; this does not confirm the device ran it"}}\
+,\
+"iru_erase_device":{"accepted":{"type":"boolean","description":"Iru accepted the command; this does not confirm the device ran it"}}\
+,\
 "iru_get_device":{"device":{"type":"json","description":"Device record","properties":{"deviceId":{"type":"string","description":"Iru device ID","nullable":true},"deviceName":{"type":"string","description":"Device name","nullable":true},"model":{"type":"string","description":"Hardware model","nullable":true},"serialNumber":{"type":"string","description":"Serial number","nullable":true},"platform":{"type":"string","description":"Mac, iPhone, iPad, AppleTV, Windows, or Android","nullable":true},"osVersion":{"type":"string","description":"Operating system version","nullable":true},"lastCheckIn":{"type":"string","description":"Last agent check-in time","nullable":true},"user":{"type":"json","description":"Assigned directory user, or null when nobody is assigned","nullable":true,"properties":{"id":{"type":"string","description":"User ID","nullable":true},"name":{"type":"string","description":"User name","nullable":true},"email":{"type":"string","description":"User email","nullable":true},"isArchived":{"type":"boolean","description":"Whether the user is archived","nullable":true}}},"assetTag":{"type":"string","description":"Asset tag","nullable":true},"blueprintId":{"type":"string","description":"Assigned blueprint ID","nullable":true},"blueprintName":{"type":"string","description":"Assigned blueprint name","nullable":true},"mdmEnabled":{"type":"boolean","description":"Whether MDM is enabled","nullable":true},"agentInstalled":{"type":"boolean","description":"Whether the Iru agent is installed","nullable":true},"agentVersion":{"type":"string","description":"Iru agent version","nullable":true},"isMissing":{"type":"boolean","description":"Whether the device is marked missing","nullable":true},"isRemoved":{"type":"boolean","description":"Whether the device was removed from Iru","nullable":true},"firstEnrollment":{"type":"string","description":"First enrollment time","nullable":true},"lastEnrollment":{"type":"string","description":"Latest enrollment time","nullable":true},"lostModeStatus":{"type":"string","description":"Lost Mode status (iPhone and iPad only)","nullable":true},"tags":{"type":"array","description":"Tag names","items":{"type":"string"}}}}}\
 ,\
 "iru_get_device_details":{"details":{"type":"json","description":"Device inventory by section. Apple devices report general, mdm, activation_lock, filevault, lost_mode, kandji_agent, hardware_overview, volumes, network, recovery_information, users, installed_profiles, apple_business_manager, security_information, cellular, and tags; Android and Windows devices report their own sections, such as general, hardware, management, security, and tags."}}\
@@ -5570,9 +5580,15 @@ const toolOutputs: Record<string, unknown> = JSON.parse(
 ,\
 "iru_list_users":{"users":{"type":"array","description":"Users on this page","items":{"type":"json","properties":{"id":{"type":"string","description":"User ID","nullable":true},"name":{"type":"string","description":"User name","nullable":true},"email":{"type":"string","description":"User email","nullable":true},"department":{"type":"string","description":"Department","nullable":true},"jobTitle":{"type":"string","description":"Job title","nullable":true},"active":{"type":"boolean","description":"Whether the user is active","nullable":true},"archived":{"type":"boolean","description":"Whether the user is archived","nullable":true},"deviceCount":{"type":"number","description":"Number of devices assigned to the user","nullable":true},"createdAt":{"type":"string","description":"When the user was created","nullable":true},"updatedAt":{"type":"string","description":"When the user was last updated","nullable":true},"integration":{"type":"json","description":"Directory integration the user comes from","nullable":true,"properties":{"id":{"type":"string","description":"Integration UUID","nullable":true},"name":{"type":"string","description":"Integration name","nullable":true},"type":{"type":"string","description":"Directory type, such as office365","nullable":true}}}}}},"nextCursor":{"type":"string","description":"Cursor for the next page, or null on the last page","nullable":true}}\
 ,\
+"iru_lock_device":{"accepted":{"type":"boolean","description":"Iru accepted the command; this does not confirm the device ran it"}}\
+,\
+"iru_restart_device":{"accepted":{"type":"boolean","description":"Iru accepted the command; this does not confirm the device ran it"}}\
+,\
 "iru_send_blank_push":{"accepted":{"type":"boolean","description":"Iru accepted the command; this does not confirm the device ran it"}}\
 ,\
 "iru_set_device_name":{"accepted":{"type":"boolean","description":"Iru accepted the command; this does not confirm the device ran it"}}\
+,\
+"iru_shutdown_device":{"accepted":{"type":"boolean","description":"Iru accepted the command; this does not confirm the device ran it"}}\
 ,\
 "iru_unlock_account":{"accepted":{"type":"boolean","description":"Iru accepted the command; this does not confirm the device ran it"}}\
 ,\

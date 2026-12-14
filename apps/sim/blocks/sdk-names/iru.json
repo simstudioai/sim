@@ -2,6 +2,11 @@
   "namespace": "iru",
   "methods": {
     "iru_check_in_device": "runDailyCheckIn",
+    "iru_clear_passcode": "clearPasscode",
+    "iru_delete_device": "deleteDevice",
+    "iru_disable_lost_mode": "disableLostMode",
+    "iru_enable_lost_mode": "enableLostMode",
+    "iru_erase_device": "eraseDevice",
     "iru_get_device": "getDevice",
     "iru_get_device_details": "getDeviceDetails",
     "iru_get_device_status": "getDeviceStatus",
@@ -13,8 +18,11 @@
     "iru_list_device_commands": "listDeviceCommands",
     "iru_list_devices": "listDevices",
     "iru_list_users": "listUsers",
+    "iru_lock_device": "lockDevice",
+    "iru_restart_device": "restartDevice",
     "iru_send_blank_push": "sendBlankPush",
     "iru_set_device_name": "setDeviceName",
+    "iru_shutdown_device": "shutDownDevice",
     "iru_unlock_account": "unlockUserAccount",
     "iru_update_device": "updateDevice"
   },

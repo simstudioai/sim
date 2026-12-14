@@ -999,6 +999,7 @@ const NETSUITE_TOOL_IDS = [
   'netsuite_upsert_record',
 ] as const
 
+const IRU_TOOL_IDS = ['iru_lock_device'] as const
 const OKTA_TOOL_IDS = ['okta_update_group'] as const
 const SALESFORCE_TOOL_IDS = ['salesforce_update_custom_field'] as const
 
@@ -1778,6 +1779,9 @@ registerFamily(handlerLoaders, MICROSOFT_AD_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, NETSUITE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/netsuite/execute-tool')).executeNetsuiteTool
+})
+registerFamily(handlerLoaders, IRU_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/iru/execute-tool')).executeIruTool
 })
 registerFamily(handlerLoaders, OKTA_TOOL_IDS, async () => {
   return (await import('@/lib/internal/okta/execute-tool')).executeOktaTool

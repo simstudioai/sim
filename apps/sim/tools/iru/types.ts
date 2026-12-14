@@ -117,6 +117,44 @@ export interface IruSetDeviceNameParams extends IruDeviceParams {
   newDeviceName: string
 }
 
+export interface IruLockDeviceParams extends IruDeviceParams {
+  confirmLock: boolean
+  message?: string
+  phoneNumber?: string
+}
+
+export interface IruRestartDeviceParams extends IruDeviceParams {
+  confirmRestart: boolean
+  notifyUser?: boolean | string
+}
+
+export interface IruShutdownDeviceParams extends IruDeviceParams {
+  confirmShutdown: boolean
+}
+
+export interface IruEraseDeviceParams extends IruDeviceParams {
+  confirmErase: boolean
+}
+
+export interface IruDeleteDeviceParams extends IruDeviceParams {
+  confirmDelete: boolean
+}
+
+export interface IruClearPasscodeParams extends IruDeviceParams {
+  confirmClearPasscode: boolean
+}
+
+export interface IruEnableLostModeParams extends IruDeviceParams {
+  confirmEnableLostMode: boolean
+  message?: string
+  phoneNumber?: string
+  footnote?: string
+}
+
+export interface IruDisableLostModeParams extends IruDeviceParams {
+  confirmDisableLostMode: boolean
+}
+
 export interface IruDeviceActionResponse extends ToolResponse {
   output: { accepted: boolean }
 }
