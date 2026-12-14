@@ -58,7 +58,7 @@ function isWaitUnit(value: string): value is WaitUnit {
  * Handler for Wait blocks that pause workflow execution for a time delay.
  *
  * Default (async=false) waits are held in-process via an interruptible sleep and capped at 5 minutes.
- * When async=true is set, the workflow is always suspended by returning {@link PauseMetadata} with
+ * When async=true is set, the workflow is suspended by returning {@link PauseMetadata} with
  * `pauseKind: 'time'`; the cron-driven resume poller (see `/api/resume/poll`) picks the execution back
  * up once `resumeAt` is reached. Async caps at 30 days. A workflow another workflow called has no
  * resume path, so an async wait there throws {@link ChildWorkflowPauseError} instead.

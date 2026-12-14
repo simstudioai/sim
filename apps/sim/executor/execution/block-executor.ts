@@ -1,5 +1,5 @@
 import { createLogger, type Logger } from '@sim/logger'
-import { describeError, findCause, toError } from '@sim/utils/errors'
+import { describeError, toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { SYSTEM_SUBBLOCK_IDS } from '@sim/workflow-types/blocks'
@@ -911,9 +911,9 @@ export class BlockExecutor {
       )
     }
 
-    // A refused pause in a called workflow must fail the run: an error path would let the child,
-    // and then its caller, carry on past the approval or wait.
-    const hasErrorPort = this.hasErrorPortEdge(node) && !findCause(error, isChildWorkflowPauseError)
+    // A refused pause fails its own run, or the caller would carry on past the approval. Only the
+    // pausing block throws this type itself; a block that called the workflow keeps its error port.
+    const hasErrorPort = this.hasErrorPortEdge(node) && !isChildWorkflowPauseError(error)
     if (hasErrorPort) {
       if (blockLog) {
         blockLog.errorHandled = true

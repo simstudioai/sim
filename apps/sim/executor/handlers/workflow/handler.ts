@@ -49,6 +49,7 @@ import {
 import {
   BoundarySafeError,
   type CustomBlockErrorType,
+  type CustomBlockFailure,
   isBoundarySafeError,
 } from '@/executor/errors/boundary'
 import { ChildWorkflowPauseError, isChildWorkflowPauseError } from '@/executor/errors/child-pause'
@@ -962,8 +963,6 @@ export class WorkflowBlockHandler implements BlockHandler {
       const duration = performance.now() - startTime
 
       // The Wait and Human handlers refuse to pause in a child; this catches any other pause.
-      // A child's pause is never saved, so carrying on would run the parent's next blocks with
-      // no approval or wait behind them.
       if (executionResult.status === 'paused') {
         const pauseError = new ChildWorkflowPauseError(executionResult.pausePoints?.[0]?.blockName)
         attachExecutionResult(pauseError, executionResult)
@@ -1074,18 +1073,7 @@ export class WorkflowBlockHandler implements BlockHandler {
       // `buildBoundaryFailure` preserves an already-attached `consumerFacing`, so the
       // depth guard keeps its own classification.
       if (isCustomBlock) {
-        throw this.buildBoundaryFailure(
-          findCause(error, isChildWorkflowPauseError)
-            ? new BoundarySafeError({
-                errorType: 'unsupported_pause',
-                message: `Custom block "${block.metadata?.name || 'Custom block'}" pauses for an approval or an async wait, which isn't supported inside another workflow yet.`,
-              })
-            : error,
-          block,
-          instanceId,
-          childExecutionId,
-          traceChildRuns
-        )
+        throw this.buildBoundaryFailure(error, block, instanceId, childExecutionId, traceChildRuns)
       }
 
       // An error this same invocation already attributed (e.g. the depth guard, or
@@ -1245,7 +1233,16 @@ export class WorkflowBlockHandler implements BlockHandler {
       )
     }
 
-    const safe = isBoundarySafeError(error) ? error : undefined
+    const safe: Pick<CustomBlockFailure, 'errorType' | 'message'> | undefined = isBoundarySafeError(
+      error
+    )
+      ? error
+      : findCause(error, isChildWorkflowPauseError)
+        ? {
+            errorType: 'unsupported_pause',
+            message: `Custom block "${blockName}" pauses for an approval or an async wait, which isn't supported inside another workflow yet.`,
+          }
+        : undefined
     const errorType: CustomBlockErrorType = safe?.errorType ?? 'execution_failed'
     // The ref is the child run's own execution id — opaque to the consumer, and
     // the handle a publisher needs to find the exact failing run in their logs.

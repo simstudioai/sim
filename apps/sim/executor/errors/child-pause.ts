@@ -1,4 +1,5 @@
 import { UserFailure } from '@/lib/core/errors/user-failure'
+import { blockErrorPrefix } from '@/executor/utils/errors'
 
 const MESSAGE =
   "Approvals and async waits aren't supported inside a called workflow yet. Move this block into the parent workflow."
@@ -9,9 +10,12 @@ const MESSAGE =
  * or timer could ever continue it, and the caller would otherwise carry on as if it had finished.
  */
 export class ChildWorkflowPauseError extends UserFailure {
+  /** Read by `isNonRetryableExecutionError`: trying the block again would only refuse again. */
+  readonly retryable = false as const
+
   /** @param blockName Prefixed to the message; omit inside a handler, where the block executor adds it. */
   constructor(blockName?: string) {
-    super(blockName ? `${blockName}: ${MESSAGE}` : MESSAGE)
+    super(blockName ? `${blockErrorPrefix(blockName)}${MESSAGE}` : MESSAGE)
     this.name = 'ChildWorkflowPauseError'
   }
 }

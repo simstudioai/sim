@@ -40,7 +40,7 @@ import type { SerializedBlock } from '@/serializer/types'
 const CHILD_PAUSE_REFUSAL =
   "Approvals and async waits aren't supported inside a called workflow yet. Move this block into the parent workflow."
 
-/** What the engine returns for a child stopped at a Human in the Loop block. */
+/** A pause the Wait and Human handlers did not refuse, as the engine reports it. */
 const pausedChildResult = {
   success: true,
   status: 'paused',
@@ -390,6 +390,7 @@ describe('WorkflowBlockHandler', () => {
       ).rejects.toMatchObject({
         message: `"Offboard" failed: Approve: ${CHILD_PAUSE_REFUSAL}`,
       })
+      expect(executorOptions[0].contextExtensions.isChildExecution).toBe(true)
     })
   })
 
