@@ -65,7 +65,7 @@ export function WorkflowDeployBadge({ workflowId }: WorkflowDeployBadgeProps) {
       <Button
         size='sm'
         disabled={!canAdmin || isDeploying}
-        disabledReason={canAdmin ? undefined : 'Admin permission required to deploy'}
+        disabledReason={canAdmin ? undefined : 'Only workspace admins can deploy'}
         onClick={(event) => {
           event.stopPropagation()
           if (isDeploying || !canAdmin) return

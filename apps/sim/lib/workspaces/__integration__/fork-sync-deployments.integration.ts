@@ -25,6 +25,17 @@ import {
   performFullDeploy,
 } from '@/lib/workflows/orchestration/deploy'
 import {
+  forkWorkspace,
+  previewWorkspaceFork,
+  previewWorkspaceSync,
+  syncWorkspace,
+} from '@/lib/workspace-forking/application/create-and-sync'
+import {
+  rollbackWorkspaceFork,
+  unlinkWorkspaceFork,
+} from '@/lib/workspace-forking/application/recovery-and-mappings'
+import { getWorkspaceSyncDetails } from '@/lib/workspace-forking/application/sync-details'
+import {
   createChild,
   createdWorkspaceIds,
   principal,
@@ -36,17 +47,6 @@ import {
 import { getWorkspaceOperation } from '@/lib/workspaces/operations/application'
 import { workspaceOperationOutboxHandlers } from '@/lib/workspaces/operations/outbox'
 import type { WorkspaceOperationReport } from '@/lib/workspaces/operations/receipts'
-import {
-  forkWorkspace,
-  previewWorkspaceFork,
-  previewWorkspaceSync,
-  syncWorkspace,
-} from '@/ee/workspace-forking/application/create-and-sync'
-import {
-  rollbackWorkspaceFork,
-  unlinkWorkspaceFork,
-} from '@/ee/workspace-forking/application/recovery-and-mappings'
-import { getWorkspaceSyncDetails } from '@/ee/workspace-forking/application/sync-details'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 async function finishDeployments(report: WorkspaceOperationReport) {

@@ -3,6 +3,7 @@ import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { isViableFallbackModel } from '@/lib/workflows/blocks/fallback-models'
 import { getModelOptions } from '@/blocks/utils'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
+import { clusterOpenModelHosts } from '@/providers/open-models'
 import { useProvidersStore } from '@/stores/providers/store'
 
 /** A model a fallback row may pick, with its provider's mark when the catalog has one. */
@@ -26,15 +27,15 @@ export function useFallbackModelOptions(primaryModel: string): FallbackModelOpti
   const providers = useProvidersStore((state) => state.providers)
   return useMemo(
     () =>
-      getModelOptions()
-        .filter(
+      clusterOpenModelHosts(
+        getModelOptions().filter(
           (option) => isModelUsable(option.id) && isViableFallbackModel(option.id, primaryModel)
         )
-        .map((option) => ({
-          label: option.label,
-          value: option.id,
-          ...(option.icon ? { icon: option.icon } : {}),
-        })),
+      ).map((option) => ({
+        label: option.displayLabel ?? option.label,
+        value: option.id,
+        ...(option.icon ? { icon: option.icon } : {}),
+      })),
     [primaryModel, isModelUsable, providers, deploymentShape]
   )
 }

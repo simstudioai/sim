@@ -37,20 +37,23 @@ export { isRetryEligibleBlock } from '@/lib/workflows/blocks/retry-eligibility'
 export { WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS } from '@/lib/workflows/search-replace/subflow-fields'
 export {
   buildCanonicalIndex,
+  evaluateSubBlockCondition,
+  isCanonicalPair,
+  resolveCanonicalMode,
+} from '@sim/workflow-code/catalog/canonical-index'
+export {
   buildCanonicalIndexForSurface,
   buildSubBlockValues,
-  evaluateSubBlockCondition,
   getCanonicalSubBlocksForSurface,
   hasAdvancedValues,
-  isCanonicalPair,
   isStandaloneAdvancedMode,
   isSubBlockFeatureEnabled,
   isSubBlockVisibleForMode,
   isSubBlockVisibleForTriggerMode,
   isToolInputOnlySubBlock,
-  resolveCanonicalMode,
 } from '@/lib/workflows/subblocks/visibility'
 export { useWorkflowPreviewState } from '@/app/(product)/_lib/data/workflow-editor/preview-state'
+export { ORGANIZATION_OPERATIONS } from '@/blocks/blocks/credential'
 export { getBlock } from '@/blocks/registry'
 export type { BlockConfig, GenerationType, SubBlockConfig } from '@/blocks/types'
 export { createEnvVarPattern, createReferencePattern } from '@/executor/utils/reference-validation'

@@ -12,6 +12,8 @@ const logger = createLogger('ToolInputOptions')
 interface ToolOperationOption {
   label: string
   id: string
+  /** A retired operation kept so saved workflows stay valid; never offered. */
+  hidden?: boolean
 }
 
 /** The single field an advanced MCP server binding asks for. */
@@ -20,7 +22,7 @@ export const ADVANCED_MCP_SERVER_TOOL_SCHEMA: McpToolSchema = {
   properties: {
     serverId: {
       type: 'string',
-      description: 'MCP server or managed connection ID, or upstream reference',
+      description: 'MCP server or managed connection ID, or reference',
     },
   },
   required: ['serverId'],
@@ -49,7 +51,11 @@ export function getOperationOptions(block: BlockConfig | undefined): ToolOperati
     operationSubBlock.type === 'dropdown' &&
     Array.isArray(operationSubBlock.options)
   ) {
-    return operationSubBlock.options.map((option) => ({ id: option.id, label: option.label }))
+    return operationSubBlock.options.map((option) => ({
+      id: option.id,
+      label: option.label,
+      ...(option.hidden ? { hidden: true } : {}),
+    }))
   }
 
   return block.tools.access.map((toolId) => {

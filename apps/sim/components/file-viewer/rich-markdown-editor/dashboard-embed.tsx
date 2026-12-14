@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Tooltip } from '@sim/emcn/tooltip'
 import { getErrorMessage } from '@sim/utils/errors'
+import { getBrowserTimezone } from '@sim/utils/timezone'
 import { useParams } from 'next/navigation'
 import {
   DashboardPanel,
@@ -12,7 +13,6 @@ import {
 } from '@/components/dashboard-panel/dashboard-panel'
 import styles from '@/components/file-viewer/rich-markdown-editor/dashboard-embed.module.css'
 import { useFeatureFlag } from '@/lib/core/config/feature-flags-context'
-import { getBrowserTimezone } from '@/lib/core/utils/timezone'
 import {
   type DashboardEmbedSpec,
   type DashboardRange,

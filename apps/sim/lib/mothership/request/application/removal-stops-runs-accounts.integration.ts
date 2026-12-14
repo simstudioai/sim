@@ -44,7 +44,8 @@ import { eq } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { admitChatTurn } from '@/lib/mothership/chat/application/admit-turn'
-import { abortRun, steerRun } from '@/lib/mothership/request/application/controls'
+import { abortRun } from '@/lib/mothership/request/application/controls'
+import { steerRun } from '@/lib/mothership/request/application/steer-run'
 import {
   grantWrite,
   hasStop,

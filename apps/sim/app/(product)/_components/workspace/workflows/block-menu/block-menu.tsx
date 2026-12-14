@@ -120,13 +120,13 @@ export function BlockMenu({
   const getToggleEnabledLabel = () => {
     if (allEnabled) return 'Disable'
     if (allDisabled) return 'Enable'
-    return 'Toggle Enabled'
+    return 'Toggle enabled'
   }
 
   const getToggleLockedLabel = () => {
     if (allLocked) return 'Unlock'
     if (allUnlocked) return 'Lock'
-    return 'Toggle Lock'
+    return 'Toggle lock'
   }
 
   const buildActions = (): MenuAction[] => {

@@ -306,7 +306,7 @@ export function useLiveChatRuntime({ opened, requestMode }: LiveChatOptions) {
   const openResource: ChatRuntime['openResource'] = ({ type, id, title, ...resource }) => {
     const workspaceId = resource.workspaceId ?? opened?.workspaceId
     if (!workspaceId) {
-      toast.error('This resource has no workspace address.')
+      toast.error('This resource is unavailable.')
       return
     }
     panel.addResourceFromUser({

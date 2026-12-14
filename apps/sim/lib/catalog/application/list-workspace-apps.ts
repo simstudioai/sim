@@ -11,6 +11,7 @@ import {
   getOAuthServiceAvailability,
 } from '@/lib/integrations/availability.server'
 import { getAllOAuthServices } from '@/lib/oauth/utils'
+import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 
 export interface ListWorkspaceAppsInput {
@@ -21,7 +22,8 @@ export interface ListWorkspaceAppsInput {
  * The integration access policy the viewer's apps in one workspace are judged by, the same one the
  * workflow editor's pickers apply: the workspace's permission group, the deployment's allowlist and
  * configuration, and the catalog gate's block visibility. `resolveIntegrationAccess` reads each
- * app's verdict from it. Also which OAuth providers this deployment can complete a sign-in for.
+ * app's verdict from it. Also which OAuth providers this deployment can complete a sign-in for,
+ * and whether the permission group lets the viewer connect a personal account or token.
  */
 export const listWorkspaceApps = defineAuthorizedWorkspaceUseCase({
   operation: catalogOperations.listWorkspaceApps,
@@ -48,6 +50,10 @@ export const listWorkspaceApps = defineAuthorizedWorkspaceUseCase({
       visibility: gate.visibility,
       credentialGroupsEnabled,
     })
-    return { policy, oauthAvailability: getOAuthServiceAvailability(getAllOAuthServices()) }
+    return {
+      policy,
+      oauthAvailability: getOAuthServiceAvailability(getAllOAuthServices()),
+      personalCredentialsAllowed: !capabilityDeniedBy('credentials.personal', groupConfig),
+    }
   },
 })

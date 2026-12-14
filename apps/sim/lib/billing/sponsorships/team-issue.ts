@@ -155,6 +155,9 @@ export async function startSponsoredTeamIssue(
     ownerUserId: input.ownerUserId,
     organizationName: input.organizationName,
     membershipSnapshot: input.membershipSnapshot,
+    actor: input.requestedByUserId
+      ? { type: 'user', userId: input.requestedByUserId }
+      : { type: 'system', name: input.requestedByName ?? 'Admin Panel' },
   })
   await assertNoUnresolvedEnterpriseIssuance(tx, resolved.organizationId)
 

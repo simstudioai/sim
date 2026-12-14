@@ -99,7 +99,7 @@ export function GroupedCheckboxList({
         <div className={styles.body}>
           <div className={styles.bulk}>
             <Checkbox
-              label='Select all entities'
+              label='Select all'
               checked={allSelected}
               indeterminate={!allSelected && !noneSelected}
               disabled={!editable}

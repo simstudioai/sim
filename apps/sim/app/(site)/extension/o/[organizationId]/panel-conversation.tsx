@@ -15,6 +15,7 @@ import {
   useOrganizationConversation,
 } from '@/app/(site)/extension/_organization-conversation/use-organization-conversation'
 import { PanelComposer } from '@/app/(site)/extension/o/[organizationId]/panel-composer'
+import { SourceOpenSurfaceProvider } from '@/hooks/sim-search/source-history'
 import type { PrepareChatSubmission } from '@/hooks/use-composer-submission'
 
 interface PanelConversationProps {
@@ -37,7 +38,11 @@ export function PanelConversation(props: PanelConversationProps) {
   const gate = useConversationGate(props)
   if (gate.status === 'denied') return null
   if (gate.status !== 'ready') return <HomeFallback />
-  return <PanelConversationContent key={gate.instanceKey} {...props} />
+  return (
+    <SourceOpenSurfaceProvider surface={props.requestMode === 'assistant' ? 'assistant' : 'agent'}>
+      <PanelConversationContent key={gate.instanceKey} {...props} />
+    </SourceOpenSurfaceProvider>
+  )
 }
 
 function PanelConversationContent({

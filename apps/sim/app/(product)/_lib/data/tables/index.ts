@@ -6,6 +6,8 @@
  */
 
 export type { TableCellSelection } from '@sim/realtime-protocol/table-presence'
+export { DEFAULT_CURRENCY_CODE, resolveCurrencyCode } from '@sim/table-cells/currency'
+export { isCalendarDateString } from '@sim/table-cells/dates'
 export {
   exceedsTablePasteRowLimit,
   parseBoundedTsv,
@@ -97,12 +99,7 @@ export {
   MAX_TABLE_BATCH_ITEMS,
   TABLE_LIMITS,
 } from '@/lib/table/constants'
-export {
-  DEFAULT_CURRENCY_CODE,
-  getCurrencyOptions,
-  resolveCurrencyCode,
-} from '@/lib/table/currency'
-export { isCalendarDateString } from '@/lib/table/dates'
+export { getCurrencyOptions } from '@/lib/table/currency-format'
 export {
   getUnmetGroupDeps,
   isEmptyCellValue,
@@ -126,7 +123,7 @@ export {
   todayAtTtlOffset,
   ttlValueFromPicker,
   ttlValueToPickerParts,
-} from '@/lib/table/ttl-values'
+} from '@/lib/table/ttl-picker'
 export type {
   ColumnDefinition,
   EnrichmentProviderOutcome,
@@ -209,3 +206,4 @@ export { extractCreatedRowId, useTableUndo } from '@/hooks/use-table-undo'
 export { useWorkspaceTablesRoom } from '@/hooks/use-workspace-tables-room'
 export type { DeletedRowSnapshot } from '@/stores/table/types'
 export type { WorkflowMetadata } from '@/stores/workflows/registry/types'
+export { usePermissionConfig } from '@/hooks/use-permission-config'

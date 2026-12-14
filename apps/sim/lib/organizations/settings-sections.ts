@@ -28,7 +28,12 @@ const ORGANIZATION_SURFACE_ACCOUNT_ITEMS: SettingsNavigationItem<AccountSettings
 export function organizationSurfaceSettingsNavigation(
   isAdmin: boolean,
   features: OrganizationSettingsFeatures,
-  availability: { connectedAccounts: boolean; search: boolean; knowledgeGraphs?: boolean },
+  availability: {
+    connectedAccounts: boolean
+    search: boolean
+    meetings: boolean
+    knowledgeGraphs?: boolean
+  },
   isPlatformAdmin: boolean
 ): SettingsNavigationItem<AccountSettingsSection | OrganizationSettingsSection>[] {
   return [

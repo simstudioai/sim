@@ -1,6 +1,8 @@
 'use client'
 
+import { useMemo } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
+import { createCapabilityGate } from '@/lib/permission-groups/capabilities'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import { useWorkspacePermissionsQuery } from '@/hooks/queries/workspace'
@@ -23,11 +25,13 @@ export function useResourceListAccess(workspaceId: string, gate: ResourceTabGate
   )
   const policy = useUserPermissionConfig(workspaceId)
   const config = policy.data?.config ?? DEFAULT_PERMISSION_GROUP_CONFIG
+  const isCapabilityAllowed = useMemo(() => createCapabilityGate(config), [config])
   return {
     canEdit: viewer.canEdit,
     canAdmin: viewer.canAdmin,
     hidden: config[gate],
-    exportDisabled: config.disableKnowledgeBaseExport,
+    /** Whether the permission group allows an action, so a withheld one is left out. */
+    isCapabilityAllowed,
     /** The policy has answered, so a hidden tab never shows its content first. */
     settled: !policy.isPending,
     /** Reads the policy again, once an administrator may have restored access. */

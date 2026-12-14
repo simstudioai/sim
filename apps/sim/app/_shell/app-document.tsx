@@ -3,34 +3,31 @@ import { isHosted } from '@/lib/core/config/env-flags'
 import { ConsentProvider } from '@/app/_shell/consent/consent-provider'
 import { PostHogProvider } from '@/app/_shell/providers/posthog-provider'
 import { PublicEnvScript, RuntimePublicEnvScript } from '@/app/_shell/public-env-script'
-import { generateThemeCSS } from '@/ee/whitelabeling'
 
 /**
  * The macOS desktop shell overlays native traffic lights on the window. Marking the document
  * before first paint lets every surface reserve its inset title-bar lane without a
- * post-hydration layout shift.
+ * post-hydration layout shift. Shells that predate the platform field are all macOS.
  */
 const DESKTOP_TITLE_BAR_SCRIPT = `(function () {
   try {
-    if (window.simDesktop && /Mac/i.test(navigator.userAgent)) {
+    if (window.simDesktop && (window.simDesktop.platform || 'darwin') === 'darwin') {
       document.documentElement.setAttribute('data-sim-desktop-title-bar', 'inset');
     }
   } catch (e) {}
 })();`
 
 /**
- * The `<head>` every root layout shares: the desktop title-bar mark, the whitelabel theme
- * override, and the public environment transport.
+ * The `<head>` every root layout shares: the desktop title-bar mark and the public environment
+ * transport.
  */
 export function AppHead() {
-  const themeCSS = generateThemeCSS()
   return (
     <>
       <script
         id='desktop-title-bar'
         dangerouslySetInnerHTML={{ __html: DESKTOP_TITLE_BAR_SCRIPT }}
       />
-      {themeCSS && <style id='theme-override' dangerouslySetInnerHTML={{ __html: themeCSS }} />}
       {isHosted ? <PublicEnvScript /> : <RuntimePublicEnvScript />}
     </>
   )

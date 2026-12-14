@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from 'next'
 import { SITE_VIEWPORT, SiteRootLayout } from '@/app/_shell/site-root-layout'
-import { generateBrandedMetadata } from '@/ee/whitelabeling'
+import { SITE_METADATA } from '@/app/_shell/site-metadata'
 
 export const viewport: Viewport = SITE_VIEWPORT
 
-export const metadata: Metadata = generateBrandedMetadata()
+export const metadata: Metadata = SITE_METADATA
 
 interface SiteLayoutProps {
   children: React.ReactNode

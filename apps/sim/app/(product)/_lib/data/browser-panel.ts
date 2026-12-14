@@ -115,7 +115,7 @@ function permissionCopy(request: PermissionRequest): { title: string; descriptio
   if ('tabId' in request)
     return {
       title: 'Open another website',
-      description: `This page wants to open ${request.origin}. Allow this destination for the rest of this browser task? Only continue if you trust this website.`,
+      description: `This page wants to open ${request.origin}. If you allow it, it stays allowed for the rest of this browser task. Only allow websites you trust.`,
     }
   const devices = request.devices.join(' and ')
   return {

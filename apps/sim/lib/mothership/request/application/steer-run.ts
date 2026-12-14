@@ -26,7 +26,7 @@ import { prepareSteeringInput } from '@/lib/mothership/request/application/steer
 import { requestStreamSteering } from '@/lib/mothership/request/session/steer'
 
 export class SteeringNotQueuedError extends Error {
-  constructor(readonly goStatus: number) {
+  constructor(readonly workerStatus: number) {
     super('Steering was not queued')
   }
 }
@@ -106,7 +106,7 @@ export const steerRun = defineAuthorizedChatUseCase({
       context: prepared.context,
       ...(prepared.assistantImages ? { assistantImages: prepared.assistantImages } : {}),
     })
-    if (result.status === 'refused') throw new SteeringNotQueuedError(result.goStatus)
+    if (result.status === 'refused') throw new SteeringNotQueuedError(result.workerStatus)
     if (result.status === 'queued') {
       if (!(await steeredRunHasEnded(streamId, userId))) return { steeringId, ...result }
       await recordSteeringDisposition(chatId, [steeringId], { status: 'not_applied' })

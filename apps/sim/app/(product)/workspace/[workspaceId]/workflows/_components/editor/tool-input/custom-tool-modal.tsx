@@ -247,13 +247,13 @@ export function CustomToolModal({
       handleClose()
     } catch (error) {
       toolInputLogger.error('Error deleting custom tool', { error })
-      toast.error("Couldn't delete tool", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+      toast.error('Failed to delete tool', {
+        description: getErrorMessage(error, 'Try again.'),
       })
     }
   }
 
-  const title = isEditing ? 'Edit Agent Tool' : 'Create Agent Tool'
+  const title = isEditing ? 'Edit agent tool' : 'Create agent tool'
 
   return (
     <>
@@ -359,7 +359,7 @@ export function CustomToolModal({
         target={confirmingDiscard}
         onClose={() => setConfirmingDiscard(false)}
         title='Unsaved changes'
-        description='You have unsaved changes. Are you sure you want to discard them?'
+        description='Discard unsaved changes?'
         confirmLabel='Discard'
         pendingLabel='Discarding…'
         onConfirm={handleClose}

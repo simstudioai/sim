@@ -76,7 +76,7 @@ export function DeployButton({ workspaceId, workflowId }: DeployButtonProps) {
   const reason = isEmpty
     ? 'Cannot deploy an empty workflow'
     : !canDeploy
-      ? 'Admin permissions required'
+      ? 'Only workspace admins can deploy'
       : locked
         ? 'Workflow is locked'
         : isDeploying

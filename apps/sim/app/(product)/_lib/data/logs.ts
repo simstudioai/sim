@@ -13,6 +13,7 @@ import {
   type WorkflowLogSummary,
 } from '@/lib/api/contracts/logs'
 import { BASE_EXECUTION_CHARGE } from '@/lib/billing/constants'
+import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import {
   apportionCredits,
   dollarsToCredits,
@@ -52,6 +53,7 @@ import {
   useRetryExecution,
 } from '@/hooks/queries/logs'
 import { getWorkflowListQueryOptions } from '@/hooks/queries/utils/workflow-list-query'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { CORE_TRIGGER_TYPES, type TimeRange } from '@/stores/logs/filters/types'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 import { normalizeToolId } from '@/tools/normalize'
@@ -474,21 +476,33 @@ function formatFileSize(bytes: number) {
   return `${Number.parseFloat((bytes / 1024 ** index).toFixed(1))} ${sizes[index]}`
 }
 
-/** The files a run produced: an execution file through the app's file route, a link-only file at its URL. */
+/**
+ * The files a run produced: an execution file through the app's file route, a link-only file at its
+ * URL. That URL comes from the run's input, so anyone who can trigger the run chose it: only an
+ * http(s) one is offered.
+ */
 function runFiles(files: WorkflowLogDetail['files']): RunFile[] | undefined {
   if (!files?.length) return undefined
-  return files.map((file, index) => ({
-    id: file.id || `file-${index}`,
-    name: file.name,
-    detail: [
-      formatFileSize(file.size),
-      file.type,
-      ...(file.version === undefined ? [] : [`v${file.version}`]),
-    ].join(' · '),
-    href: file.key.startsWith('url/')
-      ? file.url
-      : `/api/files/serve/${encodeURIComponent(file.key)}?context=execution`,
-  }))
+  return files.flatMap((file, index) => {
+    const href = file.key.startsWith('url/')
+      ? file.url && isSafeHttpUrl(file.url)
+        ? file.url
+        : undefined
+      : `/api/files/serve/${encodeURIComponent(file.key)}?context=execution`
+    if (!href) return []
+    return [
+      {
+        id: file.id || `file-${index}`,
+        name: file.name,
+        detail: [
+          formatFileSize(file.size),
+          file.type,
+          ...(file.version === undefined ? [] : [`v${file.version}`]),
+        ].join(' · '),
+        href,
+      },
+    ]
+  })
 }
 
 /**
@@ -823,13 +837,18 @@ export function useLogResourceExecution(
  */
 export function useRunCommands(workspaceId: string) {
   const { canEdit } = useWorkspaceUserPermissions(workspaceId)
+  const { isCapabilityAllowed } = usePermissionConfig()
   const cancel = useCancelExecution(workspaceId)
   const retry = useRetryExecution()
   const troubleshoot = useTroubleshootRun()
   return {
     canStop: canEdit,
     /** Legacy's Export needs edit access too. */
-    canExport: canEdit,
+    canExport: canEdit && isCapabilityAllowed('logs.export'),
+    /** Export shows, if disabled for a reader, unless the permission group withholds it. */
+    exportOffered: isCapabilityAllowed('logs.export'),
+    /** The viewer's permission group may withhold cost, which the runs then arrive without. */
+    canViewCost: isCapabilityAllowed('logs.cost'),
     stopping: (executionId: string) =>
       cancel.isPending && cancel.variables?.executionId === executionId,
     retrying: retry.isPending,

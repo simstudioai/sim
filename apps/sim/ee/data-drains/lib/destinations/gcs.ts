@@ -5,7 +5,7 @@ import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import type { JWT } from 'google-auth-library'
 import { z } from 'zod'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
-import { createServiceAccountJwt } from '@/lib/data-drains/destinations/google-jwt'
+import { createServiceAccountJwt } from '@/ee/data-drains/lib/destinations/google-jwt'
 import {
   buildObjectKey,
   normalizePrefix,

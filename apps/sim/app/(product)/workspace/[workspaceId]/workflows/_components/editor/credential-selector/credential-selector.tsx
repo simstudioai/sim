@@ -25,17 +25,22 @@ import {
 } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   consumeOAuthReturnContext,
+  getAdditionalToolScopes,
   getCanonicalScopesForProvider,
   getMissingRequiredScopes,
   getOAuthProviderIcon,
   getOAuthProviderName,
   getProviderIdFromServiceId,
+  getServiceConfigByServiceId,
+  getToolIdForOperation,
+  getToolMetadata,
   type OAuthProvider,
   resolveMicrosoftDataverseCredentialPolicy,
   useCredentialRefreshTriggers,
   useIntegrationAccess,
   useIntegrationAvailability,
   useOAuthCredentials,
+  usePermissionConfig,
   useServiceAccountTarget,
   useWorkspaceCredential,
   useWorkspaceCredentials,
@@ -90,6 +95,7 @@ export function CredentialSelector({
   const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
   const blockType = useWorkflowStore((state) => state.blocks[blockId]?.type)
   const [storeValue, setStoreValue] = useSubBlockValue<string | null>(blockId, subBlock.id)
+  const [operation] = useSubBlockValue<string | null>(blockId, 'operation')
   const [connectOpen, setConnectOpen] = useState(false)
   const [reauthorizeOpen, setReauthorizeOpen] = useState(false)
   const [serviceAccountOpen, setServiceAccountOpen] = useState(false)
@@ -132,7 +138,9 @@ export function CredentialSelector({
   const { getAccess } = useIntegrationAccess(workspaceId, { enabled: checksOAuthConnect })
   const { data: integrationAvailability, isSuccess: isAvailabilityReady } =
     useIntegrationAvailability({ enabled: checksOAuthConnect })
+  const { isCapabilityAllowed } = usePermissionConfig()
   const oauthConnectAvailable =
+    isCapabilityAllowed('credentials.personal') &&
     Boolean(blockType && getAccess(blockType) === 'available') &&
     isAvailabilityReady &&
     (integrationAvailability?.oauthServiceAvailability.some(
@@ -190,9 +198,21 @@ export function CredentialSelector({
     providerId: provider,
     selectedCredentialScopes: selectedCredential?.scopes,
   })
+  const operationToolId =
+    blockType &&
+    operation &&
+    !isTriggerMode &&
+    getServiceConfigByServiceId(serviceId)?.defaultToolScopes
+      ? getToolIdForOperation(blockType, operation)
+      : undefined
   const requiredScopes = dataversePolicy.applies
     ? dataversePolicy.requiredScopes
-    : (subBlock.requiredScopes ?? [])
+    : [
+        ...(subBlock.requiredScopes ?? []),
+        ...getAdditionalToolScopes(
+          operationToolId ? getToolMetadata(operationToolId)?.oauth : undefined
+        ),
+      ]
 
   const { refetch: refetchOAuth } = oauthCredentials
   const { refetch: refetchWorkspace } = workspaceCredentials

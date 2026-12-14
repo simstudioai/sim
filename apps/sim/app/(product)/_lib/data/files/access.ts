@@ -1,5 +1,7 @@
 'use client'
 
+import { useMemo } from 'react'
+import { createCapabilityGate } from '@/lib/permission-groups/capabilities'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import { useWorkspacePermissionsQuery } from '@/hooks/queries/workspace'
@@ -18,10 +20,10 @@ export function useFileAccess(workspaceId: string) {
   )
   const { data: policy } = useUserPermissionConfig(workspaceId)
   const config = policy?.config ?? DEFAULT_PERMISSION_GROUP_CONFIG
+  const isCapabilityAllowed = useMemo(() => createCapabilityGate(config), [config])
   return {
     canEdit: viewer.canEdit,
-    /** `null` allows every method. */
-    allowedShareAuthTypes: config.allowedFileShareAuthTypes,
-    disablePublicSharing: config.disablePublicFileSharing,
+    /** The admin policy's gate: sharing, its access methods, and archive downloads. */
+    isCapabilityAllowed,
   }
 }

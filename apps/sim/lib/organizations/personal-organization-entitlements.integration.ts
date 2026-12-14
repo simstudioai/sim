@@ -1,6 +1,6 @@
 /**
  * Team and Enterprise configuration is refused on a personal organization by the application, with
- * a typed error, before migration 0458's triggers would ever fire. Runs as a self-hosted deployment
+ * a typed error, before migration 0502's triggers would ever fire. Runs as a self-hosted deployment
  * with every Enterprise feature switched on, the case where only the organization's kind stands
  * between a personal organization and that configuration.
  */
@@ -31,10 +31,7 @@ import {
 } from '@/lib/billing/core/subscription'
 import { createOrganizationWithOwner } from '@/lib/billing/organizations/create-organization'
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
-import {
-  updateOrganizationDataRetention,
-  updateOrganizationWhitelabel,
-} from '@/lib/organizations/application/configuration'
+import { updateOrganizationDataRetention } from '@/lib/organizations/application/configuration'
 import { provisionPersonalOrganization } from '@/lib/organizations/provision-personal'
 import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
 import { authorizeOrganizationSettingsSection } from '@/lib/settings/application/organization-section-access'
@@ -95,26 +92,6 @@ afterAll(async () => {
 })
 
 describe('team configuration on a personal organization', () => {
-  it('refuses whitelabeling through the use case with a typed error', async () => {
-    const { personalOwnerId, personalId, teamOwnerId, teamId } = await personalAndTeam()
-
-    await expect(
-      updateOrganizationWhitelabel.execute({
-        principal: createSessionPrincipal({ userId: personalOwnerId }),
-        input: { organizationId: personalId, settings: { brandName: 'Mine' } },
-      })
-    ).rejects.toMatchObject({
-      code: 'forbidden',
-      message: 'Whitelabeling is available to team organizations only.',
-    })
-    await expect(
-      updateOrganizationWhitelabel.execute({
-        principal: createSessionPrincipal({ userId: teamOwnerId }),
-        input: { organizationId: teamId, settings: { brandName: 'Ours' } },
-      })
-    ).resolves.toBeDefined()
-  })
-
   it('refuses data retention through the use case with a typed error', async () => {
     const { personalOwnerId, personalId, teamOwnerId, teamId } = await personalAndTeam()
     const settings = {

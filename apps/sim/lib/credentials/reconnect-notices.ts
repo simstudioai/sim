@@ -82,7 +82,7 @@ async function managedReconnectLink(
     if (!row.ownerMembership) return null
     if (await isOrganizationCapabilityWithheld(organizationId, 'integrations.manage')) return null
     if (await isKnowledgeMemberAccessAvailable({ organizationId })) {
-      return { url: `${baseUrl}${organizationRoutes(organizationId).integrations}`, providerName }
+      return { url: `${baseUrl}${organizationRoutes(organizationId).connect}`, providerName }
     }
     if (!(await isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }))) {
       return null

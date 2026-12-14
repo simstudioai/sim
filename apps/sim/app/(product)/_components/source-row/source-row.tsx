@@ -71,7 +71,7 @@ export function SourceRow({ row, onOpen, onSummarize, onLeave }: SourceRowProps)
           label: 'Copy link',
           onSelect: () =>
             void copy(url).then((copied) => {
-              if (!copied) toast.error('Unable to copy link')
+              if (!copied) toast.error('Failed to copy link')
             }),
         },
       ]}

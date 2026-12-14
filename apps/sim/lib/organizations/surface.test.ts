@@ -157,44 +157,33 @@ describe('getOrganizationSurfaceContext', () => {
       role: 'owner',
       policyDisabled: false,
       deploymentDisabled: false,
-      uiDisabled: false,
       allowed: true,
     },
     {
       role: 'admin',
       policyDisabled: true,
       deploymentDisabled: false,
-      uiDisabled: false,
       allowed: false,
     },
     {
       role: 'admin',
       policyDisabled: false,
       deploymentDisabled: true,
-      uiDisabled: false,
-      allowed: false,
-    },
-    {
-      role: 'admin',
-      policyDisabled: false,
-      deploymentDisabled: false,
-      uiDisabled: true,
       allowed: false,
     },
     {
       role: 'member',
       policyDisabled: false,
       deploymentDisabled: false,
-      uiDisabled: false,
       allowed: false,
     },
   ])(
     'projects invitation policy for $role: $allowed',
-    async ({ role, policyDisabled, deploymentDisabled, uiDisabled, allowed }) => {
+    async ({ role, policyDisabled, deploymentDisabled, allowed }) => {
       queueTableRows(member, [{ role }])
       queueTableRows(organization, [{ id: 'org-1', name: 'Acme', slug: 'acme', logo: null }])
       queueTableRows(member, [{ memberCount: 1 }])
-      setEnvFlags({ isInvitationsDisabled: deploymentDisabled, isInvitationUiDisabled: uiDisabled })
+      setEnvFlags({ isInvitationsDisabled: deploymentDisabled })
       mockPermissionConfig.mockResolvedValue({
         ...DEFAULT_PERMISSION_GROUP_CONFIG,
         disableInvitations: policyDisabled,
@@ -213,7 +202,7 @@ describe('getOrganizationSurfaceContext', () => {
       { id: 'org-1', name: 'Ada', slug: 'ada', logo: null, kind: 'personal' },
     ])
     queueTableRows(member, [{ memberCount: 1 }])
-    setEnvFlags({ isInvitationsDisabled: false, isInvitationUiDisabled: false })
+    setEnvFlags({ isInvitationsDisabled: false })
     mockPermissionConfig.mockResolvedValue(DEFAULT_PERMISSION_GROUP_CONFIG)
 
     await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({

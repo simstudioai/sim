@@ -10,12 +10,12 @@ type CreationPolicy = Extract<WorkspaceEntryDecision, { kind: 'blocked' }>['poli
 /** Why a viewer with no workspace cannot create one, in the legacy entry's words. */
 function blockedDescription(policy: CreationPolicy) {
   if (policy.blockedReasonCode === 'organization-subscription-inactive')
-    return "Your organization's subscription is inactive, so new workspaces can't be created. Ask an organization owner to reactivate it."
+    return "Your organization's subscription is inactive, so you can't create a workspace. Ask an organization owner to reactivate it."
   if (policy.blockedReasonCode === 'permission-group-denied')
-    return "Your permission group doesn't allow creating workspaces, and you don't have access to an existing one. Ask an organization admin for workspace access."
+    return "You don't have a workspace, and your permission group doesn't allow creating one. Ask an organization admin for access."
   if (policy.workspaceMode === 'organization')
-    return "Your account is linked to an organization, but you don't have access to any of its workspaces. Ask an organization admin for workspace access, then check again — or sign out and back in if you recently left the organization."
-  return 'Your plan has reached its workspace limit and none of your workspaces are active. Upgrade your plan to create another workspace, or contact support to restore an archived one.'
+    return "You don't have access to any of your organization's workspaces. Ask an organization admin for access. If you recently left the organization, sign out and back in."
+  return 'Your plan has reached its workspace limit and none of your workspaces are active. Upgrade to create another, or contact support to restore an archived one.'
 }
 
 /** The workspace entry for a viewer it could not send straight to a workspace. */
@@ -35,8 +35,8 @@ export function WorkspaceEntry({
     )
   return (
     <ShellGate
-      title='Something went wrong'
-      description='Sim could not load your workspaces. Please try again.'
+      title='Failed to load your workspaces'
+      description='Try again, or sign out and back in.'
     >
       <Button variant='primary' onClick={() => router.refresh()}>
         Try again

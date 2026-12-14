@@ -54,7 +54,7 @@ export function CommandMenu({
         icon: 'I006' as const,
         onSelect: () =>
           void copy(row.url).then((copied) => {
-            if (!copied) toast.error('Unable to copy link')
+            if (!copied) toast.error('Failed to copy link')
           }),
       },
       ...(summarize

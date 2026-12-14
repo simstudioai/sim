@@ -143,7 +143,7 @@ export function ApiInfoModal({ workspaceId, workflowId, onClose }: ApiInfoModalP
       >
         <TextAreaField
           label='Description'
-          placeholder='Describe what this workflow API does'
+          placeholder='Describe what this API does'
           value={description}
           onChange={setDescription}
         />
@@ -153,7 +153,7 @@ export function ApiInfoModal({ workspaceId, workflowId, onClose }: ApiInfoModalP
             hint={
               accessMode === 'public'
                 ? 'Anyone can call this API without authentication. You will be billed for all usage.'
-                : 'Requires a valid API key to call this endpoint.'
+                : undefined
             }
           >
             <ToggleGroup
@@ -170,7 +170,7 @@ export function ApiInfoModal({ workspaceId, workflowId, onClose }: ApiInfoModalP
         <ParameterDescriptions
           fields={inputFormat}
           value={(name) => paramDescriptions[name] || ''}
-          placeholder={(name) => `Enter description for ${name}`}
+          placeholder={(name) => `Describe ${name}`}
           onChange={(name, value) =>
             setParamDescriptions((current) => ({ ...current, [name]: value }))
           }

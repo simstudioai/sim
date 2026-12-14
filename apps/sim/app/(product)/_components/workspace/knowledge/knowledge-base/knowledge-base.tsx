@@ -74,6 +74,7 @@ import {
   useKnowledgeBase,
   useKnowledgeBaseDocuments,
   useKnowledgeBaseRecord,
+  useKnowledgeConnectorAccess,
   useTagDefinitionsQuery,
   useUpdateDocument,
   useUpdateKnowledgeBase,
@@ -152,6 +153,11 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
   const embedded = useEmbeddedWorkspacePage()
   const access = useKnowledgeAccess(workspaceId)
   const canEdit = access.canEdit
+  const { canExport, canUploadDocuments } = access
+  const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess({
+    scope: { kind: 'workspace', workspaceId },
+    enabled: canEdit,
+  })
   useOAuthReturnForKBConnectors(knowledgeBaseId)
 
   const [{ q, enabled, page }, setFilters] = useQueryStates(
@@ -321,10 +327,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
         {
           knowledgeBaseId,
           operation,
-          selectAll: true,
-          enabledFilter: enabled,
-          search: query || undefined,
-          tagFilters: tagFilters.length > 0 ? tagFilters : undefined,
+          filter: { enabledFilter: enabled, search: query, tagFilters },
         },
         { onSuccess: resetSelection }
       )
@@ -470,17 +473,19 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
   /** The legacy palette's page commands, with its ids and labels and the page's own gates. */
   const pageCommands: PageCommand[] = []
   if (canEdit && knowledgeBase && !access.hidden) {
-    pageCommands.push(
-      {
+    if (canUploadDocuments)
+      pageCommands.push({
         id: 'knowledge-base-new-documents',
         label: 'New documents',
         run: () => setUploading(true),
-      },
-      {
+      })
+    if (canAddConnector)
+      pageCommands.push({
         id: 'knowledge-base-new-connector',
         label: 'New connector',
         run: () => void setAddConnector('', { history: 'replace', scroll: false }),
-      },
+      })
+    pageCommands.push(
       { id: 'knowledge-base-rename', label: 'Rename', run: () => setRenamingBase(true) },
       { id: 'knowledge-base-tags', label: 'Edit tags', run: () => setTagsOpen(true) }
     )
@@ -505,7 +510,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
       { id: 'tags', label: 'Tags', disabled: !canEdit, onSelect: () => setTagsOpen(true) }
     )
   }
-  if (!access.exportDisabled)
+  if (canExport)
     baseActions.push({
       id: 'export',
       label: 'Export',
@@ -586,7 +591,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
         />
       )}
       <Menu label='Sort documents' icon='I050' actions={sortActions} />
-      {!access.exportDisabled && (
+      {canExport && (
         <Button
           size='sm'
           iconLeft='I049'
@@ -595,7 +600,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
           Export
         </Button>
       )}
-      {(canEdit || access.isLoading) && (
+      {canAddConnector && (canEdit || access.isLoading) && (
         <Button
           size='sm'
           iconLeft='I074'
@@ -605,7 +610,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
           New connector
         </Button>
       )}
-      {(canEdit || access.isLoading) && (
+      {canUploadDocuments && (canEdit || access.isLoading) && (
         <Button
           variant='outline'
           size='sm'
@@ -666,14 +671,18 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
                   columns={COLUMNS}
                   rows={rows}
                   rowActions={rowActions}
-                  backgroundActions={[
-                    {
-                      id: 'new-documents',
-                      label: 'New documents',
-                      disabled: !canEdit,
-                      onSelect: () => setUploading(true),
-                    },
-                  ]}
+                  backgroundActions={
+                    canUploadDocuments
+                      ? [
+                          {
+                            id: 'new-documents',
+                            label: 'New documents',
+                            disabled: !canEdit,
+                            onSelect: () => setUploading(true),
+                          },
+                        ]
+                      : []
+                  }
                   selection={canEdit ? selection : undefined}
                   bulkActions={bulkActions}
                   bulkCount={allSelected ? total : undefined}
@@ -768,7 +777,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
         onClose={() => setDeletingBase(false)}
         title='Delete knowledge base'
         description={(target) =>
-          `Delete ${target.name}? It and its ${documents(total)} are removed. You can restore it from Recently Deleted in Settings.`
+          `Delete ${target.name}? It and its ${documents(total)} are removed. You can restore it from Recently deleted in Settings.`
         }
         confirmLabel='Delete knowledge base'
         pendingLabel='Deleting…'
@@ -811,7 +820,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
         workspaceId={workspaceId}
         knowledgeBaseId={knowledgeBaseId}
       />
-      {addConnector !== null && knowledgeBase && (
+      {addConnector !== null && canAddConnector && canEdit && knowledgeBase && (
         <AddConnectorModal
           workspaceId={workspaceId}
           knowledgeBaseId={knowledgeBaseId}

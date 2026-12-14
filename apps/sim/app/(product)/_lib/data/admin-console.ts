@@ -20,6 +20,7 @@ import {
   useAdminUsersByEmails,
   useBanUser,
   useImpersonateUser,
+  useResetUserTwoFactor,
   useSendPasswordReset,
   useSetUserRole,
   useUnbanUser,
@@ -55,6 +56,7 @@ export function useLiveAdminConsole(
   const unbanUser = useUnbanUser()
   const impersonateUser = useImpersonateUser()
   const sendPasswordReset = useSendPasswordReset()
+  const resetTwoFactor = useResetUserTwoFactor()
   const addUser = useAddUser()
   const { recentEmails, recordImpersonation } = useRecentImpersonations()
   const recent = useAdminUsersByEmails(recentEmails)
@@ -63,7 +65,14 @@ export function useLiveAdminConsole(
   const impersonating = impersonatingUserId !== null || impersonateUser.isPending
 
   const pendingUserIds = new Set<string>()
-  for (const mutation of [setUserRole, banUser, unbanUser, impersonateUser, sendPasswordReset]) {
+  for (const mutation of [
+    setUserRole,
+    banUser,
+    unbanUser,
+    impersonateUser,
+    sendPasswordReset,
+    resetTwoFactor,
+  ]) {
     if (mutation.isPending && mutation.variables?.userId)
       pendingUserIds.add(mutation.variables.userId)
   }
@@ -163,6 +172,10 @@ export function useLiveAdminConsole(
               ),
           }
         )
+      },
+      resetTwoFactor: async (user) => {
+        await resetTwoFactor.mutateAsync({ userId: user.id, email: user.email })
+        toast.success(`Two-factor reset for ${user.email}. They were signed out.`)
       },
       setRole: async (user, role) => {
         await setUserRole.mutateAsync({ userId: user.id, role })

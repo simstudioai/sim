@@ -1,3 +1,4 @@
+import { allowlistDenies } from '@/lib/permission-groups/capabilities'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 
 /** Decides whether the caller's permission group allows a concrete model id. */
@@ -44,10 +45,8 @@ export function createModelGate(
     if (denied.has(normalizedModel) || denied.has(normalizedModel.replace(/^ollama\//, ''))) {
       return false
     }
-    if (allowedProviders === null) return true
     const providerId = findProvider(model)
-    if (!providerId) return true
-    return (allowedProviders as readonly string[]).includes(providerId)
+    return !providerId || !allowlistDenies(allowedProviders, providerId)
   }
 }
 

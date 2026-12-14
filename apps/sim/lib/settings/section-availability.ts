@@ -45,7 +45,8 @@ export function organizationPlanAllowsSettingsSection(
     section === 'search-mcp' ||
     section === 'knowledge-graphs' ||
     section === 'recently-deleted' ||
-    section === 'requests'
+    section === 'requests' ||
+    section === 'meetings'
   )
     return true
   if (section === 'billing') return features.billingEnabled
@@ -66,12 +67,18 @@ export function organizationPlanAllowsSettingsSection(
 export function organizationSupportsSettingsSection(
   section: OrganizationSettingsSection,
   features: OrganizationSettingsFeatures,
-  availability: { connectedAccounts: boolean; search: boolean; knowledgeGraphs?: boolean },
+  availability: {
+    connectedAccounts: boolean
+    search: boolean
+    meetings: boolean
+    knowledgeGraphs?: boolean
+  },
   isAdmin: boolean
 ): boolean {
   return (
     organizationMemberSectionAccess(section, isAdmin) !== 'unavailable' &&
     (section !== 'knowledge-graphs' || availability.knowledgeGraphs === true) &&
+    (section !== 'meetings' || availability.meetings) &&
     (section !== 'connected-accounts' || availability.connectedAccounts) &&
     ((section !== 'search-mcp' && section !== 'search-slack' && section !== 'integrations') ||
       availability.search) &&

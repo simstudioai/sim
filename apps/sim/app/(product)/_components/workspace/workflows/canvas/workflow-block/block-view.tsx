@@ -294,6 +294,8 @@ interface WorkflowBlockViewProps {
   /** Schedule badge state — editor-only; omit in read-only contexts. */
   shouldShowScheduleBadge?: boolean
   scheduleIsDisabled?: boolean
+  /** Rendered verbatim in the disabled-schedule tooltip. */
+  scheduleDisabledReason?: string
   onReactivateSchedule?: () => void
 
   /** Webhook badge state — editor-only; omit in read-only contexts. */
@@ -396,6 +398,7 @@ export function WorkflowBlockView({
   onDeployChild,
   shouldShowScheduleBadge,
   scheduleIsDisabled,
+  scheduleDisabledReason,
   onReactivateSchedule,
   showWebhookIndicator,
   webhookProvider,
@@ -837,7 +840,7 @@ export function WorkflowBlockView({
                 <CanvasTooltip
                   content={
                     !canAdmin
-                      ? 'Admin permission required to deploy'
+                      ? 'Only workspace admins can deploy'
                       : !childIsDeployed
                         ? 'Click to deploy'
                         : 'Click to redeploy'
@@ -856,7 +859,18 @@ export function WorkflowBlockView({
                 </CanvasTooltip>
               )}
             {type === 'schedule' && shouldShowScheduleBadge && scheduleIsDisabled && (
-              <CanvasTooltip content='Click to reactivate'>
+              <CanvasTooltip
+                content={
+                  scheduleDisabledReason ? (
+                    <>
+                      <span className={styles.tooltipLine}>{scheduleDisabledReason}</span>
+                      <span className={styles.tooltipLine}>Click to reactivate</span>
+                    </>
+                  ) : (
+                    'Click to reactivate'
+                  )
+                }
+              >
                 <StatusBadge
                   color='amber'
                   cursor='pointer'
@@ -888,14 +902,19 @@ export function WorkflowBlockView({
             )}
 
             {isWebhookConfigured && isWebhookDisabled && webhookId && (
-              <CanvasTooltip content='Click to reactivate'>
+              <CanvasTooltip
+                content={onReactivateWebhook ? 'Click to reactivate' : 'This webhook is disabled'}
+              >
                 <StatusBadge
                   color='amber'
-                  cursor='pointer'
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onReactivateWebhook?.()
-                  }}
+                  cursor={onReactivateWebhook && 'pointer'}
+                  onClick={
+                    onReactivateWebhook &&
+                    ((e) => {
+                      e.stopPropagation()
+                      onReactivateWebhook()
+                    })
+                  }
                 >
                   disabled
                 </StatusBadge>

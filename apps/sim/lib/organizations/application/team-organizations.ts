@@ -21,6 +21,7 @@ import {
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   attachOwnedWorkspacesToOrganization,
+  OrganizationSeatLimitError,
   WorkspaceOrganizationMembershipConflictError,
 } from '@/lib/workspaces/organization-workspaces'
 
@@ -231,6 +232,9 @@ export const createTeamOrganization: OperationUseCase<
       }
       if (error instanceof OrganizationSlugTakenError) {
         throw new OrchestrationError('validation', 'This slug is already taken')
+      }
+      if (error instanceof OrganizationSeatLimitError) {
+        throw new OrchestrationError('validation', error.message)
       }
       if (error instanceof WorkspaceOrganizationMembershipConflictError) {
         throw new OrchestrationError(

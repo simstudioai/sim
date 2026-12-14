@@ -54,7 +54,7 @@ export function McpTab({
     return (
       <EmptyState
         title='Not deployed'
-        description='Deploy your workflow first to add it as an MCP tool.'
+        description='Deploy your workflow to add it as an MCP tool'
       />
     )
   if (tool.isLoadingServers || (isLoadingDeployedState && !hasDeployedState)) return null

@@ -1,10 +1,10 @@
 /**
  * Sim's syntax theme for docs code blocks. The scope mapping is shared with the app in
- * `@sim/emcn/syntax-theme`; docs supply their own palettes. Light mode
+ * `@sim/emcn-legacy/syntax-theme`; docs supply their own palettes. Light mode
  * follows `code.css` with darker hues for readable contrast, and dark mode consumes the
  * docs semantic tokens so authored MDX and generated examples share the reading palette.
  */
-import { buildSyntaxTheme, type SyntaxColors } from '@sim/emcn/syntax-theme'
+import { buildSyntaxTheme, type SyntaxColors } from '@sim/emcn-legacy/syntax-theme'
 
 /** Light-mode platform hues adjusted to meet WCAG AA text contrast on the code surface. */
 const LIGHT: SyntaxColors = {

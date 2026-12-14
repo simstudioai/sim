@@ -35,8 +35,11 @@ import {
 } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   checkEnvVarTrigger,
+  clusterOpenModelHosts,
+  DEFAULT_BLOCK_MODEL,
   getDependsOnFields,
   type SandboxLanguage,
+  resolveTypedOptionValue,
   type SelectorKey,
   shouldClearMissingOption,
   useDeploymentShape,
@@ -50,7 +53,6 @@ import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workf
 import { getWorkflowSearchLabelHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
 import { SubBlockInputController } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/sub-block-input-controller/sub-block-input-controller'
 
-const DEFAULT_MODEL = 'claude-sonnet-5-5'
 const ZOOM_STEP = 0.96
 const MIN_ZOOM = 0.1
 const MAX_ZOOM = 1
@@ -70,6 +72,12 @@ type ComboBoxOption =
       id: string
       icon?: ComponentType<{ className?: string }>
       hidden?: boolean
+      /** Shown in place of `label`, which stays the option's published name. */
+      displayLabel?: string
+      /** Muted secondary text after the label, such as the host serving a model. */
+      detail?: string
+      /** Extra terms the search matches. */
+      searchTerms?: readonly string[]
     }
 
 type ComboBoxOptionsSource =
@@ -81,20 +89,33 @@ interface ComboChoice {
   label: string
   icon?: ComponentType<{ className?: string }>
   hidden?: boolean
+  detail?: string
+  searchTerms?: readonly string[]
 }
 
 const EMPTY_OPTIONS: readonly ComboBoxOption[] = []
 
 const optionValue = (option: ComboBoxOption) => (typeof option === 'string' ? option : option.id)
 
-/** Whether a choice's label or stored value contains the lowercased text. */
+/** Whether a choice's label, stored value or search terms contain the lowercased text. */
 function choiceMatches(choice: ComboChoice, text: string): boolean {
-  return choice.label.toLowerCase().includes(text) || choice.value.toLowerCase().includes(text)
+  return (
+    choice.label.toLowerCase().includes(text) ||
+    choice.value.toLowerCase().includes(text) ||
+    Boolean(choice.searchTerms?.some((term) => term.toLowerCase().includes(text)))
+  )
 }
 
 function toChoice(option: ComboBoxOption): ComboChoice {
   if (typeof option === 'string') return { value: option, label: option }
-  return { value: option.id, label: option.label, icon: option.icon, hidden: option.hidden }
+  return {
+    value: option.id,
+    label: option.displayLabel ?? option.label,
+    icon: option.icon,
+    hidden: option.hidden,
+    detail: option.detail,
+    searchTerms: option.searchTerms,
+  }
 }
 
 interface ComboBoxProps {
@@ -170,7 +191,7 @@ export const ComboBox = memo(function ComboBox({
         ? options({ values: blockValues ?? {} })
         : (options ?? EMPTY_OPTIONS)
     return filtersModels
-      ? evaluated.filter((option) => isModelUsable(optionValue(option)))
+      ? clusterOpenModelHosts(evaluated.filter((option) => isModelUsable(optionValue(option))))
       : evaluated
   }, [options, blockValues, filtersModels, isModelUsable, deploymentShape])
 
@@ -242,15 +263,23 @@ export const ComboBox = memo(function ComboBox({
   const choices = useMemo(() => evaluatedOptions.map(toChoice), [evaluatedOptions])
   const createAction = config.createAction && !isPreview && !disabled ? config.createAction : null
 
+  const deploymentDefaultModel = deploymentShape.defaultModel ?? DEFAULT_BLOCK_MODEL
+
+  // A model field declaring the built-in default runs the deployment's default instead.
   const defaultOptionValue = useMemo(() => {
     const values = evaluatedOptions.map(optionValue)
-    if (defaultValue !== undefined && values.includes(defaultValue)) return defaultValue
-    if (subBlockId === 'model' && values.includes(DEFAULT_MODEL)) return DEFAULT_MODEL
+    const declaredDefault =
+      subBlockId === 'model' && defaultValue === DEFAULT_BLOCK_MODEL
+        ? deploymentDefaultModel
+        : defaultValue
+    if (declaredDefault !== undefined && values.includes(declaredDefault)) return declaredDefault
+    if (subBlockId === 'model' && values.includes(deploymentDefaultModel))
+      return deploymentDefaultModel
     // Filling a field whose empty value is a real choice would silently change the block.
     if (config.emptyIsValid) return undefined
     const first = evaluatedOptions.find((option) => typeof option === 'string' || !option.hidden)
     return first === undefined ? undefined : optionValue(first)
-  }, [defaultValue, evaluatedOptions, subBlockId, config.emptyIsValid])
+  }, [defaultValue, deploymentDefaultModel, evaluatedOptions, subBlockId, config.emptyIsValid])
 
   const displayValue = useMemo(() => {
     const raw = value?.toString() ?? ''
@@ -288,12 +317,11 @@ export const ComboBox = memo(function ComboBox({
   const commitValue = useCallback(
     (next: string) => {
       if (isPreview) return
-      const matched = choices.find((choice) => choice.value === next)
-      const stored = matched ? matched.value : next
+      const stored = resolveTypedOptionValue(next, evaluatedOptions, value)
       userClearedDefaultRef.current = stored === '' ? (defaultOptionValue ?? null) : null
       setStoreValue(stored)
     },
-    [isPreview, choices, setStoreValue, defaultOptionValue]
+    [isPreview, evaluatedOptions, value, setStoreValue, defaultOptionValue]
   )
 
   const [open, setOpen] = useState(false)
@@ -623,6 +651,9 @@ export const ComboBox = memo(function ComboBox({
                       onSelect={() => selectChoice(row.choice)}
                     >
                       {row.choice.label}
+                      {row.choice.detail && (
+                        <span className={styles.detail}>{row.choice.detail}</span>
+                      )}
                     </FieldPopoverRow>
                   ) : null
                 )}

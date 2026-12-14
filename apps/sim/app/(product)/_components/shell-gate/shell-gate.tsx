@@ -38,7 +38,7 @@ export function AccessDenied({ workspacesHref }: AccessDeniedProps) {
     <ShellGate
       fullPage
       title='Organization access denied'
-      description='You are not a member of this organization. Ask an organization admin to add you, or head back to your workspaces.'
+      description='You are not a member of this organization. Ask an organization admin to add you.'
     >
       <Button variant='primary' onClick={() => window.location.assign(workspacesHref)}>
         View your workspaces
@@ -73,7 +73,7 @@ export function PageError({ retry, fullPage }: PageErrorProps) {
     <ShellGate
       fullPage={fullPage}
       title='Something went wrong'
-      description='An unexpected error occurred. Please try again or refresh the page.'
+      description='Try again or refresh the page.'
     >
       <Button variant='primary' onClick={retry}>
         Try again
@@ -92,7 +92,7 @@ export function PageNotFound({ fullPage }: PageNotFoundProps) {
     <ShellGate
       fullPage={fullPage}
       title='Page not found'
-      description="The page you're looking for doesn't exist or has been moved."
+      description="This page doesn't exist or has been moved."
     >
       <Button onClick={() => router.back()}>Go back</Button>
       <Button variant='primary' onClick={() => router.push('/')}>

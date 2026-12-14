@@ -51,7 +51,8 @@ export {
   useKnowledgeBase,
   useKnowledgeBaseDocuments,
 } from '@/hooks/kb/use-knowledge'
-export { useKnowledgeUpload } from '@/hooks/knowledge/use-knowledge-upload'
+export { KnowledgeUploadError, useKnowledgeUpload } from '@/hooks/knowledge/use-knowledge-upload'
+export { useKnowledgeConnectorAccess } from '@/ee/access-requests/components/use-knowledge-connector-access'
 export { useFolderMap } from '@/hooks/queries/folders'
 export {
   type DocumentTagFilter,

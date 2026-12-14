@@ -10,7 +10,7 @@ import type {
   OrganizationHomeEmail,
 } from '@/lib/api/contracts/organization-home'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
-import { getWallClockParts, zonedWallClock } from '@/lib/core/utils/timezone'
+import { getWallClockParts, zonedWallClock } from '@sim/utils/timezone'
 import type { MemberIntegration } from '@/lib/credential-groups/member-integrations'
 import {
   type CredentialGroupProvider,

@@ -379,7 +379,7 @@ export function EditorPanel() {
   if (isNoteBlock) return null
 
   const lockLabel = isAncestorLocked
-    ? 'Ancestor container is locked'
+    ? 'Container is locked'
     : userPermissions.canAdmin && currentBlock?.locked
       ? 'Unlock block'
       : 'Block is locked'
@@ -474,7 +474,7 @@ export function EditorPanel() {
             )}
             {subBlocks.length === 0 && !isWorkflowBlock ? (
               <div className={styles.emptyFrame}>
-                <EmptyState title='This block has no subblocks' />
+                <EmptyState title='This block has no settings' />
               </div>
             ) : (
               <div className={styles.fields}>

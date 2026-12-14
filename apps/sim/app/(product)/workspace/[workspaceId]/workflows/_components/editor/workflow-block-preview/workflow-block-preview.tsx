@@ -24,7 +24,7 @@ function PreviewFrame({ workspaceId, workflowState, unavailable, action }: Previ
   return (
     <div className={styles.preview}>
       <span className={styles.label} data-type='T059'>
-        Workflow Preview
+        Workflow preview
       </span>
       <div className={styles.frame}>
         {workflowState ? (
@@ -70,7 +70,7 @@ export function WorkflowBlockPreview({ workspaceId, workflowId }: WorkflowBlockP
   if (child.isError)
     return (
       <FailureNotice
-        message='Unable to load preview'
+        message='Failed to load preview'
         retrying={child.isFetching}
         onRetry={() => void child.refetch()}
       />

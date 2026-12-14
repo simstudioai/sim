@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
-import { getBrowserTimezone } from '@/lib/core/utils/timezone'
+import { getBrowserTimezone } from '@sim/utils/timezone'
 import { toast } from '@/lib/toast/sink'
 import { queryView } from '@/app/(product)/_lib/shared/query-view'
 import { useUpdateUserProfile, useUserProfile } from '@/hooks/queries/user-profile'

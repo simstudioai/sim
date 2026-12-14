@@ -125,7 +125,7 @@ export function SkillModal({
         setErrors({ name: getErrorMessage(error, 'This skill name is already taken.') })
         return false
       }
-      throw new Error('Failed to save skill. Please try again.')
+      throw new Error('Failed to save skill. Try again.')
     }
     onSave()
   }

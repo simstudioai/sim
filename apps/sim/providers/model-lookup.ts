@@ -10,6 +10,9 @@ export function isAutoModel(model: string): boolean {
   return model.trim().toLowerCase() === SIM_AUTO_MODEL_ID
 }
 
+/** An Ollama model name, `[host/][namespace/]name[:tag]`: `llama3.1:8b`, `hf.co/org/model:Q4_K_M`. */
+export const OLLAMA_MODEL_NAME = /^[\w.-]+(\/[\w.-]+)*(:[\w.-]+)?$/
+
 /** The parts of a provider definition that decide which provider a model id belongs to. */
 interface ProviderModelMatcher {
   models: ReadonlyArray<{ id: string }>
@@ -44,6 +47,14 @@ export function findProviderForModel(
       return providerId
     }
   }
+
+  /**
+   * Provider patterns are cloud model-name prefixes, and no cloud model id carries an Ollama
+   * `:tag`. Ollama lists every installed model with its tag (`gpt-oss:20b`, `mistral:latest`),
+   * so a tagged name a pattern would claim is a local model that only shares a prefix with a
+   * cloud family. The server never holds the installed list, so the name itself has to say so.
+   */
+  if (normalizedModel.includes(':') && OLLAMA_MODEL_NAME.test(normalizedModel)) return null
 
   for (const [providerId, provider] of providers) {
     if (provider.modelPatterns?.some((pattern) => pattern.test(normalizedModel))) {

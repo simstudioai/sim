@@ -12,8 +12,10 @@ import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
+import { useRouter } from 'next/navigation'
 import { ConnectorApiKeyField } from '@/app/(product)/_components/connector-api-key-field/connector-api-key-field'
 import { OAuthConnectModal } from '@/app/(product)/_components/oauth-connect-modal/oauth-connect-modal'
+import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
 import { ServiceAccountModal } from '@/app/(product)/_components/service-account-modal/service-account-modal'
 import styles from '@/app/(product)/_components/workspace/knowledge/add-connector-modal/add-connector-modal.module.css'
 import {
@@ -72,9 +74,22 @@ export function AddConnectorModal({
   /** Which picker a new service account fills once created. */
   const [serviceAccountFor, setServiceAccountFor] = useState<'content' | 'account' | null>(null)
   const sourceList = useScrollEdges<HTMLUListElement>('vertical')
+  /** A source the viewer's group withholds, whose access they are asking for. */
+  const router = useRouter()
+  const [requesting, setRequesting] = useState<{ type: string; label: string } | null>(null)
   const meta = form.connectorConfig
 
   if (form.step === 'select-type' || !meta) {
+    if (requesting)
+      return (
+        <RequestAccessModal
+          scope={form.scope}
+          target={{ kind: 'knowledge_connector', id: requesting.type }}
+          label={requesting.label}
+          onViewRequest={(requestId) => router.push(form.requestHref(requestId))}
+          onClose={() => setRequesting(null)}
+        />
+      )
     return (
       <Dialog
         open
@@ -89,10 +104,16 @@ export function AddConnectorModal({
           value={form.searchTerm}
           onValueChange={form.setSearchTerm}
         />
-        {form.filteredEntries.length > 0 ? (
+        {form.connectorAccess.hasFailed ? (
+          <FailureNotice
+            message='Failed to load the sources you can request'
+            retrying={form.connectorAccess.discovery.isFetching}
+            onRetry={() => void form.connectorAccess.discovery.refetch()}
+          />
+        ) : form.availableEntries.length + form.requestableEntries.length > 0 ? (
           <PageOverflow>
             <ul ref={sourceList} className={styles.sources} aria-label='Sources'>
-              {form.filteredEntries.map(([type, source]) => (
+              {form.availableEntries.map(([type, source]) => (
                 <ActivityRow
                   key={type}
                   leading={<Icon providerId={connectorMark(type)} />}
@@ -101,11 +122,25 @@ export function AddConnectorModal({
                   onOpen={() => form.selectType(type)}
                 />
               ))}
+              {form.requestableEntries.map(({ type, meta: source, pendingRequestId }) => (
+                <ActivityRow
+                  key={type}
+                  leading={<Icon providerId={connectorMark(type)} />}
+                  title={source.name}
+                  detail={source.description}
+                  textMetadata={pendingRequestId ? 'Requested' : 'Request access'}
+                  onOpen={() => setRequesting({ type, label: source.name })}
+                />
+              ))}
             </ul>
           </PageOverflow>
         ) : (
           <p className={styles.empty} data-type='T043'>
-            {form.entries.length === 0 ? 'No connectors are available.' : 'No matching sources'}
+            {form.connectorAccess.discovery.isLoading
+              ? 'Loading…'
+              : form.searchTerm.trim()
+                ? 'No matching sources'
+                : 'No connectors are available.'}
           </p>
         )}
       </Dialog>

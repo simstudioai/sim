@@ -71,7 +71,7 @@ export function ReplacementControls({
               setResourceQuery(query)
               onReplacementSearchChange(query)
             },
-            emptyMessage: 'No valid replacements available',
+            emptyMessage: 'No replacements found',
           }}
           disabled={disabled || compatibleResourceOptions.length === 0}
         />

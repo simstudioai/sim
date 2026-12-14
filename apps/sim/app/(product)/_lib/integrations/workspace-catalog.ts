@@ -19,7 +19,7 @@ export type WorkspaceAppConnection = Pick<
 }
 
 /** Why an app the deployment has not configured cannot be connected. */
-export const UNCONFIGURED_APP_REASON = 'Unavailable in this deployment. Contact your administrator.'
+export const UNCONFIGURED_APP_REASON = 'Unavailable in this deployment. Contact your admin.'
 
 /** The connection that adds a GitLab personal access token, the one personal token form. */
 export const GITLAB_TOKEN_CONNECTION = 'gitlab-personal-token'
@@ -62,6 +62,8 @@ export interface WorkspaceAppVerdicts {
   access: (blockType: string) => 'available' | 'unconfigured' | 'requestable' | 'denied'
   /** Whether the deployment can complete an OAuth provider's sign-in. */
   oauthAvailable: (providerId: string) => boolean
+  /** Whether the viewer's permission group lets them connect their own account or token. */
+  personalCredentialsAllowed: boolean
 }
 
 const ATLASSIAN_SERVICE_ACCOUNT_PROVIDER = 'atlassian-service-account'
@@ -90,6 +92,8 @@ export function projectWorkspaceApp(
       ? entry.connections.filter(
           (connection) =>
             CONNECTABLE_KINDS.has(connection.kind) &&
+            (verdicts.personalCredentialsAllowed ||
+              (connection.kind !== 'oauth' && connection.kind !== 'personal_token')) &&
             (connection.kind !== 'oauth' || verdicts.oauthAvailable(connection.providerId))
         )
       : []

@@ -38,8 +38,8 @@ import {
 import {
   copyWorkflowStateIntoTarget,
   loadWorkflowNameRegistry,
-} from '@/ee/workspace-forking/lib/copy/copy-workflows'
-import { deriveForkBlockId } from '@/ee/workspace-forking/lib/remap/block-identity'
+} from '@/lib/workspace-forking/copy/workflows'
+import { deriveForkBlockId } from '@/lib/workspace-forking/remap/block-identity'
 import type { BlockState, WorkflowState } from '@/stores/workflows/workflow/types'
 
 const ownerId = generateId()

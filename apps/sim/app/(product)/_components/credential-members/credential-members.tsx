@@ -77,8 +77,8 @@ export function CredentialMembers({
     try {
       await upsertMember.mutateAsync({ credentialId, userId, role })
     } catch (error) {
-      toast.error("Couldn't change role", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+      toast.error('Failed to update role', {
+        description: getErrorMessage(error, 'Try again.'),
       })
     }
   }
@@ -87,8 +87,8 @@ export function CredentialMembers({
     try {
       await removeMember.mutateAsync({ credentialId, userId })
     } catch (error) {
-      toast.error("Couldn't remove member", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+      toast.error('Failed to remove member', {
+        description: getErrorMessage(error, 'Try again.'),
       })
     }
   }
@@ -162,7 +162,7 @@ export function CredentialMembers({
         target={confirmingLeave}
         onClose={() => setConfirmingLeave(false)}
         title='Leave credential'
-        description={`Are you sure you want to leave ${credentialName}? You will lose access to it until an admin adds you back.`}
+        description={`Leave ${credentialName}? You will lose access until an admin adds you back.`}
         confirmLabel='Leave'
         pendingLabel='Leaving…'
         onConfirm={async () => {

@@ -54,6 +54,7 @@ import {
 import type { WorkspaceRead } from '@/app/(product)/_components/workspace/workspace-session/model'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
+  canOpenFileShare,
   DEFAULT_UNTITLED_NAME,
   fileBrowserTypeLabel,
   filesBrowserListParams,
@@ -203,6 +204,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
   const now = useMinuteClock()
   const access = useResourceListAccess(workspaceId, 'hideFilesTab')
   const canEdit = access.canEdit
+  const canDownloadArchive = access.isCapabilityAllowed('files.bulk_download')
 
   // A `workspace-files-changed` broadcast refetches the browser, as legacy's does.
   useWorkspaceFilesRoom(workspaceId)
@@ -469,6 +471,10 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
     onDelete: canEdit ? requestBulkDelete : undefined,
     keyboardBlocked: listRename.editingId !== null || dialogOpen,
   })
+  const selectedRows = splitRowIds(selection.selected)
+  /** One file downloads directly; an archive of several, or of a folder, the policy can withhold. */
+  const singleFileSelected =
+    selectedRows.resourceIds.length === 1 && selectedRows.folderIds.length === 0
 
   const moveRows = (move: RowMove, target: string | null) => {
     const fileIds = move.resourceIds.filter((id) => (fileById.get(id)?.folderId ?? null) !== target)
@@ -748,13 +754,17 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
             },
           ]
         : []),
-      {
-        id: 'download',
-        label: selectionAction('Download', count),
-        icon: 'I049',
-        disabled: downloading,
-        onSelect: () => downloadRows(targets),
-      },
+      ...(canDownloadArchive || (single && file)
+        ? [
+            {
+              id: 'download',
+              label: selectionAction('Download', count),
+              icon: 'I049' as const,
+              disabled: downloading,
+              onSelect: () => downloadRows(targets),
+            },
+          ]
+        : []),
       ...(single
         ? [
             {
@@ -790,7 +800,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
                   },
                 ]
               : []),
-            ...(single && file
+            ...(single && file && canOpenFileShare(file, access.isCapabilityAllowed)
               ? [
                   {
                     id: 'share',
@@ -1113,12 +1123,16 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
             }
             selection={selection}
             bulkActions={[
-              {
-                id: 'download',
-                label: 'Download',
-                disabled: downloading,
-                onSelect: () => downloadRows(selection.selected),
-              },
+              ...(canDownloadArchive || singleFileSelected
+                ? [
+                    {
+                      id: 'download',
+                      label: 'Download',
+                      disabled: downloading,
+                      onSelect: () => downloadRows(selection.selected),
+                    },
+                  ]
+                : []),
               ...(canEdit
                 ? [
                     moveAction(selection.selected),
@@ -1190,8 +1204,8 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
               ? 'This will also delete files and folders inside any selected folders.'
               : 'This will also delete files and folders inside it.'
             : total > 1
-              ? 'You can restore them from Recently Deleted in Settings.'
-              : 'You can restore it from Recently Deleted in Settings.'
+              ? 'You can restore them from Recently deleted in Settings.'
+              : 'You can restore it from Recently deleted in Settings.'
           return `Are you sure you want to delete ${target.name}? ${consequence}`
         }}
         confirmLabel='Delete'

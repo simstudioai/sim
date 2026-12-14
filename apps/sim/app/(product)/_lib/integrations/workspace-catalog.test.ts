@@ -63,7 +63,7 @@ function verdicts(
   access: ReturnType<WorkspaceAppVerdicts['access']>,
   oauth = false
 ): WorkspaceAppVerdicts {
-  return { access: () => access, oauthAvailable: () => oauth }
+  return { access: () => access, oauthAvailable: () => oauth, personalCredentialsAllowed: true }
 }
 
 describe('projectWorkspaceApp', () => {

@@ -9,6 +9,7 @@ import {
 import { normalizeEmail } from '@sim/utils/string'
 import { and, count, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm'
 import { z } from 'zod'
+import { payerOrganizationIdSql } from '@/lib/billing/core/payer-organization'
 import {
   ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE,
   ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE,
@@ -347,7 +348,10 @@ export async function assertInvitationEligibility({
 }): Promise<void> {
   if (invitationEmails.length === 0) return
   const existingInvitees = await executor
-    .select({ email: user.email, organizationId: member.organizationId })
+    .select({
+      email: user.email,
+      organizationId: payerOrganizationIdSql(member.organizationId),
+    })
     .from(user)
     .leftJoin(member, eq(member.userId, user.id))
     .where(inArray(foldedEmail(user.email), invitationEmails.map(normalizeEmail)))

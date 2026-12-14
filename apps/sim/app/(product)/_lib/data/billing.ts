@@ -16,9 +16,9 @@ import {
   isOnDemandOffDisabled,
 } from '@/lib/billing/on-demand'
 import {
+  formatMonthlyPlanPrice,
   getDisplayPlanName,
   getPlanTierDollars,
-  getPlanWeeklyRefreshDollars,
   isEnterprise,
   isFree,
   isPaid,
@@ -27,8 +27,10 @@ import {
 } from '@/lib/billing/plan-helpers'
 import { getSubscriptionPermissions } from '@/lib/billing/subscription-permissions'
 import {
+  getSubscriptionWeeklyRefreshDollars,
   hasPaidSubscriptionStatus,
   hasUsableSubscriptionAccess,
+  isTrialingSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import { isUsageLimitDraftDirty, resolveUsageLimitDraft } from '@/lib/billing/usage-limit-draft'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -82,6 +84,12 @@ export function useBillingSection(organization: PlatformOrganization) {
   const enterprise = isEnterprise(plan)
   const free = isFree(plan)
   const paid = isPaid(plan) && hasPaidSubscriptionStatus(status)
+  const usablePaidAccess =
+    paid && hasUsableSubscriptionAccess(status, Boolean(billing?.billingBlocked))
+  /** A sponsorship bills nothing past its allowance: its limit is shown, not changed. */
+  const sponsored = billing?.sponsored === true
+  const enterpriseSelfServe = billing?.enterpriseSelfServe ?? null
+  const trialing = isTrialingSubscription({ status })
   const permissions = getSubscriptionPermissions(
     {
       isFree: free,
@@ -90,6 +98,8 @@ export function useBillingSection(organization: PlatformOrganization) {
       isEnterprise: enterprise,
       isPaid: paid,
       isOrgScoped: !personal,
+      isEnterpriseSelfServe: enterpriseSelfServe !== null,
+      hasUsableAccess: usablePaidAccess,
       plan,
       status,
     },
@@ -97,7 +107,8 @@ export function useBillingSection(organization: PlatformOrganization) {
       ? { isTeamAdmin: false, userRole: 'owner' }
       : { isTeamAdmin: isOrgAdminRole(billing?.userRole), userRole: billing?.userRole ?? 'member' }
   )
-  const canManage = permissions.canEditUsageLimit
+  const canManage = permissions.canManageBilling
+  const canEditLimit = permissions.canEditUsageLimit && !sponsored
 
   const included = billing?.minimumBillingAmount ?? 0
   const limit = billing?.totalUsageLimit ?? 0
@@ -114,13 +125,15 @@ export function useBillingSection(organization: PlatformOrganization) {
     effectiveCurrentUsage: current,
     covered,
   })
-  const usablePaidAccess =
-    paid && hasUsableSubscriptionAccess(status, Boolean(billing?.billingBlocked))
+  /** A failed payment or an open dispute pauses the plan's usage. */
+  const paymentProblem = paid && !usablePaidAccess
+  const hasEditableLimit = !enterprise || enterpriseSelfServe !== null
 
   const planName = getDisplayPlanName(plan)
   const interval = billing?.billingInterval === 'year' ? 'billed annually' : 'billed monthly'
   const state = billing?.subscriptionState
-  const weeklyRefresh = getPlanWeeklyRefreshDollars(plan) * (billing?.totalSeats || 1)
+  const weeklyRefresh =
+    getSubscriptionWeeklyRefreshDollars({ plan, status }) * (billing?.totalSeats || 1)
   const upgradeHref =
     !fixture && billing?.upgradeWorkspaceId
       ? surfaceHref(organization, '/settings/billing/plans')
@@ -148,7 +161,9 @@ export function useBillingSection(organization: PlatformOrganization) {
       ? free
         ? 'AWS Marketplace setup in progress'
         : 'Billed through AWS Marketplace'
-      : state === 'free'
+      : sponsored
+        ? 'Sponsored'
+        : state === 'free'
         ? personal
           ? 'Free'
           : 'No active organization subscription'
@@ -156,23 +171,28 @@ export function useBillingSection(organization: PlatformOrganization) {
           ? 'Choose a new plan for this organization'
           : enterprise
             ? 'Custom pricing'
-            : personal
-              ? `$${getPlanTierDollars(plan)}/month, ${interval}`
-              : `$${getPlanTierDollars(plan)} per user/month, ${interval}`,
+            : `${formatMonthlyPlanPrice(getPlanTierDollars(plan), billing?.billingInterval === 'year')}${personal ? '' : ' per user'}/month, ${interval}`,
     /** An unresolved Marketplace lookup gates plan changes the same as Marketplace billing does. */
     showExplorePlans:
       !enterprise && marketplace.isResolved && !marketplace.billedThroughMarketplace,
     explorePlansHref: permissions.showUpgradePlans ? upgradeHref : null,
     explorePlansLabel: personal ? 'Explore plans' : 'Explore organization plans',
-    showUsageLimit: paid && !enterprise,
-    usageLimit: { current: limit, minimum: included, canEdit: canManage, organizationId, personal },
-    showOnDemand: usablePaidAccess && !enterprise,
+    showUsageLimit: paid && hasEditableLimit,
+    usageLimit: {
+      current: limit,
+      /** A self-serve Enterprise limit cannot fall below what the contract already covers. */
+      minimum: enterpriseSelfServe ? covered : included,
+      canEdit: canEditLimit,
+      organizationId,
+      personal,
+    },
+    showOnDemand: usablePaidAccess && hasEditableLimit && !trialing && !sponsored,
     onDemand: {
       active: onDemandActive,
       locked: onDemandLocked,
-      disabled: onDemandLocked || updateLimit.isPending || !canManage,
+      disabled: onDemandLocked || updateLimit.isPending || !canEditLimit,
       toggle: async () => {
-        if (!canManage || onDemandLocked || updateLimit.isPending) return
+        if (!canEditLimit || onDemandLocked || updateLimit.isPending) return
         try {
           await updateLimit.mutateAsync(
             onDemandActive ? getOnDemandOffLimit(current, covered) : ON_DEMAND_UNLIMITED
@@ -188,16 +208,25 @@ export function useBillingSection(organization: PlatformOrganization) {
     showCreditUsage: !enterprise,
     /** The 80% usage email is offered only on personal billing. */
     showUsageNotifications: personal && !free && !enterprise,
-    periodEndLabel: billing?.cancelAtPeriodEnd ? 'Access until' : 'Next billing date',
+    periodEndLabel: billing?.cancelAtPeriodEnd
+      ? 'Access until'
+      : trialing
+        ? 'Free trial ends'
+        : 'Next billing date',
     periodEnd: billing?.billingPeriodEnd
       ? formatCalendarDate(billing.billingPeriodEnd.slice(0, 10), 'full')
       : null,
     weeklyRefresh: paid && weeklyRefresh > 0 ? `+${formatCreditCost(weeklyRefresh)}` : null,
     canManage,
+    paymentMethodLabel: !paymentProblem
+      ? 'Payment method'
+      : billing?.billingBlockedReason === 'dispute'
+        ? 'Usage is paused while a payment dispute is open. Contact support to resolve it'
+        : 'Payment failed. Update your payment method to resume usage',
     canOpenPortal: canManage && !fixture,
     portalPending: portal.isPending,
     openPortal,
-    showCancellation: !enterprise,
+    showCancellation: !enterprise && !sponsored,
     cancelled: billing?.cancelAtPeriodEnd === true,
     cancel: async () => {
       if (!permissions.canCancelSubscription) return

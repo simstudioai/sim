@@ -7,7 +7,6 @@ import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import type { OrganizationRoster } from '@/lib/api/contracts/organization'
 import { useSession } from '@/lib/auth/client'
-import { isEnterprise } from '@/lib/billing/plan-helpers'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { buildInviteFailureMessage } from '@/lib/invitations/error-messages'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
@@ -281,8 +280,17 @@ export function useInviteMembers(open: boolean) {
   const seatData = seats.data?.data
   const available = seatData ? Math.max(0, seatData.totalSeats - seatData.usedSeats) : 0
   const seatCapped = Boolean(
-    isAdmin && seatData && isEnterprise(seatData.subscriptionPlan) && seatData.totalSeats > 0
+    isAdmin && seatData?.seatCapKind === 'fixed' && seatData.totalSeats > 0
   )
+  /** What accepting costs, since the seat is charged then rather than now. */
+  const seatCharge =
+    billingEnabled && isAdmin
+      ? seatData?.seatCapKind === 'baseline'
+        ? 'New members past your contracted seats are billed at the next seat true-up.'
+        : seatData?.seatCapKind === 'on-demand'
+          ? "Each new member who accepts adds a paid seat, prorated for this period. Existing members don't add one."
+          : undefined
+      : undefined
   return {
     canInvite: canInviteMembers && isAdmin,
     addressProblem: (address: string): string | null => {
@@ -293,7 +301,7 @@ export function useInviteMembers(open: boolean) {
     seatWarning: (count: number): string | undefined =>
       seatCapped && count > available
         ? `Only ${plural(available, 'seat')} available — ${SEAT_WARNING}`
-        : undefined,
+        : seatCharge,
     /** Resolves with the addresses to keep, and the reasons when any of them failed. */
     submit: async (emails: string[], membership: 'member' | 'admin') => {
       const result = await send.mutateAsync({

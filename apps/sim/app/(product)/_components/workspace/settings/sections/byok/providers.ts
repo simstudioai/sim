@@ -10,11 +10,15 @@ import {
   GoogleIcon,
   KieIcon,
   KimiIcon,
+  LitellmIcon,
+  MiniMaxIcon,
   MistralIcon,
   OllamaIcon,
   OpenAIIcon,
+  QwenIcon,
   TogetherIcon,
   TypeSafeIcon,
+  VercelIcon,
   xAIIcon,
   ZaiIcon,
 } from '@/app/(product)/_lib/data/byok'
@@ -26,6 +30,8 @@ interface ByokProvider {
   icon?: ComponentType<{ className?: string }>
   description: string
   placeholder: string
+  /** Set for an endpoint provider, whose entry names its own server and may need no key. */
+  baseUrlPlaceholder?: string
 }
 
 export const PROVIDERS: readonly ByokProvider[] = [
@@ -115,6 +121,21 @@ export const PROVIDERS: readonly ByokProvider[] = [
     placeholder: 'Enter your Ollama API key',
   },
   {
+    id: 'vercel-ai-gateway',
+    name: 'Vercel AI Gateway',
+    icon: VercelIcon,
+    description: 'LLM calls',
+    placeholder: 'Enter your Vercel AI Gateway API key',
+  },
+  {
+    id: 'litellm',
+    name: 'LiteLLM',
+    icon: LitellmIcon,
+    description: 'OpenAI-compatible endpoint',
+    placeholder: 'Enter your API key',
+    baseUrlPlaceholder: 'https://litellm.example.com',
+  },
+  {
     id: 'kie',
     name: 'Kie',
     icon: KieIcon,
@@ -126,6 +147,20 @@ export const PROVIDERS: readonly ByokProvider[] = [
     name: 'Thinking Machines',
     description: 'LLM calls',
     placeholder: 'Enter your Thinking Machines Tinker API key',
+  },
+  {
+    id: 'minimax',
+    name: 'MiniMax',
+    icon: MiniMaxIcon,
+    description: 'LLM calls',
+    placeholder: 'Enter your MiniMax API key',
+  },
+  {
+    id: 'alibaba',
+    name: 'Alibaba Cloud',
+    icon: QwenIcon,
+    description: 'LLM calls',
+    placeholder: 'Enter your Model Studio (Singapore) API key',
   },
   {
     id: 'falai',
@@ -300,8 +335,12 @@ export const PROVIDER_SECTIONS: readonly { label: string; ids: readonly BYOKProv
       'baseten',
       'nebius',
       'ollama-cloud',
+      'vercel-ai-gateway',
+      'litellm',
       'kie',
       'thinkingmachines',
+      'minimax',
+      'alibaba',
       'falai',
     ],
   },

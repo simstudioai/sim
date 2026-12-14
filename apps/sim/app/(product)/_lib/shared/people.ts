@@ -11,6 +11,7 @@ import type {
   PeopleImportBody,
   PersonBody,
 } from '@/lib/api/contracts/people'
+import { CHART_REPORTS_PAGE_SIZE } from '@/lib/api/contracts/people'
 import {
   type PeopleSyncConfig,
   type PeopleSyncStatus,
@@ -245,13 +246,8 @@ export function useOrgChart(organizationId: string) {
   const [origin, setView] = usePeopleUrl()
   const { focus, page } = origin
   const compact = useIsMobile()
-  const size = compact ? 1 : 4
-  const chart = usePeopleChart(
-    organizationId,
-    focus,
-    Math.max(1, Math.min(page, CHART_MAX_PAGE)),
-    size
-  )
+  const size = CHART_REPORTS_PAGE_SIZE
+  const chart = usePeopleChart(organizationId, focus, Math.max(1, Math.min(page, CHART_MAX_PAGE)))
   const branch = isRefusal(chart.error) ? undefined : chart.data
   return {
     setView,

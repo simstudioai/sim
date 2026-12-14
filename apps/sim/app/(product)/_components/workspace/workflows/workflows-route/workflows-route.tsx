@@ -67,6 +67,7 @@ import {
 } from '@/app/(product)/_lib/data/folders'
 import { usePinItem, usePinnedIds, useUnpinItem } from '@/app/(product)/_lib/data/pins'
 import {
+  canDuplicateAny,
   createCommand,
   createSortParams,
   isFolderEffectivelyLocked,
@@ -147,13 +148,17 @@ function deleteDescription(target: DeleteTarget) {
   const subject = names ? names : 'the selected items'
   const warning =
     target.workflowIds.length && target.folderIds.length
-      ? 'All selected workflows and folders, including their contents, will be archived.'
+      ? 'Everything inside the selected folders will be deleted too.'
       : target.folderIds.length
         ? target.names.length > 1
-          ? 'All workflows and contents within these folders will be archived.'
-          : 'All associated workflows and contents will be archived.'
-        : 'All associated blocks, executions, and configuration will be removed.'
-  return `Are you sure you want to delete ${subject}? ${warning} You can restore it from Recently deleted in Settings.`
+          ? 'Everything inside these folders will be deleted too.'
+          : 'Everything inside will be deleted too.'
+        : target.names.length > 1
+          ? 'Their APIs, chats, schedules, and triggers will stop working.'
+          : 'Its API, chat, schedules, and triggers will stop working.'
+  const multiple = target.names.length > 1 || target.folderIds.length > 0 && target.workflowIds.length > 0
+  const restore = `You can restore ${multiple ? 'them' : 'it'} from Recently deleted in Settings${target.folderIds.length === 0 ? ', then redeploy' : ''}.`
+  return `Delete ${subject}? ${warning} ${restore}`
 }
 
 interface NewWorkflowShortcutProps {
@@ -505,6 +510,14 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
   const hasExportable = (workflowIds: readonly string[], folderIds: readonly string[]) =>
     workflowIds.length > 0 || folderIds.some((id) => nonEmptyFolders.has(id))
 
+  /** Whether a locked folder above every selected item makes the server refuse to duplicate them. */
+  const duplicateLocked = (workflowIds: readonly string[], folderIds: readonly string[]) =>
+    !canDuplicateAny(
+      workflowIds.flatMap((id) => workflowById.get(id) ?? []),
+      folderIds,
+      folderMap
+    )
+
   const lockActions = (options: {
     locked: boolean
     inherited: boolean
@@ -567,7 +580,12 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         id: 'duplicate',
         label: selectionAction('Duplicate', count),
         icon: 'duplicate',
-        disabled: !canEdit || ops.isDuplicating || !exportable,
+        disabled:
+          !canEdit || ops.isDuplicating || !exportable || duplicateLocked(resourceIds, folderIds),
+        disabledReason:
+          canEdit && duplicateLocked(resourceIds, folderIds)
+            ? 'Unlock the containing folder to duplicate'
+            : undefined,
         onSelect: () => void ops.duplicate(resourceIds, folderIds),
       },
       {
@@ -612,7 +630,11 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         id: 'duplicate',
         label: 'Duplicate',
         icon: 'duplicate',
-        disabled: !canEdit || ops.isDuplicating,
+        disabled: !canEdit || ops.isDuplicating || duplicateLocked([workflow.id], []),
+        disabledReason:
+          canEdit && duplicateLocked([workflow.id], [])
+            ? 'Unlock the containing folder to duplicate'
+            : undefined,
         onSelect: () => void ops.duplicate([workflow.id], []),
       },
       {
@@ -689,8 +711,15 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         id: 'duplicate',
         label: 'Duplicate',
         icon: 'duplicate',
-        disabled: !canEdit || ops.isDuplicating || !exportable,
-        disabledReason: canEdit && !exportable ? 'This folder has no workflows.' : undefined,
+        disabled:
+          !canEdit || ops.isDuplicating || !exportable || duplicateLocked([], [folder.id]),
+        disabledReason: !canEdit
+          ? undefined
+          : !exportable
+            ? 'This folder has no workflows.'
+            : duplicateLocked([], [folder.id])
+              ? 'Unlock the containing folder to duplicate'
+              : undefined,
         onSelect: () => void ops.duplicate([], [folder.id]),
       },
       {
@@ -923,7 +952,10 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
                 {
                   id: 'duplicate',
                   label: 'Duplicate',
-                  disabled: ops.isDuplicating || !hasExportable(bulk.resourceIds, bulk.folderIds),
+                  disabled:
+                    ops.isDuplicating ||
+                    !hasExportable(bulk.resourceIds, bulk.folderIds) ||
+                    duplicateLocked(bulk.resourceIds, bulk.folderIds),
                   onSelect: () => void ops.duplicate(bulk.resourceIds, bulk.folderIds),
                 },
                 {

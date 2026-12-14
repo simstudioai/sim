@@ -235,6 +235,11 @@
   font-size: var(--text-body);
 }
 
+/* WebKit can leave inline padding outside the line when only overflow-wrap breaks a token. */
+.prose :not(pre) > code {
+  word-break: break-all;
+}
+
 .prose pre {
   margin: 0;
   padding: var(--spacing-16);
@@ -349,16 +354,30 @@
   box-decoration-break: clone;
 }
 
+/* A wide table scrolls inside its own viewport; the block padding keeps peers' labels inside the clip. */
+.prose [class~="tableWrapper"]:not([data-embed] *) {
+  max-inline-size: 100%;
+  margin-block: var(--spacing-8);
+  padding-block: var(--spacing-8);
+  overflow-x: auto;
+}
+
+/* Content sizing keeps many columns from dividing the width into single-character strips. */
 .prose table:not([data-embed] *) {
-  inline-size: 100%;
-  margin-block: var(--spacing-16);
+  /* Tiptap writes a pixel minimum inline; the reading column's minimum takes precedence. */
+  min-inline-size: 100% !important;
+  inline-size: max-content;
+  margin: 0;
   overflow: visible;
   border-collapse: collapse;
-  table-layout: fixed;
+  table-layout: auto;
 }
 
 .prose :is(th, td):not([data-embed] *) {
   position: relative;
+  min-inline-size: var(--spacing-80);
+  max-inline-size: var(--spacing-320);
+  overflow-wrap: anywhere;
   padding: var(--spacing-8) var(--spacing-12);
   border: var(--spacing-stroke-default) solid var(--ui-border);
   font: var(--font-weight-regular) var(--text-body) / var(--leading-24) var(--font-sans);
@@ -501,7 +520,7 @@
   position: absolute;
   inset-block-start: calc(-1 * var(--spacing-22));
   inset-inline-start: calc(-1 * var(--spacing-1));
-  max-inline-size: var(--spacing-154);
+  max-inline-size: min(var(--spacing-154), var(--caret-label-max-width, var(--spacing-154)));
   padding: var(--spacing-1) var(--spacing-6);
   overflow: hidden;
   border-radius: var(--radius-2) var(--radius-2) var(--radius-2) 0;
@@ -513,7 +532,12 @@
   opacity: 0;
   pointer-events: none;
   user-select: none;
+  transform: translateX(var(--caret-label-offset, 0px));
   transition: opacity var(--ui-motion-color);
+}
+
+.prose [class~="collaboration-carets__caret"][data-caret-outside] [class~="collaboration-carets__label"] {
+  display: none;
 }
 
 .prose [class~="collaboration-carets__caret--active"] [class~="collaboration-carets__label"],

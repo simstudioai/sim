@@ -4,7 +4,6 @@ import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { isPlainRecord } from '@sim/utils/object'
 import { backoffWithJitter } from '@sim/utils/retry'
-import { executeWorkflowWithFullLogging } from '@/components/workflow-editor/utils/workflow-execution'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
@@ -724,7 +723,7 @@ export function stopRunToolExecutions(toolCallIds: ReadonlySet<string>): void {
  * editor load it on demand: started when a run is requested, awaited when it starts.
  */
 const loadWorkflowExecutor = () =>
-  import('@/app/workspace/[workspaceId]/w/[workflowId]/utils/workflow-execution')
+  import('@/components/workflow-editor/utils/workflow-execution')
 
 async function doExecuteRunTool(
   toolCallId: string,

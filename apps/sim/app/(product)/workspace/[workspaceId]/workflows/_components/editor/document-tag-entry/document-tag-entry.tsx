@@ -147,8 +147,8 @@ export function DocumentTagEntry({
   if (!isLoading && tagDefinitions.length === 0 && knowledgeBaseId) {
     return (
       <InlineNotice
-        title='No tags defined for this knowledge base'
-        message='Define tags at the knowledge base level first'
+        title='No tags yet'
+        message='Add tags to the knowledge base first'
       />
     )
   }

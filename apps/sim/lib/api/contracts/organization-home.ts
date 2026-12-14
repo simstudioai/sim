@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { organizationIdSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
-import { isValidTimezone } from '@/lib/core/utils/timezone'
+import { isValidTimezone } from '@sim/utils/timezone'
 import {
   HOME_CALENDAR_ATTENDEE_LIMIT,
   HOME_CALENDAR_EVENT_LIMIT,

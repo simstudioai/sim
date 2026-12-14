@@ -22,6 +22,7 @@ import { CreateApiKeyModal } from '@/app/(product)/_components/workspace/create-
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/_components/workspace/settings/section-registry'
 import {
   type ApiKey,
+  capabilityDeniedBy,
   createLogger,
   useApiKeys,
   useDeleteApiKey,
@@ -112,15 +113,15 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
   const conflicts = new Set(keys.data?.conflicts ?? [])
 
   /**
-   * The stored workspace column, which the admin switch binds to. A permission group's
-   * `disablePersonalApiKeys` narrows what may be created, never what the switch shows.
+   * The stored workspace column, which the admin switch binds to. A permission group that withholds
+   * `personal_api_key.use` narrows what may be created, never what the switch shows.
    */
   const storedAllowPersonalApiKeys = hostContext?.workspace.allowPersonalApiKeys ?? true
   /** Fails closed until the permission group answers, as the server combines both layers. */
   const allowPersonalApiKeys =
     storedAllowPersonalApiKeys &&
     permissionConfig.isSuccess &&
-    !permissionConfig.data?.config?.disablePersonalApiKeys
+    !capabilityDeniedBy('personal_api_key.use', permissionConfig.data?.config ?? null)
 
   const canCreate = allowPersonalApiKeys || canManageWorkspaceKeys
 

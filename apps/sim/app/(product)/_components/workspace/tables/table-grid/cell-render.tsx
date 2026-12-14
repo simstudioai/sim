@@ -353,7 +353,7 @@ function CellRender({ kind, isEditing }: CellRenderProps): ReactElement | null {
           intent='warning'
           tip={
             kind.paused
-              ? 'Paused — waiting on input to resume.'
+              ? 'Paused until it gets input.'
               : 'Waiting on an earlier block in this run.'
           }
         />
@@ -365,7 +365,7 @@ function CellRender({ kind, isEditing }: CellRenderProps): ReactElement | null {
           hidden={isEditing}
           label='Cancelled'
           intent='warning'
-          tip='Stopped before finishing — re-run to retry.'
+          tip='Stopped before finishing. Re-run to try again.'
         />
       )
 
@@ -374,7 +374,7 @@ function CellRender({ kind, isEditing }: CellRenderProps): ReactElement | null {
         <StatusCell
           hidden={isEditing}
           label='Queued'
-          tip='In line to run — starts when a batch slot opens.'
+          tip='Waiting for its turn to run.'
         />
       )
 

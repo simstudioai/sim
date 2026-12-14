@@ -1,24 +1,26 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFeedbackExpiry } from '@sim/emcn/feedback/use-feedback-expiry'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { useQueryClient } from '@tanstack/react-query'
-import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { fileDeleteContract } from '@/lib/api/contracts/storage-transfer'
 import { ROOT_FOLDER_PATH } from '@/lib/folders/paths'
 import { readFolderPaths } from '@/lib/folders/selection'
+import { toast } from '@/lib/toast/sink'
 import { getExtensionFromMimeType } from '@/lib/uploads/utils/file'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state/constants'
 import { containsReference } from '@/lib/workflows/sanitization/references'
+import { isSyntheticToolSubBlockId } from '@/lib/workflows/tool-input/synthetic-subblocks'
 import { isFileInFolderScope } from '@/lib/workspace-files/folder-path-selection'
 import { findSelectedWorkspaceFile } from '@/lib/workspace-files/selection'
 import {
   useActiveCanonicalSubBlockValue,
   useResourceFolders,
+  useSubBlockStore,
   useSubBlockValue,
   useWorkflowRegistry,
   useWorkflowScope,
@@ -26,6 +28,7 @@ import {
 } from '@/app/(product)/_lib/data/workflow-editor'
 import { workspaceFileOptionLabel } from '@/app/(product)/_lib/data/workflow-editor/uploads/file-labels'
 import { compareText } from '@/app/(product)/_lib/shared/time'
+import { findConfiguredModelProvider } from '@/blocks/utils'
 import { invalidateWorkspaceFileReads } from '@/hooks/queries/utils/workspace-file-cache'
 import {
   workspaceFileListParams,
@@ -39,7 +42,7 @@ import {
   useWorkspaceFileSelectionCandidates,
 } from '@/hooks/queries/workspace-files'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
-import { getProviderFileAttachment, getProviderFromModel } from '@/providers/models'
+import { getProviderFileAttachment } from '@/providers/models'
 
 const logger = createLogger('PlatformFileUpload')
 
@@ -77,6 +80,13 @@ interface UploadedFile {
 /** What a file-upload sub-block stores: one file, several, or none. */
 export type FileUploadValue = UploadedFile | UploadedFile[] | null
 
+/**
+ * Computes the next value from the files on the field when it is written. An upload can take
+ * long enough for the field to be edited, or unmounted, after it started. Returning undefined
+ * leaves the field as it is.
+ */
+export type FileValueUpdate = (current: UploadedFile[]) => FileUploadValue | undefined
+
 /** Older stored values may name the file's location `url` rather than `path`. */
 type StoredFile = UploadedFile & { url?: string }
 
@@ -110,6 +120,8 @@ interface FileUploadOptions {
   multiple: boolean
   /** In megabytes. A model sub-block whose provider accepts larger attachments raises it. */
   maxSize: number
+  /** Combined limit in megabytes for every file on the field; it also caps any single file. */
+  maxTotalSize?: number
   /** Blocks new uploads unless S3 or Blob storage is configured. */
   requiresCloudStorage: boolean
   folderScope?: { fieldId: string; recursiveFieldId?: string }
@@ -118,7 +130,8 @@ interface FileUploadOptions {
   disabled: boolean
   /** Controlled value: with `onValueChange`, reads and writes go here instead of the store. */
   value?: FileUploadValue
-  onValueChange?: (value: FileUploadValue) => void
+  /** Returns false when the caller could not write the value, so nothing changed. */
+  onValueChange?: (update: FileValueUpdate) => boolean
 }
 
 /** The file picker's state, shaped for a searchable select with server search and paging. */
@@ -143,7 +156,6 @@ interface FileUploadState {
   /** 0–100 across every file of the current upload. */
   uploadProgress: number
   uploadError: FileUploadError | null
-  deletingPaths: ReadonlySet<string>
   showCloudStorageWarning: boolean
   showFolderScopeNotice: boolean
   /** New uploads are unavailable: preview, disabled, cloud storage or folder scope. */
@@ -165,9 +177,66 @@ function toStoredFiles(value: unknown): StoredFile[] {
   return isStoredFile(value) ? [value] : []
 }
 
-/** Where a stored file lives, which de-duplicates a multiple-file value. */
-function fileLocation(file: StoredFile): string {
-  return file.url || file.path
+function toFieldValue(files: UploadedFile[], multiple: boolean): FileUploadValue {
+  if (multiple) return files.length > 0 ? files : null
+  return files[0] ?? null
+}
+
+/** Adds files to the ones on the field; a file already there (by location) is replaced. */
+function mergeFiles(current: StoredFile[], added: UploadedFile[]): UploadedFile[] {
+  return [
+    ...current.filter((file) => !added.some(({ path }) => path === (file.url || file.path))),
+    ...added,
+  ]
+}
+
+interface SizedFile {
+  name: string
+  size?: number
+}
+
+interface SizeBudget {
+  maxFileBytes: number
+  maxTotalBytes?: number
+}
+
+function formatMegabytes(bytes: number): string {
+  return `${Math.round(bytes / BYTES_PER_MEGABYTE)}MB`
+}
+
+/**
+ * Admits candidate files, in order, while each fits the per-file cap and the running total
+ * (the files already on the field plus those admitted so far) stays within the total cap.
+ * A file over either cap is skipped; later, smaller files can still fit.
+ */
+function admitWithinSizeBudget<T extends SizedFile>(
+  existing: readonly SizedFile[],
+  candidates: readonly T[],
+  budget: SizeBudget
+): { admitted: T[]; rejections: string[] } {
+  const maxFileBytes =
+    budget.maxTotalBytes === undefined
+      ? budget.maxFileBytes
+      : Math.min(budget.maxFileBytes, budget.maxTotalBytes)
+  let totalBytes = existing.reduce((sum, file) => sum + (file.size ?? 0), 0)
+  const admitted: T[] = []
+  const rejections: string[] = []
+  for (const file of candidates) {
+    const size = file.size ?? 0
+    if (size > maxFileBytes) {
+      rejections.push(`${file.name} is larger than ${formatMegabytes(maxFileBytes)}`)
+      continue
+    }
+    if (budget.maxTotalBytes !== undefined && totalBytes + size > budget.maxTotalBytes) {
+      rejections.push(
+        `${file.name} goes over the ${formatMegabytes(budget.maxTotalBytes)} total limit`
+      )
+      continue
+    }
+    totalBytes += size
+    admitted.push(file)
+  }
+  return { admitted, rejections }
 }
 
 /**
@@ -203,11 +272,9 @@ function byFolderThenName(a: WorkspaceFile, b: WorkspaceFile): number {
 function maxUploadBytes(maxSizeMb: number, model: unknown): number {
   const fallback = maxSizeMb * BYTES_PER_MEGABYTE
   if (typeof model !== 'string' || !model) return fallback
-  try {
-    return Math.max(fallback, getProviderFileAttachment(getProviderFromModel(model)).maxBytes)
-  } catch {
-    return fallback
-  }
+  // sim-auto has no provider until routed, and may route images to an inline-only model.
+  const provider = findConfiguredModelProvider(model)
+  return provider ? Math.max(fallback, getProviderFileAttachment(provider).maxBytes) : fallback
 }
 
 /** Absent means "descend", matching the switch's own default, so an unset value never narrows. */
@@ -234,6 +301,7 @@ export function useFileUpload({
   acceptedTypes,
   multiple,
   maxSize,
+  maxTotalSize,
   requiresCloudStorage,
   folderScope,
   isPreview,
@@ -253,22 +321,43 @@ export function useFileUpload({
   const [uploadingFiles, setUploadingFiles] = useState<UploadingFile[]>([])
   const [uploadProgress, setUploadProgress] = useState(0)
   const [uploadError, setUploadError] = useState<FileUploadError | null>(null)
-  const [deletingPaths, setDeletingPaths] = useState<ReadonlySet<string>>(() => new Set())
   const [query, setQuery] = useState('')
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   useFeedbackExpiry(uploadError?.transient ? uploadError : null, () => setUploadError(null))
 
-  /** In controlled mode the caller persists; otherwise the store does, and collaborators hear it. */
+  /**
+   * Persists a new value and returns whether it was written. In controlled mode the caller
+   * persists; otherwise the store does, and collaborators hear it.
+   *
+   * An upload can finish after the field closed. The stores hold only the active workflow, so a
+   * write after leaving it would land in another one, and a tool's field reaches its block only
+   * through the mounted tool editor.
+   */
   const commitValue = useCallback(
-    (next: FileUploadValue) => {
-      if (onValueChange) {
-        onValueChange(next)
-        return
+    (update: FileValueUpdate): boolean => {
+      if (
+        useWorkflowRegistry.getState().activeWorkflowId !== activeWorkflowId ||
+        !(blockId in useWorkflowStore.getState().blocks) ||
+        (!mountedRef.current && isSyntheticToolSubBlockId(subBlockId))
+      ) {
+        return false
       }
+      if (onValueChange) return onValueChange(update)
+      const stored = useSubBlockStore.getState().getValue(blockId, subBlockId)
+      const next = update(toStoredFiles(stored))
+      if (next === undefined) return false
       setStoreValue(next)
       useWorkflowStore.getState().triggerUpdate()
+      return true
     },
-    [onValueChange, setStoreValue]
+    [activeWorkflowId, blockId, onValueChange, setStoreValue, subBlockId]
   )
 
   const value: unknown = isControlled ? controlledValue : isPreview ? previewValue : storeValue
@@ -282,8 +371,10 @@ export function useFileUpload({
   const showCloudStorageWarning =
     requiresCloudStorage && !loadingCloudStatus && cloudConfigured !== true
 
-  const maxSizeInBytes = maxUploadBytes(maxSize, modelValue)
-  const maxSizeLabel = `${Math.round(maxSizeInBytes / BYTES_PER_MEGABYTE)}MB`
+  const sizeBudget: SizeBudget = {
+    maxFileBytes: maxUploadBytes(maxSize, modelValue),
+    maxTotalBytes: maxTotalSize === undefined ? undefined : maxTotalSize * BYTES_PER_MEGABYTE,
+  }
 
   /*
    * A sibling folder field narrows what this picker offers, so the picker describes the same set
@@ -401,7 +492,7 @@ export function useFileUpload({
       return !workspaceFile || isInFolderScope(workspaceFile.folderPath)
     })
     if (nextFiles.length === files.length) return
-    commitValue(multiple ? (nextFiles.length > 0 ? nextFiles : null) : (nextFiles[0] ?? null))
+    commitValue(() => toFieldValue(nextFiles, multiple))
   }, [
     commitValue,
     files,
@@ -461,22 +552,14 @@ export function useFileUpload({
   async function uploadFiles(selected: readonly File[]) {
     if (uploadBlocked || selected.length === 0) return
 
-    const validFiles: File[] = []
-    let sizeExceeded: string | null = null
-    for (const file of selected) {
-      if (file.size > maxSizeInBytes) {
-        logger.error('File exceeds the maximum upload size', {
-          fileName: file.name,
-          maxSizeLabel,
-          workflowId: activeWorkflowId,
-        })
-        sizeExceeded ??= `${file.name} exceeds the maximum file size of ${maxSizeLabel}`
-      } else {
-        validFiles.push(file)
-      }
-    }
+    const { admitted: validFiles, rejections } = admitWithinSizeBudget(
+      multiple ? files : [],
+      selected,
+      sizeBudget
+    )
     if (validFiles.length === 0) {
-      if (sizeExceeded) setUploadError({ message: sizeExceeded, transient: true })
+      logger.error('Files exceed the upload size limits', { workflowId: activeWorkflowId })
+      setUploadError({ message: rejections.join('; '), transient: true })
       return
     }
 
@@ -496,63 +579,65 @@ export function useFileUpload({
         ? Math.min(100, (settledBytes / totalBytes) * 100)
         : (settledCount / validFiles.length) * 100
 
-    try {
-      const uploadedFiles: UploadedFile[] = []
-      let settledBytes = 0
-      for (const [index, file] of validFiles.entries()) {
-        try {
-          const data = await uploadFileMutation.mutateAsync({
-            workspaceId,
-            file,
-            folderId: uploadTargetFolderId,
-            skipToast: true,
-            skipInvalidation: true,
-            onProgress: (event) =>
-              setUploadProgress(progressOf(settledBytes + event.loaded, index)),
-          })
-          uploadedFiles.push({
-            name: data.file.name,
-            path: data.file.url,
-            key: data.file.key,
-            id: data.file.id,
-            size: data.file.size,
-            type: data.file.type,
-          })
-        } catch (error) {
-          logger.error('Failed to upload file', { fileName: file.name, error })
-          setUploadError({ message: getErrorMessage(error, 'Unknown error'), transient: false })
-        }
-        settledBytes += file.size
-        setUploadProgress(progressOf(settledBytes, index + 1))
+    const replacedPath = files[0]?.path
+    const uploadedFiles: UploadedFile[] = []
+    const failures = [...rejections]
+    let settledBytes = 0
+    for (const [index, file] of validFiles.entries()) {
+      try {
+        const data = await uploadFileMutation.mutateAsync({
+          workspaceId,
+          file,
+          folderId: uploadTargetFolderId,
+          skipToast: true,
+          skipInvalidation: true,
+          onProgress: (event) => setUploadProgress(progressOf(settledBytes + event.loaded, index)),
+        })
+        uploadedFiles.push({
+          name: data.file.name,
+          path: data.file.url,
+          key: data.file.key,
+          id: data.file.id,
+          size: data.file.size,
+          type: data.file.type,
+        })
+      } catch (error) {
+        logger.error('Failed to upload file', { fileName: file.name, error })
+        failures.push(`${file.name}: ${getErrorMessage(error, 'Upload failed')}`)
       }
+      settledBytes += file.size
+      setUploadProgress(progressOf(settledBytes, index + 1))
+    }
+
+    const clearUploads = () => {
+      setUploadingFiles([])
+      setUploadProgress(0)
+    }
+    if (failures.length === 0) {
       setUploadProgress(100)
+      setTimeout(clearUploads, UPLOAD_SETTLE_MS)
+    } else {
+      clearUploads()
+      const message = failures.join('; ')
+      // The field's own error is gone once the field has closed.
+      if (mountedRef.current) setUploadError({ message, transient: false })
+      else toast.error('Failed to upload files', { description: message })
+    }
 
-      if (uploadedFiles.length === 0) return
-      setUploadError(null)
-      if (workspaceId) {
-        void invalidateWorkspaceFileReads(queryClient, workspaceId)
-        void queryClient.invalidateQueries({ queryKey: workspaceFilesKeys.storageInfo() })
-      }
-      logger.info('Uploaded files', {
-        count: uploadedFiles.length,
-        workflowId: activeWorkflowId,
+    if (uploadedFiles.length === 0) return
+    void invalidateWorkspaceFileReads(queryClient, workspaceId)
+    void queryClient.invalidateQueries({ queryKey: workspaceFilesKeys.storageInfo() })
+    logger.info('Uploaded files', { count: uploadedFiles.length, workflowId: activeWorkflowId })
+
+    const wasAdded = commitValue((current) => {
+      if (multiple) return mergeFiles(current, uploadedFiles)
+      const wasChangedMeanwhile = current.length > 0 && current[0].path !== replacedPath
+      return wasChangedMeanwhile ? undefined : uploadedFiles[0]
+    })
+    if (!wasAdded) {
+      toast.error('Uploaded files were not added to the block', {
+        description: `Select them from your workspace files: ${uploadedFiles.map((file) => file.name).join(', ')}`,
       })
-
-      if (multiple) {
-        const unique = new Map<string, StoredFile>()
-        for (const file of files) unique.set(fileLocation(file), file)
-        for (const file of uploadedFiles) unique.set(file.path, file)
-        commitValue([...unique.values()])
-      } else {
-        commitValue(uploadedFiles[0])
-      }
-    } catch (error) {
-      logger.error('Failed to upload files', { error, workflowId: activeWorkflowId })
-    } finally {
-      setTimeout(() => {
-        setUploadingFiles([])
-        setUploadProgress(0)
-      }, UPLOAD_SETTLE_MS)
     }
   }
 
@@ -570,55 +655,43 @@ export function useFileUpload({
       id: selected.id,
       folderPath: selected.folderPath ?? undefined,
     }
-    if (multiple) {
-      const unique = new Map<string, StoredFile>()
-      for (const file of files) unique.set(fileLocation(file), file)
-      unique.set(chosen.path, chosen)
-      commitValue([...unique.values()])
-    } else {
-      commitValue(chosen)
+    // A pick has only ever been capped on a field with a total limit, which also caps each file.
+    const alreadyAttached = multiple && files.some((file) => file.path === chosen.path)
+    if (sizeBudget.maxTotalBytes !== undefined && !alreadyAttached) {
+      const { rejections } = admitWithinSizeBudget(multiple ? files : [], [chosen], sizeBudget)
+      if (rejections.length > 0) {
+        setUploadError({ message: rejections.join('; '), transient: true })
+        return
+      }
     }
+    setUploadError(null)
+    commitValue((current) => (multiple ? mergeFiles(current, [chosen]) : chosen))
     setQuery('')
     logger.info('Selected workspace file', { fileId, workflowId: activeWorkflowId })
   }
 
+  /**
+   * Takes a file off the field, then deletes it from storage unless it belongs to the workspace.
+   * In that order, so the field never points at a file that is already gone.
+   */
   async function removeFile(file: UploadedFile) {
     if (isPreview || disabled) return
-    const location = file.path || ''
-    setDeletingPaths((current) => new Set(current).add(location))
+    setUploadError(null)
+    const wasRemoved = commitValue((current) =>
+      toFieldValue(
+        current.filter((entry) => entry.path !== file.path),
+        multiple
+      )
+    )
+    if (!wasRemoved) return
+
+    const decodedPath = file.path ? decodeURIComponent(file.path) : ''
+    // A workspace file outlives the block; only an in-place upload is removed from storage.
+    if (decodedPath.includes(`${workspaceId}/`)) return
     try {
-      const decodedPath = file.path ? decodeURIComponent(file.path) : ''
-      const isWorkspaceFile =
-        workspaceId &&
-        (decodedPath.includes(`/${workspaceId}/`) || decodedPath.includes(`${workspaceId}/`))
-      // A workspace file outlives the block; only an in-place upload is removed from storage.
-      if (!isWorkspaceFile) {
-        try {
-          await requestJson(fileDeleteContract, { body: { filePath: file.path } })
-        } catch (error) {
-          if (isApiClientError(error)) {
-            throw new Error(error.message || `Failed to delete file: ${error.status}`)
-          }
-          throw error
-        }
-      }
-      if (multiple) {
-        const remaining = files.filter((entry) => entry.path !== file.path)
-        commitValue(remaining.length > 0 ? remaining : null)
-      } else {
-        commitValue(null)
-      }
+      await requestJson(fileDeleteContract, { body: { filePath: file.path } })
     } catch (error) {
-      logger.error('Failed to remove file', {
-        error: getErrorMessage(error, 'Failed to remove file'),
-        workflowId: activeWorkflowId,
-      })
-    } finally {
-      setDeletingPaths((current) => {
-        const next = new Set(current)
-        next.delete(location)
-        return next
-      })
+      logger.error('Failed to delete a removed file from storage', { error })
     }
   }
 
@@ -627,7 +700,6 @@ export function useFileUpload({
     uploadingFiles,
     uploadProgress,
     uploadError,
-    deletingPaths,
     showCloudStorageWarning,
     showFolderScopeNotice: folderScopeUploadBlocked && !loadingFolderScope,
     uploadBlocked,

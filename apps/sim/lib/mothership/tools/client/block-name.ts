@@ -1,7 +1,7 @@
 import { REGISTERED_BLOCK_NAMES } from '@/lib/block-metadata/names.generated'
 import { parseReadTarget } from '@/lib/mothership/tools/client/read-target'
 import { resolveOverlayBlock } from '@/blocks/custom/overlay'
-import { latestVersionKey } from '@/blocks/versions'
+import { resolveLatestEntry } from '@/blocks/lookup'
 
 function registeredName(type: string): string | undefined {
   return Object.hasOwn(REGISTERED_BLOCK_NAMES, type) ? REGISTERED_BLOCK_NAMES[type] : undefined
@@ -27,8 +27,5 @@ export function resolveReadTargetBlockName(path: string | undefined): string | u
   const target = parseReadTarget(path)
   if (!target) return undefined
   if (target.kind === 'block') return resolveBlockName(target.type)
-  const normalized = target.type.replace(/-/g, '_')
-  return registeredName(
-    latestVersionKey(Object.keys(REGISTERED_BLOCK_NAMES), normalized) ?? normalized
-  )
+  return resolveLatestEntry(REGISTERED_BLOCK_NAMES, target.type)?.entry
 }

@@ -103,6 +103,7 @@ async function resolveOrganizationSurface(
     settingsFeatures: context.settingsFeatures,
     deployment: context.deployment,
     navFlags: {
+      meetings: context.meetingsAvailable,
       people,
       simLinks,
       benchmark: benchmarkEnabled,
@@ -116,6 +117,7 @@ async function resolveOrganizationSurface(
       {
         connectedAccounts: context.connectedAccountsAvailable,
         search: context.searchAccess.memberScoped,
+        meetings: context.meetingsAvailable,
         knowledgeGraphs: flags['mothership-memory-spaces'],
       },
       platformAdmin

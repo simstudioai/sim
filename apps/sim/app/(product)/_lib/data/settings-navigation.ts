@@ -144,6 +144,12 @@ const LIVE_SETTINGS = [
         icon: 'I117',
         description: 'Export your data to your own storage on a schedule',
       },
+      {
+        key: 'meetings',
+        title: 'Meeting notes',
+        icon: 'I083',
+        description: 'Manage meeting recording and sharing',
+      },
     ],
   },
   {
@@ -219,6 +225,7 @@ export function previewSettingsSections(
   const availability = {
     connectedAccounts: organization.connectedAccountsAvailable,
     search: organization.searchAccess.memberScoped,
+    meetings: organization.navFlags.meetings,
     knowledgeGraphs: organization.featureFlags['mothership-memory-spaces'],
   }
   return LIVE_SETTINGS.flatMap((group): readonly LiveSetting[] => group.items)

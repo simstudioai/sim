@@ -373,8 +373,7 @@ and — on activatable rows only — the hover band. Never hand-roll any of it, 
 - `onClick` — makes the **whole row** activatable via a stretched
   overlay. Always pass `clickLabel` with
   it — the overlay holds no text, so it is the control's *only* accessible
-  name. The prop is optional in the type (nothing enforces it), so omitting it
-  ships a nameless button rather than failing the build.
+  name. The props type requires it whenever the row is activatable.
 - `trailing` vs `badge` — `trailing` is for **interactive** controls (a `Chip`, a
   `RowActionsMenu`) and sits above the hit area. `badge` is for **decoration** (a
   status tag) and is click-through. Putting a badge in `trailing` turns the row's

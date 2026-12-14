@@ -6,6 +6,7 @@ import { BlockTile } from '@/app/(product)/_components/workspace/workflows/canva
 import { useSubBlockValue, useWorkflowRegistry } from '@/app/(product)/_lib/data/workflow-editor'
 import {
   publicOutputValue,
+  selectBlockPathOptions,
   useWorkflowOutputOptions,
 } from '@/app/(product)/_lib/data/workflow-editor/selectors'
 
@@ -37,6 +38,8 @@ interface OutputPickerProps {
   placeholder?: string
   disabled?: boolean
   error?: string
+  /** Offers one option per block of this type, selecting this output path. */
+  outputFilter?: { blockType: string; path: string }
 }
 
 /**
@@ -53,8 +56,16 @@ export function OutputPicker({
   placeholder = 'Select outputs',
   disabled,
   error,
+  outputFilter,
 }: OutputPickerProps) {
-  const outputs = useWorkflowOutputOptions(workflowId)
+  const allOutputs = useWorkflowOutputOptions(workflowId)
+  const outputs = useMemo(
+    () =>
+      outputFilter
+        ? selectBlockPathOptions(allOutputs, outputFilter.blockType, outputFilter.path)
+        : allOutputs,
+    [allOutputs, outputFilter]
+  )
   const options = useMemo(
     () =>
       outputs.map((output) => ({
@@ -106,6 +117,7 @@ interface SubBlockOutputPickerProps {
   previewValue?: unknown
   disabled?: boolean
   placeholder?: string
+  outputFilter?: { blockType: string; path: string }
 }
 
 /** The outputs a workflow streams back, held in a block's sub-block as public selectors. */
@@ -116,6 +128,7 @@ export function SubBlockOutputPicker({
   previewValue,
   disabled = false,
   placeholder,
+  outputFilter,
 }: SubBlockOutputPickerProps) {
   const workflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
   const [stored, setStored] = useSubBlockValue<string[]>(blockId, subBlockId)
@@ -132,6 +145,7 @@ export function SubBlockOutputPicker({
       valueMode='public'
       placeholder={placeholder}
       disabled={disabled || isPreview}
+      outputFilter={outputFilter}
     />
   )
 }

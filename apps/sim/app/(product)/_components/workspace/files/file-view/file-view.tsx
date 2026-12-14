@@ -54,6 +54,7 @@ import {
   SIM_PAGE_CONTENT_TYPE,
   triggerFileDownload,
   useAddToChat,
+  useCanOpenFileShare,
   useDeleteWorkspaceFile,
   useDeriveFileTitle,
   useFileAccess,
@@ -125,6 +126,8 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   const record = useWorkspaceFileRecord(workspaceId, fileId)
   const recordState = workspaceFileRecordState(record)
   const file = record.data ?? null
+  const shareOffered = useCanOpenFileShare(workspaceId, file?.id, access.isCapabilityAllowed)
+  const canShare = access.canEdit && shareOffered
   const [{ new: isNewFile }, setFilesParams] = useQueryStates(filesParsers, filesUrlKeys)
   const [{ fileTab }, setFileView] = useQueryStates(fileViewParams, fileViewUrlKeys)
   /** `?new=1` is read once: it opens the editor for a file just created, then leaves the URL. */
@@ -226,12 +229,16 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
               icon: 'I036' as const,
               onSelect: () => setDialog('rename'),
             },
-            {
-              id: 'share',
-              label: 'Share',
-              icon: 'I030' as const,
-              onSelect: () => setDialog('share'),
-            },
+            ...(canShare
+              ? [
+                  {
+                    id: 'share',
+                    label: 'Share',
+                    icon: 'I030' as const,
+                    onSelect: () => setDialog('share'),
+                  },
+                ]
+              : []),
             {
               id: 'delete',
               label: 'Delete',
@@ -251,7 +258,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
       })),
       ...(file ? [{ id: file.id, label: file.name, actions: commands }] : []),
     ]
-  }, [workspaceId, folderById, file, access.canEdit, download, copyLink])
+  }, [workspaceId, folderById, file, access.canEdit, canShare, download, copyLink])
 
   const modeAction = file ? nextModeAction(file, previewMode) : null
 
@@ -277,9 +284,11 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
           </Button>
           {access.canEdit && (
             <>
-              <Button size='sm' iconLeft='I030' onClick={() => setDialog('share')}>
-                Share
-              </Button>
+              {canShare && (
+                <Button size='sm' iconLeft='I030' onClick={() => setDialog('share')}>
+                  Share
+                </Button>
+              )}
               <Button
                 variant='destructive'
                 size='sm'
@@ -341,7 +350,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
       {access.canEdit && <Button onClick={() => setDialog('rename')}>Rename</Button>}
       <Button onClick={() => void download()}>Download</Button>
       <Button onClick={copyLink}>{linkCopied ? 'Copied' : 'Copy link'}</Button>
-      {access.canEdit && (
+      {canShare && (
         <Button variant='outline' onClick={() => setDialog('share')}>
           Invite
         </Button>
@@ -446,7 +455,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
         onClose={() => setDialog(null)}
         title='Delete file'
         description={(target) =>
-          `Are you sure you want to delete ${target.name}? You can restore it from Recently Deleted in Settings.`
+          `Are you sure you want to delete ${target.name}? You can restore it from Recently deleted in Settings.`
         }
         confirmLabel='Delete'
         pendingLabel='Deleting…'

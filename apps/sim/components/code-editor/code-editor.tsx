@@ -25,7 +25,7 @@ import {
   resolveEditorCommandFromKeyboardEvent,
 } from '@pierre/diffs/edit'
 import { CodeView, type CodeViewHandle, EditProvider } from '@pierre/diffs/react'
-import { cn } from '@sim/emcn'
+import { cn } from '@sim/emcn-legacy'
 import { EDITOR_SURFACE, usePierreThemeType } from '@/components/code-editor/pierre-theme'
 
 const ITEM_ID = 'document'

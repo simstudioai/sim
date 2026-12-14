@@ -99,7 +99,6 @@ describe('nested workflow output options', () => {
       groupKey: workflowId ? `invoke/${blockId}` : blockId,
       groupLabel: blockId,
       path,
-      menuPath: [],
     })
     const options = [
       option('a1', 'agent', 'verdict', 'child-workflow'),

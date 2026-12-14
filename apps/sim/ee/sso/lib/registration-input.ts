@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { requiredFieldSchema } from '@/lib/api/contracts/primitives'
-import { SSO_PROVIDER_ID_PATTERN } from '@/lib/auth/sso/callback-provider'
+import { SSO_PROVIDER_ID_PATTERN } from '@/ee/sso/lib/callback-provider'
 
 /** SSO provider ID limited to {@link SSO_PROVIDER_ID_PATTERN}, shared by every provider write. */
 export const ssoProviderIdSchema = requiredFieldSchema('Provider ID is required').regex(

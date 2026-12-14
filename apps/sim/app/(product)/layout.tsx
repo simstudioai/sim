@@ -2,17 +2,21 @@ import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
 import '@/app/(product)/_styles/bootstrap.css'
 import '@sim/emcn-platform/styles/platform.css'
-import { env, PUBLIC_ENV_ATTRIBUTE } from '@/lib/core/config/env'
+import { PUBLIC_ENV_ATTRIBUTE } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'
-import { publicEnvHtmlAttributes } from '@/lib/core/config/public-env'
+import {
+  deploymentShapeHtmlAttributes,
+  publicEnvHtmlAttributes,
+} from '@/lib/core/config/public-env'
+import { isTelemetryDisabled } from '@/lib/monitoring/otlp'
 import { AppAnalytics, AppHead } from '@/app/_shell/app-document'
 import { BrowserTelemetry } from '@/app/_shell/providers/browser-telemetry'
+import { SITE_METADATA } from '@/app/_shell/site-metadata'
 import { ConsentBanner } from '@/app/(product)/_components/consent-banner/consent-banner'
 import { DesktopUpdateGate } from '@/app/(product)/_components/desktop-update-gate/desktop-update-gate'
 import { ProductShell } from '@/app/(product)/_components/product-shell'
-import { generateBrandedMetadata } from '@/ee/whitelabeling'
 
-export const metadata: Metadata = generateBrandedMetadata()
+export const metadata: Metadata = SITE_METADATA
 
 /**
  * The product's own root: the design system's bootstrap and stylesheet, never the site's legacy
@@ -27,6 +31,7 @@ export default function ProductRootLayout({ children }: { children: ReactNode })
       lang='en'
       suppressHydrationWarning
       data-public-env={publicEnvHtmlAttributes()[PUBLIC_ENV_ATTRIBUTE]}
+      {...deploymentShapeHtmlAttributes()}
     >
       <head>
         <AppHead />
@@ -36,10 +41,7 @@ export default function ProductRootLayout({ children }: { children: ReactNode })
         <AppAnalytics consentBanner={<ConsentBanner />}>
           <ProductShell
             telemetry={
-              <BrowserTelemetry
-                disabled={env.NEXT_TELEMETRY_DISABLED === '1'}
-                consentRequired={isHosted}
-              />
+              <BrowserTelemetry disabled={isTelemetryDisabled()} consentRequired={isHosted} />
             }
           >
             {children}

@@ -3,6 +3,7 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import { useWorkspacePermissionsQuery } from '@/hooks/queries/workspace'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useUserPermissions } from '@/hooks/use-user-permissions'
 
 /**
@@ -18,12 +19,14 @@ export function useKnowledgeAccess(workspaceId: string) {
     permissionsQuery.error ? getErrorMessage(permissionsQuery.error) : null
   )
   const config = useUserPermissionConfig(workspaceId).data?.config
+  const { isCapabilityAllowed } = usePermissionConfig()
   return {
     canEdit: permissions.canEdit,
     canAdmin: permissions.canAdmin,
     /** True until the viewer's role is known, so a write stays unavailable rather than flickering. */
     isLoading: permissions.isLoading,
     hidden: config?.hideKnowledgeBaseTab === true,
-    exportDisabled: config?.disableKnowledgeBaseExport === true,
+    canExport: isCapabilityAllowed('knowledge.export'),
+    canUploadDocuments: isCapabilityAllowed('knowledge.upload'),
   }
 }

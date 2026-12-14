@@ -61,6 +61,7 @@ export function settingsSurface(scenario: Scenario, plan: PreviewPlan): Platform
       features,
     },
     navFlags: {
+      meetings: false,
       people: true,
       simLinks: true,
       benchmark: platformAdmin,

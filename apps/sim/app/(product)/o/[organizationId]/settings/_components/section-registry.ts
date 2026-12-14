@@ -164,6 +164,7 @@ export const SETTINGS_SECTIONS: Record<SettingsSectionKey, SettingsSectionEntry>
   security: {},
   'data-retention': {},
   'data-drains': {},
+  meetings: {},
 }
 
 /** Whether a section renders in the browser, where `OrganizationSettingsSection` loads it. */

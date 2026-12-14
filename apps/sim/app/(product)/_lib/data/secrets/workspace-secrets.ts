@@ -45,7 +45,7 @@ export function useWorkspaceSecrets(workspaceId: string, isAdmin: boolean) {
   for (const key of Object.keys(workspace.data?.workspace ?? {})) {
     const credential = byKey.get(key)
     rowAccess.set(key, {
-      canEdit: credential?.role === 'admin',
+      canEdit: isAdmin || credential?.role === 'admin',
       canReveal: isAdmin || credential?.role === 'admin' || Boolean(credential?.unredacted),
       description: credential?.description,
       credentialId: credential?.id,

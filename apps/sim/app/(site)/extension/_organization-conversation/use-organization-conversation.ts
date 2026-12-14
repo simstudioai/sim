@@ -166,7 +166,7 @@ export function useOrganizationConversation({
   const addResource = panel.addResourceFromUser
   const selectResource = async (ref: WorkspaceResourceRef) => {
     if (!ref.workspaceId) {
-      toast.error('This resource has no workspace address.')
+      toast.error('Failed to open this resource')
       return
     }
     const destination = window.open('about:blank', '_blank')
@@ -187,7 +187,7 @@ export function useOrganizationConversation({
       const resource = await fetchWorkspaceResourceRef(queryClient, ref.workspaceId, ref)
       if (!resource) {
         destination.close()
-        toast.error(`Couldn't find "${ref.title}" in its workspace`)
+        toast.error(`"${ref.title}" was not found in its workspace`)
         return
       }
       const kind =
@@ -203,7 +203,7 @@ export function useOrganizationConversation({
       )
     } catch {
       destination.close()
-      toast.error(`Couldn't open "${ref.title}". Check your access and try again.`)
+      toast.error(`Failed to open "${ref.title}". Check your access and try again.`)
     }
   }
   const submission = useComposerSubmission({ mode: requestMode })

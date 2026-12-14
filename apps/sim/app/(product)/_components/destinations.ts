@@ -20,8 +20,9 @@ export function platformDestinations(scope: SurfaceScope) {
 
 /**
  * The sidebar's destinations, in the brief's order (docs/platform-brief.md L171, L355): Home,
- * Connect and People. Sim Search is the command palette, not a destination (L489); Settings lives
- * in the account menu at the bottom (L199). People keeps its rollout flag.
+ * Connect, Meetings and People. Sim Search is the command palette, not a destination (L489);
+ * Settings lives in the account menu at the bottom (L199). Meetings and People keep their rollout
+ * flags.
  */
 export function resolveLiveDestinations(organization: PlatformOrganization): ShellDestination[] {
   const { mothershipAvailable, navFlags } = organization
@@ -32,5 +33,16 @@ export function resolveLiveDestinations(organization: PlatformOrganization): She
     icon: 'I133',
     value: surfaceHref(organization, '/people'),
   } as const
-  return [...(mothershipAvailable ? [home] : []), connect, ...(navFlags.people ? [people] : [])]
+  const meetings = {
+    id: 'meetings',
+    label: 'Meetings',
+    icon: 'I083',
+    value: surfaceHref(organization, '/meetings'),
+  } as const
+  return [
+    ...(mothershipAvailable ? [home] : []),
+    connect,
+    ...(navFlags.meetings ? [meetings] : []),
+    ...(navFlags.people ? [people] : []),
+  ]
 }

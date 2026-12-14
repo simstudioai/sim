@@ -353,9 +353,7 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
               : 'assistant'
         const path = chat.workspaceId
           ? `/workspace/${chat.workspaceId}/chat/${chat.id}`
-          : surface === 'assistant' || surface === 'search_mcp'
-            ? routes.searchChat(chat.id)
-            : routes.chat(chat.id)
+          : routes.chat(chat.id)
         const excerpt = answerExcerpt(row.answer)
         return [
           {

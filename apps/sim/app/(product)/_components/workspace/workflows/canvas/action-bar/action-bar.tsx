@@ -10,6 +10,7 @@ import styles from '@/app/(product)/_components/workspace/workflows/canvas/actio
 import {
   Ban,
   Circle,
+  copyBlocks,
   DEFAULT_NOTE_COLOR,
   Duplicate,
   isInputDefinitionTrigger,
@@ -19,6 +20,7 @@ import {
   NOTE_COLOR_OPTIONS,
   type NoteColor,
   PlayOutline,
+  preparePasteData,
   Square,
   selectRunFromBlockDependenciesSatisfied,
   Trash,
@@ -192,7 +194,6 @@ export const ActionBar = memo(
     const setPendingSelection = useWorkflowRegistry((state) => state.setPendingSelection)
     const { handleCancelExecution, handleRunFromBlock } = useWorkflowExecution()
     const handleDuplicateBlock = useCallback(() => {
-      const { copyBlocks, preparePasteData } = useWorkflowRegistry.getState()
       const existingBlocks = useWorkflowStore.getState().blocks
       copyBlocks([blockId])
 
@@ -347,7 +348,7 @@ export const ActionBar = memo(
      */
     const getTooltipMessage = (defaultMessage: string) => {
       if (disabled) {
-        return userPermissions.isOfflineMode ? 'Connection lost - please refresh' : 'Read-only mode'
+        return userPermissions.isOfflineMode ? 'Connection lost. Refresh the page.' : 'Read-only mode'
       }
       return defaultMessage
     }
@@ -410,7 +411,7 @@ export const ActionBar = memo(
                 isLocked || isParentLocked
                   ? 'Block is locked'
                   : !isEnabled && isParentDisabled
-                    ? 'Parent container is disabled'
+                    ? 'Parent is disabled'
                     : getTooltipMessage(isEnabled ? 'Disable' : 'Enable')
               }
               enabled={!isWorkflowRunning}
@@ -451,7 +452,7 @@ export const ActionBar = memo(
             <Tooltip
               label={
                 isLocked && isParentLocked
-                  ? 'Parent container is locked'
+                  ? 'Parent is locked'
                   : isLocked
                     ? 'Unlock'
                     : 'Lock'
@@ -504,13 +505,13 @@ export const ActionBar = memo(
               label={
                 isLocked || isParentLocked
                   ? 'Block is locked'
-                  : getTooltipMessage('Remove from Subflow')
+                  : getTooltipMessage('Remove from subflow')
               }
               enabled={!isWorkflowRunning}
             >
               <button
                 type='button'
-                aria-label='Remove from Subflow'
+                aria-label='Remove from subflow'
                 onClick={(e) => {
                   e.stopPropagation()
                   if (!disabled && userPermissions.canEdit && !isLocked && !isParentLocked) {

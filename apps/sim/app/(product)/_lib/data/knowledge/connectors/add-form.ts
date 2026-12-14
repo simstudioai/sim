@@ -26,6 +26,8 @@ import {
 import { useGitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
+import { useKnowledgeConnectorAccess } from '@/ee/access-requests/components/use-knowledge-connector-access'
+import { getMyAccessRequestHref } from '@/ee/access-requests/lib/navigation'
 import { useConnectorConfigFields } from '@/hooks/kb/connectors/use-connector-config-fields'
 import { useCreateConnector } from '@/hooks/queries/kb/connectors'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
@@ -87,6 +89,10 @@ export function useAddConnectorForm({
   const [step, setStep] = useState<'select-type' | 'configure'>(() =>
     initialType ? 'configure' : 'select-type'
   )
+  const connectorAccess = useKnowledgeConnectorAccess({
+    scope,
+    enabled: step === 'select-type',
+  })
   const [selectedType, setSelectedType] = useState<string | null>(initialType)
   const [syncInterval, setSyncInterval] = useState(
     isSearchIndex ? SIM_SEARCH_SYNC_INTERVAL_MINUTES : 1440
@@ -377,15 +383,16 @@ export function useAddConnectorForm({
   }
 
   const term = searchTerm.toLowerCase().trim()
-  const entries = isSearchIndex
-    ? CONNECTOR_ENTRIES.filter(([, meta]) => meta.search)
-    : CONNECTOR_ENTRIES
-  const filteredEntries = term
-    ? entries.filter(
-        ([, meta]) =>
-          meta.name.toLowerCase().includes(term) || meta.description.toLowerCase().includes(term)
-      )
-    : entries
+  const isListed = (meta: ConnectorMeta) =>
+    (!isSearchIndex || meta.search) &&
+    (meta.name.toLowerCase().includes(term) || meta.description.toLowerCase().includes(term))
+  const availableEntries = CONNECTOR_ENTRIES.filter(
+    ([type, meta]) => isListed(meta) && connectorAccess.isAvailable(type)
+  )
+  const requestableEntries = connectorAccess.requestable.flatMap(({ type, pendingRequestId }) => {
+    const meta = CONNECTOR_META_REGISTRY[type]
+    return meta && isListed(meta) ? [{ type, meta, pendingRequestId }] : []
+  })
 
   return {
     step,
@@ -393,8 +400,10 @@ export function useAddConnectorForm({
     selectType,
     searchTerm,
     setSearchTerm,
-    entries,
-    filteredEntries,
+    availableEntries,
+    requestableEntries,
+    connectorAccess,
+    requestHref: (requestId: string) => getMyAccessRequestHref(scope, requestId),
     selectedType,
     connectorConfig,
     title,

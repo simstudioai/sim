@@ -1,4 +1,4 @@
-export { getDesktopBridge, getDesktopShellVersion } from '@/lib/desktop'
+export { getDesktopBridge, getDesktopPlatform, getDesktopShellVersion } from '@/lib/desktop'
 export { loadDesktopTerminalThemeProfiles, withSelectedProfile } from '@/lib/desktop/appearance'
 export { useBrowserImportProfiles } from '@/hooks/queries/browser-import'
 export {

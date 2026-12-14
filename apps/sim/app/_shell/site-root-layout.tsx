@@ -2,16 +2,18 @@ import { ToastProvider } from '@sim/emcn-legacy'
 import type { Viewport } from 'next'
 import Script from 'next/script'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
-import { BrandedLayout } from '@/components/branded-layout'
 import { PasteGuard } from '@/components/paste-guard/paste-guard'
 import { SettingsNavigationGuard } from '@/components/settings/settings-navigation-guard'
 import { BrowserTelemetry } from '@/app/_shell/providers/browser-telemetry'
 import { ToastSink } from '@/app/_shell/toast-sink'
 import '@/app/_styles/globals.css'
 import { SessionProvider } from '@/lib/auth/session-provider'
-import { env } from '@/lib/core/config/env'
 import { isHosted, isReactGrabEnabled, isReactScanEnabled } from '@/lib/core/config/env-flags'
-import { publicEnvHtmlAttributes } from '@/lib/core/config/public-env'
+import {
+  deploymentShapeHtmlAttributes,
+  publicEnvHtmlAttributes,
+} from '@/lib/core/config/public-env'
+import { isTelemetryDisabled } from '@/lib/monitoring/otlp'
 import { AppAnalytics, AppHead } from '@/app/_shell/app-document'
 import { ConsentBanner } from '@/app/_shell/consent/consent-banner'
 import { DesktopUpdateGate } from '@/app/_shell/desktop-update-gate'
@@ -53,13 +55,8 @@ export function SiteRootLayout({ children }: SiteRootLayoutProps) {
       <ThemeProvider>
         <QueryProvider>
           <SessionProvider>
-            <BrowserTelemetry
-              disabled={env.NEXT_TELEMETRY_DISABLED === '1'}
-              consentRequired={isHosted}
-            />
-            <TooltipProvider>
-              <BrandedLayout>{children}</BrandedLayout>
-            </TooltipProvider>
+            <BrowserTelemetry disabled={isTelemetryDisabled()} consentRequired={isHosted} />
+            <TooltipProvider>{children}</TooltipProvider>
           </SessionProvider>
         </QueryProvider>
       </ThemeProvider>
@@ -67,7 +64,12 @@ export function SiteRootLayout({ children }: SiteRootLayoutProps) {
   )
 
   return (
-    <html lang='en' suppressHydrationWarning {...publicEnvHtmlAttributes()}>
+    <html
+      lang='en'
+      suppressHydrationWarning
+      {...publicEnvHtmlAttributes()}
+      {...deploymentShapeHtmlAttributes()}
+    >
       <head>
         {isReactScanEnabled && (
           <Script

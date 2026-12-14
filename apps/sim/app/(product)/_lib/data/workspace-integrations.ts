@@ -67,10 +67,8 @@ async function readIntegrationsWorkspaces(
 async function readWorkspaceApps(workspaceId: string): Promise<WorkspaceAppDetail[]> {
   const { principal } = await requireSessionViewer()
   const { integrationCatalog } = await import('@/app/(product)/_lib/integrations/catalog.generated')
-  const { policy, oauthAvailability } = await listWorkspaceApps.execute({
-    principal,
-    input: { workspaceId },
-  })
+  const { policy, oauthAvailability, personalCredentialsAllowed } =
+    await listWorkspaceApps.execute({ principal, input: { workspaceId } })
   const oauth = new Map(
     oauthAvailability.map(({ providerId, available }) => [providerId.toLowerCase(), available])
   )
@@ -78,6 +76,7 @@ async function readWorkspaceApps(workspaceId: string): Promise<WorkspaceAppDetai
     const app = projectWorkspaceApp(entry, {
       access: (blockType) => resolveIntegrationAccess(blockType, policy),
       oauthAvailable: (providerId) => oauth.get(providerId.toLowerCase()) === true,
+      personalCredentialsAllowed,
     })
     return app
       ? [{ ...app, example: entry.example, skills: entry.skills, templates: entry.templates }]

@@ -69,6 +69,7 @@ function organization({
       },
     },
     navFlags: {
+      meetings: false,
       people: false,
       simLinks: false,
       benchmark: false,

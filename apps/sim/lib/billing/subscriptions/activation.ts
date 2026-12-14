@@ -23,6 +23,9 @@ const logger = createLogger('SubscriptionActivation')
 
 type SubscriptionRow = typeof subscriptionTable.$inferSelect
 
+/** The Stripe subscription webhook, which creates or re-homes a Team organization on its own. */
+export const BILLING_WEBHOOK_ACTOR = { type: 'system', name: 'Billing System' } as const
+
 /** Recorded when activation finishes with its checkout email waiting on the card check. */
 const CHECKOUT_EMAIL_DEFERRED = 'checkout-email-deferred'
 
@@ -120,7 +123,10 @@ export async function activateSubscription({
 
   let resolvedSubscription: Awaited<ReturnType<typeof ensureOrganizationForTeamSubscription>>
   try {
-    resolvedSubscription = await ensureOrganizationForTeamSubscription(subscriptionForOrg)
+    resolvedSubscription = await ensureOrganizationForTeamSubscription(
+      subscriptionForOrg,
+      BILLING_WEBHOOK_ACTOR
+    )
   } catch (orgError) {
     logger.error('Failed to ensure organization for team subscription', {
       subscriptionId: subscription.id,

@@ -122,8 +122,8 @@ export function SkillDetails({
       setDraft({ name: parsed.name, description: parsed.description, content: parsed.content })
       setErrors({})
     } catch (error) {
-      toast.error("Couldn't import skill", {
-        description: getErrorMessage(error, 'Please try a .md or .zip file.'),
+      toast.error('Failed to import skill', {
+        description: getErrorMessage(error, 'Try a .md or .zip file.'),
       })
     } finally {
       setImporting(false)
@@ -157,8 +157,8 @@ export function SkillDetails({
       if (isSkillNameConflictError(error)) {
         setErrors({ name: getErrorMessage(error, 'This skill name is already taken.') })
       } else {
-        toast.error(skill ? "Couldn't save skill" : "Couldn't create skill", {
-          description: getErrorMessage(error, 'Please try again in a moment.'),
+        toast.error(skill ? 'Failed to save skill' : 'Failed to create skill', {
+          description: getErrorMessage(error, 'Try again.'),
         })
       }
     }
@@ -200,7 +200,7 @@ export function SkillDetails({
     : builtin
       ? 'Built-in skills are read-only'
       : skill
-        ? 'You need to be a skill editor to edit this skill'
+        ? 'Only skill editors can edit this skill'
         : 'You need write access to this workspace to create a skill'
   const details = (
     <div className={styles.fields}>
@@ -314,8 +314,8 @@ export function SkillDetails({
             try {
               await remove.mutateAsync({ workspaceId, skillId: skill.id })
             } catch (error) {
-              toast.error("Couldn't delete skill", {
-                description: getErrorMessage(error, 'Please try again in a moment.'),
+              toast.error('Failed to delete skill', {
+                description: getErrorMessage(error, 'Try again.'),
               })
               throw error
             }
@@ -414,7 +414,7 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
       await removeEditor.mutateAsync({ skillId: skill.id, workspaceId, userId })
     } catch (error) {
       toast.error("Couldn't remove editor", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+        description: getErrorMessage(error, 'Try again.'),
       })
     }
   }
@@ -423,7 +423,7 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
     <div className={styles.access}>
       {editors.error ? (
         <FailureNotice
-          message="Couldn't load editors. You may no longer have access to this skill."
+          message="Failed to load editors. You may no longer have access to this skill."
           retrying={editors.isFetching}
           onRetry={() => void editors.refetch()}
         />

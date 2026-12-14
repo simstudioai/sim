@@ -76,6 +76,7 @@ const BUILDER_SURFACE = {
     },
   },
   navFlags: {
+    meetings: false,
     people: false,
     simLinks: false,
     benchmark: false,

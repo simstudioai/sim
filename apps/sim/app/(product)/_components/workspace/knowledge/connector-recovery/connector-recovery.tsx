@@ -17,6 +17,7 @@ import {
   useConnectorScope,
   useCredentialRefreshTriggers,
   useOAuthCredentials,
+  usePermissionConfig,
   useStartConnectorMemberEnrollment,
   type ViewerConnectorMembership,
 } from '@/app/(product)/_lib/data/knowledge/connectors'
@@ -118,6 +119,10 @@ export function ConnectorRecovery({
 }: ConnectorRecoveryProps) {
   const [reconnecting, setReconnecting] = useState(false)
   const { scope } = useConnectorScope(workspaceId)
+  const { isCapabilityAllowed } = usePermissionConfig()
+  /** Without a credential to reauthorize, reconnecting connects a new personal account. */
+  const mayReconnect =
+    Boolean(connector.credentialId) || isCapabilityAllowed('credentials.personal')
   const meta = CONNECTOR_META_REGISTRY[connector.connectorType]
   const serviceId = meta?.auth.mode === 'oauth' ? meta.auth.provider : undefined
   const providerId = serviceId ? getProviderIdFromServiceId(serviceId) : undefined
@@ -135,10 +140,14 @@ export function ConnectorRecovery({
   const revoked =
     connector.lastSyncError === CREDENTIAL_REVOKED_SYNC_ERROR && Boolean(connector.credentialId)
   const reconnectRequired = removed || revoked
-  const pausedTitle = reconnectRequired
-    ? 'Reconnect to resume syncing'
-    : 'Sync paused after repeated failures'
-  const canReconnect = canEdit && !needsSettings && Boolean(serviceId && providerId)
+  const pausedTitle =
+    reconnectRequired && mayReconnect
+      ? 'Reconnect to resume syncing'
+      : removed
+        ? 'Sync paused because its account was removed'
+        : 'Sync paused after repeated failures'
+  const canReconnect =
+    canEdit && mayReconnect && !needsSettings && Boolean(serviceId && providerId)
   const docsUrl = isSearchIndex ? meta?.searchDocsUrl : undefined
 
   return (
@@ -159,7 +168,7 @@ export function ConnectorRecovery({
               ? pausedTitle
               : needsSettings
                 ? 'Update the source account, then resume syncing'
-                : serviceId
+                : serviceId && mayReconnect
                   ? 'Reconnect to resume syncing'
                   : pausedTitle
           }

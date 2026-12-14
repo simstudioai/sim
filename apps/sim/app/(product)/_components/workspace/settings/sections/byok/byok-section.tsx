@@ -16,7 +16,10 @@ import {
   ByokProviderKeys,
   ByokProviderList,
 } from '@/app/(product)/_components/workspace/settings/sections/byok/byok-key-manager'
-import { PROVIDERS } from '@/app/(product)/_components/workspace/settings/sections/byok/providers'
+import {
+  PROVIDER_SECTIONS,
+  PROVIDERS,
+} from '@/app/(product)/_components/workspace/settings/sections/byok/providers'
 import {
   type BYOKProviderId,
   byokScopeParam,
@@ -27,12 +30,17 @@ import {
   useDeploymentShape,
   useInheritedBYOKStatus,
   useOrganizationBYOKKeys,
+  usePermissionConfig,
   useSettingsSearch,
   useUpsertBYOKKey,
   useUpsertOrganizationBYOKKey,
 } from '@/app/(product)/_lib/data/byok'
 import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
 import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
+
+const MODEL_PROVIDER_IDS = new Set<BYOKProviderId>(
+  PROVIDER_SECTIONS.find((section) => section.label === 'Models')?.ids ?? []
+)
 
 const SCOPE_OPTIONS = [
   { value: 'workspace', label: 'Workspace' },
@@ -46,6 +54,7 @@ const SCOPE_OPTIONS = [
 export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionProps) {
   const { hostContext, canMutate } = useWorkspaceSettingsSection(workspaceId, 'byok')
   const { hosted } = useDeploymentShape()
+  const { isModelProviderAllowed } = usePermissionConfig()
   const hostOrganizationId = hostContext?.hostOrganizationId ?? null
   const canSelectOrganization = Boolean(
     hosted && hostOrganizationId && hostContext?.viewer.isHostOrganizationAdmin
@@ -86,7 +95,12 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
   const keysByProvider = new Map<string, ByokManagerKey[]>()
   for (const key of activeQuery.data?.keys ?? []) {
     const providerKeys = keysByProvider.get(key.providerId) ?? []
-    providerKeys.push({ id: key.id, name: key.name, maskedKey: key.maskedKey })
+    providerKeys.push({
+      id: key.id,
+      name: key.name,
+      maskedKey: key.maskedKey,
+      baseUrl: key.baseUrl,
+    })
     keysByProvider.set(key.providerId, providerKeys)
   }
 
@@ -116,18 +130,26 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
     isDeleting: isOrganizationScope
       ? deleteOrganizationKey.isPending
       : deleteWorkspaceKey.isPending,
-    onSaveKey: async ({ providerId, apiKey, keyId, name }) => {
+    onSaveKey: async ({ providerId, apiKey, baseUrl, keyId, name }) => {
       if (organizationQueryId) {
         await upsertOrganizationKey.mutateAsync({
           organizationId: organizationQueryId,
           providerId,
           apiKey,
+          baseUrl,
           keyId,
           name,
         })
         return
       }
-      await upsertWorkspaceKey.mutateAsync({ workspaceId, providerId, apiKey, keyId, name })
+      await upsertWorkspaceKey.mutateAsync({
+        workspaceId,
+        providerId,
+        apiKey,
+        baseUrl,
+        keyId,
+        name,
+      })
     },
     onDeleteKey: async (providerId, keyId) => {
       if (organizationQueryId) {
@@ -189,6 +211,11 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
         {() => (
           <ByokProviderList
             key={`${workspaceId}:${isOrganizationScope ? 'organization' : 'workspace'}`}
+            isProviderAllowed={(providerId) =>
+              isOrganizationScope ||
+              !MODEL_PROVIDER_IDS.has(providerId) ||
+              isModelProviderAllowed(providerId)
+            }
             inheritedProviderIds={inheritedProviderIds}
             searchTerm={searchTerm}
             onOpenProvider={subview.open}

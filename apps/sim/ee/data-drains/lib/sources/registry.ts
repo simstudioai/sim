@@ -5,7 +5,7 @@ import { jobLogsSource } from '@/ee/data-drains/lib/sources/job-logs'
 import { workflowLogsSource } from '@/ee/data-drains/lib/sources/workflow-logs'
 import type { DrainSource, SourceType } from '@/ee/data-drains/lib/types'
 
-export const SOURCE_REGISTRY = {
+const SOURCE_REGISTRY = {
   workflow_logs: workflowLogsSource,
   job_logs: jobLogsSource,
   audit_logs: auditLogsSource,

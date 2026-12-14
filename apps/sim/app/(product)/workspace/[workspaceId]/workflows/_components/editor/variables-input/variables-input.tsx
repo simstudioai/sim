@@ -200,9 +200,8 @@ export function VariablesInput({
     return (
       <div className={styles.note}>
         <span className={styles.noteTitle} data-type='T060'>
-          No variable assignments defined
+          No variables set
         </span>
-        <span data-type='T052'>Add variables in the Variables panel to get started</span>
       </div>
     )
   }
@@ -210,7 +209,7 @@ export function VariablesInput({
   if (!isPreview && hasNoWorkflowVariables && assignments.length === 0) {
     return (
       <p className={styles.note} data-type='T052'>
-        No variables available
+        No variables yet. Add them in the Variables panel.
       </p>
     )
   }

@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
-import { getTimezoneOptions } from '@/lib/core/utils/timezone'
+import { getTimezoneOptions } from '@sim/utils/timezone'
 import {
   getTimezonePickerPresentation,
   timezonePreferenceFromPickerValue,

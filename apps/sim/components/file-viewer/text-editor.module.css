@@ -23,7 +23,7 @@
   flex: none;
 }
 .source > *,
-.monaco {
+.code {
   block-size: 100%;
 }
 .panes[data-resizing] .source,
@@ -56,17 +56,4 @@
 }
 .divider:focus-visible {
   outline: var(--spacing-stroke-focus) solid var(--color-focus);
-}
-/*
- * Monaco's find-widget tooltips open above their button, and the find widget sits at the editor's
- * top edge, so a tooltip covers its own button and flickers. They open below it instead.
- */
-.monaco [class~="context-view"][class~="top"][class~="left"] {
-  transform: translateY(var(--spacing-56));
-}
-.monaco
-  [class~="context-view"][class~="top"][class~="left"]
-  [class~="workbench-hover-pointer"][class~="bottom"] {
-  inset-block: calc(-1 * var(--spacing-3)) auto;
-  transform: rotate(225deg);
 }

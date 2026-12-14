@@ -5,6 +5,7 @@ import { FailureNotice, StatusText } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useSubBlockStore, useWorkflowScope } from '@/app/(product)/_lib/data/workflow-editor'
 import {
+  describeScheduleDisable,
   MAX_CONSECUTIVE_FAILURES,
   parseCronToHumanReadable,
   useRedeployWorkflowSchedule,
@@ -35,7 +36,7 @@ function formatNextRun(instantMs: number, timeZone: string): string {
 
 /**
  * A schedule trigger's status: its cadence and next run while active, a failure count while it
- * keeps failing, and a redeploy once consecutive failures disabled it. Deploying creates and
+ * keeps failing, and a redeploy once Sim turned it off, with the reason. Deploying creates and
  * removes the schedule; this only reads it.
  */
 export function ScheduleInfo({ blockId, isPreview = false }: ScheduleInfoProps) {
@@ -62,7 +63,9 @@ export function ScheduleInfo({ blockId, isPreview = false }: ScheduleInfoProps) 
     (typeof scheduleTimezone === 'string' && scheduleTimezone) || schedule.timezone || 'UTC'
   const failedCount = schedule.failedCount || 0
   const isDisabled = schedule.status === 'disabled'
-  const exhausted = isDisabled && failedCount >= MAX_CONSECUTIVE_FAILURES
+  const disabledReason = schedule.disabledReason ?? null
+  const exhausted =
+    isDisabled && (disabledReason !== null || failedCount >= MAX_CONSECUTIVE_FAILURES)
   const nextRunMs = schedule.nextRunAt ? new Date(schedule.nextRunAt).getTime() : null
   const cadence = schedule.cronExpression
     ? parseCronToHumanReadable(schedule.cronExpression, timezone)
@@ -88,7 +91,9 @@ export function ScheduleInfo({ blockId, isPreview = false }: ScheduleInfoProps) 
             </Button>
           </div>
           <p className={styles.detail} data-type='T052'>
-            Disabled after {MAX_CONSECUTIVE_FAILURES} consecutive failures
+            {disabledReason
+              ? describeScheduleDisable(disabledReason)
+              : `Turned off by Sim after ${MAX_CONSECUTIVE_FAILURES} consecutive failures.`}
           </p>
           {redeploy.isError && (
             <FailureNotice

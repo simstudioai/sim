@@ -1,5 +1,6 @@
 import { MarkdownManager } from '@tiptap/markdown'
 import { describe, expect, it } from 'vitest'
+import { MarkdownMention } from '@/components/file-viewer/rich-markdown-editor/mention/mention-node'
 import {
   collectSimPageDiagnostics,
   compileSimPage,
@@ -7,7 +8,6 @@ import {
   isSimPageSource,
   SIM_PAGE_MARKER,
 } from '@/lib/workspace-files/page-compile'
-import { MarkdownMention } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/mention/mention-node'
 
 const SOURCE = `---
 title: Workspace Overview

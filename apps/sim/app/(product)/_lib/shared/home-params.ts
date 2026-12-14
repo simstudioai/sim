@@ -1,5 +1,5 @@
 import { createParser } from 'nuqs/server'
-import { isCalendarDate } from '@/lib/core/utils/timezone'
+import { isCalendarDate } from '@sim/utils/timezone'
 
 /** Nullable: a clean URL means today, which moves at midnight while a chosen day does not. */
 export const homeDayParam = {

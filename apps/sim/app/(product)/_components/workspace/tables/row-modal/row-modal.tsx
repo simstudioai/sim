@@ -172,7 +172,7 @@ export function RowModal({
             if (ids.length === 1) await deleteRowMutation.mutateAsync(ids[0])
             else await deleteRowsMutation.mutateAsync(ids)
           } catch (error) {
-            throw new Error(getErrorMessage(error, 'Failed to delete row(s)'))
+            throw new Error(getErrorMessage(error, 'Failed to delete rows'))
           }
           onSuccess()
         }}

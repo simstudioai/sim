@@ -140,10 +140,12 @@ export function LiveRuns({ workspaceId, integrationTriggers }: LiveRunsProps) {
       more={live.more}
       onRowsInView={live.onRowsInView}
       rowActions={rowActions}
-      exportAction={{
-        href: exportHref,
-        disabled: !commands.canExport || live.runs.length === 0,
-      }}
+      exportAction={
+        commands.exportOffered
+          ? { href: exportHref, disabled: !commands.canExport || live.runs.length === 0 }
+          : undefined
+      }
+      costHidden={!commands.canViewCost}
     />
   )
 }

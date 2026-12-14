@@ -30,7 +30,7 @@ const ARRAY_PLACEHOLDER = 'Enter JSON array, e.g. ["item1", "item2"] or comma-se
 const JSON_ARGUMENTS_CONFIG: Pick<SubBlockConfig, 'type' | 'title' | 'placeholder'> = {
   type: 'long-input',
   title: 'JSON arguments',
-  placeholder: 'JSON arguments or an upstream reference',
+  placeholder: 'JSON or a reference to another block',
 }
 
 type ParamInputType = 'switch' | 'dropdown' | 'slider' | 'long-input' | 'short-input'
@@ -417,7 +417,7 @@ export function McpDynamicArgs({
     return (
       <InlineNotice
         intent='danger'
-        message='Operation schema unavailable. Refresh or select an available operation.'
+        message='This tool is unavailable. Refresh or select another.'
       />
     )
   }
@@ -426,7 +426,7 @@ export function McpDynamicArgs({
   if (properties.length === 0) {
     return (
       <p className={styles.note} data-type='T052'>
-        This tool requires no parameters
+        This tool has no parameters
       </p>
     )
   }

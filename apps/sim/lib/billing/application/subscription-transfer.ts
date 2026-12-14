@@ -11,6 +11,7 @@ import { isOrgPlan } from '@/lib/billing/plan-helpers'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   hasPaidSubscriptionStatus,
+  isTrialingSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
 import type { OperationUseCase } from '@/lib/core/application/operation'
@@ -70,6 +71,12 @@ export const transferSubscriptionToOrganization: OperationUseCase<
         throw new OrchestrationError(
           'validation',
           'Only active Team or Enterprise subscriptions can be transferred to an organization.'
+        )
+      }
+      if (isTrialingSubscription(sub)) {
+        throw new OrchestrationError(
+          'validation',
+          'A subscription in its free trial can be transferred once the trial ends.'
         )
       }
 

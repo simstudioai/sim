@@ -5,7 +5,6 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { compareStrings } from '@sim/utils/string'
 import { useQueryClient } from '@tanstack/react-query'
-import { usePostHog } from 'posthog-js/react'
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { useWorkspaceNavigation } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
@@ -16,27 +15,31 @@ import {
 } from '@/app/(product)/_lib/data/folders'
 import {
   captureEvent,
+  collectSelectedFolders,
+  collectWorkflowsInFolder,
   createLogger,
   downloadFile,
   exportFolderToZip,
   extractWorkflowsFromFiles,
   extractWorkflowsFromZip,
-  type FolderExportData,
-  fetchWorkflowForExport,
+  type FailedItem,
+  fetchWorkflowsForExport,
   folderKeys,
   generateCreativeWorkflowName,
   generateFolderName,
   generateSubfolderName,
+  getChildFolders,
   getFolderMap,
   getWorkflows,
   invalidateWorkflowLists,
   persistImportedWorkflow,
   sanitizePathSegment,
+  toastFailedItems,
   useCreateWorkflow,
   useDuplicateWorkflowMutation,
+  usePostHog,
   useReorderWorkflows,
   useWorkflowRegistry,
-  type WorkflowExportData,
   type WorkflowFolder,
   type WorkflowMetadata,
 } from '@/app/(product)/_lib/data/workflows'
@@ -75,45 +78,6 @@ class ReorderFailedError extends Error {
     this.name = 'ReorderFailedError'
     this.partial = partial
   }
-}
-
-/** Every workflow inside a folder and its subfolders, with the folder each sits in. */
-function collectWorkflowsInFolder(
-  folderId: string,
-  workflows: readonly WorkflowMetadata[],
-  folders: Record<string, WorkflowFolder>
-): { id: string; folderId: string | null }[] {
-  const collected: { id: string; folderId: string | null }[] = []
-  for (const workflow of workflows) {
-    if (workflow.folderId === folderId)
-      collected.push({ id: workflow.id, folderId: workflow.folderId ?? null })
-  }
-  for (const folder of Object.values(folders)) {
-    if (folder.parentId === folderId)
-      collected.push(...collectWorkflowsInFolder(folder.id, workflows, folders))
-  }
-  return collected
-}
-
-/** A folder's subfolders, with its direct children made top-level, as the export expects. */
-function collectSubfolders(
-  rootFolderId: string,
-  folders: Record<string, WorkflowFolder>
-): FolderExportData[] {
-  const subfolders: FolderExportData[] = []
-  const collect = (parentId: string) => {
-    for (const folder of Object.values(folders)) {
-      if (folder.parentId !== parentId) continue
-      subfolders.push({
-        id: folder.id,
-        name: folder.name,
-        parentId: folder.parentId === rootFolderId ? null : folder.parentId,
-      })
-      collect(folder.id)
-    }
-  }
-  collect(rootFolderId)
-  return subfolders
 }
 
 /** The first `Name Copy`, `Name Copy 2`, … that no sibling folder already uses. */
@@ -211,7 +175,8 @@ export function useWorkflowListOperations(workspaceId: string) {
 
   /**
    * Copies folders (with their workflows) beside themselves, then workflows into their own
-   * folders. A single workflow copy opens in the editor.
+   * folders, continuing past any item the server refuses and naming those in one toast. A single
+   * workflow copy opens in the editor when nothing failed.
    */
   const duplicate = useCallback(
     async (workflowIds: readonly string[], folderIds: readonly string[]) => {
@@ -224,6 +189,7 @@ export function useWorkflowListOperations(workspaceId: string) {
         const folderMap = getFolderMap(workspaceId)
         const duplicatedWorkflowIds: string[] = []
         const duplicatedFolderIds: string[] = []
+        const failed: FailedItem[] = []
 
         for (const folderId of folderIds) {
           const folder = folderMap[folderId]
@@ -237,14 +203,19 @@ export function useWorkflowListOperations(workspaceId: string) {
               .map((sibling) => sibling.name)
           )
           siblingNames.add(folder.name)
-          const result = await duplicateFolderAsync({
-            id: folderId,
-            workspaceId,
-            name: duplicateFolderName(folder.name, siblingNames),
-            parentId: folder.parentId,
-            newId: generateId(),
-          })
-          if (result?.id) duplicatedFolderIds.push(result.id)
+          try {
+            const result = await duplicateFolderAsync({
+              id: folderId,
+              workspaceId,
+              name: duplicateFolderName(folder.name, siblingNames),
+              parentId: folder.parentId,
+              newId: generateId(),
+            })
+            duplicatedFolderIds.push(result.id)
+          } catch (error) {
+            logger.error('Failed to duplicate folder', { folderId, error })
+            failed.push({ name: folder.name, reason: getErrorMessage(error, 'Try again.') })
+          }
         }
 
         for (const workflowId of workflowIds) {
@@ -253,26 +224,35 @@ export function useWorkflowListOperations(workspaceId: string) {
             logger.warn('Workflow not found, skipping', { workflowId })
             continue
           }
-          const result = await duplicateWorkflowAsync({
-            workspaceId,
-            sourceId: workflowId,
-            name: `${workflow.name} (Copy)`,
-            description: workflow.description,
-            folderId: workflow.folderId,
-            newId: generateId(),
-          })
-          duplicatedWorkflowIds.push(result.id)
+          try {
+            const result = await duplicateWorkflowAsync({
+              workspaceId,
+              sourceId: workflowId,
+              name: `${workflow.name} (Copy)`,
+              description: workflow.description,
+              folderId: workflow.folderId,
+              newId: generateId(),
+            })
+            duplicatedWorkflowIds.push(result.id)
+          } catch (error) {
+            logger.error('Failed to duplicate workflow', { workflowId, error })
+            failed.push({ name: workflow.name, reason: getErrorMessage(error, 'Try again.') })
+          }
         }
+
+        toastFailedItems('duplicate', failed, folderIds.length + workflowIds.length)
+        if (duplicatedWorkflowIds.length === 0 && duplicatedFolderIds.length === 0) return
 
         logger.info('Selection duplicated', {
           workflowCount: duplicatedWorkflowIds.length,
           folderCount: duplicatedFolderIds.length,
         })
-        if (duplicatedWorkflowIds.length === 1 && duplicatedFolderIds.length === 0)
+        if (
+          failed.length === 0 &&
+          duplicatedWorkflowIds.length === 1 &&
+          duplicatedFolderIds.length === 0
+        )
           openWorkflow(duplicatedWorkflowIds[0])
-      } catch (error) {
-        logger.error('Error duplicating selection', { error })
-        toast.error(getErrorMessage(error, 'Failed to duplicate'))
       } finally {
         busy.current.duplicating = false
         setIsDuplicating(false)
@@ -295,34 +275,45 @@ export function useWorkflowListOperations(workspaceId: string) {
           logger.warn('Folder not found for export', { folderId })
           return
         }
-        const workflowsToExport = collectWorkflowsInFolder(folderId, workflows, folders)
+        const workflowById = new Map(workflows.map((w) => [w.id, w]))
+        const workflowsToExport = collectWorkflowsInFolder(
+          folderId,
+          workflows,
+          Object.values(folders)
+        ).flatMap(({ id, folderId: parentId }) => {
+          const workflow = workflowById.get(id)
+          if (!workflow) return []
+          return [
+            {
+              id,
+              name: workflow.name,
+              description: workflow.description,
+              folderId: parentId === folderId ? null : parentId,
+            },
+          ]
+        })
         if (workflowsToExport.length === 0) {
           logger.warn('No workflows found in folder to export', { folderId })
           return
         }
-        const subfolders = collectSubfolders(folderId, folders)
-        const workflowById = new Map(workflows.map((w) => [w.id, w]))
-        const workflowExportData: WorkflowExportData[] = []
-        for (const collected of workflowsToExport) {
-          const workflowMeta = workflowById.get(collected.id)
-          if (!workflowMeta) continue
-          const exportData = await fetchWorkflowForExport(collected.id, {
-            name: workflowMeta.name,
-            description: workflowMeta.description,
-            folderId: collected.folderId === folderId ? null : collected.folderId,
-          })
-          if (exportData) workflowExportData.push(exportData)
-        }
-        if (workflowExportData.length === 0) {
-          logger.warn('No workflows were prepared for export', { folderId })
-          return
-        }
-        const zipBlob = await exportFolderToZip(folder.name, workflowExportData, subfolders)
+        const subfolders = collectSelectedFolders(
+          getChildFolders(folders, folderId).map((child) => child.id),
+          folders
+        )
+        const { exported, failed } = await fetchWorkflowsForExport(workflowsToExport)
+        const zipBlob = await exportFolderToZip(folder.name, exported, subfolders, (failure) =>
+          failed.push(failure)
+        )
+        toastFailedItems('export', failed, workflowsToExport.length)
+        if (failed.length === workflowsToExport.length) return
         downloadFile(zipBlob, `${sanitizePathSegment(folder.name)}-export.zip`, 'application/zip')
-        logger.info('Folder exported', { folderId, workflowCount: workflowExportData.length })
+        logger.info('Folder exported', {
+          folderId,
+          workflowCount: workflowsToExport.length - failed.length,
+        })
       } catch (error) {
         logger.error('Error exporting folder', { error })
-        toast.error(getErrorMessage(error, 'Failed to export folder'))
+        toast.error('Failed to export', { description: getErrorMessage(error, 'Try again.') })
       } finally {
         busy.current.exporting = false
         setExportingFolderId(null)

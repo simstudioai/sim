@@ -129,3 +129,8 @@
   display: inline-flex;
   color: var(--ui-ink);
 }
+
+.detail {
+  margin-inline-start: var(--spacing-8);
+  color: var(--ui-secondary);
+}

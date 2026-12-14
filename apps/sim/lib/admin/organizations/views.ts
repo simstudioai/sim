@@ -3,7 +3,15 @@ import type { InferSelectModel } from 'drizzle-orm'
 
 type AdminOrganizationSource = Pick<
   InferSelectModel<typeof organization>,
-  'id' | 'name' | 'slug' | 'logo' | 'orgUsageLimit' | 'storageUsedBytes' | 'createdAt' | 'updatedAt'
+  | 'id'
+  | 'name'
+  | 'slug'
+  | 'kind'
+  | 'logo'
+  | 'orgUsageLimit'
+  | 'storageUsedBytes'
+  | 'createdAt'
+  | 'updatedAt'
 >
 
 export function toAdminOrganization(org: AdminOrganizationSource) {
@@ -11,6 +19,7 @@ export function toAdminOrganization(org: AdminOrganizationSource) {
     id: org.id,
     name: org.name,
     slug: org.slug,
+    kind: org.kind,
     logo: org.logo,
     orgUsageLimit: org.orgUsageLimit,
     storageUsedBytes: org.storageUsedBytes,

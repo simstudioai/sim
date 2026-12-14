@@ -161,6 +161,11 @@ export { getWorkspaceUsageLimitAction } from '@/lib/billing/workspace-permission
 export { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 export { isMacPlatform } from '@/lib/core/utils/platform'
 export { getBaseUrl } from '@/lib/core/utils/urls'
+export {
+  collectSelectedFolders,
+  collectWorkflowsInFolder,
+  getChildFolders,
+} from '@/lib/folders/tree'
 /** The canvas chrome's shortcut definitions and the search panel's resource hooks. */
 export { type CommandId, createCommand } from '@/lib/global-commands/commands'
 export { createMcpToolId } from '@/lib/mcp/shared'
@@ -222,8 +227,9 @@ export {
   exportFolderToZip,
   extractWorkflowsFromFiles,
   extractWorkflowsFromZip,
+  type FailedItem,
   type FolderExportData,
-  fetchWorkflowForExport,
+  fetchWorkflowsForExport,
   generateWorkflowJson,
   persistImportedWorkflow,
   sanitizePathSegment,
@@ -246,6 +252,7 @@ export type {
   WorkflowSearchReplacementOption,
   WorkflowSearchReplaceSubflowUpdate,
 } from '@/lib/workflows/search-replace/types'
+export { describeScheduleDisable } from '@/lib/workflows/schedules/disable-reasons'
 export {
   getDependsOnFields,
   getTransitiveSubBlockDependents,
@@ -266,8 +273,10 @@ export {
 } from '@/lib/workflows/subblocks/display'
 export {
   buildCanonicalIndex,
-  buildCanonicalIndexForSurface,
   evaluateSubBlockCondition,
+} from '@sim/workflow-code/catalog/canonical-index'
+export {
+  buildCanonicalIndexForSurface,
   hasAdvancedValues,
   isSubBlockFeatureEnabled,
   isSubBlockVisibleForMode,
@@ -296,7 +305,7 @@ export {
 export { getCanonicalBlocksByCategory } from '@/blocks/registry'
 export type { BlockConfig, BlockIcon, SubBlockConfig } from '@/blocks/types'
 export { SELECTOR_TYPES_HYDRATION_REQUIRED } from '@/blocks/types'
-export { isAnnotationOnlyBlock } from '@/executor/constants'
+export { BlockType, isAnnotationOnlyBlock } from '@/executor/constants'
 export { useKnowledgeBase } from '@/hooks/kb/use-knowledge'
 export { useMcpTools } from '@/hooks/mcp/use-mcp-tools'
 export { useWorkspaceCredentials } from '@/hooks/queries/credentials'
@@ -322,6 +331,7 @@ export { useTablesList } from '@/hooks/queries/tables'
 export { getFolderMap } from '@/hooks/queries/utils/folder-cache'
 export { folderKeys } from '@/hooks/queries/utils/folder-keys'
 export {
+  canDuplicateAny,
   findLockedAncestorFolder,
   isFolderEffectivelyLocked,
   isFolderOrAncestorLocked,
@@ -347,15 +357,18 @@ export { useIsMobile } from '@/hooks/use-is-mobile'
 export { useOAuthReturnForWorkflow } from '@/hooks/use-oauth-return'
 export { useOperationAccess } from '@/hooks/use-operation-access'
 export { usePermissionConfig } from '@/hooks/use-permission-config'
+export { usePostHog } from '@/hooks/use-posthog'
 export { useReactiveConditions } from '@/hooks/use-reactive-conditions'
 export { useSandboxBlockConstraints } from '@/hooks/use-sandbox-block-constraints'
 export { useSelectorDisplayName } from '@/hooks/use-selector-display-name'
 export { useWorkspaceWorkflowsRoom } from '@/hooks/use-workspace-workflows-room'
+export { toastFailedItems } from '@/hooks/workflow-actions/toast-failed-items'
 export { useCanDelete } from '@/hooks/workflow-actions/use-can-delete'
 export { useDeleteSelection } from '@/hooks/workflow-actions/use-delete-selection'
 export { useExportSelection } from '@/hooks/workflow-actions/use-export-selection'
 export { useExportWorkflow } from '@/hooks/workflow-actions/use-export-workflow'
-export { getModelSunsetStatus } from '@/providers/models'
+export { getModelSuccessor, getModelSunsetStatus } from '@/providers/models'
+export { getPiModelSuccessor } from '@/providers/pi-successor'
 export { useCanvasModeStore } from '@/stores/canvas-mode'
 export { PANEL_WIDTH, TERMINAL_HEIGHT } from '@/stores/constants'
 export {
@@ -384,6 +397,7 @@ export { useVariablesStore } from '@/stores/variables/store'
 export { useWorkflowSearchReplaceStore } from '@/stores/workflow-search-replace/store'
 export { getWorkflowWithValues } from '@/stores/workflows'
 export { prepareBlockState } from '@/stores/workflows/prepare-block-state'
+export { copyBlocks, preparePasteData } from '@/stores/workflows/registry/clipboard'
 export { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 export type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 export { generateCreativeWorkflowName } from '@/stores/workflows/registry/utils'

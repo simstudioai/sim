@@ -88,7 +88,7 @@ export function OAuthConnectModal({
           <CopyField
             label='Environment URL'
             value={connect.environment.value}
-            hint='This connection is locked to the environment selected by the workflow or credential.'
+            hint='Set by the workflow or credential.'
           />
         ) : (
           <TextField
@@ -100,7 +100,7 @@ export function OAuthConnectModal({
             autoComplete='off'
             required
             error={connect.environment.error}
-            hint='This credential is restricted to one public-cloud Dataverse environment.'
+            hint='This credential works with one public-cloud environment only.'
           />
         ))}
       {connect.redirectUri && <CopyField label='Redirect URI' value={connect.redirectUri} />}

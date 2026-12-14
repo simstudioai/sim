@@ -59,7 +59,7 @@ export function SkillInput({
 }: SkillInputProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const { workspaceId } = useWorkflowScope()
-  const { config: permissionConfig } = usePermissionConfig()
+  const { isCapabilityAllowed } = usePermissionConfig()
   const { data: workspaceSkills = [] } = useSkills(workspaceId)
   const [value, setValue] = useSubBlockValue<StoredSkill[]>(blockId, subBlockId)
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -80,7 +80,7 @@ export function SkillInput({
   const selectedSkills =
     isPreview && previewValue ? toStoredSkills(previewValue) : toStoredSkills(value)
   const selectedIds = new Set(selectedSkills.map((skill) => skill.skillId))
-  const skillsDisabled = permissionConfig.disableSkills
+  const skillsDisabled = !isCapabilityAllowed('skills.use')
   const editable = !disabled && !isPreview
 
   const options = skillsDisabled

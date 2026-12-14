@@ -145,6 +145,8 @@ export function TableList({ workspaceId }: TableListProps) {
   const now = useMinuteClock()
   const access = useResourceListAccess(workspaceId, 'hideTablesTab')
   const canEdit = access.canEdit
+  const canCreateTable = canEdit && access.isCapabilityAllowed('tables.create')
+  const canExportTable = access.isCapabilityAllowed('tables.export')
 
   // A `workspace-tables-changed` broadcast refetches the list and its folders, as legacy's does.
   useWorkspaceTablesRoom(workspaceId)
@@ -484,12 +486,16 @@ export function TableList({ workspaceId }: TableListProps) {
         disabled: !canEdit,
         onSelect: () => listRename.startRename(table.id, table.name),
       },
-      {
-        id: 'export',
-        label: 'Export CSV',
-        icon: 'I049',
-        onSelect: () => void exportCsv(table),
-      },
+      ...(canExportTable
+        ? [
+            {
+              id: 'export',
+              label: 'Export CSV',
+              icon: 'I049' as const,
+              onSelect: () => void exportCsv(table),
+            },
+          ]
+        : []),
       ...(canEdit
         ? [
             {
@@ -643,26 +649,34 @@ export function TableList({ workspaceId }: TableListProps) {
           disabled: createFolder.isPending,
           onSelect: () => void handleCreateFolder(),
         },
-        {
-          id: 'new-table',
-          label: 'New table',
-          icon: 'I074',
-          disabled: createTable.isPending,
-          onSelect: () => void handleCreateTable(),
-        },
+        ...(canCreateTable
+          ? [
+              {
+                id: 'new-table',
+                label: 'New table',
+                icon: 'I074' as const,
+                disabled: createTable.isPending,
+                onSelect: () => void handleCreateTable(),
+              },
+            ]
+          : []),
       ]
     : []
 
   usePageCommands(
     canEdit && !access.hidden
       ? [
-          {
-            id: 'tables-new-table',
-            label: 'New table',
-            run: () => {
-              if (!createTable.isPending) void handleCreateTable()
-            },
-          },
+          ...(canCreateTable
+            ? [
+                {
+                  id: 'tables-new-table',
+                  label: 'New table',
+                  run: () => {
+                    if (!createTable.isPending) void handleCreateTable()
+                  },
+                },
+              ]
+            : []),
           {
             id: 'tables-new-folder',
             label: 'New folder',
@@ -729,7 +743,7 @@ export function TableList({ workspaceId }: TableListProps) {
           New folder
         </Button>
       )}
-      {canEdit && (
+      {canCreateTable && (
         <Button
           variant='outline'
           disabled={createTable.isPending}
@@ -849,14 +863,14 @@ export function TableList({ workspaceId }: TableListProps) {
         }
         description={(target) =>
           target.kind === 'table'
-            ? `Are you sure you want to delete ${target.table.name}? All ${target.table.rowCount.toLocaleString(LOCALE)} rows will be removed. You can restore it from Recently Deleted in Settings.`
+            ? `Are you sure you want to delete ${target.table.name}? All ${target.table.rowCount.toLocaleString(LOCALE)} rows will be removed. You can restore it from Recently deleted in Settings.`
             : target.kind === 'folder'
-              ? `Are you sure you want to delete ${target.folder.name}? Every table and subfolder inside it will be deleted too. You can restore those tables from Recently Deleted in Settings.`
+              ? `Are you sure you want to delete ${target.folder.name}? Every table and subfolder inside it will be deleted too. You can restore those tables from Recently deleted in Settings.`
               : `Are you sure you want to delete ${target.name}? ${
                   target.folderIds.length
                     ? 'Every table and subfolder inside the selected folders will be deleted too.'
                     : 'All of their rows will be removed.'
-                } You can restore those tables from Recently Deleted in Settings.`
+                } You can restore those tables from Recently deleted in Settings.`
         }
         confirmLabel='Delete'
         pendingLabel='Deleting…'

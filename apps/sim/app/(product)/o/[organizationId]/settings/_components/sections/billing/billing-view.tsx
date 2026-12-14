@@ -136,7 +136,7 @@ export function BillingView({
             </SettingsRow>
           )}
           <SettingsRow
-            label='Payment method'
+            label={billing.paymentMethodLabel}
             description='Update your card and billing details, and see every invoice, in Stripe'
           >
             <Button

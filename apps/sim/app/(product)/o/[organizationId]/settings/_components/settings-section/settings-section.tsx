@@ -94,6 +94,12 @@ const SECTIONS: Record<ClientSettingsSectionKey, ComponentType<SettingsSectionPr
         '@/app/(product)/o/[organizationId]/settings/_components/sections/data-drains/data-drains-section'
       )
   ),
+  meetings: dynamic(
+    () =>
+      import(
+        '@/app/(product)/o/[organizationId]/settings/_components/sections/meetings/meetings-section'
+      )
+  ),
 }
 
 interface OrganizationSettingsSectionProps extends SettingsSectionProps {

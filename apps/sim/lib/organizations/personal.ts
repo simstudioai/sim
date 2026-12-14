@@ -10,13 +10,16 @@ import {
   knowledgeExternalGroup,
   mcpServerOauth,
   mcpServers,
+  meeting,
   member,
   mothershipBenchmarks,
   mothershipMemorySelections,
   mothershipMemorySpaces,
   organization,
   organizationAccessRequestSettings,
+  organizationMemberActivityDaily,
   organizationSearchHistory,
+  organizationSearchIntegrationDaily,
   organizationSearchMcpInvocation,
   pendingCredentialDraft,
   permissionAccessRequest,
@@ -283,10 +286,11 @@ export async function convertPersonalOrganizationToTeamTx(
  *   personal workspace ({@link rehomePersonalOrganizationChatsTx}), staying private workspace chats
  *   that outlive any team. A chat of anyone else, which a personal organization cannot hold, is
  *   left to refuse the join rather than move.
- * - {@link OWNER_PRIVATE_CONTENT} is read only by its owner (every read filters on the owner's user
- *   id as well as the organization) and is exported by no drain: memory spaces and benchmarks. It
- *   moves into the target unchanged, still visible only to its owner. None of these tables holds a
- *   unique key scoped by organization, so moving can never collide.
+ * - {@link OWNER_PRIVATE_CONTENT} is read only by its owner and whoever they share it with (every
+ *   read filters on the owner's user id or an explicit share, as well as the organization) and is
+ *   exported by no drain: memory spaces, benchmarks and recorded meetings. It moves into the target
+ *   unchanged, still visible only to the same people. None of these tables holds a unique key
+ *   scoped by organization, so moving can never collide.
  * - {@link KEYED_OWNER_STATE} is per-person state keyed within the organization. It moves except
  *   where the person already holds a row under the same key in the target, which stays
  *   authoritative.
@@ -294,7 +298,7 @@ export async function convertPersonalOrganizationToTeamTx(
  *   the organization's Search index (its knowledge base, connector caches, per-member connector
  *   state, external directory mirrors and the connections that sync it), its go links, its managed
  *   MCP servers, credential grants and connect drafts on its connections, its Search MCP activity
- *   log, access-request opt-out and the access requests filed against it. Moving any of it would
+ *   log and adoption counts, access-request opt-out and the access requests filed against it. Moving any of it would
  *   publish it to the team (and collide with the team's own Search index and go link names), and
  *   none of it has a workspace to stay with or any meaning outside the organization, so it is
  *   deleted with the personal organization; stored objects of its files and documents are queued
@@ -303,6 +307,7 @@ export async function convertPersonalOrganizationToTeamTx(
 const OWNER_PRIVATE_CONTENT: ReadonlyArray<{ table: PgTable; organizationId: PgColumn }> = [
   { table: mothershipMemorySpaces, organizationId: mothershipMemorySpaces.organizationId },
   { table: mothershipBenchmarks, organizationId: mothershipBenchmarks.organizationId },
+  { table: meeting, organizationId: meeting.organizationId },
 ]
 
 const KEYED_OWNER_STATE: ReadonlyArray<{
@@ -349,6 +354,14 @@ const ORGANIZATION_BOUND_CONTENT: ReadonlyArray<{ table: PgTable; organizationId
     organizationId: organizationAccessRequestSettings.organizationId,
   },
   { table: permissionAccessRequest, organizationId: permissionAccessRequest.organizationId },
+  {
+    table: organizationMemberActivityDaily,
+    organizationId: organizationMemberActivityDaily.organizationId,
+  },
+  {
+    table: organizationSearchIntegrationDaily,
+    organizationId: organizationSearchIntegrationDaily.organizationId,
+  },
 ]
 
 /** Rows each table moved into the target or had deleted, keyed by table name. */
@@ -487,7 +500,7 @@ export async function findCascadingOrganizationContentTx(
  * deletion would delete must hold none of them by now (its membership aside), checked in one
  * statement. Every such table is moved (chats and runs into the owner's workspace, the rest into
  * the target), keyed, deleted as organization-bound (above), or refused on personal organizations
- * by migrations 0458 and 0459 (`personal-organization-join.integration.ts` proves the
+ * by migrations 0502 and 0503 (`personal-organization-join.integration.ts` proves the
  * classification is complete), so this only refuses a join over rows written around those guards,
  * rather than losing them.
  */

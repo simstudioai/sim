@@ -167,7 +167,7 @@ export function ChartCanvas({
     } catch (failure) {
       controllerRef.current?.dispose()
       controllerRef.current = null
-      setError(getErrorMessage(failure, 'Unable to render chart'))
+      setError(getErrorMessage(failure, 'Failed to load chart'))
     }
   })
   const onChartReady = useEffectEvent((chart: EChartsType) => applyOption(chart, optionKey))
@@ -204,7 +204,7 @@ export function ChartCanvas({
         onChartReady(chart)
       })
       .catch((failure) => {
-        if (active) setError(getErrorMessage(failure, 'Unable to render chart'))
+        if (active) setError(getErrorMessage(failure, 'Failed to load chart'))
       })
     return () => {
       active = false

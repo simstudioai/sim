@@ -1,6 +1,6 @@
 import { ADMIN_API_ACTOR_ID, AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, user, userStats } from '@sim/db/schema'
+import { member, organization, user, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, count, eq } from 'drizzle-orm'
 import {
@@ -13,6 +13,7 @@ import {
   WorkspaceSetChangedDuringAddError,
 } from '@/lib/admin/organization-membership'
 import { adminOrganizationOperations } from '@/lib/admin/organizations/operations'
+import { asPersonalOrganizationRefusal } from '@/lib/admin/organizations/personal'
 import { toAdminMemberDetail } from '@/lib/admin/organizations/views'
 import { type AdminPageInput, adminPagination } from '@/lib/admin/pagination'
 import { requireAdminOrganization, requireAdminUser } from '@/lib/admin/records'
@@ -91,6 +92,7 @@ export const addAdminOrganizationMember = defineAdminUseCase(
       email: user.email,
     })
 
+    /** A personal organization is retired when its owner is added, so only a team counts. */
     const [existingMember] = await db
       .select({
         id: member.id,
@@ -99,7 +101,8 @@ export const addAdminOrganizationMember = defineAdminUseCase(
         organizationId: member.organizationId,
       })
       .from(member)
-      .where(eq(member.userId, userId))
+      .innerJoin(organization, eq(organization.id, member.organizationId))
+      .where(and(eq(member.userId, userId), eq(organization.kind, 'team')))
       .limit(1)
 
     if (existingMember) {
@@ -156,7 +159,7 @@ export const addAdminOrganizationMember = defineAdminUseCase(
             "The user's workspaces changed while adding them — retry the add."
           )
         }
-        throw error
+        throw asPersonalOrganizationRefusal(error)
       }
     )
 
@@ -283,6 +286,9 @@ export const updateAdminOrganizationMember = defineAdminUseCase(
       .set({ role })
       .where(eq(member.id, memberId))
       .returning()
+      .catch((error: unknown) => {
+        throw asPersonalOrganizationRefusal(error)
+      })
 
     const [userData] = await db
       .select({ name: user.name, email: user.email })
@@ -334,6 +340,7 @@ export const removeAdminOrganizationMember = defineAdminUseCase(
       userId,
       organizationId,
       memberId,
+      actor: { type: 'system', name: 'Admin API' },
       skipBillingLogic,
     })
     deliverRunStops(result.stoppedRuns)

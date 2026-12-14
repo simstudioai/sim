@@ -1,7 +1,7 @@
 import { dbReplica } from '@sim/db'
 import { copilotChats, copilotMessages, organizationSearchMcpInvocation } from '@sim/db/schema'
+import { assertValidTimezone } from '@sim/utils/timezone'
 import { sql } from 'drizzle-orm'
-import { assertValidTimezone } from '@/lib/core/utils/timezone'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 
 interface SearchActivityOwner {

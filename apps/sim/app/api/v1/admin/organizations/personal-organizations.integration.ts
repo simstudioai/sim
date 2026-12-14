@@ -20,7 +20,6 @@ import { PATCH as patchDataRetention } from '@/app/api/v1/admin/organizations/[i
 import { POST as ADD_MEMBER } from '@/app/api/v1/admin/organizations/[id]/members/route'
 import { DELETE, PATCH } from '@/app/api/v1/admin/organizations/[id]/route'
 import { PATCH as patchSessionPolicy } from '@/app/api/v1/admin/organizations/[id]/session-policy/route'
-import { PATCH as patchWhitelabel } from '@/app/api/v1/admin/organizations/[id]/whitelabel/route'
 import { GET, POST } from '@/app/api/v1/admin/organizations/route'
 
 const userIds: string[] = []
@@ -195,12 +194,6 @@ describe('Admin API with personal organizations', () => {
       patch: patchSessionPolicy,
       body: { maxSessionHours: 72, idleTimeoutHours: 48 },
       column: organization.sessionPolicySettings,
-    },
-    {
-      path: 'whitelabel',
-      patch: patchWhitelabel,
-      body: { brandName: 'Acme' },
-      column: organization.whitelabelSettings,
     },
   ])(
     'refuses $path team configuration on a personal organization',

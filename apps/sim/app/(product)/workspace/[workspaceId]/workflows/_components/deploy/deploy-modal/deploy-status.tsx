@@ -18,11 +18,11 @@ export function DeployStatus({ isDeployed, attemptStatus, attemptError }: Deploy
   if (attemptStatus === 'preparing' || attemptStatus === 'activating') {
     const meaning = attemptError
       ? isDeployed
-        ? 'Retrying automatically. The current version stays live until cutover completes.'
-        : 'Retrying automatically. The workflow goes live once activation completes.'
+        ? 'Retrying automatically. The current version stays live until the new one is ready.'
+        : 'Retrying automatically. The workflow is not live yet.'
       : isDeployed
-        ? 'A new version is being prepared. The current version stays live until cutover completes.'
-        : 'Triggers and schedules are being registered. The workflow goes live once activation completes.'
+        ? 'Preparing a new version. The current one stays live until it is ready.'
+        : 'Setting up triggers and schedules. The workflow is not live yet.'
     return (
       <InlineNotice
         intent='warning'
@@ -34,10 +34,10 @@ export function DeployStatus({ isDeployed, attemptStatus, attemptError }: Deploy
     return (
       <InlineNotice
         intent='danger'
-        message={`${attemptError || 'Deployment preparation failed.'} ${
+        message={`${attemptError || 'Deployment failed'} ${
           isDeployed
-            ? 'The previously deployed version is still live.'
-            : 'The workflow remains undeployed.'
+            ? 'The previous version is still live.'
+            : 'The workflow is not deployed.'
         }`}
       />
     )

@@ -76,6 +76,7 @@ function organizationLandingHref(organization: PlatformOrganization): string | n
   const { mothershipAvailable, navFlags } = organization
   const routes = organizationRoutes(organization.organization.id)
   if (mothershipAvailable) return routes.home
+  if (navFlags.meetings) return routes.meetings
   if (navFlags.people) return routes.people
   return navFlags.simLinks ? routes.simLinks : null
 }

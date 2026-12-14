@@ -1,6 +1,6 @@
 'use client'
 
-import '@sim/emcn/components/code/code.css'
+import '@sim/emcn-legacy/components/code/code.css'
 import type { CSSProperties } from 'react'
 import {
   type BaseCodeOptions,
@@ -8,7 +8,7 @@ import {
   registerCustomTheme,
   type ThemeTypes,
 } from '@pierre/diffs'
-import { buildCodeTokenZedTheme, buildSyntaxTheme, CODE_TOKEN_COLORS } from '@sim/emcn/syntax-theme'
+import { buildCodeTokenZedTheme, buildSyntaxTheme, CODE_TOKEN_COLORS } from '@sim/emcn-legacy/components/code/syntax-theme'
 import { useTheme } from 'next-themes'
 
 /**

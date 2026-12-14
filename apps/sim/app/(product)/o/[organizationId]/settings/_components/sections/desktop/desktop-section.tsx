@@ -1,6 +1,13 @@
 'use client'
 
 import { useEffect } from 'react'
+import {
+  MEETING_SHORTCUTS,
+  type MeetingShortcut,
+  type MeetingShortcutAction,
+  QUICK_CHAT_SHORTCUTS,
+  type QuickChatShortcut,
+} from '@sim/desktop-bridge'
 import { FailureNotice } from '@sim/emcn/status'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
@@ -12,6 +19,7 @@ import {
   type DesktopPreferenceKey,
   type DesktopPreferences,
   getDesktopBridge,
+  getDesktopPlatform,
   getDesktopShellVersion,
   useComputerUseStatus,
   useDesktopPreferenceMutation,
@@ -23,6 +31,21 @@ import {
   ComputerUseActivity,
   ComputerUseSettings,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/desktop/computer-use'
+import { ShortcutRow } from '@/app/(product)/o/[organizationId]/settings/_components/sections/desktop/shortcut-row'
+
+const MEETING_SHORTCUT_ROWS: { action: MeetingShortcutAction; label: string; description: string }[] =
+  [
+    {
+      action: 'record',
+      label: 'Record meeting shortcut',
+      description: 'Start recording a meeting from anywhere',
+    },
+    {
+      action: 'hide',
+      label: 'Hide meeting shortcut',
+      description: 'Hide the meeting window from anywhere',
+    },
+  ]
 
 interface DesktopData {
   preferences: DesktopPreferences
@@ -70,6 +93,21 @@ export default function DesktopSection({ organization }: SettingsSectionProps) {
       setPreferences
     )
 
+  const { pending: quickChatShortcutPending, mutate: setQuickChatShortcut } =
+    useDesktopPreferenceMutation(
+      async (bridge, shortcut: QuickChatShortcut | null) =>
+        bridge.settings.setQuickChatShortcut?.(shortcut),
+      'Could not update the quick chat shortcut',
+      setPreferences
+    )
+  const { pending: meetingShortcutPending, mutate: setMeetingShortcut } =
+    useDesktopPreferenceMutation(
+      async (bridge, action: MeetingShortcutAction, shortcut: MeetingShortcut | null) =>
+        bridge.settings.setMeetingShortcut?.(action, shortcut),
+      'Could not update the meeting shortcut',
+      setPreferences
+    )
+
   if (failed)
     return (
       <>
@@ -80,6 +118,11 @@ export default function DesktopSection({ organization }: SettingsSectionProps) {
   if (!data) return <SettingsPageHeader />
 
   const { preferences } = data
+  const { meetingShortcuts } = preferences
+  const tray =
+    getDesktopPlatform() === 'win32'
+      ? { label: 'Show Sim in the system tray', where: 'the system tray' }
+      : { label: 'Show Sim in the menu bar', where: 'the menu bar' }
   const settings = getDesktopBridge()?.settings
   const shellVersion = getDesktopShellVersion()
   const notificationsOff = !preferences.notificationsEnabled
@@ -117,8 +160,8 @@ export default function DesktopSection({ organization }: SettingsSectionProps) {
           />
         )}
         <SwitchRow
-          label='Show Sim in the menu bar'
-          description='Open recent chats from an icon in the menu bar'
+          label={tray.label}
+          description={`Open recent chats from an icon in ${tray.where}`}
           checked={preferences.trayEnabled}
           disabled={preferencePending}
           onCheckedChange={(checked) => void setPreference('trayEnabled', checked)}
@@ -130,6 +173,30 @@ export default function DesktopSection({ organization }: SettingsSectionProps) {
           disabled={preferencePending}
           onCheckedChange={(checked) => void setPreference('autoDownloadUpdates', checked)}
         />
+        {preferences.quickChatShortcut !== undefined && (
+          <ShortcutRow
+            label='Quick chat shortcut'
+            description='Open a quick chat from anywhere'
+            value={preferences.quickChatShortcut}
+            options={QUICK_CHAT_SHORTCUTS}
+            available={preferences.quickChatShortcutAvailable}
+            disabled={quickChatShortcutPending}
+            onChange={(shortcut) => void setQuickChatShortcut(shortcut)}
+          />
+        )}
+        {meetingShortcuts &&
+          MEETING_SHORTCUT_ROWS.map(({ action, label, description }) => (
+            <ShortcutRow<MeetingShortcut>
+              key={action}
+              label={label}
+              description={description}
+              value={meetingShortcuts[action].shortcut}
+              options={MEETING_SHORTCUTS[action]}
+              available={meetingShortcuts[action].available}
+              disabled={meetingShortcutPending}
+              onChange={(shortcut) => void setMeetingShortcut(action, shortcut)}
+            />
+          ))}
       </SettingsSection>
       {settings?.setFullFileAccess && (
         <SettingsSection title='Local files'>

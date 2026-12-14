@@ -4,6 +4,7 @@ import { type ChangeEvent, useRef } from 'react'
 import { InlineNotice } from '@sim/emcn/status'
 import {
   type FileUploadValue,
+  type FileValueUpdate,
   formatUploadedFileSize,
   useFileUpload,
 } from '@/app/(product)/_lib/data/workflow-editor/uploads'
@@ -23,6 +24,8 @@ interface FileUploadProps {
   multiple?: boolean
   /** In megabytes. */
   maxSize?: number
+  /** Combined limit in megabytes for every file on the field; it also caps any single file. */
+  maxTotalSize?: number
   /** Blocks new uploads (and unpublishable workspace files) unless S3 or Blob is configured. */
   requiresCloudStorage?: boolean
   /** A sibling folder field narrowing the picker, and the switch saying whether it descends. */
@@ -32,7 +35,8 @@ interface FileUploadProps {
   disabled?: boolean
   /** Controlled value; with `onValueChange` the sub-block store is left alone. */
   value?: FileUploadValue
-  onValueChange?: (value: FileUploadValue) => void
+  /** Returns false when the caller could not write the value, so nothing changed. */
+  onValueChange?: (update: FileValueUpdate) => boolean
 }
 
 /** Shortens a long file name in the middle, keeping its start and its extension. */
@@ -53,6 +57,7 @@ export function FileUpload({
   acceptedTypes = '*',
   multiple = false,
   maxSize = DEFAULT_MAX_SIZE_MB,
+  maxTotalSize,
   requiresCloudStorage = false,
   folderScope,
   isPreview = false,
@@ -69,6 +74,7 @@ export function FileUpload({
     acceptedTypes,
     multiple,
     maxSize,
+    maxTotalSize,
     requiresCloudStorage,
     folderScope,
     isPreview,
@@ -121,7 +127,7 @@ export function FileUpload({
       )}
       {upload.showFolderScopeNotice && (
         <p className={styles.note} data-type='T052'>
-          Choose one available folder to upload a new file. Existing files can still be selected.
+          Choose one available folder to upload a new file.
         </p>
       )}
       {upload.uploadError && <InlineNotice intent='danger' message={upload.uploadError.message} />}
@@ -145,7 +151,6 @@ export function FileUpload({
                     valuePath: [index, 'name'],
                     label,
                   })}
-                  deleting={upload.deletingPaths.has(file.path || '')}
                   removeDisabled={controlsDisabled}
                   onRemove={() => void upload.removeFile(file)}
                 />
@@ -199,14 +204,13 @@ export function FileUpload({
             valuePath: [],
             label: singleLabel,
           })}
-          deleting={upload.deletingPaths.has(singleFile.path || '')}
           removeDisabled={controlsDisabled}
           onRemove={() => void upload.removeFile(singleFile)}
           replace={
             <FilePicker
               picker={picker}
               purpose='replace'
-              disabled={controlsDisabled || upload.deletingPaths.has(singleFile.path || '')}
+              disabled={controlsDisabled}
               uploadBlocked={upload.uploadBlocked}
               onSelect={upload.selectFile}
               onUpload={openFileDialog}

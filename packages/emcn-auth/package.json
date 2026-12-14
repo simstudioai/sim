@@ -20,6 +20,7 @@
     "./loading": "./src/components/loading/loading.tsx",
     "./navigation": "./src/components/navigation/navigation.tsx",
     "./notification": "./src/components/notification/notification.tsx",
+    "./otp": "./src/components/otp/otp.tsx",
     "./resource": "./src/components/resource/resource.tsx",
     "./root": "./src/components/root/root.tsx",
     "./select": "./src/components/select/select.tsx",

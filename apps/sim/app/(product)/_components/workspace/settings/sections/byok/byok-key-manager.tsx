@@ -33,6 +33,8 @@ export interface ByokManagerKey {
   id: string
   name: string | null
   maskedKey: string
+  /** The server an endpoint provider's key points at. */
+  baseUrl: string | null
 }
 
 /** Independent key-management actions open to the viewer. */
@@ -44,7 +46,9 @@ export interface ByokManagerCapabilities {
 
 interface SaveKeyParams {
   providerId: BYOKProviderId
-  apiKey: string
+  /** Absent for an endpoint provider saved without a key. */
+  apiKey?: string
+  baseUrl?: string
   keyId?: string
   name: string
 }
@@ -82,7 +86,9 @@ interface KeyDialogProps {
 /** Adds a provider key or replaces one's secret, holding its own draft. */
 function KeyDialog({ provider, existing, description, onSave, onClose }: KeyDialogProps) {
   const [apiKey, setApiKey] = useState('')
+  const [baseUrl, setBaseUrl] = useState(existing?.baseUrl ?? '')
   const [name, setName] = useState(existing?.name ?? '')
+  const endpoint = provider.baseUrlPlaceholder !== undefined
   return (
     <Dialog
       open
@@ -94,12 +100,13 @@ function KeyDialog({ provider, existing, description, onSave, onClose }: KeyDial
         description ?? `Requests round-robin across every ${provider.name} key, stored encrypted`
       }
       confirmLabel='Save'
-      confirmDisabled={!apiKey.trim()}
+      confirmDisabled={endpoint ? !baseUrl.trim() : !apiKey.trim()}
       submitOnEnter
       onConfirm={() =>
         onSave({
           providerId: provider.id,
-          apiKey: apiKey.trim(),
+          apiKey: apiKey.trim() || undefined,
+          baseUrl: endpoint ? baseUrl.trim() : undefined,
           keyId: existing?.id,
           name: name.trim(),
         })
@@ -107,9 +114,19 @@ function KeyDialog({ provider, existing, description, onSave, onClose }: KeyDial
     >
       <AutofillDecoys />
       <FieldStack>
+        {endpoint && (
+          <TextField
+            label='Base URL'
+            required
+            placeholder={provider.baseUrlPlaceholder}
+            value={baseUrl}
+            onChange={setBaseUrl}
+          />
+        )}
         <SecretField
           label='API key'
-          required
+          required={!endpoint}
+          optional={endpoint}
           name='byok_api_key'
           placeholder={provider.placeholder}
           value={apiKey}
@@ -191,6 +208,8 @@ function useKeyDialogs({
 
 interface ByokProviderListProps {
   actions: ByokKeyActions
+  /** Whether the viewer's permission group allows a provider; a withheld one with keys stays listed. */
+  isProviderAllowed: (providerId: BYOKProviderId) => boolean
   /** Providers whose key this workspace inherits from its organization. */
   inheritedProviderIds: ReadonlySet<BYOKProviderId>
   searchTerm: string
@@ -202,6 +221,7 @@ interface ByokProviderListProps {
  * pool as a sub-view.
  */
 export function ByokProviderList({
+  isProviderAllowed,
   inheritedProviderIds,
   searchTerm,
   onOpenProvider,
@@ -217,6 +237,7 @@ export function ByokProviderList({
     rows: PROVIDERS.filter(
       (provider) =>
         section.ids.includes(provider.id) &&
+        (isProviderAllowed(provider.id) || providerKeys(provider.id).length > 0) &&
         (!term ||
           provider.name.toLowerCase().includes(term) ||
           provider.description.toLowerCase().includes(term))

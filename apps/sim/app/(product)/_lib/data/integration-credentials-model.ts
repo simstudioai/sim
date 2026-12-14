@@ -45,7 +45,7 @@ export function toWorkspaceIntegrationCredential(
     appId,
     description: credential.description ?? '',
     role: credential.status === 'pending' ? 'member' : (credential.role ?? 'member'),
-    status: 'active',
+    status: credential.needsReconnect ? 'needs_reauth' : 'active',
     scope: { kind: 'workspace', id: workspace.id, name: workspace.name },
     members: [],
   } satisfies Partial<IntegrationCredential>

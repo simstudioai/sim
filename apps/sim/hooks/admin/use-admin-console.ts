@@ -15,6 +15,7 @@ import {
   useAdminUsersByEmails,
   useBanUser,
   useImpersonateUser,
+  useResetUserTwoFactor,
   useSendPasswordReset,
   useSetUserRole,
   useUnbanUser,
@@ -36,6 +37,7 @@ const PAGE_SIZE = ADMIN_PAGE_SIZE
 type PendingUserAction =
   | { type: 'ban'; userId: string }
   | { type: 'role'; userId: string; nextRole: 'admin' | 'user' }
+  | { type: 'reset-two-factor'; userId: string }
 
 export const MOTHERSHIP_ENV_OPTIONS: { value: MothershipEnvironment; label: string }[] = [
   { value: 'default', label: 'Default' },
@@ -63,6 +65,7 @@ export function useAdminConsole({ onActionError }: UseAdminConsoleOptions = {}) 
   const unbanUser = useUnbanUser()
   const impersonateUser = useImpersonateUser()
   const sendPasswordReset = useSendPasswordReset()
+  const resetTwoFactor = useResetUserTwoFactor()
   const { recentEmails, recordImpersonation } = useRecentImpersonations()
   const { data: recentUsers } = useAdminUsersByEmails(recentEmails)
 
@@ -208,8 +211,28 @@ export function useAdminConsole({ onActionError }: UseAdminConsoleOptions = {}) 
     }
   }
 
+  /** Settles with the reset, for a dialog to hold on. A refusal stays on `resetTwoFactor.error`. */
+  const handleConfirmResetTwoFactor = async () => {
+    if (pendingAction?.type !== 'reset-two-factor') return
+    const email = pendingUser?.email ?? 'this user'
+    try {
+      await resetTwoFactor.mutateAsync({ userId: pendingAction.userId, email })
+      closePendingAction()
+      toast.success(`Two-factor reset for ${email}. They were signed out.`)
+    } catch {
+      return
+    }
+  }
+
   const pendingUserIds = new Set<string>()
-  for (const mutation of [setUserRole, banUser, unbanUser, impersonateUser, sendPasswordReset]) {
+  for (const mutation of [
+    setUserRole,
+    banUser,
+    unbanUser,
+    impersonateUser,
+    sendPasswordReset,
+    resetTwoFactor,
+  ]) {
     if (mutation.isPending && mutation.variables?.userId)
       pendingUserIds.add(mutation.variables.userId)
   }
@@ -236,6 +259,10 @@ export function useAdminConsole({ onActionError }: UseAdminConsoleOptions = {}) 
       nextRole: user.role === 'admin' ? 'user' : 'admin',
     })
   }
+  const startResetTwoFactor = (user: AdminUser) => {
+    resetTwoFactor.reset()
+    setPendingAction({ type: 'reset-two-factor', userId: user.id })
+  }
   const startBan = (user: AdminUser) => {
     banUser.reset()
     setBanReason('')
@@ -259,6 +286,7 @@ export function useAdminConsole({ onActionError }: UseAdminConsoleOptions = {}) 
     closePendingAction,
     currentPage,
     handleConfirmBan,
+    handleConfirmResetTwoFactor,
     handleConfirmRoleChange,
     handleImpersonate,
     handleImport,
@@ -278,6 +306,7 @@ export function useAdminConsole({ onActionError }: UseAdminConsoleOptions = {}) 
     pendingUserIds,
     provisionWarning,
     recentUsers,
+    resetTwoFactor,
     searchInput,
     searchQuery,
     sendPasswordReset,
@@ -292,6 +321,7 @@ export function useAdminConsole({ onActionError }: UseAdminConsoleOptions = {}) 
     setWorkflowId,
     settings,
     startBan,
+    startResetTwoFactor,
     startRoleChange,
     targetWorkspaceId,
     totalPages,

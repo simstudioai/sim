@@ -1,10 +1,13 @@
 'use client'
 
 import { createLogger } from '@sim/logger'
+import { SUBSCRIPTION_OFFER_PLAN_NAMES } from '@/lib/api/contracts/subscription-offers'
 import { signOut, useSession } from '@/lib/auth/client'
 import { useSessionExpiry } from '@/lib/auth/session-expiry'
+import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { useStopImpersonating } from '@/hooks/queries/admin-users'
+import { usePendingSubscriptionOffers } from '@/hooks/queries/subscription-offers'
 import { clearUserData } from '@/stores'
 
 const logger = createLogger('PlatformSession')
@@ -68,5 +71,24 @@ export function useImpersonation() {
           window.location.assign(APP_ENTRY_PATH)
         },
       }),
+  }
+}
+
+/** A plan offered to the signed-in viewer's verified email, and where to claim it. */
+export function usePendingSubscriptionOffer() {
+  const { data: session } = useSession()
+  const { billingEnabled } = useDeploymentShape()
+  // Offers are matched to a verified email, so an unverified viewer never has one to see.
+  const viewerId =
+    billingEnabled && session?.user?.emailVerified && !session.session?.impersonatedBy
+      ? session.user.id
+      : null
+  const { data } = usePendingSubscriptionOffers(viewerId)
+  const offer = data?.offers[0]
+  if (!offer) return null
+  const target = offer.organizationName ? ` for ${offer.organizationName}` : ''
+  return {
+    message: `Your ${SUBSCRIPTION_OFFER_PLAN_NAMES[offer.plan]} plan${target} is waiting for you.`,
+    href: `/offers/claim/${encodeURIComponent(offer.id)}`,
   }
 }

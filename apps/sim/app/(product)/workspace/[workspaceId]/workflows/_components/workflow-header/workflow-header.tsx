@@ -5,6 +5,7 @@ import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { type BreadcrumbItem, Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
+import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { useShallow } from 'zustand/react/shallow'
 import { toast } from '@/lib/toast/sink'
@@ -15,6 +16,7 @@ import { useRegisterGlobalCommands } from '@/app/(product)/_components/workspace
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { getMyAccessRequestHref } from '@/app/(product)/_lib/data/requests'
 import {
+  canDuplicateAny,
   createCommand,
   createLogger,
   generateWorkflowJson,
@@ -85,6 +87,7 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
   const workflow = workflows[workflowId]
   const workflowLocked = isWorkflowEffectivelyLocked(workflow ?? null, folders)
   const canMutateWorkflow = userPermissions.canEdit && !workflowLocked
+  const isInLockedFolder = Boolean(workflow && !canDuplicateAny([workflow], [], folders))
 
   const updateWorkflow = useUpdateWorkflow()
   const duplicateWorkflow = useDuplicateWorkflowMutation()
@@ -112,6 +115,7 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
       downloadJson(json, `${workflow.name.replace(/[^a-z0-9]/gi, '-')}.json`)
     } catch (error) {
       logger.error('Failed to export workflow as JSON', { error })
+      toast.error('Failed to export workflow')
     }
   }, [workflow, workflowId, workspaceId])
 
@@ -134,6 +138,9 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
       }
     } catch (error) {
       logger.error('Error duplicating workflow', { error })
+      toast.error(`Failed to duplicate "${workflow.name}"`, {
+        description: getErrorMessage(error, 'Try again.'),
+      })
     }
   }, [
     workflow,
@@ -157,7 +164,8 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
       id: 'duplicate',
       label: 'Duplicate workflow',
       icon: 'I006',
-      disabled: !userPermissions.canEdit || duplicateWorkflow.isPending,
+      disabled: !userPermissions.canEdit || duplicateWorkflow.isPending || isInLockedFolder,
+      disabledReason: isInLockedFolder ? 'Unlock the containing folder to duplicate' : undefined,
       onSelect: () => void duplicate(),
     },
     {
@@ -339,7 +347,7 @@ export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps
               icon: 'I136' as const,
               disabled: !hasBlocks || workflowLocked,
               disabledReason: workflowLocked
-                ? 'Workflow is locked at the row or folder level — release it from the workflow notification or folder menu'
+                ? 'Workflow is locked. Unlock it from the workflow notification or folder menu.'
                 : undefined,
               onSelect: toggleLock,
             },

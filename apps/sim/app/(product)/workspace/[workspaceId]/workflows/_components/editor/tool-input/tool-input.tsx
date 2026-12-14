@@ -38,7 +38,6 @@ import {
   getManagedMcpConnectorIcon,
   getOperationOptions,
   getParamsForToolOperation,
-  getProviderFromModel,
   getSubBlocksForToolInput,
   getToolIdForOperation,
   getToolMetadata,
@@ -62,7 +61,7 @@ import {
   type StoredTool,
   scopeCanonicalModesForTool,
   supportsForcedToolUse,
-  supportsToolUsageControl,
+  supportsToolUsageControlForModel,
   toolInputLogger,
   useAllowedMcpDomains,
   useCreateMcpServer,
@@ -107,8 +106,8 @@ import {
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/tool-picker'
 import { ToolUsageControl } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tool-input/usage-control'
 
-const UNSUPPORTED_CUSTOM_TOOL_MESSAGE = 'Custom tools are not supported by this block yet'
-const UNSUPPORTED_MCP_TOOL_MESSAGE = 'MCP tools are not supported by this block yet'
+const UNSUPPORTED_CUSTOM_TOOL_MESSAGE = 'This block does not support custom tools'
+const UNSUPPORTED_MCP_TOOL_MESSAGE = 'This block does not support MCP tools'
 const EMPTY_GROUPS: readonly ToolPickerGroup[] = []
 
 interface ToolInputProps {
@@ -338,31 +337,34 @@ export const ToolInput = memo(function ToolInput({
 
   const modelValue = useSubBlockStore((state) => state.getValue(blockId, 'model'))
   const model = typeof modelValue === 'string' ? modelValue : ''
-  const provider = model ? getProviderFromModel(model) : ''
-  const supportsToolControl =
-    blockType === 'mothership' || (provider ? supportsToolUsageControl(provider) : false)
+  const supportsToolControl = supportsToolUsageControlForModel(blockType, model)
   const supportsForce = blockType === 'mothership' || supportsForcedToolUse(model)
 
   const {
     filterBlocks,
-    config: permissionConfig,
+    isCapabilityAllowed,
     isLoading: isPermissionLoading,
   } = usePermissionConfig()
+  const canUseCustomTools = isCapabilityAllowed('custom_tools.use')
+  const canUseMcpTools = isCapabilityAllowed('mcp_tools.use')
   const { getDeniedOperations } = useOperationAccess()
 
   /**
-   * A tool block's operations with the ones the viewer's permission group denies. The picker
-   * removes denied operations, while a saved tool's selector hides them but keeps its own name.
+   * A tool block's operations with the ones the viewer may not pick: those the permission group
+   * denies, and retired operations the block keeps as `hidden` options so saved workflows stay
+   * valid. The picker removes them, while a saved tool's selector hides them but keeps its own name.
    */
   const getOperationChoices = useCallback(
     (block: BlockConfig | undefined) => {
       const options = getOperationOptions(block).filter((option) => option.id !== '')
+      const denied = getDeniedOperations(
+        block,
+        options.map((option) => option.id)
+      )
+      const hiddenIds = options.filter((option) => option.hidden).map((option) => option.id)
       return {
         options,
-        denied: getDeniedOperations(
-          block,
-          options.map((option) => option.id)
-        ),
+        denied: hiddenIds.length > 0 ? new Set([...denied, ...hiddenIds]) : denied,
       }
     },
     [getDeniedOperations]
@@ -631,7 +633,7 @@ export const ToolInput = memo(function ToolInput({
     if (!newToolId) return
     const newToolConfig = getToolMetadata(newToolId)
     if (!newToolConfig) return
-    const preservedParams = getParamsForToolOperation(tool, newToolConfig)
+    const preservedParams = getParamsForToolOperation(tool, newToolConfig, operation)
 
     if (tool.type === 'jira') {
       const subBlockStore = useSubBlockStore.getState()
@@ -736,7 +738,7 @@ export const ToolInput = memo(function ToolInput({
 
     if (
       mcpServerDrilldown &&
-      !permissionConfig.disableMcpTools &&
+      canUseMcpTools &&
       !mcpUnsupported &&
       mcpServers.some((server) => server.id === mcpServerDrilldown)
     ) {
@@ -825,7 +827,7 @@ export const ToolInput = memo(function ToolInput({
 
     const groups: ToolPickerGroup[] = []
     const actionItems: ToolPickerItem[] = []
-    if (!permissionConfig.disableCustomTools) {
+    if (canUseCustomTools) {
       actionItems.push({
         id: 'action-create-tool',
         label: 'Create tool',
@@ -835,7 +837,7 @@ export const ToolInput = memo(function ToolInput({
         onSelect: () => setCustomToolModalOpen(true),
       })
     }
-    if (!permissionConfig.disableMcpTools) {
+    if (canUseMcpTools) {
       actionItems.push({
         id: 'action-add-mcp',
         label: 'Add MCP server',
@@ -847,7 +849,7 @@ export const ToolInput = memo(function ToolInput({
     }
     if (actionItems.length > 0) groups.push({ id: 'actions', items: actionItems })
 
-    if (!permissionConfig.disableCustomTools && !customUnsupported && customTools.length > 0) {
+    if (canUseCustomTools && !customUnsupported && customTools.length > 0) {
       groups.push({
         id: 'custom-tools',
         heading: 'Custom Tools',
@@ -870,7 +872,7 @@ export const ToolInput = memo(function ToolInput({
       })
     }
 
-    if (!permissionConfig.disableMcpTools && !mcpUnsupported && mcpServers.length > 0) {
+    if (canUseMcpTools && !mcpUnsupported && mcpServers.length > 0) {
       const serverItems: ToolPickerItem[] = []
       for (const server of mcpServers) {
         if (!server.enabled) continue
@@ -945,7 +947,7 @@ export const ToolInput = memo(function ToolInput({
       })
     }
 
-    if (!permissionConfig.disableMcpTools && supportsAdvancedMcpServer) {
+    if (canUseMcpTools && supportsAdvancedMcpServer) {
       groups.push({
         id: 'advanced',
         heading: 'Advanced',
@@ -982,8 +984,8 @@ export const ToolInput = memo(function ToolInput({
     selectedTools,
     appendTool,
     handleSelectTool,
-    permissionConfig.disableCustomTools,
-    permissionConfig.disableMcpTools,
+    canUseCustomTools,
+    canUseMcpTools,
     mcpUnsupported,
     customUnsupported,
     supportsAdvancedMcpServer,
@@ -1085,7 +1087,7 @@ export const ToolInput = memo(function ToolInput({
 
         // The canonical name wins; the stored title only when nothing resolves.
         const toolDisplayName = isAdvancedMcpServer
-          ? (advancedMcpServer?.name ?? 'MCP Server (Advanced)')
+          ? (advancedMcpServer?.name ?? 'MCP server (advanced)')
           : (resolveStoredToolName(tool, { customTools, mcpToolNamesById }) ?? 'Unknown Tool')
 
         const displaySubBlocks: SubBlockConfig[] = isMcpFamily

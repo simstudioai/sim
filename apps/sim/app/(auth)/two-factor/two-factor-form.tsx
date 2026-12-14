@@ -1,15 +1,10 @@
 'use client'
 
 import { type FormEvent, useRef, useState } from 'react'
-import {
-  AuthButton,
-  AuthLinkButton,
-  AuthOTP,
-  AuthOTPGroup,
-  AuthOTPSlot,
-  AuthStack,
-  cn,
-} from '@sim/auth-ui'
+import { cn } from '@sim/emcn/lib/cn'
+import { AuthButton, AuthLinkButton } from '@sim/emcn-auth/button'
+import { AuthOTP, AuthOTPGroup, AuthOTPSlot } from '@sim/emcn-auth/otp'
+import { AuthStack } from '@sim/emcn-auth/stack'
 import { createLogger } from '@sim/logger'
 import { useSearchParams } from 'next/navigation'
 import {
@@ -233,7 +228,7 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
 
       {isSetup && <SetupDetails enrollment={step.enrollment} />}
 
-      <form onSubmit={handleSubmit} className='au:space-y-[var(--auth-group-gap)]'>
+      <form onSubmit={handleSubmit} className='au:flex au:flex-col au:gap-[var(--auth-group-gap)]'>
         <AuthField
           htmlFor={CODE_INPUT_ID}
           label={activeMethod === 'totp' ? 'Authentication code' : 'Backup code'}

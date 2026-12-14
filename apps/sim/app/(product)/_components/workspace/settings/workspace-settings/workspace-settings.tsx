@@ -58,7 +58,7 @@ function RestrictedSection({ workspaceId, restriction }: RestrictedSectionProps)
           requestable
             ? entry.pendingRequestId
               ? 'Your request is pending.'
-              : 'Ask an administrator for access.'
+              : 'Ask an admin for access.'
             : entry?.state === 'requestable'
               ? 'Access requests are paused for your organization.'
               : 'Your organization restricts this feature.'

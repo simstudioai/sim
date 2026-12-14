@@ -62,15 +62,19 @@ interface CredentialRowProps {
   onOpen?: () => void
 }
 
-/** One credential, captioned with how long its saved token has left when its vendor stated it. */
+/**
+ * One credential, captioned with Reconnect needed when its provider revoked it, else with how long
+ * its saved token has left when its vendor stated it.
+ */
 function CredentialRow({ providerId, credential, href, onOpen }: CredentialRowProps) {
   const expiryLabel = useSavedTokenExpiryLabel(credential.expiresAt)
+  const caption = credential.status === 'needs_reauth' ? 'Reconnect needed' : expiryLabel
   return href ? (
     <ActivityRow
       leading={<BrandMark providerId={providerId} />}
       title={credential.displayName}
       detail={credentialDescription(credential)}
-      textMetadata={expiryLabel}
+      textMetadata={caption}
       href={href}
     />
   ) : (
@@ -78,7 +82,7 @@ function CredentialRow({ providerId, credential, href, onOpen }: CredentialRowPr
       leading={<BrandMark providerId={providerId} />}
       title={credential.displayName}
       detail={credentialDescription(credential)}
-      textMetadata={expiryLabel}
+      textMetadata={caption}
       onOpen={() => onOpen?.()}
     />
   )

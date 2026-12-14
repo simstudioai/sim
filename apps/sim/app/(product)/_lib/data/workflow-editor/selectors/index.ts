@@ -14,6 +14,7 @@ export {
   SYSTEM_PACKAGE_PLACEHOLDER,
 } from '@/components/settings/sections/sandboxes/utils'
 export { shouldClearMissingOption } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/combobox/missing-option'
+export { resolveTypedOptionValue } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/combobox/typed-value'
 export { resolveMicrosoftDataverseCredentialPolicy } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/credential-selector/microsoft-dataverse-policy'
 export { staleSelectionOptions } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/dropdown/stale-selections'
 export type { FolderResourceType } from '@/lib/api/contracts/folders'
@@ -32,13 +33,18 @@ export {
   getProviderIdFromServiceId,
   type OAuthProvider,
 } from '@/lib/oauth'
-export { getMissingRequiredScopes } from '@/lib/oauth/utils'
+export {
+  getAdditionalToolScopes,
+  getMissingRequiredScopes,
+  getServiceConfigByServiceId,
+} from '@/lib/oauth/utils'
 export {
   NO_DENIED_OPERATIONS,
   OPERATION_SUBBLOCK_ID,
 } from '@/lib/permission-groups/operation-access'
 export { getSelectorManifestEntry, type SelectorKey } from '@/lib/selectors/manifest'
 export { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
+export { selectBlockPathOptions } from '@/lib/workflows/streaming/nested-output-options'
 export { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
 export { withCanonicalModes } from '@/lib/workflows/subblocks/visibility'
 export { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
@@ -67,6 +73,10 @@ export { useIntegrationAccess } from '@/hooks/use-integration-access'
 export { useOperationAccess } from '@/hooks/use-operation-access'
 export { usePermissionConfig } from '@/hooks/use-permission-config'
 export { useReactiveConditions } from '@/hooks/use-reactive-conditions'
+export { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+export { clusterOpenModelHosts } from '@/providers/open-models'
+export { getToolMetadata } from '@/tools/metadata'
+export { getToolIdForOperation } from '@/tools/params'
 export {
   getOAuthProviderIcon,
   getOAuthProviderName,

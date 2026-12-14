@@ -13,10 +13,10 @@ export {
 } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/tool-input/param-dependents'
 export {
   isAgentToolBlock,
-  isCoreAgentToolBlock,
   isCustomToolAlreadySelected,
   isMcpToolAlreadySelected,
   isWorkflowAlreadySelected,
+  supportsToolUsageControlForModel,
 } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/tool-input/utils'
 export { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 export { MCP_SERVER_ADVANCED_TOOL_TYPE } from '@/lib/mcp/shared'
@@ -33,9 +33,11 @@ export { resolveStoredToolName } from '@/lib/workflows/subblocks/display'
 export {
   type CanonicalMode,
   type CanonicalModeOverrides,
+  scopeCanonicalModesForTool,
+} from '@sim/workflow-code/catalog/canonical-index'
+export {
   reindexToolCanonicalModes,
   resolveDependencyValue,
-  scopeCanonicalModesForTool,
 } from '@/lib/workflows/subblocks/visibility'
 export { isUserSuppliedToolParam } from '@/lib/workflows/tool-input/param-visibility'
 export {
@@ -48,6 +50,7 @@ export {
   getAgentToolUsageControlMode,
   resolveAgentToolUsageControl,
 } from '@/lib/workflows/tool-input/usage-control'
+export { isCoreAgentToolBlock } from '@/blocks/agent-tools'
 export { isCustomBlockType } from '@/blocks/custom/build-config'
 export { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 export { getAllBlocks } from '@/blocks/registry'
@@ -72,11 +75,7 @@ export {
 export { useWorkflows } from '@/hooks/queries/workflows'
 export { useOperationAccess } from '@/hooks/use-operation-access'
 export { usePermissionConfig } from '@/hooks/use-permission-config'
-export {
-  getProviderFromModel,
-  supportsForcedToolUse,
-  supportsToolUsageControl,
-} from '@/providers/models'
+export { supportsForcedToolUse } from '@/providers/models'
 export { getToolMetadata } from '@/tools/metadata'
 export {
   buildSubBlocksFromJsonSchema,

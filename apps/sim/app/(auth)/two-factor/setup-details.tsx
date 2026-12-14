@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useState } from 'react'
-import { AuthReadonlyInput } from '@sim/auth-ui'
+import { AuthReadonlyInput } from '@sim/emcn-auth/input'
 import {
   BACKUP_CODES_HINT,
   readTotpSecret,
@@ -36,7 +36,7 @@ export function SetupDetails({ enrollment }: SetupDetailsProps) {
   }
 
   return (
-    <div className='au:space-y-[var(--auth-group-gap)]'>
+    <div className='au:flex au:flex-col au:gap-[var(--auth-group-gap)]'>
       <div className='au:flex au:justify-center'>
         <TwoFactorQrCode
           uri={enrollment.totpURI}
@@ -46,7 +46,7 @@ export function SetupDetails({ enrollment }: SetupDetailsProps) {
 
       {secret && <AuthReadonlyInput value={secret} label='Setup key' copyLabel='Copy setup key' />}
 
-      <div className='au:space-y-2'>
+      <div className='au:flex au:flex-col au:gap-2'>
         <div className='au:flex au:items-center au:justify-between au:gap-2'>
           <span id={labelId} className='au:text-[var(--auth-primary)] au:text-control'>
             Backup codes

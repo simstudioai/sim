@@ -34,6 +34,7 @@ import {
 interface Access {
   mothershipAvailable?: boolean
   memberScoped?: boolean
+  meetings?: boolean
   people?: boolean
   simLinks?: boolean
 }
@@ -41,6 +42,7 @@ interface Access {
 function organization({
   mothershipAvailable = true,
   memberScoped = true,
+  meetings = false,
   people = false,
   simLinks = false,
 }: Access = {}): PlatformOrganization {
@@ -89,7 +91,14 @@ function organization({
         whitelabeling: false,
       },
     },
-    navFlags: { people, simLinks, benchmark: false, platformAdmin: false, anonymous: false },
+    navFlags: {
+      meetings,
+      people,
+      simLinks,
+      benchmark: false,
+      platformAdmin: false,
+      anonymous: false,
+    },
     featureFlags: {
       dashboards: false,
       'workflow-tests': false,

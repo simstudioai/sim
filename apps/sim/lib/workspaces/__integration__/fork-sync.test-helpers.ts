@@ -15,7 +15,7 @@ import { admitWorkflowState, saveAdmittedWorkflowState } from '@/lib/workflows/p
 import {
   forkWorkspace,
   previewWorkspaceFork,
-} from '@/ee/workspace-forking/application/create-and-sync'
+} from '@/lib/workspace-forking/application/create-and-sync'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 /** Fixture user who administers the source workspace and owns every fork. */

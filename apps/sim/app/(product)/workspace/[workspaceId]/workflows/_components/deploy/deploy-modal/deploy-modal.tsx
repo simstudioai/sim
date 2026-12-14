@@ -123,7 +123,7 @@ function DeployDialog({
   const queryClient = useQueryClient()
   const { navigateToSettings } = useSettingsNavigation()
   const userPermissions = useUserPermissionsContext()
-  const { config: permissionConfig, isPublicApiDisabled } = usePermissionConfig()
+  const { isCapabilityAllowed, isPublicApiDisabled } = usePermissionConfig()
   const { data: workflowMap = {} } = useWorkflowMap(workspaceId)
   const workflow = workflowMap[workflowId]
 
@@ -144,9 +144,9 @@ function DeployDialog({
 
   const visibleTabs: { id: DeployTab; label: string }[] = [
     { id: 'general', label: 'General' },
-    ...(permissionConfig.hideDeployApi ? [] : [{ id: 'api' as const, label: 'API' }]),
-    ...(permissionConfig.hideDeployMcp ? [] : [{ id: 'mcp' as const, label: 'MCP' }]),
-    ...(!permissionConfig.hideDeployChatbot ? [{ id: 'chat' as const, label: 'Chat' }] : []),
+    ...(isCapabilityAllowed('deploy.api') ? [{ id: 'api' as const, label: 'API' }] : []),
+    ...(isCapabilityAllowed('deploy.mcp') ? [{ id: 'mcp' as const, label: 'MCP' }] : []),
+    ...(isCapabilityAllowed('deploy.chat') ? [{ id: 'chat' as const, label: 'Chat' }] : []),
   ]
   const current: DeployTab = visibleTabs.some((entry) => entry.id === tab) ? tab : 'general'
 
@@ -174,7 +174,7 @@ function DeployDialog({
   const attemptStatus = deploymentInfo?.latestDeploymentAttempt?.status
   const attemptError =
     deploymentInfo?.latestDeploymentAttempt?.error?.message ??
-    (attemptStatus === 'failed' ? 'Deployment preparation failed' : null)
+    (attemptStatus === 'failed' ? 'Deployment failed' : null)
 
   const isStillActive = (id: string) => useWorkflowRegistry.getState().activeWorkflowId === id
 
@@ -265,7 +265,7 @@ function DeployDialog({
           workflowId,
         })
         if (!check.passed) {
-          setDeployError(check.error || 'Pre-deploy validation failed')
+          setDeployError(check.error || 'Failed to validate workflow')
           return
         }
       }
@@ -572,7 +572,7 @@ function DeployDialog({
         target={chat.confirmingPassword}
         onClose={() => chat.setConfirmingPassword(false)}
         title='Change deployment password'
-        description='Are you sure you want to change the password for this deployment?'
+        description='The chat will be redeployed with the new password.'
         confirmLabel='Change password and redeploy'
         pendingLabel='Updating…'
         safe

@@ -79,6 +79,7 @@ import {
   useDeleteTable,
   useDeleteTableRowsAsync,
   useExportTable,
+  usePermissionConfig,
   useRenameTable,
   useRunColumn,
   useTableEventStream,
@@ -185,6 +186,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
   const permissions = useWorkspaceUserPermissions(workspaceId)
   const canEdit = permissions.canEdit
   const canAdmin = permissions.canAdmin
+  const canExport = usePermissionConfig().isCapabilityAllowed('tables.export')
 
   useTableEventStream({
     tableId,
@@ -532,7 +534,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
         await downloadExportResult(workspaceId, exported.id)
       } else {
         setExportPending(true)
-        toast.success('Export started — the download will begin when it finishes')
+        toast.success('Export started. The download will begin when it finishes.')
       }
       captureClientEvent('table_exported', { table_id: tableData.id, workspace_id: workspaceId })
     } catch (error) {
@@ -589,14 +591,18 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
 
   // Search's "This page" group, with the legacy palette's ids, labels and gates.
   usePageCommands([
-    {
-      id: 'table-export-csv',
-      label: 'Export CSV',
-      run: () => {
-        if (!tableData?.rowCount) return
-        void handleExportCsv()
-      },
-    },
+    ...(canExport
+      ? [
+          {
+            id: 'table-export-csv',
+            label: 'Export CSV',
+            run: () => {
+              if (!tableData?.rowCount) return
+              void handleExportCsv()
+            },
+          },
+        ]
+      : []),
     ...(canEdit
       ? [
           {
@@ -780,14 +786,16 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
         hiddenColumns={effectiveHiddenColumns}
         onChange={handleHiddenColumnsChange}
       />
-      <Button
-        size='sm'
-        iconLeft='I049'
-        disabled={!tableData || tableData.rowCount === 0}
-        onClick={() => void handleExportCsv()}
-      >
-        Export CSV
-      </Button>
+      {canExport && (
+        <Button
+          size='sm'
+          iconLeft='I049'
+          disabled={!tableData || tableData.rowCount === 0}
+          onClick={() => void handleExportCsv()}
+        >
+          Export CSV
+        </Button>
+      )}
       {canEdit && (
         <ColumnDropdown
           placement='toolbar'
@@ -1075,7 +1083,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
         onClose={() => setShowDeleteTableConfirm(false)}
         title='Delete table'
         description={(table) =>
-          `Are you sure you want to delete ${table.name}? All ${table.rowCount} rows will be removed. You can restore it from Recently Deleted in Settings.`
+          `Are you sure you want to delete ${table.name}? All ${table.rowCount} rows will be removed. You can restore it from Recently deleted in Settings.`
         }
         confirmLabel='Delete'
         pendingLabel='Deleting…'

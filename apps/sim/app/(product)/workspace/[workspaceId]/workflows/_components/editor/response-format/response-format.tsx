@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
 import { FieldFrame } from '@sim/emcn/field'
@@ -10,6 +10,7 @@ import {
   type SubBlockConfig,
   useAccessibleReferencePrefixes,
   useSubBlockInput,
+  useSubBlockStore,
   useSubBlockValue,
 } from '@/app/(product)/_lib/data/workflow-editor'
 import {
@@ -25,6 +26,7 @@ import {
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import { EntryCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/entry-card/entry-card'
 import { ActionField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/field-label-row/field-label-row'
+import type { FileValueUpdate } from '@/app/(product)/_lib/data/workflow-editor/uploads'
 import { FileUpload } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/file-upload/file-upload'
 import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
 import { ReferenceField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/reference-field/reference-field'
@@ -152,6 +154,33 @@ export function ResponseFormat({
     }
   }
 
+  const fileFieldModeRef = useRef(fileFieldMode)
+  fileFieldModeRef.current = fileFieldMode
+
+  /**
+   * Writes a file field from the stored fields rather than this render's, which stop tracking
+   * edits once the editor unmounts and an upload can finish after that. Returns false, writing
+   * nothing, when the field no longer holds uploads: the value may be JSON typed meanwhile.
+   */
+  const updateFieldFiles = (id: string, update: FileValueUpdate): boolean => {
+    if (isReadOnly) return false
+    const stored = useSubBlockStore.getState().getValue(blockId, subBlockId)
+    const current: ResponseField[] = Array.isArray(stored) && stored.length > 0 ? stored : fields
+    const field = current.find((candidate) => candidate.id === id)
+    if (
+      !field ||
+      !isFileFieldType(field.type) ||
+      fileFieldModeRef.current(field).mode !== 'upload'
+    )
+      return false
+    const files = parseInputFormatFiles(field.value)
+    const updated = update(filesToControlValue(files))
+    if (updated === undefined) return false
+    const value = serializeInputFormatFiles(controlValueToFiles(updated, files))
+    setStoreValue(current.map((entry) => (entry.id === id ? { ...entry, value } : entry)))
+    return true
+  }
+
   const renderValueControl = (field: ResponseField, index: number) => {
     const fieldValue = field.value ?? ''
     const setValue = (next: string) => updateField(field.id, 'value', next)
@@ -186,7 +215,6 @@ export function ResponseFormat({
 
     if (isFileFieldType(field.type)) {
       if (fileFieldMode(field).mode === 'upload') {
-        const currentFiles = parseInputFormatFiles(field.value)
         return (
           <FileUpload
             blockId={blockId}
@@ -195,10 +223,8 @@ export function ResponseFormat({
             multiple
             requiresCloudStorage={false}
             disabled={isReadOnly}
-            value={filesToControlValue(currentFiles)}
-            onValueChange={(next) =>
-              setValue(serializeInputFormatFiles(controlValueToFiles(next, currentFiles)))
-            }
+            value={filesToControlValue(parseInputFormatFiles(field.value))}
+            onValueChange={(update) => updateFieldFiles(field.id, update)}
           />
         )
       }

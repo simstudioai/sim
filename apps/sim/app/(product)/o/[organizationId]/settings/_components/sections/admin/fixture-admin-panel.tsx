@@ -96,6 +96,9 @@ export function FixtureAdminPanel({ example }: { example: AdminExample }) {
         setViewingAs(user.email)
       },
       resetPassword: (user) => toast.success(`Password reset requested for ${user.email}.`),
+      resetTwoFactor: async (user) => {
+        toast.success(`Two-factor reset for ${user.email}. They were signed out.`)
+      },
       setRole: async (user, role) => changeUser({ ...user, role }),
       ban: async (user) => changeUser({ ...user, banned: true }),
       unban: (user) => changeUser({ ...user, banned: false }),

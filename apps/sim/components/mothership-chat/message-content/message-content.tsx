@@ -157,7 +157,7 @@ function getMessageLiveIndicators(
   )
 }
 
-export function shouldSmoothTextSegment({
+function shouldSmoothTextSegment({
   isStreaming,
   segmentIndex,
   segmentCount,

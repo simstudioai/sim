@@ -24,6 +24,19 @@ import { performCreateWorkflowTransition } from '@/lib/workflows/orchestration/w
 import { duplicateWorkflow } from '@/lib/workflows/persistence/duplicate'
 import '@/app/api/v2/workspaces/[workspaceId]/fork/push/preview/route'
 import {
+  previewWorkspaceSync,
+  syncWorkspace,
+} from '@/lib/workspace-forking/application/create-and-sync'
+import { assertForkSourceVersions } from '@/lib/workspace-forking/application/revision'
+import { setForkSyncDefault } from '@/lib/workspace-forking/application/sync-default'
+import { loadSourceDeployedStates } from '@/lib/workspace-forking/copy/deploy-bridge'
+import type { ForkCopyProgress } from '@/lib/workspace-forking/copy/progress'
+import {
+  copyForkResourceContainers,
+  copyForkResourceContent,
+  planForkMappedKbDocumentCopies,
+} from '@/lib/workspace-forking/copy/resources'
+import {
   createChild,
   createdWorkspaceIds,
   principal,
@@ -32,19 +45,6 @@ import {
   useForkSyncFixture,
   userId,
 } from '@/lib/workspaces/__integration__/fork-sync.test-helpers'
-import {
-  previewWorkspaceSync,
-  syncWorkspace,
-} from '@/ee/workspace-forking/application/create-and-sync'
-import { assertForkSourceVersions } from '@/ee/workspace-forking/application/revision'
-import { setForkSyncDefault } from '@/ee/workspace-forking/application/sync-default'
-import {
-  copyForkResourceContainers,
-  copyForkResourceContent,
-  planForkMappedKbDocumentCopies,
-} from '@/ee/workspace-forking/lib/copy/copy-resources'
-import { loadSourceDeployedStates } from '@/ee/workspace-forking/lib/copy/deploy-bridge'
-import type { ForkCopyProgress } from '@/ee/workspace-forking/lib/copy/progress'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 describe('authorized fork and sync against PostgreSQL', () => {

@@ -16,7 +16,7 @@ describe('organization settings navigation', () => {
     const sections = organizationSurfaceSettingsNavigation(
       false,
       enterprise,
-      { connectedAccounts: true, search: false },
+      { connectedAccounts: true, search: false, meetings: false },
       false
     ).map(({ id }) => id)
     expect(sections).not.toContain('connected-accounts')

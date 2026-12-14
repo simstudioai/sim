@@ -105,7 +105,7 @@ export function VersionDescription({
       >
         <TextAreaField
           label='Description'
-          placeholder='Describe the changes in this deployment version'
+          placeholder='Describe the changes in this version'
           value={description}
           onChange={setDescription}
           defaultSize='large'

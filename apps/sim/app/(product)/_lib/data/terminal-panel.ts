@@ -21,6 +21,7 @@ import { type IBufferRange, Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { registry } from '@sim/emcn/registry'
 import { getErrorMessage } from '@sim/utils/errors'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import {
   loadDesktopTerminalAppearance,
   loadDesktopTerminalThemeProfiles,
@@ -195,7 +196,7 @@ export function useTerminalSession({ scopeId, visible }: { scopeId: string; visi
       typeof theme === 'string'
         ? bridge.settings.setTerminalTheme(theme)
         : (bridge.terminalThemes?.selectProfile(theme.id) ?? Promise.resolve(undefined)),
-    'Could not update terminal appearance',
+    'Failed to update terminal theme',
     (preferences) => setAppearanceTheme(preferences.terminalTheme)
   )
 
@@ -214,7 +215,7 @@ export function useTerminalSession({ scopeId, visible }: { scopeId: string; visi
   const finishClose = (terminalIds: readonly string[]) => {
     for (const terminalId of terminalIds) {
       void closeTerminal(terminalId, scopeId).catch(() => {
-        toast.error('Could not close that terminal. Please try again.')
+        toast.error('Failed to close the terminal. Try again.')
       })
     }
   }
@@ -254,7 +255,7 @@ export function useTerminalSession({ scopeId, visible }: { scopeId: string; visi
     defaultZoom,
     newTerminal: () => {
       void openTerminal(undefined, scopeId).catch(() => {
-        toast.error('Could not open a new terminal. Please try again.')
+        toast.error('Failed to open a terminal. Try again.')
       })
     },
     /** Closes at once unless a command is running, which asks first. */
@@ -567,11 +568,11 @@ export function useTerminalView({
         }
         if (result === 'too-large') {
           toast.warning(
-            `Paste is too large for the terminal. Paste up to ${formatPasteLimit(PASTE_LIMITS.TERMINAL_BYTES)} at once, or send the content through a file.`
+            `Paste is too large for the terminal. Paste up to ${formatPasteLimit(PASTE_LIMITS.TERMINAL_BYTES)} at once, or use a file.`
           )
           return
         }
-        toast.error('Could not paste from the clipboard. Press ⌘V to paste.')
+        toast.error(`Failed to paste. Press ${formatShortcut('V')} to paste.`)
       })()
     },
     clear,

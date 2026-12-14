@@ -206,7 +206,7 @@ function WizardModal({
               {!canCreate && !isLoading && (
                 <InlineNotice
                   intent='warning'
-                  message='Webhook URL unavailable. Reload the workflow and try again.'
+                  message='Failed to load the webhook URL. Reload the workflow and try again.'
                 />
               )}
               <ExecutionSteps title='In Slack' steps={CREATE_STEPS} />
@@ -254,8 +254,8 @@ function WizardModal({
           content: (
             <>
               <p className={styles.prose} data-type='T043'>
-                Choose Done, then save and deploy the workflow with these credentials. In Slack,
-                open App Manifest and verify the event Request URL before using the trigger.
+                Choose Done, then save and deploy the workflow. In Slack, open App Manifest and
+                verify the Request URL before using the trigger.
               </p>
               <div className={styles.statusRows}>
                 <CredentialStatus label='Signing secret' saved={Boolean(signingSecret)} />

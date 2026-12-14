@@ -13,6 +13,7 @@ import { useHorizontalWheelScroll } from '@/components/file-viewer/use-horizonta
 import { useResolvedTheme } from '@/components/file-viewer/use-resolved-theme'
 import { ZoomablePreview } from '@/components/file-viewer/zoomable-preview'
 import { CSV_PREVIEW_MAX_ROWS } from '@/lib/api/contracts/workspace-file-table'
+import { detectDelimiter } from '@/lib/file-parsers/csv-delimiter'
 import {
   SIM_ARTIFACT_SHELL,
   SIM_ARTIFACT_STYLESHEET,
@@ -281,11 +282,15 @@ function HtmlPreview({ content, isStreaming, workspaceId, fileId, fileKey }: Htm
   const built = buildHtmlPreviewDocument(servedHtml ?? batched, theme, workspaceId)
   const srcDoc = useInlinedWorkspaceImages(built)
   const containerRef = useRef<HTMLDivElement>(null)
+  const iframeRef = useRef<HTMLIFrameElement>(null)
   const [renderable, setRenderable] = useState(false)
   const [resumeNonce, setResumeNonce] = useState(0)
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
+      // The sandboxed frame's origin is opaque ('null'), so bind to its window:
+      // any other window holding a handle to this tab could post the same shape.
+      if (event.source !== iframeRef.current?.contentWindow) return
       const href = (event.data as { __simPageNav?: unknown } | null)?.__simPageNav
       if (typeof href !== 'string') return
       if (href.startsWith('/workspace/')) {
@@ -344,6 +349,7 @@ function HtmlPreview({ content, isStreaming, workspaceId, fileId, fileKey }: Htm
     <div ref={containerRef} className={styles.html}>
       {renderable && (
         <iframe
+          ref={iframeRef}
           key={resumeNonce}
           srcDoc={srcDoc}
           sandbox='allow-scripts'
@@ -400,15 +406,6 @@ function parseCsv(text: string): { headers: string[]; rows: string[][]; truncate
     rows: dataLines.slice(0, CSV_PREVIEW_MAX_ROWS).map((line) => parseCsvLine(line, delimiter)),
     truncated: dataLines.length > CSV_PREVIEW_MAX_ROWS,
   }
-}
-
-function detectDelimiter(line: string): string {
-  const commas = (line.match(/,/g) || []).length
-  const tabs = (line.match(/\t/g) || []).length
-  const semicolons = (line.match(/;/g) || []).length
-  if (tabs > commas && tabs > semicolons) return '\t'
-  if (semicolons > commas) return ';'
-  return ','
 }
 
 function parseCsvLine(line: string, delimiter: string): string[] {

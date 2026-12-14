@@ -50,7 +50,7 @@ export function RestrictedIntegration({ app, workspaceId }: RestrictedIntegratio
       <ProviderHeading name={app.name} description={app.description} providerId={app.id} />
       <EmptyState
         title='Access required'
-        description='Your organization restricts this integration. Ask an administrator for access.'
+        description='Your organization restricts this integration. Ask an admin for access.'
         action={
           <Button variant='outline' size='sm' onClick={() => setRequesting(true)}>
             Request access

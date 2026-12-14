@@ -240,7 +240,7 @@ export function useFeatureAccessPrompt(
     description: pendingRequestId
       ? 'Your request is pending.'
       : enabled && requestable
-        ? 'Ask an administrator for access.'
+        ? 'Ask an admin for access.'
         : requestable
           ? 'Access requests are paused for your organization.'
           : (entry?.reason ?? 'Your organization restricts this feature.'),

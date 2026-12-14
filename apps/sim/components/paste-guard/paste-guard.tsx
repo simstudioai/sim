@@ -6,8 +6,8 @@ import { toast } from '@/lib/toast/sink'
 
 /**
  * Last-resort paste admission for every editable field, mounted once by each root. The capture
- * listener refuses an oversized clipboard payload before React, ProseMirror, Monaco or xterm parses
- * it, and raises its notice through the root's toast sink. Renders nothing.
+ * listener refuses an oversized clipboard payload before React, ProseMirror, the code editor or
+ * xterm parses it, and raises its notice through the root's toast sink. Renders nothing.
  */
 export function PasteGuard() {
   useEffect(() => {
@@ -17,7 +17,7 @@ export function PasteGuard() {
       event.preventDefault()
       event.stopImmediatePropagation()
       toast.warning('Paste is too large for this editor', {
-        description: `The clipboard content was left unchanged. This editor supports up to ${limit}.`,
+        description: `This editor supports up to ${limit}.`,
       })
     }
     document.addEventListener('paste', handlePaste, true)

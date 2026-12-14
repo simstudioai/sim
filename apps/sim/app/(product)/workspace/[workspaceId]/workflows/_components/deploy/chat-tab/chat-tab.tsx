@@ -79,7 +79,7 @@ export function ChatTab({ workflowId, chat, canRevealPassword }: ChatTabProps) {
         value={form.selectedOutputBlocks}
         onValueChange={(values) => update('selectedOutputBlocks', values)}
         valueMode='id'
-        placeholder='Select which block outputs to use'
+        placeholder='Select outputs'
         disabled={submitting}
         error={errors.outputBlocks}
       />
@@ -198,7 +198,7 @@ function IdentifierField({
             </span>
           ) : available ? (
             <span className={styles.available}>
-              <Icon name='I072' label='Name is available' />
+              <Icon name='I072' label='URL is available' />
             </span>
           ) : liveUrl ? (
             <Button

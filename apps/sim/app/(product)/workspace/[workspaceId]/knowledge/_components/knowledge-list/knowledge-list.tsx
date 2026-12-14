@@ -212,6 +212,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
     filters.connector.length > 0 || filters.content.length > 0 || filters.owner.length > 0
 
   const [creating, setCreating] = useState(false)
+  const canCreateBase = canEdit && access.isCapabilityAllowed('knowledge.create')
   const [editing, setEditing] = useState<KnowledgeBaseData | null>(null)
   const [deleting, setDeleting] = useState<KnowledgeBaseData | null>(null)
   const [tagsFor, setTagsFor] = useState<string | null>(null)
@@ -504,7 +505,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
       openInNewTabAction(baseHref(base.id)),
       { id: 'tags', label: 'View tags', icon: 'I075', onSelect: () => setTagsFor(base.id) },
       { id: 'copy-id', label: 'Copy ID', icon: 'I006', onSelect: () => copyId(base.id) },
-      ...(access.exportDisabled
+      ...(!access.isCapabilityAllowed('knowledge.export')
         ? []
         : [
             {
@@ -683,7 +684,9 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
   usePageCommands(
     canEdit && !access.hidden
       ? [
-          { id: 'knowledge-new-base', label: 'New base', run: () => setCreating(true) },
+          ...(canCreateBase
+            ? [{ id: 'knowledge-new-base', label: 'New base', run: () => setCreating(true) }]
+            : []),
           {
             id: 'knowledge-new-folder',
             label: 'New folder',
@@ -755,7 +758,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
           New folder
         </Button>
       )}
-      {canEdit && (
+      {canCreateBase && (
         <Button variant='outline' onClick={() => setCreating(true)}>
           New base
         </Button>
@@ -841,12 +844,16 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
                     disabled: createFolder.isPending,
                     onSelect: () => void handleCreateFolder(),
                   },
-                  {
-                    id: 'new-base',
-                    label: 'New base',
-                    icon: 'I074',
-                    onSelect: () => setCreating(true),
-                  },
+                  ...(canCreateBase
+                    ? [
+                        {
+                          id: 'new-base',
+                          label: 'New base',
+                          icon: 'I074' as const,
+                          onSelect: () => setCreating(true),
+                        },
+                      ]
+                    : []),
                 ]
               : undefined
           }
@@ -909,12 +916,12 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
         title={(target) => (target.kind === 'folder' ? 'Delete folder' : 'Delete selected')}
         description={(target) =>
           target.kind === 'folder'
-            ? `Are you sure you want to delete ${target.folder.name}? This also deletes the knowledge bases and folders inside it. You can restore them from Recently Deleted in Settings.`
+            ? `Are you sure you want to delete ${target.folder.name}? This also deletes the knowledge bases and folders inside it. You can restore them from Recently deleted in Settings.`
             : `Are you sure you want to delete ${target.name}? ${
                 target.folderIds.length
                   ? 'This also deletes the knowledge bases and folders inside the selected folders. '
                   : ''
-              }You can restore them from Recently Deleted in Settings.`
+              }You can restore them from Recently deleted in Settings.`
         }
         confirmLabel='Delete'
         pendingLabel='Deleting…'

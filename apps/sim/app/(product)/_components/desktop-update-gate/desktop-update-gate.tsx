@@ -20,7 +20,7 @@ export function DesktopUpdateGate() {
       <main className={styles.gate}>
         <EmptyState
           title='Update Sim to continue'
-          description='This version of the Sim desktop app is no longer compatible with the latest Sim. Install the update to keep going.'
+          description='This version of the Sim desktop app is no longer supported.'
           action={
             <div className={styles.actions}>
               <Button variant='primary' disabled={action.disabled} onClick={action.onClick}>
@@ -29,7 +29,7 @@ export function DesktopUpdateGate() {
               {failed && (
                 <InlineNotice
                   intent='danger'
-                  message='The update could not be downloaded. Check your connection and try again.'
+                  message='Failed to download the update. Check your connection and try again.'
                 />
               )}
             </div>

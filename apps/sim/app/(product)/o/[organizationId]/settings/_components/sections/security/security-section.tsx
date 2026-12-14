@@ -21,13 +21,17 @@ import {
   SettingsRow,
   SettingsSection,
 } from '@/app/(product)/_components/settings-parts/settings-section'
+import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import {
   MIN_IDLE_TIMEOUT_HOURS,
+  type OrganizationTwoFactorPolicy,
   parseSessionPolicyHours,
   useOrganizationNetwork,
   useOrganizationSessionPolicy,
+  useOrganizationTwoFactorPolicy,
   useRevokeOrganizationSessions,
   useUpdateOrganizationSessionPolicy,
+  useUpdateOrganizationTwoFactorPolicy,
 } from '@/app/(product)/_lib/data/security'
 import { plural } from '@/app/(product)/_lib/shared/plural'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
@@ -159,6 +163,98 @@ function SessionPolicySection({
   )
 }
 
+function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy, canManage: boolean): string {
+  if (!policy.isEntitled) {
+    return policy.requireTwoFactor
+      ? 'Not enforced. This requires an Enterprise plan'
+      : 'This requires an Enterprise plan'
+  }
+  if (canManage && !policy.requireTwoFactor && !policy.viewerHasTwoFactor) {
+    return 'Set up two-factor authentication on your own account before requiring it'
+  }
+  const missing = policy.membersWithoutTwoFactor
+  if (missing === null) {
+    return policy.requireTwoFactor
+      ? 'Members must use two-factor authentication'
+      : 'Two-factor authentication is optional for members'
+  }
+  if (missing === 0) return 'Every member has set up two-factor authentication'
+  return policy.requireTwoFactor
+    ? `${plural(missing, 'member')} will be asked to set it up when they next sign in`
+    : `${plural(missing, 'member')} ${missing === 1 ? 'hasn’t' : 'haven’t'} set it up`
+}
+
+/**
+ * Whether members must use two-factor authentication. Turning it on signs out every member who
+ * has not set it up; only someone who has set it up themselves can turn it on, so an admin cannot
+ * lock themselves out.
+ */
+function TwoFactorSection({
+  organizationId,
+  canManage,
+}: {
+  organizationId: string
+  canManage: boolean
+}) {
+  const query = useOrganizationTwoFactorPolicy(organizationId)
+  const updatePolicy = useUpdateOrganizationTwoFactorPolicy()
+  const [confirmingEnable, setConfirmingEnable] = useState(false)
+
+  async function save(requireTwoFactor: boolean) {
+    try {
+      await updatePolicy.mutateAsync({ organizationId, requireTwoFactor })
+      toast.success(
+        requireTwoFactor
+          ? 'Members must now use two-factor authentication'
+          : 'Two-factor authentication is now optional'
+      )
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Failed to update the two-factor requirement'))
+    }
+  }
+
+  return (
+    <SettingsRead query={query} failureMessage='Failed to load the two-factor requirement'>
+      {(policy) => {
+        const missing = policy.membersWithoutTwoFactor
+        return (
+          <SettingsSection title='Two-factor authentication'>
+            <SwitchRow
+              label='Require two-factor authentication'
+              description={describeTwoFactorPolicy(policy, canManage)}
+              checked={policy.requireTwoFactor}
+              disabled={
+                !canManage ||
+                updatePolicy.isPending ||
+                (!policy.requireTwoFactor && (!policy.isEntitled || !policy.viewerHasTwoFactor))
+              }
+              onCheckedChange={(checked) => {
+                if (checked) setConfirmingEnable(true)
+                else void save(false)
+              }}
+            />
+            <AlertDialog
+              target={confirmingEnable}
+              onClose={() => setConfirmingEnable(false)}
+              title='Require two-factor authentication'
+              description={
+                missing === null
+                  ? 'Members without two-factor authentication will be signed out and asked to set it up when they next sign in'
+                  : missing > 0
+                    ? `${plural(missing, 'member')} without two-factor authentication will be signed out and asked to set it up when they next sign in`
+                    : 'Every member has two-factor authentication set up, so nobody is signed out'
+              }
+              confirmLabel='Require'
+              pendingLabel='Saving…'
+              onConfirm={() => save(true)}
+            />
+          </SettingsSection>
+        )
+      }}
+    </SettingsRead>
+  )
+}
+
 const NETWORK_EMPTY = {
   blocked: 'Supported HTTPS connections are paused',
   gateway: 'Your outbound IP addresses aren’t available yet',
@@ -215,6 +311,10 @@ export default function SecuritySection({ organization }: SettingsSectionProps) 
           billingEnabled={deployment.billingEnabled}
         />
       )}
+      <TwoFactorSection
+        organizationId={organizationId}
+        canManage={organization.viewer.isAdmin}
+      />
       <NetworkSection organizationId={organizationId} />
     </SectionStack>
   )

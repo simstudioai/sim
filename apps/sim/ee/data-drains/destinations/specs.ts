@@ -300,7 +300,7 @@ const sentinelFormSpec: DestinationFormSpec<SentinelState> = {
     },
     {
       kind: 'note',
-      text: 'Use an Azure public-cloud DCR with the Sim log schema. Test connection writes a probe event to the configured table.',
+      text: 'Use an Azure public-cloud DCR with the Sim log schema. Test connection writes a test event to the configured table.',
     },
   ],
   isComplete: (state) => Object.values(state).every((value) => value.trim().length > 0),
@@ -353,6 +353,58 @@ const datadogFormSpec: DestinationFormSpec<DatadogState> = {
       tags: s.tags || undefined,
     },
     destinationCredentials: { apiKey: s.apiKey },
+  }),
+}
+
+interface SplunkState {
+  url: string
+  index: string
+  sourcetype: string
+  token: string
+}
+
+const splunkFormSpec: DestinationFormSpec<SplunkState> = {
+  displayName: 'Splunk',
+  initialState: { url: '', index: '', sourcetype: '', token: '' },
+  fields: [
+    {
+      kind: 'text',
+      key: 'url',
+      id: 'drain-splunk-url',
+      label: 'HEC URL',
+      placeholder: 'https://http-inputs-acme.splunkcloud.com',
+    },
+    {
+      kind: 'text',
+      key: 'index',
+      id: 'drain-splunk-index-optional',
+      label: 'Index (optional)',
+      placeholder: "Token's default index",
+    },
+    {
+      kind: 'text',
+      key: 'sourcetype',
+      id: 'drain-splunk-sourcetype-optional',
+      label: 'Source type (optional)',
+      placeholder: 'sim:<source>',
+    },
+    {
+      kind: 'secret',
+      key: 'token',
+      id: 'drain-splunk-token',
+      label: 'HEC token',
+      placeholder: 'Paste your HTTP Event Collector token',
+    },
+  ],
+  isComplete: (s) => s.url.trim().length > 0 && s.token.trim().length > 0,
+  toDestinationBranch: (s) => ({
+    destinationType: 'splunk',
+    destinationConfig: {
+      url: s.url.trim(),
+      index: s.index.trim() || undefined,
+      sourcetype: s.sourcetype.trim() || undefined,
+    },
+    destinationCredentials: { token: s.token.trim() },
   }),
 }
 
@@ -580,7 +632,7 @@ const webhookFormSpec: DestinationFormSpec<WebhookState> = {
 export type DestinationState = Record<string, string | boolean>
 
 function eraseState<TState>(spec: DestinationFormSpec<TState>) {
-  // double-cast-allowed: each spec's fields, reducers and initial state agree on its own state shape, which the registry cannot express for all eight at once
+  // double-cast-allowed: each spec's fields, reducers and initial state agree on its own state shape, which the registry cannot express for all of them at once
   return spec as unknown as DestinationFormSpec<DestinationState>
 }
 
@@ -595,6 +647,7 @@ export const DESTINATION_SPECS: Record<DestinationType, DestinationFormSpec<Dest
   azure_blob: eraseState(azureBlobFormSpec),
   sentinel: eraseState(sentinelFormSpec),
   datadog: eraseState(datadogFormSpec),
+  splunk: eraseState(splunkFormSpec),
   bigquery: eraseState(bigqueryFormSpec),
   snowflake: eraseState(snowflakeFormSpec),
   webhook: eraseState(webhookFormSpec),

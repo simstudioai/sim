@@ -4,15 +4,21 @@ import { organization } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 import { adminOrganizationOperations } from '@/lib/admin/organizations/operations'
-import { requireAdminOrganization } from '@/lib/admin/records'
+import {
+  asPersonalOrganizationRefusal,
+  requireAdminTeamOrganization,
+} from '@/lib/admin/organizations/personal'
 import type { ContractBody } from '@/lib/api/contracts/types'
 import type {
   adminV1UpdateOrganizationDataRetentionContract,
   adminV1UpdateOrganizationSessionPolicyContract,
 } from '@/lib/api/contracts/v1/admin/organizations'
 import { eagerClampOrgSessions, invalidateSessionPolicyCache } from '@/lib/auth/session-policy'
-import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
-import { isBillingEnabled, isSessionPoliciesEnabled } from '@/lib/core/config/env-flags'
+import {
+  isOrganizationFeatureEntitled,
+  organizationFeatureRefusal,
+} from '@/lib/billing/core/subscription'
+import { isSessionPoliciesEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { saveDataRetention } from '@/lib/organizations/data-retention'
@@ -31,8 +37,11 @@ export const updateAdminOrganizationDataRetention = defineAdminUseCase(
     settings: ContractBody<typeof adminV1UpdateOrganizationDataRetentionContract>
   }>) => {
     const { organizationId, settings } = input
+    await requireAdminTeamOrganization(organizationId)
     const { organizationName } = await saveDataRetention(organizationId, settings, {
       meetingsEnabled: await isMeetingsEnabled(organizationId),
+    }).catch((error: unknown) => {
+      throw asPersonalOrganizationRefusal(error)
     })
 
     recordAudit({
@@ -61,7 +70,7 @@ export const updateAdminOrganizationSessionPolicy = defineAdminUseCase(
     policy: ContractBody<typeof adminV1UpdateOrganizationSessionPolicyContract>
   }>) => {
     const { organizationId, policy } = input
-    const existing = await requireAdminOrganization(organizationId, { name: organization.name })
+    const existing = await requireAdminTeamOrganization(organizationId)
 
     /**
      * Same entitlement gate the settings UI applies: with the feature off `getSessionPolicy`
@@ -71,9 +80,12 @@ export const updateAdminOrganizationSessionPolicy = defineAdminUseCase(
     if (!entitled) {
       throw new OrchestrationError(
         'forbidden',
-        isBillingEnabled
-          ? 'Session policies are available on Enterprise plans only'
-          : 'Session policies are disabled. Set ENTERPRISE_ENABLED or SESSION_POLICIES_ENABLED to enable them.'
+        await organizationFeatureRefusal(organizationId, {
+          feature: 'Session policies',
+          enterprise: 'Session policies are available on Enterprise plans only',
+          disabled:
+            'Session policies are disabled. Set ENTERPRISE_ENABLED or SESSION_POLICIES_ENABLED to enable them.',
+        })
       )
     }
 
@@ -83,19 +95,23 @@ export const updateAdminOrganizationSessionPolicy = defineAdminUseCase(
     }
 
     /** The policy and the clamp of issued sessions commit together. */
-    const updated = await db.transaction(async (tx) => {
-      const [row] = await tx
-        .update(organization)
-        .set({
-          sessionPolicySettings: merged,
-          updatedAt: new Date(),
-        })
-        .where(eq(organization.id, organizationId))
-        .returning({ id: organization.id })
-      if (!row) return null
-      await eagerClampOrgSessions(organizationId, merged, tx)
-      return row
-    })
+    const updated = await db
+      .transaction(async (tx) => {
+        const [row] = await tx
+          .update(organization)
+          .set({
+            sessionPolicySettings: merged,
+            updatedAt: new Date(),
+          })
+          .where(eq(organization.id, organizationId))
+          .returning({ id: organization.id })
+        if (!row) return null
+        await eagerClampOrgSessions(organizationId, merged, tx)
+        return row
+      })
+      .catch((error: unknown) => {
+        throw asPersonalOrganizationRefusal(error)
+      })
     if (!updated) throw new OrchestrationError('not_found', 'Organization not found')
 
     invalidateSessionPolicyCache(organizationId)

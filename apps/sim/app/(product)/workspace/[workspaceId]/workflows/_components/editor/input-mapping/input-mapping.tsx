@@ -117,9 +117,8 @@ export function InputMapping({
     return (
       <div className={styles.note}>
         <span className={styles.noteTitle} data-type='T060'>
-          No workflow selected
+          Select a workflow to configure inputs
         </span>
-        <span data-type='T052'>Select a workflow above to configure inputs</span>
       </div>
     )
   }

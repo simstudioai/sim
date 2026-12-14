@@ -111,6 +111,15 @@ interface SubBlockProps {
   dependencyContext?: Record<string, unknown>
 }
 
+/** The text a text-valued field's `value()` thunk seeds; a switch or slider seeds no text. */
+function textDefault(
+  config: SubBlockConfig,
+  values: Record<string, unknown> = {}
+): string | undefined {
+  const seeded = typeof config.value === 'function' ? config.value(values) : undefined
+  return typeof seeded === 'string' ? seeded : undefined
+}
+
 function previewOf(config: SubBlockConfig, isPreview: boolean, values?: SubBlockValues): unknown {
   if (!isPreview || !values) return undefined
   return values[config.id]?.value ?? null
@@ -242,7 +251,7 @@ function SubBlockComponent({
             subBlockId={config.id}
             config={config}
             options={config.options as { label: string; id: string }[]}
-            defaultValue={typeof config.value === 'function' ? config.value({}) : config.value}
+            defaultValue={textDefault(config)}
             placeholder={config.placeholder}
             isPreview={isPreview}
             previewValue={previewValue}
@@ -271,7 +280,7 @@ function SubBlockComponent({
             blockId={blockId}
             subBlockId={config.id}
             options={config.options as { label: string; id: string }[]}
-            defaultValue={typeof config.value === 'function' ? config.value({}) : config.value}
+            defaultValue={textDefault(config)}
             placeholder={config.placeholder}
             isPreview={isPreview}
             previewValue={previewValue}
@@ -318,9 +327,7 @@ function SubBlockComponent({
             placeholder={config.placeholder}
             password={config.password}
             language={config.language}
-            value={
-              typeof config.value === 'function' ? config.value(subBlockValues || {}) : undefined
-            }
+            value={textDefault(config, subBlockValues)}
             isPreview={isPreview}
             previewValue={previewValue}
             disabled={isDisabled}
@@ -447,6 +454,7 @@ function SubBlockComponent({
             acceptedTypes={config.acceptedTypes || '*'}
             multiple={config.multiple === true}
             maxSize={config.maxSize}
+            maxTotalSize={config.maxTotalSize}
             requiresCloudStorage={config.requiresCloudStorage === true}
             folderScope={config.folderScope}
             isPreview={isPreview}
@@ -646,6 +654,7 @@ function SubBlockComponent({
             previewValue={previewValue}
             disabled={isDisabled}
             placeholder={config.placeholder}
+            outputFilter={config.outputFilter}
           />
         )
       case 'mcp-server-selector':
@@ -687,7 +696,7 @@ function SubBlockComponent({
             subBlockId={config.id}
             content={
               typeof config.value === 'function'
-                ? config.value(subBlockValues || {})
+                ? (textDefault(config, subBlockValues) ?? '')
                 : (config.defaultValue as string) || ''
             }
           />

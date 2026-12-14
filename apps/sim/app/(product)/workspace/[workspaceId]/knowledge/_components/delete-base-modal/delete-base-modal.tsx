@@ -18,7 +18,7 @@ export function DeleteBaseModal({ base, onClose }: DeleteBaseModalProps) {
       onClose={onClose}
       title='Delete knowledge base'
       description={(target) =>
-        `Are you sure you want to delete ${target.name}? All associated documents, chunks and embeddings will be removed. You can restore it from Recently Deleted in Settings.`
+        `Are you sure you want to delete ${target.name}? All associated documents, chunks and embeddings will be removed. You can restore it from Recently deleted in Settings.`
       }
       confirmLabel='Delete'
       pendingLabel='Deleting…'

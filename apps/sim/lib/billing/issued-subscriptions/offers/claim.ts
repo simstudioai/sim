@@ -1,6 +1,13 @@
 import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
-import { foldedEmail, issuedSubscriptionOffer, member, user, workspace } from '@sim/db/schema'
+import {
+  foldedEmail,
+  issuedSubscriptionOffer,
+  member,
+  organization,
+  user,
+  workspace,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { safeCompare } from '@sim/security/compare'
 import { sha256Hex } from '@sim/security/hash'
@@ -37,7 +44,10 @@ import {
   readSubscriptionOfferSetup,
   type SubscriptionOfferSetup,
 } from '@/lib/billing/issued-subscriptions/offers/setup'
-import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
+import {
+  acquireOrganizationMutationLock,
+  acquireUserBillingIdentityLock,
+} from '@/lib/billing/organizations/identity-lock'
 import { isSponsorshipIssueEnabled } from '@/lib/billing/sponsorships/stripe-terms'
 import {
   recordSponsoredTeamIssued,
@@ -46,6 +56,10 @@ import {
 } from '@/lib/billing/sponsorships/team-issue'
 import type { DbTransaction } from '@/lib/db/types'
 import { MAX_INVITE_WORKSPACES } from '@/lib/invitations/limits'
+import {
+  acquirePersonalOrganizationWorkspaceLocksTx,
+  getPersonalOrganizationId,
+} from '@/lib/organizations/personal'
 import {
   createDefaultPersonalWorkspaceInTransaction,
   emitWorkspaceCreatedPlatformEvent,
@@ -200,7 +214,8 @@ async function reviewAcceptance(
   const [membership] = await db
     .select({ organizationId: member.organizationId })
     .from(member)
-    .where(eq(member.userId, userId))
+    .innerJoin(organization, eq(organization.id, member.organizationId))
+    .where(and(eq(member.userId, userId), eq(organization.kind, 'team')))
     .limit(1)
   if (membership) {
     return {
@@ -460,11 +475,19 @@ export async function acceptSubscriptionOffer(
         }
       }
 
+      /**
+       * The personal organization the issue converts, its workspaces first, is locked before the
+       * claimant's identity, as everywhere else.
+       */
+      await acquirePersonalOrganizationWorkspaceLocksTx(tx, claimant.userId)
+      const personalOrganizationId = await getPersonalOrganizationId(claimant.userId, tx)
+      if (personalOrganizationId) await acquireOrganizationMutationLock(tx, personalOrganizationId)
       await acquireUserBillingIdentityLock(tx, claimant.userId)
       const [membership] = await tx
         .select({ organizationId: member.organizationId })
         .from(member)
-        .where(eq(member.userId, claimant.userId))
+        .innerJoin(organization, eq(organization.id, member.organizationId))
+        .where(and(eq(member.userId, claimant.userId), eq(organization.kind, 'team')))
         .limit(1)
       if (membership) return failure('already-in-organization')
 
@@ -515,6 +538,7 @@ export async function acceptSubscriptionOffer(
         const created = await createDefaultPersonalWorkspaceInTransaction(tx, {
           userId: claimant.userId,
           userName: claimant.userName,
+          personalOrganizationId,
         })
         createdWorkspace = { id: created.id, name: created.name }
         selectedWorkspaceIds = [created.id]

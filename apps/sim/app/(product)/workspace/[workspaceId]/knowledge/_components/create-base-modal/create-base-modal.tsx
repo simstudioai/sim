@@ -6,6 +6,7 @@ import { Checkbox } from '@sim/emcn/checkbox'
 import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { FileField } from '@sim/emcn/field/file-field'
+import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { toast } from '@/lib/toast/sink'
 import {
@@ -13,11 +14,13 @@ import {
   assertMultiFileUploadAdmission,
   formatFileSize,
   KNOWLEDGE_BASE_DESCRIPTION_MAX_LENGTH,
+  KnowledgeUploadError,
   MAX_CHUNKING_SEPARATOR_LENGTH,
   MAX_CHUNKING_SEPARATORS,
   MultiFileUploadAdmissionError,
   useCreateKnowledgeBase,
   useDeleteKnowledgeBase,
+  useKnowledgeAccess,
   useKnowledgeUpload,
   validateKnowledgeBaseFile,
 } from '@/app/(product)/_lib/data/knowledge'
@@ -91,7 +94,7 @@ function validate(draft: Draft): Errors {
   if (!errors.overlapSize && !errors.maxChunkSize && overlap >= max)
     errors.overlapSize = 'Overlap must be less than max chunk size'
   if (draft.strategy === 'regex' && !draft.regexPattern.trim())
-    errors.regexPattern = 'Regex pattern is required when using the regex strategy'
+    errors.regexPattern = 'Regex pattern is required'
   if (draft.strategy === 'recursive') {
     const separators = parseSeparators(draft.separators)
     if (separators.length > MAX_CHUNKING_SEPARATORS)
@@ -123,6 +126,7 @@ export function CreateBaseModal({
   const createBase = useCreateKnowledgeBase()
   const deleteBase = useDeleteKnowledgeBase()
   const upload = useKnowledgeUpload({ workspaceId })
+  const { canUploadDocuments } = useKnowledgeAccess(workspaceId)
   const [draft, setDraft] = useState(EMPTY_DRAFT)
   const [files, setFiles] = useState<{ id: string; file: File }[]>([])
   const [errors, setErrors] = useState<Errors>({})
@@ -161,7 +165,7 @@ export function CreateBaseModal({
         files:
           error instanceof MultiFileUploadAdmissionError
             ? error.message
-            : 'An error occurred while processing files. Please try again.',
+            : 'Failed to process files. Try again.',
       }))
     }
   }
@@ -222,10 +226,19 @@ export function CreateBaseModal({
             { recipe: 'default' }
           )
         } catch (error) {
-          await deleteBase
-            .mutateAsync({ knowledgeBaseId: base.id })
-            .catch(() => toast.error(`${base.name} was created, but its upload failed`))
-          throw error
+          if (!(error instanceof KnowledgeUploadError && error.code === 'PARTIAL_UPLOAD_FAILURE')) {
+            /** Nothing to keep: clear the way for this form to be submitted again. */
+            await deleteBase
+              .mutateAsync({ knowledgeBaseId: base.id })
+              .catch(() => toast.error(`${base.name} was created, but its upload failed`))
+            throw error
+          }
+          /** Some files landed, so submitting again would create a second base; the dialog closes. */
+          toast.error(`Created "${base.name}", but not every file uploaded`, {
+            description: getErrorMessage(error, 'Add the files again.'),
+            duration: 0,
+            persistAcrossRoutes: true,
+          })
         }
       }}
     >
@@ -313,36 +326,40 @@ export function CreateBaseModal({
           autoComplete='off'
         />
       )}
-      <FileField
-        label='Upload documents'
-        optional
-        multiple
-        accept={ACCEPT_ATTRIBUTE}
-        prompt='Choose files or drag them here'
-        hint='PDF, DOC, DOCX, TXT, CSV, XLS, XLSX, MD, PPT, PPTX, HTML, JSONL (max 20 files, 100MB each, 500MB total)'
-        error={errors.files}
-        disabled={upload.isUploading}
-        onFilesChange={addFiles}
-      />
-      {files.length > 0 && (
-        <AttachmentGrid
-          label='Selected files'
-          layout='list'
-          attachments={files.map((entry, index) => ({
-            id: entry.id,
-            name: entry.file.name,
-            description:
-              upload.uploadProgress.fileStatuses?.[index]?.status === 'failed'
-                ? 'Failed'
-                : formatFileSize(entry.file.size),
-            kind: 'pdf' as const,
-          }))}
-          onRemove={
-            upload.isUploading
-              ? undefined
-              : (id) => setFiles((current) => current.filter((entry) => entry.id !== id))
-          }
-        />
+      {canUploadDocuments && (
+        <>
+          <FileField
+            label='Upload documents'
+            optional
+            multiple
+            accept={ACCEPT_ATTRIBUTE}
+            prompt='Choose files or drag them here'
+            hint='PDF, DOC, DOCX, TXT, CSV, XLS, XLSX, MD, PPT, PPTX, HTML, JSONL (max 20 files, 100MB each, 500MB total)'
+            error={errors.files}
+            disabled={upload.isUploading}
+            onFilesChange={addFiles}
+          />
+          {files.length > 0 && (
+            <AttachmentGrid
+              label='Selected files'
+              layout='list'
+              attachments={files.map((entry, index) => ({
+                id: entry.id,
+                name: entry.file.name,
+                description:
+                  upload.uploadProgress.fileStatuses?.[index]?.status === 'failed'
+                    ? 'Failed'
+                    : formatFileSize(entry.file.size),
+                kind: 'pdf' as const,
+              }))}
+              onRemove={
+                upload.isUploading
+                  ? undefined
+                  : (id) => setFiles((current) => current.filter((entry) => entry.id !== id))
+              }
+            />
+          )}
+        </>
       )}
     </Dialog>
   )

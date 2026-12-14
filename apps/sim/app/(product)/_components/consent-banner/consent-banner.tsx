@@ -30,7 +30,10 @@ export function ConsentBanner() {
             Necessary cookies keep Sim working. Optional cookies help us understand usage, measure
             campaigns, and personalize ads on other sites. You can change or withdraw consent at any
             time in Privacy settings or through our{' '}
-            <a href={`${SIM_SITE_URL}/cookie-policy`}>Cookie Policy</a>.
+            <a href={`${SIM_SITE_URL}/cookie-policy`} target='_blank' rel='noopener noreferrer'>
+              Cookie Policy
+            </a>
+            .
           </p>
         </div>
         {expanded && (

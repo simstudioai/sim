@@ -317,7 +317,7 @@ export function useOAuthConnect({
       if (dataverseEnabled && !normalizedEnvironment) return false
       if (normalizedEnvironment) assertMicrosoftDataverseWebOAuthAvailable()
 
-      if (missingClientField) throw new Error('Complete every OAuth app configuration field.')
+      if (missingClientField) throw new Error('Fill in every required field.')
       const trimmedName = displayName.trim()
       if (isConnect && !trimmedName) {
         setDisplayNameError('Display name is required.')
@@ -442,7 +442,7 @@ export function useOAuthConnect({
     } catch (error) {
       if (returnContextWritten) clearOAuthReturnContext()
       logger.error('Failed to connect OAuth service', error)
-      throw new Error(getErrorMessage(error, 'Failed to start OAuth connection'))
+      throw new Error(getErrorMessage(error, 'Failed to connect'))
     }
   }
 

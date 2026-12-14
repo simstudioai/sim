@@ -6,7 +6,7 @@ import { SelectField } from '@sim/emcn/field'
 import { InlineNotice } from '@sim/emcn/status'
 import { toast } from '@/lib/toast/sink'
 import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { IMPORT_ERROR_MESSAGES } from '@/app/(product)/_lib/data/browser-sign-in'
+import { importErrorMessage } from '@/app/(product)/_lib/data/browser-sign-in'
 import {
   type BrowserChromeImportResult,
   type BrowserImportProfile,
@@ -52,7 +52,7 @@ export function ImportModal({ open, onOpenChange, onImported }: ImportModalProps
   const error = !available
     ? 'Browser import is not available on this device.'
     : profilesQuery.isError
-      ? 'Could not load browser profiles. Close this dialog and try again.'
+      ? 'Failed to load browser profiles. Close this dialog and try again.'
       : undefined
 
   const browsers = browserOptions(profiles)
@@ -78,10 +78,10 @@ export function ImportModal({ open, onOpenChange, onImported }: ImportModalProps
       const summary = importSummary(result)
       const failures: string[] = []
       if (result.cookies.error) {
-        failures.push(`Cookies: ${IMPORT_ERROR_MESSAGES[result.cookies.error]}`)
+        failures.push(`Cookies: ${importErrorMessage(result.cookies.error)}`)
       }
       if (result.passwords.error) {
-        failures.push(`Passwords: ${IMPORT_ERROR_MESSAGES[result.passwords.error]}`)
+        failures.push(`Passwords: ${importErrorMessage(result.passwords.error)}`)
       }
       if (failures.length > 0) {
         const message = [summary && `${summary} from ${profile.label}.`, ...failures]
@@ -92,14 +92,14 @@ export function ImportModal({ open, onOpenChange, onImported }: ImportModalProps
       } else if (summary) {
         toast.success(`${summary} from ${profile.label}`)
       } else {
-        toast.info('No new data was imported. Existing saved passwords were kept.')
+        toast.info(`Nothing new to import from ${profile.label}`)
       }
       await onImported().catch(() => {
         toast.error('Import finished, but the browser could not refresh. Try reopening it.')
       })
       return failures.length === 0
     } catch {
-      toast.error('Could not import from that browser')
+      toast.error('Failed to import from that browser')
       return false
     }
   }
@@ -119,7 +119,7 @@ export function ImportModal({ open, onOpenChange, onImported }: ImportModalProps
         sessions may still expire.
       </Muted>
       {!loading && !error && profiles.length === 0 && (
-        <Muted>No supported browser profiles were found on this device.</Muted>
+        <Muted>No supported browser profiles found</Muted>
       )}
       <SelectField
         label='Browser'

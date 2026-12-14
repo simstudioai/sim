@@ -79,9 +79,8 @@ export function useShareDialog({
   const effectiveMode = draftMode ?? savedAccessMode
   const effectiveEmails = draftEmails ?? saved?.allowedEmails ?? EMPTY_EMAILS
 
-  const allowedAuthTypes = access.allowedShareAuthTypes
   const isAuthTypeAllowed = (mode: ShareAuthType) =>
-    allowedAuthTypes === null || allowedAuthTypes.includes(mode)
+    access.isCapabilityAllowed('file_share.auth_mode', mode)
 
   const ssoEnabled = features.sso || savedAccessMode === 'sso'
   const candidateAuthTypes: ShareAuthType[] = [
@@ -95,7 +94,7 @@ export function useShareDialog({
   )
 
   const modeDisallowed = !isAuthTypeAllowed(effectiveMode)
-  const enableBlockedByPolicy = (access.disablePublicSharing && !saved?.isActive) || modeDisallowed
+  const enableBlockedByPolicy = !access.isCapabilityAllowed('file_share.publish') || modeDisallowed
 
   const usesAllowlist = effectiveMode === 'email' || effectiveMode === 'sso'
   const passwordMissing =
@@ -169,10 +168,9 @@ export function useShareDialog({
   }
 
   const accessHint = (() => {
-    if (isShareError) return 'Unable to load the current sharing settings. Close and try again.'
-    if (modeDisallowed) return 'This sharing method is disabled by an administrator.'
-    if (enableBlockedByPolicy)
-      return 'Public sharing is disabled for this workspace by an administrator.'
+    if (isShareError) return 'Failed to load sharing settings. Close and try again.'
+    if (modeDisallowed) return 'This sharing method is disabled by an admin.'
+    if (enableBlockedByPolicy) return 'Public sharing is disabled for this workspace by an admin.'
     if (effectiveMode === 'password')
       return 'Anyone with the link and the password can view and download this file.'
     if (effectiveMode === 'email')

@@ -248,7 +248,7 @@ export function DashboardPanel({
       </p>
       {source.range && (
         <p className={styles.muted} data-type='T052'>
-          {`Last ${source.range} · panel override`}
+          {`Last ${source.range}`}
         </p>
       )}
       {query.isError ? (
@@ -296,7 +296,7 @@ export function DashboardPanel({
       ) : null}
       {data?.truncated && !query.isError && (
         <p className={styles.muted} data-type='T052'>
-          {`Showing the first ${data.rows.length} ${source.aggregate ? 'groups' : 'rows'} in the selected sort order.`}
+          {`Showing the first ${data.rows.length} ${source.aggregate ? 'groups' : 'rows'}`}
         </p>
       )}
     </section>

@@ -99,7 +99,7 @@ export function useChatDeploy({
   onDeleted,
 }: UseChatDeployOptions) {
   const { features } = useDeploymentShape()
-  const { config: permissionConfig } = usePermissionConfig()
+  const { config: permissionConfig, isCapabilityAllowed } = usePermissionConfig()
   const [form, setForm] = useState<ChatFormData>(INITIAL_FORM)
   const [imageUrl, setImageUrl] = useState<string | null>(null)
   const [errors, setErrors] = useState<ChatFormErrors>({})
@@ -128,14 +128,15 @@ export function useChatDeploy({
     Boolean(existingChat)
   )
 
-  const allowedAuthTypes = permissionConfig.allowedChatDeployAuthTypes
   const savedAuthType = existingChat?.authType
   const ssoAvailable =
-    features.sso || savedAuthType === 'sso' || (allowedAuthTypes?.includes('sso') ?? false)
+    features.sso ||
+    savedAuthType === 'sso' ||
+    (permissionConfig.allowedChatDeployAuthTypes?.includes('sso') ?? false)
   const authOptions = AUTH_TYPES.filter(
     (type) =>
       (type !== 'sso' || ssoAvailable) &&
-      (allowedAuthTypes === null || allowedAuthTypes.includes(type) || type === savedAuthType)
+      (isCapabilityAllowed('deploy.chat.auth_mode', type) || type === savedAuthType)
   )
 
   // A mode the policy no longer allows falls back to the first one it does.
@@ -151,18 +152,18 @@ export function useChatDeploy({
 
   const validate = (): boolean => {
     const next: ChatFormErrors = {}
-    if (!form.identifier.trim()) next.identifier = 'Identifier is required'
+    if (!form.identifier.trim()) next.identifier = 'URL is required'
     else if (!IDENTIFIER_PATTERN.test(form.identifier))
-      next.identifier = 'Identifier can only contain lowercase letters, numbers, and hyphens'
+      next.identifier = 'URL can only contain lowercase letters, numbers, and hyphens'
     if (!form.title.trim()) next.title = 'Title is required'
     if (isPasswordRequired(form.authType, form.password, existingPassword))
-      next.password = 'Password is required when using password protection'
+      next.password = 'Password is required'
     else if (form.authType === 'password' && isWhitespaceOnlyPassword(form.password))
       next.password = 'Password cannot contain only whitespace'
     if ((form.authType === 'email' || form.authType === 'sso') && form.emails.length === 0)
-      next.emails = `At least one email or domain is required when using ${form.authType === 'sso' ? 'SSO' : 'email'} access control`
+      next.emails = 'Add at least one email or domain'
     if (form.selectedOutputBlocks.length === 0)
-      next.outputBlocks = 'Please select at least one output block'
+      next.outputBlocks = 'Select at least one output'
     setErrors(next)
     return Object.keys(next).length === 0
   }
@@ -190,7 +191,7 @@ export function useChatDeploy({
         tab?.close()
         setErrors((current) => ({
           ...current,
-          identifier: 'Please wait for identifier validation to complete',
+          identifier: 'Wait for the URL check to finish',
         }))
         return
       }
@@ -237,7 +238,7 @@ export function useChatDeploy({
       onDeleted()
     } catch (error) {
       logger.error('Failed to delete chat', { error })
-      throw new Error(getErrorMessage(error) || 'An unexpected error occurred while deleting')
+      throw new Error(getErrorMessage(error) || 'Failed to delete chat')
     }
   }
 

@@ -193,7 +193,7 @@ export async function commandMenuChecks() {
             navigator.clipboard.writeText = () => Promise.reject(new Error('Not allowed'))
           })
           await rowAction(page, 'Service bulletin', 'Copy link').click()
-          await expect(page.getByText('Unable to copy link', { exact: true })).toBeVisible()
+          await expect(page.getByText('Failed to copy link', { exact: true })).toBeVisible()
           await expect(resultRow(page, 'Service bulletin')).toBeVisible()
         })
       )

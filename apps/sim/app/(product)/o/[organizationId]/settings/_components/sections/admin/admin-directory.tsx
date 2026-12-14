@@ -19,7 +19,7 @@ import {
   useDirectorySearch,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/admin/directory-search'
 
-type UserAction = 'Ban' | 'Promote' | 'Demote'
+type UserAction = 'Ban' | 'Promote' | 'Demote' | 'Reset two-factor'
 
 interface AdminDirectoryProps {
   directory: AdminConsole['directory']
@@ -40,6 +40,7 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
   function confirmAction() {
     if (!pendingUser || !pending) return
     if (pending.action === 'Ban') return directory.ban(pendingUser, reason.trim())
+    if (pending.action === 'Reset two-factor') return directory.resetTwoFactor(pendingUser)
     return directory.setRole(pendingUser, pending.action === 'Promote' ? 'admin' : 'user')
   }
   const action = pending?.action
@@ -72,6 +73,12 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
                     label: 'Reset password',
                     disabled: busy,
                     onSelect: () => directory.resetPassword(user),
+                  },
+                  {
+                    id: 'reset-two-factor',
+                    label: 'Reset two-factor',
+                    disabled: busy,
+                    onSelect: () => setPending({ id: user.id, action: 'Reset two-factor' }),
                   },
                   {
                     id: 'role',
@@ -168,11 +175,13 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
           description={
             action === 'Ban'
               ? `Banning ${pendingUser.email} signs them out everywhere and blocks them from signing back in. You can unban them later`
-              : action === 'Demote'
+              : action === 'Reset two-factor'
+                ? `Resetting removes ${pendingUser.email}'s two-factor authentication and signs them out everywhere. If their organization requires it, they set it up again on their next sign-in`
+                : action === 'Demote'
                 ? `Demoting ${pendingUser.email} removes their platform admin access.`
                 : `Promoting ${pendingUser.email} grants full platform admin access, including impersonating any user`
           }
-          confirmLabel={pending.action}
+          confirmLabel={action === 'Reset two-factor' ? 'Reset' : pending.action}
           destructive={action !== 'Promote'}
           onConfirm={confirmAction}
         >

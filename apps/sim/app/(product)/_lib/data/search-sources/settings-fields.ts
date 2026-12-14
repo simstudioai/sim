@@ -28,7 +28,7 @@ export const CONNECTOR_SWITCH_NOTICE: Record<ConnectorAccessMode, string> = {
   members:
     'Teammates are invited to connect their accounts. Documents become available after their next sync. Item limits are removed.',
   admin:
-    'Documents become available after the next sync updates their source permissions. Item limits are removed.',
+    'Documents become available after the next sync updates their permissions. Item limits are removed.',
 }
 
 interface ConnectorSettingsFieldsOptions {

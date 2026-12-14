@@ -11,7 +11,7 @@ export function SettingsLeaveGuard() {
       target={pending}
       onClose={cancel}
       title='Unsaved changes'
-      description='You have unsaved changes. Are you sure you want to discard them?'
+      description='Discard your unsaved changes?'
       confirmLabel='Discard'
       pendingLabel='Discarding…'
       onConfirm={confirm}

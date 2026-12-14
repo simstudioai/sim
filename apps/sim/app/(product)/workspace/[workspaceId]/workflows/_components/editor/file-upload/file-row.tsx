@@ -16,7 +16,6 @@ interface FileRowProps {
   label: string
   sizeLabel: string
   highlight?: WorkflowSearchTextHighlight | null
-  deleting?: boolean
   removeDisabled?: boolean
   /** Leave it out for a file still uploading, which shows its progress instead. */
   onRemove?: () => void
@@ -26,19 +25,17 @@ interface FileRowProps {
 
 /**
  * One file the block holds, or one still uploading: its name and size, with removal and an optional
- * replace picker, or a spinner while it uploads or is removed.
+ * replace picker, or a spinner while it uploads.
  */
 export function FileRow({
   name,
   label,
   sizeLabel,
   highlight,
-  deleting,
   removeDisabled,
   onRemove,
   replace,
 }: FileRowProps) {
-  const busy = deleting || !onRemove
   return (
     <ItemCard
       name={
@@ -57,11 +54,11 @@ export function FileRow({
       actions={
         <>
           {replace}
-          {busy ? (
+          {!onRemove ? (
             <span
               className={styles.fileStatus}
               role='status'
-              aria-label={deleting ? `Removing ${name}` : `Uploading ${name}`}
+              aria-label={`Uploading ${name}`}
             >
               <Spinner />
             </span>

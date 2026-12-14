@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { continuablePage, signInHintHost } from '@/app/(product)/_lib/data/browser-sign-in'
+import {
+  continuablePage,
+  importErrorMessage,
+  signInHintHost,
+} from '@/app/(product)/_lib/data/browser-sign-in'
+import type { BrowserImportError } from '@/app/(product)/_lib/data/desktop/model'
 
 const APP_ORIGIN = 'https://www.sim.ai'
 
@@ -56,5 +61,19 @@ describe('continuablePage', () => {
     'https://:secret@accounts.google.com/signin',
   ])('never offers %s, whose embedded credentials the shell refuses', (url) => {
     expect(continuablePage(url, APP_ORIGIN)).toBeNull()
+  })
+})
+
+describe('importErrorMessage', () => {
+  it('names an error from a newer desktop shell as an unknown failure', () => {
+    const fromNewerShell = 'quarantined-profile' as BrowserImportError
+
+    expect(importErrorMessage(fromNewerShell)).toBe(importErrorMessage('unknown'))
+  })
+
+  it('never answers with an inherited object property', () => {
+    expect(importErrorMessage('constructor' as BrowserImportError)).toBe(
+      importErrorMessage('unknown')
+    )
   })
 })

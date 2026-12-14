@@ -3,7 +3,11 @@
 import { Button } from '@sim/emcn/button'
 import styles from '@/app/(product)/_components/session-state/session-state.module.css'
 import { SettingsLeaveGuard } from '@/app/(product)/_components/session-state/settings-leave-guard'
-import { useImpersonation, useSessionRecovery } from '@/app/(product)/_lib/data/session'
+import {
+  useImpersonation,
+  usePendingSubscriptionOffer,
+  useSessionRecovery,
+} from '@/app/(product)/_lib/data/session'
 
 function ImpersonationBanner() {
   const { active, name, email, stopping, stop } = useImpersonation()
@@ -16,6 +20,19 @@ function ImpersonationBanner() {
       </span>
       <Button size='sm' variant='destructive' disabled={stopping} onClick={stop}>
         {stopping ? 'Returning…' : 'Stop impersonating'}
+      </Button>
+    </div>
+  )
+}
+
+function SubscriptionOfferBanner() {
+  const offer = usePendingSubscriptionOffer()
+  if (!offer) return null
+  return (
+    <div className={styles.offer} role='status'>
+      <span data-type='T043'>{offer.message}</span>
+      <Button size='sm' href={offer.href}>
+        Review offer
       </Button>
     </div>
   )
@@ -43,6 +60,7 @@ export function SessionState() {
   return (
     <>
       <ImpersonationBanner />
+      <SubscriptionOfferBanner />
       <SessionExpired />
       <SettingsLeaveGuard />
     </>

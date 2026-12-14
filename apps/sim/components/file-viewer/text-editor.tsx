@@ -8,24 +8,21 @@ import {
   useId,
   useImperativeHandle,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react'
-import type { OnMount } from '@monaco-editor/react'
+import { getFiletypeFromFileName, type SupportedLanguages } from '@pierre/diffs'
 import { ContextMenu, type MenuAction } from '@sim/emcn/menu'
 import { formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
-import type { editor as MonacoEditorTypes } from 'monaco-editor'
 import dynamic from 'next/dynamic'
+import { CodeEditor, type CodeEditorHandle } from '@/components/code-editor/code-editor'
 import { FileSaveConflict } from '@/components/file-viewer/file-save-conflict'
-import { defineSurfaceTheme, surfaceMonoFont } from '@/components/file-viewer/monaco-theme'
 import { PreviewError } from '@/components/file-viewer/preview-shared'
 import { resolvePreviewType } from '@/components/file-viewer/preview-type'
 import styles from '@/components/file-viewer/text-editor.module.css'
 import { assessTextEditorPaste } from '@/components/file-viewer/text-editor-paste'
 import type { FileEditingProps, PreviewMode } from '@/components/file-viewer/types'
 import { useEditableFileContent } from '@/components/file-viewer/use-editable-file-content'
-import { useResolvedTheme } from '@/components/file-viewer/use-resolved-theme'
 import { useSelectionCopyBridge } from '@/components/file-viewer/use-selection-copy-bridge'
 import { readSeparatorKey } from '@/lib/core/utils/separator-keys'
 import {
@@ -34,7 +31,6 @@ import {
 } from '@/lib/mothership/chat/selection-context'
 import { toast } from '@/lib/toast/sink'
 import type { FileDownloadSource } from '@/lib/uploads/client/download'
-import { getFileExtension } from '@/lib/uploads/utils/file'
 import { isSimPageSource } from '@/lib/workspace-files/page-compile'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { useFileViewerStore } from '@/stores/file-viewer/store'
@@ -45,142 +41,24 @@ const PreviewPanel = dynamic(
   { ssr: false }
 )
 
-type MonacoInstance = Parameters<OnMount>[1]
-type MonacoEditor = Parameters<OnMount>[0]
-
-const EDITOR_FONT_SIZE = 13
-const EDITOR_PADDING = 24
-
-const TEXT_EDITOR_OPTIONS = {
-  largeFileOptimizations: true,
-  maxTokenizationLineLength: 20_000,
-  minimap: { enabled: false },
-  scrollBeyondLastLine: false,
-  wordWrap: 'on',
-  fontSize: EDITOR_FONT_SIZE,
-  lineNumbers: 'on',
-  padding: { top: EDITOR_PADDING, bottom: EDITOR_PADDING },
-  tabSize: 2,
-  automaticLayout: true,
-  renderLineHighlight: 'line',
-  occurrencesHighlight: 'singleFile',
-  overviewRulerLanes: 0,
-  hideCursorInOverviewRuler: true,
-  scrollbar: { verticalScrollbarSize: 6, horizontalScrollbarSize: 6 },
-  quickSuggestions: false,
-  suggestOnTriggerCharacters: false,
-  wordBasedSuggestions: 'currentDocument',
-  parameterHints: { enabled: false },
-  codeLens: false,
-  lightbulb: { enabled: 'off' as MonacoEditorTypes.ShowLightbulbIconMode },
-  inlayHints: { enabled: 'off' },
-  contextmenu: false,
-  fixedOverflowWidgets: true,
-  glyphMargin: false,
-  stickyScroll: { enabled: false },
-  bracketPairColorization: { enabled: false },
-  unicodeHighlight: { ambiguousCharacters: false },
-} satisfies MonacoEditorTypes.IStandaloneEditorConstructionOptions
-
-const MonacoEditorView = dynamic(
-  async () => {
-    const [{ default: Editor, loader }, monaco] = await Promise.all([
-      import('@monaco-editor/react'),
-      import('monaco-editor'),
-    ])
-    if (typeof window !== 'undefined' && !window.MonacoEnvironment) {
-      window.MonacoEnvironment = {
-        getWorker(_: string, label: string) {
-          if (label === 'json')
-            return new Worker(
-              new URL('monaco-editor/languages/features/json/json.worker', import.meta.url)
-            )
-          if (label === 'css' || label === 'scss' || label === 'less')
-            return new Worker(
-              new URL('monaco-editor/languages/features/css/css.worker', import.meta.url)
-            )
-          if (label === 'html' || label === 'handlebars' || label === 'razor')
-            return new Worker(
-              new URL('monaco-editor/languages/features/html/html.worker', import.meta.url)
-            )
-          if (label === 'typescript' || label === 'javascript')
-            return new Worker(
-              new URL('monaco-editor/languages/features/typescript/ts.worker', import.meta.url)
-            )
-          return new Worker(new URL('monaco-editor/editor/editor.worker', import.meta.url))
-        },
-      }
-    }
-    loader.config({ monaco })
-    return Editor
-  },
-  { ssr: false }
-)
-
 const SPLIT_MIN_PCT = 20
 const SPLIT_MAX_PCT = 80
 const SPLIT_DEFAULT_PCT = 50
 const SPLIT_KEYBOARD_STEP_PCT = 5
 
-const MONACO_LANGUAGE_BY_EXTENSION: Partial<Record<string, string>> = {
-  js: 'javascript',
-  jsx: 'javascript',
-  ts: 'typescript',
-  tsx: 'typescript',
-  py: 'python',
-  rb: 'ruby',
-  go: 'go',
-  rs: 'rust',
-  java: 'java',
-  kt: 'kotlin',
-  swift: 'swift',
-  c: 'c',
-  cpp: 'cpp',
-  h: 'cpp',
-  hpp: 'cpp',
-  cs: 'csharp',
-  php: 'php',
-  sh: 'shell',
-  bash: 'shell',
-  zsh: 'shell',
-  fish: 'shell',
-  sql: 'sql',
-  graphql: 'graphql',
-  gql: 'graphql',
-  json: 'json',
-  /** JSON Lines holds a value per line, which Monaco's single-document JSON parser flags. */
-  jsonl: 'plaintext',
-  yaml: 'yaml',
-  yml: 'yaml',
-  toml: 'toml',
-  html: 'html',
-  htm: 'html',
-  xml: 'xml',
-  svg: 'xml',
-  css: 'css',
-  scss: 'scss',
-  less: 'less',
-  md: 'markdown',
-  mdx: 'markdown',
-  mmd: 'markdown',
-  dockerfile: 'dockerfile',
-  ini: 'ini',
-  conf: 'ini',
-  cfg: 'ini',
-  env: 'shell',
-  diff: 'diff',
-  patch: 'diff',
-}
-
-const MONACO_LANGUAGE_BY_MIME: Partial<Record<string, string>> = {
+/**
+ * Syntax for a file whose name does not give it away, by MIME type. A name with a known extension
+ * wins; the editor infers that itself.
+ */
+const LANGUAGE_BY_MIME: Partial<Record<string, SupportedLanguages>> = {
   'text/javascript': 'javascript',
   'application/javascript': 'javascript',
   'text/typescript': 'typescript',
   'application/typescript': 'typescript',
   'text/x-python': 'python',
   'application/json': 'json',
-  'text/x-shellscript': 'shell',
-  'text/x-sh': 'shell',
+  'text/x-shellscript': 'bash',
+  'text/x-sh': 'bash',
   'text/css': 'css',
   'text/html': 'html',
   'text/xml': 'xml',
@@ -190,15 +68,14 @@ const MONACO_LANGUAGE_BY_MIME: Partial<Record<string, string>> = {
   'application/x-yaml': 'yaml',
   'text/markdown': 'markdown',
   'text/x-mermaid': 'markdown',
-  'text/plain': 'plaintext',
 }
 
-function resolveMonacoLanguage(file: { type: string; name: string }): string {
-  return (
-    MONACO_LANGUAGE_BY_EXTENSION[getFileExtension(file.name)] ??
-    MONACO_LANGUAGE_BY_MIME[file.type] ??
-    'plaintext'
-  )
+function languageOverride(file: { type: string; name: string }): SupportedLanguages | undefined {
+  return getFiletypeFromFileName(file.name) === 'text' ? LANGUAGE_BY_MIME[file.type] : undefined
+}
+
+function isSaveShortcut(event: ReactKeyboardEvent): boolean {
+  return (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's'
 }
 
 interface TextEditorProps extends FileEditingProps {
@@ -207,11 +84,8 @@ interface TextEditorProps extends FileEditingProps {
   onSaveError?: (error: unknown) => void
 }
 
-/** Within this many pixels of the end, streamed content keeps the source scrolled to its last line. */
-const STREAM_STICK_THRESHOLD_PX = 80
-
 /**
- * Text and code in Monaco, themed from the surface's tokens, with the rendered preview beside it
+ * Text and code in the code editor, with the rendered preview beside it
  * (split, with a draggable and keyboard-resizable divider) or instead of it. Autosaves, recovers
  * an unsaved draft, and pauses on a conflicting save.
  */
@@ -235,18 +109,11 @@ export function TextEditor({
 }: TextEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const sourceRef = useRef<HTMLDivElement>(null)
-  const editorRef = useRef<MonacoEditor | null>(null)
-  const monacoRef = useRef<MonacoInstance | null>(null)
-  const lastEditorValueRef = useRef('')
-  const autoFocusedRef = useRef(false)
+  const editorRef = useRef<CodeEditorHandle>(null)
   const contentRef = useRef('')
-  const stuckToEndRef = useRef(false)
-  const suppressScrollListenerRef = useRef(false)
-  const [mountedEditor, setMountedEditor] = useState<MonacoEditor | null>(null)
   const sourcePaneId = useId()
   const [splitPct, setSplitPct] = useState(SPLIT_DEFAULT_PCT)
   const [resizing, setResizing] = useState(false)
-  const theme = useResolvedTheme()
 
   const {
     content,
@@ -287,18 +154,9 @@ export function TextEditor({
   )
 
   const buildSelectionContext = useCallback((): ChatContext | null => {
-    const editor = editorRef.current
-    const selection = editor?.getSelection()
-    const model = editor?.getModel()
-    if (!editor || !selection || selection.isEmpty() || !model) return null
-    const text = model.getValueInRange(selection)
-    if (!text.trim()) return null
-    const startLine = selection.startLineNumber
-    /** A whole-line selection ends at column 1 of the next line, which holds none of it. */
-    const endLine =
-      selection.endColumn === 1 && selection.endLineNumber > startLine
-        ? selection.endLineNumber - 1
-        : selection.endLineNumber
+    const selection = editorRef.current?.getSelection()
+    if (!selection?.text.trim()) return null
+    const { text, startLine, endLine } = selection
     return {
       kind: 'file_selection',
       fileId: file.id,
@@ -311,78 +169,6 @@ export function TextEditor({
   }, [file.id, file.name])
 
   useSelectionCopyBridge(containerRef, buildSelectionContext, workspaceId, !isContentLoading)
-
-  /**
-   * Content that changed outside the editor (a reload, a recovered draft, an agent's stream) is
-   * applied as an edit. A stream that arrives while the reader is at the end keeps them there.
-   */
-  useEffect(() => {
-    if (lastEditorValueRef.current === content) return
-    const editor = editorRef.current
-    const model = editor?.getModel()
-    if (!editor || !model) return
-    const current = model.getValue()
-    lastEditorValueRef.current = current
-    if (current === content) return
-    if (
-      isStreamInteractionLocked &&
-      editor.getScrollHeight() - editor.getScrollTop() - editor.getLayoutInfo().height <
-        STREAM_STICK_THRESHOLD_PX
-    )
-      stuckToEndRef.current = true
-    suppressScrollListenerRef.current = true
-    if (content.startsWith(current) && current.length < content.length) {
-      const line = model.getLineCount()
-      const column = model.getLineMaxColumn(line)
-      model.applyEdits([
-        {
-          range: {
-            startLineNumber: line,
-            startColumn: column,
-            endLineNumber: line,
-            endColumn: column,
-          },
-          text: content.slice(current.length),
-        },
-      ])
-    } else {
-      model.applyEdits([{ range: model.getFullModelRange(), text: content }])
-    }
-    suppressScrollListenerRef.current = false
-    lastEditorValueRef.current = content
-  }, [content, isStreamInteractionLocked])
-
-  /** Scrolling away from the end while a stream arrives stops following it. */
-  useEffect(() => {
-    if (!mountedEditor || !isStreamInteractionLocked || disableStreamingAutoScroll) {
-      stuckToEndRef.current = false
-      return
-    }
-    const subscription = mountedEditor.onDidScrollChange(() => {
-      if (suppressScrollListenerRef.current) return
-      const distance =
-        mountedEditor.getScrollHeight() -
-        mountedEditor.getScrollTop() -
-        mountedEditor.getLayoutInfo().height
-      if (distance >= STREAM_STICK_THRESHOLD_PX) stuckToEndRef.current = false
-    })
-    return () => subscription.dispose()
-  }, [mountedEditor, isStreamInteractionLocked, disableStreamingAutoScroll])
-
-  useEffect(() => {
-    if (!isStreamInteractionLocked || !stuckToEndRef.current || disableStreamingAutoScroll) return
-    const editor = editorRef.current
-    const lineCount = editor?.getModel()?.getLineCount() ?? 0
-    if (editor && lineCount > 0) editor.revealLine(lineCount)
-  }, [content, isStreamInteractionLocked, disableStreamingAutoScroll])
-
-  /** The theme follows the surface: the tokens are read again whenever it changes. */
-  useEffect(() => {
-    const monaco = monacoRef.current
-    const host = containerRef.current
-    if (!monaco || !host) return
-    monaco.editor.setTheme(defineSurfaceTheme(monaco, host, theme))
-  }, [theme])
 
   useLayoutEffect(() => {
     const source = sourceRef.current
@@ -427,84 +213,57 @@ export function TextEditor({
     setSplitPct((current) => Math.min(SPLIT_MAX_PCT, Math.max(SPLIT_MIN_PCT, current + delta)))
   }
 
-  const handleEditorMount: OnMount = (editor, monaco) => {
-    editorRef.current = editor
-    monacoRef.current = monaco
-    setMountedEditor(editor)
-    const host = containerRef.current
-    if (host) {
-      monaco.editor.setTheme(defineSurfaceTheme(monaco, host, theme))
-      editor.updateOptions({ fontFamily: surfaceMonoFont(host) })
-    }
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-      void saveImmediately()
-    })
-    const model = editor.getModel()
-    if (model) {
-      if (model.getValue() !== contentRef.current) model.setValue(contentRef.current)
-      lastEditorValueRef.current = contentRef.current
-    }
-    if (autoFocus && !autoFocusedRef.current) {
-      autoFocusedRef.current = true
-      editor.focus()
-    }
-  }
-
   const handleEditorChange = useCallback(
-    (value: string | undefined) => {
-      const next = value ?? ''
-      lastEditorValueRef.current = next
-      contentRef.current = next
-      setDraftContent(next)
+    (value: string) => {
+      contentRef.current = value
+      setDraftContent(value)
     },
     [setDraftContent]
   )
 
-  const handlePasteCapture = (event: ReactClipboardEvent<HTMLDivElement>) => {
-    const pastedText = event.clipboardData.getData('text/plain')
-    if (!pastedText) return
-    const editor = editorRef.current
-    const model = editor?.getModel()
-    const selections = editor?.getSelections()
-    const currentText = contentRef.current
-    const offsets =
-      model && selections?.length
-        ? selections.map((selection) => ({
-            start: model.getOffsetAt({
-              lineNumber: selection.startLineNumber,
-              column: selection.startColumn,
-            }),
-            end: model.getOffsetAt({
-              lineNumber: selection.endLineNumber,
-              column: selection.endColumn,
-            }),
-          }))
-        : [{ start: currentText.length, end: currentText.length }]
+  const handleSourceKeyDownCapture = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!isSaveShortcut(event)) return
+    event.preventDefault()
+    void saveImmediately()
+  }
+
+  /** Whether pasting `pastedText` over the selections keeps the file within the editable size; warns when not. */
+  const admitsPaste = (pastedText: string): boolean => {
+    /* The editor pastes the whole text into every selection, never spreading it across them. */
     const admission = assessTextEditorPaste({
       pastedText,
-      currentText,
-      selections: offsets,
-      multiCursorPaste: editor?.getRawOptions().multiCursorPaste ?? 'spread',
+      currentText: contentRef.current,
+      selections: editorRef.current?.getSelectionRanges() ?? [],
+      multiCursorPaste: 'full',
     })
-    if (admission.accepted) return
+    if (admission.accepted) return true
+    toast.warning('Paste would make this file too large to edit', {
+      description: `You can edit files up to ${formatPasteLimit(PASTE_LIMITS.TEXT_EDITOR_BYTES)}. For larger content, import or replace the file.`,
+    })
+    return false
+  }
+
+  const handlePasteCapture = (event: ReactClipboardEvent<HTMLDivElement>) => {
+    const pastedText = event.clipboardData.getData('text/plain')
+    if (!pastedText || admitsPaste(pastedText)) return
     event.preventDefault()
     event.stopPropagation()
-    toast.warning('Paste would make this file too large to edit', {
-      description: `Inline editing supports files up to ${formatPasteLimit(PASTE_LIMITS.TEXT_EDITOR_BYTES)}. Import or replace the file to keep larger content available without loading it into the editor.`,
-    })
+  }
+
+  /**
+   * Runs Cut or Copy as the native command on the focused editor, as the shortcuts do: the editor's
+   * own handler copies every selection, and the copy carries the chat selection reference.
+   */
+  const runClipboardCommand = (command: 'cut' | 'copy') => {
+    editorRef.current?.focus()
+    document.execCommand(command)
   }
 
   const readOnly = isStreamInteractionLocked || !canEdit
-  const editorOptions = useMemo(() => ({ ...TEXT_EDITOR_OPTIONS, readOnly }), [readOnly])
 
   const contextActions = (): readonly MenuAction[] => {
     const editor = editorRef.current
-    const selection = editor?.getSelection()
-    const hasSelection = Boolean(selection && !selection.isEmpty())
-    const run = (action: string) => {
-      editor?.focus()
-      editor?.trigger('contextmenu', action, null)
-    }
+    const hasSelection = editor?.getSelection() != null
     return [
       ...(onAddToChat
         ? [
@@ -527,7 +286,7 @@ export function TextEditor({
               label: 'Cut',
               disabled: !hasSelection,
               separatorBefore: true,
-              onSelect: () => run('editor.action.clipboardCutAction'),
+              onSelect: () => runClipboardCommand('cut'),
             },
           ]),
       {
@@ -535,13 +294,13 @@ export function TextEditor({
         label: 'Copy',
         disabled: !hasSelection,
         separatorBefore: readOnly,
-        onSelect: () => run('editor.action.clipboardCopyAction'),
+        onSelect: () => runClipboardCommand('copy'),
       },
       {
         id: 'copy-all',
         label: 'Copy all',
         onSelect: () =>
-          void navigator.clipboard.writeText(editor?.getValue() ?? '').catch(() => {}),
+          void navigator.clipboard.writeText(editor?.getText() ?? '').catch(() => {}),
       },
       ...(readOnly
         ? []
@@ -549,19 +308,25 @@ export function TextEditor({
             {
               id: 'paste',
               label: 'Paste',
-              onSelect: () => run('editor.action.clipboardPasteAction'),
+              onSelect: () =>
+                void navigator.clipboard
+                  .readText()
+                  .then((text) => {
+                    if (!text || !admitsPaste(text)) return
+                    editor?.replaceSelection(text)
+                    editor?.focus()
+                  })
+                  .catch(() => {}),
             },
           ]),
       {
         id: 'select-all',
         label: 'Select all',
         separatorBefore: true,
-        onSelect: () => run('editor.action.selectAll'),
-      },
-      {
-        id: 'find',
-        label: 'Find',
-        onSelect: () => void editor?.getAction('actions.find')?.run(),
+        onSelect: () => {
+          editor?.selectAll()
+          editor?.focus()
+        },
       },
     ]
   }
@@ -617,16 +382,20 @@ export function TextEditor({
             data-paste-max-bytes={PASTE_LIMITS.TEXT_EDITOR_BYTES}
             data-paste-projects-text-result='true'
             onPasteCapture={handlePasteCapture}
+            onKeyDownCapture={handleSourceKeyDownCapture}
           >
             <ContextMenu label='Editor' actions={contextActions}>
-              <div className={styles.monaco}>
-                <MonacoEditorView
+              <div className={styles.code}>
+                <CodeEditor
                   key={file.id}
-                  defaultValue={content}
-                  language={resolveMonacoLanguage(file)}
-                  options={editorOptions}
+                  ref={editorRef}
+                  value={content}
+                  fileName={file.name}
+                  language={languageOverride(file)}
+                  readOnly={readOnly}
                   onChange={handleEditorChange}
-                  onMount={handleEditorMount}
+                  autoFocus={autoFocus}
+                  followOutput={isStreamInteractionLocked && !disableStreamingAutoScroll}
                 />
               </div>
             </ContextMenu>

@@ -72,6 +72,8 @@ const COLUMNS = [
   { key: 'started', label: 'Started', kind: 'number' },
 ] as const
 
+const COLUMNS_WITHOUT_COST = COLUMNS.filter((column) => column.key !== 'cu')
+
 export interface RunFilterOption {
   value: string
   label: string
@@ -105,6 +107,8 @@ interface RunListProps {
   rowActions?: (run: RunSummary) => RunRowActions
   /** Where Export downloads the view's runs as CSV, and whether the viewer may. */
   exportAction?: { href: string; disabled: boolean }
+  /** The viewer's permission group withholds cost: no Compute Units column or sort. */
+  costHidden?: boolean
 }
 
 /**
@@ -125,6 +129,7 @@ export function RunList({
   onRowsInView,
   rowActions,
   exportAction,
+  costHidden = false,
 }: RunListProps) {
   const { search } = useWorkspaceNavigation()
   const { copy } = useClipboard()
@@ -290,7 +295,7 @@ export function RunList({
         icon='I050'
         triggerSize='default'
         align='end'
-        actions={RUN_SORTS.map((sort) => ({
+        actions={RUN_SORTS.filter((sort) => !costHidden || sort !== 'cu').map((sort) => ({
           id: sort,
           label: SORT_LABEL[sort],
           checked: view.sort === sort,
@@ -325,7 +330,7 @@ export function RunList({
         toolbarEnd={controls}
         virtualized={{ keepRowId: revealedRun, onRowsInView }}
         rowActions={Boolean(rowActions)}
-        columns={COLUMNS}
+        columns={costHidden ? COLUMNS_WITHOUT_COST : COLUMNS}
         selection={
           rowActions
             ? {

@@ -16,18 +16,22 @@ import {
   defineAdminUseCase,
 } from '@/lib/admin/operation'
 import { adminOrganizationOperations } from '@/lib/admin/organizations/operations'
+import {
+  asPersonalOrganizationRefusal,
+  PERSONAL_ORGANIZATION_EDIT_REFUSAL,
+} from '@/lib/admin/organizations/personal'
 import { toAdminOrganization } from '@/lib/admin/organizations/views'
 import { type AdminPageInput, adminPagination } from '@/lib/admin/pagination'
 import { requireAdminOrganization } from '@/lib/admin/records'
 import { toAdminSubscription } from '@/lib/admin/subscriptions/views'
 import {
-  createOrganizationWithOwnerTx,
+  createOrganizationWithOwner,
   ensureOrganizationSlugAvailable,
+  OrganizationOwnerAlreadyInTeamError,
   OrganizationSlugInvalidError,
   OrganizationSlugTakenError,
   validateOrganizationSlugOrThrow,
 } from '@/lib/billing/organizations/create-organization'
-import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { transferOrganizationOwnership } from '@/lib/billing/organizations/membership'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
@@ -39,8 +43,14 @@ import { enqueueOrganizationResourceCleanup } from '@/lib/organizations/resource
 import { detachOrganizationWorkspacesTx } from '@/lib/workspaces/organization-workspaces'
 import { getOrganizationOwnerId } from '@/lib/workspaces/policy'
 
-/** Classifies the slug failures the create and update paths answer with a 400. */
+/** Classifies the slug and membership failures the create and update paths answer with a 400. */
 function classifySlugError(error: unknown): unknown {
+  if (error instanceof OrganizationOwnerAlreadyInTeamError) {
+    return new OrchestrationError(
+      'validation',
+      'User is already a member of another organization. Users can only belong to one organization at a time.'
+    )
+  }
   if (error instanceof OrganizationSlugInvalidError) {
     return new OrchestrationError(
       'validation',
@@ -55,15 +65,16 @@ function classifySlugError(error: unknown): unknown {
 
 export const listAdminOrganizations = defineAdminUseCase(
   adminOrganizationOperations.list,
-  async ({ input }: AdminUseCaseArgs<AdminPageInput>) => {
-    const { limit, offset } = input
+  async ({ input }: AdminUseCaseArgs<AdminPageInput & { kind: 'personal' | 'team' }>) => {
+    const { limit, offset, kind } = input
     const [[{ total }], organizations] = await Promise.all([
-      dbReplica.select({ total: count() }).from(organization),
+      dbReplica.select({ total: count() }).from(organization).where(eq(organization.kind, kind)),
       dbReplica
         .select({
           id: organization.id,
           name: organization.name,
           slug: organization.slug,
+          kind: organization.kind,
           logo: organization.logo,
           orgUsageLimit: organization.orgUsageLimit,
           storageUsedBytes: organization.storageUsedBytes,
@@ -71,6 +82,7 @@ export const listAdminOrganizations = defineAdminUseCase(
           updatedAt: organization.updatedAt,
         })
         .from(organization)
+        .where(eq(organization.kind, kind))
         .orderBy(organization.name)
         .limit(limit)
         .offset(offset),
@@ -96,29 +108,19 @@ export const createAdminOrganization = defineAdminUseCase(
     const slug = requestedSlug?.trim() || slugify(name)
 
     /**
-     * The membership check runs under the owner's billing identity lock, which every membership
-     * insert takes, so of two concurrent creates for one owner the second sees the first's
-     * membership here instead of failing on the `member.user_id` unique index.
+     * The team-membership check runs under the owner's billing identity lock, which every
+     * membership insert takes, so of two concurrent creates for one owner the second is refused
+     * instead of failing on the `member.user_id` unique index. A personal organization is no
+     * obstacle: it becomes the new team in place.
      */
-    const { organizationId, memberId } = await db
-      .transaction(async (tx) => {
-        await acquireUserBillingIdentityLock(tx, ownerId)
-        const [existingMembership] = await tx
-          .select({ organizationId: member.organizationId })
-          .from(member)
-          .where(eq(member.userId, ownerId))
-          .limit(1)
-        if (existingMembership) {
-          throw new OrchestrationError(
-            'validation',
-            'User is already a member of another organization. Users can only belong to one organization at a time.'
-          )
-        }
-        return createOrganizationWithOwnerTx(tx, { ownerUserId: ownerId, name, slug })
-      })
-      .catch((error: unknown) => {
-        throw classifySlugError(error)
-      })
+    const { organizationId, memberId } = await createOrganizationWithOwner({
+      ownerUserId: ownerId,
+      name,
+      slug,
+      actor: { type: 'system', name: 'Admin API' },
+    }).catch((error: unknown) => {
+      throw classifySlugError(error)
+    })
 
     const [createdOrg] = await db
       .select()
@@ -179,7 +181,10 @@ export const updateAdminOrganization = defineAdminUseCase(
     request,
   }: AdminUseCaseArgs<{ organizationId: string; name?: string; slug?: string }>) => {
     const { organizationId } = input
-    await requireAdminOrganization(organizationId)
+    const existing = await requireAdminOrganization(organizationId, { kind: organization.kind })
+    if (existing.kind === 'personal') {
+      throw new OrchestrationError('conflict', PERSONAL_ORGANIZATION_EDIT_REFUSAL)
+    }
     if (input.name === undefined && input.slug === undefined) {
       throw new OrchestrationError(
         'validation',
@@ -267,7 +272,11 @@ export const deleteAdminOrganization = defineAdminUseCase(
       id: organization.id,
       name: organization.name,
       slug: organization.slug,
+      kind: organization.kind,
     })
+    if (existing.kind === 'personal') {
+      throw new OrchestrationError('conflict', PERSONAL_ORGANIZATION_EDIT_REFUSAL)
+    }
 
     if (confirmSlug !== existing.slug) {
       throw new OrchestrationError(
@@ -378,6 +387,8 @@ export const transferAdminOrganizationOwnership = defineAdminUseCase(
       organizationId,
       currentOwnerUserId,
       newOwnerUserId,
+    }).catch((error: unknown) => {
+      throw asPersonalOrganizationRefusal(error)
     })
     if (!result.success) {
       throw new AdminOperationFailedError(result.error ?? 'Failed to transfer ownership')

@@ -5,6 +5,7 @@ import { Combobox } from '@sim/emcn/combobox'
 import { Select } from '@sim/emcn/select'
 import {
   getBlock,
+  ORGANIZATION_OPERATIONS,
   type SubBlockConfig,
   useFetchedOptions,
   useSubBlockStore,
@@ -59,14 +60,6 @@ interface DropdownChoice {
 const EMPTY_OPTIONS: readonly DropdownOption[] = []
 const EMPTY_SUB_BLOCKS: SubBlockConfig[] = []
 const EMPTY_VALUES: string[] = []
-
-/** Operations only an organization that allows organization accounts may pick. */
-const ORGANIZATION_OPERATIONS = new Set([
-  'find_organization_account',
-  'list_organization_accounts',
-  'find_organization_mcp_connection',
-  'list_organization_mcp_connections',
-])
 
 /** Static lists longer than this make the operation picker searchable. */
 const SEARCHABLE_OPERATION_COUNT = 5
@@ -258,7 +251,7 @@ export const Dropdown = memo(function Dropdown({
           option.hidden ||
             hiddenByCondition.has(option.id) ||
             deniedOperationIds.has(option.id) ||
-            (hideOrganizationOperations && ORGANIZATION_OPERATIONS.has(option.id))
+            (hideOrganizationOperations && ORGANIZATION_OPERATIONS.includes(option.id))
         ),
       }
     })

@@ -38,7 +38,9 @@ vi.mock('@/lib/workspaces/application/workspace-shell', () => ({
     shellOrganizations.get(workspaceOrganizationId) ?? null,
 }))
 vi.mock('@/lib/catalog/application/list-workspace-apps', () => ({
-  listWorkspaceApps: { execute: async () => ({ policy: {}, oauthAvailability: [] }) },
+  listWorkspaceApps: {
+    execute: async () => ({ policy: {}, oauthAvailability: [], personalCredentialsAllowed: true }),
+  },
 }))
 vi.mock('@/lib/integrations/access', () => ({ resolveIntegrationAccess: () => 'available' }))
 
@@ -92,6 +94,7 @@ const ORGANIZATION_A = {
     },
   },
   navFlags: {
+    meetings: false,
     people: false,
     simLinks: false,
     benchmark: false,

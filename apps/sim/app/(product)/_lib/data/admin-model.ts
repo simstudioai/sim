@@ -60,6 +60,8 @@ export interface AdminConsole {
     busy: (userId: string) => boolean
     impersonate: (user: DirectoryUser) => void
     resetPassword: (user: DirectoryUser) => void
+    /** Removes the user's two-factor enrollment and signs them out everywhere. */
+    resetTwoFactor: (user: DirectoryUser) => Promise<void>
     setRole: (user: DirectoryUser, role: DirectoryUser['role']) => Promise<void>
     ban: (user: DirectoryUser, reason: string) => Promise<void>
     unban: (user: DirectoryUser) => void

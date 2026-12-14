@@ -147,7 +147,7 @@ export function CompareVersions({ workflowId, versions, initial, onClose }: Comp
           {loadError ? (
             <div className={styles.failure}>
               <FailureNotice
-                message={loadError.message || 'Could not load one of the versions.'}
+                message={loadError.message || 'Failed to load versions'}
                 retrying={baseQuery.isFetching || targetQuery.isFetching}
                 onRetry={() => {
                   if (baseQuery.isError) void baseQuery.refetch()

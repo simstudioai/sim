@@ -2,6 +2,7 @@ export {
   buildSlackAppCreationUrl,
   getSlackAppNameError,
 } from '@/lib/integrations/slack-manifest'
+export { describeScheduleDisable } from '@/lib/workflows/schedules/disable-reasons'
 export { parseCronToHumanReadable } from '@/lib/workflows/schedules/utils'
 export { useRedeployWorkflowSchedule, useScheduleQuery } from '@/hooks/queries/schedules'
 export { MAX_CONSECUTIVE_FAILURES } from '@/triggers/constants'
@@ -15,6 +16,7 @@ export { formatUploadedFileSize } from './file-labels'
 export {
   type FilePickerState,
   type FileUploadValue,
+  type FileValueUpdate,
   useFileUpload,
 } from './use-file-upload'
 export { useSlackCapabilitySelection } from './use-slack-capabilities'

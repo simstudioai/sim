@@ -20,7 +20,6 @@ export function clearBrowserUserData(options: ClearBrowserUserDataOptions = {}):
     const keysToKeep = [
       'next-favicon',
       'sim-theme',
-      'sim-landing-theme',
       ...(options.preserveRecentImpersonations ? [RECENT_IMPERSONATIONS_STORAGE_KEY] : []),
     ]
     const keysToRemove = Object.keys(localStorage).filter((key) => !keysToKeep.includes(key))
