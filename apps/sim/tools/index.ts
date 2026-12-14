@@ -59,6 +59,7 @@ import {
   INTERNAL_EXECUTION_DEADLINE_HEADER,
   serializeExecutionDeadlineHeader,
 } from '@/lib/execution/deadline-header'
+import { trackInFlightWork } from '@/lib/execution/in-flight-work'
 import {
   addModelInputProvenanceToRequest,
   createModelInputProvenanceRequestMetadata,
@@ -109,8 +110,8 @@ import {
 } from '@/lib/mothership/secret-mount-policy'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import type { CredentialTokenPayload } from '@/lib/oauth/token-resolution'
-import { isFalAICostSource } from '@/lib/tools/falai-pricing'
-import { scheduleFalAICostSettlement } from '@/lib/tools/falai-settlement'
+import { type FalAICostMetadata, isFalAICostSource } from '@/lib/tools/falai-pricing'
+import { billUndeliveredFalAICost, scheduleFalAICostSettlement } from '@/lib/tools/falai-settlement'
 import { resolveWorkspaceFileReference } from '@/lib/uploads/contexts/workspace/file-manager'
 import { markWorkspaceFileSecretProvenanceUnknown } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
@@ -1141,7 +1142,6 @@ async function scheduleExactCostSettlement(
     return
   }
 
-  const { billingAttribution, copilotToolExecution, workflowId, executionId } = scope
   await scheduleFalAICostSettlement({
     cost: {
       endpointId,
@@ -1151,11 +1151,23 @@ async function scheduleExactCostSettlement(
     },
     envVarName,
     markupMultiplier,
+    ...falAIChargeScope(scope),
+  })
+}
+
+/** Who pays for a hosted fal charge, and the run it belongs to. */
+function falAIChargeScope({
+  billingAttribution,
+  copilotToolExecution,
+  workflowId,
+  executionId,
+}: ToolExecutionScope) {
+  return {
     source: copilotToolExecution ? 'copilot' : executionId ? 'workflow' : 'api-tool',
     billingAttribution,
     workflowId,
     executionId,
-  })
+  } as const
 }
 
 /**
@@ -1868,6 +1880,9 @@ async function executeToolImplementation(
   // Hoisted so the outer catch can attribute a thrown failure to the chosen key.
   let hostedKeyForMetrics: { provider: string; tool: string; key: string } | undefined
   let completePendingSecretActivation: (() => void) | undefined
+  /** Set while fal has charged Sim's key for a job whose cost no result carries yet. */
+  let billUndeliveredFalJob: (() => Promise<void>) | undefined
+  let settleHostedFalCall: (() => void) | undefined
 
   try {
     let tool: ExecutableToolConfig | undefined
@@ -2411,6 +2426,18 @@ async function executeToolImplementation(
               registry: resolvedSecretTraceRegistry,
             })
           : undefined
+      const { envVarName } = hostedKeyInfo
+      const billsUndeliveredFalJob =
+        tool.hosting?.exactCostSettlement === 'falai' && !scope.copilotToolExecution
+      if (envVarName && billsUndeliveredFalJob) {
+        // A stopped run abandons this call, so it waits for the cost to be billed.
+        trackInFlightWork(
+          scope.executionId,
+          new Promise<void>((resolve) => {
+            settleHostedFalCall = resolve
+          })
+        )
+      }
       const result = await executeDeclaredInternalOperation({
         toolId: normalizedToolId,
         tool,
@@ -2424,6 +2451,13 @@ async function executeToolImplementation(
         refreshCredential,
         authorizedServiceAccountCredential,
         codeNetwork,
+        onFalCost:
+          envVarName && billsUndeliveredFalJob
+            ? (cost) => {
+                billUndeliveredFalJob = () =>
+                  billUndeliveredFalAICost({ cost, envVarName, ...falAIChargeScope(scope) })
+              }
+            : undefined,
       }).catch(async (error: unknown) => {
         const hint = codeNetwork?.failureHint()
         if (hint && error instanceof Error) error.message = `${error.message} ${hint}`
@@ -2468,6 +2502,7 @@ async function executeToolImplementation(
           requestId,
           hostedKeyInfo.envVarName
         )
+        billUndeliveredFalJob = undefined
       } else if (hostedKeyForMetrics) {
         hostedKeyMetrics.recordFailed({ ...hostedKeyForMetrics, reason: 'other' })
       }
@@ -2739,6 +2774,8 @@ async function executeToolImplementation(
     }
   } finally {
     completePendingSecretActivation?.()
+    await billUndeliveredFalJob?.()
+    settleHostedFalCall?.()
   }
 }
 
@@ -2881,6 +2918,7 @@ interface ExecuteDeclaredInternalOperationInput {
   authorizedServiceAccountCredential?: AuthorizedServiceAccountCredential
   /** The run's side-effect policy for a Function's code (never from tool params). */
   codeNetwork?: CodeNetwork
+  onFalCost?: (cost: FalAICostMetadata) => void
 }
 
 function isFunctionExecuteBody(value: unknown): value is FunctionExecuteBody {
@@ -2938,6 +2976,7 @@ async function executeDeclaredInternalOperation({
   refreshCredential,
   authorizedServiceAccountCredential,
   codeNetwork,
+  onFalCost,
 }: ExecuteDeclaredInternalOperationInput): Promise<ToolResponse> {
   const organizationScratch =
     toolId === 'function_execute' &&
@@ -3080,6 +3119,7 @@ async function executeDeclaredInternalOperation({
         context: { ...context, authorizedServiceAccountCredential },
         requestId,
         signal: operationController.signal,
+        onFalCost,
       })
       if (
         result instanceof Response &&
@@ -3110,6 +3150,7 @@ async function executeDeclaredInternalOperation({
           resolvedSecretTraceRegistry,
           internalSandboxProfile,
           authorizedServiceAccountCredential,
+          onFalCost,
         })
       }
       response = await presentInternalToolOperationResult(

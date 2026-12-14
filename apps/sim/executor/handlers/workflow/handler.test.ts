@@ -68,7 +68,8 @@ const {
   mockExecutorExecute,
   mockResolveSnapshot,
   mockAdmitCustomBlockChildExecution,
-  mockTrackChildRun,
+  mockTrackInFlightWork,
+  mockWaitForInFlightWork,
   mockBuildTraceSpans,
   mockDispose,
   mockReadWorkflowDefinitionAsExecutor,
@@ -77,7 +78,8 @@ const {
   mockExecutorExecute: vi.fn(),
   mockResolveSnapshot: vi.fn(),
   mockAdmitCustomBlockChildExecution: vi.fn(),
-  mockTrackChildRun: vi.fn(),
+  mockTrackInFlightWork: vi.fn(),
+  mockWaitForInFlightWork: vi.fn(),
   mockBuildTraceSpans: vi.fn(),
   mockDispose: vi.fn(),
   mockReadWorkflowDefinitionAsExecutor: vi.fn(),
@@ -92,9 +94,13 @@ vi.mock('@/lib/logs/execution/trace-spans/trace-spans', () => ({
 
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 
+vi.mock('@/lib/execution/in-flight-work', () => ({
+  trackInFlightWork: mockTrackInFlightWork,
+  waitForInFlightWork: mockWaitForInFlightWork,
+}))
+
 vi.mock('@/lib/workflows/custom-blocks/child-execution', () => ({
   admitCustomBlockChildExecution: mockAdmitCustomBlockChildExecution,
-  trackChildRun: mockTrackChildRun,
   buildCustomBlockCorrelation: (params: Record<string, any>) =>
     params.invokerExecutionId
       ? { source: 'custom_block', executionId: params.invokerExecutionId }
@@ -1386,17 +1392,42 @@ describe('WorkflowBlockHandler', () => {
       // still inside `execute`, so registering after it would find nothing.
       let registeredBeforeExecute = false
       mockExecutorExecute.mockImplementation(async () => {
-        registeredBeforeExecute = mockTrackChildRun.mock.calls.length === 1
+        registeredBeforeExecute = mockTrackInFlightWork.mock.calls.length === 1
         return { success: true, output: { data: 'ok' } }
       })
 
       await handler.execute(customBlockContext(), customBlock(), {})
 
       expect(registeredBeforeExecute).toBe(true)
-      const [invokerId, childRun] = mockTrackChildRun.mock.calls[0]
+      const [invokerId, childRun] = mockTrackInFlightWork.mock.calls[0]
       expect(invokerId).toBe('parent-execution-id')
       // Settled in `finally`, so the invoking run's drain can complete.
       await expect(childRun).resolves.toBeUndefined()
+    })
+
+    it("holds the invoking run until the child's own in-flight work is done", async () => {
+      let finishChildWork: () => void = () => {}
+      mockWaitForInFlightWork.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishChildWork = resolve
+        })
+      )
+      mockExecutorExecute.mockRejectedValue(new Error('stopped'))
+
+      const outcome = handler.execute(customBlockContext(), customBlock(), {}).catch(() => {})
+      await vi.waitFor(() => expect(mockTrackInFlightWork).toHaveBeenCalled())
+      let released = false
+      void mockTrackInFlightWork.mock.calls[0][1].then(() => {
+        released = true
+      })
+      await vi.waitFor(() => expect(mockWaitForInFlightWork).toHaveBeenCalled())
+      expect(released).toBe(false)
+
+      finishChildWork()
+      await outcome
+      expect(released).toBe(true)
+      const [childExecutionId] = mockWaitForInFlightWork.mock.calls[0]
+      expect(childExecutionId).toBe(executorOptions.at(-1)?.contextExtensions.executionId)
     })
 
     it('never leaks the source workflow name when the child returns success: false', async () => {
