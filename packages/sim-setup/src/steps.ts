@@ -20,6 +20,7 @@ import {
   generateSecret,
   holdsReference,
   isPlaceholder,
+  isShortSecret,
   isUsableSecret,
   SECRET_KEYS,
   secretRequirement,
@@ -41,6 +42,7 @@ export function collectSecrets(existing: EnvFile): Record<string, string> {
   const generated: string[] = []
   const replaced: string[] = []
   const references: string[] = []
+  const short: string[] = []
   for (const key of SECRET_KEYS) {
     if (holdsReference(existing, key)) {
       references.push(key)
@@ -49,6 +51,7 @@ export function collectSecrets(existing: EnvFile): Record<string, string> {
     const current = existing.vars.get(key)
     if (current && isUsableSecret(key, current)) {
       secrets[key] = current
+      if (isShortSecret(key, current)) short.push(key)
     } else {
       secrets[key] = generateSecret()
       // A key the app would reject never successfully encrypted anything, so
@@ -63,6 +66,11 @@ export function collectSecrets(existing: EnvFile): Record<string, string> {
   if (replaced.length > 0) {
     const detail = replaced.map((key) => `${key} (${secretRequirement(key)})`).join(', ')
     p.log.warn(`Replaced ${detail} — the app rejects the existing value at runtime.`)
+  }
+  if (short.length > 0) {
+    p.log.warn(
+      `Kept ${short.join(', ')} as set. The app accepts it, but it is shorter than 32 characters; replace it with the output of openssl rand -hex 32.`
+    )
   }
   if (generated.length > 0) {
     p.log.step(`Generated ${generated.join(', ')}`)

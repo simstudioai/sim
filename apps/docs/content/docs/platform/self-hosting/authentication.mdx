@@ -15,7 +15,7 @@ NEXT_PUBLIC_APP_URL=https://sim.yourdomain.com
 Use your exact public origin, including scheme, with no trailing slash. See [Secrets](/platform/self-hosting/security#secrets) for generating the secret.
 
 <Callout type="warn">
-  The app and realtime services must use the same `BETTER_AUTH_SECRET`. They share database sessions; a mismatch prevents authenticated socket connections. An incorrect public origin can cause rejected sign-in or redirect loops.
+  The app and realtime must use the same `BETTER_AUTH_SECRET`. They share database sessions; a mismatch prevents authenticated socket connections. An incorrect public origin can cause rejected sign-in or redirect loops.
 </Callout>
 
 List any additional origins the deployment serves; the app and realtime trust them:
@@ -34,7 +34,7 @@ Email/password sign-in and signup are enabled by default. To require email verif
 EMAIL_VERIFICATION_ENABLED=true
 ```
 
-Verification is enforced only when a mail provider is configured. Test [email delivery](/platform/self-hosting/email) before requiring verification: a configured provider that cannot deliver still prevents new accounts from completing verification. Without a provider, verification is not enforced and invitations and password-reset mail are not delivered.
+Verification is enforced only when a mail provider is configured; without one, no mail is sent (see [Email](/platform/self-hosting/email)). Test delivery before requiring verification: a configured provider that cannot deliver still prevents new accounts from completing verification.
 
 ## Social login
 
@@ -110,7 +110,7 @@ This also restricts SSO and any enabled social provider to `acme.com` addresses.
 
 ## SSO (SAML and OIDC)
 
-For a standard billing-disabled self-hosted deployment, enable the enterprise suite:
+On a billing-disabled deployment, enable the enterprise suite:
 
 ```bash
 ENTERPRISE_ENABLED=true
@@ -122,7 +122,7 @@ Or enable SSO alone:
 SSO_ENABLED=true
 ```
 
-Restart the app after changing either. Register providers under **Settings → Organization → Single sign-on**. A provider can belong to an organization or be registered without one.
+Apply the change by recreating the containers on Compose (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`) or with `helm upgrade` on Kubernetes. Register providers under **Settings → Organization → Single sign-on**. A provider can belong to an organization or be registered without one.
 
 Most other enterprise features read settings from the organization that owns a workspace. Set `INSTANCE_ORG_NAME` to place new members in one organization, or provision organizations through the Admin API. See [SSO](/platform/enterprise/sso) and [Self-hosted enterprise features](/platform/enterprise/self-hosted) for provider setup, organization patterns, and billing-enabled behavior.
 

@@ -199,41 +199,11 @@ curl -X DELETE "https://sim.example.com/api/v1/admin/organizations/$ORG_ID?confi
 
 ## Schedule the background jobs
 
-Configure a scheduler to call the maintenance endpoints. Generate a cron secret:
-
-```bash
-openssl rand -hex 32
-```
-
-Persist the same value as `CRON_SECRET` on the application and its scheduler. Each endpoint requires `Authorization: Bearer <CRON_SECRET>` and returns `401` if the secret is unset or does not match.
-
-| Feature | Endpoint | Suggested schedule | Included in Helm and production Compose schedules |
-| --- | --- | --- | --- |
-| Data drains | `GET /api/cron/run-data-drains` | Every 15 minutes | Yes |
-| SCIM reconciliation | `GET /api/cron/scim-reconcile` | Hourly | Yes |
-| Retention: logs | `GET /api/logs/cleanup` | Daily | No |
-| Retention: soft deletes | `GET /api/cron/cleanup-soft-deletes` | Daily | No |
-| Retention: Chat tasks | `GET /api/cron/cleanup-tasks` | Daily | No |
-| Retention: file versions | `GET /api/cron/cleanup-file-versions` | Daily | No |
-| OAuth token cleanup | `GET /api/cron/cleanup-oauth-tokens` | Hourly | Yes |
-| Credential Group link cleanup | `GET /api/cron/cleanup-credential-group-links` | Hourly | Yes |
-| Workspace source staging cleanup | `GET /api/cron/cleanup-source-staging` | Hourly | Yes |
-| Retention: activity history | `GET /api/cron/cleanup-activity-history` | Daily | Yes |
-
-Included schedules still require the cron service to be configured and running. For an external scheduler, a request looks like:
-
-```bash
-curl -H "Authorization: Bearer $CRON_SECRET" \
-  https://sim.example.com/api/logs/cleanup
-```
+The shipped schedules already run data drains, SCIM reconciliation, OAuth token cleanup, and activity history retention; see [Background jobs](/platform/self-hosting/background-jobs) for the full list, `CRON_SECRET`, and operations. They leave out the retention endpoints for logs, soft deletes, Chat tasks, and file versions.
 
 <Callout type="warn">
-  Configuring retention windows and enabling deletion are separate actions. Set `DATA_RETENTION_ENABLED=true` to allow retention cleanup, and schedule the four retention endpoints yourself, for example through Helm's `cronjobs.jobs`. Neither the flag alone nor the shipped cron schedules expire retained product data. Billing-disabled deployments use only explicitly configured windows, without hosted-plan defaults.
+  Configuring retention windows and enabling deletion are separate actions. Set `DATA_RETENTION_ENABLED=true` to allow retention cleanup, and schedule the retention endpoints yourself, as in [Jobs you schedule yourself](/platform/self-hosting/background-jobs#schedule-upload-session-cleanup). Neither the flag alone nor the shipped schedules expire retained product data. Billing-disabled deployments use only explicitly configured windows, without hosted-plan defaults. See [Data retention](/platform/enterprise/data-retention) for effective policy.
 </Callout>
-
-Retention and data-drain work use the configured job backend. Without Trigger.dev, they have in-process execution paths; with Trigger.dev configured, external workers run the jobs. SCIM reconciliation runs directly through its authenticated cron endpoint and does not require Trigger.dev. See [Background jobs](/platform/self-hosting/background-jobs) for operational setup and [Data retention](/platform/enterprise/data-retention) for effective policy.
-
-OAuth token cleanup removes expired and revoked credentials independently of sign-in activity. See [Sign in with Sim](/platform/self-hosting/authentication#sign-in-with-sim) for provider configuration.
 
 ## Feature flag reference
 

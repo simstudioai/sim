@@ -7,7 +7,7 @@
 # Prerequisites:
 #   - A premium StorageClass with reclaimPolicy: Retain
 #   - cert-manager (for TLS) or pre-provisioned certs
-#   - ingress-nginx (or equivalent) for ingress
+#   - an Ingress controller (set `ingress.className`; the default is nginx)
 #   - metrics-server in the cluster (HPA)
 #   - (recommended) External Secrets Operator — see values-external-secrets.yaml
 #
@@ -15,7 +15,7 @@
 #   # Examples are not in the chart package: fetch them at the chart's release tag.
 #   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-production.yaml"
 #   helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
-#     --namespace sim --create-namespace \
+#     --namespace simstudio --create-namespace \
 #     --values values-production.yaml \
 #     --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
 #     --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \

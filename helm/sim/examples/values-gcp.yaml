@@ -14,7 +14,7 @@
 #   # Examples are not in the chart package: fetch them at the chart's release tag.
 #   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-gcp.yaml"
 #   helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
-#     --namespace sim --create-namespace \
+#     --namespace simstudio --create-namespace \
 #     --values values-gcp.yaml \
 #     --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
 #     --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
@@ -219,13 +219,13 @@ ingress:
   # create that resource — create it once before installing (the certificate
   # provisions automatically after DNS resolves; allow ~15-30 minutes):
   #
-  #   kubectl create namespace sim
+  #   kubectl create namespace simstudio
   #   cat <<'EOF' | kubectl apply -f -
   #   apiVersion: networking.gke.io/v1
   #   kind: ManagedCertificate
   #   metadata:
   #     name: simstudio-ssl-cert
-  #     namespace: sim
+  #     namespace: simstudio
   #   spec:
   #     domains:
   #       - simstudio.acme.com
@@ -279,7 +279,7 @@ serviceAccount:
 # GOOGLE_APPLICATION_CREDENTIALS overrides Workload Identity/ADC).
 # If you do use a key file, create the Secret first or every pod is stuck in
 # ContainerCreating on the missing volume:
-#   kubectl -n sim create secret generic google-service-account-key \
+#   kubectl -n simstudio create secret generic google-service-account-key \
 #     --from-file=key.json=/path/to/service-account-key.json
 #
 # extraEnvVars:

@@ -1,6 +1,6 @@
 # Global configuration
 global:
-  # Image registry and pull policy
+  # Image registry
   imageRegistry: "ghcr.io"
   # Use registry for all images, not just simstudioai/* images
   useRegistryForAllImages: false
@@ -402,12 +402,13 @@ app:
     targetPort: 3000
 
   # Health checks. Probes use the container's named port `http`, which follows service.targetPort.
+  # /api/health answers 200 while the server serves HTTP; it does not check the database or Redis.
   # startupProbe shields a slow Next.js cold start (large bundle, 4Gi memory limits) from
   # liveness restarts. Once it succeeds, liveness + readiness take over. Total cold-start
   # budget: failureThreshold * periodSeconds = 60 * 5s = 300s (5 minutes).
   startupProbe:
     httpGet:
-      path: /
+      path: /api/health
       port: http
     initialDelaySeconds: 10
     periodSeconds: 5
@@ -417,7 +418,7 @@ app:
   # Liveness: lenient — only restart on true deadlock. failureThreshold * periodSeconds = 180s.
   livenessProbe:
     httpGet:
-      path: /
+      path: /api/health
       port: http
     initialDelaySeconds: 30
     periodSeconds: 30
@@ -427,7 +428,7 @@ app:
   # Readiness: fast — shift traffic in/out within ~30s of state change.
   readinessProbe:
     httpGet:
-      path: /
+      path: /api/health
       port: http
     initialDelaySeconds: 5
     periodSeconds: 10
@@ -438,7 +439,7 @@ app:
   extraVolumes: []
   extraVolumeMounts: []
 
-# Realtime socket server configuration
+# Realtime configuration
 realtime:
   # Enable/disable the realtime service
   enabled: true
@@ -1001,7 +1002,7 @@ ingress:
       - path: /socket.io
         pathType: Prefix
 
-  # Copilot service (optional, use /copilot when sharing host)
+  # The Mothership (optional, use /copilot when sharing host)
   # copilot:
   #   host: sim.local
   #   paths:
@@ -1097,14 +1098,15 @@ autoscaling:
 # Tri-state activation:
 #   enabled: true   → force PDB on (any replicaCount)
 #   enabled: false  → force PDB off (explicit opt-out, even at replicaCount > 1)
-#   enabled: null   → auto-enable when replicaCount > 1 (recommended default)
+#   enabled: null   → auto-enable when replicaCount > 1, or the component's HPA
+#                     has minReplicas > 1 (recommended default)
 podDisruptionBudget:
   enabled: null
   # Use either minAvailable or maxUnavailable (not both).
   # Percentages scale with HPA / replicaCount; absolute numbers do not.
-  # Default `maxUnavailable: "25%"` allows rolling updates while keeping
-  # 75% of pods serving — matches the K8s docs guidance for stateless HA
-  # frontends (https://kubernetes.io/docs/tasks/run-application/configure-pdb/).
+  # Default `maxUnavailable: "25%"` lets a drain evict about a quarter of the
+  # pods at a time; Kubernetes rounds up, so with 2 replicas one may go. This
+  # matches the K8s docs guidance for stateless HA frontends (https://kubernetes.io/docs/tasks/run-application/configure-pdb/).
   # - minAvailable: minimum pods that must remain available (e.g., 1, "90%")
   # - maxUnavailable: maximum pods that can be unavailable (e.g., 1, "25%")
   minAvailable: null
@@ -1156,7 +1158,7 @@ networkPolicy:
   #
   # Off by default: this chart is deliberately stricter than the common chart
   # default, which permits unrestricted egress. Leave it false and enumerate
-  # what you need under `egress` below. Turn it on when you run managed
+  # what you need under `egress` above. Turn it on when you run managed
   # datastores on non-443 ports (Redis, Postgres) and would rather not maintain
   # CIDR lists — the bundled Postgres and Redis are already allowed by pod
   # selector and do not need it.
@@ -1502,6 +1504,7 @@ cronjobs:
       description: "Renews Microsoft Teams chat subscriptions, which Microsoft Graph expires after about three days"
       schedule: "0 */12 * * *"
       path: "/api/cron/renew-subscriptions"
+      requestTimeoutSeconds: 120
 
     billingCycleClose:
       enabled: true
@@ -1509,6 +1512,7 @@ cronjobs:
       description: "Billing only: collects final overage and resets per-period usage trackers"
       schedule: "0 */6 * * *"
       path: "/api/cron/billing-cycle-close"
+      requestTimeoutSeconds: 120
 
     reconcileBillingSeats:
       enabled: true
@@ -1516,6 +1520,7 @@ cronjobs:
       description: "Billing only: reconciles subscription seats; safe to disable without billing"
       schedule: "0 * * * *"
       path: "/api/cron/reconcile-billing-seats"
+      requestTimeoutSeconds: 120
 
     # Releases AgentMail inbox + webhook for workspaces whose Sim Mailer plan
     # lapsed (canceled/downgraded off Max/Enterprise). Tolerates past_due, so a
@@ -1526,6 +1531,7 @@ cronjobs:
       description: "Releases Sim Mailer inboxes for workspaces whose plan lapsed"
       schedule: "0 3 * * *"
       path: "/api/cron/reconcile-inbox-entitlement"
+      requestTimeoutSeconds: 120
 
     workspaceEventsPoll:
       enabled: true
@@ -1547,6 +1553,7 @@ cronjobs:
       description: "Syncs knowledge base connectors"
       schedule: "*/5 * * * *"
       path: "/api/knowledge/connectors/sync"
+      requestTimeoutSeconds: 120
 
     connectorMemberSync:
       enabled: true
@@ -1554,6 +1561,7 @@ cronjobs:
       description: "Syncs per-member content and access for indexed connectors"
       schedule: "*/5 * * * *"
       path: "/api/knowledge/connectors/member-sync"
+      requestTimeoutSeconds: 120
 
     connectorDirectorySync:
       enabled: true
@@ -1561,6 +1569,7 @@ cronjobs:
       description: "Refreshes stored groups for indexed administrator-mode connectors"
       schedule: "*/5 * * * *"
       path: "/api/knowledge/connectors/directory-sync"
+      requestTimeoutSeconds: 120
 
     runDataDrains:
       enabled: true
@@ -1570,6 +1579,8 @@ cronjobs:
       # a slower schedule makes those drains run at the slower rate.
       schedule: "*/15 * * * *"
       path: "/api/cron/run-data-drains"
+      requestTimeoutSeconds: 300
+      activeDeadlineSeconds: 360
 
     peopleDirectorySync:
       enabled: true
@@ -1589,6 +1600,8 @@ cronjobs:
       description: "Re-applies SCIM directory group mappings"
       schedule: "17 * * * *"
       path: "/api/cron/scim-reconcile"
+      requestTimeoutSeconds: 300
+      activeDeadlineSeconds: 360
 
     cleanupTableRowTtl:
       enabled: true
@@ -1605,6 +1618,7 @@ cronjobs:
       description: "Deletes OAuth access and refresh tokens after their retention tail"
       schedule: "0 * * * *"
       path: "/api/cron/cleanup-oauth-tokens"
+      requestTimeoutSeconds: 120
 
     # Deletes the Credential Group connect flow's short-lived rows: the workflow connection
     # request log past the daily cap's window, and session links a day past expiry.
@@ -1623,6 +1637,7 @@ cronjobs:
       description: "Deletes organization activity history past its 400-day retention"
       schedule: "45 4 * * *"
       path: "/api/cron/cleanup-activity-history"
+      requestTimeoutSeconds: 120
 
     cleanupSourceStaging:
       enabled: true
@@ -1640,6 +1655,8 @@ cronjobs:
       description: "Deletes unused prebuilt sandbox images past their retention window"
       schedule: "30 4 * * *"
       path: "/api/cron/cleanup-sandbox-images"
+      requestTimeoutSeconds: 300
+      activeDeadlineSeconds: 360
 
     # Kills chat workbenches the sandbox provider paused once they went idle. The
     # provider keeps paused sandboxes indefinitely, so this bounds how long a
@@ -1830,9 +1847,9 @@ telemetry:
   # Container security context (sim.containerSecurityContext restricted defaults apply)
   securityContext: {}
 
-# Copilot service configuration (optional microservice)
+# The Mothership (copilot) configuration (optional)
 copilot:
-  # Enable/disable the copilot service
+  # Enable/disable the Mothership
   enabled: false
 
   # Server deployment configuration
@@ -1976,10 +1993,12 @@ copilot:
       timeoutSeconds: 5
       failureThreshold: 6
 
-    # Pod Disruption Budget for high availability
+    # Pod Disruption Budget for high availability. Use either minAvailable or
+    # maxUnavailable (not both); minAvailable wins when both are set. With one
+    # replica, minAvailable: 1 would block every node drain.
     podDisruptionBudget:
       enabled: false
-      minAvailable: 1
+      maxUnavailable: 1
 
   # PostgreSQL database for copilot (separate from main Sim database)
   postgresql:
@@ -2013,7 +2032,8 @@ copilot:
         cpu: "250m"
 
     # Pod security context
-    # PostgreSQL image's `postgres` user is uid/gid 999.
+    # Runs as uid/gid 999; fsGroup makes the data volume writable by it. (The
+    # postgres:17-alpine image's own `postgres` user is uid 70.)
     podSecurityContext:
       runAsUser: 999
       runAsGroup: 999
@@ -2040,8 +2060,8 @@ copilot:
       targetPort: 5432
 
     # Health checks
-    # startupProbe shields liveness from slow first-boot scenarios (pgvector
-    # extension init, WAL replay after a crash). Gives postgres up to 150s
+    # startupProbe shields liveness from slow first-boot scenarios (initdb on
+    # the first start, WAL replay after a crash). Gives postgres up to 150s
     # (30 * 5s) to become ready before liveness takes over.
     startupProbe:
       exec:

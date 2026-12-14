@@ -22,9 +22,9 @@ The chart's app probes, on the container port:
 
 | Probe | Path | Budget |
 |---|---|---|
-| `startupProbe` | `/` | 60 × 5s = **5 minutes** to become ready |
-| `livenessProbe` | `/` | 6 × 30s = 180s of failure before restart |
-| `readinessProbe` | `/` | 3 × 10s = ~30s to shift traffic |
+| `startupProbe` | `/api/health` | 60 × 5s = **5 minutes** to become ready |
+| `livenessProbe` | `/api/health` | 6 × 30s = 180s of failure before restart |
+| `readinessProbe` | `/api/health` | 3 × 10s = ~30s to shift traffic |
 
 Realtime uses `/health` with a 150-second startup budget. A cold Next.js start can take minutes, so if you override `app.startupProbe`, keep its budget well above your observed cold start, or the pod restarts mid-boot in a loop.
 
@@ -73,8 +73,8 @@ A self-hosted deployment sends no CloudWatch metrics, even with AWS credentials 
 | App pod restart loop / OOMKilled | Executions die mid-run |
 | A CronJob has not succeeded within its interval plus a grace period | Scheduled workflows and polling triggers may have stopped. Alert on `kube_cronjob_status_last_successful_time` per job |
 | Ingress 5xx rate above baseline | Broad user impact |
-| Postgres connections above 80% of `max_connections` | The next replica or traffic spike starts failing |
-| Postgres disk above 80% | Knowledge base embeddings grow steadily |
+| PostgreSQL connections above 80% of `max_connections` | The next replica or traffic spike starts failing |
+| PostgreSQL disk above 80% | Knowledge base embeddings grow steadily |
 | Redis unreachable | Rate limiting, one-time passcodes, live collaboration, and status updates depend on it |
 | Certificate expiry within 14 days | Especially with manually managed certs |
 | Object storage 4xx/5xx rate | Broken uploads usually show here first |
@@ -83,7 +83,7 @@ A successful job call can mean work was accepted, not completed; also check the 
 
 ## Telemetry
 
-`NEXT_TELEMETRY_DISABLED=1` (or `true`) turns off the server's OpenTelemetry SDK, browser collection on newly loaded pages, and the `/api/telemetry` relay that forwards browser events. It is already `1` on the Helm chart (`app.envDefaults`), in `docker-compose.prod.yml` and `docker-compose.local.yml` (set `0` in `.env` to opt in), and in the `.env` that `sim-setup` writes. The image does not set it, so a plain `docker run` or a source run sends telemetry unless you set it.
+`NEXT_TELEMETRY_DISABLED=1` (or `true`) turns off the server's OpenTelemetry SDK, browser collection on newly loaded pages, and the `/api/telemetry` relay that forwards browser events. It is already `1` on the Helm chart (`app.envDefaults`), in `docker-compose.prod.yml` and `docker-compose.local.yml`, which `sim-setup` installs use (set `0` in `.env` to opt in). The image does not set it, so a plain `docker run` or a source run sends telemetry unless you set it.
 
 - **Server SDK.** Against a collector you configure, it exports traces, metrics, and log records to `/v1/traces`, `/v1/metrics`, and `/v1/logs` under one base endpoint. To the anonymous default, `https://telemetry.simstudio.ai`, it sends traces only and never `OTEL_EXPORTER_OTLP_HEADERS`. Default instrumentation records usage, performance, errors, and AI/LLM traces rather than workflow content, but log records at or above `LOG_LEVEL` carry metadata, error messages, and stack traces that can include account IDs, emails, and URLs.
 - **Browser.** While telemetry is on, collection waits for the signed-in user's saved preference. **Settings → General → Privacy → Allow browser telemetry** stops optional browser diagnostics and discards queued events; it does not stop server spans. The relay posts each event to `TELEMETRY_ENDPOINT` as-is, or the endpoint in `apps/sim/telemetry.config.ts`, never with `OTEL_EXPORTER_OTLP_HEADERS`.

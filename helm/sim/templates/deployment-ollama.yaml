@@ -39,6 +39,12 @@ metadata:
     {{- include "sim.componentLabels" (dict "ctx" . "component" "ollama") | nindent 4 }}
 spec:
   replicas: {{ .Values.ollama.replicaCount }}
+  # With a GPU or the ReadWriteOnce model volume, a rolling update would start the new pod
+  # while the old one still holds them, so it could never schedule.
+  strategy:
+    type: Recreate
+    # Clears the RollingUpdate settings an existing Deployment carries; Kubernetes rejects them with Recreate.
+    rollingUpdate: null
   selector:
     matchLabels:
       {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "ollama") | nindent 6 }}

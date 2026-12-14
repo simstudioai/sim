@@ -16,7 +16,7 @@ spec:
   - Ingress
   - Egress
   ingress:
-  # Allow ingress from realtime pods (defensive — current traffic flows app -> realtime only)
+  # Allow ingress from realtime pods (realtime calls the app's internal API)
   {{- if .Values.realtime.enabled }}
   - from:
     - podSelector:
@@ -38,8 +38,8 @@ spec:
     - protocol: TCP
       port: {{ .Values.app.service.targetPort }}
   {{- end }}
-  # Allow ingress from ingress controller (configurable peers; defaults to any)
-  {{- if .Values.ingress.enabled }}
+  # Allow ingress from the ingress controller of the public or internal Ingress (configurable peers; defaults to any)
+  {{- if or .Values.ingress.enabled .Values.ingressInternal.enabled }}
   - ports:
     - protocol: TCP
       port: {{ .Values.app.service.targetPort }}
@@ -252,8 +252,8 @@ spec:
     ports:
     - protocol: TCP
       port: {{ .Values.realtime.service.targetPort }}
-  # Allow ingress from ingress controller (configurable peers; defaults to any)
-  {{- if .Values.ingress.enabled }}
+  # Allow ingress from the ingress controller of the public or internal Ingress (configurable peers; defaults to any)
+  {{- if or .Values.ingress.enabled .Values.ingressInternal.enabled }}
   - ports:
     - protocol: TCP
       port: {{ .Values.realtime.service.targetPort }}
@@ -367,7 +367,7 @@ spec:
     ports:
     - protocol: TCP
       port: {{ .Values.postgresql.service.targetPort }}
-  # Allow ingress from realtime pods (defensive — current traffic flows app -> realtime only)
+  # Allow ingress from realtime pods (realtime connects with DATABASE_URL)
   {{- if .Values.realtime.enabled }}
   - from:
     - podSelector:

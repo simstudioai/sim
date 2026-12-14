@@ -184,3 +184,30 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: "postgresql.enabled and externalDatabase.enabled are both true; the chart uses the bundled database. Set externalDatabase.enabled=false to keep it, or migrate your data and set postgresql.enabled=false."
+
+  - it: fails under External Secrets when the bundled PostgreSQL password has no remoteRef
+    set:
+      externalSecrets.enabled: true
+      externalSecrets.secretStoreRef.name: sim-store
+      externalSecrets.remoteRefs.app.BETTER_AUTH_SECRET: path/to/auth
+      externalSecrets.remoteRefs.app.ENCRYPTION_KEY: path/to/enc
+      externalSecrets.remoteRefs.app.INTERNAL_API_SECRET: path/to/iapi
+      externalSecrets.remoteRefs.app.CRON_SECRET: path/to/cron
+    asserts:
+      - failedTemplate:
+          errorPattern: "externalSecrets.remoteRefs.postgresql.password is empty"
+
+  - it: fails under External Secrets when the external database password has no remoteRef
+    set:
+      externalSecrets.enabled: true
+      externalSecrets.secretStoreRef.name: sim-store
+      externalSecrets.remoteRefs.app.BETTER_AUTH_SECRET: path/to/auth
+      externalSecrets.remoteRefs.app.ENCRYPTION_KEY: path/to/enc
+      externalSecrets.remoteRefs.app.INTERNAL_API_SECRET: path/to/iapi
+      externalSecrets.remoteRefs.app.CRON_SECRET: path/to/cron
+      postgresql.enabled: false
+      externalDatabase.enabled: true
+      externalDatabase.host: db.example.com
+    asserts:
+      - failedTemplate:
+          errorPattern: "externalSecrets.remoteRefs.externalDatabase.password is empty"

@@ -246,7 +246,7 @@ Some providers need more setup than a client ID, secret, and redirect URI:
 
 ## API-key integrations
 
-Integrations that authenticate with an API key take the key a member enters in Sim. Variables such as `EXA_API_KEY` or `SERPER_API_KEY` supply platform keys only on Sim Cloud and have no effect on a self-hosted deployment.
+Integrations that authenticate with an API key take the key a member enters in Sim. Variables such as `SERPER_API_KEY` supply platform keys only on Sim Cloud and have no effect on a self-hosted deployment. The exception is `EXA_API_KEY`: the built-in Search block needs it, and fails with `Search service not configured` without it.
 
 ## Triggers that need extra configuration
 
