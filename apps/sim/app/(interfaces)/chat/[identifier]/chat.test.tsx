@@ -86,6 +86,22 @@ describe('sending a public chat message', () => {
     expect(input().value).toBe('Where is my order?')
   })
 
+  it('sends an image attached only a moment earlier', async () => {
+    fetchMock.mockReturnValue(new Promise(() => {}))
+    const picker = container.querySelector('input[type="file"]') as HTMLInputElement
+    const image = new File(['pixels'], 'photo.png', { type: 'image/png' })
+    Object.defineProperty(picker, 'files', { value: [image], configurable: true })
+    await type('What is this?')
+    act(() => {
+      picker.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await pressEnter()
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
+    const { files } = JSON.parse(fetchMock.mock.calls[0][1].body)
+    expect(files).toMatchObject([{ name: 'photo.png', type: 'image/png' }])
+  })
+
   it('keeps a second message in the input until the first is answered', async () => {
     fetchMock.mockReturnValue(new Promise(() => {}))
     await type('First')

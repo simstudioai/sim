@@ -242,6 +242,22 @@ export default function ChatClient({ identifier }: { identifier: string }) {
             )
           : undefined
 
+      /** An image sent before its preview loaded gets it here. */
+      setMessages((prev) =>
+        prev.map((message) =>
+          message.id === userMessage.id
+            ? {
+                ...message,
+                attachments: message.attachments?.map((attachment, index) =>
+                  attachment.type.startsWith('image/')
+                    ? { ...attachment, dataUrl: payloadFiles?.[index].data ?? '' }
+                    : attachment
+                ),
+              }
+            : message
+        )
+      )
+
       const payload: ChatRequestPayload = {
         input: messageToSend || `Sent ${files?.length ?? 0} file(s)`,
         conversationId,
