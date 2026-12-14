@@ -1,11 +1,7 @@
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
-import { isRecordLike, omit, toArray, toRecord } from '@sim/utils/object'
+import { isRecordLike, toArray, toRecord } from '@sim/utils/object'
 import { getBambooHROrigin } from '@/lib/oauth/bamboohr'
-import type {
-  BambooHRAuthParams,
-  BambooHREmployee,
-  BambooHRPagination,
-} from '@/tools/bamboohr/types'
+import type { BambooHRAuthParams, BambooHRPagination } from '@/tools/bamboohr/types'
 import type { OutputProperty, ToolConfig, ToolRetryConfig } from '@/tools/types'
 
 /** Hidden params the executor fills from the selected BambooHR credential. */
@@ -155,50 +151,6 @@ export function mapBambooHRPagination(value: unknown): BambooHRPagination {
     totalItems: toNumberOrNull(pagination.total_records),
   }
 }
-
-/** `photoUrl` is left out: BambooHR always sends it, and it opens the photo without signing in. */
-const EMPLOYEE_DEFAULT_FIELDS = [
-  'employeeId',
-  'firstName',
-  'lastName',
-  'preferredName',
-  'photoUrl',
-  'jobTitleName',
-  'status',
-  '_restrictedFields',
-]
-
-/** Maps one List Employees record, keeping the fields the caller asked for apart. */
-export function mapBambooHREmployee(value: unknown): BambooHREmployee {
-  const employee = toRecord(value)
-  return {
-    employeeId: bambooHRIdOrNull(employee.employeeId),
-    firstName: toStringOrNull(employee.firstName),
-    lastName: toStringOrNull(employee.lastName),
-    preferredName: toStringOrNull(employee.preferredName),
-    jobTitleName: toStringOrNull(employee.jobTitleName),
-    status: toStringOrNull(employee.status),
-    fields: omit(employee, EMPLOYEE_DEFAULT_FIELDS),
-    restrictedFields: toArray(employee._restrictedFields).map(String),
-  }
-}
-
-/**
- * Directory fields returned when none are named: identity and work contact details, which the
- * directory publishes to every employee it is shared with. BambooHR does not document its directory
- * field ids, so the missingFields output names any of these a company does not publish.
- */
-export const BAMBOOHR_DIRECTORY_DEFAULT_FIELDS = [
-  'displayName',
-  'firstName',
-  'lastName',
-  'jobTitle',
-  'department',
-  'division',
-  'location',
-  'workEmail',
-  'supervisor',
-]
 
 /**
  * Table columns returned when none are named. Other tables return only `date`, since their

@@ -65,6 +65,7 @@ export const bamboohrListChangedTableRowsTool: ToolConfig<
 
   transformResponse: async (response, params) => {
     const { employees } = toRecord(await response.json())
+    const pickRow = pickTableRow(params)
     return {
       success: true,
       output: {
@@ -73,7 +74,7 @@ export const bamboohrListChangedTableRowsTool: ToolConfig<
           return {
             employeeId,
             lastChanged: toStringOrNull(lastChanged),
-            rows: toArray(rows).map(pickTableRow(params)),
+            rows: toArray(rows).map(pickRow),
           }
         }),
       },

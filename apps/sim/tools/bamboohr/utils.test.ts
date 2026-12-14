@@ -3,9 +3,9 @@ import {
   bamboohrGetDirectoryTool,
   bamboohrGetReportTool,
   bamboohrGetTableRowsTool,
+  bamboohrListEmployeesTool,
   bamboohrUpdateEmployeeTool,
 } from '@/tools/bamboohr'
-import { mapBambooHREmployee } from '@/tools/bamboohr/utils'
 
 const AUTH = { accessToken: 'token', domain: 'acme' }
 
@@ -27,15 +27,25 @@ describe('BambooHR requests', () => {
   })
 })
 
-it('drops the signed photo URL and reports the fields access hides', () => {
-  const employee = mapBambooHREmployee({
-    employeeId: '1',
-    photoUrl: 'https://photos.test/signed',
-    workEmail: null,
-    _restrictedFields: ['workEmail'],
+it('drops the signed photo URL and reports the fields access hides', async () => {
+  const result = await bamboohrListEmployeesTool.transformResponse?.(
+    Response.json({
+      data: [
+        {
+          employeeId: '1',
+          photoUrl: 'https://photos.test/signed',
+          workEmail: null,
+          _restrictedFields: ['workEmail'],
+        },
+      ],
+    }),
+    AUTH
+  )
+  expect(JSON.stringify(result?.output)).not.toContain('photos.test')
+  expect(result?.output.employees[0]).toMatchObject({
+    fields: { workEmail: null },
+    restrictedFields: ['workEmail'],
   })
-  expect(JSON.stringify(employee)).not.toContain('photos.test')
-  expect(employee).toMatchObject({ fields: { workEmail: null }, restrictedFields: ['workEmail'] })
 })
 
 describe('BambooHR record fields', () => {

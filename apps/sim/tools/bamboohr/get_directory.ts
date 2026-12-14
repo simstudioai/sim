@@ -6,7 +6,6 @@ import type {
 } from '@/tools/bamboohr/types'
 import {
   BAMBOOHR_AUTH_PARAMS,
-  BAMBOOHR_DIRECTORY_DEFAULT_FIELDS,
   BAMBOOHR_OAUTH,
   BAMBOOHR_READ_RETRY,
   bambooHRHeaders,
@@ -15,6 +14,23 @@ import {
   pickBambooHRFields,
 } from '@/tools/bamboohr/utils'
 import type { ToolConfig } from '@/tools/types'
+
+/**
+ * Directory fields returned when none are named: identity and work contact details, which the
+ * directory publishes to every employee it is shared with. BambooHR does not document its directory
+ * field ids, so the missingFields output names any of these a company does not publish.
+ */
+const DEFAULT_FIELDS = [
+  'displayName',
+  'firstName',
+  'lastName',
+  'jobTitle',
+  'department',
+  'division',
+  'location',
+  'workEmail',
+  'supervisor',
+]
 
 export const bamboohrGetDirectoryTool: ToolConfig<
   BambooHRGetDirectoryParams,
@@ -57,10 +73,9 @@ export const bamboohrGetDirectoryTool: ToolConfig<
 
   transformResponse: async (response, params) => {
     const { fields, employees } = toRecord(await response.json())
-    const requested = bambooHRRequestedFields(
-      params?.fields,
-      BAMBOOHR_DIRECTORY_DEFAULT_FIELDS
-    ).filter((field) => field !== 'photoUrl')
+    const requested = bambooHRRequestedFields(params?.fields, DEFAULT_FIELDS).filter(
+      (field) => field !== 'photoUrl'
+    )
     const published = toArray(fields)
       .map(toRecord)
       .filter(({ id }) => id !== 'photoUrl')

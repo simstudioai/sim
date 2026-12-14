@@ -85,21 +85,16 @@ export function createIntegrationCredentialVisibility({
   const isServiceAllowed = (service: OAuthServiceMetadata) =>
     isOAuthServiceAllowedByIntegrationTypes(service.serviceId, allowedIntegrationTypes)
 
-  const visibleAvailability = (service: OAuthServiceMetadata) => {
-    return getIntegrationTypesForOAuthServiceId(service.serviceId).flatMap((blockType) => {
-      const block = getBlock(blockType)
-      if (!block || block.hideFromToolbar || isHiddenUnder(blockVisibility, block)) return []
-      const availability = availabilityByType.get(blockType.toLowerCase())
-      return availability ? [availability] : []
-    })
+  const getVisibleBlock = (blockType: string) => {
+    const block = getBlock(blockType)
+    return block && !block.hideFromToolbar && !isHiddenUnder(blockVisibility, block) ? block : null
   }
 
-  /** A preview block this viewer can see. The generated catalog has no availability entry for it. */
-  const isRevealedPreview = (blockType: string): boolean => {
-    const block = getBlock(blockType)
-    return Boolean(
-      block?.preview && !block.hideFromToolbar && !isHiddenUnder(blockVisibility, block)
-    )
+  const visibleAvailability = (service: OAuthServiceMetadata) => {
+    return getIntegrationTypesForOAuthServiceId(service.serviceId).flatMap((blockType) => {
+      const availability = availabilityByType.get(blockType.toLowerCase())
+      return availability && getVisibleBlock(blockType) ? [availability] : []
+    })
   }
 
   const isOAuthServiceVisible = (service: OAuthServiceMetadata): boolean => {
@@ -112,7 +107,8 @@ export function createIntegrationCredentialVisibility({
       visibleAvailability(service).some(
         (availability) => availability.state === 'ready' && availability.oauthAvailable
       ) ||
-      (integrationTypes.some(isRevealedPreview) &&
+      // The generated catalog has no availability entry for a preview block.
+      (integrationTypes.some((blockType) => getVisibleBlock(blockType)?.preview) &&
         isOAuthServiceDeploymentAvailable(service.providerId))
     )
   }

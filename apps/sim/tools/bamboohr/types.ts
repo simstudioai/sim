@@ -88,7 +88,7 @@ export interface BambooHRRowsResponse extends ToolResponse {
   output: { rows: Record<string, unknown>[] }
 }
 
-export interface BambooHRCreateTableRowParams extends BambooHRGetTableRowsParams {
+export interface BambooHRCreateTableRowParams extends Omit<BambooHRGetTableRowsParams, 'fields'> {
   values: string | Record<string, unknown>
 }
 

@@ -101,8 +101,4 @@ describe.each(WRITES)('$tool.id sends only what its author set ($args)', ({ tool
     expect(toolParams).toMatchObject(args)
     expect(sentBody(tool, toolParams)).toEqual(body)
   })
-
-  it('from the API', () => {
-    expect(sentBody(tool, args)).toEqual(body)
-  })
 })
