@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { DB_POOL_PROFILES } from '@sim/db/pool-profiles'
+import * as appSchema from '@sim/db/schema'
 import { withUtcTimestamps } from '@sim/db/timestamps'
+import { getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { sql } from 'drizzle-orm'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
@@ -59,6 +61,7 @@ import {
 } from '@/lib/workspace-files/search/index-state'
 import { compileFileSearchPattern } from '@/lib/workspace-files/search/pattern'
 import { searchWorkspaceFileIndex } from '@/lib/workspace-files/search/repository'
+import { configureFileSearchTransaction } from '@/lib/workspace-files/search/transaction'
 
 const signal = new AbortController().signal
 const revision: FileSearchRevision = {
@@ -304,6 +307,28 @@ describe('chunked workspace file search on PostgreSQL', () => {
       )
     ).toBe(true)
     expect((await search('needle')).results).toMatchObject([{ fileId: 'file-1', lineNumber: 1 }])
+  })
+
+  it('cancels a search statement that outlives its budget without terminating the connection', async () => {
+    const reader = postgres(databaseUrl, {
+      max: 1,
+      prepare: false,
+      connection: { search_path: `${schema},public` },
+    })
+    try {
+      const [before] = await reader`SELECT pg_backend_pid() AS pid`
+      const failure = await drizzle(reader, { schema: appSchema })
+        .transaction(async (tx) => {
+          await configureFileSearchTransaction(tx, { statementTimeout: 200 })
+          await tx.execute(sql`SELECT pg_sleep(2)`)
+        })
+        .catch((error: unknown) => error)
+      expect(getPostgresErrorCode(failure)).toBe('57014')
+      expect((await reader`SELECT pg_backend_pid() AS pid`)[0].pid).toBe(before.pid)
+    } finally {
+      // A terminated session leaves the client waiting on its dead connection unless forced closed.
+      await reader.end({ timeout: 0 })
+    }
   })
 
   it('bounds native GIN posting work and keeps dense-file exact and regex line results', async () => {
