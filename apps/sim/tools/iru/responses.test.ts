@@ -7,24 +7,28 @@ import {
 
 const AUTH = { accessToken: 'token', domain: 'acme.api.kandji.io' }
 
-/** What Iru might attach to a lock or key event, keyed as its API names each secret. */
+/** Names a device secret might sit under on a lock or key event, most as Iru's API spells them. */
+const SECRET_NAMES = [
+  'PIN',
+  'unlock_pin',
+  'UnlockPIN',
+  'wipepin',
+  'removal_passcode',
+  'passCode',
+  'recovery_password',
+  'key',
+  'filevault_recovery_key',
+  'filevaultkey',
+  'fileVaultKey',
+  'user_based_albc',
+  'bypass_code',
+  'code',
+]
+const HELD = 'held-by-iru'
 const SECRETS = {
-  PIN: '496406',
-  unlock_pin: 496406,
-  UnlockPIN: '496406',
-  pin: { value: '496406' },
-  removal_passcode: 'pass-code',
-  recovery_password: 'AAAAA-BBBBB',
-  key: '9A2U-CDK6',
-  filevault_recovery_key: '9A2U-CDK6',
-  filevaultkey: '9A2U-CDK6',
-  user_based_albc: 'A00M6-04XTY',
-  bypass_code: 'A00M6-04XTY',
-  fileVaultKey: '9A2U-CDK6',
-  passCode: 'pass-code',
-  wipepin: '496406',
-  code: { new: '374732', old: '314402' },
-  enrollment_code: { code: '123456', is_active: true },
+  ...Object.fromEntries(SECRET_NAMES.map((name) => [name, HELD])),
+  pin: 1234,
+  enrollment_code: { code: HELD, is_active: true },
 }
 const SAFE = {
   blueprint_name: 'Pinned shipping',
@@ -48,7 +52,7 @@ describe('Iru secrets in pass-through fields', () => {
       Response.json({ next: null, results: [{ id: 'a', new_state: details, metadata: details }] })
     )
     expect(result?.output.events[0]).toMatchObject({ newState: kept, metadata: kept })
-    expect(JSON.stringify(result)).not.toMatch(/496406|9A2U|AAAAA|A00M6|pass-code|123456|374732/)
+    expect(JSON.stringify(result)).not.toContain(HELD)
   })
 })
 
