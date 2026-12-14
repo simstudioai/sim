@@ -112,12 +112,17 @@ export function assertOperationOAuthPolicy(
  * workspace operation cannot name it even by accident — and SCIM declares its
  * own operation type in `ee/scim/lib/application/operations.ts`, the way
  * organization BYOK does.
+ *
+ * `organization_api_key` is excluded the same way: an organization's own key
+ * reaches only organization operations, which name it through
+ * `defineOrganizationOperation` together with the scope it needs.
  */
 export type PrincipalKind = Exclude<
   Principal['kind'],
   | 'credential_group_enrollment'
   | 'system'
   | 'scim_connection'
+  | 'organization_api_key'
   | 'slack_installation'
   | 'slack_app'
   | 'admin'
