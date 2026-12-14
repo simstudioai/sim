@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import {
+  auditLog,
   type DataRetentionSettings,
   meeting,
   meetingSegment,
@@ -56,7 +57,9 @@ export async function addMember(
 /** Removes everything added, and whatever hangs off it. */
 export async function removeFixtures(): Promise<void> {
   await db.delete(organization).where(inArray(organization.id, organizations.splice(0)))
-  await db.delete(user).where(inArray(user.id, users.splice(0)))
+  const added = users.splice(0)
+  await db.delete(auditLog).where(inArray(auditLog.actorId, added))
+  await db.delete(user).where(inArray(user.id, added))
 }
 
 export async function addMeeting(
