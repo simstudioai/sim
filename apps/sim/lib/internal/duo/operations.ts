@@ -1,11 +1,11 @@
 import { toStringOrNull } from '@sim/utils/coerce'
-import { getErrorMessage } from '@sim/utils/errors'
+import { z } from 'zod'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { describeDuoHttpFailure } from '@/tools/duo/failure'
 import { prepareDuoRequest } from '@/tools/duo/request'
 import type { DuoAuthParams, DuoConfirmation, DuoPasscodeCheck } from '@/tools/duo/types'
-import { duoPerson, readDuoRecord } from '@/tools/duo/utils'
+import { duoFields, readDuoRecord } from '@/tools/duo/utils'
 import { readAuthOutcome } from '@/tools/duo/verification'
 
 const MAX_RESPONSE_BYTES = 1024 * 1024
@@ -13,24 +13,33 @@ const PREAUTH_TIMEOUT_MS = 15_000
 /** Duo gives a person about 60 seconds to answer, and holds the request open until then. */
 const PROMPT_TIMEOUT_MS = 90_000
 
-interface DuoConfirmationBase extends DuoAuthParams {
-  username?: string
-  userId?: string
-  ipAddress?: string
+const text = z.string().min(1)
+const promptShape = {
+  accessToken: text,
+  domain: text,
+  providerWorkspaceId: text,
+  person: z.union([z.object({ username: text }), z.object({ user_id: text })]),
+  ipAddress: text.optional(),
 }
 
-export type DuoConfirmationInput = DuoConfirmationBase &
-  (
-    | {
-        factor: 'push' | 'phone'
-        device: string
-        wait: boolean
-        pushType?: string
-        pushInfo?: string
-        displayUsername?: string
-      }
-    | { factor: 'passcode'; passcode: string }
-  )
+export const duoPromptSchema = z.object({
+  ...promptShape,
+  factor: z.enum(['push', 'phone']),
+  device: text,
+  wait: z.boolean(),
+  pushType: text.optional(),
+  pushInfo: z.string().max(19_999, 'Push details are too long').optional(),
+  displayUsername: text.optional(),
+})
+
+export const duoPasscodeSchema = z.object({
+  ...promptShape,
+  factor: z.literal('passcode'),
+  passcode: text,
+})
+
+type DuoPasscodeInput = z.infer<typeof duoPasscodeSchema>
+type DuoConfirmationInput = z.infer<typeof duoPromptSchema> | DuoPasscodeInput
 
 export class DuoOperationError extends Error {
   constructor(
@@ -80,11 +89,20 @@ async function callDuo(
   return readDuoRecord({ json })
 }
 
-function namedPerson(input: DuoConfirmationInput) {
-  try {
-    return duoPerson(input)
-  } catch (error) {
-    throw new DuoOperationError(getErrorMessage(error), 400)
+/** What Duo needs to know about how the person confirms. */
+function factorFields(input: DuoConfirmationInput): Record<string, unknown> {
+  switch (input.factor) {
+    case 'passcode':
+      return { passcode: input.passcode }
+    case 'phone':
+      return { device: input.device }
+    case 'push':
+      return duoFields({
+        device: input.device,
+        type: input.pushType,
+        pushinfo: input.pushInfo,
+        display_username: input.displayUsername,
+      })
   }
 }
 
@@ -99,10 +117,7 @@ export async function confirmPerson(
   input: DuoConfirmationInput,
   signal?: AbortSignal
 ): Promise<DuoConfirmation> {
-  const person = {
-    ...namedPerson(input),
-    ...(input.ipAddress ? { ipaddr: input.ipAddress } : {}),
-  }
+  const person = { ...input.person, ...duoFields({ ipaddr: input.ipAddress }) }
   const preauth = await callDuo(
     input,
     '/auth/v2/preauth',
@@ -139,16 +154,7 @@ export async function confirmPerson(
     {
       ...person,
       factor: input.factor,
-      ...(input.factor === 'passcode'
-        ? { passcode: input.passcode }
-        : {
-            device: input.device,
-            ...(input.factor === 'push' && input.pushType ? { type: input.pushType } : {}),
-            ...(input.factor === 'push' && input.pushInfo ? { pushinfo: input.pushInfo } : {}),
-            ...(input.factor === 'push' && input.displayUsername
-              ? { display_username: input.displayUsername }
-              : {}),
-          }),
+      ...factorFields(input),
       ...(verifiedPushTxid ? { txid: verifiedPushTxid } : {}),
       ...(wait ? {} : { async: '1' }),
     },
@@ -178,7 +184,7 @@ export async function confirmPerson(
  * code as a passcode without saying so, so an accepted one is not a person's approval.
  */
 export async function checkPasscode(
-  input: Extract<DuoConfirmationInput, { factor: 'passcode' }>,
+  input: DuoPasscodeInput,
   signal?: AbortSignal
 ): Promise<DuoPasscodeCheck> {
   const { verified, prompted, result, status, statusMessage } = await confirmPerson(input, signal)

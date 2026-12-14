@@ -108,12 +108,12 @@ export function duoPaging(params: { limit?: unknown; offset?: unknown }, maxLimi
   }
 }
 
-/** Drops blank values, so an empty field never clears what Duo has stored. */
+/** Trims text and drops blank values, so an empty field never overwrites what Duo has stored. */
 export function duoFields(fields: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(fields).filter(
-      ([, value]) => value !== undefined && value !== null && value !== ''
-    )
+    Object.entries(fields)
+      .map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value])
+      .filter(([, value]) => value !== undefined && value !== null && value !== '')
   )
 }
 
@@ -124,23 +124,22 @@ export function duoChanges(fields: Record<string, unknown>): Record<string, unkn
   return changes
 }
 
-/** Up to 100 user IDs from an array, a JSON array string, or comma-separated text. */
-export function duoUserIds(value: unknown): string[] {
-  let list: unknown = value
+/** The values of a list field, from an array, a JSON array string, or comma-separated text. */
+export function duoList(value: unknown, label: string, max: number): string[] {
+  const invalid = () => new Error(`${label} must be a JSON array or a comma-separated list`)
+  let list: unknown = value ?? []
   if (typeof value === 'string') {
     const text = value.trim()
     try {
       list = text.startsWith('[') ? JSON.parse(text) : text.split(',')
     } catch {
-      throw new Error('User IDs must be a JSON array or a comma-separated list')
+      throw invalid()
     }
   }
-  if (!Array.isArray(list) || !list.every((id) => typeof id === 'string')) {
-    throw new Error('User IDs must be a JSON array or a comma-separated list')
-  }
-  const ids = list.map((id) => id.trim()).filter(Boolean)
-  if (ids.length === 0 || ids.length > 100) throw new Error('Provide 1 to 100 user IDs')
-  return ids
+  if (!Array.isArray(list) || !list.every((item) => typeof item === 'string')) throw invalid()
+  const items = list.map((item) => item.trim()).filter(Boolean)
+  if (items.length === 0 || items.length > max) throw new Error(`Provide 1 to ${max} ${label}`)
+  return items
 }
 
 /** Text from a field that may hold a number (a referenced passcode or ID), or nothing. */
@@ -169,16 +168,13 @@ export function duoLookup(params: { username?: unknown; email?: unknown }) {
 }
 
 /** The one person a call names, by username or by Duo user ID. */
-export function duoPerson(params: {
-  username?: unknown
-  userId?: unknown
-}): Record<string, string> {
+export function duoPerson(params: { username?: unknown; userId?: unknown }) {
   const username = duoOptionalText(params.username)
   const userId = duoOptionalText(params.userId)
   if (Boolean(username) === Boolean(userId)) {
     throw new Error('Provide either a username or a user ID, and not both')
   }
-  return username ? { username } : { user_id: userId ?? '' }
+  return duoFields({ username, user_id: userId })
 }
 
 /** Duo's spelling of a quarantine choice, which must be stated rather than assumed. */

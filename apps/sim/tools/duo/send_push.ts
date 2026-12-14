@@ -5,6 +5,7 @@ import {
   DUO_CONFIRMATION_OUTPUTS,
   DUO_OAUTH,
   duoOptionalText,
+  duoPerson,
   duoPushInfo,
 } from '@/tools/duo/utils'
 import type { InternalToolConfig, ToolResponse } from '@/tools/types'
@@ -80,8 +81,7 @@ export const duoSendPushTool: InternalToolConfig<DuoSendPushParams, ToolResponse
       accessToken: params.accessToken,
       domain: params.domain,
       providerWorkspaceId: params.providerWorkspaceId,
-      username: duoOptionalText(params.username),
-      userId: duoOptionalText(params.userId),
+      person: duoPerson(params),
       ipAddress: duoOptionalText(params.ipAddress),
       factor: params.factor || 'push',
       device: duoOptionalText(params.device) ?? 'auto',

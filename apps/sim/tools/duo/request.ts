@@ -2,6 +2,7 @@ import crypto from 'crypto'
 import { compareStrings } from '@sim/utils/string'
 import { normalizeDuoHost } from '@/tools/duo/host'
 import type { DuoAuthParams } from '@/tools/duo/types'
+import { duoFields } from '@/tools/duo/utils'
 import type { ToolConfig } from '@/tools/types'
 
 type DuoMethod = 'GET' | 'POST' | 'DELETE'
@@ -41,8 +42,7 @@ function encodeRfc3986(value: string): string {
 }
 
 function duoQueryString(query: DuoCall['query'] = {}): string {
-  return Object.entries(query)
-    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+  return Object.entries(duoFields(query))
     .map(([key, value]) => [encodeRfc3986(key), encodeRfc3986(String(value))])
     .sort(([a], [b]) => compareStrings(a, b))
     .map(([key, value]) => `${key}=${value}`)

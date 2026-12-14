@@ -1,41 +1,20 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { z } from 'zod'
-import { checkPasscode, confirmPerson, DuoOperationError } from '@/lib/internal/duo/operations'
+import {
+  checkPasscode,
+  confirmPerson,
+  DuoOperationError,
+  duoPasscodeSchema,
+  duoPromptSchema,
+} from '@/lib/internal/duo/operations'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
-
-const optionalText = z.string().optional()
-
-const authShape = {
-  accessToken: z.string().min(1),
-  domain: z.string().min(1),
-  providerWorkspaceId: z.string().min(1),
-  username: optionalText,
-  userId: optionalText,
-  ipAddress: optionalText,
-}
-
-const pushSchema = z.object({
-  ...authShape,
-  factor: z.enum(['push', 'phone']),
-  device: z.string().min(1),
-  wait: z.boolean(),
-  pushType: optionalText,
-  pushInfo: z.string().max(19_999, 'Push details are too long').optional(),
-  displayUsername: optionalText,
-})
-
-const passcodeSchema = z.object({
-  ...authShape,
-  factor: z.literal('passcode'),
-  passcode: z.string().min(1, 'Passcode is required'),
-})
 
 async function runDuoTool(toolId: string, input: unknown, signal?: AbortSignal) {
   switch (toolId) {
     case 'duo_send_push':
-      return confirmPerson(pushSchema.parse(input), signal)
+      return confirmPerson(duoPromptSchema.parse(input), signal)
     case 'duo_verify_passcode':
-      return checkPasscode(passcodeSchema.parse(input), signal)
+      return checkPasscode(duoPasscodeSchema.parse(input), signal)
     default:
       throw new Error(`Unsupported Duo tool: ${toolId}`)
   }
