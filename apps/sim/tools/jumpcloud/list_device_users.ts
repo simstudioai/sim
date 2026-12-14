@@ -4,14 +4,14 @@ import type {
 } from '@/tools/jumpcloud/types'
 import {
   JUMPCLOUD_AUTH_PARAMS,
+  JUMPCLOUD_DEVICE_ID_PARAM,
   JUMPCLOUD_GRAPH_LIST_OUTPUTS,
   JUMPCLOUD_OAUTH,
   JUMPCLOUD_PAGE_PARAMS,
   JUMPCLOUD_READ_RETRY,
   JUMPCLOUD_REDIRECT_POLICY,
   jumpcloudHeaders,
-  jumpcloudLimit,
-  jumpcloudSkip,
+  jumpcloudPageQuery,
   jumpcloudV2Url,
   readJumpCloudGraphList,
 } from '@/tools/jumpcloud/utils'
@@ -31,20 +31,16 @@ export const jumpcloudListDeviceUsersTool: ToolConfig<
   oauth: JUMPCLOUD_OAUTH,
   params: {
     ...JUMPCLOUD_AUTH_PARAMS,
-    deviceId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'JumpCloud device (system) ID, as returned by Search Devices',
-    },
+    deviceId: JUMPCLOUD_DEVICE_ID_PARAM,
     ...JUMPCLOUD_PAGE_PARAMS,
   },
   request: {
     url: (params) =>
-      jumpcloudV2Url(params, `/systems/${safeUrlPathSegment(params.deviceId, 'deviceId')}/users`, {
-        limit: jumpcloudLimit(params.limit),
-        skip: jumpcloudSkip(params.skip),
-      }),
+      jumpcloudV2Url(
+        params,
+        `/systems/${safeUrlPathSegment(params.deviceId, 'deviceId')}/users`,
+        jumpcloudPageQuery(params)
+      ),
     method: 'GET',
     headers: jumpcloudHeaders,
     redirectPolicy: () => JUMPCLOUD_REDIRECT_POLICY,

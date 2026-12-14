@@ -1103,10 +1103,9 @@ export const validateRailwayServiceAccount = tokenCheckValidator({
 })
 
 /**
- * Listing one JumpCloud user answers 200 for a valid key in the chosen region and 401 for an
- * unknown key or one from another region. A valid key whose role cannot read users gets JumpCloud's
- * JSON 403 and still runs the tools its role allows. The organization ID, when given, must be a
- * plain id and is sent as `x-org-id` exactly as the tools send it.
+ * Listing one JumpCloud user answers 200 for a valid key and 401 otherwise. JumpCloud does not
+ * document a 403 here; a JSON one is taken as a valid key whose role cannot read users, so an
+ * organization ID the key cannot manage may also pass and fail on first use.
  * https://docs.jumpcloud.com/api/1.0/index.html#operation/systemusers_list
  */
 export const validateJumpCloudServiceAccount = tokenCheckValidator({

@@ -10,6 +10,8 @@ import {
   JUMPCLOUD_USER_ID_PARAM,
   jumpcloudDateTime,
   jumpcloudHeaders,
+  jumpcloudInteger,
+  jumpcloudUserActionResult,
   jumpcloudV1Url,
 } from '@/tools/jumpcloud/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -52,29 +54,17 @@ export const jumpcloudResetUserMfaTool: ToolConfig<
     method: 'POST',
     headers: jumpcloudHeaders,
     body: (params) => {
-      const until = params.exclusionUntil?.trim()
-      const hasDays =
-        params.exclusionDays !== undefined &&
-        params.exclusionDays !== null &&
-        String(params.exclusionDays) !== ''
-      if (until && hasDays) throw new Error('Give either grace days or an end date, not both')
-      if (hasDays) {
-        const days = Number(params.exclusionDays)
-        if (!Number.isInteger(days) || days < 1) {
-          throw new Error('Grace days must be a whole number of at least 1')
-        }
-        return { exclusion: true, exclusionDays: days }
+      const exclusionDays = jumpcloudInteger(params.exclusionDays, 'Grace days', 1)
+      const exclusionUntil = jumpcloudDateTime(params.exclusionUntil, 'Grace end date')
+      if (exclusionDays && exclusionUntil) {
+        throw new Error('Give either grace days or an end date, not both')
       }
-      if (until) {
-        return { exclusion: true, exclusionUntil: jumpcloudDateTime(until, 'Grace end date') }
-      }
+      if (exclusionDays) return { exclusion: true, exclusionDays }
+      if (exclusionUntil) return { exclusion: true, exclusionUntil }
       return {}
     },
     redirectPolicy: () => JUMPCLOUD_REDIRECT_POLICY,
   },
-  transformResponse: async (_response, params) => ({
-    success: true,
-    output: { userId: params?.userId ?? '', success: true },
-  }),
+  transformResponse: jumpcloudUserActionResult,
   outputs: JUMPCLOUD_USER_ACTION_OUTPUTS,
 }

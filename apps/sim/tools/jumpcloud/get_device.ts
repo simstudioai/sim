@@ -1,6 +1,7 @@
 import type { JumpCloudDeviceResponse, JumpCloudGetDeviceParams } from '@/tools/jumpcloud/types'
 import {
   JUMPCLOUD_AUTH_PARAMS,
+  JUMPCLOUD_DEVICE_ID_PARAM,
   JUMPCLOUD_DEVICE_PROPERTIES,
   JUMPCLOUD_OAUTH,
   JUMPCLOUD_READ_RETRY,
@@ -23,12 +24,7 @@ export const jumpcloudGetDeviceTool: ToolConfig<JumpCloudGetDeviceParams, JumpCl
     oauth: JUMPCLOUD_OAUTH,
     params: {
       ...JUMPCLOUD_AUTH_PARAMS,
-      deviceId: {
-        type: 'string',
-        required: true,
-        visibility: 'user-or-llm',
-        description: 'JumpCloud device (system) ID, as returned by Search Devices',
-      },
+      deviceId: JUMPCLOUD_DEVICE_ID_PARAM,
     },
     request: {
       url: (params) =>

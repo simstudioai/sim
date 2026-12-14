@@ -1,25 +1,23 @@
+import { toNumberOrNull } from '@sim/utils/coerce'
 import { toArray, toRecord } from '@sim/utils/object'
-import type {
-  JumpCloudSearchUsersParams,
-  JumpCloudSearchUsersResponse,
-} from '@/tools/jumpcloud/types'
+import type { JumpCloudSearchParams, JumpCloudSearchUsersResponse } from '@/tools/jumpcloud/types'
 import {
   JUMPCLOUD_AUTH_PARAMS,
   JUMPCLOUD_OAUTH,
+  JUMPCLOUD_PAGE_PARAMS,
   JUMPCLOUD_READ_RETRY,
   JUMPCLOUD_REDIRECT_POLICY,
   JUMPCLOUD_USER_PROPERTIES,
   jumpcloudHeaders,
-  jumpcloudLimit,
+  jumpcloudPageQuery,
   jumpcloudSearchBody,
-  jumpcloudSkip,
   jumpcloudV1Url,
   mapJumpCloudUser,
 } from '@/tools/jumpcloud/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const jumpcloudSearchUsersTool: ToolConfig<
-  JumpCloudSearchUsersParams,
+  JumpCloudSearchParams,
   JumpCloudSearchUsersResponse
 > = {
   id: 'jumpcloud_search_users',
@@ -51,25 +49,10 @@ export const jumpcloudSearchUsersTool: ToolConfig<
       description:
         'Exact-match filter as JSON, such as {"department":"IT"} or {"or":[{"department":"IT"},{"department":"Sales"}]}',
     },
-    limit: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Users per page, 1 to 100. Defaults to 10',
-    },
-    skip: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Number of users to skip, for paging',
-    },
+    ...JUMPCLOUD_PAGE_PARAMS,
   },
   request: {
-    url: (params) =>
-      jumpcloudV1Url(params, '/search/systemusers', {
-        limit: jumpcloudLimit(params.limit),
-        skip: jumpcloudSkip(params.skip),
-      }),
+    url: (params) => jumpcloudV1Url(params, '/search/systemusers', jumpcloudPageQuery(params)),
     method: 'POST',
     headers: jumpcloudHeaders,
     body: (params) => jumpcloudSearchBody(params, ['email', 'username']),
@@ -82,7 +65,7 @@ export const jumpcloudSearchUsersTool: ToolConfig<
       success: true,
       output: {
         users: toArray(data.results).map(mapJumpCloudUser),
-        totalCount: typeof data.totalCount === 'number' ? data.totalCount : null,
+        totalCount: toNumberOrNull(data.totalCount),
       },
     }
   },

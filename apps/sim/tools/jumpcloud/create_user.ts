@@ -19,7 +19,7 @@ export const jumpcloudCreateUserTool: ToolConfig<JumpCloudCreateUserParams, Jump
     id: 'jumpcloud_create_user',
     name: 'JumpCloud Create User',
     description:
-      "Create a JumpCloud user. Without a state, JumpCloud applies the organization's default for new users. No password is set: the user sets one from the activation email.",
+      "Create a JumpCloud user. Without a state, JumpCloud applies the organization's default for new users. No password is set; run Activate User on a staged user to send the activation email.",
     version: '1.0.0',
     effect: 'write',
     oauth: JUMPCLOUD_OAUTH,
@@ -51,10 +51,8 @@ export const jumpcloudCreateUserTool: ToolConfig<JumpCloudCreateUserParams, Jump
       method: 'POST',
       headers: jumpcloudHeaders,
       body: (params) => {
-        const username = params.username?.trim()
-        const email = params.email?.trim()
-        if (!username || !email) throw new Error('Username and email are required')
-        const body: Record<string, unknown> = { ...jumpcloudProfileBody(params), username, email }
+        const body: Record<string, unknown> = jumpcloudProfileBody(params)
+        if (!body.username || !body.email) throw new Error('Username and email are required')
         const state = params.state?.trim().toUpperCase()
         if (state) {
           if (!CREATE_STATES.has(state)) throw new Error('State must be STAGED or ACTIVATED')

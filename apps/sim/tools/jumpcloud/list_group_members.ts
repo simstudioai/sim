@@ -1,14 +1,17 @@
-import type { JumpCloudGraphListResponse, JumpCloudGroupIdParams } from '@/tools/jumpcloud/types'
+import type {
+  JumpCloudGraphListResponse,
+  JumpCloudGroupIdPageParams,
+} from '@/tools/jumpcloud/types'
 import {
   JUMPCLOUD_AUTH_PARAMS,
   JUMPCLOUD_GRAPH_LIST_OUTPUTS,
+  JUMPCLOUD_GROUP_ID_PARAM,
   JUMPCLOUD_OAUTH,
   JUMPCLOUD_PAGE_PARAMS,
   JUMPCLOUD_READ_RETRY,
   JUMPCLOUD_REDIRECT_POLICY,
   jumpcloudHeaders,
-  jumpcloudLimit,
-  jumpcloudSkip,
+  jumpcloudPageQuery,
   jumpcloudV2Url,
   readJumpCloudGraphList,
 } from '@/tools/jumpcloud/utils'
@@ -16,7 +19,7 @@ import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const jumpcloudListGroupMembersTool: ToolConfig<
-  JumpCloudGroupIdParams,
+  JumpCloudGroupIdPageParams,
   JumpCloudGraphListResponse
 > = {
   id: 'jumpcloud_list_group_members',
@@ -28,12 +31,7 @@ export const jumpcloudListGroupMembersTool: ToolConfig<
   oauth: JUMPCLOUD_OAUTH,
   params: {
     ...JUMPCLOUD_AUTH_PARAMS,
-    groupId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'User group ID, as returned by List User Groups',
-    },
+    groupId: JUMPCLOUD_GROUP_ID_PARAM,
     ...JUMPCLOUD_PAGE_PARAMS,
   },
   request: {
@@ -41,10 +39,7 @@ export const jumpcloudListGroupMembersTool: ToolConfig<
       jumpcloudV2Url(
         params,
         `/usergroups/${safeUrlPathSegment(params.groupId, 'groupId')}/membership`,
-        {
-          limit: jumpcloudLimit(params.limit),
-          skip: jumpcloudSkip(params.skip),
-        }
+        jumpcloudPageQuery(params)
       ),
     method: 'GET',
     headers: jumpcloudHeaders,

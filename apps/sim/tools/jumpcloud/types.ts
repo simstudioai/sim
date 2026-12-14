@@ -14,7 +14,7 @@ export interface JumpCloudAuthParams {
   providerWorkspaceId?: string
 }
 
-interface JumpCloudPageParams {
+export interface JumpCloudPageParams {
   limit?: number
   skip?: number
 }
@@ -26,7 +26,7 @@ export interface JumpCloudUserIdParams extends JumpCloudAuthParams {
   userId: string
 }
 
-export interface JumpCloudSearchUsersParams extends JumpCloudAuthParams, JumpCloudPageParams {
+export interface JumpCloudSearchParams extends JumpCloudAuthParams, JumpCloudPageParams {
   searchTerm?: string
   searchFields?: string
   filter?: string
@@ -41,6 +41,7 @@ export interface JumpCloudUserResponse extends ToolResponse {
 }
 
 export interface JumpCloudUserFields {
+  username?: string
   email?: string
   firstname?: string
   lastname?: string
@@ -61,7 +62,6 @@ export interface JumpCloudCreateUserParams extends JumpCloudAuthParams, JumpClou
 }
 
 export interface JumpCloudUpdateUserParams extends JumpCloudUserIdParams, JumpCloudUserFields {
-  username?: string
   state?: string
 }
 
@@ -87,7 +87,7 @@ export interface JumpCloudListUserGroupsResponse extends ToolResponse {
   output: { groups: JumpCloudGroup[]; count: number }
 }
 
-export interface JumpCloudGroupIdParams extends JumpCloudAuthParams, JumpCloudPageParams {
+export interface JumpCloudGroupIdPageParams extends JumpCloudAuthParams, JumpCloudPageParams {
   groupId: string
 }
 
@@ -108,12 +108,6 @@ export interface JumpCloudGroupMemberParams extends JumpCloudAuthParams {
 
 export interface JumpCloudGroupMemberResponse extends ToolResponse {
   output: { groupId: string; userId: string; success: boolean }
-}
-
-export interface JumpCloudSearchDevicesParams extends JumpCloudAuthParams, JumpCloudPageParams {
-  searchTerm?: string
-  searchFields?: string
-  filter?: string
 }
 
 export interface JumpCloudSearchDevicesResponse extends ToolResponse {

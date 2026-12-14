@@ -9,6 +9,7 @@ import {
   JUMPCLOUD_USER_ACTION_OUTPUTS,
   JUMPCLOUD_USER_ID_PARAM,
   jumpcloudHeaders,
+  jumpcloudUserActionResult,
   jumpcloudV1Url,
 } from '@/tools/jumpcloud/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -66,9 +67,6 @@ export const jumpcloudActivateUserTool: ToolConfig<
     },
     redirectPolicy: () => JUMPCLOUD_REDIRECT_POLICY,
   },
-  transformResponse: async (_response, params) => ({
-    success: true,
-    output: { userId: params?.userId ?? '', success: true },
-  }),
+  transformResponse: jumpcloudUserActionResult,
   outputs: JUMPCLOUD_USER_ACTION_OUTPUTS,
 }

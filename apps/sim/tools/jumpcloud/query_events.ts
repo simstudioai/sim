@@ -11,6 +11,7 @@ import {
   jumpcloudDateTime,
   jumpcloudHeaders,
   jumpcloudInsightsEventsUrl,
+  jumpcloudInteger,
   jumpcloudList,
   parseJumpCloudJson,
 } from '@/tools/jumpcloud/utils'
@@ -21,12 +22,7 @@ const MAX_EVENTS = 1000
 const DEFAULT_EVENTS = 100
 
 function eventsLimit(value: unknown): number {
-  if (value === undefined || value === null || value === '') return DEFAULT_EVENTS
-  const limit = Number(value)
-  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_EVENTS) {
-    throw new Error(`Limit must be an integer between 1 and ${MAX_EVENTS}`)
-  }
-  return limit
+  return jumpcloudInteger(value, 'Limit', 1, MAX_EVENTS) ?? DEFAULT_EVENTS
 }
 
 /** A non-negative integer response header, or undefined when it is missing or malformed. */
@@ -148,12 +144,16 @@ export const jumpcloudQueryEventsTool: ToolConfig<
     const count = headerCount(response.headers, 'x-result-count') ?? events.length
     const limit = headerCount(response.headers, 'x-limit') ?? eventsLimit(params?.limit)
     const searchAfter = readSearchAfter(response.headers)
+    const hasMore = limit > 0 && count >= limit
+    if (hasMore && !searchAfter) {
+      throw new Error('JumpCloud returned a full page of events without a readable paging cursor')
+    }
     return {
       success: true,
       output: {
         events,
         count: events.length,
-        hasMore: limit > 0 && count >= limit && searchAfter !== null,
+        hasMore,
         searchAfter,
       },
     }

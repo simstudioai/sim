@@ -1,7 +1,7 @@
 import { JumpCloudIcon } from '@/components/icons'
 import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation } from '@/blocks/utils'
+import { blockFieldOrToolArg, mapperOperation } from '@/blocks/utils'
 
 const USER_ID_OPERATIONS = [
   'jumpcloud_get_user',
@@ -461,7 +461,6 @@ export const JumpCloudBlock: BlockConfig = {
       tool: (params) => params.operation,
       params: (params, context) => {
         const operation = mapperOperation(params, context)
-        const fromAgent = Boolean(context?.operation)
         const isEvents = operation === EVENTS_OPERATION
         const dedicatedState =
           operation === 'jumpcloud_create_user'
@@ -470,22 +469,21 @@ export const JumpCloudBlock: BlockConfig = {
               ? params.updateState
               : undefined
         return {
-          state: emptyToUndefined(dedicatedState) ?? (fromAgent ? params.state : undefined),
+          state: blockFieldOrToolArg(context, dedicatedState, params.state),
           filter:
             operation === 'jumpcloud_list_user_groups'
-              ? (emptyToUndefined(params.groupFilter) ?? (fromAgent ? params.filter : undefined))
+              ? blockFieldOrToolArg(context, params.groupFilter, params.filter)
               : SEARCH_OPERATIONS.includes(operation)
                 ? emptyToUndefined(params.filter)
                 : undefined,
           searchTerm: isEvents
-            ? (emptyToUndefined(params.eventFilter) ?? (fromAgent ? params.searchTerm : undefined))
+            ? blockFieldOrToolArg(context, params.eventFilter, params.searchTerm)
             : SEARCH_OPERATIONS.includes(operation)
               ? emptyToUndefined(params.searchTerm)
               : undefined,
-          limit: isEvents
-            ? (optionalNumber(params.eventLimit) ??
-              (fromAgent ? optionalNumber(params.limit) : undefined))
-            : optionalNumber(params.limit),
+          limit: optionalNumber(
+            isEvents ? blockFieldOrToolArg(context, params.eventLimit, params.limit) : params.limit
+          ),
           skip: optionalNumber(params.skip),
           exclusionDays: optionalNumber(params.exclusionDays),
         }

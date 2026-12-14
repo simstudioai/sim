@@ -1,6 +1,13 @@
+import { toBooleanOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike, toArray, toRecord } from '@sim/utils/object'
 import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
-import type { JumpCloudAuthParams, JumpCloudUserFields } from '@/tools/jumpcloud/types'
+import type {
+  JumpCloudAuthParams,
+  JumpCloudPageParams,
+  JumpCloudUserActionResponse,
+  JumpCloudUserFields,
+  JumpCloudUserIdParams,
+} from '@/tools/jumpcloud/types'
 import { defineCredentialRegions } from '@/tools/shared/credential-regions'
 import type { OutputProperty, ToolConfig } from '@/tools/types'
 
@@ -22,7 +29,7 @@ export const JUMPCLOUD_REGIONS = defineCredentialRegions({
 })
 
 /** Directory Insights host of each region, from the Insights OpenAPI `servers` list. */
-const JUMPCLOUD_INSIGHTS_ORIGINS: Record<string, string> = {
+const JUMPCLOUD_INSIGHTS_ORIGINS: Record<typeof JUMPCLOUD_REGIONS.defaultRegion, string> = {
   us: 'https://api.jumpcloud.com',
   eu: 'https://api.eu.jumpcloud.com',
   in: 'https://api.in.jumpcloud.com',
@@ -138,22 +145,28 @@ export function jumpcloudInsightsEventsUrl(params: JumpCloudAuthParams): string 
   return `${JUMPCLOUD_INSIGHTS_ORIGINS[region]}/insights/directory/v1/events`
 }
 
-/** Page size for directory lists: JumpCloud accepts 1 to 100 and defaults to 10 when omitted. */
-export function jumpcloudLimit(value: unknown): number | undefined {
+/** An optional whole number within bounds, or undefined when blank; `name` leads the error. */
+export function jumpcloudInteger(
+  value: unknown,
+  name: string,
+  min: number,
+  max = Number.MAX_SAFE_INTEGER
+): number | undefined {
   if (value === undefined || value === null || value === '') return undefined
-  const limit = Number(value)
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-    throw new Error('Limit must be an integer between 1 and 100')
+  const number = Number(value)
+  if (!Number.isInteger(number) || number < min || number > max) {
+    const range = max === Number.MAX_SAFE_INTEGER ? `of at least ${min}` : `from ${min} to ${max}`
+    throw new Error(`${name} must be a whole number ${range}`)
   }
-  return limit
+  return number
 }
 
-/** Offset into a directory list; must be a non-negative integer. */
-export function jumpcloudSkip(value: unknown): number | undefined {
-  if (value === undefined || value === null || value === '') return undefined
-  const skip = Number(value)
-  if (!Number.isInteger(skip) || skip < 0) throw new Error('Skip must be a non-negative integer')
-  return skip
+/** Paging query of a directory list: JumpCloud accepts 1 to 100 and defaults to 10 when omitted. */
+export function jumpcloudPageQuery(params: JumpCloudPageParams) {
+  return {
+    limit: jumpcloudInteger(params.limit, 'Limit', 1, 100),
+    skip: jumpcloudInteger(params.skip, 'Skip', 0),
+  }
 }
 
 /** Parses a JSON object or array passed as text or as a value. */
@@ -201,35 +214,31 @@ export function jumpcloudSearchBody(
   return body
 }
 
-const nullableString = (value: unknown): string | null => (typeof value === 'string' ? value : null)
-const nullableBoolean = (value: unknown): boolean | null =>
-  typeof value === 'boolean' ? value : null
-
 /** A JumpCloud system user, keeping the fields IT teams read and leaving out keys and secrets. */
 export function mapJumpCloudUser(value: unknown) {
   const user = toRecord(value)
   return {
-    id: nullableString(user._id),
-    username: nullableString(user.username),
-    email: nullableString(user.email),
-    firstname: nullableString(user.firstname),
-    lastname: nullableString(user.lastname),
-    displayname: nullableString(user.displayname),
-    state: nullableString(user.state),
-    activated: nullableBoolean(user.activated),
-    suspended: nullableBoolean(user.suspended),
-    accountLocked: nullableBoolean(user.account_locked),
-    passwordExpired: nullableBoolean(user.password_expired),
-    passwordExpirationDate: nullableString(user.password_expiration_date),
-    mfaStatus: nullableString(toRecord(user.mfaEnrollment).overallStatus),
-    totpEnabled: nullableBoolean(user.totp_enabled),
-    department: nullableString(user.department),
-    jobTitle: nullableString(user.jobTitle),
-    employeeIdentifier: nullableString(user.employeeIdentifier),
-    company: nullableString(user.company),
-    location: nullableString(user.location),
-    manager: nullableString(user.manager),
-    created: nullableString(user.created),
+    id: toStringOrNull(user._id),
+    username: toStringOrNull(user.username),
+    email: toStringOrNull(user.email),
+    firstname: toStringOrNull(user.firstname),
+    lastname: toStringOrNull(user.lastname),
+    displayname: toStringOrNull(user.displayname),
+    state: toStringOrNull(user.state),
+    activated: toBooleanOrNull(user.activated),
+    suspended: toBooleanOrNull(user.suspended),
+    accountLocked: toBooleanOrNull(user.account_locked),
+    passwordExpired: toBooleanOrNull(user.password_expired),
+    passwordExpirationDate: toStringOrNull(user.password_expiration_date),
+    mfaStatus: toStringOrNull(toRecord(user.mfaEnrollment).overallStatus),
+    totpEnabled: toBooleanOrNull(user.totp_enabled),
+    department: toStringOrNull(user.department),
+    jobTitle: toStringOrNull(user.jobTitle),
+    employeeIdentifier: toStringOrNull(user.employeeIdentifier),
+    company: toStringOrNull(user.company),
+    location: toStringOrNull(user.location),
+    manager: toStringOrNull(user.manager),
+    created: toStringOrNull(user.created),
   }
 }
 
@@ -284,22 +293,22 @@ export function mapJumpCloudDevice(value: unknown) {
   const device = toRecord(value)
   const fde = toRecord(device.fde)
   return {
-    id: nullableString(device._id),
-    displayName: nullableString(device.displayName),
-    hostname: nullableString(device.hostname),
-    serialNumber: nullableString(device.serialNumber),
-    os: nullableString(device.os),
-    osFamily: nullableString(device.osFamily),
-    version: nullableString(device.version),
-    arch: nullableString(device.arch),
-    active: nullableBoolean(device.active),
-    lastContact: nullableString(device.lastContact),
-    agentVersion: nullableString(device.agentVersion),
-    primaryUserId: nullableString(toRecord(device.primarySystemUser).id),
-    fdeActive: nullableBoolean(fde.active),
-    fdeKeyPresent: nullableBoolean(fde.keyPresent),
-    mdmVendor: nullableString(toRecord(device.mdm).vendor),
-    created: nullableString(device.created),
+    id: toStringOrNull(device._id),
+    displayName: toStringOrNull(device.displayName),
+    hostname: toStringOrNull(device.hostname),
+    serialNumber: toStringOrNull(device.serialNumber),
+    os: toStringOrNull(device.os),
+    osFamily: toStringOrNull(device.osFamily),
+    version: toStringOrNull(device.version),
+    arch: toStringOrNull(device.arch),
+    active: toBooleanOrNull(device.active),
+    lastContact: toStringOrNull(device.lastContact),
+    agentVersion: toStringOrNull(device.agentVersion),
+    primaryUserId: toStringOrNull(toRecord(device.primarySystemUser).id),
+    fdeActive: toBooleanOrNull(fde.active),
+    fdeKeyPresent: toBooleanOrNull(fde.keyPresent),
+    mdmVendor: toStringOrNull(toRecord(device.mdm).vendor),
+    created: toStringOrNull(device.created),
   }
 }
 
@@ -348,11 +357,11 @@ export const JUMPCLOUD_DEVICE_PROPERTIES = {
 export function mapJumpCloudGroup(value: unknown) {
   const group = toRecord(value)
   return {
-    id: nullableString(group.id),
-    name: nullableString(group.name),
-    description: nullableString(group.description),
-    email: nullableString(group.email),
-    membershipMethod: nullableString(group.membershipMethod),
+    id: toStringOrNull(group.id),
+    name: toStringOrNull(group.name),
+    description: toStringOrNull(group.description),
+    email: toStringOrNull(group.email),
+    membershipMethod: toStringOrNull(group.membershipMethod),
   }
 }
 
@@ -375,12 +384,12 @@ export const JUMPCLOUD_GROUP_PROPERTIES = {
 export function mapJumpCloudGraphObject(value: unknown) {
   const item = toRecord(value)
   return {
-    id: nullableString(item.id),
-    type: nullableString(item.type),
-    paths: toArray<unknown[]>(item.paths).map((path) =>
+    id: toStringOrNull(item.id),
+    type: toStringOrNull(item.type),
+    paths: toArray(item.paths).map((path) =>
       toArray(path).map((connection) => {
         const to = toRecord(toRecord(connection).to)
-        return { id: nullableString(to.id), type: nullableString(to.type) }
+        return { id: toStringOrNull(to.id), type: toStringOrNull(to.type) }
       })
     ),
   }
@@ -402,6 +411,7 @@ const JUMPCLOUD_GRAPH_OBJECT_PROPERTIES = {
 
 /** Profile fields a user can be created or updated with, in JumpCloud's own names. */
 const JUMPCLOUD_PROFILE_FIELDS = [
+  'username',
   'email',
   'firstname',
   'lastname',
@@ -501,6 +511,28 @@ export const JUMPCLOUD_USER_ACTION_OUTPUTS = {
   success: { type: 'boolean', description: 'Whether JumpCloud accepted the action' },
 } as const satisfies Record<string, OutputProperty>
 
+/** Action endpoints answer with a bare string or no body, so acceptance is the whole result. */
+export async function jumpcloudUserActionResult(
+  _response: Response,
+  params?: JumpCloudUserIdParams
+): Promise<JumpCloudUserActionResponse> {
+  return { success: true, output: { userId: params?.userId ?? '', success: true } }
+}
+
+export const JUMPCLOUD_GROUP_ID_PARAM = {
+  type: 'string',
+  required: true,
+  visibility: 'user-or-llm',
+  description: 'User group ID, as returned by List User Groups',
+} as const satisfies ToolConfig['params'][string]
+
+export const JUMPCLOUD_DEVICE_ID_PARAM = {
+  type: 'string',
+  required: true,
+  visibility: 'user-or-llm',
+  description: 'JumpCloud device (system) ID, as returned by Search Devices',
+} as const satisfies ToolConfig['params'][string]
+
 export const JUMPCLOUD_PAGE_PARAMS = {
   limit: {
     type: 'number',
@@ -535,12 +567,7 @@ export async function readJumpCloudGraphList(response: Response) {
 }
 
 export const JUMPCLOUD_GROUP_MEMBER_PARAMS = {
-  groupId: {
-    type: 'string',
-    required: true,
-    visibility: 'user-or-llm',
-    description: 'User group ID, as returned by List User Groups',
-  },
+  groupId: JUMPCLOUD_GROUP_ID_PARAM,
   userId: JUMPCLOUD_USER_ID_PARAM,
 } as const satisfies ToolConfig['params']
 

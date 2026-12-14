@@ -4,6 +4,7 @@ import {
   JUMPCLOUD_OAUTH,
   JUMPCLOUD_PROFILE_PARAMS,
   JUMPCLOUD_REDIRECT_POLICY,
+  JUMPCLOUD_USER_ID_PARAM,
   JUMPCLOUD_USER_PROPERTIES,
   jumpcloudHeaders,
   jumpcloudProfileBody,
@@ -26,12 +27,7 @@ export const jumpcloudUpdateUserTool: ToolConfig<JumpCloudUpdateUserParams, Jump
     oauth: JUMPCLOUD_OAUTH,
     params: {
       ...JUMPCLOUD_AUTH_PARAMS,
-      userId: {
-        type: 'string',
-        required: true,
-        visibility: 'user-or-llm',
-        description: 'JumpCloud user ID, as returned by Search Users',
-      },
+      userId: JUMPCLOUD_USER_ID_PARAM,
       username: {
         type: 'string',
         required: false,
@@ -59,8 +55,6 @@ export const jumpcloudUpdateUserTool: ToolConfig<JumpCloudUpdateUserParams, Jump
       headers: jumpcloudHeaders,
       body: (params) => {
         const body: Record<string, unknown> = jumpcloudProfileBody(params)
-        const username = params.username?.trim()
-        if (username) body.username = username
         const state = params.state?.trim().toUpperCase()
         if (state) {
           if (!UPDATE_STATES.has(state)) throw new Error('State must be ACTIVATED or SUSPENDED')

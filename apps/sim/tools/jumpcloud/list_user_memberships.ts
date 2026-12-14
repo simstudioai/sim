@@ -6,9 +6,9 @@ import {
   JUMPCLOUD_PAGE_PARAMS,
   JUMPCLOUD_READ_RETRY,
   JUMPCLOUD_REDIRECT_POLICY,
+  JUMPCLOUD_USER_ID_PARAM,
   jumpcloudHeaders,
-  jumpcloudLimit,
-  jumpcloudSkip,
+  jumpcloudPageQuery,
   jumpcloudV2Url,
   readJumpCloudGraphList,
 } from '@/tools/jumpcloud/utils'
@@ -28,20 +28,16 @@ export const jumpcloudListUserMembershipsTool: ToolConfig<
   oauth: JUMPCLOUD_OAUTH,
   params: {
     ...JUMPCLOUD_AUTH_PARAMS,
-    userId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'JumpCloud user ID, as returned by Search Users',
-    },
+    userId: JUMPCLOUD_USER_ID_PARAM,
     ...JUMPCLOUD_PAGE_PARAMS,
   },
   request: {
     url: (params) =>
-      jumpcloudV2Url(params, `/users/${safeUrlPathSegment(params.userId, 'userId')}/memberof`, {
-        limit: jumpcloudLimit(params.limit),
-        skip: jumpcloudSkip(params.skip),
-      }),
+      jumpcloudV2Url(
+        params,
+        `/users/${safeUrlPathSegment(params.userId, 'userId')}/memberof`,
+        jumpcloudPageQuery(params)
+      ),
     method: 'GET',
     headers: jumpcloudHeaders,
     redirectPolicy: () => JUMPCLOUD_REDIRECT_POLICY,

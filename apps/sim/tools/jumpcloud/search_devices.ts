@@ -1,25 +1,23 @@
+import { toNumberOrNull } from '@sim/utils/coerce'
 import { toArray, toRecord } from '@sim/utils/object'
-import type {
-  JumpCloudSearchDevicesParams,
-  JumpCloudSearchDevicesResponse,
-} from '@/tools/jumpcloud/types'
+import type { JumpCloudSearchDevicesResponse, JumpCloudSearchParams } from '@/tools/jumpcloud/types'
 import {
   JUMPCLOUD_AUTH_PARAMS,
   JUMPCLOUD_DEVICE_PROPERTIES,
   JUMPCLOUD_OAUTH,
+  JUMPCLOUD_PAGE_PARAMS,
   JUMPCLOUD_READ_RETRY,
   JUMPCLOUD_REDIRECT_POLICY,
   jumpcloudHeaders,
-  jumpcloudLimit,
+  jumpcloudPageQuery,
   jumpcloudSearchBody,
-  jumpcloudSkip,
   jumpcloudV1Url,
   mapJumpCloudDevice,
 } from '@/tools/jumpcloud/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const jumpcloudSearchDevicesTool: ToolConfig<
-  JumpCloudSearchDevicesParams,
+  JumpCloudSearchParams,
   JumpCloudSearchDevicesResponse
 > = {
   id: 'jumpcloud_search_devices',
@@ -51,25 +49,10 @@ export const jumpcloudSearchDevicesTool: ToolConfig<
       description:
         'Exact-match filter as JSON, such as {"os":"Ubuntu"} or {"or":[{"hostname":"laptop-1"},{"hostname":"laptop-2"}]}',
     },
-    limit: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Devices per page, 1 to 100. Defaults to 10',
-    },
-    skip: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Number of devices to skip, for paging',
-    },
+    ...JUMPCLOUD_PAGE_PARAMS,
   },
   request: {
-    url: (params) =>
-      jumpcloudV1Url(params, '/search/systems', {
-        limit: jumpcloudLimit(params.limit),
-        skip: jumpcloudSkip(params.skip),
-      }),
+    url: (params) => jumpcloudV1Url(params, '/search/systems', jumpcloudPageQuery(params)),
     method: 'POST',
     headers: jumpcloudHeaders,
     body: (params) => jumpcloudSearchBody(params, ['hostname', 'displayName']),
@@ -82,7 +65,7 @@ export const jumpcloudSearchDevicesTool: ToolConfig<
       success: true,
       output: {
         devices: toArray(data.results).map(mapJumpCloudDevice),
-        totalCount: typeof data.totalCount === 'number' ? data.totalCount : null,
+        totalCount: toNumberOrNull(data.totalCount),
       },
     }
   },

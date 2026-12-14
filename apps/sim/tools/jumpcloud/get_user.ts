@@ -4,6 +4,7 @@ import {
   JUMPCLOUD_OAUTH,
   JUMPCLOUD_READ_RETRY,
   JUMPCLOUD_REDIRECT_POLICY,
+  JUMPCLOUD_USER_ID_PARAM,
   JUMPCLOUD_USER_PROPERTIES,
   jumpcloudHeaders,
   jumpcloudV1Url,
@@ -21,12 +22,7 @@ export const jumpcloudGetUserTool: ToolConfig<JumpCloudUserIdParams, JumpCloudUs
   oauth: JUMPCLOUD_OAUTH,
   params: {
     ...JUMPCLOUD_AUTH_PARAMS,
-    userId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'JumpCloud user ID, as returned by Search Users',
-    },
+    userId: JUMPCLOUD_USER_ID_PARAM,
   },
   request: {
     url: (params) =>

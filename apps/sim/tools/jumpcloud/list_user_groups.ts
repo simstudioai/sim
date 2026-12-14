@@ -1,3 +1,4 @@
+import { toArray } from '@sim/utils/object'
 import type {
   JumpCloudListUserGroupsParams,
   JumpCloudListUserGroupsResponse,
@@ -10,8 +11,7 @@ import {
   JUMPCLOUD_READ_RETRY,
   JUMPCLOUD_REDIRECT_POLICY,
   jumpcloudHeaders,
-  jumpcloudLimit,
-  jumpcloudSkip,
+  jumpcloudPageQuery,
   jumpcloudV2Url,
   mapJumpCloudGroup,
 } from '@/tools/jumpcloud/utils'
@@ -43,8 +43,7 @@ export const jumpcloudListUserGroupsTool: ToolConfig<
     url: (params) =>
       jumpcloudV2Url(params, '/usergroups', {
         filter: params.filter?.trim(),
-        limit: jumpcloudLimit(params.limit),
-        skip: jumpcloudSkip(params.skip),
+        ...jumpcloudPageQuery(params),
       }),
     method: 'GET',
     headers: jumpcloudHeaders,
@@ -52,8 +51,7 @@ export const jumpcloudListUserGroupsTool: ToolConfig<
     retry: JUMPCLOUD_READ_RETRY,
   },
   transformResponse: async (response) => {
-    const data = await response.json()
-    const groups = (Array.isArray(data) ? data : []).map(mapJumpCloudGroup)
+    const groups = toArray(await response.json()).map(mapJumpCloudGroup)
     return { success: true, output: { groups, count: groups.length } }
   },
   outputs: {
