@@ -4,12 +4,12 @@ import {
   createSerializedWorkflow,
 } from '@sim/testing/factories/serialized-block.factory'
 import { getErrorMessage } from '@sim/utils/errors'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Executor } from '@/executor'
 import { BlockType, EDGE } from '@/executor/constants'
 import { hasExecutionResult } from '@/executor/utils/errors'
 
-const INLINE_WAIT = { timeValue: '0.01', timeUnit: 'seconds' }
+const INLINE_WAIT = { timeValue: '5', timeUnit: 'seconds' }
 const REFUSAL = "Approvals and async waits aren't supported inside a called workflow yet."
 
 /**
@@ -38,17 +38,27 @@ async function runAsChild(type: string, params: Record<string, unknown>) {
       principal: createSessionPrincipal(),
     },
   })
-  const { result, error } = await executor.execute('child-workflow').then(
+  const run = executor.execute('child-workflow').then(
     (result) => ({ result, error: undefined }),
     (error: unknown) => ({
       result: hasExecutionResult(error) ? error.executionResult : undefined,
       error,
     })
   )
+  await vi.runAllTimersAsync()
+  const { result, error } = await run
   return { result, error, ran: result?.logs?.map((log) => log.blockId) }
 }
 
 describe('a pause inside a called workflow', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it.each([
     ['Human in the Loop', BlockType.HUMAN_IN_THE_LOOP, { operation: 'human' }],
     ['async Wait', BlockType.WAIT, { async: true, timeValue: '30', timeUnitLong: 'days' }],
