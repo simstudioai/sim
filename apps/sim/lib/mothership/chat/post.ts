@@ -1191,6 +1191,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           chatId: actualChatId,
           messageId: userMessageId,
           signal: req.signal,
+          actionAccountScope: body.mode === 'assistant' ? 'organization' : 'workspace',
         })
       }
       const turnContexts = agentContexts
