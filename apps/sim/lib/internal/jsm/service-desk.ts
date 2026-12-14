@@ -210,7 +210,7 @@ export async function executeJsmGetRequests(input: JsmRequestsBody, signal?: Abo
   const client = await createJsmClient(input, signal)
   const query = new URLSearchParams()
   append(query, 'serviceDeskId', input.serviceDeskId)
-  // Atlassian deprecated ALL_REQUESTS; saved blocks still store it, so it means "Atlassian's default".
+  // Atlassian deprecated ALL_REQUESTS; the block still stores it to mean "Atlassian's default".
   if (input.requestOwnership !== 'ALL_REQUESTS') {
     append(query, 'requestOwnership', input.requestOwnership)
   }

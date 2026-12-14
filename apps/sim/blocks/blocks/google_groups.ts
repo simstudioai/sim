@@ -335,21 +335,21 @@ Return ONLY the description text - no explanations, no quotes, no extra text.`,
       type: 'dropdown',
       dependsOn: ['operation'],
       /**
-       * Only a known Add Member defaults to Member. Everywhere else, including agent tool rows
-       * (whose values carry no operation), the empty choice leads, so Update Member Role never
-       * demotes an owner or manager to a seeded Member, and an agent's chosen role is not
-       * overridden. `dependsOn` clears the value on an operation switch so it reseeds. Without
-       * block values (Copilot validation, catalogs) the empty choice is listed last.
+       * A dropdown seeds its first option, so the empty choice leads except on Add Member: Update
+       * Member Role must never demote an owner or manager to a seeded Member. `dependsOn` clears
+       * the value on an operation switch so it reseeds. Without block values (Copilot validation,
+       * catalogs) the empty choice is listed last.
        */
-      options: (params) => [
-        ...(params && params.values.operation !== 'add_member'
-          ? [{ id: '', label: 'Select a role' }]
-          : []),
-        { id: 'MEMBER', label: 'Member' },
-        { id: 'MANAGER', label: 'Manager' },
-        { id: 'OWNER', label: 'Owner' },
-        ...(params ? [] : [{ id: '', label: 'Select a role' }]),
-      ],
+      options: (params) => {
+        const unset = { id: '', label: 'Select a role' }
+        const roles = [
+          { id: 'MEMBER', label: 'Member' },
+          { id: 'MANAGER', label: 'Manager' },
+          { id: 'OWNER', label: 'Owner' },
+        ]
+        if (!params) return [...roles, unset]
+        return params.values.operation === 'add_member' ? roles : [unset, ...roles]
+      },
       value: (params) =>
         params?.operation === 'add_member'
           ? 'MEMBER'

@@ -128,18 +128,18 @@ describe('Workday operations', () => {
   }
 
   it.each([
-    { limit: 20, offset: 30, totalRows: 100, first: 30, last: 49, calls: 2 },
-    { limit: 20, offset: 90, totalRows: 100, first: 90, last: 99, calls: 1 },
-    { limit: 20, offset: 40, totalRows: 100, first: 40, last: 59, calls: 1 },
+    { offset: 30, last: 49, calls: 2 },
+    { offset: 90, last: 99, calls: 1 },
+    { offset: 40, last: 59, calls: 1 },
   ])(
-    'returns rows $first-$last for limit $limit and offset $offset',
-    async ({ limit, offset, totalRows, first, last, calls }) => {
-      clientMocks.Get_WorkersAsync.mockImplementation(workdayPages(totalRows))
-      const result = await executeWorkdayListWorkers({ ...CREDENTIALS, limit, offset })
+    'returns rows $offset-$last of 100 for limit 20 and offset $offset',
+    async ({ offset, last, calls }) => {
+      clientMocks.Get_WorkersAsync.mockImplementation(workdayPages(100))
+      const result = await executeWorkdayListWorkers({ ...CREDENTIALS, limit: 20, offset })
       expect(result.output.workers.map((worker) => worker.id)).toEqual(
-        Array.from({ length: last - first + 1 }, (_, index) => `worker-${first + index}`)
+        Array.from({ length: last - offset + 1 }, (_, index) => `worker-${offset + index}`)
       )
-      expect(result.output.total).toBe(totalRows)
+      expect(result.output.total).toBe(100)
       expect(clientMocks.Get_WorkersAsync).toHaveBeenCalledTimes(calls)
     }
   )
