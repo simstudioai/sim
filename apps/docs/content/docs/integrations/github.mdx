@@ -13,6 +13,15 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 [GitHub](https://github.com/) hosts repositories and their pull requests, issues, and commit history. Use this integration to read repository content, automate code-review and issue workflows, check commit statuses and GitHub Actions runs, and respond to GitHub events. Select an action below for its required repository identifiers and inputs.
 
 Connect GitHub with a saved personal access token: in **Integrations**, open GitHub, click **Add to Sim**, and choose **Add personal access token**. Prefer a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) limited to the repositories and permissions the workflow needs; a classic token with the `repo` scope also works. Sim verifies the token against `api.github.com/user`. GitHub answers **404 Not Found** or **403 Forbidden** when a token cannot reach a repository (a fine-grained token sees only the repositories it was given, plus public ones), and an organization that requires approval leaves a new fine-grained token read-only on public repositories until an owner approves it. **List check runs** on a private repository needs a classic token with the `repo` scope, because GitHub does not accept fine-grained personal access tokens for it. GitHub Enterprise Server is not supported.
+
+## GitHub workflow templates [#templates-heading]
+
+In Sim Chat, [create a workflow](/chat/workflows#creating-workflows) using one of these starter prompts. Replace `example-org/example-repo` with a test repository.
+
+- **Summarize new pull requests.** “Build a workflow that starts with the GitHub PR Opened trigger for `example-org/example-repo`. Fetch the pull request with GitHub PR Reader. Use an Agent block to return a short summary of the changes and any test notes from the pull request.”
+- **Triage new issues.** “Build a workflow that starts with the GitHub Issue Opened trigger for `example-org/example-repo`. Use an Agent block to summarize the issue and propose a label and a next step. Return those suggestions for review.”
+
+Inspect the draft in the workflow builder and connect the credentials it needs. Deploy the workflow for your test repository and follow the GitHub trigger’s webhook setup instructions. Open a sample pull request or issue, then check the summary in the [workflow run logs](/chat/workflows#reading-logs).
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
