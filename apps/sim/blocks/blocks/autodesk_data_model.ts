@@ -135,8 +135,8 @@ export const AutodeskDataModelBlock: BlockConfig = {
     defaultTitle: 'Autodesk Data Model',
     sentences: {
       byOperation: {
-        aec_list_hubs: ['List hubs'],
-        aec_list_projects: [{ text: 'List projects in', field: 'hubId', core: true }],
+        aec_list_hubs: ['List Revit hubs'],
+        aec_list_projects: [{ text: 'List Revit projects in', field: 'hubId', core: true }],
         aec_list_element_groups: [
           { text: 'List models in', field: 'projectId', core: true },
           { text: ', in folder', field: 'folderId' },
@@ -173,9 +173,9 @@ export const AutodeskDataModelBlock: BlockConfig = {
           { text: 'in', field: 'elementGroupId', core: true },
           { text: ', in category', field: 'category' },
         ],
-        aec_custom_query: [{ text: 'Run', field: 'query', core: true }],
-        mfg_list_hubs: ['List hubs'],
-        mfg_list_projects: [{ text: 'List projects in', field: 'hubId', core: true }],
+        aec_custom_query: [{ text: 'Run Revit query', field: 'query', core: true }],
+        mfg_list_hubs: ['List Fusion hubs'],
+        mfg_list_projects: [{ text: 'List Fusion projects in', field: 'hubId', core: true }],
         mfg_list_folders: [
           { text: 'List folders in', field: 'projectId', core: true },
           { text: ', under folder', field: 'folderId' },
@@ -203,7 +203,7 @@ export const AutodeskDataModelBlock: BlockConfig = {
         mfg_get_physical_properties: [
           { text: 'Get physical properties of', field: 'modelId', core: true },
         ],
-        mfg_custom_query: [{ text: 'Run', field: 'query', core: true }],
+        mfg_custom_query: [{ text: 'Run Fusion query', field: 'query', core: true }],
       },
     },
   },

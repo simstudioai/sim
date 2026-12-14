@@ -221,22 +221,6 @@ const FORMA_OPERATIONS = [...FORMA_PROJECT_OPERATIONS, ...ACCOUNT_OPERATIONS]
 
 const FORMA_OUTPUT_CONDITION: OutputCondition = { field: 'operation', value: FORMA_OPERATIONS }
 
-const AUTODESK_FORMA_TRIGGER_IDS = [
-  'autodesk_docs_version_added',
-  'autodesk_docs_version_modified',
-  'autodesk_docs_version_deleted',
-  'autodesk_docs_version_moved',
-  'autodesk_docs_version_copied',
-  'autodesk_docs_folder_added',
-  'autodesk_docs_folder_modified',
-  'autodesk_docs_folder_moved',
-  'autodesk_docs_folder_deleted',
-  'autodesk_forma_issue_created',
-  'autodesk_forma_issue_updated',
-  'autodesk_forma_issue_deleted',
-  'autodesk_forma_issue_restored',
-]
-
 const DEFAULT_OPERATION = 'list_folder_contents'
 
 /** The hub field shows for every operation but List Hubs: file operations and the project picker read it. */
@@ -518,7 +502,10 @@ export const AutodeskFormaBlock: BlockConfig = {
           { text: 'to PDF', field: 'outputFileName' },
         ],
         get_sheet_export: [{ text: 'Check sheet export', field: 'exportId', core: true }],
-        list_account_projects: ['List projects', { text: 'in', field: HUB_FIELD, core: true }],
+        list_account_projects: [
+          'List account projects',
+          { text: 'in', field: HUB_FIELD, core: true },
+        ],
         list_project_users: ['List members', { text: 'of', field: PROJECT_FIELD, core: true }],
         list_companies: ['List companies', { text: 'in', field: HUB_FIELD, core: true }],
       },
@@ -1773,7 +1760,19 @@ export const AutodeskFormaBlock: BlockConfig = {
       condition: { field: 'operation', value: REGION_OPERATIONS },
       mode: 'advanced',
     },
-    ...AUTODESK_FORMA_TRIGGER_IDS.flatMap((triggerId) => getTrigger(triggerId).subBlocks),
+    ...getTrigger('autodesk_docs_version_added').subBlocks,
+    ...getTrigger('autodesk_docs_version_modified').subBlocks,
+    ...getTrigger('autodesk_docs_version_deleted').subBlocks,
+    ...getTrigger('autodesk_docs_version_moved').subBlocks,
+    ...getTrigger('autodesk_docs_version_copied').subBlocks,
+    ...getTrigger('autodesk_docs_folder_added').subBlocks,
+    ...getTrigger('autodesk_docs_folder_modified').subBlocks,
+    ...getTrigger('autodesk_docs_folder_moved').subBlocks,
+    ...getTrigger('autodesk_docs_folder_deleted').subBlocks,
+    ...getTrigger('autodesk_forma_issue_created').subBlocks,
+    ...getTrigger('autodesk_forma_issue_updated').subBlocks,
+    ...getTrigger('autodesk_forma_issue_deleted').subBlocks,
+    ...getTrigger('autodesk_forma_issue_restored').subBlocks,
   ],
   tools: {
     access: [
@@ -2271,6 +2270,20 @@ export const AutodeskFormaBlock: BlockConfig = {
   },
   triggers: {
     enabled: true,
-    available: [...AUTODESK_FORMA_TRIGGER_IDS],
+    available: [
+      'autodesk_docs_version_added',
+      'autodesk_docs_version_modified',
+      'autodesk_docs_version_deleted',
+      'autodesk_docs_version_moved',
+      'autodesk_docs_version_copied',
+      'autodesk_docs_folder_added',
+      'autodesk_docs_folder_modified',
+      'autodesk_docs_folder_moved',
+      'autodesk_docs_folder_deleted',
+      'autodesk_forma_issue_created',
+      'autodesk_forma_issue_updated',
+      'autodesk_forma_issue_deleted',
+      'autodesk_forma_issue_restored',
+    ],
   },
 }
