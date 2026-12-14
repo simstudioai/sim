@@ -28,9 +28,9 @@ npx sim-setup
 
 Needs [Node.js 20+](https://nodejs.org/) and [Docker](https://www.docker.com/). See [Self-hosting](#self-hosting) for what it sets up.
 
-### Desktop
+### Desktop app
 
-[Download Sim for macOS](https://sim.ai/api/desktop/update/download): macOS 12+, Apple Silicon and Intel. The [desktop docs](https://docs.sim.ai/desktop) show how to point it at a self-hosted deployment.
+[Download Sim for macOS](https://sim.ai/api/desktop/update/download): macOS 12+, Apple Silicon and Intel. See [Desktop](#desktop).
 
 ### Your first agent
 
@@ -42,9 +42,21 @@ Open Chat and say what should run on its own:
 
 Sim builds each one as a workflow that you can change in the visual builder or in code.
 
+## Knowledge graph
+
 <p align="center">
-  <img src="apps/sim/public/static/readme-platform.png" alt="Sim: Chat on the left, the workflow it built on the right" width="100%">
+  <a href="https://sim.ai/knowledge-graph"><img src="apps/sim/public/static/readme-knowledge-graph.png" alt="Sim's knowledge graph: a customer onboarding process mapped step by step, with its owner, systems and agents" width="100%"></a>
 </p>
+
+Sim connects your systems and teams into a [knowledge graph](https://sim.ai/knowledge-graph) of every process, kept current for your agents.
+
+## Workspaces
+
+<p align="center">
+  <a href="https://sim.ai/workspaces"><img src="apps/sim/public/static/readme-workspaces.png" alt="A Sim workspace for an IT service desk: requests handled, resolution rate, resolution time and cost per resolution" width="100%"></a>
+</p>
+
+Sim gives each team a [workspace](https://sim.ai/workspaces) for its agents, tables and files, with a live dashboard of their work.
 
 ## 280+ integrations
 
@@ -58,6 +70,10 @@ Sim builds each one as a workflow that you can change in the visual builder or i
 
 ## Observability
 
+<p align="center">
+  <a href="https://sim.ai/monitor"><img src="apps/sim/public/static/readme-monitor.png" alt="A trace of one run in Sim: each step, model call and tool call with its duration, input and output" width="100%"></a>
+</p>
+
 Every run records its trigger, status, duration and cost, with a [trace](https://docs.sim.ai/logs-debugging) of timed spans for each block, model request and tool call. [Alerts](https://docs.sim.ai/logs-debugging/alerts) tell you when a workflow fails, slows down, costs more than it should, or goes quiet.
 
 ## Security and governance
@@ -68,7 +84,21 @@ Every run records its trigger, status, duration and cost, with a [trace](https:/
 
 These controls are part of the Enterprise plan on Sim Cloud. See the [enterprise docs](https://docs.sim.ai/platform/enterprise) for self-hosted setup.
 
-## Connect your coding agent
+## Desktop
+
+<p align="center">
+  <a href="https://sim.ai/desktop"><img src="apps/sim/public/static/readme-desktop.png" alt="Sim Desktop: a chat with an agent on the left, the browser it works in on the right" width="100%"></a>
+</p>
+
+[Sim Desktop](https://sim.ai/desktop) gives your agents a browser, a terminal and the folders you approve, for systems that have no API. The [desktop docs](https://docs.sim.ai/desktop) show how to point it at a self-hosted deployment.
+
+## CLI and MCP
+
+<p align="center">
+  <a href="https://sim.ai/cli"><img src="apps/sim/public/static/readme-cli.png" alt="The Sim CLI running a workflow and printing run stats in a terminal" width="100%"></a>
+</p>
+
+The [Sim CLI](https://sim.ai/cli) runs workflows, queries tables and reads logs, with JSON output for scripts and agents. Install it with `bun add --global sim`, then run `sim login`.
 
 Connect Claude Code, Codex, Claude, or any MCP client to Sim Cloud at `https://mcp.sim.ai/mcp`. Your agent can run and deploy workflows and work with tables, knowledge bases, files and logs.
 
