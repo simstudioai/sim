@@ -8,6 +8,7 @@ import {
   buildOpenAICompatibleChatContent,
   buildOpenAIMessageContent,
   buildOpenRouterMessageContent,
+  findUnreadableAttachment,
   formatAttachmentSizes,
   formatMessagesForProvider,
   getProviderAttachmentMaxBytes,
@@ -563,5 +564,63 @@ describe('provider large-file capability', () => {
       providerFileId: 'file-img',
     }
     expect(() => buildOpenAIMessageContent('Analyze', [huge], 'openai')).toThrow('exceeds the')
+  })
+})
+
+describe('which models can read an attachment', () => {
+  const mediaFile = (name: string, type: string): UserFile => ({
+    id: name,
+    name,
+    url: `/api/files/serve/execution%2F${name}?context=execution`,
+    size: 1024,
+    type,
+    key: `execution/ws-1/wf-1/exec-1/${name}`,
+    base64: 'AAAA',
+  })
+  const mp4 = mediaFile('clip.mp4', 'video/mp4')
+  const mp3 = mediaFile('memo.mp3', 'audio/mpeg')
+  const mkv = mediaFile('clip.mkv', 'video/x-matroska')
+  const voiceNote = mediaFile('voice.ogg', 'audio/ogg; codecs=opus')
+
+  it('reads a voice note whose type carries codec parameters', () => {
+    const [attachment] = prepareProviderAttachments([voiceNote], 'google')
+
+    expect(attachment).toMatchObject({ contentType: 'audio', mimeType: 'audio/ogg' })
+    expect(findUnreadableAttachment('gemini-3.8-flash', [voiceNote])).toBeNull()
+  })
+
+  it('lets Gemini watch video and hear audio, on Google and on Vertex', () => {
+    expect(findUnreadableAttachment('gemini-3.8-flash', [mp4, mp3])).toBeNull()
+    expect(findUnreadableAttachment('vertex/gemini-3.8-flash', [mp4, mp3])).toBeNull()
+  })
+
+  it('refuses video for Claude, naming the file and what the model can read', () => {
+    const reason = findUnreadableAttachment('claude-sonnet-5-5', [imageFile, mp4])
+
+    expect(reason).toContain('claude-sonnet-5-5')
+    expect(reason).toContain('clip.mp4')
+    expect(reason).toContain('video')
+  })
+
+  it('refuses video for Claude on Bedrock, though Bedrock carries video for Nova', () => {
+    expect(findUnreadableAttachment('bedrock/anthropic.claude-sonnet-5-5', [mp4])).toContain(
+      'clip.mp4'
+    )
+    expect(findUnreadableAttachment('bedrock/amazon.nova-pro-v1:0', [mp4])).toBeNull()
+  })
+
+  it('lets a locally installed Ollama model read images, as the run sends them to Ollama', () => {
+    expect(findUnreadableAttachment('llava:7b', [imageFile])).toBeNull()
+  })
+
+  it('refuses any attachment for a text-only model', () => {
+    expect(findUnreadableAttachment('bedrock/amazon.nova-micro-v1:0', [imageFile])).toContain(
+      'example.png'
+    )
+  })
+
+  it('refuses MKV for Gemini, which does not accept the format', () => {
+    expect(findUnreadableAttachment('gemini-3.8-flash', [mkv])).toContain('clip.mkv')
+    expect(() => prepareProviderAttachments([mkv], 'google')).toThrow('video/x-matroska')
   })
 })

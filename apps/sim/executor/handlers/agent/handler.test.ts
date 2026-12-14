@@ -1328,6 +1328,68 @@ describe('AgentBlockHandler', () => {
       expect(blockLog).toMatchObject({ modelFallbacks: ['gpt-4o'] })
     })
 
+    describe('an attached video the chosen model cannot watch', () => {
+      const video = {
+        id: 'file-video',
+        name: 'clip.mp4',
+        key: 'execution/test-workspace/test-workflow/exec-1/clip.mp4',
+        url: 'https://storage.example.com/clip.mp4',
+        size: 2048,
+        type: 'video/mp4',
+        context: 'execution',
+      }
+      let hydrate: ReturnType<typeof vi.spyOn>
+
+      beforeEach(() => {
+        mockGetProviderFromModel.mockImplementation((model: string) =>
+          model.startsWith('gemini') ? 'google' : providerFor(model)
+        )
+        hydrate = vi.spyOn(userFileBase64, 'hydrateUserFilesWithBase64').mockImplementation(
+          async (files) =>
+            (files as (typeof video)[]).map((file) => ({
+              ...file,
+              base64: 'AAAA',
+            })) as typeof files
+        )
+      })
+
+      afterEach(() => {
+        hydrate.mockRestore()
+      })
+
+      it('fails the block with the reason, before downloading the file', async () => {
+        await expect(
+          handler.execute(mockContext, mockBlock, {
+            ...baseInputs,
+            model: 'claude-sonnet-5-5',
+            files: [video],
+          })
+        ).rejects.toThrow(/claude-sonnet-5-5.*clip\.mp4|clip\.mp4.*claude-sonnet-5-5/)
+
+        expect(hydrate).not.toHaveBeenCalled()
+        expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
+      })
+
+      it('skips a fallback that cannot watch it and runs the next one that can', async () => {
+        mockExecuteProviderRequest
+          .mockRejectedValueOnce(new Error('primary down'))
+          .mockResolvedValueOnce(providerResponse('gemini-3.8-flash', 'from gemini'))
+
+        const result = await handler.execute(mockContext, mockBlock, {
+          ...baseInputs,
+          model: 'gemini-4-carbon',
+          files: [video],
+          fallbackModels: [{ model: 'claude-sonnet-5-5' }, { model: 'gemini-3.8-flash' }],
+        })
+
+        expect(mockExecuteProviderRequest.mock.calls.map(([, request]) => request.model)).toEqual([
+          'gemini-4-carbon',
+          'gemini-3.8-flash',
+        ])
+        expect((result as { model: string }).model).toBe('gemini-3.8-flash')
+      })
+    })
+
     describe('a fallback whose provider cannot take the attached file', () => {
       const attachment = {
         id: 'file-1',
@@ -1662,6 +1724,21 @@ describe('AgentBlockHandler', () => {
       })
 
       expect(signals.mediaKind).toBe('image')
+    })
+
+    it.each([
+      ['a video', { id: 'f2', name: 'clip.mp4', type: 'video/mp4' }],
+      [
+        'a voice note typed with codec parameters',
+        { id: 'f3', name: 'voice.ogg', type: 'audio/ogg; codecs=opus' },
+      ],
+      ['an untyped video', { id: 'f4', name: 'clip.mov', type: '' }],
+    ])('sends %s to the models that can watch and hear it', async (_label, file) => {
+      const signals = buildAutoRoutingSignalsFor({
+        messages: [{ role: 'user' as const, content: 'What happens here?', files: [file] }],
+      })
+
+      expect(signals.mediaKind).toBe('media')
     })
 
     it('overlays the routing charge on a streaming cost written after the fact', async () => {
@@ -2000,7 +2077,7 @@ describe('AgentBlockHandler', () => {
       mockGetProviderFromModel.mockReturnValue('deepseek')
 
       await expect(handler.execute(mockContext, mockBlock, inputs)).rejects.toThrow(
-        'File attachments are not supported for provider "deepseek"'
+        'Model "deepseek-chat" can\'t read attached files such as "example.png".'
       )
     })
 

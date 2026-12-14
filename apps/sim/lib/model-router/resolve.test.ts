@@ -128,6 +128,42 @@ describe('resolveAutoModel', () => {
     expect(result.tier).toBe('3')
   })
 
+  it.each([
+    ['1', 'gemini-3.8-flash'],
+    ['2', 'gemini-4-hydrogen'],
+    ['3', 'gemini-4-carbon'],
+  ] as const)(
+    'routes audio and video at tier %s to a model that can watch and hear them',
+    async (choice, model) => {
+      mockFetchWorker.mockResolvedValue(routerResponse({ choice }))
+
+      const result = await resolveAutoModel({
+        ctx,
+        blockId: 'b1',
+        signals: makeSignals({ mediaKind: 'media' }),
+        fallbackModel: 'claude-sonnet-5',
+      })
+
+      expect(result).toMatchObject({ model, tier: choice })
+      // Every other provider in the pool and fallback chain would refuse the video.
+      expect(result.backups).toEqual([])
+    }
+  )
+
+  it('falls back only to a model that can watch and hear the attachment', async () => {
+    mockFetchWorker.mockRejectedValue(new Error('timeout'))
+
+    const result = await resolveAutoModel({
+      ctx,
+      blockId: 'b1',
+      signals: makeSignals({ mediaKind: 'media' }),
+      fallbackModel: 'caller-fallback',
+    })
+
+    // The deployment default is Claude, which cannot read video; Google's default can.
+    expect(result).toMatchObject({ model: 'gemini-3.8-flash', decidedBy: 'fallback' })
+  })
+
   it('uses the router choice and applies the cost multiplier when billable', async () => {
     mockFetchWorker.mockResolvedValue(
       routerResponse({

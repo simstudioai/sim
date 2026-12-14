@@ -42,7 +42,7 @@ import {
   useWorkspaceFileSelectionCandidates,
 } from '@/hooks/queries/workspace-files'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
-import { getProviderAttachmentMaxBytes } from '@/providers/attachments'
+import { findUnreadableAttachment, getProviderAttachmentMaxBytes } from '@/providers/attachments'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
@@ -125,6 +125,8 @@ interface FileUploadProps {
    * (providers that need a public HTTPS URL Meta can fetch, e.g. Instagram).
    */
   requiresCloudStorage?: boolean
+  /** Warn while a file is attached that the block's selected model cannot read. */
+  checksModelInputs?: boolean
   isPreview?: boolean
   previewValue?: any | null
   disabled?: boolean
@@ -342,6 +344,7 @@ export function FileUpload({
   acceptedTypes = '*',
   multiple = false, // Default to single file for backward compatibility
   requiresCloudStorage = false,
+  checksModelInputs = false,
   isPreview = false,
   previewValue,
   disabled = false,
@@ -415,6 +418,14 @@ export function FileUpload({
     const provider = findConfiguredModelProvider(modelValue)
     return provider ? Math.max(fallback, getProviderAttachmentMaxBytes(provider)) : fallback
   }, [modelValue, maxSize])
+  // sim-auto has no provider until routed, and routes to a model that reads what is attached.
+  const unreadableFileWarning =
+    checksModelInputs &&
+    typeof modelValue === 'string' &&
+    modelValue !== '' &&
+    findConfiguredModelProvider(modelValue) !== null
+      ? findUnreadableAttachment(modelValue, filesArray)
+      : null
   const sizeBudget = {
     maxFileBytes: maxSizeInBytes,
     maxTotalBytes: maxTotalSize === undefined ? undefined : maxTotalSize * BYTES_PER_MB,
@@ -979,6 +990,10 @@ export function FileUpload({
 
       {/* Error message */}
       {uploadError && <div className='mb-2 text-red-600 text-sm'>{uploadError}</div>}
+
+      {unreadableFileWarning && (
+        <p className='mb-2 text-[var(--text-error)] text-caption'>{unreadableFileWarning}</p>
+      )}
 
       {/* File list with consistent spacing - only show for multiple mode or when uploading */}
       {((hasFiles && multiple) || isUploading) && (

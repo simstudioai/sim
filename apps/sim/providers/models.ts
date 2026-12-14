@@ -48,6 +48,9 @@ import type { ModelPricing, ProviderId } from '@/providers/types'
 /** How a model's thinking appears on the agent-events stream. */
 export type ThinkingStreamVisibility = 'full' | 'summary' | 'none'
 
+/** A kind of attached file a model can read, matching the content type an upload resolves to. */
+export type ModelInput = 'image' | 'document' | 'audio' | 'video'
+
 export interface ModelCapabilities {
   temperature?: {
     min: number
@@ -106,6 +109,14 @@ export interface ModelCapabilities {
   evaluation?: boolean
   /** Whether this model supports conversation memory. Defaults to true if omitted. */
   memory?: boolean
+  /**
+   * The kinds of attached file the model reads. A provider sets it for its whole family and a
+   * model only where it differs; absent means the model reads no attachments. Auto routing, the
+   * editor's attachment warning and the check before each call all read it, so a model that is
+   * missing a kind here is refused that kind everywhere. Which formats of a kind arrive intact is
+   * the provider adapter's concern (`providers/attachments.ts`).
+   */
+  inputs?: readonly ModelInput[]
 }
 
 export interface ModelDefinition {
@@ -238,6 +249,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     color: '#FF6D3A',
     isReseller: true,
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -408,6 +420,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     color: '#052B42',
     isReseller: true,
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -624,6 +637,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: MiniMaxIcon,
     color: '#E21680',
     capabilities: {
+      inputs: ['image'],
       toolUsageControl: true,
       forcedToolUse: false,
     },
@@ -670,6 +684,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: QwenIcon,
     color: '#082DFF',
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 1.5 },
       toolUsageControl: true,
     },
@@ -736,6 +751,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     color: '#EF2CC1',
     isReseller: true,
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 1 },
       toolUsageControl: true,
     },
@@ -843,6 +859,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     color: '#1A1A2E',
     isReseller: true,
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -926,6 +943,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: OpenRouterIcon,
     isReseller: true,
     capabilities: {
+      inputs: ['image', 'document'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -942,6 +960,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: VercelIcon,
     isReseller: true,
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -957,6 +976,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: OllamaIcon,
     isReseller: true,
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: false,
     },
@@ -972,6 +992,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     defaultModel: 'vllm/generic',
     modelPatterns: [/^vllm\//],
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -986,6 +1007,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     defaultModel: '',
     modelPatterns: [/^litellm\//],
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -1002,6 +1024,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: OpenAIIcon,
     color: '#E8E8E8',
     capabilities: {
+      inputs: ['image', 'document'],
       toolUsageControl: true,
     },
     models: [
@@ -1809,6 +1832,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: AnthropicIcon,
     color: '#D97757',
     capabilities: {
+      inputs: ['image', 'document'],
       toolUsageControl: true,
       // Models with a different minimum cacheable prefix override it below.
       promptCaching: { minimumCacheableTokens: 1024 },
@@ -2242,6 +2266,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     defaultModel: 'azure/gpt-5.4',
     modelPatterns: [/^azure\//],
     capabilities: {
+      inputs: ['image', 'document'],
       toolUsageControl: true,
     },
     icon: AzureIcon,
@@ -2428,6 +2453,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: AzureIcon,
     isReseller: true,
     capabilities: {
+      inputs: ['image', 'document'],
       toolUsageControl: true,
       // Microsoft Foundry supports the same cache_control breakpoints.
       promptCaching: { minimumCacheableTokens: 1024 },
@@ -2535,6 +2561,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     defaultModel: 'gemini-3.8-flash',
     modelPatterns: [/^gemini/],
     capabilities: {
+      inputs: ['image', 'document', 'audio', 'video'],
       toolUsageControl: true,
     },
     icon: GeminiIcon,
@@ -2907,6 +2934,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: VertexIcon,
     isReseller: true,
     capabilities: {
+      inputs: ['image', 'document', 'audio', 'video'],
       toolUsageControl: true,
     },
     models: [
@@ -3230,6 +3258,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: xAIIcon,
     color: '#555555',
     capabilities: {
+      inputs: ['image'],
       toolUsageControl: true,
     },
     models: [
@@ -3652,6 +3681,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: GroqIcon,
     color: '#F55036',
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -4154,6 +4184,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     color: '#1783FF',
     contextInformationAvailable: true,
     capabilities: {
+      inputs: ['image'],
       toolUsageControl: true,
     },
     models: [
@@ -5033,6 +5064,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: MistralIcon,
     color: '#F7D046',
     capabilities: {
+      inputs: ['image'],
       toolUsageControl: true,
     },
     models: [
@@ -5529,6 +5561,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     modelPatterns: [/^ollama\//],
     icon: OllamaIcon,
     capabilities: {
+      inputs: ['image'],
       toolUsageControl: false, // Ollama does not support tool_choice parameter
     },
     contextInformationAvailable: false,
@@ -5544,6 +5577,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     color: '#FF9900',
     isReseller: true,
     capabilities: {
+      inputs: ['image', 'document'],
       toolUsageControl: true,
     },
     models: [
@@ -5887,6 +5921,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           updatedAt: '2026-06-11',
         },
         capabilities: {
+          inputs: ['image', 'document', 'video'],
           temperature: { min: 0, max: 1 },
           maxOutputTokens: 64000,
         },
@@ -5902,6 +5937,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           updatedAt: '2026-06-11',
         },
         capabilities: {
+          inputs: ['image', 'document', 'video'],
           temperature: { min: 0, max: 1 },
         },
         contextWindow: 1000000,
@@ -5917,6 +5953,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           updatedAt: '2026-06-11',
         },
         capabilities: {
+          inputs: ['image', 'document', 'video'],
           temperature: { min: 0, max: 1 },
           maxOutputTokens: 5120,
         },
@@ -5932,6 +5969,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           updatedAt: '2026-06-11',
         },
         capabilities: {
+          inputs: ['image', 'document', 'video'],
           temperature: { min: 0, max: 1 },
           maxOutputTokens: 5120,
         },
@@ -5947,6 +5985,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           updatedAt: '2026-06-11',
         },
         capabilities: {
+          inputs: [],
           temperature: { min: 0, max: 1 },
           maxOutputTokens: 5120,
         },
@@ -6664,6 +6703,18 @@ export function getModelCapabilities(modelId: string): ModelCapabilities | null 
 
   const providerId = findProviderFromModel(modelId)
   return providerId ? PROVIDER_DEFINITIONS[providerId]?.capabilities || null : null
+}
+
+/**
+ * The kinds of attached file `modelId` reads, from its `inputs` or its provider's; empty for none.
+ * A name no provider claims runs on Ollama ({@link getProviderFromModel}), so it reads what Ollama's
+ * models read.
+ */
+export function getModelInputs(modelId: string): readonly ModelInput[] {
+  const capabilities =
+    getModelCapabilities(modelId) ??
+    PROVIDER_DEFINITIONS[getProviderFromModel(modelId)]?.capabilities
+  return capabilities?.inputs ?? []
 }
 
 export function getProvidersWithToolUsageControl(): string[] {

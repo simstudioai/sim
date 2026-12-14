@@ -928,6 +928,7 @@ function SubBlockComponent({
             maxSize={config.maxSize}
             maxTotalSize={config.maxTotalSize}
             requiresCloudStorage={config.requiresCloudStorage === true}
+            checksModelInputs={config.checksModelInputs === true}
             folderScope={config.folderScope}
             isPreview={isPreview}
             previewValue={previewValue as any}

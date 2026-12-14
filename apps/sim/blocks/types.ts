@@ -563,6 +563,11 @@ export interface SubBlockConfig {
    * Used by providers (e.g. Instagram) that need a Meta-fetchable public HTTPS URL.
    */
   requiresCloudStorage?: boolean
+  /**
+   * When true, FileUpload warns while a file is attached that the block's selected `model`
+   * cannot read. Set it only where that model is the LLM the files are sent to.
+   */
+  checksModelInputs?: boolean
   // Slider-specific properties
   step?: number
   integer?: boolean

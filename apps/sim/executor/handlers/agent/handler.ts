@@ -38,6 +38,7 @@ import {
 } from '@/lib/model-router/resolve'
 import { importWorkspaceFileSecretProvenanceForModelView } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import {
+  getContentType,
   getFileExtension,
   MODEL_SUPPORTED_IMAGE_MIME_TYPES,
   processFilesToUserFiles,
@@ -125,8 +126,10 @@ import type {
 import { annotateDuplicateToolBindings } from '@/executor/utils/tool-binding-labels'
 import { executeProviderRequest } from '@/providers'
 import {
+  findUnreadableAttachment,
   formatAttachmentSizes,
   getProviderFileStrategy,
+  inferAttachmentMimeType,
   isProviderAttachmentFilenameModelBound,
   shouldUseLargeFilePath,
   supportsFileAttachments,
@@ -200,6 +203,16 @@ interface IndexedToolInput {
  */
 function persistsMemory(ctx: ExecutionContext, inputs: AgentInputs): boolean {
   return Boolean(inputs.memoryType && inputs.memoryType !== 'none' && !ctx.sideEffects)
+}
+
+/**
+ * Fails before anything is downloaded when `model` cannot read a file the request would send, so
+ * the error names the file and the model instead of surfacing as the provider's refusal.
+ */
+function assertModelReadsAttachments(model: string, messages: Message[] | undefined): void {
+  if (!messages?.some((message) => message.files?.length)) return
+  const reason = findUnreadableAttachment(model, selectReplayAttachments(messages).flat())
+  if (reason) throw new Error(reason)
 }
 
 /** Appends a section to the first system message, or opens the conversation with it. */
@@ -602,6 +615,7 @@ export class AgentBlockHandler implements BlockHandler {
         agentConversation,
         storedConversation
       )
+      assertModelReadsAttachments(model, messagesWithInputFiles)
       /**
        * The primary hydrates before the registries settle and fork, as it always
        * has: hydration imports file provenance into the live registry, and the
@@ -803,16 +817,27 @@ export class AgentBlockHandler implements BlockHandler {
    * handing a document to a model whose API models no such content part.
    */
   private resolveMediaKind(inputs: AgentInputs, normalizedFiles: unknown): AutoMediaKind {
-    const attached: Array<{ type?: string }> = [
-      ...(Array.isArray(normalizedFiles) ? (normalizedFiles as Array<{ type?: string }>) : []),
+    const attached: Array<{ name?: string; type?: string }> = [
+      ...(Array.isArray(normalizedFiles)
+        ? (normalizedFiles as Array<{ name?: string; type?: string }>)
+        : []),
       ...(inputs.messages ?? []).flatMap((message) => message.files ?? []),
     ]
 
     if (attached.length === 0) return 'none'
 
-    return attached.every((file) =>
-      MODEL_SUPPORTED_IMAGE_MIME_TYPES.has((file.type ?? '').toLowerCase())
+    const mimeTypes = attached.map((file) =>
+      inferAttachmentMimeType({ name: file.name ?? '', type: file.type ?? '' })
     )
+    if (
+      mimeTypes.some((mimeType) => {
+        const contentType = getContentType(mimeType)
+        return contentType === 'audio' || contentType === 'video'
+      })
+    ) {
+      return 'media'
+    }
+    return mimeTypes.every((mimeType) => MODEL_SUPPORTED_IMAGE_MIME_TYPES.has(mimeType))
       ? 'image'
       : 'file'
   }
@@ -2684,7 +2709,8 @@ export class AgentBlockHandler implements BlockHandler {
       fallbacks: config.fallbacks,
       retry: config.retry,
       credentials: { inputs: config.modelInputs, callerLabel: 'vertex-agent' },
-      prepare: async (_candidate, { providerId }) => {
+      prepare: async (candidate, { providerId }) => {
+        assertModelReadsAttachments(candidate.model, config.messages)
         if (hydratedByProvider.has(providerId)) return
         hydratedByProvider.set(
           providerId,
