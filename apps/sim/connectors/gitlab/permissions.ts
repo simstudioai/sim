@@ -28,6 +28,8 @@ const logger = createLogger('GitLabPermissions')
 
 const MAX_DIRECTORY_PAGES = 500
 const PAGE_SIZE = 100
+const GROUP_PAGE_INTERVAL_MS = 125
+const GROUP_RETRY_AFTER_MS = 60_000
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 const MAX_DIRECTORY_BYTES = 64 * 1024 * 1024
 const FEATURES = ['repository', 'wiki', 'issues', 'confidential_issues', 'merge_requests'] as const
@@ -109,7 +111,7 @@ export async function validateGitLabGroupToken(
         : 'An active GitLab identity with read_api access is required'
     )
   const record = await read<{ id: number; full_path: string }>(
-    `${base}/groups/${encodedGroup}`,
+    `${base}/groups/${encodedGroup}?with_projects=false`,
     token,
     'group',
     true,
@@ -302,7 +304,12 @@ async function read<T>(
       connectionPool,
       headers: { 'PRIVATE-TOKEN': token, Accept: 'application/json' },
     },
-    { ...(validating ? VALIDATE_RETRY_OPTIONS : {}), maxResponseBytes: MAX_RESPONSE_BYTES, signal }
+    {
+      ...(validating ? VALIDATE_RETRY_OPTIONS : {}),
+      ...(connectionPool ? { maxRetryAfterMs: GROUP_RETRY_AFTER_MS } : {}),
+      maxResponseBytes: MAX_RESPONSE_BYTES,
+      signal,
+    }
   )
   if (!response.ok) {
     const requestId = response.headers.get('x-request-id')
@@ -381,7 +388,7 @@ async function* listPages<T>(
   const initial = new URL(url)
   initial.searchParams.set('per_page', String(PAGE_SIZE))
   let next: URL | null = new URL(initial)
-  if (resume?.page) next.searchParams.set('page', String(resume.page + 1))
+  if (maxItems !== undefined) next.searchParams.set('page', String((resume?.page ?? 0) + 1))
   let lastRequest = 0
   const seen = new Set<string>()
   let itemCount = resume?.count ?? 0
@@ -395,7 +402,7 @@ async function* listPages<T>(
       throw new GitLabDiscoveryError('GitLab permission pagination repeated a page')
     seen.add(next.href)
     if (resume) {
-      const delay = lastRequest + 125 - Date.now()
+      const delay = lastRequest + GROUP_PAGE_INTERVAL_MS - Date.now()
       if (delay > 0) await interruptibleSleep(delay, signal)
       signal?.throwIfAborted()
       lastRequest = Date.now()
@@ -408,7 +415,11 @@ async function* listPages<T>(
         connectionPool,
         headers: { 'PRIVATE-TOKEN': token, Accept: 'application/json' },
       },
-      { maxResponseBytes: MAX_RESPONSE_BYTES, signal }
+      {
+        maxResponseBytes: MAX_RESPONSE_BYTES,
+        signal,
+        ...(resume ? { maxRetryAfterMs: GROUP_RETRY_AFTER_MS } : {}),
+      }
     )
     if (!response.ok)
       throw new GitLabDiscoveryError(`GitLab permission listing failed (${response.status})`)
@@ -424,6 +435,9 @@ async function* listPages<T>(
     }
     itemCount += body.length
     if (maxItems !== undefined) {
+      const currentPage = response.headers.get('x-page')
+      if (currentPage !== null && currentPage !== String(page + 1))
+        throw new GitLabDiscoveryError('GitLab returned an unexpected page. Retry the update.')
       const totalHeader = response.headers.get('x-total')
       if (totalHeader !== null) {
         const total = Number(totalHeader)
@@ -449,6 +463,7 @@ async function* listPages<T>(
       ?.split(',')
       .find((part) => /rel="?next"?/i.test(part))
     const linked = link?.match(/<([^>]+)>/)?.[1]
+    const totalPages = response.headers.get('x-total-pages')
     const nextPage = response.headers.get('x-next-page')
     if (
       maxItems !== undefined &&
@@ -480,7 +495,8 @@ async function* listPages<T>(
     } else if (
       maxItems !== undefined &&
       body.length === PAGE_SIZE &&
-      response.headers.get('x-next-page') === null
+      nextPage === null &&
+      (totalPages === null || Number(totalPages) > page + 1)
     ) {
       next = new URL(initial)
       next.searchParams.set('page', String(page + 2))
@@ -492,6 +508,19 @@ async function* listPages<T>(
       (itemCount > expectedTotal || (!next && itemCount !== expectedTotal))
     )
       throw new GitLabDiscoveryError('GitLab group project listing was incomplete')
+    if (maxItems !== undefined && totalPages !== null) {
+      const last = Number(totalPages)
+      const pastEnd = last === 0 ? itemCount > 0 : page + 1 > last
+      if (
+        !/^\d+$/.test(totalPages) ||
+        !Number.isSafeInteger(last) ||
+        pastEnd ||
+        Boolean(next) !== page + 1 < last
+      )
+        throw new GitLabDiscoveryError(
+          'GitLab returned inconsistent page counts. Retry the update.'
+        )
+    }
     if (maxItems !== undefined && next && !body.length)
       throw new GitLabDiscoveryError('GitLab returned an empty page before the end of the listing.')
     if (next && page + 1 >= maxPages)

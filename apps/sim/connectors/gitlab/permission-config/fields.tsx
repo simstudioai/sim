@@ -42,7 +42,11 @@ export function GitLabPermissionTabs({ form, disabled }: GitLabPermissionFieldsP
   )
 }
 
-function DiscoveryProgress({ wait }: { wait: DiscoveryWait }) {
+interface DiscoveryProgressProps {
+  wait: DiscoveryWait
+}
+
+function DiscoveryProgress({ wait }: DiscoveryProgressProps) {
   const progress = useDiscoveryProgress(wait)
   return (
     <div className='flex items-center gap-2 px-2'>
@@ -51,13 +55,7 @@ function DiscoveryProgress({ wait }: { wait: DiscoveryWait }) {
         {progress?.total !== undefined ? ` of ${progress.total.toLocaleString()}` : ''} listed. Keep
         this page open to finish saving.
       </p>
-      <Chip
-        onClick={() =>
-          wait.controller.abort(
-            new Error('Stopped before saving. Existing permissions are unchanged.')
-          )
-        }
-      >
+      <Chip type='button' onClick={() => wait.controller.abort()}>
         Stop waiting
       </Chip>
     </div>
@@ -65,16 +63,20 @@ function DiscoveryProgress({ wait }: { wait: DiscoveryWait }) {
 }
 
 export function GitLabPermissionUploads({ form, disabled }: GitLabPermissionFieldsProps) {
-  if (form.discovery) return <DiscoveryProgress wait={form.discovery} />
-  if (form.mode !== 'csv') return null
+  if (form.mode !== 'csv' && !form.discovery) return null
   return (
     <>
-      <p className='px-2 text-[var(--text-muted)] text-caption'>
-        Update these files when access changes. Confidential issues are excluded.
-      </p>
-      {(['userMapping', 'projectPermissions'] as const).map((kind) => (
-        <GitLabCsvFile key={kind} kind={kind} form={form} disabled={disabled} />
-      ))}
+      {form.discovery ? (
+        <DiscoveryProgress wait={form.discovery} />
+      ) : (
+        <p className='px-2 text-[var(--text-muted)] text-caption'>
+          Update these files when access changes. Confidential issues are excluded.
+        </p>
+      )}
+      {form.mode === 'csv' &&
+        (['userMapping', 'projectPermissions'] as const).map((kind) => (
+          <GitLabCsvFile key={kind} kind={kind} form={form} disabled={disabled} />
+        ))}
     </>
   )
 }

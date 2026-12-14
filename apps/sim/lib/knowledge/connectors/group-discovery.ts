@@ -1,12 +1,16 @@
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { z } from 'zod'
+import { decryptApiKey } from '@/lib/api-key/crypto'
 import { requireOrganizationSubjectMembership } from '@/lib/core/application/organization-authorization'
-import { getJobQueue } from '@/lib/core/async-jobs'
+import { getJobQueue, isAsyncJobEnqueueError } from '@/lib/core/async-jobs'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
 import { createPinnedConnectionPool } from '@/lib/core/security/input-validation.server'
+import { readConnectorPermissionMetadata } from '@/lib/knowledge/connectors/permission-store'
+import { retryWithExponentialBackoff } from '@/lib/knowledge/documents/utils'
+import { getKnowledgeConnector } from '@/lib/knowledge/orchestration/connectors'
 import { requireOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
 import type { GitLabGroupScope } from '@/connectors/gitlab/group'
 import {
@@ -29,7 +33,14 @@ const DISCOVERY_TTL_SECONDS = 7200
 const RESULT_TTL_SECONDS = 600
 
 const requestSchema = z.object({
-  token: z.string().min(1),
+  token: z.string().min(1).optional(),
+  source: z
+    .object({
+      knowledgeBaseId: z.string(),
+      sourceId: z.string(),
+      revision: z.number().int().nonnegative(),
+    })
+    .optional(),
   mode: z.enum(['csv', 'administrator']),
   config: z.record(z.string(), z.unknown()),
 })
@@ -55,7 +66,7 @@ export async function startGroupDiscovery(
   reference: DiscoveryReference,
   organizationId: string,
   userId: string,
-  request: z.input<typeof requestSchema>
+  request: z.input<typeof requestSchema> & { token: string; useSavedToken?: boolean }
 ) {
   const { discoveryId, owner, binding } = reference
   const state: DiscoveryState = {
@@ -68,7 +79,10 @@ export async function startGroupDiscovery(
     cursor: { page: 0, count: 0, bytes: 0 },
     status: 'pending',
   }
-  const { encrypted } = await encryptSecret(JSON.stringify(request))
+  const { useSavedToken, token, ...settings } = request
+  const { encrypted } = await encryptSecret(
+    JSON.stringify({ ...settings, token: useSavedToken ? undefined : token })
+  )
   const key = discoveryKey(discoveryId)
   const redis = getRedisClient()
   const stored = await redis
@@ -98,6 +112,30 @@ if ARGV[5] ~= '' then
 end
 return 1`
 
+async function resolveToken(request: z.output<typeof requestSchema>, state: DiscoveryState) {
+  let token = request.token
+  if (request.source) {
+    const { sourceId, knowledgeBaseId, revision } = request.source
+    const [connector, [snapshot]] = await Promise.all([
+      getKnowledgeConnector(knowledgeBaseId, sourceId),
+      readConnectorPermissionMetadata([sourceId], ['mode']),
+    ])
+    if (
+      connector?.connectorType !== 'gitlab' ||
+      connector.accessMode !== 'admin' ||
+      (snapshot?.revision ?? 0) !== revision
+    )
+      throw new GitLabDiscoveryError('The GitLab source changed. Reload the source and try again.')
+    if (!token && connector.encryptedApiKey)
+      token = (await decryptApiKey(connector.encryptedApiKey)).decrypted
+  }
+  if (!token || state.fingerprint !== sha256Hex(JSON.stringify([token, request.mode])))
+    throw new GitLabDiscoveryError(
+      'The GitLab credential changed. Reload the source and try again.'
+    )
+  return token
+}
+
 /** Each run resumes at the first uncommitted page, using the authorized tenant's network policy. */
 export async function runGroupDiscovery(payload: unknown, signal?: AbortSignal): Promise<void> {
   const { id } = payloadSchema.parse(payload)
@@ -110,26 +148,32 @@ export async function runGroupDiscovery(payload: unknown, signal?: AbortSignal):
   let previous = raw
   const checkpoint = async (projects?: GitLabGroupScope['projects']) => {
     const next = JSON.stringify(state)
-    const saved = await redis.eval(
-      CHECKPOINT,
-      1,
-      key,
-      previous,
-      next,
-      projects ? String(state.cursor.page) : '',
-      projects ? JSON.stringify(projects) : '',
-      state.status === 'pending' ? '' : String(RESULT_TTL_SECONDS)
-    )
+    const saved = await redis
+      .eval(
+        CHECKPOINT,
+        1,
+        key,
+        previous,
+        next,
+        projects ? String(state.cursor.page) : '',
+        projects ? JSON.stringify(projects) : '',
+        state.status === 'pending' ? '' : String(RESULT_TTL_SECONDS)
+      )
+      .catch(async (error: unknown) => {
+        // A connection loss after EVAL can hide an already committed checkpoint.
+        if ((await redis.hget(key, 'state')) === next) return 1
+        throw error
+      })
     if (saved !== 1) return false
     previous = next
     return true
   }
-  let needsContinuation = false
   const started = Date.now()
   const pool = createPinnedConnectionPool()
   try {
     const { decrypted } = await decryptSecret(encrypted)
-    const { token, mode, config } = requestSchema.parse(JSON.parse(decrypted))
+    const request = requestSchema.parse(JSON.parse(decrypted))
+    const { mode, config } = request
     const { organizationId } = await requireOrganizationSubjectMembership(
       state.userId,
       state.organizationId,
@@ -137,6 +181,7 @@ export async function runGroupDiscovery(payload: unknown, signal?: AbortSignal):
       'knowledge.use'
     )
     await requireOrganizationSearchApproval(organizationId, 'gitlab')
+    const token = await resolveToken(request, state)
     const remaining = state.expiresAt - Date.now()
     if (remaining <= 0)
       throw new GitLabDiscoveryError('GitLab discovery expired. Retry the update.')
@@ -166,7 +211,11 @@ export async function runGroupDiscovery(payload: unknown, signal?: AbortSignal):
         state.cursor = page.cursor
         if (!(await checkpoint(page.projects)) || page.done) return
         if (Date.now() - started >= SLICE_MS) {
-          needsContinuation = true
+          await retryWithExponentialBackoff(() => enqueue(id, state), {
+            maxRetries: 2,
+            retryCondition: (error) => isAsyncJobEnqueueError(error) && error.retryable,
+            signal: abort,
+          })
           return
         }
       }
@@ -177,7 +226,9 @@ export async function runGroupDiscovery(payload: unknown, signal?: AbortSignal):
     state.error =
       error instanceof GitLabDiscoveryError
         ? error.message
-        : 'Could not finish GitLab discovery. Check access and retry the update.'
+        : isAsyncJobEnqueueError(error)
+          ? 'Could not resume GitLab discovery. Retry the update.'
+          : 'Could not finish GitLab discovery. Check access and retry the update.'
     logger.warn('GitLab discovery failed', {
       discoveryId: id,
       page: state.cursor.page,
@@ -187,5 +238,4 @@ export async function runGroupDiscovery(payload: unknown, signal?: AbortSignal):
   } finally {
     pool.destroy()
   }
-  if (needsContinuation) await enqueue(id, state)
 }

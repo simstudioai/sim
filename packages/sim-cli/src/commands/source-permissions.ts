@@ -3,6 +3,7 @@ import { setTimeout } from 'node:timers/promises'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { type Command, Option } from 'commander'
 import { printProtocolResult } from '#sim-cli/commands/protocol/result'
+import { isMachineFormat } from '#sim-cli/config/index'
 import type {
   CompleteSourcePermissionImportResponse,
   CreateSourcePermissionImportResponse,
@@ -12,6 +13,7 @@ import type {
 } from '#sim-cli/generated/v2-api'
 import { SimApiError } from '#sim-cli/http/client'
 import { writeStderr } from '#sim-cli/output/io'
+import { hasProgressTerminal } from '#sim-cli/output/presentation'
 import { apiCommand } from '#sim-cli/runtime/called-operations'
 import { type PermissionCsvProvider, stagePermissionCsvs } from '#sim-cli/transfer/permission-csv'
 
@@ -102,23 +104,30 @@ export function attachSourcePermissionCommands(program: Command): void {
             {
               params: { organizationId },
               body: { sourceId, expectedRevision, importId },
+              retryRateLimited: true,
             }
           )
           const { discoveryId } = data
           if (!discoveryId && data.status === 'ready') return {}
           if (!discoveryId) throw new SimApiError('Missing source discovery identifier.', 0)
           const deadline = Date.now() + 7200_000
+          const reportProgress = hasProgressTerminal() || !isMachineFormat(profile.output)
           let previous = -1
           while (data.status === 'pending') {
             if (Date.now() >= deadline) throw new SimApiError('Source discovery timed out.', 0)
-            if (data.projects !== previous) {
-              writeStderr(`Source discovery — ${data.projects} projects listed\n`)
+            if (reportProgress && data.projects !== previous) {
+              writeStderr(
+                data.projects
+                  ? `Source discovery — ${data.projects} projects listed\n`
+                  : 'Discovering GitLab projects…\n'
+              )
               previous = data.projects
             }
             await setTimeout(5000, undefined, { signal })
             const status = await retry(() =>
               client.request<GetSearchSourceDiscoveryResponse>('getSearchSourceDiscovery', {
                 params: { organizationId, discoveryId },
+                retryRateLimited: false,
               })
             )
             data = status.data
@@ -127,6 +136,8 @@ export function attachSourcePermissionCommands(program: Command): void {
           }
           if (data.status !== 'ready')
             throw new SimApiError(data.error ?? 'Source discovery failed.', 0)
+          if (reportProgress)
+            writeStderr(`Source discovery complete — ${data.projects} projects listed\n`)
           return { discoveryId }
         }
         try {

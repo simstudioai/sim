@@ -54,6 +54,9 @@ class ImportFixture(BaseHTTPRequestHandler):
         payload = json.loads(raw)
         if self.path == DISCOVERY:
             assert payload["sourceId"] == "source-fixture" and payload["expectedRevision"] == 17
+            if state["scenario"] == "retry" and state["creates"] and not state.get("throttled"):
+                state["throttled"] = True
+                return self.reply(429, {}, {"Retry-After": "1"})
             if state["scenario"] != "record-bound":
                 return self.reply(200, {"data": {"status": "ready", "projects": 0}})
             if state["creates"]:
@@ -199,7 +202,7 @@ def run():
                             assert state["manifest"]["projectPermissions"]["parts"] == 2
                         elif scenario == "retry":
                             assert len(state["attempts"][0]) == 2 and len(state["attempts"][1]) == 2
-                            assert state["completes"] == 2
+                            assert state["throttled"] and state["completes"] == 2
                             for attempts in state["attempts"].values():
                                 assert len(set(attempts)) == 1, "Retry changed the request body"
                             arrivals = [entry[3] for entry in state["requests"] if entry[1].endswith("/parts/1")]

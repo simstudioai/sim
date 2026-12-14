@@ -162,7 +162,7 @@ class Sim:
                 raise UploadError("Group discovery timed out. Check the source and retry.")
             count = result.get("projects")
             if type(count) is int and count != previous:
-                print(f"GitLab discovery — {count:,} projects listed", file=sys.stderr)
+                print(f"GitLab discovery — {count:,} projects listed" if count else "Discovering GitLab projects…", file=sys.stderr)
                 previous = count
             time.sleep(5)
             result = self.request("GET", path, None, retry=True)
@@ -172,11 +172,13 @@ class Sim:
             if isinstance(result.get("error"), str) and result["error"]:
                 raise UploadError(self.error_message(result["error"]))
             raise UploadError("GitLab discovery failed. Check group access and retry the upload.")
+        if type(result.get("projects")) is int:
+            print(f"GitLab discovery complete — {result['projects']:,} projects listed", file=sys.stderr)
         return {"discoveryId": discovery_id}
 
     def request(self, method, suffix, payload, retry=False):
         body = None if payload is None else json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        for attempt in range(5 if retry else 1):
+        for attempt in range(5):
             request = Request(self.url + suffix, data=body, method=method, headers={
                 "X-API-Key": self.api_key, "Accept": "application/json", "Content-Type": "application/json",
             })
@@ -206,7 +208,7 @@ class Sim:
                 reason = f": {message}" if message else "; the upload did not finish."
                 if status == 409:
                     raise UploadError(f"Import conflict (HTTP 409){reason} Rerun the job from the revision read and export; do not force a newer revision.") from None
-                if not retry or attempt == 4 or (status != 429 and not 500 <= status <= 599):
+                if attempt == 4 or (status != 429 and not (retry and 500 <= status <= 599)):
                     raise UploadError(f"Sim {method} failed (HTTP {status}){reason}") from None
                 if retry_after:
                     try:

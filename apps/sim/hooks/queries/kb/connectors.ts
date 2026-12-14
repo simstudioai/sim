@@ -287,7 +287,7 @@ interface DiscoveryOptions {
   onDiscovery?: (progress: DiscoveryWait | null) => void
 }
 
-/** Only group metadata is sent before discovery. The original mutation retains the CSVs and revision. */
+/** Keep the CSVs on the client until group discovery finishes. */
 async function discoverGroup(
   client: QueryClient,
   payload: UpdateConnectorBody,
@@ -332,34 +332,41 @@ async function discoverGroup(
   const queryKey = searchSourceKeys.discovery(organizationId, discoveryId)
   let status = started.data
   client.setQueryData(queryKey, status)
-  const deadline = Date.now() + 7200_000
+  const waiting = AbortSignal.any([controller.signal, AbortSignal.timeout(7200_000)])
+  const stop = () => void client.cancelQueries({ queryKey, exact: true })
+  waiting.addEventListener('abort', stop)
   try {
     onDiscovery?.({ organizationId, discoveryId, controller })
     while (status.status === 'pending') {
-      if (Date.now() >= deadline) throw new Error('GitLab discovery timed out. Try again.')
-      await interruptibleSleep(5000, controller.signal)
-      controller.signal.throwIfAborted()
+      await interruptibleSleep(5000, waiting)
+      waiting.throwIfAborted()
       status = await client.fetchQuery({
         queryKey,
         staleTime: 0,
         queryFn: async ({ signal }) => {
           const result = await requestJson(readSourceDiscoveryContract, {
             query: { organizationId, discoveryId },
-            signal: AbortSignal.any([signal, controller.signal]),
+            signal,
           })
           return result.data
         },
         retry: (attempt, error) =>
-          !controller.signal.aborted &&
+          !waiting.aborted &&
           attempt < 3 &&
           (!isApiClientError(error) || error.status >= 500 || error.status === 429),
       })
     }
-    controller.signal.throwIfAborted()
+    waiting.throwIfAborted()
     if (status.status !== 'ready')
       throw new Error(status.error ?? 'GitLab discovery failed. Try again.')
     permissionConfig.discoveryId = discoveryId
+  } catch (error) {
+    if (waiting.aborted && !controller.signal.aborted)
+      throw new Error('GitLab discovery timed out. Try again.')
+    controller.signal.throwIfAborted()
+    throw error
   } finally {
+    waiting.removeEventListener('abort', stop)
     onDiscovery?.(null)
   }
 }

@@ -65,14 +65,18 @@ async function groupRequest(principal: Principal, input: StartInput) {
         'Use a revision only when editing an existing source. Omit the import ID for setup.'
       )
     const config = { ...setup.sourceConfig, scope: 'group' }
-    let token = await resolveConnectorApiKey(setup.apiKey, principal, undefined)
+    const suppliedToken = await resolveConnectorApiKey(setup.apiKey, principal, undefined)
+    let token = suppliedToken
+    let existing
     if (sourceId) {
       const context = await requireSearchSource(principal, { organizationId, sourceId })
       const source = await getKnowledgeConnector(context.knowledgeBaseId, sourceId)
       if (source?.connectorType !== 'gitlab' || source.accessMode !== 'admin')
         throw new OrchestrationError('not_found', 'GitLab source not found.')
       const [snapshot] = await readConnectorPermissionMetadata([sourceId], ['mode'])
-      checkRevision(snapshot?.revision ?? 0, expectedRevision)
+      const revision = snapshot?.revision ?? 0
+      checkRevision(revision, expectedRevision)
+      existing = { knowledgeBaseId: context.knowledgeBaseId, sourceId, revision }
       if (!token && source.encryptedApiKey) {
         requireSameGitLabHost(source.sourceConfig, config.host)
         token = (await decryptApiKey(source.encryptedApiKey)).decrypted
@@ -80,7 +84,7 @@ async function groupRequest(principal: Principal, input: StartInput) {
     }
     if (!token)
       throw new OrchestrationError('validation', 'Provide a GitLab token to discover projects.')
-    return { config, token, mode: setup.mode }
+    return { config, token, mode: setup.mode, source: existing, useSavedToken: !suppliedToken }
   }
   if (!sourceId || expectedRevision === undefined)
     throw new OrchestrationError(
@@ -107,6 +111,8 @@ async function groupRequest(principal: Principal, input: StartInput) {
   if (source.sourceConfig.scope !== 'group') return null
   return {
     config: source.sourceConfig,
+    source: { knowledgeBaseId: source.knowledgeBaseId, sourceId, revision: source.revision },
+    useSavedToken: true,
     token: (await decryptApiKey(source.encryptedApiKey)).decrypted,
     mode: 'csv' as const,
   }
@@ -123,7 +129,8 @@ export const startSourceDiscovery = defineAuthorizedOrganizationUseCase({
     const { organizationId, userId } = context
     await requireOrganizationSearchAvailable(organizationId)
     await requireOrganizationSearchApproval(organizationId, 'gitlab')
-    await assertConnectorTypeAllowed(userId, { kind: 'organization', organizationId }, 'gitlab')
+    if (!input.sourceId)
+      await assertConnectorTypeAllowed(userId, { kind: 'organization', organizationId }, 'gitlab')
     const request = await groupRequest(principal, input)
     if (!request) return { status: 'ready', projects: 0 }
     const discoveryId = generateId()

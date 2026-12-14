@@ -226,6 +226,7 @@ describe('Search permission CSV upload', () => {
       }
     )
     expect(result.exitCode, result.stderr).toBe(0)
+    expect(result.stderr).not.toContain('projects listed')
     expect(requests.at(-1)?.body).toEqual({ discoveryId: 'final' })
     expect(requests[0].body).toMatchObject({
       discoveryId: 'initial',

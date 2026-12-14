@@ -628,6 +628,7 @@ export function AddConnectorModal({
           onCreated?.(selectedType, connector)
         },
         onError: (err) => {
+          if (err.name === 'AbortError') return
           setError(err.message)
         },
       }

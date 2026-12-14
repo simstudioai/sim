@@ -455,6 +455,7 @@ export function useConnectorSettingsForm({
           onSaved(updated)
         },
         onError: (err) => {
+          if (err.name === 'AbortError') return
           logger.error('Failed to update connector', { error: err.message })
           setError(err.message)
         },
