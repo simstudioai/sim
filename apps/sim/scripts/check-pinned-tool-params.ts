@@ -11,10 +11,10 @@
  *
  * For every block, operation and block-only field, this pins the field with each value it can
  * hold other than a seed (a field left at its seeded default lets the model's argument win),
- * finds the tool params the transform derives from it, and sends a model value for each. It fails when the
- * model's value changes the pinned output, unless the output is an object or list that still
- * follows the pinned field (a merge that keeps the pinned part, as Cal.com's attendee does). A
- * call the transform rejects passes.
+ * finds the tool params the transform derives from it, and sends a model value for each. It
+ * fails when the model's value changes the pinned output, unless the output is an object or list
+ * that still follows the pinned field (a merge that keeps the pinned part, as Cal.com's attendee
+ * does). A call the transform rejects passes.
  *
  * A pair where the model is meant to win goes in `ALLOWED` with its reason; an entry that no
  * longer matches fails, so the list cannot go stale.
@@ -73,7 +73,9 @@ const { buildCanonicalIndex, isCanonicalPair } = await import(
 )
 const { omitConditionHiddenParams } = await import('@/lib/workflows/tool-input/hidden-params')
 const { resolveBlockToolId } = await import('@/lib/workflows/tool-input/identity')
-const { seededToolParamValues } = await import('@/lib/workflows/tool-input/seeds')
+const { findSeededBlockFields, seededToolParamValues } = await import(
+  '@/lib/workflows/tool-input/seeds'
+)
 const { getAllBlocks } = await import('@/blocks/registry')
 const { buildBlockToolParamsTransform } = await import('@/providers/utils')
 const { isNonEmpty, mergeToolParameters } = await import('@/tools/merge-params')
@@ -111,9 +113,8 @@ function optionIds(subBlock: SubBlock, values: Params): string[] {
 }
 
 /**
- * Each value that pins the field (every value it can hold other than a seed, which a person never
- * chose and so does not pin), paired with a different value that tells which tool params follow
- * the field.
+ * Each value the field can hold other than a seed (a seed was never chosen, so it does not pin),
+ * paired with a different value that tells which tool params follow the field.
  */
 function pinValues(subBlock: SubBlock, values: Params): Array<[string, string]> {
   if (SKIPPED_FIELD_TYPES.has(subBlock.type)) return []
@@ -294,8 +295,19 @@ for (const block of getAllBlocks()) {
           modelParams.map(([paramId, param]) => [paramId, modelValue(param.type, base[paramId])])
         )
 
+        // Values held by fields still at their seeds: those yield to the model by design.
+        const seededValues = [
+          ...findSeededBlockFields(
+            block.subBlocks,
+            stored,
+            new Set(Object.keys(toolParams)),
+            operation
+          ),
+        ].map((id) => stored[id])
+
         for (const [paramId] of modelParams) {
           if (same(base[paramId], baseOther[paramId])) continue
+          if (seededValues.some((value) => same(value, base[paramId]))) continue
           pairsChecked++
           const replaced = [{ [paramId]: everyArg[paramId] }, everyArg].some((modelArgs) => {
             const withModel = call(transform, stored, modelArgs)

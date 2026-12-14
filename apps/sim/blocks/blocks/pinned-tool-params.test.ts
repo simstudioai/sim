@@ -18,6 +18,7 @@ import { OktaBlock } from '@/blocks/blocks/okta'
 import { OtterBlock } from '@/blocks/blocks/otter'
 import { PolymarketBlock } from '@/blocks/blocks/polymarket'
 import { RB2BBlock } from '@/blocks/blocks/rb2b'
+import { RedditBlock } from '@/blocks/blocks/reddit'
 import { ShopifyBlock } from '@/blocks/blocks/shopify'
 import { WealthboxBlock } from '@/blocks/blocks/wealthbox'
 import { XBlock } from '@/blocks/blocks/x'
@@ -137,6 +138,12 @@ const SEEDED_CASES: ReadonlyArray<
     { archive: true },
   ],
   [OtterBlock, 'get_conversation', { includeSelection: 'all' }, { include: 'transcript' }],
+  [
+    RedditBlock,
+    'get_user_posts',
+    { userListUsername: 'ann', userListSort: 'top', userListTime: 'hour' },
+    { time: 'week' },
+  ],
 ]
 
 describe('a block-only field left at its seeded value on an agent tool', () => {

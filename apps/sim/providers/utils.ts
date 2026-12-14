@@ -657,10 +657,14 @@ export function buildBlockToolParamsTransform(config: {
                 .filter((fieldId) => Object.hasOwn(inputs, fieldId))
                 .map((fieldId) => tryMap(omit(inputs, [fieldId])))
                 .filter((output) => output !== undefined)
-              // A value a chosen field feeds stays, such as a pinned filter under a seeded mode.
-              if (!withoutEachChoice.some((output) => differs(output, paramId))) {
-                result[paramId] = unseeded[paramId]
-              }
+              // A value a chosen field feeds stays, such as a pinned filter under a seeded mode,
+              // unless it is a seeded field's own value that a chosen field merely switched on.
+              const mapped = canonicalJson(result[paramId])
+              const echoesASeed = [...seededFields].some(
+                (fieldId) => canonicalJson(inputs[fieldId]) === mapped
+              )
+              const followsAChoice = withoutEachChoice.some((output) => differs(output, paramId))
+              if (echoesASeed || !followsAChoice) result[paramId] = unseeded[paramId]
             }
           }
         }
@@ -874,13 +878,29 @@ export async function transformBlockTool(
     scopedCanonicalModes
   )
 
+  // A pair member left at its seed does not fill its canonical param, so the model is offered it.
+  const seededFields = findSeededBlockFields(
+    blockDef.subBlocks,
+    userProvidedParams,
+    new Set(Object.keys(toolConfig.params)),
+    operation
+  )
+  const offeredResourceParams =
+    seededFields.size > 0
+      ? resolveCanonicalResourceParams(
+          omit(userProvidedParams, [...seededFields]),
+          canonicalGroups,
+          scopedCanonicalModes
+        )
+      : resolvedResourceParams
+
   const {
     schema: llmSchema,
     enrichedDescription,
     modelBlockedParams,
   } = await createLLMToolSchema(
     toolConfig,
-    resolvedResourceParams,
+    offeredResourceParams,
     enrichmentContext,
     readWorkflowInputFields
   )

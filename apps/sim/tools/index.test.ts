@@ -6580,7 +6580,7 @@ describe('File Parameter Normalization', () => {
           expected: { duration: 5, aspect_ratio: '16:9', resolution: '720p', audio: false },
         },
         {
-          name: 'model tuning over seeded provider defaults',
+          name: 'stored provider defaults',
           model: 'alibaba/wan-3.0-prime/text-to-video',
           configured: {
             falDuration: 'default',
@@ -6594,7 +6594,7 @@ describe('File Parameter Normalization', () => {
             resolution: '1080p',
             generateAudio: false,
           },
-          // Only the block that declares these fields seeds them; without a field, a stored value pins.
+          // Only V3 declares these fields, so there 'default' is a seed; on V2 a stored value pins.
           expected:
             block === VideoGeneratorV3Block
               ? { duration: 10, aspect_ratio: '9:16', resolution: '1080p', audio: false }

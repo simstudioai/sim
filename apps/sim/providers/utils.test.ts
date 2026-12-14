@@ -29,6 +29,7 @@ import { GreenhouseV2Block } from '@/blocks/blocks/greenhouse'
 import { HubSpotBlock } from '@/blocks/blocks/hubspot'
 import { IntuneBlock } from '@/blocks/blocks/intune'
 import { MicrosoftExcelV2Block } from '@/blocks/blocks/microsoft_excel'
+import { OtterBlock } from '@/blocks/blocks/otter'
 import { RampBlock } from '@/blocks/blocks/ramp'
 import { ResendV2Block } from '@/blocks/blocks/resend'
 import { RevenueCatBlock } from '@/blocks/blocks/revenuecat'
@@ -105,6 +106,7 @@ import * as toolMetadata from '@/tools/metadata'
 import { clearRangeTool } from '@/tools/microsoft_excel/clear_range'
 import { createTableTool } from '@/tools/microsoft_excel/create_table'
 import { sortRangeTool } from '@/tools/microsoft_excel/sort_range'
+import { otterGetConversationTool } from '@/tools/otter/get_conversation'
 import { getSubBlocksForToolInput } from '@/tools/params'
 import { rampListReimbursementsTool } from '@/tools/ramp/list-reimbursements'
 import { rampListTransactionsTool } from '@/tools/ramp/list-transactions'
@@ -246,7 +248,7 @@ describe('integration filters through agent execution', () => {
   )
 
   it.each(['configured', 'unchanged', 'model'] as const)(
-    'retains %s Gauge tracking intent without a stored operation',
+    'resolves the %s Gauge tracking type without a stored operation',
     async (source) => {
       const tool = gaugeUpdatePromptTool
       vi.spyOn(toolMetadata, 'getToolMetadata').mockReturnValue(tool)
@@ -288,7 +290,7 @@ describe('integration filters through agent execution', () => {
   )
 
   it.each(['configured', 'all', 'model'] as const)(
-    'retains %s Gauge catalog intent without a stored operation',
+    'resolves the %s Gauge catalog dataset without a stored operation',
     async (source) => {
       const tool = gaugeGetQueryMetadataTool
       vi.spyOn(toolMetadata, 'getToolMetadata').mockReturnValue(tool)
@@ -2390,6 +2392,7 @@ describe('a value pinned on an agent tool', () => {
     [bitbucketCreateBranchTool.id]: bitbucketCreateBranchTool,
     [slackMessageTool.id]: slackMessageTool,
     [hubspotCreateContactTool.id]: hubspotCreateContactTool,
+    [otterGetConversationTool.id]: otterGetConversationTool,
   }
 
   async function agentTool(block: BlockConfig, operation: string, pinned: Record<string, string>) {
@@ -2403,6 +2406,7 @@ describe('a value pinned on an agent tool', () => {
     )
     if (!providerTool) throw new Error(`${block.type} did not become an agent tool`)
     return {
+      offered: Object.keys(providerTool.parameters.properties),
       call: (modelArgs: Record<string, unknown>) =>
         prepareToolExecution(providerTool, modelArgs, {}, undefined).executionParams,
     }
@@ -2421,6 +2425,15 @@ describe('a value pinned on an agent tool', () => {
     const tool = await agentTool(SlackV2Block, 'send', { manualChannel: 'C-PINNED' })
 
     expect(tool.call({ channel: 'C-MODEL', text: 'hi' })).toMatchObject({ channel: 'C-PINNED' })
+  })
+
+  it('offers and takes the model value for a pair left at its seed', async () => {
+    const tool = await agentTool(OtterBlock, 'get_conversation', { includeSelection: 'all' })
+
+    expect(tool.offered).toContain('include')
+    expect(tool.call({ conversationId: 'c-1', include: 'transcript' })).toMatchObject({
+      include: 'transcript',
+    })
   })
 
   it('drops a block-only field the model sends, which it is never offered', async () => {
