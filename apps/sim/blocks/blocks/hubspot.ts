@@ -1738,15 +1738,10 @@ Return ONLY the JSON array of property names - no explanations, no markdown, no 
           cleanParams.archived = archived === true || archived === 'true'
         }
 
+        const listPage = operation === 'get_lists' ? { count: rest.limit, offset: rest.after } : {}
         if (operation === 'get_lists') {
-          if (rest.limit) {
-            cleanParams.count = rest.limit
-            rest.limit = undefined
-          }
-          if (rest.after) {
-            cleanParams.offset = rest.after
-            rest.after = undefined
-          }
+          rest.limit = undefined
+          rest.after = undefined
         }
 
         const excludeKeys = [
@@ -1764,10 +1759,12 @@ Return ONLY the JSON array of property names - no explanations, no markdown, no 
           }
         })
 
-        // After the copy so the row's List Name beats a model `name` on a tool call.
+        // After the copy so the row's List Name and page beat the model's `name`, `count`, `offset`.
         if (listName && operation === 'create_list') {
           cleanParams.name = listName
         }
+        if (listPage.count) cleanParams.count = listPage.count
+        if (listPage.offset) cleanParams.offset = listPage.offset
 
         return cleanParams
       },

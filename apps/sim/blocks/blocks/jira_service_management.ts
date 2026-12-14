@@ -2,7 +2,13 @@ import { JiraServiceManagementIcon } from '@/components/icons'
 import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, parseOptionalBooleanInput, toolCallArg } from '@/blocks/utils'
+import {
+  blockFieldOrToolArg,
+  isToolCall,
+  mapperOperation,
+  parseOptionalBooleanInput,
+  toolCallArg,
+} from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
 
 /** Operations that accept Atlassian's `start`/`limit` pagination query params. */
@@ -1631,17 +1637,24 @@ Return ONLY the comment text - no explanations.`,
                   })()
                 : undefined,
             }
-          case 'list_object_schemas':
+          case 'list_object_schemas': {
+            /** `'false'` from the row stays false on a tool call; the canvas omits it, as before. */
+            const includeCounts = (value: unknown) => {
+              if (value === 'true' || value === true) return true
+              if (value === 'false' || value === false)
+                return isToolCall(context) ? false : undefined
+              return value
+            }
             return {
               ...assetBaseParams,
               startAt: toOptionalInt(params.assetStartAt) ?? toolCallArg(context, params.startAt),
               maxResults:
                 toOptionalInt(params.assetMaxResults) ?? toolCallArg(context, params.maxResults),
-              includeCounts:
-                params.assetIncludeCounts === 'true'
-                  ? true
-                  : toolCallArg(context, params.includeCounts),
+              includeCounts: includeCounts(
+                blockFieldOrToolArg(context, params.assetIncludeCounts, params.includeCounts)
+              ),
             }
+          }
           case 'get_object_schema': {
             const schemaId = params.assetSchemaId ?? toolCallArg(context, params.schemaId)
             if (!schemaId) {

@@ -2,7 +2,13 @@ import { toError } from '@sim/utils/errors'
 import { DynamoDBIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, toolCallArg, withSavedCredential } from '@/blocks/utils'
+import {
+  blockFieldOrToolArg,
+  isToolCall,
+  mapperOperation,
+  toolCallArg,
+  withSavedCredential,
+} from '@/blocks/utils'
 
 export const DynamoDBBlock: BlockConfig = {
   type: 'dynamodb',
@@ -745,6 +751,14 @@ Return ONLY the expression - no explanations.`,
           return undefined
         }
 
+        /** The block's read-consistency choice; the model's arg only when the field is blank. */
+        const consistentRead = (field: unknown) => {
+          const value = blockFieldOrToolArg(context, field, params.consistentRead)
+          if (value === 'true' || value === true) return true
+          if (value === 'false' || value === false) return isToolCall(context) ? false : undefined
+          return value
+        }
+
         const op = mapperOperation(params, context)
         const result: Record<string, unknown> = {
           region: params.region,
@@ -824,10 +838,7 @@ Return ONLY the expression - no explanations.`,
             params.queryProjectionExpression ||
             toolCallArg(context, params.projectionExpression) ||
             undefined
-          result.consistentRead =
-            params.queryConsistentRead === 'true' || params.queryConsistentRead === true
-              ? true
-              : toolCallArg(context, params.consistentRead)
+          result.consistentRead = consistentRead(params.queryConsistentRead)
         }
 
         if (op === 'scan') {
@@ -854,10 +865,7 @@ Return ONLY the expression - no explanations.`,
           if (esk !== undefined) result.exclusiveStartKey = esk
           result.indexName =
             params.scanIndexName || toolCallArg(context, params.indexName) || undefined
-          result.consistentRead =
-            params.scanConsistentRead === 'true' || params.scanConsistentRead === true
-              ? true
-              : toolCallArg(context, params.consistentRead)
+          result.consistentRead = consistentRead(params.scanConsistentRead)
           if (
             params.scanSegment !== undefined &&
             params.scanSegment !== null &&
@@ -889,8 +897,11 @@ Return ONLY the expression - no explanations.`,
           if (values !== undefined) result.expressionAttributeValues = values
           if (params.updateConditionExpression)
             result.conditionExpression = params.updateConditionExpression
-          const returnValues =
-            toolCallArg(context, params.returnValues) || params.updateReturnValues
+          const returnValues = blockFieldOrToolArg(
+            context,
+            params.updateReturnValues,
+            params.returnValues
+          )
           if (returnValues) result.returnValues = returnValues
         }
 

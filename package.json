@@ -74,6 +74,7 @@
     "check:client-boundary": "bun run scripts/check-client-boundary-imports.ts --check",
     "check:utils": "bun run scripts/check-utils-enforcement.ts",
     "check:canvas-sentences": "bun run apps/sim/scripts/check-canvas-sentences.ts --require-coverage",
+    "check:pinned-tool-params": "bun run apps/sim/scripts/check-pinned-tool-params.ts",
     "check:bare-icons": "bun run scripts/check-bare-icons.ts",
     "check:byok-providers": "bun run scripts/check-byok-providers.ts",
     "check:icon-paths": "bun run scripts/check-icon-paths.ts",

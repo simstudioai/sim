@@ -2218,6 +2218,12 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
         const effectiveDriveId =
           operation === 'list' ? listDriveId : operation === 'search' ? searchDriveId : undefined
 
+        /** The block's own field, trimmed; the model's same-named arg only when it is blank. */
+        const fieldOrToolArg = (field: unknown, toolParam: string) => {
+          const value = blockFieldOrToolArg(context, field, rest[toolParam])
+          return typeof value === 'string' ? value.trim() || undefined : value
+        }
+
         const isShare = operation === 'share'
         const isUserOrGroupShare = isShare && (shareType === 'user' || shareType === 'group')
         const isDomainOrAnyoneShare = isShare && (shareType === 'domain' || shareType === 'anyone')
@@ -2338,23 +2344,25 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
           pageToken: effectivePageToken?.trim() || undefined,
           query: effectiveQuery,
           mimeType: effectiveMimeType === 'auto' ? undefined : effectiveMimeType,
-          type: shareType,
           starred: starredValue,
           sendNotification: sendNotificationValue,
           removeFromCurrent: removeFromCurrentValue,
           includeRevisions: includeRevisionsValue,
           includeDeleted: includeDeletedValue,
           transferOwnership: effectiveRole === 'owner' ? true : undefined,
-          orderBy: effectiveOrderBy?.trim() || undefined,
-          driveId: effectiveDriveId?.trim() || undefined,
-          startModifiedTime:
-            operation === 'list_comments'
-              ? commentsStartModifiedTime?.trim() || undefined
-              : undefined,
-          expirationTime: isUserOrGroupShare ? shareExpirationTime?.trim() || undefined : undefined,
           allowFileDiscovery: allowFileDiscoveryValue,
           moveToNewOwnersRoot: moveToNewOwnersRootValue,
           ...rest,
+          orderBy: fieldOrToolArg(effectiveOrderBy, 'orderBy'),
+          driveId: fieldOrToolArg(effectiveDriveId, 'driveId'),
+          type: fieldOrToolArg(shareType, 'type'),
+          startModifiedTime:
+            operation === 'list_comments'
+              ? fieldOrToolArg(commentsStartModifiedTime, 'startModifiedTime')
+              : rest.startModifiedTime,
+          expirationTime: isUserOrGroupShare
+            ? fieldOrToolArg(shareExpirationTime, 'expirationTime')
+            : rest.expirationTime,
           ...operationParams,
         }
       },

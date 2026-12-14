@@ -112,11 +112,12 @@ const PAGE_TOKEN_OPERATIONS = [...LIMIT_OPERATIONS, 'list_workspace_members']
 const LIST_SORT_OPERATIONS = ['list_tables', 'list_formulas', 'list_controls']
 
 /**
- * Tool params the mapper reads from the same-named field, so a tool call's own value was
- * already coerced; the tool-call fallback must not restore a value the coercion rejected
- * (the `'all'` table-type sentinel, an off switch).
+ * Tool params the mapper resolves itself, a tool call's own value included; the tool-call
+ * fallback must not restore a value it dropped (the `'all'` table-type sentinel, the `'any'`
+ * starred filter, an off switch).
  */
 const SELF_MAPPED_PARAMS = new Set([
+  'isStarred',
   'tableTypes',
   'limit',
   'discoverable',
@@ -1604,7 +1605,9 @@ Return ONLY the JSON object.`,
           allowEditorsToChangePermissions: triState(params.allowEditorsToChangePermissions),
           allowCopying: triState(params.allowCopying),
           allowViewersToRequestEditing: triState(params.allowViewersToRequestEditing),
-          isStarred: triState(params.starred),
+          isStarred: params.starred
+            ? triState(params.starred)
+            : toolCallArg(context, triState(params.isStarred)),
           scale: unlessDefault(params.analyticsScale, 'daily'),
           orderBy: unlessDefault(params.analyticsOrderBy, 'default'),
           direction: unlessDefault(params.analyticsDirection, 'default'),

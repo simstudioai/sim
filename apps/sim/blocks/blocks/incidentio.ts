@@ -1,7 +1,12 @@
 import { IncidentioIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { isToolCall, mapperOperation, toolCallArg, withSavedCredential } from '@/blocks/utils'
+import {
+  blockFieldOrToolArg,
+  isToolCall,
+  mapperOperation,
+  withSavedCredential,
+} from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
 
 /** Identifiers a user can be looked up by, whichever one is filled. */
@@ -1801,9 +1806,9 @@ Return ONLY the description - no explanations.`,
         if (params.skip_step_upgrades !== undefined) {
           result.skip_step_upgrades = toBoolean(params.skip_step_upgrades)
         }
-        // Status dropdowns are always seeded, so on a tool call the model's `status` must win.
-        const pickStatus = (dropdownValue: unknown) => {
-          const status = toolCallArg(context, params.status) || dropdownValue
+        // A status the tool row holds, seeded or chosen, beats the model's `status`.
+        const pickStatus = (dropdownValue: unknown, fallback?: string) => {
+          const status = blockFieldOrToolArg(context, dropdownValue, params.status) || fallback
           if (status) result.status = status
         }
         if (operation === 'incidentio_users_list') {
@@ -1818,7 +1823,7 @@ Return ONLY the description - no explanations.`,
         }
         // The editor seeds these dropdowns without an operation, so a new create block holds ''.
         if (operation === 'incidentio_alert_events_create') {
-          pickStatus(params.alert_status || 'firing')
+          pickStatus(params.alert_status, 'firing')
           if (params.alert_title) result.title = params.alert_title
           if (params.alert_description) result.description = params.alert_description
         }

@@ -129,9 +129,9 @@ function discordToolParams(
         messageId: params.messageId,
       }
     case 'discord_create_thread': {
-      const isPublic =
-        toolCallArg(context, parseOptionalBooleanInput(params.isPublic)) ??
-        (params.threadVisibility !== undefined ? params.threadVisibility !== 'private' : undefined)
+      const isPublic = params.threadVisibility
+        ? params.threadVisibility !== 'private'
+        : toolCallArg(context, parseOptionalBooleanInput(params.isPublic))
       return {
         ...commonParams,
         channelId: params.channelId,

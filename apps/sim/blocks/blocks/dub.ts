@@ -1075,8 +1075,11 @@ export const DubBlock = {
         }
 
         if (isLinkMutation) {
+          // A chosen `false` sends nothing, and on a tool call also drops the model's flag.
           if (params.linkRewrite === 'true') result.rewrite = true
+          else if (params.linkRewrite && isToolCall(context)) result.rewrite = undefined
           if (params.linkArchived === 'true') result.archived = true
+          else if (params.linkArchived && isToolCall(context)) result.archived = undefined
           if (params.tenantId) result.tenantId = params.tenantId
           if (params.folderId) result.folderId = params.folderId
           // The dropdown only ever sends `true` or omits: a stored `false` on update_link would
@@ -1128,6 +1131,7 @@ export const DubBlock = {
           if (params.countTagNames) result.tagNames = params.countTagNames
           if (params.countFolderId) result.folderId = params.countFolderId
           if (params.countShowArchived === 'true') result.showArchived = true
+          else if (params.countShowArchived && isToolCall(context)) result.showArchived = undefined
           if (params.countGroupBy) result.groupBy = params.countGroupBy
         }
         if (operation === 'bulk_create_links') {
@@ -1163,11 +1167,13 @@ export const DubBlock = {
           if (params.qrFgColor) result.fgColor = params.qrFgColor
           if (params.qrBgColor) result.bgColor = params.qrBgColor
           if (params.qrHideLogo === 'true') result.hideLogo = true
+          else if (params.qrHideLogo && isToolCall(context)) result.hideLogo = undefined
           if (params.qrMargin) result.margin = Number(params.qrMargin)
         }
         if (operation === 'list_domains') {
           if (params.domainsSearch) result.search = params.domainsSearch
           if (params.domainsArchived === 'true') result.archived = true
+          else if (params.domainsArchived && isToolCall(context)) result.archived = undefined
           if (params.domainsPage) result.page = Number(params.domainsPage)
           if (params.domainsPageSize) result.pageSize = Number(params.domainsPageSize)
         }

@@ -1,7 +1,7 @@
 import { AttioIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation } from '@/blocks/utils'
+import { isToolCall, mapperOperation } from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
 
 /*
@@ -1693,11 +1693,9 @@ Record reference: {"allowed_objects": ["people", "companies"]}`,
           cleanParams.linkedRecordId = params.taskFilterRecordId
         if (op === 'list_tasks' && params.taskFilterAssignee)
           cleanParams.assignee = params.taskFilterAssignee
-        if (
-          op === 'list_tasks' &&
-          params.taskFilterCompleted &&
-          params.taskFilterCompleted !== 'all'
-        )
+        if (op === 'list_tasks' && params.taskFilterCompleted === 'all' && isToolCall(context))
+          cleanParams.isCompleted = undefined
+        else if (op === 'list_tasks' && params.taskFilterCompleted)
           cleanParams.isCompleted = params.taskFilterCompleted === 'true'
         if (op === 'list_tasks' && params.taskSort) cleanParams.sort = params.taskSort
 

@@ -1494,15 +1494,16 @@ Return ONLY the value (plain string, number, or JSON) - no explanations, no extr
          * collected by a differently named sub-block falls back to the model's arg there.
          */
         const workspaceId = params.teamId || toolCallArg(context, params.workspaceId) || undefined
-        const resolvedFlag =
-          params.resolvedAction === 'resolve'
+        const resolvedFlag = params.resolvedAction
+          ? params.resolvedAction === 'resolve'
             ? true
             : params.resolvedAction === 'unresolve'
               ? false
-              : toolCallArg(context, parseOptionalBooleanInput(params.resolved))
-        const billable =
-          billableFromAction(params.billableAction) ??
-          toolCallArg(context, parseOptionalBooleanInput(params.billable))
+              : undefined
+          : toolCallArg(context, parseOptionalBooleanInput(params.resolved))
+        const billable = params.billableAction
+          ? billableFromAction(params.billableAction)
+          : toolCallArg(context, parseOptionalBooleanInput(params.billable))
         const timerTaskId = params.timerTaskId || toolCallArg(context, params.taskId) || undefined
         const entryDescription =
           params.entryDescription || toolCallArg(context, params.description) || undefined
@@ -1566,12 +1567,13 @@ Return ONLY the value (plain string, number, or JSON) - no explanations, no extr
               parent: params.parent || undefined,
               assigneesToAdd: splitCommaSeparatedNumbers(params.assigneesToAdd),
               assigneesToRemove: splitCommaSeparatedNumbers(params.assigneesToRemove),
-              archived:
-                params.archiveAction === 'archive'
+              archived: params.archiveAction
+                ? params.archiveAction === 'archive'
                   ? true
                   : params.archiveAction === 'unarchive'
                     ? false
-                    : toolCallArg(context, parseOptionalBooleanInput(params.archived)),
+                    : undefined
+                : toolCallArg(context, parseOptionalBooleanInput(params.archived)),
             }
           case 'delete_task':
             return {

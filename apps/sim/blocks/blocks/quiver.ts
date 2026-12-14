@@ -4,6 +4,7 @@ import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   createVersionedToolSelector,
+  isToolCall,
   normalizeFileInput,
   withSavedCredential,
 } from '@/blocks/utils'
@@ -204,7 +205,7 @@ export const QuiverBlock = {
     access: ['quiver_text_to_svg', 'quiver_image_to_svg', 'quiver_list_models'],
     config: {
       tool: (params: Record<string, string>) => `quiver_${params.operation}`,
-      params: (params: Record<string, unknown>) => {
+      params: (params: Record<string, unknown>, context) => {
         const {
           references,
           image,
@@ -230,6 +231,7 @@ export const QuiverBlock = {
           ...(presencePenalty ? { presence_penalty: Number(presencePenalty) } : {}),
           ...(targetSize ? { target_size: Number(targetSize) } : {}),
           ...(autoCrop === 'true' ? { auto_crop: true } : {}),
+          ...(autoCrop === 'false' && isToolCall(context) ? { auto_crop: undefined } : {}),
         }
       },
     },

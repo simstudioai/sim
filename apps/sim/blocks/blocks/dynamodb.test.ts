@@ -21,7 +21,7 @@ describe('DynamoDB on an Agent tool call', () => {
     expect(toolParams('get', { ...AWS_ARGS, getKey: '{"id":"1"}' }).key).toEqual({ id: '1' })
   })
 
-  it('update keeps the return values the model supplied over the seeded dropdown default', () => {
+  it('update keeps the return values the tool row stores over the model', () => {
     expect(
       toolParams('update', {
         ...AWS_ARGS,
@@ -30,6 +30,6 @@ describe('DynamoDB on an Agent tool call', () => {
         updateReturnValues: 'ALL_NEW',
         returnValues: 'UPDATED_OLD',
       }).returnValues
-    ).toBe('UPDATED_OLD')
+    ).toBe('ALL_NEW')
   })
 })

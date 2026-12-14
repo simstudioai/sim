@@ -19,7 +19,7 @@ function reportedEventType(args: Record<string, unknown>) {
 }
 
 describe('Dagster report asset event on an Agent tool call', () => {
-  it('keeps the event type the model supplied over the seeded dropdown default', () => {
+  it('keeps the event type the tool row stores over the model', () => {
     expect(
       reportedEventType({
         host: 'https://dagster.example.com',
@@ -27,6 +27,6 @@ describe('Dagster report asset event on an Agent tool call', () => {
         reportEventType: 'ASSET_MATERIALIZATION',
         eventType: 'ASSET_OBSERVATION',
       })
-    ).toBe('ASSET_OBSERVATION')
+    ).toBe('ASSET_MATERIALIZATION')
   })
 })
