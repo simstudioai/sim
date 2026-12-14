@@ -43,10 +43,10 @@ const readUploadFile = defineInternalBinaryRoute({
   errorPolicy: internalFileErrorPolicies.concealResourceAuthorization,
   mapInput: ({ body }) => ({ toolCallId: body.toolCallId, index: body.index }),
   useCase: readBrowserUploadFile,
-  present: ({ file, content }) => ({
+  present: ({ name, content }) => ({
     body: new Uint8Array(content.buffer as ArrayBuffer, content.byteOffset, content.byteLength),
     contentType: 'application/octet-stream',
-    contentDisposition: `attachment; ${encodeFilenameForHeader(file.name)}`,
+    contentDisposition: `attachment; ${encodeFilenameForHeader(name)}`,
     contentLength: content.byteLength,
   }),
 })
