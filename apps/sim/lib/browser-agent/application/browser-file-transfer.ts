@@ -137,6 +137,7 @@ const readBrowserUploadWorkspaceFile = defineAuthorizedWorkspaceFileUseCase({
  * Reads one file a claimed `browser_upload_file` call attaches to a page. An organization chat's
  * `uploads/…` are private attachments of that chat, not workspace files, so they are read through
  * the chat that owns them — the rule `files read uploads/…` follows — and need no workspace.
+ * The declared operation is the workspace read's; each branch enforces its own use case's policy.
  */
 export const readBrowserUploadFile: OperationUseCase<
   typeof fileOperations.readContent,
