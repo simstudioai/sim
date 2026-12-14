@@ -2,7 +2,7 @@ import { toBooleanFromInput } from '@sim/utils/coerce'
 import { PosthogIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta, SubBlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation } from '@/blocks/utils'
+import { mapperOperation, NO_CHANGE_OPTION, noChangeOptionsUnless } from '@/blocks/utils'
 
 /**
  * Boolean params the tools copy straight into the request body. Older workflows
@@ -1260,11 +1260,15 @@ Return ONLY the JSON array.`,
       id: 'surveyType',
       title: 'Survey Type',
       type: 'dropdown',
-      options: [
-        { label: 'Popover', id: 'popover' },
-        { label: 'API', id: 'api' },
-      ],
-      value: () => 'popover',
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['posthog_create_survey'],
+        [
+          { label: 'Popover', id: 'popover' },
+          { label: 'API', id: 'api' },
+        ]
+      ),
+      value: (params) => (params?.operation === 'posthog_create_survey' ? 'popover' : undefined),
       condition: {
         field: 'operation',
         value: ['posthog_create_survey', 'posthog_update_survey'],
@@ -1451,6 +1455,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       title: 'Property Type',
       type: 'dropdown',
       options: [
+        NO_CHANGE_OPTION,
         { label: 'DateTime', id: 'DateTime' },
         { label: 'String', id: 'String' },
         { label: 'Numeric', id: 'Numeric' },

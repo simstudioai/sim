@@ -2,7 +2,7 @@ import { ZoomIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta, SubBlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, toolCallArg } from '@/blocks/utils'
+import { mapperOperation, noChangeOptionsUnless, toolCallArg } from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
 
 /*
@@ -25,15 +25,10 @@ const AUTO_RECORDING_OPTIONS = [
   { label: 'Cloud', id: 'cloud' },
 ]
 
-const NO_CHANGE_OPTION = { label: 'No change', id: '' }
-
 /**
- * Options and default for a meeting setting shared by Create and Update Meeting. Every context
- * except a known Create Meeting leads with "No change", so a new Update Meeting block or agent tool
- * row (whose values carry no operation) does not seed a value that overwrites the meeting's
- * setting, such as turning a recurring meeting into a scheduled one. Without block values (Copilot
- * validation, catalogs) every option is listed, with "No change" last so the first option stays the
- * default. Create seeds `createDefault`.
+ * Options and default for a meeting setting shared by Create and Update Meeting. A new Update
+ * Meeting block or agent tool row leads with "No change", so it does not overwrite the meeting's
+ * setting, such as turning a recurring meeting into a scheduled one. Create seeds `createDefault`.
  */
 function meetingSettingDropdown(
   options: { label: string; id: string }[],
@@ -41,11 +36,7 @@ function meetingSettingDropdown(
 ): Pick<SubBlockConfig, 'dependsOn' | 'options' | 'value'> {
   return {
     dependsOn: ['operation'],
-    options: (params) => [
-      ...(params && params.values.operation !== 'zoom_create_meeting' ? [NO_CHANGE_OPTION] : []),
-      ...options,
-      ...(params ? [] : [NO_CHANGE_OPTION]),
-    ],
+    options: noChangeOptionsUnless(['zoom_create_meeting'], options),
     value: (params) =>
       params?.operation === 'zoom_create_meeting'
         ? createDefault
