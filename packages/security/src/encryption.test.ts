@@ -43,9 +43,15 @@ describe('decrypt', () => {
 })
 
 describe('seal', () => {
-  it('seals equal plaintexts to equal envelopes so stored values match by SQL equality', () => {
-    expect(seal('refresh-token', KEY, CONTEXT)).toBe(seal('refresh-token', KEY, CONTEXT))
-    expect(seal('refresh-token', KEY, CONTEXT)).not.toBe(seal('refresh-tokem', KEY, CONTEXT))
+  it('uses a fresh nonce each time it seals the same plaintext', () => {
+    const nonce = () => seal('refresh-token', KEY, CONTEXT).split(':')[3]
+    expect(nonce()).not.toBe(nonce())
+  })
+
+  it('opens a stored v1 envelope', () => {
+    const stored =
+      'enc:v1:9f2ad9ad:055078cff151a66029f6ca54:0856d524ce58b1c0a1e44a2a2f:ffd3a2e6754d88130b23669361eab7ed'
+    expect(unseal(stored, KEY, CONTEXT)).toBe('refresh-token')
   })
 
   it('never leaves the plaintext readable in the envelope', () => {

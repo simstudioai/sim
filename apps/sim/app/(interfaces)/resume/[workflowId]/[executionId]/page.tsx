@@ -53,7 +53,7 @@ export default async function ResumeExecutionPageWrapper({
         userId: session.user.id,
         sessionId: session.session.id,
       },
-      input: { workflowId, executionId, includeSnapshot: false },
+      input: { workflowId, executionId },
     })
   } catch (error) {
     const classified = asOrchestrationError(error)

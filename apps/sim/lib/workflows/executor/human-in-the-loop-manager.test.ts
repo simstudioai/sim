@@ -844,6 +844,11 @@ describe('PauseResumeManager.getPauseContextDetail', () => {
           snapshotReady: true,
           pauseKind: 'human',
           registeredAt: '2026-07-02T00:00:00.000Z',
+          displayScrubbed: true,
+          display: {
+            responseStructure: [{ name: 'ai_analysis', type: 'string', value: largeDisplayValue }],
+          },
+          inputFields: [{ name: 'approved', label: 'approved', type: 'boolean', required: false }],
           response: {
             data: {
               operation: 'human',
@@ -883,7 +888,7 @@ describe('PauseResumeManager.getPauseContextDetail', () => {
     })
 
     expect(detail).not.toBeNull()
-    // The requested pause point keeps its full response payload.
+    // The requested pause point keeps its full display content.
     expect(detail!.pausePoint.response.data.responseStructure[0].value).toBe(largeDisplayValue)
     expect(detail!.pausePoint.contextId).toBe('ctx-1')
     expect(detail!.pausePoint.automaticResumeWaitingReason).toBe('Usage admission unavailable')
