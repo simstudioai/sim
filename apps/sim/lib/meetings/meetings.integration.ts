@@ -5,7 +5,14 @@
  */
 import type { AdminPrincipal } from '@sim/auth/principal'
 import { db, runOutsideTransactionContext } from '@sim/db'
-import { meeting, meetingSegment, meetingShare, member, organization } from '@sim/db/schema'
+import {
+  auditLog,
+  meeting,
+  meetingSegment,
+  meetingShare,
+  member,
+  organization,
+} from '@sim/db/schema'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
@@ -636,6 +643,30 @@ describe('deleting', () => {
     await restoreMeeting.execute({ principal: as(owner), input: { organizationId, meetingId: id } })
     expect(await read(id, colleague)).toMatchObject({ id })
   })
+
+  it('audits who deleted and restored it, without its title, and nothing for a refusal', async () => {
+    const id = await finished()
+    const { title } = await meetingRow(id)
+    const target = { principal: as(owner), input: { organizationId, meetingId: id } }
+    await expect(
+      deleteMeeting.execute({ ...target, principal: as(colleague) })
+    ).rejects.toMatchObject({ code: 'not_found' })
+    await deleteMeeting.execute(target)
+    await restoreMeeting.execute(target)
+    const rows = await vi.waitFor(async () => {
+      const entries = await db.select().from(auditLog).where(eq(auditLog.resourceId, id))
+      expect(entries).toHaveLength(2)
+      return entries
+    })
+    expect(rows.map((row) => row.action).sort()).toEqual(['meeting.deleted', 'meeting.restored'])
+    for (const row of rows)
+      expect(row).toMatchObject({
+        actorId: owner,
+        resourceType: 'meeting',
+        metadata: { organizationId },
+      })
+    expect(JSON.stringify(rows)).not.toContain(title)
+  })
 })
 
 it('moving to another organization deletes a person’s meetings there and ends what was shared with them, for good', async () => {
@@ -693,7 +724,7 @@ it('leaving the organization deletes a person’s meetings and ends their shares
     )
   ).rejects.toMatchObject({ code: 'not_found' })
   await expect(
-    restoreStoredMeeting({ userId: colleague, organizationId }, theirs.id)
+    restoreStoredMeeting({ userId: colleague, organizationId }, theirs.id, async () => {})
   ).rejects.toMatchObject({ code: 'not_found' })
   await db.insert(member).values(membership)
   await expect(read(shared, colleague)).rejects.toMatchObject({ code: 'not_found' })

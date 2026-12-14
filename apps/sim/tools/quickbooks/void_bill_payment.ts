@@ -67,6 +67,7 @@ export const quickbooksVoidBillPaymentTool: ToolConfig<
       type: 'boolean',
       required: true,
       visibility: 'user-only',
+      requiresHumanConfirmation: true,
       description: 'Explicit confirmation that the bill payment should be voided',
     },
   },

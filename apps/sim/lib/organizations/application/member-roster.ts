@@ -23,6 +23,7 @@ import {
   capabilityRefusal,
   isOrganizationCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
+import { listDirectoryManagedMemberIds } from '@/ee/scim/lib/managed-membership'
 
 /** permission-group-exempt: members are checked below; admins retain access to manage the directory setting. */
 export const readOrganizationRosterOperation = defineOrganizationOperation({
@@ -137,10 +138,13 @@ export const readOrganizationRoster: OperationUseCase<
       permissionsByUser.set(row.userId, list)
     }
 
+    const directoryManagedIds = await listDirectoryManagedMemberIds(organizationId)
+
     const membersWithWorkspaceAccess = members.map((rosterMember) => {
       const isOrgAdmin = isOrgAdminRole(rosterMember.role)
       return {
         ...rosterMember,
+        isRoleDirectoryManaged: directoryManagedIds.has(rosterMember.userId),
         workspaces: isOrgAdmin
           ? orgWorkspaces.map((ws) => ({
               workspaceId: ws.id,

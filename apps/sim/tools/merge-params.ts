@@ -1,4 +1,4 @@
-import { isRecordLike } from '@sim/utils/object'
+import { isRecordLike, omit } from '@sim/utils/object'
 import { isEmptyTagValue } from '@/tools/shared/tags'
 
 /**
@@ -116,4 +116,21 @@ export function mergeToolParameters(
   }
 
   return result
+}
+
+/**
+ * Drops model-supplied arguments for params the tool declares off-limits to the
+ * model (`user-only`, `hidden`, or a person's confirmation).
+ *
+ * Deliberately keyed on the declared visibility rather than on "absent from
+ * `parameters.properties`": an MCP or custom tool may legitimately accept keys
+ * beyond its advertised properties (`additionalProperties`), and silently
+ * dropping those would truncate its arguments. Only a param the tool itself
+ * marked as not-for-the-model is removed.
+ */
+export function stripModelBlockedParams(
+  blockedParams: string[] | undefined,
+  llmArgs: Record<string, unknown>
+): Record<string, unknown> {
+  return blockedParams?.length ? omit(llmArgs, blockedParams) : llmArgs
 }

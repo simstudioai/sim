@@ -27,7 +27,7 @@ import { ToolCallParamsError } from '@/providers/tool-params-error'
 import type { ProviderToolConfig } from '@/providers/types'
 import { transformBlockTool } from '@/providers/utils'
 import { executeTool } from '@/tools'
-import { mergeToolParameters } from '@/tools/merge-params'
+import { mergeToolParameters, stripModelBlockedParams } from '@/tools/merge-params'
 import { ToolSchemaEnrichmentError } from '@/tools/params'
 import type { ToolResponse } from '@/tools/types'
 import { getTool } from '@/tools/utils'
@@ -149,9 +149,13 @@ function buildSimToolSpec(
         }
       }
 
-      const params = applyParamsTransform(
-        mergeToolParameters(preseededParams, args as Record<string, unknown>)
+      // As `prepareToolExecution` does for the agent block: a param the tool keeps from the
+      // model (`user-only`, `hidden`, a person's confirmation) is dropped from Pi's arguments.
+      const modelArgs = stripModelBlockedParams(
+        provider.modelBlockedParams,
+        args as Record<string, unknown>
       )
+      const params = applyParamsTransform(mergeToolParameters(preseededParams, modelArgs))
       const registry = ctx.resolvedSecretTraceRegistry
       const sourcePath = ['tools', String(toolIndex), 'params'] as const
       const toolCallRegistry = registry?.forkForInputPaths([sourcePath], {
@@ -178,10 +182,7 @@ function buildSimToolSpec(
             Object.hasOwn(preseededParams, key)
           )
         )
-        const mergedProjectedParams = mergeToolParameters(
-          projectedPreseededParams,
-          args as Record<string, unknown>
-        )
+        const mergedProjectedParams = mergeToolParameters(projectedPreseededParams, modelArgs)
 
         // The projected copy has to go through the SAME transform, or its shape diverges
         // from the executed params and the comparison below reads that as a provenance

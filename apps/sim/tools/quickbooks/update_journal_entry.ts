@@ -60,6 +60,7 @@ export const quickbooksUpdateJournalEntryTool: ToolConfig<
       type: 'boolean',
       required: true,
       visibility: 'user-only',
+      requiresHumanConfirmation: true,
       description: 'Explicit confirmation that this journal-entry update should be posted',
     },
     transactionDate: {

@@ -467,6 +467,7 @@ export class DAGExecutor {
       principal: this.contextExtensions.principal,
       executorDelegationOrigin: this.contextExtensions.executorDelegationOrigin,
       isDeployedContext: this.contextExtensions.isDeployedContext,
+      isChildExecution: this.contextExtensions.isChildExecution,
       enforceCredentialAccess: this.contextExtensions.enforceCredentialAccess,
       piiBlockOutputRedaction: this.contextExtensions.piiBlockOutputRedaction,
       testHooks: this.contextExtensions.testHooks,

@@ -15,9 +15,10 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
-import { createDeferred } from '@sim/testing'
+import { authMock, authMockFns, createDeferred } from '@sim/testing'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
+import { NextRequest } from 'next/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   type BillingAttributionSnapshot,
@@ -32,6 +33,10 @@ import {
 } from '@/lib/workflows/executor/execution-status'
 import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
 import { handlePostExecutionPauseState } from '@/lib/workflows/executor/pause-persistence'
+import { GET as getPauseContext } from '@/app/api/resume/[workflowId]/[executionId]/[contextId]/route'
+import { GET as getResumeExecution } from '@/app/api/resume/[workflowId]/[executionId]/route'
+import { GET as getPausedExecution } from '@/app/api/workflows/[id]/paused/[executionId]/route'
+import { GET as listPausedExecutions } from '@/app/api/workflows/[id]/paused/route'
 import { capturePauseDisplay } from '@/executor/human-in-the-loop/utils'
 import type { ExecutionResult, PausePoint } from '@/executor/types'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
@@ -39,9 +44,12 @@ import { buildBranchNodeId } from '@/executor/utils/subflow-node-id-codec'
 
 const ids = {
   owner: `pause-publish-owner-${generateId()}`,
+  reader: `pause-publish-reader-${generateId()}`,
   workspace: generateId(),
   workflow: generateId(),
 }
+
+vi.mock('@/lib/auth', () => authMock)
 
 const CONTEXT_ID = 'approval'
 
@@ -94,7 +102,7 @@ function pausedResult(
           userId: ids.owner,
           billingAttribution,
         },
-        state: { sentinel: SNAPSHOT_SENTINEL },
+        state: { sentinel: SNAPSHOT_SENTINEL, resolvedInput: SECRET },
       }),
       triggerIds: [],
     },
@@ -142,27 +150,38 @@ function resume(executionId: string, contextId = CONTEXT_ID) {
 
 beforeAll(async () => {
   const now = new Date()
-  await db.insert(user).values({
-    id: ids.owner,
-    name: 'Pause Publish',
-    email: `${ids.owner}@pause-publish.test`,
-    emailVerified: true,
-    createdAt: now,
-    updatedAt: now,
-  })
+  await db.insert(user).values(
+    [ids.owner, ids.reader].map((id) => ({
+      id,
+      name: 'Pause Publish',
+      email: `${id}@pause-publish.test`,
+      emailVerified: true,
+      createdAt: now,
+      updatedAt: now,
+    }))
+  )
   await insertWorkspaceFixture(db, {
     id: ids.workspace,
     name: 'Pause Publish',
     ownerId: ids.owner,
     billedAccountUserId: ids.owner,
   })
-  await db.insert(permissions).values({
-    id: generateId(),
-    entityType: 'workspace',
-    entityId: ids.workspace,
-    userId: ids.owner,
-    permissionType: 'admin',
-  })
+  await db.insert(permissions).values([
+    {
+      id: generateId(),
+      entityType: 'workspace',
+      entityId: ids.workspace,
+      userId: ids.owner,
+      permissionType: 'admin',
+    },
+    {
+      id: generateId(),
+      entityType: 'workspace',
+      entityId: ids.workspace,
+      userId: ids.reader,
+      permissionType: 'read',
+    },
+  ])
   await db.insert(workflow).values({
     id: ids.workflow,
     userId: ids.owner,
@@ -186,7 +205,7 @@ afterAll(async () => {
     .where(eq(workflowExecutionSnapshots.workflowId, ids.workflow))
   await db.delete(permissions).where(eq(permissions.entityId, ids.workspace))
   await deleteWorkspaceFixture(db, eq(workspace.id, ids.workspace))
-  await db.delete(user).where(eq(user.id, ids.owner))
+  await db.delete(user).where(inArray(user.id, [ids.owner, ids.reader]))
 })
 
 describe('handlePostExecutionPauseState', () => {
@@ -535,13 +554,72 @@ describe('readPausedRunPoints', () => {
 })
 
 describe('resume page reads', () => {
-  const read = (executionId: string, includeSnapshot = false) =>
+  const read = (executionId: string) =>
     readPausedWorkflowExecution.execute({
       principal: { kind: 'session', userId: ids.owner, sessionId: generateId() },
-      input: { workflowId: ids.workflow, executionId, includeSnapshot },
+      input: { workflowId: ids.workflow, executionId },
     })
 
-  it('returns the name each point was captured with, on a manual run, without the snapshot', async () => {
+  it('returns a workspace reader no resolved secret from any pause read, and the reviewer content from the scrubbed display', async () => {
+    const { displayScrubbed, display, inputFields, ...legacy } = humanBranchPoint(1, undefined)
+    legacy.response.data.inputFormat[0].description = SECRET
+    legacy.response.data.inputFormat.push({ name: SECRET, type: 'string' })
+    const executionId = await publishPausedRun([
+      humanBranchPoint(0, registryWithResolvedSecret()),
+      legacy,
+    ])
+
+    authMockFns.mockGetSession.mockResolvedValue({
+      user: { id: ids.reader },
+      session: { id: 'session-fixture' },
+    })
+    const base = 'http://localhost:3000'
+    const pausedPath = `/api/workflows/${ids.workflow}/paused`
+    const resumePath = `/api/resume/${ids.workflow}/${executionId}`
+    const responses = [
+      listPausedExecutions(new NextRequest(`${base}${pausedPath}`), {
+        params: Promise.resolve({ id: ids.workflow }),
+      }),
+      getPausedExecution(new NextRequest(`${base}${pausedPath}/${executionId}`), {
+        params: Promise.resolve({ id: ids.workflow, executionId }),
+      }),
+      getResumeExecution(new NextRequest(`${base}${resumePath}?includeSnapshot=true`), {
+        params: Promise.resolve({ workflowId: ids.workflow, executionId }),
+      }),
+      ...BRANCH_IDS.map((contextId) =>
+        getPauseContext(new NextRequest(`${base}${resumePath}/${contextId}`), {
+          params: Promise.resolve({ workflowId: ids.workflow, executionId, contextId }),
+        })
+      ),
+    ]
+    const bodies: string[] = []
+    for (const response of await Promise.all(responses)) {
+      expect(response.status).toBe(200)
+      bodies.push(await response.text())
+    }
+    expect(bodies[0]).toContain(executionId)
+    for (const body of bodies) {
+      for (const withheld of [SECRET, SNAPSHOT_SENTINEL, 'resume.invalid', 'X-Pause-Header']) {
+        expect(body).not.toContain(withheld)
+      }
+    }
+
+    const reviewerResponses = Object.fromEntries(
+      (await read(executionId)).pausePoints.map((point) => [point.contextId, point.response])
+    )
+    expect(reviewerResponses[BRANCH_IDS[0]]).toEqual({
+      data: {
+        responseStructure: [{ name: 'summary', type: 'string', value: 'Token is {{API_KEY}}' }],
+        operation: 'human',
+        inputFormat: [{ name: 'approved', label: 'approved', type: 'boolean', required: true }],
+      },
+    })
+    expect(reviewerResponses[BRANCH_IDS[1]]).toEqual({
+      data: { operation: 'human' },
+    })
+  })
+
+  it('returns the name each point was captured with, on a manual run', async () => {
     const registry = registryWithResolvedSecret()
     const executionId = await publishPausedRun(
       [humanBranchPoint(0, registry), humanBranchPoint(1, registry)].map((point) => ({
@@ -564,9 +642,6 @@ describe('resume page reads', () => {
         (point) => point.blockName
       )
     ).toEqual(['Approval', 'Approval'])
-    expect(JSON.stringify(view)).not.toContain(SNAPSHOT_SENTINEL)
-    expect(JSON.stringify(context)).not.toContain(SNAPSHOT_SENTINEL)
-    expect(JSON.stringify(await read(executionId, true))).toContain(SNAPSHOT_SENTINEL)
   })
 
   it('names a point persisted before names were recorded from the run deployment version', async () => {

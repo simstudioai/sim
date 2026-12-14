@@ -5,7 +5,14 @@ import { EMAIL_SETUP, JOBS_SETUP, STORAGE_SETUP } from '../capability-config'
 import { promptCapabilitySetup, stageCapabilitySetupTransition } from '../capability-setup'
 import { resolveDatabase } from '../db'
 import { type Detection, exposedManagedContainers, LOOPBACK_HOST } from '../detect'
-import { ROOT, readEnvFile, reconcileEnvValues, writeEnvValues } from '../env-files'
+import {
+  ROOT,
+  readEnvFile,
+  reconcileEnvValues,
+  SECRET_KEYS,
+  SHARED_KEYS,
+  writeEnvValues,
+} from '../env-files'
 import { SetupError } from '../errors'
 import { pgProbe } from '../probes'
 import * as p from '../prompter'
@@ -75,21 +82,24 @@ export async function runDevMode(
   const dsn = await resolveDatabase(detection, sim.vars.get('DATABASE_URL'))
   const secrets = collectSecrets(sim)
 
-  const shared = {
+  const base: Record<string, string> = {
     DATABASE_URL: dsn,
-    BETTER_AUTH_SECRET: secrets.BETTER_AUTH_SECRET,
-    INTERNAL_API_SECRET: secrets.INTERNAL_API_SECRET,
     NEXT_PUBLIC_APP_URL: APP_URL,
+    ...secrets,
   }
-  writeEnvValues('sim', {
-    ...shared,
-    ENCRYPTION_KEY: secrets.ENCRYPTION_KEY,
-    API_ENCRYPTION_KEY: secrets.API_ENCRYPTION_KEY,
-    CRON_SECRET: secrets.CRON_SECRET,
-  })
-  writeEnvValues('realtime', shared)
+  writeEnvValues('sim', base)
+  writeEnvValues(
+    'realtime',
+    Object.fromEntries(SHARED_KEYS.filter((key) => key in base).map((key) => [key, base[key]]))
+  )
   writeEnvValues('db', { DATABASE_URL: dsn })
   p.log.step('Wrote apps/sim/.env, apps/realtime/.env, packages/db/.env (shared subset mirrored)')
+  const notMirrored = SECRET_KEYS.filter((key) => SHARED_KEYS.includes(key) && !(key in base))
+  if (notMirrored.length > 0) {
+    p.log.warn(
+      `Copy ${notMirrored.join(', ')}, and the variables it uses, from apps/sim/.env to apps/realtime/.env by hand.`
+    )
+  }
   await runMigrations(dsn)
 
   const simAfter = readEnvFile('sim')
