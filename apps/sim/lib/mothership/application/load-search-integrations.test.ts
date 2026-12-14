@@ -142,6 +142,7 @@ describe('loadCopilotSearchIntegrations', () => {
     )
     expect(inventory.connectionGuidance).not.toContain('workspaceIds')
     expect(inventory.connectionGuidance).toContain('Access settings allow its provider')
+    expect(inventory.connectionGuidance).toContain("a workspace's own credentials are not limited")
   })
 
   it('offers an agent turn no action account when their workspaces cannot be read', async () => {

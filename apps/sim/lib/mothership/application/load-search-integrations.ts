@@ -15,9 +15,9 @@ const logger = createLogger('CopilotSearchIntegrations')
 const CONNECTION_GUIDANCE =
   'Offer the exact available target or account action in a terminal <credential> tag to connect or reconnect in chat. Search uses the provider APIs directly. Account inventory alone does not establish permission to search; a provider search must succeed.'
 const WORKSPACE_ACTION_GUIDANCE =
-  " An integration operation can use an account only from actionAccounts, in a workspace listed in that account's workspaceIds."
+  " An organization account in actionAccounts can be used only in a workspace listed in its workspaceIds; a workspace's own credentials are not limited by this list."
 const WORKSPACE_ACTION_FALLBACK_GUIDANCE =
-  ' An integration operation can use an account only from actionAccounts, and only in a workspace whose organization Access settings allow its provider.'
+  " An organization account in actionAccounts can be used only in a workspace whose organization Access settings allow its provider; a workspace's own credentials are not limited by this."
 
 interface SearchIntegrationsContext {
   userId: string

@@ -128,7 +128,7 @@ describe('organization account workspace access in the chat inventory', () => {
   it('tells an agent turn, and only an agent turn, where action accounts may be used', async () => {
     await setPolicy([])
     expect((await load('workspace')).connectionGuidance).toContain(
-      "listed in that account's workspaceIds"
+      "listed in its workspaceIds; a workspace's own credentials are not limited"
     )
     expect((await load()).connectionGuidance).not.toContain('workspaceIds')
   })
