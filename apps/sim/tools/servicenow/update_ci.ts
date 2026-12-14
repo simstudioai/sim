@@ -7,12 +7,12 @@ import {
   transformCiResponse,
 } from '@/tools/servicenow/create_ci'
 import { authParams } from '@/tools/servicenow/params'
-import type { ServiceNowUpdateCiParams, ServiceNowUpdateCiResponse } from '@/tools/servicenow/types'
+import type { ServiceNowCiResponse, ServiceNowUpdateCiParams } from '@/tools/servicenow/types'
 import { buildServiceNowHeaders, parseJsonObjectParam } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
-export const updateCiTool: ToolConfig<ServiceNowUpdateCiParams, ServiceNowUpdateCiResponse> = {
+export const updateCiTool: ToolConfig<ServiceNowUpdateCiParams, ServiceNowCiResponse> = {
   id: 'servicenow_update_ci',
   name: 'Update ServiceNow Configuration Item',
   description:

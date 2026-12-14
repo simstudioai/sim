@@ -4,6 +4,7 @@ import type {
   ServiceNowListCatalogCategoriesResponse,
 } from '@/tools/servicenow/types'
 import {
+  appendReadParams,
   buildServiceNowHeaders,
   normalizeInstanceUrl,
   parseServiceNowResponse,
@@ -60,24 +61,15 @@ export const listCatalogCategoriesTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-      const catalogSysId = params.catalogSysId?.trim()
-      if (!catalogSysId) {
-        throw new Error('A catalog sys_id is required')
-      }
 
       const searchParams = new URLSearchParams()
       if (params.topLevelOnly !== undefined && params.topLevelOnly !== null) {
         searchParams.append('sysparm_top_level_only', String(params.topLevelOnly))
       }
-      if (params.limit !== undefined && params.limit !== null) {
-        searchParams.append('sysparm_limit', String(params.limit))
-      }
-      if (params.offset !== undefined && params.offset !== null) {
-        searchParams.append('sysparm_offset', String(params.offset))
-      }
+      appendReadParams(searchParams, { limit: params.limit, offset: params.offset })
 
       return withQueryString(
-        `${baseUrl}/api/sn_sc/servicecatalog/catalogs/${safeUrlPathSegment(catalogSysId, 'catalogSysId')}/categories`,
+        `${baseUrl}/api/sn_sc/servicecatalog/catalogs/${safeUrlPathSegment(params.catalogSysId, 'catalogSysId')}/categories`,
         searchParams
       )
     },

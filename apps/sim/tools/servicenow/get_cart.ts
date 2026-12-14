@@ -7,6 +7,7 @@ import {
   parseServiceNowResponse,
   readRecordArray,
   readString,
+  toRecordObject,
 } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -32,26 +33,24 @@ export const getCartTool: ToolConfig<ServiceNowGetCartParams, ServiceNowGetCartR
 
   transformResponse: async (response: Response) => {
     const data = await parseServiceNowResponse(response)
-    const cart = isRecord(data.result) ? data.result : null
+    const cart = toRecordObject(data.result)
 
     /**
      * ServiceNow groups cart items under one key per recurring frequency
      * (`none`, `daily`, `monthly`, `yearly`), each holding an `items` array.
      */
-    const items = cart
-      ? Object.values(cart)
-          .filter(isRecord)
-          .flatMap((group) => readRecordArray(group, 'items'))
-      : []
+    const items = Object.values(cart)
+      .filter(isRecord)
+      .flatMap((group) => readRecordArray(group, 'items'))
 
     return {
       success: true,
       output: {
-        cartId: cart ? readString(cart, 'cart_id') : null,
-        subtotalPrice: cart ? readString(cart, 'subtotal_price') : null,
-        subtotalRecurringPrice: cart ? readString(cart, 'subtotal_recurring_price') : null,
+        cartId: readString(cart, 'cart_id'),
+        subtotalPrice: readString(cart, 'subtotal_price'),
+        subtotalRecurringPrice: readString(cart, 'subtotal_recurring_price'),
         items,
-        cart,
+        cart: isRecord(data.result) ? data.result : null,
         metadata: { itemCount: items.length },
       },
     }

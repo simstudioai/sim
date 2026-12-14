@@ -1,13 +1,17 @@
+import { toNumberOrNull } from '@sim/utils/coerce'
 import { isReadRequest } from '@/lib/core/utils/http-methods'
 import { authParams } from '@/tools/servicenow/params'
-import { restRequestHeaders } from '@/tools/servicenow/rest_request'
+import { REST_METHODS, restRequestHeaders, withRestHeaders } from '@/tools/servicenow/rest_request'
 import type { ServiceNowBatchParams, ServiceNowBatchResponse } from '@/tools/servicenow/types'
 import {
   buildServiceNowHeaders,
   checkInstanceApiPath,
   isRecord,
   normalizeInstanceUrl,
+  parseJsonParam,
   parseServiceNowResponse,
+  readRecordArray,
+  readString,
 } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -25,7 +29,7 @@ interface BatchItem {
 
 /** The caller's requests, checked the way a single REST request is. */
 function batchItems(value: unknown): BatchItem[] {
-  const parsed = typeof value === 'string' ? JSON.parse(value) : value
+  const parsed = parseJsonParam(value, 'requests')
   if (!Array.isArray(parsed) || parsed.length === 0) {
     throw new Error('requests must be a non-empty JSON array')
   }
@@ -35,7 +39,7 @@ function batchItems(value: unknown): BatchItem[] {
   return parsed.map((item, index) => {
     if (!isRecord(item)) throw new Error(`requests[${index}] must be an object`)
     const method = String(item.method || 'GET').toUpperCase()
-    if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+    if (!REST_METHODS.has(method)) {
       throw new Error(`requests[${index}].method must be GET, POST, PUT, PATCH or DELETE`)
     }
     return {
@@ -94,14 +98,14 @@ export const batchTool: ToolConfig<ServiceNowBatchParams, ServiceNowBatchRespons
     headers: (params) => buildServiceNowHeaders(params, { json: true }),
     body: (params) => ({
       rest_requests: batchItems(params.requests).map((item) => {
-        const headers = { Accept: 'application/json', ...item.headers }
         const hasBody = item.body !== undefined && item.body !== null && item.body !== ''
-        if (
-          hasBody &&
-          !Object.keys(headers).some((name) => name.toLowerCase() === 'content-type')
-        ) {
-          Object.assign(headers, { 'Content-Type': 'application/json' })
-        }
+        const headers = withRestHeaders(
+          {
+            Accept: 'application/json',
+            ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
+          },
+          item.headers
+        )
         return {
           id: item.id,
           method: item.method,
@@ -121,17 +125,16 @@ export const batchTool: ToolConfig<ServiceNowBatchParams, ServiceNowBatchRespons
 
   transformResponse: async (response: Response) => {
     const data = (await parseServiceNowResponse(response)) as Record<string, unknown>
-    const serviced = Array.isArray(data.serviced_requests) ? data.serviced_requests : []
     return {
       success: true,
       output: {
-        responses: serviced.filter(isRecord).map((item) => ({
-          id: typeof item.id === 'string' ? item.id : null,
-          statusCode: typeof item.status_code === 'number' ? item.status_code : null,
-          statusText: typeof item.status_text === 'string' ? item.status_text : null,
+        responses: readRecordArray(data, 'serviced_requests').map((item) => ({
+          id: readString(item, 'id'),
+          statusCode: toNumberOrNull(item.status_code),
+          statusText: readString(item, 'status_text'),
           body: decodeBody(item.body),
-          errorMessage: typeof item.error_message === 'string' ? item.error_message : null,
-          executionTime: typeof item.execution_time === 'number' ? item.execution_time : null,
+          errorMessage: readString(item, 'error_message'),
+          executionTime: toNumberOrNull(item.execution_time),
         })),
         unserviced: Array.isArray(data.unserviced_requests)
           ? data.unserviced_requests.map(String)

@@ -51,13 +51,9 @@ export const createChangeTaskTool: ToolConfig<
      */
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-      const changeSysId = params.changeSysId?.trim()
-      if (!changeSysId) {
-        throw new Error('A change request sys_id is required')
-      }
 
       return withQueryString(
-        `${baseUrl}/api/sn_chg_rest/change/${safeUrlPathSegment(changeSysId, 'changeSysId')}/task`,
+        `${baseUrl}/api/sn_chg_rest/change/${safeUrlPathSegment(params.changeSysId, 'changeSysId')}/task`,
         changeFieldQuery(params.values)
       )
     },

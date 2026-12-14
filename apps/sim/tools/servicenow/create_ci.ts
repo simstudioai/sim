@@ -1,14 +1,15 @@
 import { authParams } from '@/tools/servicenow/params'
 import type {
   ServiceNowCiRelationInput,
+  ServiceNowCiResponse,
   ServiceNowCreateCiParams,
-  ServiceNowCreateCiResponse,
 } from '@/tools/servicenow/types'
 import {
   buildServiceNowHeaders,
   isRecord,
   normalizeInstanceUrl,
   parseJsonObjectParam,
+  parseJsonParam,
   parseServiceNowResponse,
   readRecord,
   readRecordArray,
@@ -18,7 +19,7 @@ import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
-type CiToolConfig = ToolConfig<ServiceNowCreateCiParams, ServiceNowCreateCiResponse>
+type CiToolConfig = ToolConfig<ServiceNowCreateCiParams, ServiceNowCiResponse>
 
 /** `ciClass`, the CMDB class (table) path segment every CMDB Instance tool takes. */
 export const ciClassParam: CiToolConfig['params'] = {
@@ -63,17 +64,13 @@ export const ciRelationParams: CiToolConfig['params'] = {
 
 /** Builds `/api/now/cmdb/instance/{className}[/{sys_id}][/suffix]` from trimmed ids. */
 export function buildCiUrl(
-  params: { instanceUrl: string; ciClass?: string; sysId?: string },
+  params: { instanceUrl: string; ciClass: string; sysId?: string },
   options: { sysId?: boolean; suffix?: string } = {}
 ): string {
   const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-  const ciClass = params.ciClass?.trim()
-  if (!ciClass) throw new Error('A CMDB class name is required')
-  let url = `${baseUrl}/api/now/cmdb/instance/${safeUrlPathSegment(ciClass, 'ciClass')}`
+  let url = `${baseUrl}/api/now/cmdb/instance/${safeUrlPathSegment(params.ciClass, 'ciClass')}`
   if (options.sysId) {
-    const sysId = params.sysId?.trim()
-    if (!sysId) throw new Error('A configuration item sys_id is required')
-    url += `/${safeUrlPathSegment(sysId, 'sysId')}`
+    url += `/${safeUrlPathSegment(params.sysId ?? '', 'sysId')}`
   }
   return options.suffix ? `${url}${options.suffix}` : url
 }
@@ -93,9 +90,8 @@ export function parseCiRelations(
   value: unknown,
   name: string
 ): ServiceNowCiRelationInput[] | undefined {
-  if (value === undefined || value === null) return undefined
-  if (typeof value === 'string' && !value.trim()) return undefined
-  const parsed: unknown = typeof value === 'string' ? JSON.parse(value) : value
+  const parsed = parseJsonParam(value, name)
+  if (parsed === undefined) return undefined
   if (!Array.isArray(parsed)) throw new Error(`${name} must be a JSON array`)
   if (parsed.length === 0) return undefined
   return parsed.map((entry, index) => {
@@ -109,7 +105,7 @@ export function parseCiRelations(
 }
 
 /** Reads the CI the CMDB Instance write endpoints answer with. */
-export async function transformCiResponse(response: Response): Promise<ServiceNowCreateCiResponse> {
+export async function transformCiResponse(response: Response): Promise<ServiceNowCiResponse> {
   const data = await parseServiceNowResponse(response)
   const result = toRecordObject(data.result)
 

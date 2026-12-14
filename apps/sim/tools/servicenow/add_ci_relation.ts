@@ -9,18 +9,12 @@ import {
   transformCiResponse,
 } from '@/tools/servicenow/create_ci'
 import { authParams } from '@/tools/servicenow/params'
-import type {
-  ServiceNowAddCiRelationParams,
-  ServiceNowAddCiRelationResponse,
-} from '@/tools/servicenow/types'
+import type { ServiceNowAddCiRelationParams, ServiceNowCiResponse } from '@/tools/servicenow/types'
 import { buildServiceNowHeaders } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
-export const addCiRelationTool: ToolConfig<
-  ServiceNowAddCiRelationParams,
-  ServiceNowAddCiRelationResponse
-> = {
+export const addCiRelationTool: ToolConfig<ServiceNowAddCiRelationParams, ServiceNowCiResponse> = {
   id: 'servicenow_add_ci_relation',
   name: 'Add ServiceNow CI Relations',
   description:

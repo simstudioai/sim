@@ -8,12 +8,15 @@ import {
   buildServiceNowHeaders,
   checkInstanceApiPath,
   normalizeInstanceUrl,
+  parseJsonObjectParam,
+  parseJsonParam,
   readListPaging,
 } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { HttpMethod, ToolConfig } from '@/tools/types'
 
-const METHODS: ReadonlySet<string> = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
+/** Methods a REST or batch request can use. */
+export const REST_METHODS: ReadonlySet<string> = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
 
 /** Headers the connection supplies, or that could steer the request somewhere else. */
 const RESERVED_HEADERS = new Set([
@@ -28,19 +31,10 @@ const RESERVED_HEADERS = new Set([
   'x-usertoken',
 ])
 
-function parseObject(value: unknown, label: string): Record<string, unknown> | undefined {
-  if (value === undefined || value === null || value === '') return undefined
-  const parsed = typeof value === 'string' ? JSON.parse(value) : value
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error(`${label} must be a JSON object`)
-  }
-  return parsed as Record<string, unknown>
-}
-
 /** The caller's extra headers, refusing any the connection owns. */
 export function restRequestHeaders(value: unknown): Record<string, string> {
   const headers: Record<string, string> = {}
-  for (const [name, headerValue] of Object.entries(parseObject(value, 'headers') ?? {})) {
+  for (const [name, headerValue] of Object.entries(parseJsonObjectParam(value, 'headers') ?? {})) {
     if (RESERVED_HEADERS.has(name.trim().toLowerCase())) {
       throw new Error(`The ${name} header is set by the ServiceNow connection and cannot be sent`)
     }
@@ -49,9 +43,23 @@ export function restRequestHeaders(value: unknown): Record<string, string> {
   return headers
 }
 
+/** The default headers with the caller's laid over them, whatever the case of their names. */
+export function withRestHeaders(
+  defaults: Record<string, string>,
+  extra: Record<string, string>
+): Record<string, string> {
+  const given = new Set(Object.keys(extra).map((name) => name.toLowerCase()))
+  return {
+    ...Object.fromEntries(
+      Object.entries(defaults).filter(([name]) => !given.has(name.toLowerCase()))
+    ),
+    ...extra,
+  }
+}
+
 function methodOf(params: Pick<ServiceNowRestRequestParams, 'method'>): HttpMethod {
   const method = String(params.method || 'GET').toUpperCase()
-  if (!METHODS.has(method)) throw new Error('method must be GET, POST, PUT, PATCH or DELETE')
+  if (!REST_METHODS.has(method)) throw new Error('method must be GET, POST, PUT, PATCH or DELETE')
   return method as HttpMethod
 }
 
@@ -117,23 +125,25 @@ export const restRequestTool: ToolConfig<
       const url = new URL(
         `${normalizeInstanceUrl(params.instanceUrl)}${checkInstanceApiPath(params.path)}`
       )
-      for (const [name, value] of Object.entries(parseObject(params.query, 'query') ?? {})) {
+      for (const [name, value] of Object.entries(
+        parseJsonObjectParam(params.query, 'query') ?? {}
+      )) {
         if (value !== undefined && value !== null) url.searchParams.append(name, String(value))
       }
       return url.toString()
     },
     method: (params) => methodOf(params),
-    headers: (params) => {
-      const hasBody = params.body !== undefined && params.body !== null && params.body !== ''
-      return {
-        ...buildServiceNowHeaders(params, { json: hasBody }),
-        ...restRequestHeaders(params.headers),
-      }
-    },
+    headers: (params) =>
+      withRestHeaders(
+        buildServiceNowHeaders(params, { json: parseJsonParam(params.body, 'body') !== undefined }),
+        restRequestHeaders(params.headers)
+      ),
     body: (params) => {
-      if (params.body === undefined || params.body === null || params.body === '') return undefined
-      if (methodOf(params) === 'GET') throw new Error('A GET request cannot have a body')
-      return typeof params.body === 'string' ? JSON.parse(params.body) : params.body
+      const body = parseJsonParam(params.body, 'body')
+      if (body !== undefined && methodOf(params) === 'GET') {
+        throw new Error('A GET request cannot have a body')
+      }
+      return body as Record<string, unknown> | undefined
     },
   },
 

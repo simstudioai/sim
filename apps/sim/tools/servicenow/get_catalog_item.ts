@@ -10,6 +10,7 @@ import {
   parseServiceNowResponse,
   readRecordArray,
   readString,
+  toRecordObject,
 } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -41,11 +42,7 @@ export const getCatalogItemTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-      const itemSysId = params.catalogItemSysId?.trim()
-      if (!itemSysId) {
-        throw new Error('A catalog item sys_id is required')
-      }
-      return `${baseUrl}/api/sn_sc/servicecatalog/items/${safeUrlPathSegment(itemSysId, 'catalogItemSysId')}`
+      return `${baseUrl}/api/sn_sc/servicecatalog/items/${safeUrlPathSegment(params.catalogItemSysId, 'catalogItemSysId')}`
     },
     method: 'GET',
     headers: (params) => buildServiceNowHeaders(params),
@@ -53,16 +50,16 @@ export const getCatalogItemTool: ToolConfig<
 
   transformResponse: async (response: Response) => {
     const data = await parseServiceNowResponse(response)
-    const item = isRecord(data.result) ? data.result : null
+    const item = toRecordObject(data.result)
 
     return {
       success: true,
       output: {
-        item,
-        sysId: item ? readString(item, 'sys_id') : null,
-        name: item ? readString(item, 'name') : null,
-        shortDescription: item ? readString(item, 'short_description') : null,
-        variables: item ? readRecordArray(item, 'variables') : [],
+        item: isRecord(data.result) ? data.result : null,
+        sysId: readString(item, 'sys_id'),
+        name: readString(item, 'name'),
+        shortDescription: readString(item, 'short_description'),
+        variables: readRecordArray(item, 'variables'),
       },
     }
   },

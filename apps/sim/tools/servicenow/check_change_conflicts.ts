@@ -38,11 +38,7 @@ export const checkChangeConflictsTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-      const changeSysId = params.changeSysId?.trim()
-      if (!changeSysId) {
-        throw new Error('A change request sys_id is required')
-      }
-      return `${baseUrl}/api/sn_chg_rest/change/${safeUrlPathSegment(changeSysId, 'changeSysId')}/conflict`
+      return `${baseUrl}/api/sn_chg_rest/change/${safeUrlPathSegment(params.changeSysId, 'changeSysId')}/conflict`
     },
     method: 'POST',
     headers: (params) => buildServiceNowHeaders(params),

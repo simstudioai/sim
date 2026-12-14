@@ -164,7 +164,7 @@ export const listMetadataProperties = {
   nextOffset: {
     type: 'number',
     description:
-      'Offset of the next page, from the Link header; null on the last page. A page can hold fewer records than the limit while more follow, so read on until this is null.',
+      "Offset of the next page, from the Link header's next link; null when the instance sends none. A page can hold fewer records than the limit while more follow, so a short page is not proof of the end.",
     optional: true,
   },
 } satisfies Record<string, OutputProperty>

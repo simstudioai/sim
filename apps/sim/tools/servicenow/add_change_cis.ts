@@ -59,11 +59,7 @@ export const addChangeCisTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-      const changeSysId = params.changeSysId?.trim()
-      if (!changeSysId) {
-        throw new Error('A change request sys_id is required')
-      }
-      return `${baseUrl}/api/sn_chg_rest/change/${safeUrlPathSegment(changeSysId, 'changeSysId')}/ci`
+      return `${baseUrl}/api/sn_chg_rest/change/${safeUrlPathSegment(params.changeSysId, 'changeSysId')}/ci`
     },
     method: 'POST',
     headers: (params) => buildServiceNowHeaders(params, { json: true }),

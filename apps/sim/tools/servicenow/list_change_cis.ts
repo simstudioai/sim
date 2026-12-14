@@ -4,6 +4,7 @@ import type {
   ServiceNowListChangeCisResponse,
 } from '@/tools/servicenow/types'
 import {
+  appendReadParams,
   buildServiceNowHeaders,
   normalizeInstanceUrl,
   parseServiceNowResponse,
@@ -66,10 +67,6 @@ export const listChangeCisTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-      const changeSysId = params.changeSysId?.trim()
-      if (!changeSysId) {
-        throw new Error('A change request sys_id is required')
-      }
       const associationType = params.associationType?.trim()
       if (!associationType) {
         throw new Error('An association type is required')
@@ -77,16 +74,14 @@ export const listChangeCisTool: ToolConfig<
 
       const searchParams = new URLSearchParams()
       searchParams.append('association_type', associationType)
-      if (params.query) searchParams.append('sysparm_query', params.query)
-      if (params.limit !== undefined && params.limit !== null) {
-        searchParams.append('sysparm_limit', String(params.limit))
-      }
-      if (params.offset !== undefined && params.offset !== null) {
-        searchParams.append('sysparm_offset', String(params.offset))
-      }
+      appendReadParams(searchParams, {
+        query: params.query,
+        limit: params.limit,
+        offset: params.offset,
+      })
 
       return withQueryString(
-        `${baseUrl}/api/sn_chg_rest/change/${safeUrlPathSegment(changeSysId, 'changeSysId')}/ci`,
+        `${baseUrl}/api/sn_chg_rest/change/${safeUrlPathSegment(params.changeSysId, 'changeSysId')}/ci`,
         searchParams
       )
     },

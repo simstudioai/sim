@@ -7,7 +7,7 @@ import {
   buildServiceNowHeaders,
   isRecord,
   normalizeInstanceUrl,
-  throwServiceNowError,
+  parseJsonParam,
 } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -38,8 +38,7 @@ export const sendEventsTool: ToolConfig<ServiceNowSendEventsParams, ServiceNowSe
       method: 'POST',
       headers: (params) => buildServiceNowHeaders(params, { json: true }),
       body: (params) => {
-        const raw = params.records
-        const records: unknown = typeof raw === 'string' && raw.trim() ? JSON.parse(raw) : raw
+        const records = parseJsonParam(params.records, 'records')
         if (!Array.isArray(records) || records.length === 0 || !records.every(isRecord)) {
           throw new Error('records must be a non-empty JSON array of event objects')
         }
@@ -48,10 +47,10 @@ export const sendEventsTool: ToolConfig<ServiceNowSendEventsParams, ServiceNowSe
     },
 
     /** ServiceNow documents no response body for this endpoint, so a success is never parsed. */
-    transformResponse: async (response: Response) => {
-      if (!response.ok) await throwServiceNowError(response)
-      return { success: true, output: { success: true, status: response.status } }
-    },
+    transformResponse: async (response: Response) => ({
+      success: true,
+      output: { success: true, status: response.status },
+    }),
 
     outputs: {
       success: { type: 'boolean', description: 'Whether ServiceNow accepted the events' },

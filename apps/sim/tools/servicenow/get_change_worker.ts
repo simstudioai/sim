@@ -19,13 +19,13 @@ import { safeUrlPathSegment } from '@/tools/url-path'
 
 /** Reads the worker record the Change Management API answers with for a background job. */
 function readChangeWorker(result: ServiceNowRecord) {
-  const worker = readRecord(result, 'worker')
-  const state = readRecord(result, 'state')
+  const worker = toRecordObject(result.worker)
+  const state = toRecordObject(result.state)
   return {
-    workerSysId: worker ? readString(worker, 'sysId') : null,
-    workerLink: worker ? readString(worker, 'link') : null,
-    stateValue: state ? toNumberOrNull(state.value) : null,
-    stateLabel: state ? readString(state, 'display_value') : null,
+    workerSysId: readString(worker, 'sysId'),
+    workerLink: readString(worker, 'link'),
+    stateValue: toNumberOrNull(state.value),
+    stateLabel: readString(state, 'display_value'),
     type: readString(result, 'type'),
     request: readString(result, 'request'),
     messages: readRecord(result, 'messages'),
@@ -102,11 +102,7 @@ export const getChangeWorkerTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-      const workerSysId = params.workerSysId?.trim()
-      if (!workerSysId) {
-        throw new Error('A worker sys_id is required')
-      }
-      return `${baseUrl}/api/sn_chg_rest/change/worker/${safeUrlPathSegment(workerSysId, 'workerSysId')}`
+      return `${baseUrl}/api/sn_chg_rest/change/worker/${safeUrlPathSegment(params.workerSysId, 'workerSysId')}`
     },
     method: 'GET',
     headers: (params) => buildServiceNowHeaders(params),

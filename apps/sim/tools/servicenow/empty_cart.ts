@@ -3,11 +3,7 @@ import type {
   ServiceNowEmptyCartParams,
   ServiceNowEmptyCartResponse,
 } from '@/tools/servicenow/types'
-import {
-  buildServiceNowHeaders,
-  normalizeInstanceUrl,
-  throwServiceNowError,
-} from '@/tools/servicenow/utils'
+import { buildServiceNowHeaders, normalizeInstanceUrl } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -34,28 +30,17 @@ export const emptyCartTool: ToolConfig<ServiceNowEmptyCartParams, ServiceNowEmpt
   request: {
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-      const cartId = params.cartId?.trim()
-      if (!cartId) {
-        throw new Error('A cart sys_id is required')
-      }
-      return `${baseUrl}/api/sn_sc/servicecatalog/cart/${safeUrlPathSegment(cartId, 'cartId')}/empty`
+      return `${baseUrl}/api/sn_sc/servicecatalog/cart/${safeUrlPathSegment(params.cartId, 'cartId')}/empty`
     },
     method: 'DELETE',
     headers: (params) => buildServiceNowHeaders(params),
   },
 
-  transformResponse: async (response: Response, params?: ServiceNowEmptyCartParams) => {
-    /** Success is `204 No Content`, so the body is read only on failure. */
-    if (!response.ok) {
-      await throwServiceNowError(response)
-    }
-
+  /** Success is `204 No Content`. */
+  transformResponse: async (_response: Response, params?: ServiceNowEmptyCartParams) => {
     return {
       success: true,
-      output: {
-        emptied: true,
-        cartId: params?.cartId?.trim() ?? '',
-      },
+      output: { emptied: true, cartId: params?.cartId?.trim() ?? '' },
     }
   },
 

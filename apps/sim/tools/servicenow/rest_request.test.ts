@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { batchTool } from '@/tools/servicenow/batch'
 import { restRequestTool } from '@/tools/servicenow/rest_request'
-import { checkInstanceApiPath, readListPaging } from '@/tools/servicenow/utils'
+import { readListPaging } from '@/tools/servicenow/utils'
 
 const auth = {
   instanceUrl: 'https://acme.service-now.com',
@@ -35,6 +35,10 @@ describe('a REST request can only reach the connected instance under /api/', () 
     expect(() => urlFor(path)).toThrow(/must be a ServiceNow REST path/)
   })
 
+  it.each(['/api/now/batch', '/api/now/v1/batch'])('refuses the unchecked %s', (path) => {
+    expect(() => urlFor(path)).toThrow(/Use the Batch Request operation/)
+  })
+
   it('keeps the instance origin and merges query parameters', () => {
     const url = new URL(urlFor('/api/now/table/incident?sysparm_limit=1', { active: true }))
     expect(url.origin).toBe('https://acme.service-now.com')
@@ -51,6 +55,16 @@ describe('a REST request can only reach the connected instance under /api/', () 
       ).toThrow(/set by the ServiceNow connection/)
     }
   )
+
+  it('lets a header replace the default whatever its case', () => {
+    expect(
+      restRequestTool.request.headers({
+        ...auth,
+        path: '/api/now',
+        headers: { accept: 'text/csv' },
+      } as never)
+    ).not.toHaveProperty('Accept')
+  })
 
   it('counts only a plain GET as a read', () => {
     const readsWhen = restRequestTool.readsWhen as (params: unknown) => boolean
@@ -101,11 +115,5 @@ describe('paging read from list response headers', () => {
     expect(
       readListPaging(new Response(null, { headers: { Link: '<http://[bad>;rel="next"' } }))
     ).toEqual({ totalCount: null, nextOffset: null })
-  })
-
-  it('accepts a path with its own query string', () => {
-    expect(checkInstanceApiPath(' /api/now/table/incident?sysparm_query=active=true ')).toBe(
-      '/api/now/table/incident?sysparm_query=active=true'
-    )
   })
 })

@@ -52,11 +52,7 @@ export const updateChangeTaskTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-      const changeSysId = params.changeSysId?.trim()
-      const taskSysId = params.taskSysId?.trim()
-      if (!changeSysId) throw new Error('A change request sys_id is required')
-      if (!taskSysId) throw new Error('A change task sys_id is required')
-      return `${baseUrl}/api/sn_chg_rest/change/${safeUrlPathSegment(changeSysId, 'changeSysId')}/task/${safeUrlPathSegment(taskSysId, 'taskSysId')}`
+      return `${baseUrl}/api/sn_chg_rest/change/${safeUrlPathSegment(params.changeSysId, 'changeSysId')}/task/${safeUrlPathSegment(params.taskSysId, 'taskSysId')}`
     },
     method: 'PATCH',
     headers: (params) => buildServiceNowHeaders(params, { json: true }),

@@ -2,6 +2,7 @@ import { ServiceNowIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta, BlockToolParamsContext } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
+  failToolCallOnError,
   isToolCall,
   mapperOperation,
   normalizeFileInput,
@@ -37,14 +38,22 @@ const JSON_SUBBLOCKS = [
  * Parses a JSON-valued subblock, naming the control the typo is in.
  *
  * `tools.config.params` runs unguarded, so a bare `JSON.parse` escapes as
- * `JSON Parse error: Expected '}'` with nothing pointing at the field to fix.
+ * `JSON Parse error: Expected '}'` with nothing pointing at the field to fix. On a tool call the
+ * failure must end the call: the raw params it would otherwise run on lack the values pinned in
+ * {@link PARAM_SUBBLOCKS}, leaving the model's own method, path or recipients in their place.
  */
-function parseJsonSubBlock(value: string, label: string): unknown {
-  try {
-    return JSON.parse(value)
-  } catch {
-    throw new Error(`${label} must be a JSON object`)
-  }
+function parseJsonSubBlock(
+  value: string,
+  label: string,
+  context: BlockToolParamsContext | undefined
+): unknown {
+  return failToolCallOnError(context, () => {
+    try {
+      return JSON.parse(value)
+    } catch {
+      throw new Error(`${label} must be a JSON object`)
+    }
+  })
 }
 
 /** Generic Table API operations, which address an arbitrary table by name. */
@@ -162,11 +171,12 @@ const IMPORT_SET_OPS = [
 ] as const
 
 /**
- * Tool params the newer operations fill from a subBlock of another name, keyed by operation.
+ * Tool params filled from a subBlock of another name, keyed by operation.
  * Each is assigned explicitly: a subBlock left over from another operation must never reach a
  * tool param that happens to share its name (`query`, `sysId`, `tableName`, `headers`, ...).
  */
 const PARAM_SUBBLOCKS: Record<string, Record<string, string>> = {
+  servicenow_search_knowledge: { query: 'knowledgeQuery' },
   servicenow_rest_request: {
     method: 'restMethod',
     path: 'restPath',
@@ -206,7 +216,12 @@ const PARAM_SUBBLOCKS: Record<string, Record<string, string>> = {
 }
 
 /** Yes/No dropdowns whose tool param is a boolean. */
-const BOOLEAN_PARAMS = ['topLevelOnly', 'refreshImpactedServices'] as const
+const BOOLEAN_PARAMS = [
+  'inputDisplayValue',
+  'updateView',
+  'topLevelOnly',
+  'refreshImpactedServices',
+] as const
 
 /**
  * Operations whose `sysparm_display_value` comes from the semantic `all`-defaulted
@@ -2380,7 +2395,6 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
           changeCloseCode,
           resolutionNotes,
           changeCloseNotes,
-          knowledgeQuery,
           ...rest
         } = params
         const operation = mapperOperation(params, context)
@@ -2443,9 +2457,6 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
         for (const param of BOOLEAN_PARAMS) {
           if (rest[param] != null) rest[param] = rest[param] === true || rest[param] === 'true'
         }
-        if (operation === 'servicenow_search_knowledge') {
-          rest.query = dedicatedOrToolArg(knowledgeQuery, rest.query)
-        }
 
         /**
          * `attachmentLimit` exists as a separate subblock precisely so a limit
@@ -2471,19 +2482,11 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
           rest.quantity = rest.quantity === '' ? undefined : Number(rest.quantity)
         }
 
-        if (rest.inputDisplayValue != null) {
-          rest.inputDisplayValue =
-            rest.inputDisplayValue === true || rest.inputDisplayValue === 'true'
-        }
-        if (rest.updateView != null) {
-          rest.updateView = rest.updateView === true || rest.updateView === 'true'
-        }
-
         for (const [key, label] of JSON_SUBBLOCKS) {
           const value = rest[key]
           if (typeof value === 'string') {
             const trimmed = value.trim()
-            rest[key] = trimmed ? parseJsonSubBlock(trimmed, label) : undefined
+            rest[key] = trimmed ? parseJsonSubBlock(trimmed, label, context) : undefined
           }
         }
 
@@ -2507,7 +2510,7 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
         if (isCreateOrUpdate) {
           if (!fields) return { ...rest, fields: undefined }
           const parsedFields =
-            typeof fields === 'string' ? parseJsonSubBlock(fields, 'Fields') : fields
+            typeof fields === 'string' ? parseJsonSubBlock(fields, 'Fields', context) : fields
           return { ...rest, fields: parsedFields }
         }
 

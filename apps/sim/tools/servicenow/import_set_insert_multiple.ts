@@ -8,6 +8,7 @@ import {
   buildServiceNowHeaders,
   isRecord,
   normalizeInstanceUrl,
+  parseJsonParam,
   parseServiceNowResponse,
   readString,
   withQueryString,
@@ -68,7 +69,7 @@ export const importSetInsertMultipleTool: ToolConfig<
     method: 'POST',
     headers: (params) => buildServiceNowHeaders(params, { json: true }),
     body: (params) => {
-      const rows = typeof params.rows === 'string' ? JSON.parse(params.rows) : params.rows
+      const rows = parseJsonParam(params.rows, 'rows')
       if (!Array.isArray(rows) || rows.length === 0 || !rows.every(isRecord)) {
         throw new Error('rows must be a non-empty JSON array of objects')
       }

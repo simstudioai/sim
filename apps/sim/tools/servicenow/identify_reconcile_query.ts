@@ -6,16 +6,16 @@ import {
   transformIdentifyReconcileResponse,
 } from '@/tools/servicenow/identify_reconcile'
 import type {
-  ServiceNowIdentifyReconcileQueryParams,
-  ServiceNowIdentifyReconcileQueryResponse,
+  ServiceNowIdentifyReconcileParams,
+  ServiceNowIdentifyReconcileResponse,
 } from '@/tools/servicenow/types'
 import { buildServiceNowHeaders } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const identifyReconcileQueryTool: ToolConfig<
-  ServiceNowIdentifyReconcileQueryParams,
-  ServiceNowIdentifyReconcileQueryResponse
+  ServiceNowIdentifyReconcileParams,
+  ServiceNowIdentifyReconcileResponse
 > = {
   id: 'servicenow_identify_reconcile_query',
   name: 'Simulate ServiceNow Identify and Reconcile',

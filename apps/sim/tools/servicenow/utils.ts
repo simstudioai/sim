@@ -3,6 +3,7 @@ import { DEFAULT_DISPLAY_VALUE } from '@/tools/servicenow/constants'
 import type {
   ServiceNowAuthParams,
   ServiceNowEnvelope,
+  ServiceNowListPaging,
   ServiceNowReadOptions,
   ServiceNowRecord,
   ServiceNowWriteOptions,
@@ -395,39 +396,27 @@ export function buildIdentifierQuery(
  */
 export function checkInstanceApiPath(raw: unknown): string {
   const value = typeof raw === 'string' ? raw.trim() : ''
-  const [path, query] = splitOnce(value, '?')
+  const path = value.split('?', 1)[0]
   if (
     !/^\/api\/[A-Za-z0-9_.~/-]*$/.test(path) ||
-    /[\s\\#]/.test(value) ||
-    path
-      .slice(1)
-      .split('/')
-      .some((segment, index, all) =>
-        segment === '.' || segment === '..' ? true : segment === '' && index < all.length - 1
-      )
+    /\/\/|\/\.{1,2}(?:\/|$)/.test(path) ||
+    /[\s\\#]/.test(value)
   ) {
     throw new Error(
       'The path must be a ServiceNow REST path starting with /api/, such as /api/now/table/incident: only letters, digits and _ . ~ / -, with no "..", "//", ";", percent-encoding or fragment'
     )
   }
-  return query === undefined ? path : `${path}?${query}`
-}
-
-function splitOnce(value: string, separator: string): [string, string | undefined] {
-  const index = value.indexOf(separator)
-  return index === -1 ? [value, undefined] : [value.slice(0, index), value.slice(index + 1)]
+  if (/^\/api\/now\/(?:v\d+\/)?batch\/?$/i.test(path)) {
+    throw new Error('Use the Batch Request operation, which checks every request in the batch')
+  }
+  return value
 }
 
 /**
  * The paging facts a Table API list response carries in its headers: `X-Total-Count`, and the
- * offset in the `Link` header's `rel="next"` URL, which is absent on the last page. A page can
- * hold fewer rows than asked for while more follow, because the limit is applied before access
- * rules, so only `nextOffset` says whether to read on.
+ * offset in the `Link` header's `rel="next"` URL, null when there is no such link.
  */
-export function readListPaging(response: Response): {
-  totalCount: number | null
-  nextOffset: number | null
-} {
+export function readListPaging(response: Response): ServiceNowListPaging {
   const total = response.headers?.get('X-Total-Count')?.trim()
   const next = /<([^>]*)>\s*;\s*rel="?next"?/i.exec(response.headers?.get('Link') ?? '')?.[1]
   let nextOffset: number | null = null
@@ -442,16 +431,24 @@ export function readListPaging(response: Response): {
 }
 
 /**
- * A JSON-object tool param, given as an object or as its JSON text (a block code field). Blank
- * means absent.
- * @throws when the value is anything but a JSON object
+ * A JSON tool param, given as a value or as its JSON text (a block code field). Blank means absent.
+ * @throws a message naming the param, without quoting the value
  */
-export function parseJsonObjectParam(value: unknown, name: string): ServiceNowRecord | undefined {
-  if (value === undefined || value === null || (typeof value === 'string' && !value.trim())) {
-    return undefined
+export function parseJsonParam(value: unknown, name: string): unknown {
+  if (value === null) return undefined
+  if (typeof value !== 'string') return value
+  if (!value.trim()) return undefined
+  try {
+    return JSON.parse(value)
+  } catch {
+    throw new Error(`${name} must be valid JSON`)
   }
-  const parsed: unknown = typeof value === 'string' ? JSON.parse(value) : value
-  if (!isRecord(parsed)) throw new Error(`${name} must be a JSON object`)
+}
+
+/** {@link parseJsonParam} for a param that must be a JSON object. */
+export function parseJsonObjectParam(value: unknown, name: string): ServiceNowRecord | undefined {
+  const parsed = parseJsonParam(value, name)
+  if (parsed !== undefined && !isRecord(parsed)) throw new Error(`${name} must be a JSON object`)
   return parsed
 }
 
@@ -463,13 +460,12 @@ export function parseJsonObjectParam(value: unknown, name: string): ServiceNowRe
 export async function transformChangeRecordWrite(response: Response) {
   const data = await parseServiceNowResponse(response)
   const record = toRecordArray(data.result)[0] ?? null
-  const sysIdField = record ? readRecord(record, 'sys_id') : null
-  const meta = record ? readRecord(record, '__meta') : null
-  const rawIgnored = meta?.ignoredFields ?? record?.['__meta.ignoredFields']
+  const rawIgnored =
+    toRecordObject(record?.__meta).ignoredFields ?? record?.['__meta.ignoredFields']
   return {
     success: true as const,
     output: {
-      sysId: sysIdField ? readString(sysIdField, 'value') : null,
+      sysId: readString(toRecordObject(record?.sys_id), 'value'),
       record,
       ignoredFields: Array.isArray(rawIgnored) ? rawIgnored.map(String) : [],
     },

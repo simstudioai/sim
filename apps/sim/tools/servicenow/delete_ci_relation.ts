@@ -4,7 +4,7 @@ import type {
   ServiceNowDeleteCiRelationParams,
   ServiceNowDeleteCiRelationResponse,
 } from '@/tools/servicenow/types'
-import { buildServiceNowHeaders, throwServiceNowError } from '@/tools/servicenow/utils'
+import { buildServiceNowHeaders } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -40,11 +40,9 @@ export const deleteCiRelationTool: ToolConfig<
 
   request: {
     url: (params) => {
-      const relationSysId = params.relationSysId?.trim()
-      if (!relationSysId) throw new Error('A relation sys_id is required')
       return buildCiUrl(params, {
         sysId: true,
-        suffix: `/relation/${safeUrlPathSegment(relationSysId, 'relationSysId')}`,
+        suffix: `/relation/${safeUrlPathSegment(params.relationSysId, 'relationSysId')}`,
       })
     },
     method: 'DELETE',
@@ -52,10 +50,7 @@ export const deleteCiRelationTool: ToolConfig<
   },
 
   /** The API documents no response body, so a success is never parsed. */
-  transformResponse: async (response: Response) => {
-    if (!response.ok) await throwServiceNowError(response)
-    return { success: true, output: { success: true } }
-  },
+  transformResponse: async () => ({ success: true, output: { success: true } }),
 
   outputs: {
     success: { type: 'boolean', description: 'Whether the relation was deleted' },

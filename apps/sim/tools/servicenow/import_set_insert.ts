@@ -5,8 +5,8 @@ import type {
 } from '@/tools/servicenow/types'
 import {
   buildServiceNowHeaders,
-  isRecord,
   normalizeInstanceUrl,
+  parseJsonObjectParam,
   parseServiceNowResponse,
   readString,
   toRecordArray,
@@ -96,8 +96,8 @@ export const importSetInsertTool: ToolConfig<
     method: 'POST',
     headers: (params) => buildServiceNowHeaders(params, { json: true }),
     body: (params) => {
-      const row = typeof params.row === 'string' ? JSON.parse(params.row) : params.row
-      if (!isRecord(row)) throw new Error('row must be a JSON object')
+      const row = parseJsonObjectParam(params.row, 'row')
+      if (!row) throw new Error('row is required')
       return row
     },
   },

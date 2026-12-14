@@ -37,9 +37,7 @@ export const getCmdbClassTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-      const ciClass = params.ciClass?.trim()
-      if (!ciClass) throw new Error('A CMDB class name is required')
-      return `${baseUrl}/api/now/cmdb/meta/${safeUrlPathSegment(ciClass, 'ciClass')}`
+      return `${baseUrl}/api/now/cmdb/meta/${safeUrlPathSegment(params.ciClass, 'ciClass')}`
     },
     method: 'GET',
     headers: (params) => buildServiceNowHeaders(params),

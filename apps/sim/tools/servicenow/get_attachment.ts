@@ -36,9 +36,7 @@ const ATTACHMENT_FIELDS = {
   updated_by_name: 'Full name of the user who last updated the attachment',
   sys_mod_count: 'Number of times the attachment was modified',
   sys_tags: 'System tags on the attachment',
-} as const
-
-type AttachmentField = keyof typeof ATTACHMENT_FIELDS
+}
 
 export const getAttachmentTool: ToolConfig<
   ServiceNowGetAttachmentParams,
@@ -65,9 +63,7 @@ export const getAttachmentTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-      const sysId = params.attachmentSysId?.trim()
-      if (!sysId) throw new Error('An attachment sys_id is required')
-      return `${baseUrl}/api/now/attachment/${safeUrlPathSegment(sysId, 'attachmentSysId')}`
+      return `${baseUrl}/api/now/attachment/${safeUrlPathSegment(params.attachmentSysId, 'attachmentSysId')}`
     },
     method: 'GET',
     headers: (params) => buildServiceNowHeaders(params),
@@ -81,7 +77,7 @@ export const getAttachmentTool: ToolConfig<
     }
     const attachment = Object.fromEntries(
       Object.keys(ATTACHMENT_FIELDS).map((field) => [field, readString(result, field)])
-    ) as Record<AttachmentField, string | null>
+    )
     return { success: true, output: { attachment } }
   },
 

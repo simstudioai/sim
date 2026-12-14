@@ -4,6 +4,7 @@ import type {
   ServiceNowListChangeModelsResponse,
 } from '@/tools/servicenow/types'
 import {
+  appendReadParams,
   buildServiceNowHeaders,
   normalizeInstanceUrl,
   parseServiceNowResponse,
@@ -59,12 +60,9 @@ export const listChangeModelsTool: ToolConfig<
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
       const searchParams = new URLSearchParams()
 
-      if (params.query) searchParams.append('sysparm_query', params.query)
       if (params.textSearch) searchParams.append('textSearch', params.textSearch)
       if (params.order) searchParams.append('order', params.order)
-      if (params.offset !== undefined && params.offset !== null) {
-        searchParams.append('sysparm_offset', String(params.offset))
-      }
+      appendReadParams(searchParams, { query: params.query, offset: params.offset })
 
       return withQueryString(`${baseUrl}/api/sn_chg_rest/change/model`, searchParams)
     },

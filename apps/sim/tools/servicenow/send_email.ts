@@ -5,8 +5,8 @@ import type {
 } from '@/tools/servicenow/types'
 import {
   buildServiceNowHeaders,
-  isRecord,
   normalizeInstanceUrl,
+  parseJsonObjectParam,
   parseServiceNowResponse,
   readRecordArray,
   readString,
@@ -133,11 +133,7 @@ export const sendEmailTool: ToolConfig<ServiceNowSendEmailParams, ServiceNowSend
         throw new Error('tableName and tableRecordId must be provided together')
       }
 
-      let headers: unknown = params.headers
-      if (typeof headers === 'string') headers = headers.trim() ? JSON.parse(headers) : undefined
-      if (headers !== undefined && headers !== null && !isRecord(headers)) {
-        throw new Error('headers must be a JSON object')
-      }
+      const headers = parseJsonObjectParam(params.headers, 'headers')
 
       const body: Record<string, unknown> = { to }
       if (cc.length > 0) body.cc = cc
@@ -146,7 +142,7 @@ export const sendEmailTool: ToolConfig<ServiceNowSendEmailParams, ServiceNowSend
       if (params.text) body.text = params.text
       if (params.html) body.html = params.html
       if (params.importance?.trim()) body.importance = params.importance.trim()
-      if (isRecord(headers) && Object.keys(headers).length > 0) body.headers = headers
+      if (headers && Object.keys(headers).length > 0) body.headers = headers
       if (tableName && tableRecordId) {
         body.table_name = tableName
         body.table_record_id = tableRecordId

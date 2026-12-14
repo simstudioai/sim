@@ -4,6 +4,7 @@ import type {
   ServiceNowListCatalogsResponse,
 } from '@/tools/servicenow/types'
 import {
+  appendReadParams,
   buildServiceNowHeaders,
   normalizeInstanceUrl,
   parseServiceNowResponse,
@@ -49,9 +50,7 @@ export const listCatalogsTool: ToolConfig<
 
       const searchText = params.searchText?.trim()
       if (searchText) searchParams.append('sysparm_text', searchText)
-      if (params.limit !== undefined && params.limit !== null) {
-        searchParams.append('sysparm_limit', String(params.limit))
-      }
+      appendReadParams(searchParams, { limit: params.limit })
 
       return withQueryString(`${baseUrl}/api/sn_sc/servicecatalog/catalogs`, searchParams)
     },

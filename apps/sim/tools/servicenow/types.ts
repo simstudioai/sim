@@ -55,13 +55,13 @@ export interface ServiceNowWriteOptions {
   inputDisplayValue?: boolean | string
 }
 
-/** Standard list-shaped output for the semantic tools. */
 /** Paging facts a Table API list response carries in its headers. */
-interface ServiceNowListPaging {
+export interface ServiceNowListPaging {
   totalCount: number | null
   nextOffset: number | null
 }
 
+/** Standard list-shaped output for the semantic tools. */
 export interface ServiceNowRecordListResponse extends ToolResponse {
   output: {
     records: ServiceNowRecord[]
@@ -655,9 +655,6 @@ export interface ServiceNowImportSetInsertMultipleResponse extends ToolResponse 
   }
 }
 
-/** A JSON object of name-value pairs, accepted as an object or as its JSON string. */
-type ServiceNowJsonObjectInput = Record<string, unknown> | string
-
 export interface ServiceNowGetCatalogItemParams extends ServiceNowAuthParams {
   catalogItemSysId: string
 }
@@ -674,7 +671,7 @@ export interface ServiceNowGetCatalogItemResponse extends ToolResponse {
 
 export interface ServiceNowSubmitRecordProducerParams extends ServiceNowAuthParams {
   recordProducerSysId: string
-  variables?: ServiceNowJsonObjectInput
+  variables?: JsonInput<Record<string, unknown>>
 }
 
 export interface ServiceNowSubmitRecordProducerResponse extends ToolResponse {
@@ -695,7 +692,7 @@ export interface ServiceNowAddToCartParams extends ServiceNowAuthParams {
   catalogItemSysId: string
   quantity?: number
   requestedFor?: string
-  variables?: ServiceNowJsonObjectInput
+  variables?: JsonInput<Record<string, unknown>>
 }
 
 export interface ServiceNowAddToCartResponse extends ToolResponse {
@@ -775,7 +772,7 @@ export interface ServiceNowListCatalogCategoriesResponse extends ToolResponse {
 
 export interface ServiceNowCreateStandardChangeParams extends ServiceNowAuthParams {
   templateSysId: string
-  values?: ServiceNowJsonObjectInput
+  values?: JsonInput<Record<string, unknown>>
 }
 
 /** A Change Management API record write: the record plus the fields it ignored. */
@@ -889,13 +886,13 @@ export interface ServiceNowGetChangeWorkerResponse extends ToolResponse {
 
 export interface ServiceNowCreateChangeTaskParams extends ServiceNowAuthParams {
   changeSysId: string
-  values?: ServiceNowJsonObjectInput
+  values?: JsonInput<Record<string, unknown>>
 }
 
 export interface ServiceNowUpdateChangeTaskParams extends ServiceNowAuthParams {
   changeSysId: string
   taskSysId: string
-  values: ServiceNowJsonObjectInput
+  values: JsonInput<Record<string, unknown>>
 }
 
 /** A JSON tool input: the parsed value, or the JSON text a block field holds. */
@@ -922,10 +919,6 @@ export interface ServiceNowIdentifyReconcileResponse extends ToolResponse {
   output: ServiceNowIdentifyReconcileOutput
 }
 
-export type ServiceNowIdentifyReconcileQueryParams = ServiceNowIdentifyReconcileParams
-
-export type ServiceNowIdentifyReconcileQueryResponse = ServiceNowIdentifyReconcileResponse
-
 /** A relation to write through the CMDB Instance API: both values are sys_ids. */
 export interface ServiceNowCiRelationInput {
   target: string
@@ -950,7 +943,7 @@ export interface ServiceNowCreateCiParams extends ServiceNowAuthParams {
   outboundRelations?: JsonInput<ServiceNowCiRelationInput[]>
 }
 
-export interface ServiceNowCreateCiResponse extends ToolResponse {
+export interface ServiceNowCiResponse extends ToolResponse {
   output: ServiceNowCiOutput
 }
 
@@ -961,20 +954,12 @@ export interface ServiceNowUpdateCiParams extends ServiceNowAuthParams {
   attributes: JsonInput<Record<string, unknown>>
 }
 
-export interface ServiceNowUpdateCiResponse extends ToolResponse {
-  output: ServiceNowCiOutput
-}
-
 export interface ServiceNowAddCiRelationParams extends ServiceNowAuthParams {
   ciClass: string
   sysId: string
   source: string
   inboundRelations?: JsonInput<ServiceNowCiRelationInput[]>
   outboundRelations?: JsonInput<ServiceNowCiRelationInput[]>
-}
-
-export interface ServiceNowAddCiRelationResponse extends ToolResponse {
-  output: ServiceNowCiOutput
 }
 
 export interface ServiceNowDeleteCiRelationParams extends ServiceNowAuthParams {
@@ -1046,33 +1031,9 @@ export interface ServiceNowGetAttachmentParams extends ServiceNowAuthParams {
   attachmentSysId: string
 }
 
-/** Attachment metadata, limited to the fields the Attachment API documents. */
-interface ServiceNowAttachmentMetadata {
-  sys_id: string | null
-  file_name: string | null
-  content_type: string | null
-  size_bytes: string | null
-  size_compressed: string | null
-  compressed: string | null
-  download_link: string | null
-  table_name: string | null
-  table_sys_id: string | null
-  image_height: string | null
-  image_width: string | null
-  average_image_color: string | null
-  sys_created_by: string | null
-  sys_created_on: string | null
-  created_by_name: string | null
-  sys_updated_by: string | null
-  sys_updated_on: string | null
-  updated_by_name: string | null
-  sys_mod_count: string | null
-  sys_tags: string | null
-}
-
 export interface ServiceNowGetAttachmentResponse extends ToolResponse {
   output: {
-    attachment: ServiceNowAttachmentMetadata | null
+    attachment: Record<string, string | null> | null
   }
 }
 

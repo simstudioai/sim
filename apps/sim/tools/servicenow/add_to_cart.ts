@@ -58,11 +58,7 @@ export const addToCartTool: ToolConfig<ServiceNowAddToCartParams, ServiceNowAddT
   request: {
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-      const itemSysId = params.catalogItemSysId?.trim()
-      if (!itemSysId) {
-        throw new Error('A catalog item sys_id is required')
-      }
-      return `${baseUrl}/api/sn_sc/servicecatalog/items/${safeUrlPathSegment(itemSysId, 'catalogItemSysId')}/add_to_cart`
+      return `${baseUrl}/api/sn_sc/servicecatalog/items/${safeUrlPathSegment(params.catalogItemSysId, 'catalogItemSysId')}/add_to_cart`
     },
     method: 'POST',
     headers: (params) => buildServiceNowHeaders(params, { json: true }),

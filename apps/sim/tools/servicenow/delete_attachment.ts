@@ -3,11 +3,7 @@ import type {
   ServiceNowDeleteAttachmentParams,
   ServiceNowDeleteAttachmentResponse,
 } from '@/tools/servicenow/types'
-import {
-  buildServiceNowHeaders,
-  normalizeInstanceUrl,
-  throwServiceNowError,
-} from '@/tools/servicenow/utils'
+import { buildServiceNowHeaders, normalizeInstanceUrl } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -37,19 +33,14 @@ export const deleteAttachmentTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-      const sysId = params.attachmentSysId?.trim()
-      if (!sysId) throw new Error('An attachment sys_id is required')
-      return `${baseUrl}/api/now/attachment/${safeUrlPathSegment(sysId, 'attachmentSysId')}`
+      return `${baseUrl}/api/now/attachment/${safeUrlPathSegment(params.attachmentSysId, 'attachmentSysId')}`
     },
     method: 'DELETE',
     headers: (params) => buildServiceNowHeaders(params),
   },
 
-  /** A successful delete is `204 No Content`, so only a failure body is read. */
-  transformResponse: async (response: Response) => {
-    if (!response.ok) await throwServiceNowError(response)
-    return { success: true, output: { success: true } }
-  },
+  /** A successful delete is `204 No Content`. */
+  transformResponse: async () => ({ success: true, output: { success: true } }),
 
   outputs: {
     success: { type: 'boolean', description: 'Whether the attachment was deleted' },

@@ -48,11 +48,7 @@ export const submitRecordProducerTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-      const producerSysId = params.recordProducerSysId?.trim()
-      if (!producerSysId) {
-        throw new Error('A record producer sys_id is required')
-      }
-      return `${baseUrl}/api/sn_sc/servicecatalog/items/${safeUrlPathSegment(producerSysId, 'recordProducerSysId')}/submit_producer`
+      return `${baseUrl}/api/sn_sc/servicecatalog/items/${safeUrlPathSegment(params.recordProducerSysId, 'recordProducerSysId')}/submit_producer`
     },
     method: 'POST',
     headers: (params) => buildServiceNowHeaders(params, { json: true }),

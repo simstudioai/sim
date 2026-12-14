@@ -6,6 +6,7 @@ import type {
 import {
   buildServiceNowHeaders,
   normalizeInstanceUrl,
+  parseJsonObjectParam,
   parseServiceNowResponse,
   readRecordArray,
   readString,
@@ -58,16 +59,11 @@ export function buildIdentifyReconcileUrl(
 export function buildIdentifyReconcileBody(
   params: ServiceNowIdentifyReconcileParams
 ): Record<string, unknown> {
-  const raw = params.payload
-  const payload: unknown = typeof raw === 'string' && raw.trim() ? JSON.parse(raw) : raw
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    throw new Error('payload must be a JSON object with an "items" array')
+  const payload = parseJsonObjectParam(params.payload, 'payload')
+  if (!Array.isArray(payload?.items) || payload.items.length === 0) {
+    throw new Error('payload must be a JSON object with a non-empty "items" array of CIs')
   }
-  const body = payload as Record<string, unknown>
-  if (!Array.isArray(body.items) || body.items.length === 0) {
-    throw new Error('payload.items must be a non-empty array of CIs')
-  }
-  return body
+  return payload
 }
 
 export async function transformIdentifyReconcileResponse(

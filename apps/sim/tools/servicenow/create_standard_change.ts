@@ -48,12 +48,8 @@ export const createStandardChangeTool: ToolConfig<
     /** The Change Management API documents these field values as query parameters, with no body. */
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
-      const templateSysId = params.templateSysId?.trim()
-      if (!templateSysId) {
-        throw new Error('A standard change template sys_id is required')
-      }
       return withQueryString(
-        `${baseUrl}/api/sn_chg_rest/change/standard/${safeUrlPathSegment(templateSysId, 'templateSysId')}`,
+        `${baseUrl}/api/sn_chg_rest/change/standard/${safeUrlPathSegment(params.templateSysId, 'templateSysId')}`,
         changeFieldQuery(params.values)
       )
     },
