@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-14",
   "integrations": [
     {
       "type": "onepassword",
@@ -29978,6 +29978,39 @@
       "integrationType": "databases",
       "tags": ["cloud", "data-warehouse", "vector-search"],
       "updatedAt": "2026-11-14"
+    },
+    {
+      "type": "supermemory",
+      "slug": "supermemory",
+      "name": "Supermemory",
+      "description": "Add, search, and recall memories with Supermemory",
+      "longDescription": "Give agents memory that lasts across runs. Add text, conversations, and URLs to a Supermemory namespace, search it for relevant memories and source passages, and read the profile Supermemory keeps for each user or project, so a workflow remembers people, past runs, and decisions.",
+      "bgColor": "#0562EF",
+      "iconName": "SupermemoryIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/supermemory",
+      "operations": [
+        {
+          "name": "Add Memory",
+          "description": "Add text, a conversation, or a URL to a Supermemory namespace. Supermemory turns it into memories in the background. Reuse a document ID to add new information to the same document."
+        },
+        {
+          "name": "Search Memories",
+          "description": "Search a Supermemory namespace with a question or phrase and get back the most relevant memories, source passages, or both."
+        },
+        {
+          "name": "Get Profile",
+          "description": "Get the profile Supermemory keeps for a namespace: lasting facts, recent context, and topic buckets such as preferences, with no search query needed."
+        }
+      ],
+      "operationCount": 3,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "api-key",
+      "oauthServiceId": "supermemory",
+      "category": "tools",
+      "integrationType": "ai",
+      "tags": ["agentic", "llm", "knowledge-base", "vector-search"],
+      "updatedAt": "2026-12-14"
     },
     {
       "type": "tailscale_v2",

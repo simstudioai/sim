@@ -291,6 +291,7 @@ import {
   StartIcon,
   StripeIcon,
   SupabaseIcon,
+  SupermemoryIcon,
   TailscaleIcon,
   TavilyIcon,
   TelegramIcon,
@@ -3684,6 +3685,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#1C1C1C',
     icon: SupabaseIcon,
     hideFromToolbar: false,
+  },
+  supermemory: {
+    type: 'supermemory',
+    name: 'Supermemory',
+    category: 'tools',
+    bgColor: '#0562EF',
+    icon: SupermemoryIcon,
   },
   table: {
     type: 'table',

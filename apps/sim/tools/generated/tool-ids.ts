@@ -11902,6 +11902,12 @@ const toolIds: string[] = JSON.parse(
 ,\
 "supabase_vector_search"\
 ,\
+"supermemory_add"\
+,\
+"supermemory_profile"\
+,\
+"supermemory_search"\
+,\
 "table_batch_insert_rows"\
 ,\
 "table_create"\

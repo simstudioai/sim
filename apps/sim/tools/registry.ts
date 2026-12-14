@@ -6364,6 +6364,11 @@ import {
   supabaseVectorSearchTool,
 } from '@/tools/supabase'
 import {
+  supermemoryAddTool,
+  supermemoryProfileTool,
+  supermemorySearchTool,
+} from '@/tools/supermemory'
+import {
   tableBatchInsertRowsTool,
   tableCreateTool,
   tableDeleteRowsByFilterTool,
@@ -8858,6 +8863,9 @@ export const tools: Record<string, ExecutableToolConfig> = {
   supabase_storage_get_public_url: supabaseStorageGetPublicUrlTool,
   supabase_storage_create_signed_url: supabaseStorageCreateSignedUrlTool,
   supabase_storage_create_signed_upload_url: supabaseStorageCreateSignedUploadUrlTool,
+  supermemory_add: supermemoryAddTool,
+  supermemory_profile: supermemoryProfileTool,
+  supermemory_search: supermemorySearchTool,
   tailscale_approve_user: tailscaleApproveUserTool,
   tailscale_authorize_device: tailscaleAuthorizeDeviceTool,
   tailscale_create_auth_key: tailscaleCreateAuthKeyTool,

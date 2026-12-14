@@ -7963,6 +7963,29 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Invoke a Supabase Edge Function\n\nRun server-side logic deployed as a Supabase Edge Function and feed its result into the workflow.\n\n## Steps\n1. Use the Invoke Edge Function operation with the project ID, secret key, and the function name (for example hello-world).\n2. Choose the HTTP Method (defaults to POST) and provide a JSON Request Body the function expects.\n3. Add optional custom Headers as a JSON object when the function reads specific headers.\n4. This is different from Call RPC Function, which runs a PostgreSQL function inside the database rather than deployed function code.\n\n## Output\nReturn the function response body as JSON so downstream steps can branch on or transform the result.',
     },
   ],
+  supermemory: [
+    {
+      name: 'remember-with-supermemory',
+      description:
+        'Add conversations, notes, and URLs to Supermemory so later runs can recall them.',
+      content:
+        '# Remember with Supermemory\n\nStore what a workflow learns so the next run starts with it.\n\n## Steps\n1. Pick one namespace per user or project, such as user_123, and use it for every add and search about them.\n2. Use Add Memory with plain text, a conversation transcript, or a URL in Content.\n3. Set a Document ID from your own system, such as a conversation or ticket ID, and reuse it so new messages join the same document.\n4. Add Metadata such as the source or channel when you will want to tell documents apart later.\n5. Supermemory processes content in the background; choose the Instant processing mode only when a later step searches or reads the profile right away, since it bills one extra operation.\n\n## Output\nThe document ID and its processing status, such as queued.\n\nReference: https://supermemory.ai/docs/ingestion/add-memories',
+    },
+    {
+      name: 'recall-with-supermemory-search',
+      description:
+        'Search a Supermemory namespace for the memories and source passages that answer a question.',
+      content:
+        '# Recall with Supermemory Search\n\nGive an agent the context it needs before it answers or acts.\n\n## Steps\n1. Use Search Memories on the namespace of the user or project in question.\n2. Write the query as a plain question or topic, such as "What does this customer prefer for delivery?"\n3. Keep the hybrid mode to get learned memories and source passages together; choose memories only for facts, or passages only for the original text.\n4. Raise Minimum Relevance for fewer, closer matches, or lower it when too few results come back; set Max Results to keep the context short.\n5. Pass each result\'s memory or chunk text to the agent, and treat an empty result list as nothing known.\n\n## Output\nResults ranked by relevance, each with its memory or passage text, similarity score, and metadata.\n\nReference: https://supermemory.ai/docs/recall/search',
+    },
+    {
+      name: 'personalize-with-supermemory-profile',
+      description:
+        "Read the profile Supermemory keeps for a user and use it to personalize an agent's reply.",
+      content:
+        "# Personalize with a Supermemory Profile\n\nStart every reply with what is already known about the person.\n\n## Steps\n1. Use Get Profile with the user's namespace; it needs no query.\n2. Put the static facts (lasting preferences and details) and the dynamic context (current goals and recent activity) into the agent's instructions.\n3. Read the buckets section for topic groups: the built-in preferences bucket, plus any buckets set up for your organization or for this namespace.\n4. Pair the profile with Search Memories when the reply also needs details about one topic.\n5. Add the new conversation back with Add Memory so the profile stays current.\n\n## Output\nThe static facts, dynamic context, and topic buckets for the namespace.\n\nReference: https://supermemory.ai/docs/recall/user-profiles",
+    },
+  ],
   tailscale: [
     {
       name: 'synchronize-device-posture',

@@ -1,0 +1,122 @@
+---
+title: Supermemory
+description: Add, search, and recall memories with Supermemory
+integration:
+  type: "supermemory"
+  color: "#0562EF"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Supermemory](https://supermemory.ai) is a memory API for apps and agents. You send it conversations, notes, and documents, and it pulls out the facts worth keeping, links them to what it already knows, and keeps a profile for each user or project.
+
+With the Supermemory block, you can:
+
+- **Add memories**: Send text, a conversation transcript, or a URL. Supermemory turns it into memories in the background.
+- **Search memories**: Ask a question in plain words and get back the most relevant memories, matching passages from your content, or both.
+- **Get a profile**: Read the lasting facts and recent context Supermemory keeps for a namespace, with no query needed.
+
+Every action takes a **namespace**, which keeps one user or project apart from the rest. Use one namespace per person or project, such as `user_123`, and use the same one when you add and when you search. Namespaces can use letters, numbers, hyphens, underscores, and colons, up to 100 characters, so `org:acme:user:john` works too.
+
+Create an API key in the [Supermemory Developer Platform](https://console.supermemory.ai/keys), then connect it as a saved Supermemory account in Sim. A key scoped to some namespaces works for those namespaces only, and a read-only key can search and read profiles but not add memories.
+
+**Add Memory** returns the document ID and its processing state, such as `queued`, right away while processing continues. Set a **Document ID** from your own system, such as a conversation ID, and reuse it to add new messages to the same document. If a later step in the same run searches or reads the profile, set **Processing Mode** to **Instant**, which processes the document right away and bills one extra operation.
+
+In Sim, the Supermemory block lets your agents remember each customer, past runs, and the decisions made along the way.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Give agents memory that lasts across runs. Add text, conversations, and URLs to a Supermemory namespace, search it for relevant memories and source passages, and read the profile Supermemory keeps for each user or project, so a workflow remembers people, past runs, and decisions.
+
+## Actions
+
+### Supermemory Add Memory
+
+Add text, a conversation, or a URL to a Supermemory namespace. Supermemory turns it into memories in the background. Reuse a document ID to add new information to the same document.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `namespace` | string | Yes | Namespace that keeps one user or project apart from the rest, such as user_123. Letters, numbers, hyphens, underscores, and colons, up to 100 characters. |
+| `content` | string | Yes | Content to remember: plain text, a conversation transcript, or a URL to a page Supermemory can read |
+| `documentId` | string | No | Your own ID for this content, such as a conversation ID \(up to 255 characters\). Reusing an ID adds the new content to that document instead of creating another. |
+| `metadata` | json | No | Key-value pairs stored on the document and its memories, such as \{"source": "slack"\}. Values can be strings, numbers, booleans, or arrays of strings. |
+| `dreaming` | string | No | Processing mode: dynamic \(default\) groups related documents before forming memories; instant processes this document on its own right away and bills one extra operation |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Document ID, the same as the document ID you sent when you set one |
+| `status` | string | Processing state after the request: queued when new work was queued, otherwise the current state \(extracting, chunking, embedding, indexing, done, failed, or unknown\) |
+
+</ReferenceDetails>
+
+### Supermemory Search Memories
+
+Search a Supermemory namespace with a question or phrase and get back the most relevant memories, source passages, or both.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `namespace` | string | Yes | Namespace that keeps one user or project apart from the rest, such as user_123. Letters, numbers, hyphens, underscores, and colons, up to 100 characters. |
+| `query` | string | Yes | Question, topic, or phrase to find relevant context for, such as "What does this customer prefer for delivery?" |
+| `searchMode` | string | No | What to search: hybrid \(default\) returns memories and source passages, memories returns learned facts only, chunks returns source passages only |
+| `limit` | number | No | Maximum number of results, from 1 to 100 \(defaults to 10\) |
+| `threshold` | number | No | Minimum relevance score from 0 to 1 \(defaults to 0.3\). Raise it for fewer, closer matches; lower it for more results. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `results` | array | Matching memories and source passages, most relevant first |
+|   ↳ `id` | string | Stable ID of the matching memory or chunk |
+|   ↳ `memory` | string | Learned fact or context, for memory results |
+|   ↳ `chunk` | string | Source passage, for chunk results from hybrid or chunk search |
+|   ↳ `similarity` | number | Relevance score used for ranking, from 0 to 1 |
+|   ↳ `metadata` | json | Metadata attached to the result |
+|   ↳ `isLatest` | boolean | Whether the memory is its latest version \(false for forgotten memories\) |
+|   ↳ `isInference` | boolean | Whether the memory was inferred rather than stated directly \(false for chunks\) |
+|   ↳ `system` | object | Lifecycle timestamps of the result |
+|     ↳ `createdAt` | string | ISO 8601 time the result was first created |
+|     ↳ `updatedAt` | string | ISO 8601 time of the latest update |
+| `searchTime` | number | Server-side search time in milliseconds |
+
+</ReferenceDetails>
+
+### Supermemory Get Profile
+
+Get the profile Supermemory keeps for a namespace: lasting facts, recent context, and topic buckets such as preferences, with no search query needed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `namespace` | string | Yes | Namespace that keeps one user or project apart from the rest, such as user_123. Letters, numbers, hyphens, underscores, and colons, up to 100 characters. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `static` | array | Lasting facts about the subject, such as identity or long-term preferences |
+|   ↳ `id` | string | Memory ID, or an ID starting with aggregated_ for a summary built from several memories |
+|   ↳ `memory` | string | Memory text |
+| `dynamic` | array | Recent or changing context, such as current goals and projects. Individual memories start with a \[YYYY-MM-DD\] date |
+|   ↳ `id` | string | Memory ID, or an ID starting with aggregated_ for a summary built from several memories |
+|   ↳ `memory` | string | Memory text |
+| `buckets` | json | Topic sections keyed by bucket name, such as the built-in preferences bucket, each a list of \{id, memory\} entries |
+
+</ReferenceDetails>
+
+

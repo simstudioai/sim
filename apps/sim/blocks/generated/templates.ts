@@ -269,6 +269,7 @@ import {
   StagehandIcon,
   StripeIcon,
   SupabaseIcon,
+  SupermemoryIcon,
   TailscaleIcon,
   TavilyIcon,
   TelegramIcon,
@@ -18312,6 +18313,86 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'engineering',
       tags: ['engineering', 'sync'],
       alsoIntegrations: ['algolia'],
+    },
+  ],
+  supermemory: [
+    {
+      icon: SupermemoryIcon,
+      title: 'Supermemory support agent that remembers customers',
+      prompt:
+        "Build a workflow that runs when a new Zendesk ticket arrives, uses the requester's Zendesk user ID as their Supermemory namespace, reads their profile and searches that namespace for past conversations about the same problem, has an agent draft a reply that uses that history, and adds the ticket and the final reply back to Supermemory under the ticket ID.",
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'personalization'],
+      alsoIntegrations: ['zendesk'],
+      featured: true,
+    },
+    {
+      icon: SupermemoryIcon,
+      title: 'Supermemory Slack bot with team memory',
+      prompt:
+        "Create a workflow that answers questions posted in a Slack channel: it searches our team's Supermemory namespace for relevant memories and source passages, has an agent answer with that context and say when it found nothing, and adds every message that records a decision to the same namespace.",
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['knowledge', 'team'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: SupermemoryIcon,
+      title: 'Supermemory decision log for scheduled runs',
+      prompt:
+        'Build a scheduled workflow that, before it acts, searches a Supermemory namespace for what earlier runs found and decided, uses that to skip work already done, and at the end adds a short summary of this run with its date and outcome as metadata.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['automation', 'monitoring'],
+    },
+    {
+      icon: SupermemoryIcon,
+      title: 'Supermemory personalized follow-up emails',
+      prompt:
+        "Create a workflow that reads customers from a Sim table, each row with a user ID and an email address, gets each customer's Supermemory profile with their user ID as the namespace, has an agent write a short follow-up that mentions their current goals and preferences, and sends it to their email address from Gmail.",
+      modules: ['tables', 'agent', 'workflows'],
+      category: 'marketing',
+      tags: ['email', 'personalization'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: SupermemoryIcon,
+      title: 'Supermemory meeting memory',
+      prompt:
+        "Build a workflow that adds every meeting transcript to a project's Supermemory namespace with the meeting date and attendees as metadata, then answers questions like what we decided about pricing by searching that namespace and citing the passages it used.",
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['meetings', 'knowledge'],
+    },
+    {
+      icon: SupermemoryIcon,
+      title: 'Supermemory GitHub issue triage with history',
+      prompt:
+        'Create a workflow that runs when a GitHub issue is opened, searches a Supermemory namespace named from the repository ID, such as repo_123456, for similar past issues and the decisions made on them, has an agent comment with likely duplicates and relevant context, and adds the new issue to the namespace under its issue number.',
+      modules: ['agent', 'workflows'],
+      category: 'engineering',
+      tags: ['triage', 'automation'],
+      alsoIntegrations: ['github'],
+    },
+    {
+      icon: SupermemoryIcon,
+      title: 'Supermemory user profiles in a table',
+      prompt:
+        "Build a scheduled workflow that reads user IDs from a Sim table, gets each user's Supermemory profile, and writes their lasting facts and recent context back to the row so the team can review what Supermemory knows about each user.",
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['reporting', 'personalization'],
+    },
+    {
+      icon: SupermemoryIcon,
+      title: 'Supermemory sales call prep',
+      prompt:
+        "Create a workflow that takes an account ID and meeting ID before a sales call, uses the account ID as the Supermemory namespace and searches it for past calls, objections, and promises, has an agent post a one-page brief for the rep in Slack, and after the call adds the rep's notes to the same namespace under the meeting ID.",
+      modules: ['agent', 'workflows'],
+      category: 'sales',
+      tags: ['sales', 'meetings'],
+      alsoIntegrations: ['slack'],
     },
   ],
   tailscale: [
