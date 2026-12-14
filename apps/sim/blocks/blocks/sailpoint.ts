@@ -61,7 +61,6 @@ type SailPointOperation = (typeof SAILPOINT_OPERATIONS)[number]
 
 const SAILPOINT_OPERATION_SET: ReadonlySet<string> = new Set(SAILPOINT_OPERATIONS)
 
-/** Account-state changes SailPoint runs as a task, keyed by account ID. */
 const ACCOUNT_STATE_OPERATIONS = [
   'sailpoint_disable_account',
   'sailpoint_enable_account',
@@ -156,7 +155,7 @@ export const SailPointBlock: BlockConfig = {
   name: 'SailPoint',
   description: 'Govern identities and access in SailPoint Identity Security Cloud',
   longDescription:
-    'Connect SailPoint Identity Security Cloud with a Personal Access Token to search identity-governance data, manage access requests and approvals, review certifications, and import source data. The token owner and scopes determine the operations available to the integration.',
+    'Connect SailPoint Identity Security Cloud with a Personal Access Token to search identity-governance data, disable, enable, or unlock accounts, set identity lifecycle states, manage access requests and approvals, review certifications, and import source data. The token owner and scopes determine the operations available to the integration.',
   docsLink: 'https://docs.sim.ai/integrations/sailpoint',
   category: 'tools',
   integrationType: IntegrationType.Security,
@@ -2033,7 +2032,7 @@ export const SailPointV2Block: BlockConfig = {
   ...SailPointBlock,
   type: 'sailpoint_v2',
   longDescription:
-    'Connect SailPoint Identity Security Cloud with a Personal Access Token or a client-credentials API client to search identity-governance data, manage access requests and approvals, review certifications, and import source data. The token owner and scopes determine the operations available to the integration.',
+    'Connect SailPoint Identity Security Cloud with a Personal Access Token or a client-credentials API client to search identity-governance data, disable, enable, or unlock accounts, set identity lifecycle states, manage access requests and approvals, review certifications, and import source data. The token owner and scopes determine the operations available to the integration.',
   authMode: AuthMode.OAuth,
   hideFromToolbar: false,
   sunset: undefined,

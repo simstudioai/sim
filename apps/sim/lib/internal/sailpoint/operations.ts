@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { toStringOrNull } from '@sim/utils/coerce'
 import { getErrorMessage } from '@sim/utils/errors'
 import { filterUndefined, isRecordLike, toRecordOrNull } from '@sim/utils/object'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
@@ -70,7 +71,6 @@ const RESOURCE_KEYS = new Set<ResultKind>([
   'task',
 ])
 
-/** Each account-state tool's path suffix under `/accounts/v1/{id}/`. */
 const ACCOUNT_STATE_ACTIONS = {
   sailpoint_disable_account: 'disable',
   sailpoint_enable_account: 'enable',
@@ -226,7 +226,7 @@ function outputForResult(result: SailPointFetchResult, kind: ResultKind): Respon
       output: {
         accepted: true,
         status: result.status,
-        taskId: typeof body?.id === 'string' && body.id ? body.id : null,
+        taskId: toStringOrNull(body?.id) || null,
       },
     })
   }
@@ -238,8 +238,7 @@ function outputForResult(result: SailPointFetchResult, kind: ResultKind): Respon
       output: {
         accepted: true,
         status: result.status,
-        accountActivityId:
-          typeof body?.accountActivityId === 'string' ? body.accountActivityId : null,
+        accountActivityId: toStringOrNull(body?.accountActivityId),
       },
     })
   }

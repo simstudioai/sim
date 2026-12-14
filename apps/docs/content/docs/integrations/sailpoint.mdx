@@ -30,9 +30,9 @@ Use **Get Access Request Config** to inspect the tenant's request-on-behalf-of a
 
 ## Account state and lifecycle
 
-**Disable Account**, **Enable Account**, and **Unlock Account** act on one source account by its account ID. SailPoint runs each change as an asynchronous task and returns its `taskId`; the account is not changed yet when the step finishes. These need the `idn:accounts-state:manage` scope and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level; unlocking with **Force Provisioning** also needs `idn:accounts-provisioning:manage`.
+**Disable Account**, **Enable Account**, and **Unlock Account** act on one source account by its account ID. SailPoint runs each change as an asynchronous task and returns its `taskId`; the account may not have changed yet when the step finishes. These need the `idn:accounts-state:manage` scope and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level; unlocking with **Force Provisioning** also needs `idn:accounts-provisioning:manage`.
 
-**Set Lifecycle State** moves an identity to a lifecycle state, for example an inactive state for a leaver, which then applies that state's account actions. It needs the lifecycle state's ID from the identity profile, a user-context PAT from an ORG_ADMIN with `idn:identity-lifecycle-state:manage` (SailPoint does not accept client-credentials API clients for this call), and returns an `accountActivityId` to follow with **Get Account Activity**.
+**Set Lifecycle State** moves an identity to a lifecycle state, for example an inactive state for a leaver, which then applies that state's account actions. It needs the lifecycle state's ID from the identity profile, a user-context PAT from an ORG_ADMIN with `idn:identity-lifecycle-state:manage` (SailPoint documents no API-client access for this call), and returns an `accountActivityId` to follow with **Get Account Activity**.
 
 ## Imports
 
@@ -45,7 +45,7 @@ The 44 actions cover seven connected workflows: search and entity lookup; accoun
 
 ## Use the block [#usage-instructions]
 
-Connect SailPoint Identity Security Cloud with a Personal Access Token or a client-credentials API client to search identity-governance data, manage access requests and approvals, review certifications, and import source data. The token owner and scopes determine the operations available to the integration.
+Connect SailPoint Identity Security Cloud with a Personal Access Token or a client-credentials API client to search identity-governance data, disable, enable, or unlock accounts, set identity lifecycle states, manage access requests and approvals, review certifications, and import source data. The token owner and scopes determine the operations available to the integration.
 
 ## Actions
 
@@ -1845,7 +1845,7 @@ Count documents matching a complete SailPoint search body.
 
 ### SailPoint Set Lifecycle State
 
-Set an identity's lifecycle state, for example to move a leaver to an inactive state (POST /identities/v1/\{identity-id\}/set-lifecycle-state). SailPoint applies the state's account actions asynchronously and returns the account activity that tracks them. Requires a personal access token with the idn:identity-lifecycle-state:manage scope from an ORG_ADMIN; SailPoint does not accept client-credentials API clients for this call.
+Set an identity's lifecycle state, for example to move a leaver to an inactive state (POST /identities/v1/\{identity-id\}/set-lifecycle-state). SailPoint applies the state's account actions asynchronously and returns the account activity that tracks them. Requires a personal access token with the idn:identity-lifecycle-state:manage scope from an ORG_ADMIN; SailPoint documents no API-client access for this call.
 
 <ReferenceDetails>
 

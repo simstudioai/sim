@@ -1228,12 +1228,16 @@ export const sailpointSignOffCertificationTool = defineSailPointTool<SailPointGe
   ),
 })
 
-const FORCE_PROVISIONING_PARAM = {
-  type: 'boolean',
-  required: false,
-  visibility: 'user-or-llm',
-  description:
-    'Also write the change to the account on the source, for accounts that are not in sync with it',
+const ACCOUNT_STATE_PARAMS = {
+  ...sailpointCredentialParams,
+  id: { ...ID_PARAM, description: 'Account ID' },
+  forceProvisioning: {
+    type: 'boolean',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'Also write the change to the account on the source, for accounts that are not in sync with it',
+  },
 } as const
 
 const ACCOUNT_STATE_TASK_OUTPUTS = {
@@ -1248,7 +1252,7 @@ const ACCOUNT_STATE_TASK_OUTPUTS = {
 
 function accountStateInput(params: SailPointAccountStateParams): Record<string, unknown> {
   return {
-    id: requireNonEmptyString(params.id, 'Account ID'),
+    ...getInput(params, 'Account ID'),
     forceProvisioning:
       typeof params.forceProvisioning === 'boolean' ? params.forceProvisioning : undefined,
   }
@@ -1260,11 +1264,7 @@ export const sailpointDisableAccountTool = defineSailPointTool<SailPointAccountS
   description:
     'Submit a task to disable a source account (POST /accounts/v1/{id}/disable). SailPoint runs the change asynchronously and returns the task ID. Requires the idn:accounts-state:manage scope and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level.',
   effect: 'write',
-  params: {
-    ...sailpointCredentialParams,
-    id: { ...ID_PARAM, description: 'Account ID' },
-    forceProvisioning: FORCE_PROVISIONING_PARAM,
-  },
+  params: ACCOUNT_STATE_PARAMS,
   input: accountStateInput,
   outputs: ACCOUNT_STATE_TASK_OUTPUTS,
 })
@@ -1275,11 +1275,7 @@ export const sailpointEnableAccountTool = defineSailPointTool<SailPointAccountSt
   description:
     'Submit a task to enable a source account (POST /accounts/v1/{id}/enable). SailPoint runs the change asynchronously and returns the task ID. Requires the idn:accounts-state:manage scope and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level.',
   effect: 'write',
-  params: {
-    ...sailpointCredentialParams,
-    id: { ...ID_PARAM, description: 'Account ID' },
-    forceProvisioning: FORCE_PROVISIONING_PARAM,
-  },
+  params: ACCOUNT_STATE_PARAMS,
   input: accountStateInput,
   outputs: ACCOUNT_STATE_TASK_OUTPUTS,
 })
@@ -1291,9 +1287,7 @@ export const sailpointUnlockAccountTool = defineSailPointTool<SailPointUnlockAcc
     'Submit a task to unlock a source account (POST /accounts/v1/{id}/unlock). SailPoint runs the change asynchronously and returns the task ID. Requires the idn:accounts-state:manage scope (plus idn:accounts-provisioning:manage when forcing provisioning) and the ORG_ADMIN, SOURCE_ADMIN, SOURCE_SUBADMIN, or HELPDESK user level.',
   effect: 'write',
   params: {
-    ...sailpointCredentialParams,
-    id: { ...ID_PARAM, description: 'Account ID' },
-    forceProvisioning: FORCE_PROVISIONING_PARAM,
+    ...ACCOUNT_STATE_PARAMS,
     unlockIdnAccount: {
       type: 'boolean',
       required: false,
@@ -1314,20 +1308,13 @@ export const sailpointSetLifecycleStateTool = defineSailPointTool<SailPointSetLi
     id: 'sailpoint_set_lifecycle_state',
     name: 'SailPoint Set Lifecycle State',
     description:
-      "Set an identity's lifecycle state, for example to move a leaver to an inactive state (POST /identities/v1/{identity-id}/set-lifecycle-state). SailPoint applies the state's account actions asynchronously and returns the account activity that tracks them. Requires a personal access token with the idn:identity-lifecycle-state:manage scope from an ORG_ADMIN; SailPoint does not accept client-credentials API clients for this call.",
+      "Set an identity's lifecycle state, for example to move a leaver to an inactive state (POST /identities/v1/{identity-id}/set-lifecycle-state). SailPoint applies the state's account actions asynchronously and returns the account activity that tracks them. Requires a personal access token with the idn:identity-lifecycle-state:manage scope from an ORG_ADMIN; SailPoint documents no API-client access for this call.",
     effect: 'write',
     params: {
       ...sailpointCredentialParams,
-      identityId: {
-        type: 'string',
-        required: true,
-        visibility: 'user-or-llm',
-        description: 'Identity ID',
-      },
+      identityId: { ...ID_PARAM, description: 'Identity ID' },
       lifecycleStateId: {
-        type: 'string',
-        required: true,
-        visibility: 'user-or-llm',
+        ...ID_PARAM,
         description: 'ID of the lifecycle state to set, from the identity profile',
       },
     },
