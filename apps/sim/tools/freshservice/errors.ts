@@ -7,8 +7,8 @@ function describe(entry: unknown): string | undefined {
 }
 
 /**
- * The reason in a Freshservice error body. Its docs name the `field`, `message` and `code` of an
- * error but do not show the surrounding body, so a lone error and an `errors` list are both read.
+ * The reason in a Freshservice error body: `{description, errors: [{field, message, code}]}` for a
+ * rejected request. An error with no list of fields is read as a lone `{code, message}`.
  */
 export function describeFreshserviceError(data: unknown): string | undefined {
   if (!isRecordLike(data)) return undefined

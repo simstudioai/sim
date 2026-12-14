@@ -26,10 +26,7 @@ export const freshserviceHandler: WebhookProviderHandler = {
       logger.warn('Freshservice webhook has no secret configured', { requestId })
       return new NextResponse('Unauthorized - Webhook secret not configured', { status: 401 })
     }
-    if (
-      !verifyTokenAuth(request, secret, 'x-sim-webhook-secret') &&
-      !verifyTokenAuth(request, secret)
-    ) {
+    if (!verifyTokenAuth(request, secret, 'x-sim-webhook-secret')) {
       logger.warn('Freshservice webhook secret did not match', { requestId })
       return new NextResponse('Unauthorized - Invalid webhook secret', { status: 401 })
     }

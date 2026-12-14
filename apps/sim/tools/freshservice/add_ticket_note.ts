@@ -1,11 +1,11 @@
 import { toRecord } from '@sim/utils/object'
+import { FRESHSERVICE_CONVERSATION_PROPERTIES } from '@/tools/freshservice/outputs'
 import type {
   FreshserviceAddTicketNoteParams,
   FreshserviceConversationResponse,
 } from '@/tools/freshservice/types'
 import {
   FRESHSERVICE_AUTH_PARAMS,
-  FRESHSERVICE_CONVERSATION_PROPERTIES,
   FRESHSERVICE_ERROR_EXTRACTOR,
   FRESHSERVICE_OAUTH,
   freshserviceBody,

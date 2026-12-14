@@ -1,4 +1,5 @@
 import { toArray, toRecord } from '@sim/utils/object'
+import { FRESHSERVICE_SERVICE_CATEGORY_PROPERTIES } from '@/tools/freshservice/outputs'
 import type {
   FreshserviceListServiceCategoriesParams,
   FreshserviceServiceCategoriesResponse,
@@ -8,7 +9,6 @@ import {
   FRESHSERVICE_ERROR_EXTRACTOR,
   FRESHSERVICE_OAUTH,
   FRESHSERVICE_READ,
-  FRESHSERVICE_SERVICE_CATEGORY_PROPERTIES,
   freshserviceNumber,
   freshserviceUrl,
   mapFreshservice,

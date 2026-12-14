@@ -74,6 +74,10 @@ export async function executeFreshserviceWrite(
     return Response.json({ message: 'A file could not be read' }, { status: 400 })
   }
 
+  if (files.reduce((total, file) => total + file.size, 0) > MAX_ATTACHMENT_BYTES) {
+    return Response.json({ message: 'Attachments must total 40 MB or less' }, { status: 413 })
+  }
+
   let form: FormData | undefined
   if (files.length > 0) {
     form = new FormData()

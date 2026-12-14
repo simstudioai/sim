@@ -1,10 +1,10 @@
 import { toArray, toRecord } from '@sim/utils/object'
+import { FRESHSERVICE_APPROVAL_GROUP_PROPERTIES } from '@/tools/freshservice/outputs'
 import type {
   FreshserviceApprovalGroupsResponse,
   FreshserviceListApprovalGroupsParams,
 } from '@/tools/freshservice/types'
 import {
-  FRESHSERVICE_APPROVAL_GROUP_PROPERTIES,
   FRESHSERVICE_AUTH_PARAMS,
   FRESHSERVICE_ERROR_EXTRACTOR,
   FRESHSERVICE_OAUTH,
