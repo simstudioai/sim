@@ -93,6 +93,7 @@ import { fileFetchTool } from '@/tools/file/parser'
 import { buildFunctionExecuteBody, functionExecuteTool } from '@/tools/function/execute'
 import { searchUsersV2Tool } from '@/tools/github/search_users'
 import { httpRequestTool, webhookRequestTool } from '@/tools/http'
+import { imageGenerateTool } from '@/tools/image/generate'
 import { jamaDeleteItemTool } from '@/tools/jama/delete_item'
 import { jamaDeleteRelationshipTool } from '@/tools/jama/delete_relationship'
 import { memoryAddTool } from '@/tools/memory/add'
@@ -1336,6 +1337,13 @@ describe('executeTool Function', () => {
   })
 
   it('executes registered internal tools in process through the shared provider operation', async () => {
+    const executionContext = createToolExecutionContext({
+      userId: 'user-1',
+      workspaceId: 'workspace-456',
+      workflowId: 'workflow-1',
+      executionId: 'execution-1',
+    })
+    executionContext.metadata.capabilityGovernedUserId = 'cell-author'
     mockExecuteInternalToolOperation.mockResolvedValueOnce(
       Response.json({
         account: '123456789012',
@@ -1354,18 +1362,15 @@ describe('executeTool Function', () => {
         secretAccessKey: 'secret-key',
       },
       {
-        executionContext: createToolExecutionContext({
-          userId: 'user-1',
-          workspaceId: 'workspace-456',
-          workflowId: 'workflow-1',
-          executionId: 'execution-1',
-        }),
+        executionContext,
       }
     )
 
     expect(mockExecuteInternalToolOperation).toHaveBeenCalledWith(
       expect.objectContaining({
         toolId: 'sts_get_caller_identity',
+        /** The run's declared person, whom group checks inside the operation judge. */
+        context: expect.objectContaining({ governedUserId: 'cell-author' }),
         input: {
           region: 'us-east-1',
           accessKeyId: 'access-key',
@@ -7005,6 +7010,32 @@ describe('Copilot Env Variable Reference Resolution', () => {
     expect(sentOperationInput().apiKey).toBe('sntrys_real_token')
   })
 
+  it('judges the vendor a reference resolves to, not the reference', async () => {
+    mockGetEffectiveEnvironmentSnapshot.mockResolvedValueOnce(
+      environmentSnapshot({ PROVIDER: 'falai' })
+    )
+    const previous = tools.image_generate
+    tools.image_generate = imageGenerateTool
+    try {
+      await executeTool(
+        'image_generate',
+        {
+          provider: '{{PROVIDER}}',
+          model: 'fixture-model',
+          prompt: 'a fox',
+          apiKey: 'fixture-key',
+        },
+        { executionContext: copilotContext() }
+      )
+      expect(permissionCheckMockFns.mockAssertPermissionsAllowed).toHaveBeenCalledWith(
+        expect.objectContaining({ modelVendor: 'falai' })
+      )
+    } finally {
+      if (previous) tools.image_generate = previous
+      else Reflect.deleteProperty(tools, 'image_generate')
+    }
+  })
+
   it('keeps direct integration execution raw while projecting only its active workspace secret', async () => {
     const activeSecret = 'xxxxxxxx'
     const unusedSecret = 'true'
@@ -8115,6 +8146,30 @@ describe('Hosted Key Injection', () => {
     } finally {
       Reflect.deleteProperty(tools, 'test_fal_zero_estimate')
       resetEnvFlagsMock()
+    }
+  })
+
+  it('refuses a Fal.ai call the group withholds before sending it, and leaves other providers alone', async () => {
+    permissionCheckMockFns.mockAssertPermissionsAllowed.mockImplementation(
+      async ({ modelVendor }: { modelVendor?: string }) => {
+        if (modelVendor) throw new Error(`${modelVendor} withheld`)
+      }
+    )
+    const previous = tools.image_generate
+    tools.image_generate = imageGenerateTool
+    try {
+      const run = (provider: string) =>
+        executeTool(
+          'image_generate',
+          { provider, model: 'fixture-model', prompt: 'a fox', apiKey: 'fixture-key' },
+          { executionContext: createToolExecutionContext({ userId: 'user-1' }) }
+        )
+      expect(await run('falai')).toMatchObject({ success: false, error: 'falai withheld' })
+      expect((await run('openai')).error ?? '').not.toContain('withheld')
+    } finally {
+      if (previous) tools.image_generate = previous
+      else Reflect.deleteProperty(tools, 'image_generate')
+      permissionCheckMockFns.mockAssertPermissionsAllowed.mockResolvedValue(undefined)
     }
   })
 

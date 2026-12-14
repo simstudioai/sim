@@ -406,11 +406,7 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
   },
 ]
 
-/**
- * The section a group's model provider allowlist narrows as a whole: a vendor the allowlist cannot
- * name, such as Cohere or Fal.ai, is not one the admin approved. Organization keys are the way to
- * add one anyway.
- */
+/** The section a group's model provider choices narrow. */
 const MODELS_LABEL = 'Models'
 
 /**

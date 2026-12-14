@@ -88,7 +88,11 @@ const principal = createExecutorPrincipal({
 })
 
 function createContext(): KnowledgeOperationContext {
-  return { principal, headers: new Headers({ 'x-billing': 'snapshot' }) }
+  return {
+    principal,
+    headers: new Headers({ 'x-billing': 'snapshot' }),
+    governedUserId: 'trusted-user',
+  }
 }
 
 describe('Knowledge direct operations', () => {

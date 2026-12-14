@@ -7447,7 +7447,8 @@
                             "defaultAgentModel": null,
                             "deniedAccessRequests": [],
                             "disableComputerUse": false,
-                            "allowedOAuthApps": null
+                            "allowedOAuthApps": null,
+                            "deniedModelVendors": []
                           },
                           "isDefault": false,
                           "membershipMode": "inherit",
@@ -7610,7 +7611,8 @@
                           "defaultAgentModel": null,
                           "deniedAccessRequests": [],
                           "disableComputerUse": false,
-                          "allowedOAuthApps": null
+                          "allowedOAuthApps": null,
+                          "deniedModelVendors": []
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -7773,7 +7775,8 @@
                           "defaultAgentModel": null,
                           "deniedAccessRequests": [],
                           "disableComputerUse": false,
-                          "allowedOAuthApps": null
+                          "allowedOAuthApps": null,
+                          "deniedModelVendors": []
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -7944,7 +7947,8 @@
                           "defaultAgentModel": null,
                           "deniedAccessRequests": [],
                           "disableComputerUse": false,
-                          "allowedOAuthApps": null
+                          "allowedOAuthApps": null,
+                          "deniedModelVendors": []
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -23731,6 +23735,15 @@
                   }
                 ],
                 "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
+              },
+              "deniedModelVendors": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["cohere", "falai"]
+                },
+                "description": "Model vendors listed in this list are blocked."
               }
             },
             "required": [
@@ -23780,7 +23793,8 @@
               "defaultAgentModel",
               "deniedAccessRequests",
               "disableComputerUse",
-              "allowedOAuthApps"
+              "allowedOAuthApps",
+              "deniedModelVendors"
             ],
             "additionalProperties": false,
             "description": "Resolved group settings. True disables a boolean capability; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection."
@@ -23915,7 +23929,8 @@
                   "defaultAgentModel": null,
                   "deniedAccessRequests": [],
                   "disableComputerUse": false,
-                  "allowedOAuthApps": null
+                  "allowedOAuthApps": null,
+                  "deniedModelVendors": []
                 },
                 "isDefault": false,
                 "membershipMode": "inherit",
@@ -23995,7 +24010,8 @@
                 "defaultAgentModel": null,
                 "deniedAccessRequests": [],
                 "disableComputerUse": false,
-                "allowedOAuthApps": null
+                "allowedOAuthApps": null,
+                "deniedModelVendors": []
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -24324,6 +24340,14 @@
                   }
                 ],
                 "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
+              },
+              "deniedModelVendors": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["cohere", "falai"]
+                },
+                "description": "Model vendors listed in this list are blocked."
               }
             },
             "additionalProperties": false,
@@ -24420,7 +24444,8 @@
                 "defaultAgentModel": null,
                 "deniedAccessRequests": [],
                 "disableComputerUse": false,
-                "allowedOAuthApps": null
+                "allowedOAuthApps": null,
+                "deniedModelVendors": []
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -24498,7 +24523,8 @@
                 "defaultAgentModel": null,
                 "deniedAccessRequests": [],
                 "disableComputerUse": false,
-                "allowedOAuthApps": null
+                "allowedOAuthApps": null,
+                "deniedModelVendors": []
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -24834,6 +24860,14 @@
                   }
                 ],
                 "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
+              },
+              "deniedModelVendors": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["cohere", "falai"]
+                },
+                "description": "Model vendors listed in this list are blocked."
               }
             },
             "additionalProperties": false,
@@ -28602,6 +28636,15 @@
                       }
                     ],
                     "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
+                  },
+                  "deniedModelVendors": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["cohere", "falai"]
+                    },
+                    "description": "Model vendors listed in this list are blocked."
                   }
                 },
                 "required": [
@@ -28651,7 +28694,8 @@
                   "defaultAgentModel",
                   "deniedAccessRequests",
                   "disableComputerUse",
-                  "allowedOAuthApps"
+                  "allowedOAuthApps",
+                  "deniedModelVendors"
                 ],
                 "additionalProperties": false
               },
@@ -31141,7 +31185,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 46,
+            "maxItems": 47,
             "type": "array",
             "items": {
               "type": "object",
@@ -31193,7 +31237,8 @@
                     "disableKnowledgeBaseExport",
                     "deniedPartialAccessProjectIssues",
                     "disableComputerUse",
-                    "allowedOAuthApps"
+                    "allowedOAuthApps",
+                    "deniedModelVendors"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -31706,7 +31751,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 46,
+            "maxItems": 47,
             "type": "array",
             "items": {
               "type": "object",
@@ -31758,7 +31803,8 @@
                     "disableKnowledgeBaseExport",
                     "deniedPartialAccessProjectIssues",
                     "disableComputerUse",
-                    "allowedOAuthApps"
+                    "allowedOAuthApps",
+                    "deniedModelVendors"
                   ],
                   "description": "Permission restriction changed by approval."
                 },

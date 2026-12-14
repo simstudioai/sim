@@ -207,7 +207,13 @@ describe('access request catalog deployment ceilings', () => {
 
   it('omits blacklisted/retired models, unconfigured endpoints, and private dynamic names', async () => {
     const catalog = await loadAccessRequestCatalog(context)
-    expect([...catalog.providers.keys()]).toEqual(['openai', 'openrouter', 'fireworks'])
+    expect([...catalog.providers.keys()]).toEqual([
+      'openai',
+      'openrouter',
+      'fireworks',
+      'cohere',
+      'falai',
+    ])
     expect([...catalog.models.keys()]).toEqual(['public-model', 'fireworks/public-model'])
     expect([...catalog.knowledgeConnectors.keys()]).toEqual(['available', 'token', 'fallback'])
   })
