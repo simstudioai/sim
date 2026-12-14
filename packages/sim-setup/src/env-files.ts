@@ -82,25 +82,40 @@ function parseValue(raw: string): string {
   return trimmed.replace(/\s+#.*$/, '').trim()
 }
 
-export function parseEnv(content: string): Map<string, string> {
-  const vars = new Map<string, string>()
+function parseVerbatim(content: string): Map<string, string> {
+  const verbatim = new Map<string, string>()
   for (const line of content.split('\n')) {
     const match = LINE_RE.exec(line)
-    if (match) vars.set(match[1], parseValue(match[2]))
+    if (match) verbatim.set(match[1], verbatimValue(match[2]))
   }
-  return vars
+  return verbatim
+}
+
+export function parseEnv(content: string): Map<string, string> {
+  return new Map([...parseVerbatim(content)].map(([key, written]) => [key, parseValue(written)]))
+}
+
+/**
+ * Whether `key` is written with an unescaped `$`, a reference Next, Bun, and
+ * Compose expand against the file it sits in. Its parsed value is the reference
+ * text, not what the app receives.
+ */
+export function holdsReference(file: EnvFile, key: string): boolean {
+  return /(^|[^\\])\$/.test(file.verbatim.get(key) ?? '')
 }
 
 export function readEnvFile(target: EnvTarget): EnvFile {
   const filePath = ENV_PATHS[target]
   const exists = existsSync(filePath)
   const content = exists ? readFileSync(filePath, 'utf8') : ''
-  const verbatim = new Map<string, string>()
-  for (const line of content.split('\n')) {
-    const match = LINE_RE.exec(line)
-    if (match) verbatim.set(match[1], verbatimValue(match[2]))
+  return {
+    target,
+    path: filePath,
+    exists,
+    content,
+    vars: parseEnv(content),
+    verbatim: parseVerbatim(content),
   }
-  return { target, path: filePath, exists, content, vars: parseEnv(content), verbatim }
 }
 
 /**
@@ -145,6 +160,10 @@ function formatEnvValue(key: string, value: string): string {
  * commented-out line, or appends. Returns the new content.
  */
 export function upsertEnv(content: string, key: string, value: string): string {
+  return upsertEnvText(content, key, formatEnvValue(key, value))
+}
+
+function upsertEnvText(content: string, key: string, text: string): string {
   const lines = content.split('\n')
   const activeRe = new RegExp(`^\\s*(?:export\\s+)?${key}\\s*=`)
   const commentedRe = new RegExp(`^#\\s*${key}\\s*=`)
@@ -154,7 +173,7 @@ export function upsertEnv(content: string, key: string, value: string): string {
   }
   const activeIdx = activeIndexes[0] ?? -1
   const idx = activeIdx !== -1 ? activeIdx : lines.findIndex((l) => commentedRe.test(l))
-  const newLine = `${key}=${formatEnvValue(key, value)}`
+  const newLine = `${key}=${text}`
   if (idx === -1) {
     const trailing = lines.length > 0 && lines[lines.length - 1] === ''
     if (trailing) lines.splice(lines.length - 1, 0, newLine)
@@ -165,25 +184,46 @@ export function upsertEnv(content: string, key: string, value: string): string {
   return lines.join('\n')
 }
 
-/** Applies removals and replacements to one in-memory snapshot before it is written. */
+/** The variables a value as written refers to. */
+function referencedNames(written: string | undefined): string[] {
+  return [...(written ?? '').matchAll(/(?<!\\)\$\{?(\w+)/g)].map(([, name]) => name)
+}
+
+/**
+ * Applies removals and replacements to one in-memory snapshot before it is written. A value read
+ * from a reference goes back as that reference, and the variables it uses are not removed.
+ */
 export function reconcileEnvContent(
   content: string,
   remove: readonly string[],
   values: Record<string, string>
 ): string {
-  const replacementKeys = new Set(Object.keys(values))
-  const removalKeys = new Set(remove.filter((key) => !replacementKeys.has(key)))
+  const verbatim = parseVerbatim(content)
+  // A bare `$name` the file does not define is more likely a literal `$` someone is correcting.
+  const isReference = (written: string) =>
+    referencedNames(written).some((name) => written.includes('${') || verbatim.has(name))
   let reconciled = content
+  for (const [key, value] of Object.entries(values)) {
+    const current = verbatim.get(key)
+    const sources = current === undefined ? [...verbatim.values()] : [current]
+    const reference = sources.find((text) => isReference(text) && parseValue(text) === value)
+    if (reference && reference === current) continue
+    reconciled = upsertEnvText(reconciled, key, reference ?? formatEnvValue(key, value))
+  }
+  const removalKeys = new Set(remove)
+  const updated = parseVerbatim(reconciled)
+  const kept = new Set(Object.keys(values))
+  for (const key of kept) {
+    removalKeys.delete(key)
+    for (const name of referencedNames(updated.get(key))) kept.add(name)
+  }
+  return reconciled
     .split('\n')
     .filter((line) => {
       const match = LINE_RE.exec(line)
       return !match || !removalKeys.has(match[1])
     })
     .join('\n')
-  for (const [key, value] of Object.entries(values)) {
-    reconciled = upsertEnv(reconciled, key, value)
-  }
-  return reconciled
 }
 
 /** Computes removals and replacements before writing the env file once. */

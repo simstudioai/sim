@@ -14,8 +14,12 @@ import {
 import { ArrowUp, Paperclip, StopFilled, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
+import { MAX_CHAT_FILES } from '@/lib/api/contracts/chats'
+import { formatFileSize, resolveFileType } from '@/lib/uploads/utils/file'
 import { CHAT_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
 import { PublicChatActionButton } from '@/app/(interfaces)/chat/components/input/public-chat-action-button'
+import { CHAT_MAX_ATTACHMENT_BYTES } from '@/app/(interfaces)/chat/constants'
+import { readFileAsDataUrl } from '@/app/(interfaces)/chat/utils'
 import { isTouchMobileViewport } from '@/hooks/use-is-mobile'
 
 const logger = createLogger('ChatInput')
@@ -32,10 +36,12 @@ interface AttachedFile {
 }
 
 export const ChatInput: React.FC<{
-  onSubmit?: (value: string, files?: AttachedFile[]) => void
-  isStreaming?: boolean
+  /** Resolves to false when the message was not sent, which puts it back in the input. */
+  onSubmit?: (value: string, files?: AttachedFile[]) => Promise<boolean>
+  /** A message is being sent or answered, so another can't be sent yet. */
+  isBusy?: boolean
   onStopStreaming?: () => void
-}> = ({ onSubmit, isStreaming = false, onStopStreaming }) => {
+}> = ({ onSubmit, isBusy = false, onStopStreaming }) => {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const attachmentsRef = useRef<HTMLDivElement>(null)
@@ -53,18 +59,30 @@ export const ChatInput: React.FC<{
     el.style.height = `${Math.min(el.scrollHeight, MAX_TEXTAREA_HEIGHT)}px`
   }, [inputValue])
 
-  const handleFileSelect = async (selectedFiles: FileList | null) => {
+  const loadPreview = async ({ id, file }: AttachedFile) => {
+    try {
+      const dataUrl = await readFileAsDataUrl(file)
+      setAttachedFiles((prev) => prev.map((f) => (f.id === id ? { ...f, dataUrl } : f)))
+    } catch (error) {
+      logger.error('Error reading file:', error)
+    }
+  }
+
+  const handleFileSelect = (selectedFiles: FileList | null) => {
     if (!selectedFiles) return
 
     const newFiles: AttachedFile[] = []
-    const maxSize = 10 * 1024 * 1024
-    const maxFiles = 15
+    const errors: string[] = []
+    let totalSize = attachedFiles.reduce((total, file) => total + file.size, 0)
 
     for (const file of Array.from(selectedFiles)) {
-      if (attachedFiles.length + newFiles.length >= maxFiles) break
+      if (attachedFiles.length + newFiles.length >= MAX_CHAT_FILES) {
+        errors.push(`You can attach up to ${MAX_CHAT_FILES} files`)
+        break
+      }
 
-      if (file.size > maxSize) {
-        setUploadErrors((prev) => [...prev, `${file.name} is too large (max 10MB)`])
+      if (file.size === 0) {
+        errors.push(`${file.name} is empty`)
         continue
       }
 
@@ -72,51 +90,51 @@ export const ChatInput: React.FC<{
         (existing) => existing.name === file.name && existing.size === file.size
       )
       if (isDuplicate) {
-        setUploadErrors((prev) => [...prev, `${file.name} already added`])
+        errors.push(`${file.name} already added`)
         continue
       }
 
-      let dataUrl: string | undefined
-      if (file.type.startsWith('image/')) {
-        try {
-          dataUrl = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader()
-            reader.onload = () => resolve(reader.result as string)
-            reader.onerror = reject
-            reader.readAsDataURL(file)
-          })
-        } catch (error) {
-          logger.error('Error reading file:', error)
-        }
+      if (totalSize + file.size > CHAT_MAX_ATTACHMENT_BYTES) {
+        errors.push(
+          `${file.name} doesn't fit (max ${formatFileSize(CHAT_MAX_ATTACHMENT_BYTES)} in total)`
+        )
+        continue
       }
+      totalSize += file.size
 
       newFiles.push({
         id: generateId(),
         name: file.name,
         size: file.size,
-        type: file.type,
+        type: resolveFileType(file),
         file,
-        dataUrl,
       })
     }
 
-    if (newFiles.length > 0) {
-      setAttachedFiles((prev) => [...prev, ...newFiles])
-      setUploadErrors([])
+    if (newFiles.length > 0) setAttachedFiles((prev) => [...prev, ...newFiles])
+    setUploadErrors(errors)
+    for (const file of newFiles) {
+      if (file.type.startsWith('image/')) void loadPreview(file)
     }
   }
 
   const handleRemoveFile = (fileId: string) => {
     setAttachedFiles((prev) => prev.filter((f) => f.id !== fileId))
+    setUploadErrors([])
   }
 
-  const handleSubmit = () => {
-    if (isStreaming) return
+  const handleSubmit = async () => {
+    if (isBusy) return
     if (!inputValue.trim() && attachedFiles.length === 0) return
-    onSubmit?.(inputValue.trim(), attachedFiles)
     setInputValue('')
     setAttachedFiles([])
     setUploadErrors([])
+
+    const wasSent = await onSubmit?.(inputValue.trim(), attachedFiles)
+    if (wasSent === false) {
+      setInputValue((current) => current || inputValue)
+      setAttachedFiles((current) => (current.length > 0 ? current : attachedFiles))
+    }
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -136,13 +154,13 @@ export const ChatInput: React.FC<{
     textareaRef.current?.focus()
   }
 
-  const canSubmit = (inputValue.trim().length > 0 || attachedFiles.length > 0) && !isStreaming
+  const canSubmit = (inputValue.trim().length > 0 || attachedFiles.length > 0) && !isBusy
 
   return (
     <div className='relative flex w-full shrink-0 items-center justify-center bg-linear-to-t from-[var(--bg)] to-transparent px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:fixed md:right-0 md:bottom-0 md:left-0 md:px-0 md:pb-4'>
       <div className='w-full max-w-3xl md:max-w-[748px]'>
         {uploadErrors.length > 0 && (
-          <div className='mb-3 flex flex-col gap-2'>
+          <div role='alert' className='mb-3 flex flex-col gap-2'>
             {uploadErrors.map((error, idx) => (
               <Badge key={`${error}-${idx}`} variant='red' size='lg' dot className='max-w-full'>
                 {error}
@@ -162,12 +180,12 @@ export const ChatInput: React.FC<{
           onDragEnter={(e) => {
             e.preventDefault()
             e.stopPropagation()
-            if (!isStreaming) setDragCounter((prev) => prev + 1)
+            if (!isBusy) setDragCounter((prev) => prev + 1)
           }}
           onDragOver={(e) => {
             e.preventDefault()
             e.stopPropagation()
-            if (!isStreaming) e.dataTransfer.dropEffect = 'copy'
+            if (!isBusy) e.dataTransfer.dropEffect = 'copy'
           }}
           onDragLeave={(e) => {
             e.preventDefault()
@@ -178,7 +196,7 @@ export const ChatInput: React.FC<{
             e.preventDefault()
             e.stopPropagation()
             setDragCounter(0)
-            if (!isStreaming) handleFileSelect(e.dataTransfer.files)
+            if (!isBusy) handleFileSelect(e.dataTransfer.files)
           }}
         >
           {attachedFiles.length > 0 && (
@@ -252,7 +270,7 @@ export const ChatInput: React.FC<{
                     aria-label='Attach files'
                     variant='quiet'
                     onClick={() => fileInputRef.current?.click()}
-                    disabled={isStreaming || attachedFiles.length >= 15}
+                    disabled={isBusy || attachedFiles.length >= MAX_CHAT_FILES}
                   >
                     <Paperclip className='size-[16px]' />
                   </PublicChatActionButton>
@@ -272,12 +290,12 @@ export const ChatInput: React.FC<{
                   if (fileInputRef.current) fileInputRef.current.value = ''
                 }}
                 className='hidden'
-                disabled={isStreaming}
+                disabled={isBusy}
               />
             </div>
 
             <div className='flex items-center gap-1.5'>
-              {isStreaming ? (
+              {isBusy ? (
                 <PublicChatActionButton
                   variant='primary'
                   onClick={onStopStreaming}

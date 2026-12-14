@@ -963,9 +963,7 @@ export function getAdditionalToolScopes(
   oauth: { provider: string; requiredScopes?: string[] } | undefined
 ): string[] {
   if (!oauth?.requiredScopes) return []
-  const service =
-    getServiceConfigByServiceId(oauth.provider) ?? getServiceConfigByProviderId(oauth.provider)
-  const defaultScopes = service?.defaultToolScopes
+  const defaultScopes = getServiceConfigByProviderId(oauth.provider)?.defaultToolScopes
   if (!defaultScopes) return []
   return oauth.requiredScopes.filter((scope) => !defaultScopes.includes(scope))
 }
