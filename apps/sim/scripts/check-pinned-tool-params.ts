@@ -9,11 +9,12 @@
  * that reads the model's argument first, or spreads the merged params after the pinned value,
  * lets the model replace what the person set, and no runtime check sees it.
  *
- * For every block, operation and block-only field, this pins the field (its seeded default
- * counts: the person saw it and saved the block with it), finds the tool params the transform
- * derives from it, and sends a model value for each. It fails when the model's value replaces
- * the pinned one outright: the output changes and no longer follows the pinned field. A merge
- * that keeps the pinned part (Cal.com's attendee) passes, as does a call the transform rejects.
+ * For every block, operation and block-only field, this pins the field with each value it can
+ * hold (its seeded default counts: the person saw it and saved the block with it), finds the
+ * tool params the transform derives from it, and sends a model value for each. It fails when the
+ * model's value changes the pinned output, unless the output is an object or list that still
+ * follows the pinned field (a merge that keeps the pinned part, as Cal.com's attendee does). A
+ * call the transform rejects passes.
  *
  * A pair where the model is meant to win goes in `ALLOWED` with its reason; an entry that no
  * longer matches fails, so the list cannot go stale.
@@ -218,19 +219,30 @@ for (const block of getAllBlocks()) {
         const baseOther = call(transform, storedOther, {})
         if (!base || !baseOther) continue
 
-        for (const [paramId, param] of Object.entries(toolParams)) {
-          if (param.visibility !== 'user-or-llm' && param.visibility !== 'llm-only') continue
-          if (isNonEmpty(stored[paramId]) || same(base[paramId], baseOther[paramId])) continue
+        const modelParams = Object.entries(toolParams).filter(
+          ([paramId, param]) =>
+            (param.visibility === 'user-or-llm' || param.visibility === 'llm-only') &&
+            !isNonEmpty(stored[paramId])
+        )
+        // Every argument the model could send at once, so a different param that overrides the
+        // pinned one (a "clear" flag) is caught too.
+        const everyArg = Object.fromEntries(
+          modelParams.map(([paramId, param]) => [paramId, modelValue(param.type, base[paramId])])
+        )
+
+        for (const [paramId] of modelParams) {
+          if (same(base[paramId], baseOther[paramId])) continue
           pairsChecked++
-          const probe = { [paramId]: modelValue(param.type, base[paramId]) }
-          const withModel = call(transform, stored, probe)
-          if (!withModel || same(withModel[paramId], base[paramId])) continue
-          // A pinned object or list can take the model's value in and keep its own part (Cal.com's
-          // attendee); it only lost when the output stops following the pinned field.
-          if (isRecordLike(base[paramId]) || Array.isArray(base[paramId])) {
-            const withModelOther = call(transform, storedOther, probe)
-            if (!withModelOther || !same(withModelOther[paramId], withModel[paramId])) continue
-          }
+          const replaced = [{ [paramId]: everyArg[paramId] }, everyArg].some((modelArgs) => {
+            const withModel = call(transform, stored, modelArgs)
+            if (!withModel || same(withModel[paramId], base[paramId])) return false
+            // A pinned object or list can take the model's value in and keep its own part
+            // (Cal.com's attendee); it loses only when the output stops following the field.
+            if (!isRecordLike(base[paramId]) && !Array.isArray(base[paramId])) return true
+            const withModelOther = call(transform, storedOther, modelArgs)
+            return withModelOther !== undefined && same(withModelOther[paramId], withModel[paramId])
+          })
+          if (!replaced) continue
 
           const key = `${block.type}/${operation ?? '-'}/${paramId}<-${field.id}`
           if (key in ALLOWED) {

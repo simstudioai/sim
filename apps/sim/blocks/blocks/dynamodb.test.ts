@@ -20,16 +20,4 @@ describe('DynamoDB on an Agent tool call', () => {
   it('get sends the primary key stored on the tool row', () => {
     expect(toolParams('get', { ...AWS_ARGS, getKey: '{"id":"1"}' }).key).toEqual({ id: '1' })
   })
-
-  it('update keeps the return values the tool row stores over the model', () => {
-    expect(
-      toolParams('update', {
-        ...AWS_ARGS,
-        updateKey: '{"id":"1"}',
-        updateExpression: 'SET #s = :s',
-        updateReturnValues: 'ALL_NEW',
-        returnValues: 'UPDATED_OLD',
-      }).returnValues
-    ).toBe('ALL_NEW')
-  })
 })

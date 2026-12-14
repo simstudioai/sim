@@ -1,5 +1,6 @@
 import { buildCanonicalIndex, isCanonicalPair } from '@sim/workflow-code/catalog/canonical-index'
 import { describe, expect, it } from 'vitest'
+import { AshbyBlock } from '@/blocks/blocks/ashby'
 import { AttioBlock } from '@/blocks/blocks/attio'
 import { ClerkBlock } from '@/blocks/blocks/clerk'
 import { ClickUpBlock } from '@/blocks/blocks/clickup'
@@ -60,6 +61,12 @@ function runToolCall(
 const CASES: ReadonlyArray<
   readonly [BlockConfig, string, Record<string, unknown>, Record<string, unknown>]
 > = [
+  [
+    AshbyBlock,
+    'change_application_source',
+    { changeSourceId: 'src-pinned' },
+    { unsetSource: true },
+  ],
   [AttioBlock, 'list_tasks', { taskFilterCompleted: 'all' }, { isCompleted: true }],
   [ClerkBlock, 'clerk_create_organization', { orgName: 'Pinned Org' }, { name: 'Model Org' }],
   [ClickUpBlock, 'update_task', { archiveAction: 'none' }, { archived: true }],
@@ -117,10 +124,13 @@ const CASES: ReadonlyArray<
 describe('a value pinned under a block-only field on an agent tool', () => {
   for (const [block, operation, stored, modelArgs] of CASES) {
     it(`${block.type} ${operation} keeps it over the model's argument`, () => {
-      const [toolParam] = Object.keys(modelArgs)
       const pinned = runToolCall(block, operation, stored, {})
+      const withModel = runToolCall(block, operation, stored, modelArgs)
 
-      expect(runToolCall(block, operation, stored, modelArgs)[toolParam]).toEqual(pinned[toolParam])
+      expect(withModel).toMatchObject(pinned)
+      for (const toolParam of Object.keys(modelArgs)) {
+        expect(withModel[toolParam]).toEqual(pinned[toolParam])
+      }
     })
   }
 })

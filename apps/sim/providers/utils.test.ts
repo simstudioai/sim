@@ -23,7 +23,6 @@ import { getParamsForToolOperation } from '@/app/workspace/[workspaceId]/w/[work
 import { BitbucketBlock } from '@/blocks/blocks/bitbucket'
 import { CbInsightsV2Block } from '@/blocks/blocks/cbinsights'
 import { CheckrV2Block } from '@/blocks/blocks/checkr'
-import { CodaBlock } from '@/blocks/blocks/coda'
 import { GaugeBlock } from '@/blocks/blocks/gauge'
 import { GoogleSheetsBlock } from '@/blocks/blocks/google_sheets'
 import { GreenhouseV2Block } from '@/blocks/blocks/greenhouse'
@@ -69,7 +68,6 @@ import { bitbucketCreateBranchTool } from '@/tools/bitbucket/create_branch'
 import { cbinsightsSearchFirmographicsTool } from '@/tools/cbinsights/search_firmographics'
 import { checkrCreateReportTool } from '@/tools/checkr/create_report'
 import { checkrListCandidatesTool } from '@/tools/checkr/list_candidates'
-import { codaGetDocTool } from '@/tools/coda/get_doc'
 import { gaugeGetQueryMetadataTool } from '@/tools/gauge/get_query_metadata'
 import { gaugeListAnswersTool } from '@/tools/gauge/list_answers'
 import { gaugeListCitationsTool } from '@/tools/gauge/list_citations'
@@ -2396,7 +2394,6 @@ describe('a value pinned on an agent tool', () => {
   const tools: Record<string, unknown> = {
     [bitbucketCreateBranchTool.id]: bitbucketCreateBranchTool,
     [slackMessageTool.id]: slackMessageTool,
-    [codaGetDocTool.id]: codaGetDocTool,
     [hubspotCreateContactTool.id]: hubspotCreateContactTool,
   }
 
@@ -2429,11 +2426,6 @@ describe('a value pinned on an agent tool', () => {
     const tool = await agentTool(SlackV2Block, 'send', { manualChannel: 'C-PINNED' })
 
     expect(tool.call({ channel: 'C-MODEL', text: 'hi' })).toMatchObject({ channel: 'C-PINNED' })
-  })
-  it('keeps a value pinned under the other member of a pair the model names directly', async () => {
-    const tool = await agentTool(CodaBlock, 'get_doc', { manualDocId: 'doc-pinned' })
-
-    expect(tool.call({ docSelector: 'doc-model' })).toMatchObject({ docId: 'doc-pinned' })
   })
 
   it('drops a block-only field the model sends, which it is never offered', async () => {

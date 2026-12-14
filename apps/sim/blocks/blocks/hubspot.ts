@@ -1759,7 +1759,7 @@ Return ONLY the JSON array of property names - no explanations, no markdown, no 
           }
         })
 
-        // After the copy so the row's List Name and page beat the model's `name`, `count`, `offset`.
+        // After the copy, so the row's List Name and page beat the model's `name`/`count`/`offset`.
         if (listName && operation === 'create_list') {
           cleanParams.name = listName
         }

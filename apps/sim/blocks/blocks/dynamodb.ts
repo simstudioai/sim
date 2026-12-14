@@ -753,7 +753,7 @@ Return ONLY the expression - no explanations.`,
         }
 
         /**
-         * A put or delete's return-values choice. The canvas sends only `ALL_OLD`, as before; a
+         * A put or delete's return-values choice. The canvas sends only `ALL_OLD`; a
          * tool call sends the row's choice (`NONE` included), or the model's when it is blank.
          */
         const writeReturnValues = (field: unknown) => {
