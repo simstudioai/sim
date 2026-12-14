@@ -1,3 +1,5 @@
+import { toStringOrNull } from '@sim/utils/coerce'
+import { toArray } from '@sim/utils/object'
 import {
   type GoogleWorkspaceAdminListTransferApplicationsParams,
   type GoogleWorkspaceAdminListTransferApplicationsResponse,
@@ -74,12 +76,11 @@ export const listTransferApplicationsTool: ToolConfig<
 
   transformResponse: async (response) => {
     const data = await readJson(response)
-    const applications = Array.isArray(data.applications) ? data.applications : []
     return {
       success: true,
       output: {
-        applications: applications.map(mapTransferApplication),
-        nextPageToken: typeof data.nextPageToken === 'string' ? data.nextPageToken : null,
+        applications: toArray(data.applications).map(mapTransferApplication),
+        nextPageToken: toStringOrNull(data.nextPageToken),
       },
     }
   },

@@ -45,7 +45,7 @@ export const unsuspendUserTool: ToolConfig<
 
   request: {
     url: (params) => userPath(params.userKey),
-    method: 'PATCH',
+    method: 'PUT',
     headers: adminHeaders,
     body: () => ({ suspended: false }),
   },

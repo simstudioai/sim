@@ -1,3 +1,5 @@
+import { toStringOrNull } from '@sim/utils/coerce'
+import { toArray } from '@sim/utils/object'
 import {
   type GoogleWorkspaceAdminListUsersParams,
   type GoogleWorkspaceAdminListUsersResponse,
@@ -128,12 +130,11 @@ export const listUsersTool: ToolConfig<
 
   transformResponse: async (response) => {
     const data = await readJson(response)
-    const users = Array.isArray(data.users) ? data.users : []
     return {
       success: true,
       output: {
-        users: users.map(mapUser),
-        nextPageToken: typeof data.nextPageToken === 'string' ? data.nextPageToken : null,
+        users: toArray(data.users).map(mapUser),
+        nextPageToken: toStringOrNull(data.nextPageToken),
       },
     }
   },

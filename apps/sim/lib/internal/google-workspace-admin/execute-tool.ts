@@ -1,5 +1,5 @@
 import { getErrorMessage } from '@sim/utils/errors'
-import { toRecord } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import { z } from 'zod'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { MAX_JSON_API_RESPONSE_BYTES } from '@/lib/core/security/input-validation.server'
@@ -16,7 +16,11 @@ import {
   userPath,
 } from '@/tools/google_workspace_admin/utils'
 
-const optionalText = z.string().optional()
+/** Text the caller may leave out. The editor sends a blank field as `null`. */
+const optionalText = z
+  .string()
+  .nullish()
+  .transform((value) => value ?? undefined)
 
 const updateUserInputSchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
@@ -30,7 +34,7 @@ const updateUserInputSchema = z.object({
   managerEmail: optionalText,
   department: optionalText,
   jobTitle: optionalText,
-  customSchemas: z.unknown().optional(),
+  customSchemas: z.unknown(),
 })
 
 /** A Google API failure, carrying Google's own status and message. */
@@ -54,23 +58,28 @@ async function readGoogleJson(
     label: 'Google Workspace Admin response body',
     signal,
   })
-  let data: Record<string, unknown> = {}
+  let data: unknown
   try {
-    data = toRecord(JSON.parse(text))
-  } catch {}
+    data = JSON.parse(text)
+  } catch {
+    data = undefined
+  }
   if (!response.ok) {
-    const message = toRecord(data.error).message
+    const message = toRecord(toRecord(data).error).message
     throw new GoogleAdminRequestError(
       typeof message === 'string' && message ? message : failure,
       response.status
     )
+  }
+  if (!isRecordLike(data)) {
+    throw new GoogleAdminRequestError(`${failure}: Google sent an unreadable response`, 502)
   }
   return data
 }
 
 /**
  * Update User reads the user first when a manager, department, or job title changes, because
- * Google replaces a whole list on update: the PATCH carries every relation and organization the
+ * Google replaces a whole list on update: the request carries every relation and organization the
  * user already has, with only the manager relation and the primary organization changed.
  */
 export const executeGoogleWorkspaceAdminTool: InternalToolOperationHandler<
@@ -85,24 +94,34 @@ export const executeGoogleWorkspaceAdminTool: InternalToolOperationHandler<
   }
   const parsed = updateUserInputSchema.safeParse(request.input)
   if (!parsed.success) {
-    return Response.json({ success: false, error: 'Invalid request data' }, { status: 400 })
+    const [issue] = parsed.error.issues
+    return Response.json(
+      { success: false, error: `Invalid ${issue.path.join('.')}: ${issue.message}` },
+      { status: 400 }
+    )
   }
   const input = parsed.data
+  let url: string
+  let body: Record<string, unknown>
   try {
-    const url = userPath(input.userKey)
-    const headers = adminHeaders(input)
-    let existing: Record<string, unknown> | undefined
+    url = userPath(input.userKey)
+    body = buildUpdateUserBody(input)
+  } catch (error) {
+    return Response.json({ success: false, error: getErrorMessage(error) }, { status: 400 })
+  }
+  const headers = adminHeaders(input)
+  try {
     if (needsExistingProfileLists(input)) {
       const current = await outboundFetch(`${url}?fields=relations,organizations`, {
         method: 'GET',
         headers,
         signal: request.signal,
       })
-      existing = await readGoogleJson(current, 'Failed to read the user', request.signal)
+      const existing = await readGoogleJson(current, 'Failed to read the user', request.signal)
+      body = buildUpdateUserBody(input, existing)
     }
-    const body = buildUpdateUserBody(input, existing)
     const response = await outboundFetch(url, {
-      method: 'PATCH',
+      method: 'PUT',
       headers,
       body: JSON.stringify(body),
       signal: request.signal,
@@ -115,7 +134,7 @@ export const executeGoogleWorkspaceAdminTool: InternalToolOperationHandler<
       ? 413
       : error instanceof GoogleAdminRequestError
         ? error.status
-        : 400
+        : 500
     return Response.json(
       { success: false, error: getErrorMessage(error, 'Unknown error occurred') },
       { status }

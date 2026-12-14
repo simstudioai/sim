@@ -1,5 +1,6 @@
 import { toBooleanOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike, toArray, toRecord, toRecordOrNull } from '@sim/utils/object'
+import { normalizeStringArray } from '@/lib/core/utils/arrays'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 /** Base URL of the Admin SDK Directory API. */
@@ -73,24 +74,15 @@ export function encodeOrgUnitPath(orgUnitPath: string): string {
     .join('/')
 }
 
-/**
- * Parses a JSON-object param that may arrive as an object or as JSON text, so a value typed
- * in the editor and one passed by a model reach the API the same way.
- */
-function parseJsonObject(value: unknown, paramName: string): Record<string, unknown> | undefined {
+/** A JSON param's value, given as JSON text (the editor) or already parsed (a model). */
+function parseJsonParam(value: unknown, paramName: string): unknown {
   if (value === undefined || value === null || value === '') return undefined
-  let parsed: unknown = value
-  if (typeof value === 'string') {
-    try {
-      parsed = JSON.parse(value)
-    } catch {
-      throw new Error(`${paramName} must be valid JSON`)
-    }
+  if (typeof value !== 'string') return value
+  try {
+    return JSON.parse(value)
+  } catch {
+    throw new Error(`${paramName} must be valid JSON`)
   }
-  if (!isRecordLike(parsed)) {
-    throw new Error(`${paramName} must be a JSON object`)
-  }
-  return parsed
 }
 
 /** Profile fields create and update share: manager, department, job title, custom schemas. */
@@ -142,12 +134,15 @@ export function buildUserProfileFields(
     else organizations[index] = { ...toRecord(organizations[index]), ...changes }
     fields.organizations = organizations
   }
-  const customSchemas = parseJsonObject(params.customSchemas, 'customSchemas')
-  if (customSchemas) fields.customSchemas = customSchemas
+  const customSchemas = parseJsonParam(params.customSchemas, 'customSchemas')
+  if (customSchemas !== undefined) {
+    if (!isRecordLike(customSchemas)) throw new Error('customSchemas must be a JSON object')
+    fields.customSchemas = customSchemas
+  }
   return fields
 }
 
-/** The params Update User reads, as the operation receives them. */
+/** The fields Update User can change. */
 export interface GoogleWorkspaceUpdateUserFields extends GoogleWorkspaceUserProfileParams {
   primaryEmail?: string
   givenName?: string
@@ -158,7 +153,7 @@ export interface GoogleWorkspaceUpdateUserFields extends GoogleWorkspaceUserProf
 }
 
 /**
- * The PATCH body for Update User. `existing` is the user before the change, needed only when
+ * The request body for Update User. `existing` is the user before the change, needed only when
  * {@link needsExistingProfileLists} says a list must be merged. Throws when nothing would change.
  */
 export function buildUpdateUserBody(
@@ -215,10 +210,6 @@ export interface GoogleWorkspaceUser {
   customSchemas: Record<string, unknown> | null
 }
 
-function stringsOnly(value: unknown): string[] {
-  return toArray(value).filter((entry): entry is string => typeof entry === 'string')
-}
-
 /** Maps a Directory API User resource to the fields the tools document. */
 export function mapUser(raw: unknown): GoogleWorkspaceUser {
   const user = toRecord(raw)
@@ -246,7 +237,7 @@ export function mapUser(raw: unknown): GoogleWorkspaceUser {
     changePasswordAtNextLogin: toBooleanOrNull(user.changePasswordAtNextLogin),
     recoveryEmail: toStringOrNull(user.recoveryEmail),
     recoveryPhone: toStringOrNull(user.recoveryPhone),
-    aliases: stringsOnly(user.aliases),
+    aliases: normalizeStringArray(user.aliases),
     relations: toArray(user.relations),
     organizations: toArray(user.organizations),
     customSchemas: toRecordOrNull(user.customSchemas),
@@ -308,7 +299,7 @@ function mapTransferParams(raw: unknown): GoogleWorkspaceTransferParam[] {
     const param = toRecord(entry)
     return {
       key: toStringOrNull(param.key),
-      value: stringsOnly(param.value),
+      value: normalizeStringArray(param.value),
     }
   })
 }
@@ -381,26 +372,23 @@ export function licenseSkuPath(productId: string, skuId: string): string {
 export function parseTransferParams(
   value: unknown
 ): Array<{ key: string; value: string[] }> | undefined {
-  if (value === undefined || value === null || value === '') return undefined
-  let parsed: unknown = value
-  if (typeof value === 'string') {
-    try {
-      parsed = JSON.parse(value)
-    } catch {
-      throw new Error('applicationTransferParams must be valid JSON')
-    }
-  }
+  const parsed = parseJsonParam(value, 'applicationTransferParams')
+  if (parsed === undefined) return undefined
   if (!Array.isArray(parsed)) {
     throw new Error('applicationTransferParams must be a JSON array')
   }
   return parsed.map((entry) => {
     const param = toRecord(entry)
-    const values = Array.isArray(param.value) ? param.value : [param.value]
-    if (typeof param.key !== 'string' || !param.key || values.some((v) => typeof v !== 'string')) {
+    const values: unknown[] = Array.isArray(param.value) ? param.value : [param.value]
+    if (
+      typeof param.key !== 'string' ||
+      !param.key ||
+      !values.every((entry): entry is string => typeof entry === 'string')
+    ) {
       throw new Error(
         'Each transfer parameter needs a string key and a list of string values, such as {"key": "PRIVACY_LEVEL", "value": ["PRIVATE", "SHARED"]}'
       )
     }
-    return { key: param.key, value: values as string[] }
+    return { key: param.key, value: values }
   })
 }

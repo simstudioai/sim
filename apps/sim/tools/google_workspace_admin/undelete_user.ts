@@ -44,7 +44,8 @@ export const undeleteUserTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Org unit to restore the user into, such as /Sales. Defaults to the top level',
+      description:
+        'Org unit to restore the user into, such as /Sales. Leave blank to let Google choose',
     },
   },
 
@@ -52,7 +53,10 @@ export const undeleteUserTool: ToolConfig<
     url: (params) => `${userPath(params.userKey)}/undelete`,
     method: 'POST',
     headers: adminHeaders,
-    body: (params) => ({ orgUnitPath: params.orgUnitPath?.trim() || '/' }),
+    body: (params) => {
+      const orgUnitPath = params.orgUnitPath?.trim()
+      return orgUnitPath ? { orgUnitPath } : {}
+    },
   },
 
   transformResponse: async () => {

@@ -3,6 +3,7 @@ import type {
   GoogleWorkspaceLicenseAssignment,
   GoogleWorkspaceOrgUnit,
   GoogleWorkspaceTransferApplication,
+  GoogleWorkspaceUpdateUserFields,
   GoogleWorkspaceUser,
   GoogleWorkspaceUserProfileParams,
 } from '@/tools/google_workspace_admin/utils'
@@ -49,14 +50,7 @@ export interface GoogleWorkspaceAdminCreateUserParams
 
 export interface GoogleWorkspaceAdminUpdateUserParams
   extends UserKeyParams,
-    GoogleWorkspaceUserProfileParams {
-  primaryEmail?: string
-  givenName?: string
-  familyName?: string
-  orgUnitPath?: string
-  recoveryEmail?: string
-  recoveryPhone?: string
-}
+    GoogleWorkspaceUpdateUserFields {}
 
 export type GoogleWorkspaceAdminUserKeyParams = UserKeyParams
 

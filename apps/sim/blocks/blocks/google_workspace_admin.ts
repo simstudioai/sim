@@ -30,6 +30,16 @@ const CREATE_OR_UPDATE_USER = [
   'google_workspace_admin_update_user',
 ]
 
+const PASSWORD_OPERATIONS = [
+  'google_workspace_admin_create_user',
+  'google_workspace_admin_reset_password',
+]
+
+const CREATE_OR_UPDATE_ORG_UNIT = [
+  'google_workspace_admin_create_org_unit',
+  'google_workspace_admin_update_org_unit',
+]
+
 const ORG_UNIT_KEY_OPERATIONS = [
   'google_workspace_admin_get_org_unit',
   'google_workspace_admin_update_org_unit',
@@ -47,6 +57,8 @@ const LICENSE_USER_OPERATIONS = [
   'google_workspace_admin_get_license',
   'google_workspace_admin_remove_license',
 ]
+
+const LICENSE_OPERATIONS = [...LICENSE_USER_OPERATIONS, 'google_workspace_admin_list_licenses']
 
 const LIST_OPERATIONS = [
   'google_workspace_admin_list_users',
@@ -263,11 +275,11 @@ export const GoogleWorkspaceAdminBlock: BlockConfig = {
       placeholder: 'Enter a password of 8 to 100 characters',
       condition: {
         field: 'operation',
-        value: ['google_workspace_admin_create_user', 'google_workspace_admin_reset_password'],
+        value: PASSWORD_OPERATIONS,
       },
       required: {
         field: 'operation',
-        value: ['google_workspace_admin_create_user', 'google_workspace_admin_reset_password'],
+        value: PASSWORD_OPERATIONS,
       },
     },
     {
@@ -276,7 +288,7 @@ export const GoogleWorkspaceAdminBlock: BlockConfig = {
       type: 'switch',
       condition: {
         field: 'operation',
-        value: ['google_workspace_admin_create_user', 'google_workspace_admin_reset_password'],
+        value: PASSWORD_OPERATIONS,
       },
     },
     {
@@ -363,7 +375,7 @@ export const GoogleWorkspaceAdminBlock: BlockConfig = {
       placeholder: 'West',
       condition: {
         field: 'operation',
-        value: ['google_workspace_admin_create_org_unit', 'google_workspace_admin_update_org_unit'],
+        value: CREATE_OR_UPDATE_ORG_UNIT,
       },
       required: { field: 'operation', value: 'google_workspace_admin_create_org_unit' },
     },
@@ -374,7 +386,7 @@ export const GoogleWorkspaceAdminBlock: BlockConfig = {
       placeholder: '/ for the top level, or /Sales',
       condition: {
         field: 'operation',
-        value: ['google_workspace_admin_create_org_unit', 'google_workspace_admin_update_org_unit'],
+        value: CREATE_OR_UPDATE_ORG_UNIT,
       },
       required: { field: 'operation', value: 'google_workspace_admin_create_org_unit' },
     },
@@ -385,7 +397,7 @@ export const GoogleWorkspaceAdminBlock: BlockConfig = {
       placeholder: 'Enter a description of the org unit',
       condition: {
         field: 'operation',
-        value: ['google_workspace_admin_create_org_unit', 'google_workspace_admin_update_org_unit'],
+        value: CREATE_OR_UPDATE_ORG_UNIT,
       },
     },
     {
@@ -408,11 +420,11 @@ export const GoogleWorkspaceAdminBlock: BlockConfig = {
       placeholder: 'Google-Apps',
       condition: {
         field: 'operation',
-        value: [...LICENSE_USER_OPERATIONS, 'google_workspace_admin_list_licenses'],
+        value: LICENSE_OPERATIONS,
       },
       required: {
         field: 'operation',
-        value: [...LICENSE_USER_OPERATIONS, 'google_workspace_admin_list_licenses'],
+        value: LICENSE_OPERATIONS,
       },
     },
     {
@@ -422,7 +434,7 @@ export const GoogleWorkspaceAdminBlock: BlockConfig = {
       placeholder: '1010020027',
       condition: {
         field: 'operation',
-        value: [...LICENSE_USER_OPERATIONS, 'google_workspace_admin_list_licenses'],
+        value: LICENSE_OPERATIONS,
       },
       required: { field: 'operation', value: LICENSE_USER_OPERATIONS },
     },
@@ -663,7 +675,6 @@ Return ONLY the query string.`,
           maxResults: parseOptionalNumberInput(params.maxResults, 'Max Results', {
             integer: true,
             min: 1,
-            max: 1000,
           }),
           changePasswordAtNextLogin: parseOptionalBooleanInput(params.changePasswordAtNextLogin),
           showDeleted: parseOptionalBooleanInput(params.showDeleted),

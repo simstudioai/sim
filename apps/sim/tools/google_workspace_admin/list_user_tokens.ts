@@ -1,5 +1,6 @@
 import { toBooleanOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { toArray, toRecord } from '@sim/utils/object'
+import { normalizeStringArray } from '@/lib/core/utils/arrays'
 import type {
   GoogleWorkspaceAdminListTokensResponse,
   GoogleWorkspaceAdminUserKeyParams,
@@ -56,7 +57,7 @@ export const listUserTokensTool: ToolConfig<
       return {
         clientId: toStringOrNull(token.clientId),
         displayText: toStringOrNull(token.displayText),
-        scopes: toArray(token.scopes).filter((scope): scope is string => typeof scope === 'string'),
+        scopes: normalizeStringArray(token.scopes),
         anonymous: toBooleanOrNull(token.anonymous),
         nativeApp: toBooleanOrNull(token.nativeApp),
       }

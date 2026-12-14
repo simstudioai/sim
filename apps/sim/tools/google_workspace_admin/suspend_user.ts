@@ -18,8 +18,7 @@ export const suspendUserTool: ToolConfig<
 > = {
   id: 'google_workspace_admin_suspend_user',
   name: 'Google Workspace Suspend User',
-  description:
-    'Suspend a Google Workspace user so they cannot sign in. Their data and licenses are kept',
+  description: 'Suspend a Google Workspace user so they cannot sign in. Their data is kept',
   version: '1.0.0',
   effect: 'write',
 
@@ -46,7 +45,7 @@ export const suspendUserTool: ToolConfig<
 
   request: {
     url: (params) => userPath(params.userKey),
-    method: 'PATCH',
+    method: 'PUT',
     headers: adminHeaders,
     body: () => ({ suspended: true }),
   },

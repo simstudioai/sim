@@ -59,7 +59,7 @@ export const resetPasswordTool: ToolConfig<
 
   request: {
     url: (params) => userPath(params.userKey),
-    method: 'PATCH',
+    method: 'PUT',
     headers: adminHeaders,
     body: (params) => ({
       password: params.password,

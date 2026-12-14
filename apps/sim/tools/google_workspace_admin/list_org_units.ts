@@ -1,3 +1,4 @@
+import { toArray } from '@sim/utils/object'
 import {
   type GoogleWorkspaceAdminListOrgUnitsParams,
   type GoogleWorkspaceAdminListOrgUnitsResponse,
@@ -69,8 +70,7 @@ export const listOrgUnitsTool: ToolConfig<
 
   transformResponse: async (response) => {
     const data = await readJson(response)
-    const units = Array.isArray(data.organizationUnits) ? data.organizationUnits : []
-    return { success: true, output: { orgUnits: units.map(mapOrgUnit) } }
+    return { success: true, output: { orgUnits: toArray(data.organizationUnits).map(mapOrgUnit) } }
   },
 
   outputs: {
