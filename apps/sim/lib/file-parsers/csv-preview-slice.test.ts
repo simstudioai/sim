@@ -23,6 +23,28 @@ function csvWithRows(dataRows: number): string {
 }
 
 describe('getCsvPreviewSlice', () => {
+  it.each([';', '\t'])('ignores quoted punctuation when detecting the %j delimiter', async (sep) => {
+    mockDownloadFileStream.mockResolvedValue(
+      streamOf('"City, ""State"", Country"' + sep + 'Count\nParis' + sep + '3\n')
+    )
+    await expect(getCsvPreviewSlice(args)).resolves.toEqual({
+      headers: ['City, "State", Country', 'Count'],
+      rows: [['Paris', '3']],
+      truncated: false,
+    })
+  })
+
+  it.each([';', '\t'])('preserves an inch mark in an unquoted %j header', async (sep) => {
+    mockDownloadFileStream.mockResolvedValue(
+      streamOf('Width (in 1/2")' + sep + 'Count\n2' + sep + '3\n')
+    )
+    await expect(getCsvPreviewSlice(args)).resolves.toEqual({
+      headers: ['Width (in 1/2")', 'Count'],
+      rows: [['2', '3']],
+      truncated: false,
+    })
+  })
+
   it('caps at CSV_PREVIEW_MAX_ROWS and flags truncated', async () => {
     mockDownloadFileStream.mockResolvedValue(streamOf(csvWithRows(CSV_PREVIEW_MAX_ROWS + 500)))
     const slice = await getCsvPreviewSlice(args)
