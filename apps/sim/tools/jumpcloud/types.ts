@@ -1,6 +1,7 @@
 import type {
   JumpCloudDevice,
   JumpCloudUser,
+  mapJumpCloudApplication,
   mapJumpCloudGraphObject,
   mapJumpCloudGroup,
 } from '@/tools/jumpcloud/utils'
@@ -169,4 +170,36 @@ export interface JumpCloudRunCommandResponse extends ToolResponse {
 
 export interface JumpCloudDeleteUserParams extends JumpCloudUserIdParams {
   confirmDeleteUser: boolean
+}
+
+export interface JumpCloudListApplicationsParams extends JumpCloudAuthParams, JumpCloudPageParams {
+  filter?: string
+}
+
+export interface JumpCloudListApplicationsResponse extends ToolResponse {
+  output: { applications: ReturnType<typeof mapJumpCloudApplication>[]; totalCount: number | null }
+}
+
+export interface JumpCloudApplicationIdParams extends JumpCloudAuthParams {
+  applicationId: string
+}
+
+export interface JumpCloudApplicationIdPageParams
+  extends JumpCloudApplicationIdParams,
+    JumpCloudPageParams {}
+
+export interface JumpCloudApplicationGroupParams extends JumpCloudApplicationIdParams {
+  groupId: string
+}
+
+export interface JumpCloudApplicationGroupResponse extends ToolResponse {
+  output: { applicationId: string; groupId: string; success: boolean }
+}
+
+export interface JumpCloudApplicationUserParams extends JumpCloudApplicationIdParams {
+  userId: string
+}
+
+export interface JumpCloudApplicationUserResponse extends ToolResponse {
+  output: { applicationId: string; userId: string; success: boolean }
 }

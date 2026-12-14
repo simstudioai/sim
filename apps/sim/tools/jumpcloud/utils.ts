@@ -2,6 +2,7 @@ import { toBooleanOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike, toArray, toRecord } from '@sim/utils/object'
 import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
 import type {
+  JumpCloudApplicationIdParams,
   JumpCloudAuthParams,
   JumpCloudPageParams,
   JumpCloudUserActionResponse,
@@ -10,6 +11,7 @@ import type {
 } from '@/tools/jumpcloud/types'
 import { defineCredentialRegions } from '@/tools/shared/credential-regions'
 import type { OutputProperty, ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 /**
  * JumpCloud's three hosting regions. The v1 and v2 directory APIs answer on the console host;
@@ -629,3 +631,44 @@ export const JUMPCLOUD_DEVICE_ACTION_OUTPUTS = {
     description: 'Whether JumpCloud accepted the action; an offline device runs it when it returns',
   },
 } as const satisfies Record<string, OutputProperty>
+
+/** A JumpCloud SSO application, leaving out its `config` and `sso`, which hold connection settings. */
+export function mapJumpCloudApplication(value: unknown) {
+  const application = toRecord(value)
+  return {
+    id: toStringOrNull(application._id),
+    name: toStringOrNull(application.name),
+    displayName: toStringOrNull(application.displayName),
+    displayLabel: toStringOrNull(application.displayLabel),
+    description: toStringOrNull(application.description),
+    active: toBooleanOrNull(application.active),
+    ssoUrl: toStringOrNull(application.ssoUrl),
+    created: toStringOrNull(application.created),
+  }
+}
+
+export const JUMPCLOUD_APPLICATION_PROPERTIES = {
+  id: { type: 'string', description: 'Application ID', nullable: true },
+  name: { type: 'string', description: 'Application name', nullable: true },
+  displayName: { type: 'string', description: 'Display name', nullable: true },
+  displayLabel: { type: 'string', description: 'Display label', nullable: true },
+  description: { type: 'string', description: 'Application description', nullable: true },
+  active: { type: 'boolean', description: 'Whether the application is active', nullable: true },
+  ssoUrl: { type: 'string', description: 'Single sign-on URL', nullable: true },
+  created: { type: 'string', description: 'When the application was added', nullable: true },
+} as const satisfies Record<string, OutputProperty>
+
+export const JUMPCLOUD_APPLICATION_ID_PARAM = {
+  type: 'string',
+  required: true,
+  visibility: 'user-or-llm',
+  description: 'JumpCloud application ID, as returned by List Applications',
+} as const satisfies ToolConfig['params'][string]
+
+/** The URL that manages an application's direct associations with user groups and users. */
+export function jumpcloudApplicationAccessUrl(params: JumpCloudApplicationIdParams): string {
+  return jumpcloudV2Url(
+    params,
+    `/applications/${safeUrlPathSegment(params.applicationId, 'applicationId')}/associations`
+  )
+}

@@ -5912,6 +5912,10 @@ const toolIds: string[] = JSON.parse(
 ,\
 "jumpcloud_activate_user"\
 ,\
+"jumpcloud_add_group_to_application"\
+,\
+"jumpcloud_add_user_to_application"\
+,\
 "jumpcloud_add_user_to_group"\
 ,\
 "jumpcloud_create_user"\
@@ -5926,6 +5930,10 @@ const toolIds: string[] = JSON.parse(
 ,\
 "jumpcloud_get_user"\
 ,\
+"jumpcloud_list_application_groups"\
+,\
+"jumpcloud_list_applications"\
+,\
 "jumpcloud_list_device_users"\
 ,\
 "jumpcloud_list_group_members"\
@@ -5939,6 +5947,10 @@ const toolIds: string[] = JSON.parse(
 "jumpcloud_lock_device"\
 ,\
 "jumpcloud_query_events"\
+,\
+"jumpcloud_remove_group_from_application"\
+,\
+"jumpcloud_remove_user_from_application"\
 ,\
 "jumpcloud_remove_user_from_group"\
 ,\

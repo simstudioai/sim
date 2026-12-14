@@ -17,12 +17,24 @@ const USER_ID_OPERATIONS = [
   'jumpcloud_add_user_to_group',
   'jumpcloud_remove_user_from_group',
   'jumpcloud_delete_user',
+  'jumpcloud_add_user_to_application',
+  'jumpcloud_remove_user_from_application',
 ]
 
 const GROUP_ID_OPERATIONS = [
   'jumpcloud_list_group_members',
   'jumpcloud_add_user_to_group',
   'jumpcloud_remove_user_from_group',
+  'jumpcloud_add_group_to_application',
+  'jumpcloud_remove_group_from_application',
+]
+
+const APPLICATION_ID_OPERATIONS = [
+  'jumpcloud_list_application_groups',
+  'jumpcloud_add_group_to_application',
+  'jumpcloud_remove_group_from_application',
+  'jumpcloud_add_user_to_application',
+  'jumpcloud_remove_user_from_application',
 ]
 
 const DEVICE_ID_OPERATIONS = [
@@ -45,6 +57,8 @@ const PAGED_OPERATIONS = [
   'jumpcloud_list_user_memberships',
   'jumpcloud_list_user_devices',
   'jumpcloud_list_device_users',
+  'jumpcloud_list_applications',
+  'jumpcloud_list_application_groups',
 ]
 
 const EVENTS_OPERATION = 'jumpcloud_query_events'
@@ -101,7 +115,7 @@ export const JumpCloudBlock: BlockConfig = {
   name: 'JumpCloud',
   description: 'Manage JumpCloud users, groups, and devices',
   longDescription:
-    'Onboard and offboard people in JumpCloud: find, create, update, activate, suspend, and delete users, unlock accounts, reset MFA, expire passwords, manage user group membership, look up devices and who can sign in to them, lock, restart, or erase Windows and Linux devices, run saved commands, and query Directory Insights events.',
+    'Onboard and offboard people in JumpCloud: find, create, update, activate, suspend, and delete users, unlock accounts, reset MFA, expire passwords, manage user group membership and application access, look up devices and who can sign in to them, lock, restart, or erase Windows and Linux devices, run saved commands, and query Directory Insights events.',
   docsLink: 'https://docs.sim.ai/integrations/jumpcloud',
   category: 'tools',
   integrationType: IntegrationType.Security,
@@ -150,6 +164,26 @@ export const JumpCloudBlock: BlockConfig = {
         jumpcloud_list_device_users: [
           { text: 'List users of device', field: 'deviceId', core: true },
         ],
+        jumpcloud_list_applications: ['List applications'],
+        jumpcloud_list_application_groups: [
+          { text: 'List groups with access to application', field: 'applicationId', core: true },
+        ],
+        jumpcloud_add_group_to_application: [
+          { text: 'Add group', field: 'groupId', core: true },
+          { text: 'to application', field: 'applicationId', core: true },
+        ],
+        jumpcloud_remove_group_from_application: [
+          { text: 'Remove group', field: 'groupId', core: true },
+          { text: 'from application', field: 'applicationId', core: true },
+        ],
+        jumpcloud_add_user_to_application: [
+          { text: 'Add user', field: 'userId', core: true },
+          { text: 'to application', field: 'applicationId', core: true },
+        ],
+        jumpcloud_remove_user_from_application: [
+          { text: 'Remove user', field: 'userId', core: true },
+          { text: 'from application', field: 'applicationId', core: true },
+        ],
         jumpcloud_lock_device: [{ text: 'Lock device', field: 'deviceId', core: true }],
         jumpcloud_restart_device: [{ text: 'Restart device', field: 'deviceId', core: true }],
         jumpcloud_erase_device: [{ text: 'Erase device', field: 'deviceId', core: true }],
@@ -189,6 +223,12 @@ export const JumpCloudBlock: BlockConfig = {
         { label: 'Get Device', id: 'jumpcloud_get_device' },
         { label: 'List User Devices', id: 'jumpcloud_list_user_devices' },
         { label: 'List Device Users', id: 'jumpcloud_list_device_users' },
+        { label: 'List Applications', id: 'jumpcloud_list_applications' },
+        { label: 'List Application Groups', id: 'jumpcloud_list_application_groups' },
+        { label: 'Add Group to Application', id: 'jumpcloud_add_group_to_application' },
+        { label: 'Remove Group from Application', id: 'jumpcloud_remove_group_from_application' },
+        { label: 'Add User to Application', id: 'jumpcloud_add_user_to_application' },
+        { label: 'Remove User from Application', id: 'jumpcloud_remove_user_from_application' },
         { label: 'Query Events', id: 'jumpcloud_query_events' },
         { label: 'Lock Device', id: 'jumpcloud_lock_device' },
         { label: 'Restart Device', id: 'jumpcloud_restart_device' },
@@ -254,6 +294,21 @@ export const JumpCloudBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'name:eq:Engineering',
       condition: { field: 'operation', value: 'jumpcloud_list_user_groups' },
+    },
+    {
+      id: 'applicationFilter',
+      title: 'Filter',
+      type: 'short-input',
+      placeholder: 'displayLabel:$eq:Slack',
+      condition: { field: 'operation', value: 'jumpcloud_list_applications' },
+    },
+    {
+      id: 'applicationId',
+      title: 'Application ID',
+      type: 'short-input',
+      placeholder: 'JumpCloud application ID',
+      condition: { field: 'operation', value: APPLICATION_ID_OPERATIONS },
+      required: { field: 'operation', value: APPLICATION_ID_OPERATIONS },
     },
     {
       id: 'userId',
@@ -527,6 +582,12 @@ export const JumpCloudBlock: BlockConfig = {
       'jumpcloud_get_device',
       'jumpcloud_list_user_devices',
       'jumpcloud_list_device_users',
+      'jumpcloud_list_applications',
+      'jumpcloud_list_application_groups',
+      'jumpcloud_add_group_to_application',
+      'jumpcloud_remove_group_from_application',
+      'jumpcloud_add_user_to_application',
+      'jumpcloud_remove_user_from_application',
       'jumpcloud_query_events',
       'jumpcloud_lock_device',
       'jumpcloud_restart_device',
@@ -545,14 +606,17 @@ export const JumpCloudBlock: BlockConfig = {
             : operation === 'jumpcloud_update_user'
               ? params.updateState
               : undefined
+        const dedicatedFilter =
+          operation === 'jumpcloud_list_user_groups'
+            ? params.groupFilter
+            : operation === 'jumpcloud_list_applications'
+              ? params.applicationFilter
+              : undefined
         return {
           state: blockFieldOrToolArg(context, dedicatedState, params.state),
-          filter:
-            operation === 'jumpcloud_list_user_groups'
-              ? blockFieldOrToolArg(context, params.groupFilter, params.filter)
-              : SEARCH_OPERATIONS.includes(operation)
-                ? emptyToUndefined(params.filter)
-                : undefined,
+          filter: SEARCH_OPERATIONS.includes(operation)
+            ? emptyToUndefined(params.filter)
+            : blockFieldOrToolArg(context, dedicatedFilter, params.filter),
           searchTerm: isEvents
             ? blockFieldOrToolArg(context, params.eventFilter, params.searchTerm)
             : SEARCH_OPERATIONS.includes(operation)
@@ -578,6 +642,11 @@ export const JumpCloudBlock: BlockConfig = {
     userId: { type: 'string', description: 'JumpCloud user ID' },
     groupId: { type: 'string', description: 'JumpCloud user group ID' },
     deviceId: { type: 'string', description: 'JumpCloud device (system) ID' },
+    applicationId: { type: 'string', description: 'JumpCloud application ID' },
+    applicationFilter: {
+      type: 'string',
+      description: 'Application filter as field:$operator:value',
+    },
     commandId: { type: 'string', description: 'JumpCloud command ID' },
     deviceIds: { type: 'string', description: 'Comma-separated devices to run the command on' },
     confirmLock: { type: 'boolean', description: 'Confirm locking the device' },
@@ -629,7 +698,13 @@ export const JumpCloudBlock: BlockConfig = {
     user: { type: 'json', description: 'User, with the same fields as each entry in users' },
     totalCount: { type: 'number', description: 'Total results matching a search' },
     userId: { type: 'string', description: 'User an action was applied to' },
-    groupId: { type: 'string', description: 'User group a membership change applied to' },
+    groupId: { type: 'string', description: 'User group a change applied to' },
+    applications: {
+      type: 'json',
+      description:
+        'Applications (id, name, displayName, displayLabel, description, active, ssoUrl, created)',
+    },
+    applicationId: { type: 'string', description: 'Application an access change applied to' },
     deviceId: { type: 'string', description: 'Device an action was sent to' },
     deviceIds: { type: 'json', description: 'Devices a command was sent to' },
     queueIds: { type: 'json', description: 'IDs of the queued command runs' },
