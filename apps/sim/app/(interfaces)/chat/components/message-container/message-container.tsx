@@ -6,6 +6,7 @@ import { ArrowDown } from '@sim/emcn/icons'
 import {
   type ChatMessage,
   ClientChatMessage,
+  isMessageVisible,
 } from '@/app/(interfaces)/chat/components/message/message'
 
 interface ChatMessageContainerProps {
@@ -29,6 +30,10 @@ export function ChatMessageContainer({
   scrollToBottom,
   chatConfig,
 }: ChatMessageContainerProps) {
+  const lastMessage = messages.at(-1)
+  const isAwaitingReply =
+    isLoading || Boolean(lastMessage?.isStreaming && !isMessageVisible(lastMessage))
+
   return (
     <div className='relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
       <div
@@ -49,7 +54,7 @@ export function ChatMessageContainer({
             messages.map((message) => <ClientChatMessage key={message.id} message={message} />)
           )}
 
-          {isLoading && (
+          {isAwaitingReply && (
             <div className='px-4 py-5'>
               <div className='mx-auto max-w-3xl'>
                 <div className='flex'>
