@@ -584,9 +584,9 @@ export function buildBlockToolParamsTransform(config: {
               isNonEmptyValue(decodedMembers[memberId])
           )
           const sourceIds = [group.basicId, ...group.advancedIds].filter(Boolean) as string[]
-          // Members left at their seeds yield to the model's own value for the canonical param.
+          // Members left at their seeds yield to the model's own value for the canonical param,
+          // whichever mode the row saved.
           const modelNamesIt =
-            !explicitMode &&
             !storedIdSet.has(group.canonicalId) &&
             isNonEmptyValue(params[group.canonicalId]) &&
             sourceIds.every(

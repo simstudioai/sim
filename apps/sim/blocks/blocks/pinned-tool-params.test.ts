@@ -33,7 +33,8 @@ function runToolCall(
   block: BlockConfig,
   operation: string,
   stored: Record<string, unknown>,
-  modelArgs: Record<string, unknown>
+  modelArgs: Record<string, unknown>,
+  scopedCanonicalModes?: Record<string, 'basic' | 'advanced'>
 ): Record<string, unknown> {
   const storedParams = { operation, ...stored }
   const { paramsTransform } = buildBlockToolParamsTransform({
@@ -46,7 +47,7 @@ function runToolCall(
     canonicalGroups: Object.values(buildCanonicalIndex(block.subBlocks).groupsById).filter(
       isCanonicalPair
     ),
-    scopedCanonicalModes: undefined,
+    scopedCanonicalModes,
     storedParams,
   })
   if (!paramsTransform) throw new Error(`${block.type} has no tool-call transform`)
@@ -152,6 +153,18 @@ describe('a block-only field left at its seeded value on an agent tool', () => {
       expect(runToolCall(block, operation, stored, modelArgs)).toMatchObject(modelArgs)
     })
   }
+
+  it('sends the model value for a seeded pair whose mode the row saved', () => {
+    expect(
+      runToolCall(
+        OtterBlock,
+        'get_conversation',
+        { includeSelection: 'all' },
+        { include: 'transcript' },
+        { include: 'basic' }
+      )
+    ).toMatchObject({ include: 'transcript' })
+  })
 
   it('still sends the seeded value when the model sends none', () => {
     expect(
