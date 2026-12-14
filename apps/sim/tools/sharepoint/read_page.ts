@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   GraphApiPageFields,
   GraphApiResponse,
@@ -134,9 +135,11 @@ export const readPageTool: ToolConfig<SharepointToolParams, SharepointReadPageRe
 
       let baseUrl: string
       if (pageId) {
-        baseUrl = `https://graph.microsoft.com/v1.0/sites/${encodedSiteId}/pages/${graphPathSegment(pageId, 'pageId')}/microsoft.graph.sitePage`
+        baseUrl = microsoftGraphUrl(
+          `/v1.0/sites/${encodedSiteId}/pages/${graphPathSegment(pageId, 'pageId')}/microsoft.graph.sitePage`
+        )
       } else {
-        baseUrl = `https://graph.microsoft.com/v1.0/sites/${encodedSiteId}/pages/microsoft.graph.sitePage`
+        baseUrl = microsoftGraphUrl(`/v1.0/sites/${encodedSiteId}/pages/microsoft.graph.sitePage`)
       }
 
       const url = new URL(baseUrl)
@@ -240,7 +243,9 @@ export const readPageTool: ToolConfig<SharepointToolParams, SharepointReadPageRe
     if (params?.pageName) {
       const pageData = data.value[0]
       const siteId = optionalTrim(params?.siteId) || optionalTrim(params?.siteSelector) || 'root'
-      const contentUrl = `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/pages/${graphPathSegment(pageData.id, 'pageId')}/microsoft.graph.sitePage?$expand=canvasLayout`
+      const contentUrl = microsoftGraphUrl(
+        `/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/pages/${graphPathSegment(pageData.id, 'pageId')}/microsoft.graph.sitePage?$expand=canvasLayout`
+      )
 
       logger.info('Making API call to get page content for searched page', {
         pageId: pageData.id,
@@ -289,7 +294,9 @@ export const readPageTool: ToolConfig<SharepointToolParams, SharepointReadPageRe
 
     const encodedSiteId = graphPathSegment(siteId, 'siteId')
     for (const pageInfo of data.value) {
-      const contentUrl = `https://graph.microsoft.com/v1.0/sites/${encodedSiteId}/pages/${graphPathSegment(pageInfo.id, 'pageId')}/microsoft.graph.sitePage?$expand=canvasLayout`
+      const contentUrl = microsoftGraphUrl(
+        `/v1.0/sites/${encodedSiteId}/pages/${graphPathSegment(pageInfo.id, 'pageId')}/microsoft.graph.sitePage?$expand=canvasLayout`
+      )
 
       try {
         const contentResponse = await outboundFetch(contentUrl, {

@@ -4,6 +4,7 @@ import {
   isGoogleAuthDisabled,
   isMicrosoftAuthDisabled,
 } from '@/lib/core/config/env-flags'
+import { microsoftSignInProviderOptions } from '@/lib/credentials/microsoft-endpoints'
 import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 
 export async function getOAuthProviderStatus() {
@@ -14,7 +15,9 @@ export async function getOAuthProviderStatus() {
     !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) && !isGoogleAuthDisabled
 
   const microsoftAvailable =
-    !!(env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET) && !isMicrosoftAuthDisabled
+    !!(env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET) &&
+    !isMicrosoftAuthDisabled &&
+    microsoftSignInProviderOptions() !== null
 
   return { githubAvailable, googleAvailable, microsoftAvailable }
 }

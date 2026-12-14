@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   SharepointReadSiteResponse,
   SharepointSite,
@@ -75,11 +76,13 @@ export const listSitesTool: ToolConfig<SharepointToolParams, SharepointReadSiteR
       const siteId = optionalTrim(params.siteId) || optionalTrim(params.siteSelector)
 
       if (groupId) {
-        baseUrl = `https://graph.microsoft.com/v1.0/groups/${graphPathSegment(groupId, 'groupId')}/sites/root`
+        baseUrl = microsoftGraphUrl(
+          `/v1.0/groups/${graphPathSegment(groupId, 'groupId')}/sites/root`
+        )
       } else if (siteId) {
-        baseUrl = `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}`
+        baseUrl = microsoftGraphUrl(`/v1.0/sites/${graphPathSegment(siteId, 'siteId')}`)
       } else {
-        baseUrl = 'https://graph.microsoft.com/v1.0/sites'
+        baseUrl = microsoftGraphUrl('/v1.0/sites')
       }
 
       const url = new URL(baseUrl)

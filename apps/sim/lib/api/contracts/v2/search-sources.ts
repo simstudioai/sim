@@ -4,6 +4,10 @@ import {
   connectorPermissionSummarySchema,
 } from '@/lib/api/contracts/knowledge/connector-permissions'
 import {
+  sourceDiscoveryInputSchema,
+  sourceDiscoveryStatusSchema,
+} from '@/lib/api/contracts/knowledge/source-discovery'
+import {
   noInputSchema,
   nonEmptyIdSchema,
   organizationIdSchema,
@@ -156,4 +160,22 @@ export const v2DeleteSearchSourceContract = defineRouteContract({
       })
     ),
   },
+})
+
+export const v2StartSearchSourceDiscoveryContract = defineRouteContract({
+  method: 'POST',
+  path: `${collectionPath}/discoveries`,
+  params: organizationParams,
+  query: noInputSchema,
+  body: sourceDiscoveryInputSchema,
+  response: { mode: 'json', schema: v2DataResponse(sourceDiscoveryStatusSchema) },
+})
+export const v2GetSearchSourceDiscoveryContract = defineRouteContract({
+  method: 'GET',
+  path: `${collectionPath}/discoveries/[discoveryId]`,
+  params: organizationParams.extend({
+    discoveryId: z.uuid().describe('Identifier returned when starting discovery.'),
+  }),
+  query: noInputSchema,
+  response: { mode: 'json', schema: v2DataResponse(sourceDiscoveryStatusSchema) },
 })

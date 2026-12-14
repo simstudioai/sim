@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdGroupOwnerParams,
   MicrosoftAdRemoveGroupOwnerResponse,
@@ -46,7 +47,9 @@ export const removeGroupOwnerTool: ToolConfig<
       if (!groupId) throw new Error('Group ID is required')
       const ownerId = params.ownerId?.trim()
       if (!ownerId) throw new Error('Owner ID is required')
-      return `https://graph.microsoft.com/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}/owners/${safeUrlPathSegment(ownerId, 'ownerId')}/$ref`
+      return microsoftGraphUrl(
+        `/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}/owners/${safeUrlPathSegment(ownerId, 'ownerId')}/$ref`
+      )
     },
     method: 'DELETE',
     headers: (params) => ({

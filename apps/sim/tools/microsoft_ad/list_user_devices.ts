@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdListDevicesResponse,
   MicrosoftAdListUserDevicesParams,
@@ -82,7 +83,7 @@ export const listUserDevicesTool: ToolConfig<
       if (params.nextLink) return assertGraphNextPageUrlForCollection(params.nextLink, [path])
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      const base = `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/${path}`
+      const base = microsoftGraphUrl(`/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/${path}`)
       return params.top ? `${base}?$top=${params.top}` : base
     },
     method: 'GET',

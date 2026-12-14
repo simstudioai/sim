@@ -930,4 +930,21 @@ describe('Microsoft app credential cloud refusals', () => {
     expect(result.ok ? '' : result.error).toMatch(/Microsoft cloud/)
     expect(result.ok ? '' : result.error).not.toMatch(/reconnect/)
   })
+
+  it('shows the mismatch the credential resolver named, such as both clouds', async () => {
+    const named =
+      'This deployment calls Microsoft Graph in the US Government (GCC High) cloud, but this credential signs in to the Global (including GCC) cloud.'
+    mockResolveServiceAccountToken.mockRejectedValue(
+      new TokenServiceAccountValidationError('cloud_mismatch', 400, undefined, { message: named })
+    )
+
+    const result = await resolveCredentialAccessToken({
+      requestId: 'microsoft-cloud',
+      credentialId: 'microsoft-app-gov',
+      toolId: 'powerbi-tool',
+      userId: 'user-1',
+    })
+
+    expect(result).toMatchObject({ ok: false, status: 400, code: 'cloud_mismatch', error: named })
+  })
 })

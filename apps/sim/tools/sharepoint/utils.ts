@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { toBooleanFromInput } from '@sim/utils/coerce'
 import { toArray } from '@sim/utils/object'
+import { isMicrosoftGraphUrl, microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   CanvasLayout,
   SharepointChangesResponse,
@@ -47,10 +48,11 @@ export function getGraphNextPageUrl(data: object): string | undefined {
   return typeof nextLink === 'string' ? nextLink : undefined
 }
 
+/** Accepts only an `@odata.nextLink` on the deployment's own Microsoft Graph origin. */
 export function assertGraphNextPageUrl(nextPageUrl: string): string {
   const trimmed = nextPageUrl.trim()
   const url = new URL(trimmed)
-  if (url.origin !== 'https://graph.microsoft.com') {
+  if (!isMicrosoftGraphUrl(url)) {
     throw new Error('nextPageUrl must be a Microsoft Graph @odata.nextLink URL')
   }
   return url.toString()
@@ -252,13 +254,11 @@ export const LIST_ITEM_OUTPUT_PROPERTIES: Record<string, OutputProperty> = {
   },
 }
 
-const GRAPH_ROOT = 'https://graph.microsoft.com/v1.0'
-
 /** `…/drives/{driveId}`, rejecting a missing or path-traversing id. */
 export function driveUrl(driveId: unknown): string {
   const id = optionalTrim(driveId)
   if (!id) throw new Error('driveId must be provided')
-  return `${GRAPH_ROOT}/drives/${graphPathSegment(id, 'driveId')}`
+  return microsoftGraphUrl(`/v1.0/drives/${graphPathSegment(id, 'driveId')}`)
 }
 
 /** `…/drives/{driveId}/items/{itemId}`, rejecting a missing or path-traversing id. */
@@ -274,7 +274,9 @@ export function siteListUrl(siteId: unknown, listId: unknown): string {
   const list = optionalTrim(listId)
   if (!site) throw new Error('siteId must be provided')
   if (!list) throw new Error('listId must be provided')
-  return `${GRAPH_ROOT}/sites/${graphPathSegment(site, 'siteId')}/lists/${graphPathSegment(list, 'listId')}`
+  return microsoftGraphUrl(
+    `/v1.0/sites/${graphPathSegment(site, 'siteId')}/lists/${graphPathSegment(list, 'listId')}`
+  )
 }
 
 /**

@@ -7,8 +7,8 @@ import {
   listQuery,
   mapNotebook,
   NOTEBOOK_OUTPUT_PROPERTIES,
-  ONENOTE_BASE_URL,
   ONENOTE_READ_RETRY,
+  oneNoteBaseUrl,
   oneNoteHeaders,
   readGraphList,
 } from '@/tools/microsoft_onenote/utils'
@@ -52,7 +52,7 @@ export const listNotebooksTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `${ONENOTE_BASE_URL}/notebooks${listQuery(params)}`,
+    url: (params) => `${oneNoteBaseUrl()}/notebooks${listQuery(params)}`,
     method: 'GET',
     headers: (params) => oneNoteHeaders(params.accessToken),
     retry: ONENOTE_READ_RETRY,

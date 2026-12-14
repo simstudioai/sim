@@ -562,7 +562,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-meeting-recording',
     label: 'Meeting Notes',
     category: 'Modules',
-    hint: "Revoke meeting recording. Members cannot record a meeting. Read from the organization's default group, because a meeting names no workspace.",
+    hint: 'Revoke meeting recording. Members cannot record a meeting.',
     flag: 'meetings',
   }),
   /**

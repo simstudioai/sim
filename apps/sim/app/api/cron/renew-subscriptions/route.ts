@@ -10,6 +10,7 @@ import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { runDetached } from '@/lib/core/utils/background'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { refreshAccessTokenIfNeeded } from '@/lib/oauth/credential-service'
 import { deliverableWebhookPredicate } from '@/lib/webhooks/delivery-predicate'
 import { getCredentialOwner, getNotificationUrl } from '@/lib/webhooks/provider-subscription-utils'
@@ -44,7 +45,7 @@ async function recreateSubscription(
   const notificationUrl = getNotificationUrl(webhook)
   const expirationDateTime = new Date(Date.now() + MAX_LIFETIME_MINUTES * 60 * 1000).toISOString()
 
-  const res = await outboundFetch('https://graph.microsoft.com/v1.0/subscriptions', {
+  const res = await outboundFetch(microsoftGraphUrl('/v1.0/subscriptions'), {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -118,7 +119,7 @@ async function renewSubscription(
   ).toISOString()
 
   const res = await outboundFetch(
-    `https://graph.microsoft.com/v1.0/subscriptions/${externalSubscriptionId}`,
+    microsoftGraphUrl(`/v1.0/subscriptions/${encodeURIComponent(externalSubscriptionId)}`),
     {
       method: 'PATCH',
       headers: {

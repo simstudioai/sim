@@ -116,4 +116,23 @@ describe('collectSecrets', () => {
       expect(secrets.ENCRYPTION_KEY).toHaveLength(64)
     }
   )
+
+  it('keeps a short CRON_SECRET, which the app accepts, but replaces a short required secret', () => {
+    const vars = new Map([
+      ['CRON_SECRET', 'abc'],
+      ['BETTER_AUTH_SECRET', 'abc'],
+    ])
+
+    const secrets = collectSecrets({
+      target: 'root',
+      path: '.env',
+      exists: true,
+      content: '',
+      vars,
+      verbatim: vars,
+    })
+
+    expect(secrets.CRON_SECRET).toBe('abc')
+    expect(secrets.BETTER_AUTH_SECRET).toHaveLength(64)
+  })
 })

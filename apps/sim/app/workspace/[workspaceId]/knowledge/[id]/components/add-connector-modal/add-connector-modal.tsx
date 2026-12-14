@@ -601,7 +601,13 @@ export function AddConnectorModal({
       {
         knowledgeBaseId,
         connectorType: selectedType,
-        ...(showGitLabPermissions ? { permissionConfig: gitlabPermissions.input } : {}),
+        ...(showGitLabPermissions
+          ? {
+              permissionConfig: gitlabPermissions.input,
+              organizationId: scope.kind === 'organization' ? scope.organizationId : undefined,
+              onDiscovery: gitlabPermissions.setDiscovery,
+            }
+          : {}),
         accessMode: access.accessMode,
         ...(isApiKeyMode
           ? apiKeyValue.trim()
@@ -622,6 +628,7 @@ export function AddConnectorModal({
           onCreated?.(selectedType, connector)
         },
         onError: (err) => {
+          if (err.name === 'AbortError') return
           setError(err.message)
         },
       }
@@ -656,6 +663,7 @@ export function AddConnectorModal({
                 <Chip
                   leftIcon={ArrowLeft}
                   aria-label='Choose another source'
+                  disabled={isCreating}
                   onClick={() => {
                     if (setupDraftKey) useConnectorSetupStore.getState().clearDraft(setupDraftKey)
                     setStep('select-type')

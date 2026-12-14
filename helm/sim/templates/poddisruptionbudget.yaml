@@ -39,7 +39,12 @@ spec:
       {{- include "sim.componentSelectorLabels" (dict "ctx" $ "component" "app") | nindent 6 }}
 {{- end }}
 {{- end }}
-{{- $rtPdbAuto := and (kindIs "invalid" .Values.podDisruptionBudget.enabled) (or (gt (int .Values.realtime.replicaCount) 1) (gt $hpaMin 1)) -}}
+{{- /* Realtime has its own HPA only when autoscaling.realtime.enabled (see hpa.yaml). */ -}}
+{{- $rtHpaMin := 0 -}}
+{{- if and .Values.autoscaling.enabled .Values.autoscaling.realtime.enabled -}}
+{{- $rtHpaMin = $hpaMin -}}
+{{- end -}}
+{{- $rtPdbAuto := and (kindIs "invalid" .Values.podDisruptionBudget.enabled) (or (gt (int .Values.realtime.replicaCount) 1) (gt $rtHpaMin 1)) -}}
 {{- if and .Values.realtime.enabled (or (eq .Values.podDisruptionBudget.enabled true) $rtPdbAuto) }}
 {{- with .Values.podDisruptionBudget }}
 ---

@@ -13,7 +13,7 @@ FROM oven/bun:1.4.4-slim AS base
 # NODE_VERSION pins the exact NodeSource build: this layer is cached, so an
 # unpinned `nodejs` changed only when an unrelated edit forced a rebuild. The
 # `-1nodesource1` suffix selects the `nodejs` package, never `nsolid`, which
-# Provides `nodejs` at the same version numbers. build-base and deps inherit
+# provides `nodejs` at the same version numbers. build-base and deps inherit
 # this stage, so isolated-vm's node-gyp build targets the same Node (and ABI)
 # the runner executes it with.
 ARG NODE_VERSION=24.22.3

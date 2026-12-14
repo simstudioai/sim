@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { OutlookDeleteRuleParams, OutlookResultsResponse } from '@/tools/outlook/types'
 import { outlookGraphHeaders } from '@/tools/outlook/utils'
@@ -38,7 +39,9 @@ export const outlookDeleteRuleTool: ToolConfig<
 
   request: {
     url: (params) =>
-      `https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messageRules/${safeUrlPathSegment(params.ruleId?.trim() ?? '', 'ruleId', { allowSeparators: true })}`,
+      microsoftGraphUrl(
+        `/v1.0/me/mailFolders/inbox/messageRules/${safeUrlPathSegment(params.ruleId?.trim() ?? '', 'ruleId', { allowSeparators: true })}`
+      ),
     method: 'DELETE',
     headers: (params) => outlookGraphHeaders(params.accessToken),
   },
