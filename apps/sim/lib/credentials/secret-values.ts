@@ -68,7 +68,8 @@ export async function setWorkspaceSecret(params: {
 
     await createWorkspaceEnvCredentials({
       workspaceId,
-      newKeys: [name],
+      newKeys: existed ? [] : [name],
+      rotatedKeys: existed ? [name] : [],
       actingUserId: userId,
       updatedAt,
       executor: tx,

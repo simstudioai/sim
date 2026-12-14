@@ -13,7 +13,7 @@ import {
 import { permissionSatisfies } from '@sim/platform-authz/workspace'
 import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { and, asc, eq, inArray, isNotNull, isNull, notInArray, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { isManagedCredentialGroupBindingLive } from '@/lib/credential-groups/credentials'
 import { lockPersonalEnvMap } from '@/lib/credentials/env-locks'
@@ -427,19 +427,95 @@ export async function syncWorkspaceEnvCredentials(params: {
 }
 
 /**
- * Creates credential records and bulk-inserts memberships for newly added workspace env keys.
- * Use this instead of `syncWorkspaceEnvCredentials` when the caller knows exactly which keys are new.
+ * Hands workspace env records that existed before their key had a value to the person saving the
+ * first value. The credentials API creates a record for any name and makes its creator the
+ * record's admin, so without this, whoever reserved a name could read the value a workspace admin
+ * later saves under it. Unless the saver created the record, the saver becomes its admin and every
+ * other admin a member. Revoked memberships stay revoked.
+ */
+async function giveReservedWorkspaceEnvCredentialsToSaver(params: {
+  workspaceId: string
+  envKeys: string[]
+  actingUserId: string
+  now: Date
+  executor: DbOrTx
+}): Promise<void> {
+  const { workspaceId, envKeys, actingUserId, now, executor } = params
+
+  const reserved = await executor
+    .select({ id: credential.id, createdBy: credential.createdBy })
+    .from(credential)
+    .where(
+      and(
+        eq(credential.workspaceId, workspaceId),
+        eq(credential.type, 'env_workspace'),
+        inArray(credential.envKey, envKeys)
+      )
+    )
+  const credentialIds = reserved
+    .filter((row) => row.createdBy !== actingUserId)
+    .map((row) => row.id)
+
+  for (const ids of chunkArray(credentialIds, ENV_CREDENTIAL_WRITE_CHUNK_SIZE)) {
+    await executor
+      .update(credentialMember)
+      .set({ role: 'member', updatedAt: now })
+      .where(
+        and(
+          inArray(credentialMember.credentialId, ids),
+          eq(credentialMember.role, 'admin'),
+          ne(credentialMember.userId, actingUserId)
+        )
+      )
+    await executor
+      .insert(credentialMember)
+      .values(
+        ids.map((credentialId) => ({
+          id: generateId(),
+          credentialId,
+          userId: actingUserId,
+          role: 'admin' as const,
+          status: 'active' as const,
+          joinedAt: now,
+          invitedBy: actingUserId,
+          createdAt: now,
+          updatedAt: now,
+        }))
+      )
+      .onConflictDoUpdate({
+        target: [credentialMember.credentialId, credentialMember.userId],
+        set: {
+          role: 'admin',
+          status: 'active',
+          joinedAt: sql`COALESCE(${credentialMember.joinedAt}, excluded.joined_at)`,
+          updatedAt: now,
+        },
+      })
+  }
+}
+
+/**
+ * Creates credential records and bulk-inserts memberships for the workspace env keys a save just
+ * wrote. Use this instead of `syncWorkspaceEnvCredentials` when the caller knows exactly which keys
+ * the save wrote and which of them had no value before it.
  */
 export async function createWorkspaceEnvCredentials(params: {
   workspaceId: string
+  /** Keys that had no stored value before this save. */
   newKeys: string[]
+  /**
+   * Keys that already had a stored value. One stored before the credential ACL has no record and
+   * gets one; an existing record keeps its roles.
+   */
+  rotatedKeys?: string[]
   actingUserId: string
   updatedAt?: Date
   executor?: DbOrTx
 }): Promise<void> {
-  const { workspaceId, newKeys, actingUserId } = params
+  const { workspaceId, actingUserId } = params
   const executor = params.executor ?? db
-  const keys = Array.from(new Set(newKeys.filter(Boolean)))
+  const newKeys = new Set(params.newKeys.filter(Boolean))
+  const keys = Array.from(new Set([...newKeys, ...(params.rotatedKeys ?? []).filter(Boolean)]))
   if (keys.length === 0) return
 
   const { ownerId, memberUserIds } = await getWorkspaceMembership(workspaceId, executor)
@@ -459,13 +535,28 @@ export async function createWorkspaceEnvCredentials(params: {
     updatedAt: now,
   }))
   const createdIds: string[] = []
+  const createdKeys = new Set<string>()
   for (const values of chunkArray(credentialValues, ENV_CREDENTIAL_WRITE_CHUNK_SIZE)) {
     const inserted = await executor
       .insert(credential)
       .values(values)
       .onConflictDoNothing()
-      .returning({ id: credential.id })
-    createdIds.push(...inserted.map((row) => row.id))
+      .returning({ id: credential.id, envKey: credential.envKey })
+    for (const row of inserted) {
+      createdIds.push(row.id)
+      if (row.envKey) createdKeys.add(row.envKey)
+    }
+  }
+
+  const reservedKeys = Array.from(newKeys).filter((key) => !createdKeys.has(key))
+  if (reservedKeys.length > 0) {
+    await giveReservedWorkspaceEnvCredentialsToSaver({
+      workspaceId,
+      envKeys: reservedKeys,
+      actingUserId,
+      now,
+      executor,
+    })
   }
 
   if (createdIds.length === 0 || memberUserIds.length === 0) return
