@@ -122,6 +122,8 @@ let container: HTMLDivElement
 let root: Root
 let membershipIntent: 'external' | 'internal'
 let joinPreview: MyInvitation['joinPreview']
+let status: string
+let expiresAt: string
 
 const EXTERNAL_REFRESHED_SESSION = {
   user: { id: 'user-1', email: 'invitee@example.com' },
@@ -178,6 +180,8 @@ beforeEach(() => {
     isPending: false,
   })
   membershipIntent = 'external'
+  status = 'pending'
+  expiresAt = new Date(Date.now() + 60_000).toISOString()
   joinPreview = {
     outcome: 'external',
     organizationName: null,
@@ -200,8 +204,8 @@ beforeEach(() => {
           organizationName: 'External Team',
           membershipIntent,
           role: 'admin',
-          status: 'pending',
-          expiresAt: '2026-07-10T00:00:00.000Z',
+          status,
+          expiresAt,
           createdAt: '2026-07-09T00:00:00.000Z',
           inviterName: 'Inviter',
           inviterEmail: 'inviter@example.com',
@@ -317,6 +321,24 @@ describe('Invite', () => {
     expect(mockPush).toHaveBeenCalledWith(
       `/verify?sendCode=true&redirectAfter=${encodeURIComponent('/invite/invitation-1?token=token-1')}`
     )
+  })
+
+  it.each([
+    { state: 'accepted', says: 'already accepted' },
+    { state: 'rejected', says: 'declined' },
+    { state: 'cancelled', says: 'cancelled' },
+    { state: 'expired', says: 'expired' },
+    { state: 'pending', says: 'expired' },
+  ])('explains a past-expiry $state invitation instead of offering to accept it', async (row) => {
+    membershipIntent = 'internal'
+    joinPreview = null
+    status = row.state
+    expiresAt = new Date(Date.now() - 60_000).toISOString()
+    await renderInvite()
+
+    expect(container.textContent).toContain(row.says)
+    expect(actionLabels()).not.toContain('Accept invitation')
+    expect(actionLabels()).not.toContain('Refresh invitation')
   })
 
   it('withholds internal acceptance and offers refresh when disclosure is missing', async () => {

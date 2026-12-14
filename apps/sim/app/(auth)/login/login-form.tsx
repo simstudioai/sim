@@ -231,36 +231,18 @@ export default function LoginPage({
             }
 
             errorHandled = true
-            const errorMessage: string[] = ['Invalid email or password']
-
-            if (
-              ctx.error.code?.includes('BAD_REQUEST') ||
-              ctx.error.message?.includes('Email and password sign in is not enabled')
-            ) {
-              errorMessage.push('Email sign-in is disabled.')
-            } else if (
-              ctx.error.code?.includes('INVALID_CREDENTIALS') ||
-              ctx.error.message?.includes('invalid password')
-            ) {
-              errorMessage.push('Invalid email or password. Try again.')
-            } else if (
-              ctx.error.code?.includes('USER_NOT_FOUND') ||
-              ctx.error.message?.includes('not found')
-            ) {
-              errorMessage.push('No account found with this email. Please sign up first.')
-            } else if (ctx.error.code?.includes('MISSING_CREDENTIALS')) {
-              errorMessage.push('Enter both email and password.')
-            } else if (ctx.error.code?.includes('EMAIL_PASSWORD_DISABLED')) {
-              errorMessage.push('Email and password sign-in is disabled.')
-            } else if (ctx.error.code?.includes('FAILED_TO_CREATE_SESSION')) {
-              errorMessage.push('Failed to sign in. Try again later.')
-            } else if (ctx.error.code?.includes('network')) {
-              errorMessage.push('Network error. Check your connection and try again.')
-            }
-
             setResetSuccessMessage(null)
-            setPasswordErrors(errorMessage)
-            setShowValidationError(true)
+            if (ctx.error.code === 'INVALID_EMAIL_OR_PASSWORD') {
+              setPasswordErrors(['Invalid email or password'])
+              setShowValidationError(true)
+            } else if (ctx.error.code === 'INVALID_EMAIL') {
+              setEmailErrors(['Enter a valid email address.'])
+              setShowEmailValidationError(true)
+            } else if (ctx.error.code === 'EMAIL_PASSWORD_DISABLED') {
+              setPolicyError('Email and password sign-in is disabled.')
+            } else {
+              setPolicyError('Failed to sign in. Try again later.')
+            }
           },
         }
       )
@@ -296,6 +278,8 @@ export default function LoginPage({
       }
 
       logger.error('Uncaught login error:', err)
+      setResetSuccessMessage(null)
+      setPolicyError('Could not connect. Check your connection and try again.')
     } finally {
       if (!navigatingAway) setIsLoading(false)
     }

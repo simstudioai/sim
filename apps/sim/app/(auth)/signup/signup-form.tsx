@@ -235,6 +235,7 @@ function SignupFormContent({
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setIsLoading(true)
+    setFormError(null)
 
     const formData = new FormData(e.currentTarget)
     const emailValueRaw = formData.get('email') as string
@@ -291,7 +292,6 @@ function SignupFormContent({
         }
       }
 
-      setFormError(null)
       const response = await client.signUp.email(
         {
           email: emailValue,
@@ -304,50 +304,44 @@ function SignupFormContent({
           },
           onError: (ctx) => {
             logger.warn('Signup error:', ctx.error)
-            const errorMessage: string[] = ['Failed to create account']
+            const { code, message, status } = ctx.error
 
             let errorCode = 'unknown'
-            if (ctx.error.code?.includes('USER_ALREADY_EXISTS')) {
+            if (code?.includes('USER_ALREADY_EXISTS')) {
               errorCode = 'user_already_exists'
               setEmailError('An account with this email already exists. Sign in instead.')
-            } else if (ctx.error.code === DISPOSABLE_EMAIL_ERROR_CODE) {
+            } else if (code === DISPOSABLE_EMAIL_ERROR_CODE) {
               errorCode = 'disposable_email'
               setEmailError(DISPOSABLE_EMAIL_MESSAGE)
-            } else if (ctx.error.code === ACCESS_RESTRICTED_ERROR_CODE) {
+            } else if (code === ACCESS_RESTRICTED_ERROR_CODE) {
               errorCode = 'access_restricted'
               setEmailError(ACCESS_RESTRICTED_MESSAGE)
-            } else if (
-              ctx.error.code?.includes('BAD_REQUEST') ||
-              ctx.error.message?.includes('Email and password sign up is not enabled')
-            ) {
+            } else if (code === 'EMAIL_PASSWORD_SIGN_UP_DISABLED') {
               errorCode = 'signup_disabled'
               setEmailError('Email sign-up is disabled.')
-            } else if (ctx.error.code?.includes('INVALID_EMAIL')) {
+            } else if (code?.includes('INVALID_EMAIL')) {
               errorCode = 'invalid_email'
               setEmailError('Enter a valid email address.')
-            } else if (ctx.error.code?.includes('PASSWORD_TOO_SHORT')) {
+            } else if (code?.includes('PASSWORD_TOO_SHORT')) {
               errorCode = 'password_too_short'
-              errorMessage.push('Password must be at least 8 characters long.')
-              setPasswordErrors(errorMessage)
+              setPasswordErrors(['Password must be at least 8 characters long.'])
               setShowValidationError(true)
-            } else if (ctx.error.code?.includes('PASSWORD_TOO_LONG')) {
+            } else if (code?.includes('PASSWORD_TOO_LONG')) {
               errorCode = 'password_too_long'
-              errorMessage.push('Password must be less than 128 characters long.')
-              setPasswordErrors(errorMessage)
+              setPasswordErrors(['Password must be less than 128 characters long.'])
               setShowValidationError(true)
-            } else if (ctx.error.code?.includes('network')) {
-              errorCode = 'network_error'
-              errorMessage.push('Network error. Check your connection and try again.')
-              setPasswordErrors(errorMessage)
-              setShowValidationError(true)
-            } else if (ctx.error.code?.includes('rate limit')) {
+            } else if (code === 'MISSING_RESPONSE' || code === 'VERIFICATION_FAILED') {
+              errorCode = 'captcha_rejected'
+              setFormError('Captcha verification failed. Try again.')
+            } else if (status === 429) {
               errorCode = 'rate_limited'
-              errorMessage.push('Too many requests. Wait a moment and try again.')
-              setPasswordErrors(errorMessage)
-              setShowValidationError(true)
+              setFormError('Too many attempts. Wait a moment and try again.')
+            } else if (status === 403 && message) {
+              errorCode = 'forbidden'
+              setFormError(message)
             } else {
-              setPasswordErrors(errorMessage)
-              setShowValidationError(true)
+              if (code?.includes('FAILED_TO_CREATE')) errorCode = 'account_creation_failed'
+              setFormError('Failed to create account. Try again.')
             }
 
             captureEvent(posthog, 'signup_failed', { error_code: errorCode })
@@ -401,6 +395,16 @@ function SignupFormContent({
       }
     } catch (error) {
       logger.error('Signup error:', error)
+      /** `fetch` rejects with a TypeError when the connection fails. */
+      const isNetworkError = error instanceof TypeError
+      captureEvent(posthog, 'signup_failed', {
+        error_code: isNetworkError ? 'network_error' : 'client_error',
+      })
+      setFormError(
+        isNetworkError
+          ? 'Could not connect. Check your connection and try again.'
+          : 'Something went wrong. Try again.'
+      )
       setIsLoading(false)
     }
   }
