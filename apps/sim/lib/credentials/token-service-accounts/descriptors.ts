@@ -312,6 +312,7 @@ export const SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID = 'splunk-service-account' as co
 export const CBINSIGHTS_SERVICE_ACCOUNT_PROVIDER_ID = 'cbinsights-service-account' as const
 export const RAILWAY_SERVICE_ACCOUNT_PROVIDER_ID = 'railway-service-account' as const
 export const QDRANT_SERVICE_ACCOUNT_PROVIDER_ID = 'qdrant-service-account' as const
+export const SUPERMEMORY_SERVICE_ACCOUNT_PROVIDER_ID = 'supermemory-service-account' as const
 
 const SHOPIFY_DOMAIN_HINT_REGEX = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i
 
@@ -452,6 +453,7 @@ export type TokenServiceAccountProviderId =
   | typeof RAILWAY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof QDRANT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FLOW_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof SUPERMEMORY_SERVICE_ACCOUNT_PROVIDER_ID
 
 export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
   TokenServiceAccountProviderId,
@@ -2886,6 +2888,27 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'For Qdrant Cloud, create a database API key on the cluster and enter the cluster URL with its port (6333). For a self-hosted instance, enter the key set as its service API key and a URL Sim can reach.',
     invalidCredentialsHelp:
       'Qdrant rejected this API key. Check that the key belongs to this cluster or instance and has not expired.',
+  },
+  [SUPERMEMORY_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: SUPERMEMORY_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Supermemory',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'sm_...',
+        secret: true,
+        hintPattern: /^sm_/,
+        hintMessage: 'Supermemory API keys usually start with sm_.',
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/supermemory',
+    helpText:
+      'Create an API key in the Supermemory Developer Platform at console.supermemory.ai/keys. A key scoped to some namespaces works too, but only for those namespaces, and a read-only key cannot add memories.',
+    invalidCredentialsHelp:
+      'Supermemory rejected this API key. Check that it starts with sm_, was copied in full, and has not expired or been revoked.',
   },
 }
 

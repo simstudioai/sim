@@ -62,6 +62,7 @@ import type { CredentialRegions } from '@/tools/shared/credential-regions'
 import { buildSplunkHeaders, buildSplunkUrl } from '@/tools/splunk/utils'
 import { SQUARE_ENVIRONMENTS } from '@/tools/square/types'
 import { supabaseBaseUrl } from '@/tools/supabase/utils'
+import { SUPERMEMORY_API_BASE, supermemoryAuthHeaders } from '@/tools/supermemory/utils'
 import { getThriveBaseUrl, getThriveHeaders, THRIVE_HOSTS } from '@/tools/thrive/utils'
 import { isTwilioApiKeyPair, twilioAuthorization } from '@/tools/twilio/utils'
 import { WHATSAPP_GRAPH_VERSION } from '@/tools/whatsapp/utils'
@@ -1813,6 +1814,21 @@ export const validateSupabaseServiceAccount = tokenCheckValidator({
     url: `${supabaseBaseUrl(domain ?? '')}/auth/v1/settings`,
     headers: { apikey: apiToken, Accept: 'application/json' },
   }),
+})
+
+/**
+ * Listing namespaces on the tools' host answers 200 for a valid key, including a key scoped to some
+ * namespaces (the docs allow scoped keys on `/namespaces`), and 401 for an unknown or revoked key. A
+ * JSON 403 means the key authenticated but may not list namespaces, so it is accepted.
+ * @see https://supermemory.ai/docs/authentication
+ */
+export const validateSupermemoryServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Supermemory',
+  request: ({ apiToken }) => ({
+    url: `${SUPERMEMORY_API_BASE}/namespaces?limit=1`,
+    headers: supermemoryAuthHeaders(apiToken),
+  }),
+  forbiddenMeansScoped: true,
 })
 
 /**

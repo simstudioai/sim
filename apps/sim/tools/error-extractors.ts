@@ -65,6 +65,7 @@ interface ErrorExtractorConfig {
 
 const CODA_MAX_VALIDATION_MESSAGES = 5
 const HELPSCOUT_MAX_FIELD_ERRORS = 5
+const SUPERMEMORY_MAX_VALIDATION_ISSUES = 5
 /** Caps a plain-text or HTML error body (a proxy or gateway page) so it is not dumped whole. */
 const TAVILY_MAX_TEXT_ERROR_LENGTH = 500
 const FOUNDRY_MAX_PARAMETERS_LENGTH = 500
@@ -312,6 +313,36 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
       })
       if (details.length === 0) return message || undefined
       return `${message || 'Request failed'}: ${details.join('; ')}`
+    },
+  },
+  {
+    id: 'supermemory-errors',
+    description:
+      'Supermemory API errors: `error` with its optional `details`, or each schema validation issue as `path: message`. The echoed `data` (the rejected input) is never read.',
+    examples: ['Supermemory'],
+    explicitOnly: true,
+    extract: (errorInfo) => {
+      const data = errorInfo?.data
+      if (!isRecordLike(data)) return undefined
+      if (typeof data.error === 'string') {
+        const message = data.error.trim()
+        const details = typeof data.details === 'string' ? data.details.trim() : ''
+        if (!details || details === message) return message || undefined
+        return message ? `${message}: ${details}` : details
+      }
+      if (!Array.isArray(data.error)) return undefined
+      const issues = data.error.slice(0, SUPERMEMORY_MAX_VALIDATION_ISSUES).flatMap((issue) => {
+        if (!isRecordLike(issue) || typeof issue.message !== 'string') return []
+        const detail = issue.message.trim()
+        if (!detail) return []
+        const path = Array.isArray(issue.path)
+          ? issue.path
+              .filter((part) => typeof part === 'string' || typeof part === 'number')
+              .join('.')
+          : ''
+        return [path ? `${path}: ${detail}` : detail]
+      })
+      return issues.length > 0 ? `Invalid request: ${issues.join('; ')}` : undefined
     },
   },
   {
@@ -857,6 +888,7 @@ export const ErrorExtractorId = {
   HARMONIC_ERRORS: 'harmonic-errors',
   CODA_ERRORS: 'coda-errors',
   HELPSCOUT_ERRORS: 'helpscout-errors',
+  SUPERMEMORY_ERRORS: 'supermemory-errors',
   SOAP_FAULT: 'soap-fault',
   OAUTH_ERROR_DESCRIPTION: 'oauth-error-description',
   NESTED_ERROR_OBJECT: 'nested-error-object',

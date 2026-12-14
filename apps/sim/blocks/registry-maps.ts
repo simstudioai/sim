@@ -417,6 +417,7 @@ import { StripeBlock, StripeBlockMeta, StripeV2Block } from '@/blocks/blocks/str
 import { STSBlock, STSBlockMeta, STSV2Block } from '@/blocks/blocks/sts'
 import { SttBlock, SttV2Block } from '@/blocks/blocks/stt'
 import { SupabaseBlock, SupabaseBlockMeta, SupabaseV2Block } from '@/blocks/blocks/supabase'
+import { SupermemoryBlock, SupermemoryBlockMeta } from '@/blocks/blocks/supermemory'
 import { TableBlock } from '@/blocks/blocks/table'
 import { TableV2Block } from '@/blocks/blocks/table_v2'
 import { TailscaleBlock, TailscaleBlockMeta, TailscaleV2Block } from '@/blocks/blocks/tailscale'
@@ -934,6 +935,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   stt_v2: SttV2Block,
   supabase: SupabaseBlock,
   supabase_v2: SupabaseV2Block,
+  supermemory: SupermemoryBlock,
   table: TableBlock,
   table_v2: TableV2Block,
   tailscale: TailscaleBlock,
@@ -1291,6 +1293,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   stripe: StripeBlockMeta,
   sts: STSBlockMeta,
   supabase: SupabaseBlockMeta,
+  supermemory: SupermemoryBlockMeta,
   tailscale: TailscaleBlockMeta,
   tavily: TavilyBlockMeta,
   telegram: TelegramBlockMeta,

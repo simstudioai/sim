@@ -2113,6 +2113,21 @@ export function SupabaseIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function SupermemoryIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 30 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        d='M29.339 9.468H18.448V0.001H14.929V10.273C14.929 11.363 15.36 12.411 16.125 13.183L25.018 22.151L27.506 19.642L20.938 13.018H29.341V9.47L29.339 9.468Z'
+        fill='currentColor'
+      />
+      <path
+        d='M1.828 4.361L8.396 10.984H-0.006V14.533H10.884V23.999H14.403V13.728C14.403 12.637 13.972 11.589 13.207 10.818L4.316 1.851L1.828 4.361Z'
+        fill='currentColor'
+      />
+    </svg>
+  )
+}
+
 export function WhatsAppIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg

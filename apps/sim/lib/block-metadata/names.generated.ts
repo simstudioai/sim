@@ -287,6 +287,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   sts_v2: 'AWS STS',
   stt_v2: 'Speech-to-Text',
   supabase_v2: 'Supabase',
+  supermemory: 'Supermemory',
   table_v2: 'Table',
   tailscale_v2: 'Tailscale',
   tavily_v2: 'Tavily',

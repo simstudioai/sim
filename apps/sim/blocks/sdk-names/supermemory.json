@@ -1,0 +1,13 @@
+{
+  "namespace": "supermemory",
+  "methods": {
+    "supermemory_add": "addMemory",
+    "supermemory_profile": "getProfile",
+    "supermemory_search": "searchMemories"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}
