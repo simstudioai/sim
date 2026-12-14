@@ -53,6 +53,8 @@ const { getAllBlocks } = await import('@/blocks/registry')
 const { buildBlockToolParamsTransform } = await import('@/providers/utils')
 const { isNonEmpty, mergeToolParameters } = await import('@/tools/merge-params')
 const { getTool } = await import('@/tools/utils')
+const { encodeToolParamValue } = await import('@/tools/param-shape')
+const { canonicalJson, isRecordLike } = await import('@sim/utils/object')
 
 type Params = Record<string, unknown>
 type SubBlock = ReturnType<typeof getAllBlocks>[number]['subBlocks'][number]
@@ -84,41 +86,42 @@ function optionIds(subBlock: SubBlock, values: Params): string[] {
   }
 }
 
-/** The value a field is seeded with for this operation. */
-function seededValue(subBlock: SubBlock, values: Params): unknown {
+/**
+ * The value a field is seeded with for this operation, as the editor seeds it: `value()` with the
+ * operation known, then `defaultValue`, then a dropdown's first option.
+ */
+function seededValue(subBlock: SubBlock, values: Params): string | undefined {
+  let seeded: unknown
   try {
-    const generated = typeof subBlock.value === 'function' ? subBlock.value(values) : undefined
-    if (generated !== undefined) return generated
+    seeded = typeof subBlock.value === 'function' ? subBlock.value(values) : undefined
   } catch {}
-  if (subBlock.defaultValue !== undefined) return subBlock.defaultValue
-  if (subBlock.type === 'dropdown' || subBlock.type === 'combobox') {
-    return optionIds(subBlock, values)[0]
+  seeded ??= subBlock.defaultValue
+  if (seeded === undefined && (subBlock.type === 'dropdown' || subBlock.type === 'combobox')) {
+    seeded = optionIds(subBlock, values)[0]
   }
-  return undefined
+  return encodeToolParamValue(seeded) || undefined
 }
 
-function encode(value: unknown): string | undefined {
-  if (value === undefined || value === null || value === '') return undefined
-  return typeof value === 'string' ? value : JSON.stringify(value)
-}
-
-/** A value to pin the field with, and a different one to tell what follows it. */
-function pinValues(subBlock: SubBlock, values: Params): [string, string] | undefined {
-  if (SKIPPED_FIELD_TYPES.has(subBlock.type)) return undefined
-  const seeded = encode(seededValue(subBlock, values))
+/**
+ * Each value to pin the field with (its seed and, for a choice, every option), paired with a
+ * different value that tells which tool params follow the field.
+ */
+function pinValues(subBlock: SubBlock, values: Params): Array<[string, string]> {
+  if (SKIPPED_FIELD_TYPES.has(subBlock.type)) return []
+  const seeded = seededValue(subBlock, values)
   if (subBlock.type === 'switch' || subBlock.type === 'checkbox') {
-    const pinned = seeded ?? 'true'
-    return [pinned, pinned === 'true' ? 'false' : 'true']
+    return [
+      ['true', 'false'],
+      ['false', 'true'],
+    ]
   }
   if (subBlock.type === 'dropdown' || subBlock.type === 'combobox') {
     const ids = optionIds(subBlock, values).filter((id) => id !== '')
-    const pinned = seeded ?? ids[0]
-    const other = ids.find((id) => id !== pinned)
-    if (pinned === undefined) return undefined
-    return [pinned, other ?? `${pinned}-other`]
+    const pins = [...new Set([...(seeded === undefined ? [] : [seeded]), ...ids])]
+    return pins.map((pinned) => [pinned, pins.find((id) => id !== pinned) ?? `${pinned}-other`])
   }
   const pinned = seeded ?? `pinned-${subBlock.id}`
-  return [pinned, `${pinned}-other`]
+  return [[pinned, `${pinned}-other`]]
 }
 
 function modelValue(type: string | undefined, pinned: unknown): unknown {
@@ -145,7 +148,7 @@ function tryRun(transform: (params: Params) => Params, params: Params): Params |
   }
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+const same = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b)
 
 const violations: string[] = []
 const matchedAllowances = new Set<string>()
@@ -171,69 +174,71 @@ for (const block of getAllBlocks()) {
     const tool = toolId ? getTool(toolId) : undefined
     if (!tool) continue
     const toolParams = tool.params as Record<string, { type?: string; visibility?: string }>
-    const context: Params = operation ? { operation } : {}
+    const operationValues: Params = operation ? { operation } : {}
 
-    const seeded: Params = { ...context }
+    const seeded: Params = { ...operationValues }
     for (const subBlock of block.subBlocks) {
       if (subBlock.id === 'operation' || SKIPPED_FIELD_TYPES.has(subBlock.type)) continue
-      const value = encode(seededValue(subBlock, context))
+      const value = seededValue(subBlock, operationValues)
       if (value !== undefined) seeded[subBlock.id] = value
     }
 
     const blockOnlyFields = block.subBlocks.filter(
       (subBlock) => subBlock.id !== 'operation' && !Object.hasOwn(toolParams, subBlock.id)
     )
+    const transformFor = (storedParams: Params) =>
+      buildBlockToolParamsTransform({
+        operation,
+        blockSubBlocks: block.subBlocks,
+        blockParamsFn: block.tools.config?.params as
+          | ((params: Params, context?: { operation?: string }) => Params)
+          | undefined,
+        blockInputDefs: block.inputs as Record<string, unknown> | undefined,
+        toolParams,
+        canonicalGroups,
+        scopedCanonicalModes: undefined,
+        storedParams,
+      }).paramsTransform
+    const call = (transform: (params: Params) => Params, stored: Params, modelArgs: Params) =>
+      tryRun(transform, mergeToolParameters(stored, modelArgs))
+
     for (const field of blockOnlyFields) {
-      const values = pinValues(field, context)
-      if (!values) continue
-      const [pinned, other] = values
-      const stored = omitConditionHiddenParams(
-        block.subBlocks,
-        { ...seeded, [field.id]: pinned },
-        operation
-      )
-      if (!isNonEmpty(stored[field.id])) continue
-      const storedOther = { ...stored, [field.id]: other }
+      for (const [pinned, other] of pinValues(field, operationValues)) {
+        const stored = omitConditionHiddenParams(
+          block.subBlocks,
+          { ...seeded, [field.id]: pinned },
+          operation
+        )
+        if (!isNonEmpty(stored[field.id])) continue
+        const storedOther = { ...stored, [field.id]: other }
+        // Both rows pin the same keys, so one transform serves both.
+        const transform = transformFor(stored)
+        if (!transform) continue
+        const base = call(transform, stored, {})
+        const baseOther = call(transform, storedOther, {})
+        if (!base || !baseOther) continue
 
-      const transformFor = (storedParams: Params) =>
-        buildBlockToolParamsTransform({
-          operation,
-          blockSubBlocks: block.subBlocks,
-          blockParamsFn: block.tools.config?.params as
-            | ((params: Params, context?: { operation?: string }) => Params)
-            | undefined,
-          blockInputDefs: block.inputs as Record<string, unknown> | undefined,
-          toolParams,
-          canonicalGroups,
-          scopedCanonicalModes: undefined,
-          storedParams,
-        }).paramsTransform
-      const transform = transformFor(stored)
-      const transformOther = transformFor(storedOther)
-      if (!transform || !transformOther) continue
-      const call = (t: typeof transform, storedParams: Params, modelArgs: Params) =>
-        tryRun(t, mergeToolParameters(storedParams, modelArgs))
+        for (const [paramId, param] of Object.entries(toolParams)) {
+          if (param.visibility !== 'user-or-llm' && param.visibility !== 'llm-only') continue
+          if (isNonEmpty(stored[paramId]) || same(base[paramId], baseOther[paramId])) continue
+          pairsChecked++
+          const probe = { [paramId]: modelValue(param.type, base[paramId]) }
+          const withModel = call(transform, stored, probe)
+          if (!withModel || same(withModel[paramId], base[paramId])) continue
+          // A pinned object or list can take the model's value in and keep its own part (Cal.com's
+          // attendee); it only lost when the output stops following the pinned field.
+          if (isRecordLike(base[paramId]) || Array.isArray(base[paramId])) {
+            const withModelOther = call(transform, storedOther, probe)
+            if (!withModelOther || !same(withModelOther[paramId], withModel[paramId])) continue
+          }
 
-      const base = call(transform, stored, {})
-      const baseOther = call(transformOther, storedOther, {})
-      if (!base || !baseOther) continue
-
-      for (const [paramId, param] of Object.entries(toolParams)) {
-        if (param.visibility !== 'user-or-llm' && param.visibility !== 'llm-only') continue
-        if (isNonEmpty(stored[paramId]) || same(base[paramId], baseOther[paramId])) continue
-        pairsChecked++
-        const probe = { [paramId]: modelValue(param.type, base[paramId]) }
-        const withModel = call(transform, stored, probe)
-        if (!withModel || same(withModel[paramId], base[paramId])) continue
-        const withModelOther = call(transformOther, storedOther, probe)
-        if (!withModelOther || !same(withModelOther[paramId], withModel[paramId])) continue
-
-        const key = `${block.type}/${operation ?? '-'}/${paramId}<-${field.id}`
-        if (key in ALLOWED) {
-          matchedAllowances.add(key)
-          continue
+          const key = `${block.type}/${operation ?? '-'}/${paramId}<-${field.id}`
+          if (key in ALLOWED) {
+            matchedAllowances.add(key)
+            continue
+          }
+          violations.push(key)
         }
-        violations.push(key)
       }
     }
   }

@@ -549,10 +549,10 @@ export function buildBlockToolParamsTransform(config: {
   const paramsTransform = needsTransform
     ? (params: Record<string, any>): Record<string, any> => {
         // Pinned values last, so a mapper that walks its params lets them overwrite the model's.
-        let result = Object.fromEntries([
-          ...Object.entries(params).filter(([paramId]) => !pinnedParams.has(paramId)),
-          ...Object.entries(params).filter(([paramId]) => pinnedParams.has(paramId)),
-        ])
+        // The decode and canonical steps below keep this order.
+        const byPinned = (pinned: boolean) =>
+          Object.entries(params).filter(([paramId]) => pinnedParams.has(paramId) === pinned)
+        let result = Object.fromEntries([...byPinned(false), ...byPinned(true)])
         const decodedMembers = decodeToolParams(params, paramShapes)
         const pinnedMembers = Object.fromEntries(
           Object.entries(decodedMembers).filter(([paramId]) => pinnedParams.has(paramId))
@@ -564,6 +564,7 @@ export function buildBlockToolParamsTransform(config: {
           // A member the tool row pins decides the mode, so the model cannot outvote it by
           // filling the other member.
           const explicitMode = scopedCanonicalModes?.[group.canonicalId]
+          // `isNonEmptyValue`, as `resolveCanonicalMode` reads it: an emptied builder pins nothing.
           const pinsAMember = [group.basicId, ...group.advancedIds].some(
             (memberId) =>
               memberId !== undefined &&

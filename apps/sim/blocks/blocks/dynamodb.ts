@@ -4,6 +4,7 @@ import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   blockFieldOrToolArg,
+  blockFlagOrToolArg,
   isToolCall,
   mapperOperation,
   toolCallArg,
@@ -751,13 +752,18 @@ Return ONLY the expression - no explanations.`,
           return undefined
         }
 
-        /** The block's read-consistency choice; the model's arg only when the field is blank. */
-        const consistentRead = (field: unknown) => {
-          const value = blockFieldOrToolArg(context, field, params.consistentRead)
-          if (value === 'true' || value === true) return true
-          if (value === 'false' || value === false) return isToolCall(context) ? false : undefined
-          return value
+        /**
+         * A put or delete's return-values choice. The canvas sends only `ALL_OLD`, as before; a
+         * tool call sends the row's choice (`NONE` included), or the model's when it is blank.
+         */
+        const writeReturnValues = (field: unknown) => {
+          const value = blockFieldOrToolArg(context, field, params.returnValues)
+          if (value === 'ALL_OLD') return 'ALL_OLD'
+          return isToolCall(context) ? value : undefined
         }
+
+        const consistentRead = (field: unknown) =>
+          blockFlagOrToolArg(context, field, params.consistentRead)
 
         const op = mapperOperation(params, context)
         const result: Record<string, unknown> = {
@@ -812,7 +818,8 @@ Return ONLY the expression - no explanations.`,
             'expressionAttributeValues'
           )
           if (values !== undefined) result.expressionAttributeValues = values
-          if (params.putReturnValues === 'ALL_OLD') result.returnValues = 'ALL_OLD'
+          const returnValues = writeReturnValues(params.putReturnValues)
+          if (returnValues !== undefined) result.returnValues = returnValues
         }
 
         if (op === 'query') {
@@ -925,7 +932,8 @@ Return ONLY the expression - no explanations.`,
             'expressionAttributeValues'
           )
           if (values !== undefined) result.expressionAttributeValues = values
-          if (params.deleteReturnValues === 'ALL_OLD') result.returnValues = 'ALL_OLD'
+          const returnValues = writeReturnValues(params.deleteReturnValues)
+          if (returnValues !== undefined) result.returnValues = returnValues
         }
 
         return result

@@ -3,8 +3,7 @@ import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
-  blockFieldOrToolArg,
-  isToolCall,
+  blockFlagOrToolArg,
   mapperOperation,
   parseOptionalBooleanInput,
   toolCallArg,
@@ -1638,20 +1637,15 @@ Return ONLY the comment text - no explanations.`,
                 : undefined,
             }
           case 'list_object_schemas': {
-            /** `'false'` from the row stays false on a tool call; the canvas omits it, as before. */
-            const includeCounts = (value: unknown) => {
-              if (value === 'true' || value === true) return true
-              if (value === 'false' || value === false)
-                return isToolCall(context) ? false : undefined
-              return value
-            }
             return {
               ...assetBaseParams,
               startAt: toOptionalInt(params.assetStartAt) ?? toolCallArg(context, params.startAt),
               maxResults:
                 toOptionalInt(params.assetMaxResults) ?? toolCallArg(context, params.maxResults),
-              includeCounts: includeCounts(
-                blockFieldOrToolArg(context, params.assetIncludeCounts, params.includeCounts)
+              includeCounts: blockFlagOrToolArg(
+                context,
+                params.assetIncludeCounts,
+                params.includeCounts
               ),
             }
           }

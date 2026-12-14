@@ -3,7 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { PitchBookIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, toolCallArg } from '@/blocks/utils'
+import { isToolCall, mapperOperation, toolCallArg } from '@/blocks/utils'
 
 /**
  * Search subblock ids are prefixed per entity family because subblock ids must
@@ -1955,7 +1955,7 @@ export const PitchBookBlock: BlockConfig = {
         mapped.contractFilter = undefined
         if (contractFilter === 'active') mapped.activeContract = true
         else if (contractFilter === 'past') mapped.activeContract = false
-        else if (contractFilter) mapped.activeContract = undefined
+        else if (contractFilter && isToolCall(context)) mapped.activeContract = undefined
 
         // Assign every numeric key unconditionally: a cleared field is '' rather
         // than null, and leaving the key off would let that '' reach the wire.

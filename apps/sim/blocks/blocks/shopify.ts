@@ -1661,10 +1661,11 @@ export const ShopifyBlock: BlockConfig = {
               ...baseParams,
               sortKey: params.ordersSortKey || toolCallArg(context, params.sortKey),
               first,
-              status:
-                params.orderStatus && params.orderStatus !== 'any'
-                  ? params.orderStatus
-                  : toolCallArg(context, params.status),
+              status: params.orderStatus
+                ? params.orderStatus === 'any'
+                  ? undefined
+                  : params.orderStatus
+                : toolCallArg(context, params.status),
               query: params.orderQuery?.trim() || toolCallArg(context, params.query),
             }
 

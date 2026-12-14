@@ -1679,6 +1679,8 @@ Record reference: {"allowed_objects": ["people", "companies"]}`,
           ) {
             cleanParams.isCompleted =
               params.taskIsCompleted === 'true' || params.taskIsCompleted === true
+          } else if (params.taskIsCompletedUpdate === 'unchanged' && isToolCall(context)) {
+            cleanParams.isCompleted = undefined
           }
         }
         if (['create_task', 'update_task'].includes(op) && params.taskLinkedRecords)
@@ -1693,9 +1695,9 @@ Record reference: {"allowed_objects": ["people", "companies"]}`,
           cleanParams.linkedRecordId = params.taskFilterRecordId
         if (op === 'list_tasks' && params.taskFilterAssignee)
           cleanParams.assignee = params.taskFilterAssignee
-        if (op === 'list_tasks' && params.taskFilterCompleted === 'all' && isToolCall(context))
-          cleanParams.isCompleted = undefined
-        else if (op === 'list_tasks' && params.taskFilterCompleted)
+        if (op === 'list_tasks' && params.taskFilterCompleted === 'all') {
+          if (isToolCall(context)) cleanParams.isCompleted = undefined
+        } else if (op === 'list_tasks' && params.taskFilterCompleted)
           cleanParams.isCompleted = params.taskFilterCompleted === 'true'
         if (op === 'list_tasks' && params.taskSort) cleanParams.sort = params.taskSort
 
@@ -1741,6 +1743,8 @@ Record reference: {"allowed_objects": ["people", "companies"]}`,
             cleanParams.workspaceAccess = params.listWorkspaceAccessUpdate
           } else if (!params.listWorkspaceAccessUpdate && params.listWorkspaceAccess) {
             cleanParams.workspaceAccess = params.listWorkspaceAccess
+          } else if (params.listWorkspaceAccessUpdate === 'unchanged' && isToolCall(context)) {
+            cleanParams.workspaceAccess = undefined
           }
         }
 
@@ -1837,6 +1841,12 @@ Record reference: {"allowed_objects": ["people", "companies"]}`,
         )
           cleanParams.isRequired =
             params.attributeIsRequiredUpdate === 'true' || params.attributeIsRequiredUpdate === true
+        else if (
+          op === 'update_attribute' &&
+          params.attributeIsRequiredUpdate === 'unchanged' &&
+          isToolCall(context)
+        )
+          cleanParams.isRequired = undefined
         if (op === 'create_attribute' && params.attributeIsUnique !== undefined)
           cleanParams.isUnique =
             params.attributeIsUnique === 'true' || params.attributeIsUnique === true
@@ -1847,6 +1857,12 @@ Record reference: {"allowed_objects": ["people", "companies"]}`,
         )
           cleanParams.isUnique =
             params.attributeIsUniqueUpdate === 'true' || params.attributeIsUniqueUpdate === true
+        else if (
+          op === 'update_attribute' &&
+          params.attributeIsUniqueUpdate === 'unchanged' &&
+          isToolCall(context)
+        )
+          cleanParams.isUnique = undefined
         if (op === 'create_attribute' && params.attributeIsMultiselect !== undefined)
           cleanParams.isMultiselect =
             params.attributeIsMultiselect === 'true' || params.attributeIsMultiselect === true
@@ -1857,6 +1873,12 @@ Record reference: {"allowed_objects": ["people", "companies"]}`,
         )
           cleanParams.isArchived =
             params.attributeIsArchived === 'true' || params.attributeIsArchived === true
+        else if (
+          op === 'update_attribute' &&
+          params.attributeIsArchived === 'unchanged' &&
+          isToolCall(context)
+        )
+          cleanParams.isArchived = undefined
         if (['create_attribute', 'update_attribute'].includes(op) && params.attributeConfig)
           cleanParams.config = params.attributeConfig
         if (op === 'list_attributes' && params.attributeShowArchived !== undefined)

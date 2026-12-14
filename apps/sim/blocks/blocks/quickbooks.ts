@@ -2535,9 +2535,12 @@ export const QuickBooksBlock: BlockConfig = {
          */
         const pick = (dedicated: unknown, toolParam: string): unknown =>
           optionalValue(dedicated) ?? optionalValue(toolCallArg(context, params[toolParam]))
-        /** {@link pick} for a dropdown whose `'default'` option means "omit". */
+        /**
+         * {@link pick} for a dropdown whose `'default'` option means "omit". A row set to
+         * `'default'` keeps it omitted: the model's argument only fills a blank dropdown.
+         */
         const pickChoice = (dedicated: unknown, toolParam: string): unknown =>
-          pick(dedicated === 'default' ? undefined : dedicated, toolParam)
+          dedicated === 'default' ? undefined : pick(dedicated, toolParam)
 
         if (operation === EMAIL_TRANSACTION_OPERATION) {
           return {

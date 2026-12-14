@@ -2,6 +2,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { AshbyIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
 import {
+  blockFlagOrToolArg,
   mapperOperation,
   normalizeFileInput,
   toolCallArg,
@@ -1495,12 +1496,18 @@ Output only the JSON array.`,
             'Ashby archive email configuration'
           )
         }
-        if (
+        if (operation === 'list_jobs') {
+          const includeDrafts = blockFlagOrToolArg(
+            context,
+            params.includeUnpublishedJobPostingIds,
+            params.includeUnpublishedJobPostingsIds
+          )
+          if (includeDrafts !== undefined) result.includeUnpublishedJobPostingsIds = includeDrafts
+        } else if (
           params.includeUnpublishedJobPostingIds === 'true' ||
           params.includeUnpublishedJobPostingIds === true
         ) {
-          if (operation === 'list_jobs') result.includeUnpublishedJobPostingsIds = true
-          else result.includeUnpublishedJobPostingIds = true
+          result.includeUnpublishedJobPostingIds = true
         }
         if (params.excludeFormDefinition === 'true' || params.excludeFormDefinition === true) {
           result.excludeFormDefinition = true
@@ -1528,9 +1535,12 @@ Output only the JSON array.`,
               ? null
               : parseJsonObjectInput(params.candidateLocation, 'Ashby candidate location')
         }
-        if (params.clearCandidateSource === 'true' || params.clearCandidateSource === true) {
-          result.clearSource = true
-        }
+        const clearSource = blockFlagOrToolArg(
+          context,
+          params.clearCandidateSource,
+          params.clearSource
+        )
+        if (clearSource !== undefined) result.clearSource = clearSource
         if (params.clearCreditedToUser === 'true' || params.clearCreditedToUser === true) {
           result.clearCreditedToUser = true
         }

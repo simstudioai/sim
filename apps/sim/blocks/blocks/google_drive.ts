@@ -2363,6 +2363,12 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
           expirationTime: isUserOrGroupShare
             ? fieldOrToolArg(shareExpirationTime, 'expirationTime')
             : rest.expirationTime,
+          // A role the row pins decides the ownership transfer; the model's flag cannot add one.
+          ...(operation === 'update_permission' &&
+            updatePermissionRole &&
+            isToolCall(context) && {
+              transferOwnership: effectiveRole === 'owner' ? true : undefined,
+            }),
           ...operationParams,
         }
       },

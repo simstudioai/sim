@@ -961,8 +961,9 @@ export const VantaBlock: BlockConfig = {
             result.assetType = dropdownFilter(params.assetType)
             break
           case 'list_risk_scenarios':
-            result.type =
-              dropdownFilter(params.riskType) ?? optionalString(toolCallArg(context, params.type))
+            result.type = params.riskType
+              ? dropdownFilter(params.riskType)
+              : optionalString(toolCallArg(context, params.type))
             result.includeIgnored = triStateToBoolean(params.includeIgnored)
             result.orderBy = dropdownFilter(params.orderBy)
             break

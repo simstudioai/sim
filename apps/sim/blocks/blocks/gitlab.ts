@@ -1,7 +1,12 @@
 import { GitLabIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta, BlockToolParamsContext } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, toolCallArg, withSavedCredential } from '@/blocks/utils'
+import {
+  blockFlagOrToolArg,
+  mapperOperation,
+  toolCallArg,
+  withSavedCredential,
+} from '@/blocks/utils'
 import {
   coerceGitLabAccessLevel,
   GITLAB_ACCESS_LEVEL_OPTIONS,
@@ -2367,13 +2372,20 @@ Return ONLY the JSON array - no explanations, no extra text.`,
               ...baseParams,
               owned: params.owned || undefined,
               search: optionalText(params.searchQuery) || toolCallArg(context, params.search),
-              topLevelOnly:
-                params.groupsTopLevelOnly || toolCallArg(context, params.topLevelOnly) || undefined,
+              topLevelOnly: blockFlagOrToolArg(
+                context,
+                params.groupsTopLevelOnly,
+                params.topLevelOnly
+              ),
               visibility: params.visibility || undefined,
               minAccessLevel: params.groupMinAccessLevel
                 ? Number(params.groupMinAccessLevel)
                 : toolCallArg(context, params.minAccessLevel),
-              allAvailable: params.groupAllAvailable || toolCallArg(context, params.allAvailable),
+              allAvailable: blockFlagOrToolArg(
+                context,
+                params.groupAllAvailable,
+                params.allAvailable
+              ),
               orderBy: params.groupOrderBy || toolCallArg(context, params.orderBy) || undefined,
               sort,
               ...pagination,
