@@ -353,7 +353,12 @@ describe('browser file transfer use cases', () => {
         }
       )
       mocks.readAttachment.mockImplementation(
-        async ({ input }: { input: { chatId: string; reference: string } }) => {
+        async ({
+          input,
+        }: {
+          input: { chatId: string; reference: string; signal?: AbortSignal }
+        }) => {
+          input.signal?.throwIfAborted()
           if (input.chatId !== 'chat-1' || input.reference !== 'uploads/shot.png')
             throw Object.assign(new Error('Chat attachment not found'), { code: 'not_found' })
           return { name: 'shot.png', buffer: Buffer.from('org-chat-shot') }
@@ -424,6 +429,22 @@ describe('browser file transfer use cases', () => {
           name: 'shot.png',
           content: Buffer.from('org-chat-shot'),
         })
+      })
+
+      it("stops reading the chat's upload when the desktop's request is aborted", async () => {
+        mocks.getAsyncToolCall.mockResolvedValue(
+          claimedCall('browser_upload_file', { paths: ['uploads/shot.png'] })
+        )
+        const aborted = new AbortController()
+        aborted.abort(new Error('Request aborted'))
+
+        await expect(
+          readBrowserUploadFile.execute({
+            principal,
+            input: { toolCallId: 'call-1', index: 0 },
+            request: { headers: new Headers(), signal: aborted.signal },
+          })
+        ).rejects.toThrow('Request aborted')
       })
 
       it("refuses an upload the chat's attachment rules refuse", async () => {

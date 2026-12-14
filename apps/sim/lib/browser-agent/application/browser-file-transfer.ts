@@ -163,6 +163,7 @@ export const readBrowserUploadFile: OperationUseCase<
           chatId: call.run.chatId,
           reference,
           maxBytes: BROWSER_FILE_TRANSFER_MAX_BYTES,
+          signal: request?.signal,
         },
       })
       return { name: attachment.name, content: attachment.buffer }
