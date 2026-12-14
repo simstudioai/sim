@@ -5,12 +5,13 @@ import {
   type SecureFetchOptions,
   secureFetchWithValidation,
 } from '@/lib/core/security/input-validation.server'
+import { microsoftGraphOrigin } from '@/lib/credentials/microsoft-endpoints'
 
 const MAX_PAGE_BYTES = 2 * 1024 * 1024
 export const MAX_NEXT_LINK_LENGTH = 8192
 
 function collectionPath(url: URL) {
-  if (url.origin !== 'https://graph.microsoft.com') return url.pathname
+  if (url.origin !== microsoftGraphOrigin()) return url.pathname
   return url.pathname
     .replace(/^\/v1\.0\/users(?=\/|$)/i, '/v1.0/users')
     .replace(/\/directreports$/i, '/directReports')

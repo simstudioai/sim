@@ -11,6 +11,7 @@ import {
   readResponseJsonWithLimit,
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
 import { graphPathSegment } from '@/tools/sharepoint/utils'
 
@@ -90,7 +91,7 @@ function driveItemUrl(driveId: string, itemId: string): string {
   try {
     const drive = graphPathSegment(driveId, 'driveId')
     const item = graphPathSegment(itemId, 'itemId')
-    return `https://graph.microsoft.com/v1.0/drives/${drive}/items/${item}`
+    return microsoftGraphUrl(`/v1.0/drives/${drive}/items/${item}`)
   } catch (error) {
     throw new SharePointGraphError(getErrorMessage(error, 'Invalid drive item path'), 400)
   }

@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
+import { microsoftGraphOrigin } from '@/lib/credentials/microsoft-endpoints'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import type { RetryOptions } from '@/lib/knowledge/documents/utils'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
@@ -45,13 +46,6 @@ const CONTENT_FORMAT_VERSION = 'v2'
  * purging the sheets past the cap.
  */
 const MAX_WORKSHEETS = 500
-
-/**
- * Origin every Graph response must stay on. `@odata.nextLink` is server-supplied
- * and carries the bearer token when followed, so a link pointing anywhere else is
- * dropped rather than requested.
- */
-const GRAPH_API_BASE = 'https://graph.microsoft.com/'
 
 /** Maximum rows read from a single worksheet's used range. */
 const MAX_ROWS = 5000
@@ -299,7 +293,8 @@ async function fetchWorksheets(
     worksheets.push(...(data.value ?? []))
 
     const next = data['@odata.nextLink']
-    if (next && !next.startsWith(GRAPH_API_BASE)) {
+    // A server-supplied link carries the bearer token when followed, so one off the Graph origin is dropped.
+    if (next && !next.startsWith(`${microsoftGraphOrigin()}/`)) {
       logger.warn('Dropping off-origin @odata.nextLink while listing worksheets', { basePath })
       truncated = true
       url = undefined
