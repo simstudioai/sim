@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
 import {
+  ACCESS_RESTRICTED_MESSAGE,
   DISPOSABLE_EMAIL_ERROR_CODE,
   DISPOSABLE_EMAIL_MESSAGE,
+  isAccessRestrictedRedirect,
   SSO_REQUIRED_ERROR_CODE,
   SSO_REQUIRED_MESSAGE,
 } from '@/lib/auth/constants'
@@ -61,6 +63,7 @@ const FRIENDLY: Record<string, string> = {
 }
 
 function messageForError(code: string | undefined): string {
+  if (code && isAccessRestrictedRedirect(code)) return ACCESS_RESTRICTED_MESSAGE
   if (code && FRIENDLY[code]) return FRIENDLY[code]
   return 'Something went wrong. Try again.'
 }
