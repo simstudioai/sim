@@ -295,7 +295,7 @@
     "apps/sim/providers/sakana/index.ts": 3,
     "apps/sim/providers/types.ts": 11,
     "apps/sim/providers/utils.test.ts": 3,
-    "apps/sim/providers/utils.ts": 42,
+    "apps/sim/providers/utils.ts": 39,
     "apps/sim/providers/xai/index.ts": 3,
     "apps/sim/providers/xai/utils.ts": 4,
     "apps/sim/providers/zai/index.ts": 5,

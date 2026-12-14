@@ -7,6 +7,7 @@ import { diffGraphs, type SourceGraph } from '@/lib/workflows/code/apply/graph-d
 import { findLiveTriggerRemovals } from '@/lib/workflows/code/apply/live-triggers'
 import { findLockedBlockRefusals } from '@/lib/workflows/code/apply/locked'
 import { findInvalidSchedules } from '@/lib/workflows/code/apply/schedules'
+import { takeBackHumanConfirmations } from '@/lib/workflows/editing/human-confirmation'
 import { validateEdges } from '@/stores/workflows/workflow/edge-validation'
 
 /** The gates phase's result: the graph diff and every gate's findings. */
@@ -39,6 +40,7 @@ export async function gateSourceGraph(
   const { principal, scope, catalog } = input
   const { state } = input.stored
   const { materialized, keyOf, permissionConfig } = resolved
+  const isCopilot = principal.kind === 'delegated' && principal.serviceId === 'copilot'
 
   const validated = validateEdges(state.edges, state.blocks)
   const storedGraph: SourceGraph = { blocks: state.blocks, edges: validated.valid }
@@ -58,7 +60,7 @@ export async function gateSourceGraph(
       permissionConfig,
       subjectUserId: scope.subjectUserId,
       workspaceId: scope.workspaceId,
-      isCopilot: principal.kind === 'delegated' && principal.serviceId === 'copilot',
+      isCopilot,
     }),
     findLiveTriggerRemovals(
       scope.workflowId,
@@ -85,6 +87,30 @@ export async function gateSourceGraph(
         subBlocks: { ...block.subBlocks, [param]: { ...block.subBlocks[param], value: null } },
       },
     }
+  }
+
+  // Source apply refuses whole, so a confirmation Copilot gave is an error; a reused one is cleared.
+  if (isCopilot) {
+    const confirmations = takeBackHumanConfirmations(storedGraph, { blocks, edges })
+    blocks = confirmations.blocks
+    const located = ({ blockId, field, message }: (typeof confirmations.given)[number]) => ({
+      message,
+      blockId,
+      blockKey: keyOf(blockId),
+      param: field,
+    })
+    gateFindings.push(
+      ...confirmations.given.map((finding) => ({
+        code: 'E_APPLY_INVALID_SUBBLOCK_FIELD' as const,
+        severity: 'error' as const,
+        ...located(finding),
+      })),
+      ...confirmations.cleared.map((finding) => ({
+        code: 'W_APPLY_VALUE_NORMALIZED' as const,
+        severity: 'warning' as const,
+        ...located(finding),
+      }))
+    )
   }
 
   return { storedGraph, droppedStoredEdges, graphDiff, blocks, edges, gateFindings }

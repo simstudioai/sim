@@ -32,6 +32,7 @@ export const intuneRemoteLockDeviceTool: ToolConfig<
       type: 'boolean',
       required: true,
       visibility: 'user-only',
+      requiresHumanConfirmation: true,
       description: 'Explicit user confirmation to perform this disruptive device action',
     },
   },
