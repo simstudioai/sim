@@ -8606,6 +8606,191 @@
         }
       }
     },
+    "/api/v2/organizations/{organizationId}/search/sources/discoveries/{discoveryId}": {
+      "get": {
+        "operationId": "getSearchSourceDiscovery",
+        "summary": "Get Search source discovery",
+        "description": "Check progress with the same administrator credential. A ready listing expires after ten minutes.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "knowledge.search.sources.discovery.read",
+        "x-oauth-scope": "api:read",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          },
+          {
+            "name": "discoveryId",
+            "in": "path",
+            "required": true,
+            "description": "Identifier returned when starting discovery.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Identifier returned when starting discovery."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current discovery status.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetSearchSourceDiscoveryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v2/organizations/{organizationId}/search/sources/discoveries": {
+      "post": {
+        "operationId": "startSearchSourceDiscovery",
+        "summary": "Start Search source discovery",
+        "description": "List GitLab group projects in the background before saving settings or replacing permissions. Supply the source and pinned revision for uploads. Start again with the import ID after uploading all parts. Single projects return ready immediately. Requires organization Admin access.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "knowledge.search.sources.discovery.start",
+        "x-oauth-scope": "api:write",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Settings or existing source and revision.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartSearchSourceDiscoveryBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current discovery status.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartSearchSourceDiscoveryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/api/v2/organizations": {
       "get": {
         "operationId": "listOrganizations",
@@ -10664,7 +10849,7 @@
           }
         ],
         "requestBody": {
-          "required": true,
+          "required": false,
           "description": "Permission import input.",
           "content": {
             "application/json": {
@@ -25223,6 +25408,162 @@
           }
         ]
       },
+      "GetSearchSourceDiscoveryResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "discoveryId": {
+                "description": "Discovery identifier. Omitted for a single project.",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pending", "ready", "failed"],
+                "description": "Only ready discoveries can be used to save changes."
+              },
+              "projects": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Number of projects listed."
+              },
+              "total": {
+                "description": "Total project count if provided by GitLab.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "error": {
+                "description": "Reason a discovery failed.",
+                "type": "string"
+              }
+            },
+            "required": ["status", "projects"],
+            "additionalProperties": false,
+            "description": "Response data."
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Get Search source discovery response",
+        "description": "Discovery progress without project names or credentials."
+      },
+      "StartSearchSourceDiscoveryResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "discoveryId": {
+                "description": "Discovery identifier. Omitted for a single project.",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pending", "ready", "failed"],
+                "description": "Only ready discoveries can be used to save changes."
+              },
+              "projects": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Number of projects listed."
+              },
+              "total": {
+                "description": "Total project count if provided by GitLab.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "error": {
+                "description": "Reason a discovery failed.",
+                "type": "string"
+              }
+            },
+            "required": ["status", "projects"],
+            "additionalProperties": false,
+            "description": "Response data."
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Start Search source discovery response",
+        "description": "Discovery progress without project names or credentials."
+      },
+      "StartSearchSourceDiscoveryBody": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "description": "Existing source ID. Omit only for new group setup.",
+            "type": "string",
+            "minLength": 1
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Current permission revision obtained before generating this snapshot."
+          },
+          "importId": {
+            "description": "Set only after uploading all parts, to discover again for import completion.",
+            "type": "string",
+            "minLength": 1
+          },
+          "setup": {
+            "description": "Supply only for a new or edited group connection. Omit for a permission refresh.",
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": ["administrator", "csv"],
+                "description": "Administrator lookup or externally managed CSV permissions."
+              },
+              "apiKey": {
+                "description": "GitLab token or secret reference. Omit to reuse the saved token for the same host.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8192
+              },
+              "sourceConfig": {
+                "type": "object",
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "description": "GitLab host."
+                  },
+                  "group": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024,
+                    "description": "GitLab group ID or path."
+                  },
+                  "includeSubgroups": {
+                    "description": "Include projects in descendant groups.",
+                    "type": "string",
+                    "enum": ["true", "false"]
+                  }
+                },
+                "required": ["host", "group"],
+                "additionalProperties": false,
+                "description": "Group scope for setup."
+              }
+            },
+            "required": ["mode", "sourceConfig"],
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false,
+        "title": "Source discovery input",
+        "description": "Settings or existing source and revision."
+      },
       "V2Organization": {
         "type": "object",
         "properties": {
@@ -25925,6 +26266,12 @@
       "ReplaceSearchSourcePermissionsBody": {
         "type": "object",
         "properties": {
+          "discoveryId": {
+            "description": "Completed permission discovery for this source and revision.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
           "expectedRevision": {
             "type": "integer",
             "minimum": 0,
@@ -26102,12 +26449,18 @@
             "required": ["filename", "parts", "rowCount"],
             "additionalProperties": false,
             "description": "Complete project membership snapshot."
+          },
+          "discoveryId": {
+            "description": "Completed permission discovery for this source and revision.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
         },
         "required": ["provider", "expectedRevision", "userMapping", "projectPermissions"],
         "additionalProperties": false,
-        "description": "Permission import input.",
-        "title": "Create source permission import"
+        "title": "Create source permission import",
+        "description": "Permission import input."
       },
       "PutSourcePermissionImportResponse": {
         "type": "object",
@@ -26175,11 +26528,19 @@
         "description": "Permission import result."
       },
       "CompleteSourcePermissionImportBody": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false,
+        "default": {},
         "title": "Complete source permission import",
-        "description": "Permission import input."
+        "description": "Permission import input.",
+        "type": "object",
+        "properties": {
+          "discoveryId": {
+            "description": "Fresh discovery started after the final part for this import.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "additionalProperties": false
       },
       "PrepareSearchSourcesResponse": {
         "type": "object",
@@ -26867,6 +27228,12 @@
                     "enum": ["administrator", "csv"],
                     "description": "Administrator lookup or externally managed CSV permissions."
                   },
+                  "discoveryId": {
+                    "description": "Completed group discovery for these settings and this credential.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "expectedRevision": {
                     "type": "integer",
                     "minimum": 0,
@@ -27149,6 +27516,12 @@
                     "type": "string",
                     "enum": ["administrator", "csv"],
                     "description": "Administrator lookup or externally managed CSV permissions."
+                  },
+                  "discoveryId": {
+                    "description": "Completed group discovery for these settings and this credential.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "expectedRevision": {
                     "type": "integer",

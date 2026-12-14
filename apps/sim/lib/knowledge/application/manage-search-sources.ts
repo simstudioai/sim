@@ -35,7 +35,7 @@ type ListInput = Pick<ListKnowledgeConnectorsInput, 'sortBy' | 'sortOrder' | 'li
   organizationId: string
 }
 
-async function requireSearchSource(principal: Principal, input: SourceInput) {
+export async function requireSearchSource(principal: Principal, input: SourceInput) {
   const context = await resolveActiveKnowledgeConnectorContext(
     {
       connectorId: input.sourceId,
