@@ -22,7 +22,7 @@ export function useCanRequestMore(
 interface RequestMoreAccessProps {
   scope: AccessRequestScope
   kind: AccessRequestCatalogKind
-  /** Asks whether something is missing, such as "Need another source?". */
+  /** Asks whether something is missing, such as "Need another provider?". */
   prompt: string
 }
 

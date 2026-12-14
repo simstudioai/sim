@@ -38,8 +38,6 @@ export interface PermissionConfigResult {
    */
   isCapabilityAllowed: IsCapabilityAllowed
   isModelProviderAllowed: (providerId: string) => boolean
-  /** Whether the group allows any knowledge base connector, for an entry point that lists them. */
-  hasAllowedKnowledgeConnector: boolean
   /**
    * Whether a block's integration access is `available`. Fails open while the
    * policies load, as the workflow toolbar and tool pickers always have; a
@@ -149,9 +147,6 @@ export function usePermissionConfig(): PermissionConfigResult {
     [config.allowedModelProviders]
   )
 
-  const hasAllowedKnowledgeConnector =
-    isCapabilityAllowed('knowledge.use') && config.allowedKnowledgeConnectors?.length !== 0
-
   const isInvitationsDisabled =
     Boolean(deployment.invitationsDisabled) || !isCapabilityAllowed('invitations.send')
   const isPublicApiDisabled =
@@ -173,7 +168,6 @@ export function usePermissionConfig(): PermissionConfigResult {
       filterBlocks,
       isCapabilityAllowed,
       isModelProviderAllowed,
-      hasAllowedKnowledgeConnector,
       isBlockAllowed,
       isBlockRequestable,
       isModelUsable,
@@ -198,7 +192,6 @@ export function usePermissionConfig(): PermissionConfigResult {
       filterBlocks,
       isCapabilityAllowed,
       isModelProviderAllowed,
-      hasAllowedKnowledgeConnector,
       isBlockAllowed,
       isBlockRequestable,
       isModelUsable,
