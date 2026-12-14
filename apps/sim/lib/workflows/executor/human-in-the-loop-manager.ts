@@ -39,7 +39,7 @@ import {
   cancelledExecutionLogFields,
   terminalExecutionLogFields,
 } from '@/lib/logs/execution/cancellation'
-import { LoggingSession } from '@/lib/logs/execution/logging-session'
+import { forceFailedExecutionDataSql, LoggingSession } from '@/lib/logs/execution/logging-session'
 import { isTerminalWorkflowExecutionStatus } from '@/lib/logs/types'
 import { cleanupExecutionBase64Cache } from '@/lib/uploads/utils/user-file-base64.server'
 import { executeWorkflowCore } from '@/lib/workflows/executor/execution-core'
@@ -53,14 +53,19 @@ import { reviewerPauseResponse } from '@/lib/workflows/executor/pause-reviewer-r
 import {
   createPausedExecutionResumeMetadata,
   parsePausedExecutionResumeMetadata,
+  readablePausedExecutionMetadata,
 } from '@/lib/workflows/executor/paused-execution-metadata'
 import { reopenExecutionLogForNextPause } from '@/lib/workflows/executor/reopen-execution-log'
 import {
+  AUTOMATIC_RESUME_INTERVENTION_PREFIX,
   type AutomaticResumeFailureKind,
   type AutomaticResumeWaitingMetadata,
   classifyAutomaticResumeFailure,
   isResumeDue,
   normalizeAutomaticResumeWaitingReason,
+  RESUME_FAILED_REASON,
+  RESUME_UNRECORDED_FAILURE,
+  readableResumeReason,
   resolveAutomaticResumeAdmissionFailure,
   resumerOf,
 } from '@/lib/workflows/executor/resume-policy'
@@ -104,7 +109,6 @@ const execDb = dbFor('exec')
 const logger = createLogger('HumanInTheLoopManager')
 const RESUMABLE_PAUSED_STATUSES = ['paused', 'partially_resumed'] as const
 const CANCELLABLE_PAUSED_STATUSES = ['paused', 'partially_resumed'] as const
-const AUTOMATIC_RESUME_INTERVENTION_PREFIX = 'Automatic resume requires manual intervention: '
 const PAUSED_CANCELLATION_QUEUE_FAILURE_REASON = 'Paused execution cancellation requested'
 
 async function releaseCancelledResumeReservations(
@@ -328,27 +332,39 @@ function pausePointResumeStateSql(
 ): SQL {
   if (automaticResumeWaitingReason) {
     return sql`jsonb_set(
-      jsonb_set(${pausedExecutions.pausePoints}, ARRAY[${contextId}, 'resumeStatus'], ${JSON.stringify(resumeStatus)}::jsonb),
-      ARRAY[${contextId}, 'automaticResumeWaitingReason'],
-      ${JSON.stringify(automaticResumeWaitingReason)}::jsonb,
-      true
+      ${setPausePointAutomaticResumeWaitingReasonSql(contextId, automaticResumeWaitingReason)},
+      ARRAY[${contextId}, 'resumeStatus'],
+      ${JSON.stringify(resumeStatus)}::jsonb
     )`
   }
 
   return sql`jsonb_set(
-    ${pausedExecutions.pausePoints} #- ARRAY[${contextId}, 'automaticResumeWaitingReason'],
+    ${pausedExecutions.pausePoints}
+      #- ARRAY[${contextId}, 'automaticResumeWaitingReason']
+      #- ARRAY[${contextId}, 'automaticResumeWaitingMessage'],
     ARRAY[${contextId}, 'resumeStatus'],
     ${JSON.stringify(resumeStatus)}::jsonb
   )`
 }
 
 function setPausePointAutomaticResumeWaitingReasonSql(contextId: string, reason: string): SQL {
+  const value = JSON.stringify(reason)
   return sql`jsonb_set(
-    ${pausedExecutions.pausePoints},
-    ARRAY[${contextId}, 'automaticResumeWaitingReason'],
-    ${JSON.stringify(reason)}::jsonb,
+    jsonb_set(
+      ${pausedExecutions.pausePoints},
+      ARRAY[${contextId}, 'automaticResumeWaitingReason'],
+      ${value}::jsonb,
+      true
+    ),
+    ARRAY[${contextId}, 'automaticResumeWaitingMessage'],
+    ${value}::jsonb,
     true
   )`
+}
+
+/** A queue entry's reason, recorded as text Sim wrote so `readableResumeReason` returns it. */
+function resumeFailureFields(reason: string) {
+  return { failureReason: reason, failureMessage: reason }
 }
 
 /**
@@ -360,7 +376,7 @@ function setAutomaticResumeWaitingMetadataSql(
   failure: AutomaticResumeFailureKind
 ): SQL {
   return sql`${pausedExecutions.metadata} || ${JSON.stringify({
-    automaticResumeWaiting: waiting,
+    automaticResumeWaiting: { ...waiting, message: waiting.reason },
     automaticResumeFailure: failure,
   })}::jsonb`
 }
@@ -376,7 +392,7 @@ function clearAutomaticResumeWaitingMetadataSql(contextId: string): SQL {
 function withoutAutomaticResumeWaitingReason(
   point: Record<string, unknown>
 ): Record<string, unknown> {
-  return omit(point, ['automaticResumeWaitingReason'])
+  return omit(point, ['automaticResumeWaitingReason', 'automaticResumeWaitingMessage'])
 }
 
 function withoutAutomaticResumeWaitingMetadata(
@@ -1105,8 +1121,8 @@ export class PauseResumeManager {
       if (result.status === 'paused') {
         /**
          * A pause that cannot be saved fails the execution. Fail the log with the
-         * reason, then throw so the attempt settles as failed below. The thrown
-         * message stays stable; the underlying error rides on `cause`.
+         * reason, then throw so the attempt settles as failed below. The underlying error
+         * can repeat the run's state, so it rides on `cause` and stays out of the run log.
          */
         const effectiveExecutionId = pausedRunIdOf(result, resumeExecutionId)
         const failPause = async (reason: string, cause?: unknown): Promise<never> => {
@@ -1114,11 +1130,15 @@ export class PauseResumeManager {
             reason,
             cause === undefined
               ? { resumeExecutionId }
-              : projectResolvedSecretDiagnosticError(cause, undefined, { resumeExecutionId })
+              : {
+                  resumeExecutionId,
+                  errorName: toError(cause).name,
+                  ...projectResolvedSecretDiagnosticError(cause, undefined),
+                }
           )
           await LoggingSession.markExecutionAsFailed(
             effectiveExecutionId,
-            cause === undefined ? reason : `${reason}: ${toError(cause).message}`,
+            reason,
             undefined,
             pausedExecution.workflowId
           )
@@ -1196,7 +1216,6 @@ export class PauseResumeManager {
 
       return result
     } catch (error) {
-      const message = toError(error).message
       await releaseExecutionSlot(resumeEntryId)
       let outcome: FailedResumeOutcome | undefined
       if (error instanceof ResumeAdmissionError) {
@@ -1205,7 +1224,7 @@ export class PauseResumeManager {
           pausedExecutionId: pausedExecution.id,
           parentExecutionId: pausedExecution.executionId,
           contextId,
-          failureReason: message,
+          failureReason: error.message,
           preserveForRetry: true,
           failure: classifyAutomaticResumeFailure({
             statusCode: error.statusCode,
@@ -1221,7 +1240,6 @@ export class PauseResumeManager {
           pausedExecutionId: pausedExecution.id,
           parentExecutionId: pausedExecution.executionId,
           contextId,
-          failureReason: message,
         })
       }
       if (outcome && onAttemptFailed) {
@@ -1235,12 +1253,12 @@ export class PauseResumeManager {
       /** Keyed by the durable run id the resumed engine and execution core log under. */
       logFailureOnce(logger, 'Resume execution failed', error, {
         executionId: pausedExecution.executionId,
-        metadata: () =>
-          projectResolvedSecretDiagnosticError(error, undefined, {
-            parentExecutionId: pausedExecution.executionId,
-            resumeExecutionId,
-            contextId,
-          }),
+        metadata: () => ({
+          resumeExecutionId,
+          contextId,
+          errorName: toError(error).name,
+          ...projectResolvedSecretDiagnosticError(error, undefined),
+        }),
       })
       if (!(error instanceof ResumeAdmissionError)) {
         await reportCopilotToolForSettledPause(
@@ -2361,7 +2379,7 @@ export class PauseResumeManager {
             .set({
               status: 'failed',
               completedAt: now,
-              failureReason: 'Paused execution cancelled',
+              ...resumeFailureFields('Paused execution cancelled'),
             })
             .where(and(eq(resumeQueue.id, resumeEntryId), eq(resumeQueue.status, 'claimed')))
         }
@@ -2382,7 +2400,7 @@ export class PauseResumeManager {
 
       await tx
         .update(resumeQueue)
-        .set({ status: 'completed', completedAt: now, failureReason: null })
+        .set({ status: 'completed', completedAt: now, failureReason: null, failureMessage: null })
         .where(and(eq(resumeQueue.id, resumeEntryId), eq(resumeQueue.status, 'claimed')))
 
       if (!pausedExecution || !contextId) return
@@ -2414,7 +2432,7 @@ export class PauseResumeManager {
           .set({
             status: 'failed',
             completedAt: now,
-            failureReason: 'Execution stopped after its target block',
+            ...resumeFailureFields('Execution stopped after its target block'),
           })
           .where(
             and(
@@ -2466,7 +2484,6 @@ export class PauseResumeManager {
     pausedExecutionId: string
     parentExecutionId: string
     contextId: string
-    failureReason: string
   }): Promise<'execution_failed' | 'execution_completed' | undefined> {
     const now = new Date()
 
@@ -2489,7 +2506,11 @@ export class PauseResumeManager {
 
       await tx
         .update(resumeQueue)
-        .set({ status: 'failed', failureReason: args.failureReason, completedAt: now })
+        .set({
+          status: 'failed',
+          ...resumeFailureFields(RESUME_FAILED_REASON),
+          completedAt: now,
+        })
         .where(eq(resumeQueue.id, args.resumeEntryId))
 
       if (executionLog?.status === 'cancelled' || pausedExecution?.status === 'cancelled') {
@@ -2518,7 +2539,11 @@ export class PauseResumeManager {
       if (executionLog?.status !== 'failed') {
         await tx
           .update(workflowExecutionLogs)
-          .set(terminalExecutionLogFields('failed', now))
+          .set({
+            ...terminalExecutionLogFields('failed', now),
+            level: 'error',
+            executionData: forceFailedExecutionDataSql(RESUME_UNRECORDED_FAILURE),
+          })
           .where(
             and(
               eq(workflowExecutionLogs.executionId, args.parentExecutionId),
@@ -2536,6 +2561,7 @@ export class PauseResumeManager {
     pausedExecutionId: string
     parentExecutionId: string
     contextId: string
+    /** Returned to anyone who can read the run, so only text Sim wrote, never a caught error's. */
     failureReason: string
     preserveForRetry?: boolean
     /** Why admission refused the attempt; only read with `preserveForRetry`. Defaults to `permanent`. */
@@ -2588,16 +2614,12 @@ export class PauseResumeManager {
 
       await tx
         .update(resumeQueue)
-        .set(
-          canRetry
-            ? {
-                status: 'pending',
-                failureReason: args.failureReason,
-                claimedAt: null,
-                completedAt: null,
-              }
-            : { status: 'failed', failureReason: args.failureReason, completedAt: now }
-        )
+        .set({
+          ...resumeFailureFields(args.failureReason),
+          ...(canRetry
+            ? { status: 'pending', claimedAt: null, completedAt: null }
+            : { status: 'failed', completedAt: now }),
+        })
         .where(eq(resumeQueue.id, args.resumeEntryId))
 
       if (executionLog?.status === 'cancelled' || pausedExecution?.status === 'cancelled') {
@@ -2928,7 +2950,7 @@ export class PauseResumeManager {
         .set({
           status: 'failed',
           completedAt: now,
-          failureReason: PAUSED_CANCELLATION_QUEUE_FAILURE_REASON,
+          ...resumeFailureFields(PAUSED_CANCELLATION_QUEUE_FAILURE_REASON),
         })
         .where(
           and(
@@ -3032,7 +3054,7 @@ export class PauseResumeManager {
         .set({
           status: 'failed',
           completedAt: now,
-          failureReason: 'Paused execution cancelled',
+          ...resumeFailureFields('Paused execution cancelled'),
         })
         .where(
           and(
@@ -3137,7 +3159,7 @@ export class PauseResumeManager {
         .set({
           status: 'failed',
           completedAt: now,
-          failureReason: 'Paused execution cancelled',
+          ...resumeFailureFields('Paused execution cancelled'),
         })
         .where(
           and(
@@ -3197,7 +3219,7 @@ export class PauseResumeManager {
         .set({
           status: 'failed',
           completedAt: now,
-          failureReason: PAUSED_CANCELLATION_QUEUE_FAILURE_REASON,
+          ...resumeFailureFields(PAUSED_CANCELLATION_QUEUE_FAILURE_REASON),
         })
         .where(
           and(eq(resumeQueue.parentExecutionId, executionId), eq(resumeQueue.status, 'pending'))
@@ -3369,7 +3391,7 @@ export class PauseResumeManager {
 
       await tx
         .update(resumeQueue)
-        .set({ status: 'pending', completedAt: null, failureReason: null })
+        .set({ status: 'pending', completedAt: null, failureReason: null, failureMessage: null })
         .where(
           and(
             eq(resumeQueue.parentExecutionId, executionId),
@@ -3462,7 +3484,7 @@ export class PauseResumeManager {
 
       await tx
         .update(resumeQueue)
-        .set({ status: 'pending', completedAt: null, failureReason: null })
+        .set({ status: 'pending', completedAt: null, failureReason: null, failureMessage: null })
         .where(
           and(
             eq(resumeQueue.parentExecutionId, executionId),
@@ -3521,6 +3543,7 @@ export class PauseResumeManager {
   static async setAutomaticResumeWaiting(args: {
     pausedExecutionId: string
     contextId: string
+    /** Returned to anyone who can read the run, so only text Sim wrote, never a caught error's. */
     reason: string
     failure: AutomaticResumeFailureKind
   }): Promise<void> {
@@ -3567,7 +3590,7 @@ export class PauseResumeManager {
           .update(resumeQueue)
           .set({
             status: 'failed',
-            failureReason: reason,
+            ...resumeFailureFields(reason),
             completedAt: now,
           })
           .where(
@@ -3846,7 +3869,7 @@ export class PauseResumeManager {
             .set({
               status: 'failed',
               completedAt: new Date(),
-              failureReason: 'Pause point is no longer queued',
+              ...resumeFailureFields('Pause point is no longer queued'),
             })
             .where(eq(resumeQueue.id, entry.id))
           return { action: 'continue' as const }
@@ -3920,7 +3943,7 @@ export class PauseResumeManager {
       queuedAt: entry.queuedAt ? entry.queuedAt.toISOString() : null,
       claimedAt: entry.claimedAt ? entry.claimedAt.toISOString() : null,
       completedAt: entry.completedAt ? entry.completedAt.toISOString() : null,
-      failureReason: entry.failureReason ?? null,
+      failureReason: readableResumeReason(entry.failureReason, entry.failureMessage),
     }
   }
 
@@ -3938,7 +3961,7 @@ export class PauseResumeManager {
       pausedAt: row.pausedAt ? row.pausedAt.toISOString() : null,
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : null,
       expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
-      metadata: row.metadata as Record<string, any>,
+      metadata: readablePausedExecutionMetadata(row.metadata),
       triggerIds: row.triggerIds || [],
       pausePoints,
     }
@@ -3982,9 +4005,10 @@ export class PauseResumeManager {
         registeredAt: point.registeredAt,
         resumeStatus: point.resumeStatus || 'paused',
         automaticResumeWaitingReason:
-          typeof point.automaticResumeWaitingReason === 'string'
-            ? point.automaticResumeWaitingReason
-            : undefined,
+          readableResumeReason(
+            point.automaticResumeWaitingReason,
+            point.automaticResumeWaitingMessage
+          ) ?? undefined,
         snapshotReady: Boolean(point.snapshotReady),
         parallelScope: point.parallelScope,
         loopScope: point.loopScope,

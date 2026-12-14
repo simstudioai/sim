@@ -7,6 +7,7 @@ import {
   type AdmissionFailureLike,
   isReservationHeadroomDenial,
 } from '@/lib/core/admission/transient-failure'
+import type { Job } from '@/lib/core/async-jobs/types'
 import type { ExecutionMetadata } from '@/executor/execution/types'
 import type { ExecutionResumer } from '@/executor/types'
 
@@ -20,7 +21,14 @@ export const MAX_USAGE_LIMITED_RESUME_ADMISSION_RETRIES = 1000
 export const AUTOMATIC_RESUME_WAITING_REASON_MAX_LENGTH = 500
 
 const TRUNCATION_SUFFIX = '...'
-const DEFAULT_WAITING_REASON = 'Resume admission is temporarily unavailable'
+export const RESUME_TEMPORARILY_UNAVAILABLE_REASON = 'Resume admission is temporarily unavailable'
+/** Starts the reason of a wait Sim no longer retries; API callers are told to look for it. */
+export const AUTOMATIC_RESUME_INTERVENTION_PREFIX =
+  'Automatic resume requires manual intervention: '
+/** Recorded in the run log when a resume failed before the run recorded an error of its own. */
+export const RESUME_UNRECORDED_FAILURE = 'Sim could not finish resuming this run.'
+/** Stands in for an error Sim did not write, which can repeat a value the run resolved. */
+export const RESUME_FAILED_REASON = 'The resume failed. Open the run log for details.'
 
 /**
  * Why an automatic resume was not admitted, which decides how long Sim keeps retrying it:
@@ -111,8 +119,29 @@ export function isResumeDue(resumeAt: string | null | undefined, now: Date): boo
   return new Date(resumeAt).getTime() <= now.getTime()
 }
 
+/**
+ * A stored resume reason as a reader may see it: the reason when Sim wrote it, recorded by storing
+ * the same text as `message`, and {@link RESUME_FAILED_REASON} for anything else, such as a reason
+ * stored before messages were. The documented prefix of a wait Sim gave up on is kept either way.
+ */
+export function readableResumeReason(
+  reason: string | null | undefined,
+  message: unknown
+): string | null {
+  if (!reason) return null
+  if (reason === message) return reason
+  return reason.startsWith(AUTOMATIC_RESUME_INTERVENTION_PREFIX)
+    ? `${AUTOMATIC_RESUME_INTERVENTION_PREFIX}${RESUME_FAILED_REASON}`
+    : RESUME_FAILED_REASON
+}
+
+/** A background job's error as a reader may see it. A resume job rejects with whatever its run threw. */
+export function readableJobError(job: Pick<Job, 'type' | 'error'>): string | undefined {
+  return job.type === 'resume-execution' && job.error ? RESUME_FAILED_REASON : job.error
+}
+
 export function normalizeAutomaticResumeWaitingReason(reason: string): string {
-  const normalized = reason.trim() || DEFAULT_WAITING_REASON
+  const normalized = reason.trim() || RESUME_TEMPORARILY_UNAVAILABLE_REASON
   return truncate(
     normalized,
     AUTOMATIC_RESUME_WAITING_REASON_MAX_LENGTH - TRUNCATION_SUFFIX.length,

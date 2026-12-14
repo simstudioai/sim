@@ -1950,7 +1950,7 @@
           "failureReason": {
             "type": "string",
             "nullable": true,
-            "description": "Reason for failure, if the resume failed."
+            "description": "Why the resume failed: the limit, outage or conflict that stopped it, or a fixed message that points to the run log for any other error."
           }
         }
       },

@@ -1077,6 +1077,11 @@ export const resumeQueue = pgTable(
     claimedAt: timestamp('claimed_at'),
     completedAt: timestamp('completed_at'),
     failureReason: text('failure_reason'),
+    /**
+     * A copy of `failure_reason` when Sim wrote that text itself. Older rows hold whatever the
+     * resume threw, so readers return the reason only when the two match.
+     */
+    failureMessage: text('failure_message'),
   },
   (table) => ({
     parentStatusIdx: index('resume_queue_parent_status_idx').on(

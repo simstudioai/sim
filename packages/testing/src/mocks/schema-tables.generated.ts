@@ -235,6 +235,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'claimedAt',
     'completedAt',
     'failureReason',
+    'failureMessage',
   ],
   clientCredentialToken: ['id', 'encryptedValue', 'accessTokenDigest', 'expiresAt', 'updatedAt'],
   environment: ['id', 'userId', 'variables', 'updatedAt'],

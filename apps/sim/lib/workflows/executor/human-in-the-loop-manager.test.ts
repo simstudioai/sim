@@ -406,6 +406,12 @@ describe('what a failed resume did to its paused execution', () => {
         message: 'Failed to persist pause state',
         cause: new Error('lock timeout'),
       })
+      expect(LoggingSession.markExecutionAsFailed).toHaveBeenCalledWith(
+        'parent-execution-1',
+        'Failed to persist pause state',
+        undefined,
+        'workflow-1'
+      )
       expect(outcomes).toEqual(['execution_failed'])
     })
 
@@ -711,6 +717,7 @@ describe('automatic resume waiting metadata compatibility', () => {
         automaticResumeWaiting: {
           contextId: 'context-1',
           reason: 'Temporary admission outage',
+          message: 'Temporary admission outage',
           recordedAt: '2026-07-10T12:00:00.000Z',
         },
       })
@@ -841,6 +848,7 @@ describe('PauseResumeManager.getPauseContextDetail', () => {
           blockId: 'hitl-1',
           resumeStatus: 'paused',
           automaticResumeWaitingReason: 'Usage admission unavailable',
+          automaticResumeWaitingMessage: 'Usage admission unavailable',
           snapshotReady: true,
           pauseKind: 'human',
           registeredAt: '2026-07-02T00:00:00.000Z',
@@ -1170,6 +1178,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
       status: 'failed',
       completedAt: expect.any(Date),
       failureReason: 'Paused execution cancellation requested',
+      failureMessage: 'Paused execution cancellation requested',
     })
   })
 
@@ -1211,6 +1220,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
       status: 'failed',
       completedAt: expect.any(Date),
       failureReason: 'Paused execution cancellation requested',
+      failureMessage: 'Paused execution cancellation requested',
     })
   })
 
@@ -1314,6 +1324,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
       status: 'failed',
       completedAt: expect.any(Date),
       failureReason: 'Paused execution cancelled',
+      failureMessage: 'Paused execution cancelled',
     })
     expect(mockReleaseExecutionSlot).toHaveBeenCalledOnce()
     expect(mockReleaseExecutionSlot).toHaveBeenCalledWith('resume-entry-1')
@@ -1415,6 +1426,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
       status: 'pending',
       completedAt: null,
       failureReason: null,
+      failureMessage: null,
     })
   })
 
@@ -1459,6 +1471,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
         status: 'pending',
         completedAt: null,
         failureReason: null,
+        failureMessage: null,
       })
       expect(processQueuedResumesSpy).toHaveBeenCalledWith('execution-1', 'workflow-1')
     } finally {
@@ -1536,6 +1549,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
       status: 'failed',
       completedAt: expect.any(Date),
       failureReason: 'Paused execution cancelled',
+      failureMessage: 'Paused execution cancelled',
     })
     expect(dbChainMockFns.update).not.toHaveBeenCalledWith(workflowExecutionLogs)
     expect(mockReleaseExecutionSlot).toHaveBeenCalledWith('resume-entry-1')
@@ -1572,6 +1586,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
         status: 'pending',
         completedAt: null,
         failureReason: null,
+        failureMessage: null,
       })
       const queueRestoreConditions = flattenMockConditions(
         dbChainMockFns.where.mock.calls.at(-1)?.[0]
@@ -1618,6 +1633,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
       expect.objectContaining({
         status: 'failed',
         failureReason: 'Paused execution cancellation requested',
+        failureMessage: 'Paused execution cancellation requested',
       })
     )
   })
@@ -1647,6 +1663,7 @@ describe('PauseResumeManager blocked resume readmission', () => {
     expect(dbChainMockFns.set).toHaveBeenNthCalledWith(1, {
       status: 'pending',
       failureReason,
+      failureMessage: failureReason,
       claimedAt: null,
       completedAt: null,
     })
@@ -1819,7 +1836,6 @@ describe('PauseResumeManager terminal resume failure', () => {
       pausedExecutionId: 'paused-exec-1',
       parentExecutionId: 'execution-1',
       contextId: 'context-1',
-      failureReason: 'Resume execution failed',
     })
   }
 
@@ -1988,6 +2004,7 @@ describe('PauseResumeManager completed resume transitions', () => {
       status: 'failed',
       completedAt: expect.any(Date),
       failureReason: 'Paused execution cancelled',
+      failureMessage: 'Paused execution cancelled',
     })
   })
 
@@ -2032,6 +2049,7 @@ describe('PauseResumeManager completed resume transitions', () => {
       status: 'failed',
       completedAt: expect.any(Date),
       failureReason: 'Paused execution cancelled',
+      failureMessage: 'Paused execution cancelled',
     })
     expect(dbChainMockFns.from).toHaveBeenNthCalledWith(2, workflowExecutionLogs)
     expect(dbChainMockFns.from).toHaveBeenNthCalledWith(3, pausedExecutions)

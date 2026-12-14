@@ -338,6 +338,22 @@ describe('a due timed wait that is not admitted', () => {
     })
   })
 
+  it('tells the workspace a fixed reason when reading the run throws', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000))
+    const value = 'sk-12345'
+    await db
+      .update(pausedExecutions)
+      .set({ metadata: {}, executionSnapshot: { snapshot: value, triggerIds: [] } })
+      .where(eq(pausedExecutions.id, wait.id))
+
+    expect((await poll()).status).toBe(200)
+
+    expect(deliverEvent).toHaveBeenCalledOnce()
+    const event = JSON.stringify(deliverEvent.mock.calls)
+    expect(event).toContain('Legacy paused execution snapshot could not be read')
+    expect(event).not.toContain(value)
+  })
+
   it('reports nothing for a run the Sim trigger started, so subscribers cannot loop', async () => {
     const wait = await pausedWait(new Date(Date.now() - 1000), 0, { trigger: 'sim' })
 

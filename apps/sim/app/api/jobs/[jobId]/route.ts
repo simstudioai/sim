@@ -7,6 +7,7 @@ import { WORKSPACE_KEY_SCOPE_DENIED } from '@/lib/api-key/policy-messages'
 import { checkHybridAuth } from '@/lib/auth/hybrid'
 import { getJobQueue } from '@/lib/core/async-jobs'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { readableJobError } from '@/lib/workflows/executor/resume-policy'
 import { createCodedErrorResponse } from '@/app/api/workflows/utils'
 
 const logger = createLogger('TaskStatusAPI')
@@ -72,7 +73,7 @@ export const GET = withRouteHandler(
       }
 
       if (job.output !== undefined) response.output = job.output
-      if (job.error !== undefined) response.error = job.error
+      if (job.error !== undefined) response.error = readableJobError(job)
 
       return NextResponse.json(response)
     } catch (error: unknown) {

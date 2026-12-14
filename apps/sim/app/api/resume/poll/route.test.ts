@@ -370,9 +370,23 @@ describe('time-pause resume admission', () => {
     expect(setAutomaticResumeWaitingMock).toHaveBeenCalledWith({
       pausedExecutionId: 'paused-1',
       contextId: 'context-1',
-      reason: 'Snapshot JSON is invalid',
+      reason: 'Legacy paused execution snapshot could not be read',
       failure: 'permanent',
     })
+  })
+
+  it('records a fixed reason when checking a due run throws', async () => {
+    dueRowsLimitMock.mockResolvedValueOnce([makeDueRow(1)])
+    preprocessExecutionMock.mockRejectedValueOnce(new Error('Failed query with resolved-value'))
+
+    await GET(makeRequest())
+
+    expect(setAutomaticResumeWaitingMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reason: 'Sim could not check whether this run can resume',
+        failure: 'permanent',
+      })
+    )
   })
 
   it('never selects or deserializes an oversized legacy snapshot', async () => {
