@@ -60,6 +60,7 @@ export const quickbooksVoidInvoiceTool: ToolConfig<
       type: 'boolean',
       required: true,
       visibility: 'user-only',
+      requiresHumanConfirmation: true,
       description: 'Explicit confirmation that the invoice should be voided',
     },
   },

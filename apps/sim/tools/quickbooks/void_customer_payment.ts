@@ -60,6 +60,7 @@ export const quickbooksVoidCustomerPaymentTool: ToolConfig<
       type: 'boolean',
       required: true,
       visibility: 'user-only',
+      requiresHumanConfirmation: true,
       description: 'Explicit confirmation that the payment should be voided',
     },
   },
