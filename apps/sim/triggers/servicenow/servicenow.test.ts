@@ -68,9 +68,11 @@ describe('the Business Rule script in the setup instructions', () => {
     servicenowChangeRequestCreatedTrigger,
     servicenowChangeRequestUpdatedTrigger,
     servicenowWebhookTrigger,
-  ])('sends every named output $id declares', (trigger) => {
-    const { body } = runScript(trigger, 'incident', 'insert')
+  ])('sends every named output $id declares, without waiting for Sim', (trigger) => {
+    const { body, sent } = runScript(trigger, 'incident', 'insert')
 
+    /** `execute()` would hold up the ServiceNow user's save until Sim answers. */
+    expect(sent).toBe('async')
     const named = Object.keys(trigger.outputs).filter((output) => output !== 'record')
     expect(Object.keys(body)).toEqual(expect.arrayContaining(named))
   })
@@ -94,9 +96,5 @@ describe('the Business Rule script in the setup instructions', () => {
     expect(matches('incident', 'insert')).toBe(true)
     expect(matches('incident', 'update')).toBe(false)
     expect(matches('change_request', 'insert')).toBe(false)
-  })
-
-  it("does not hold up the user's save", () => {
-    expect(runScript(servicenowIncidentCreatedTrigger, 'incident', 'insert').sent).toBe('async')
   })
 })

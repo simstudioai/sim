@@ -22,13 +22,14 @@ export const servicenowTriggerOptions = [
  */
 const BUSINESS_RULE_SCRIPT = `(function executeRule(current, previous) {
   var sendFullRecord = false;
-  function value(name) {
-    var v = current.isValidField(name) ? current.getValue(name) : null;
+  function text(v) {
     return v === null || v === undefined ? "" : String(v);
   }
+  function value(name) {
+    return text(current.isValidField(name) ? current.getValue(name) : null);
+  }
   function label(name) {
-    var v = current.isValidField(name) ? current.getDisplayValue(name) : null;
-    return v === null || v === undefined ? "" : String(v);
+    return text(current.isValidField(name) ? current.getDisplayValue(name) : null);
   }
   function record() {
     var all = {};

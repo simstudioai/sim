@@ -6,7 +6,7 @@ import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import { DEFAULT_MAX_ITEMS, servicenowConnectorMeta } from '@/connectors/servicenow/meta'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
-import { htmlToPlainText, looksLikeHtml, parseTagDate } from '@/connectors/utils'
+import { htmlToPlainText, parseTagDate, toPlainTextValue } from '@/connectors/utils'
 
 const logger = createLogger('ServiceNowConnector')
 
@@ -475,11 +475,6 @@ function kbArticleToDocument(article: KBArticle, instanceUrl: string): ExternalD
   }
 }
 
-/** Incident text fields are plain text, where `<jo@acme.com>` and line breaks are content. */
-function incidentText(value: string): string {
-  return looksLikeHtml(value) ? htmlToPlainText(value) : value
-}
-
 /**
  * Converts an incident record to an ExternalDocument.
  */
@@ -495,7 +490,7 @@ function incidentToDocument(incident: Incident, instanceUrl: string): ExternalDo
   }
   const description = rawValue(incident.description)
   if (description) {
-    parts.push(`Description: ${incidentText(description)}`)
+    parts.push(`Description: ${toPlainTextValue(description)}`)
   }
   const state = rawValue(incident.state)
   const priority = rawValue(incident.priority)
@@ -513,11 +508,11 @@ function incidentToDocument(incident: Incident, instanceUrl: string): ExternalDo
   }
   const resolutionNotes = rawValue(incident.resolution_notes)
   if (resolutionNotes) {
-    parts.push(`Resolution Notes: ${incidentText(resolutionNotes)}`)
+    parts.push(`Resolution Notes: ${toPlainTextValue(resolutionNotes)}`)
   }
   const closeNotes = rawValue(incident.close_notes)
   if (closeNotes) {
-    parts.push(`Close Notes: ${incidentText(closeNotes)}`)
+    parts.push(`Close Notes: ${toPlainTextValue(closeNotes)}`)
   }
 
   const content = parts.join('\n')
@@ -727,7 +722,7 @@ export const servicenowConnector: ConnectorConfig = {
 
     if (hasMore) {
       const nextCursor = String(end)
-      logger.info('Fetched ServiceNow documents', { count: documents.length, hasMore, nextCursor })
+      logger.info('Fetched ServiceNow documents', { count: documents.length, nextCursor })
       return {
         documents,
         nextCursor,
@@ -750,15 +745,22 @@ export const servicenowConnector: ConnectorConfig = {
     let rereadRecords = 0
     for (
       let from = 0;
-      !mayHaveMissed && !reachedStart && from < end && rereadRecords < MAX_REREAD_RECORDS;
+      newestUpdate !== undefined &&
+      !mayHaveMissed &&
+      !reachedStart &&
+      from < end &&
+      rereadRecords < MAX_REREAD_RECORDS;
       from += PAGE_SIZE
     ) {
       const reread = (await fetchWindow(from, PAGE_SIZE)).result
       rereadRecords += reread.length
-      for (const doc of toDocuments(reread)) byId.set(doc.externalId, doc)
+      const saved = reread.filter(
+        (record) => (rawUpdatedOn(record) ?? newestUpdate) >= newestUpdate
+      )
+      for (const doc of toDocuments(saved)) byId.set(doc.externalId, doc)
       reachedStart = reread.some((record) => {
         const updatedOn = rawUpdatedOn(record)
-        return updatedOn !== undefined && newestUpdate !== undefined && updatedOn <= newestUpdate
+        return updatedOn !== undefined && updatedOn <= newestUpdate
       })
     }
 
@@ -771,7 +773,7 @@ export const servicenowConnector: ConnectorConfig = {
         reachedStart,
       })
     }
-    logger.info('Fetched ServiceNow documents', { count: byId.size, hasMore })
+    logger.info('Fetched ServiceNow documents', { count: byId.size })
 
     return { documents: [...byId.values()], hasMore: false, reconciliationSafe }
   },

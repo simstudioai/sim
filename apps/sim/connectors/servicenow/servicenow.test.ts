@@ -178,7 +178,9 @@ const rowSysId = (id: number) => id.toString(16).padStart(32, '0')
  */
 function serveTable(
   rows: FakeRow[],
-  headers = (): Record<string, string> => ({ 'X-Total-Count': String(rows.length) })
+  headers = (_page: FakeRow[]): Record<string, string> => ({
+    'X-Total-Count': String(rows.length),
+  })
 ) {
   mockFetch.mockImplementation(async (input: string) => {
     const params = new URL(input).searchParams
@@ -193,7 +195,7 @@ function serveTable(
             sys_updated_on: field(row.updatedOn),
           })),
       },
-      { headers: headers() }
+      { headers: headers(window) }
     )
   })
 }
@@ -312,21 +314,7 @@ describe('servicenowConnector listing end', () => {
   })
 
   it('ends but deletes nothing when the total only counts the page', async () => {
-    const rows = fakeRows(230)
-    mockFetch.mockImplementation(async (input: string) => {
-      const params = new URL(input).searchParams
-      const offset = Number(params.get('sysparm_offset'))
-      const page = rows.slice(offset, offset + Number(params.get('sysparm_limit')))
-      return jsonResponse(
-        {
-          result: page.map((row) => ({
-            ...kbRecord(rowSysId(row.id)),
-            sys_updated_on: field(row.updatedOn),
-          })),
-        },
-        { headers: { 'X-Total-Count': String(page.length) } }
-      )
-    })
+    serveTable(fakeRows(230), (page) => ({ 'X-Total-Count': String(page.length) }))
 
     const { listed, mayDelete } = await listAll()
 
