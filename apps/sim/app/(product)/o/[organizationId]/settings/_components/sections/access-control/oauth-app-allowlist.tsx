@@ -17,7 +17,8 @@ const MODES = [
   { value: 'listed', label: 'Only these apps' },
 ] as const
 
-const LAST_ENTRY_REASON = 'Allow at least one app. To block every app, set OAuth app access to Blocked'
+const LAST_ENTRY_REASON =
+  'Allow at least one app. To block every app, set OAuth app access to Blocked'
 
 /** The custom origins in a list, one per line, as the address field shows them. */
 function originsText(value: readonly string[] | null): string {

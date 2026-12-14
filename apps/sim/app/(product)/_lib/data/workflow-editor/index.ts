@@ -1,4 +1,10 @@
 export {
+  buildCanonicalIndex,
+  evaluateSubBlockCondition,
+  isCanonicalPair,
+  resolveCanonicalMode,
+} from '@sim/workflow-code/catalog/canonical-index'
+export {
   BLOCK_RETRY_DEFAULT_TRIES,
   BLOCK_RETRY_DEFAULT_WAIT_MS,
   type BlockRetryConfig,
@@ -35,12 +41,6 @@ export { isMcpRuntimeReference } from '@/lib/mcp/operation-policy'
 export { resolveMcpBlockConfig } from '@/lib/mcp/workflow-config'
 export { isRetryEligibleBlock } from '@/lib/workflows/blocks/retry-eligibility'
 export { WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS } from '@/lib/workflows/search-replace/subflow-fields'
-export {
-  buildCanonicalIndex,
-  evaluateSubBlockCondition,
-  isCanonicalPair,
-  resolveCanonicalMode,
-} from '@sim/workflow-code/catalog/canonical-index'
 export {
   buildCanonicalIndexForSurface,
   buildSubBlockValues,

@@ -42,8 +42,8 @@ import {
   type MeetingView,
   useDeleteMeeting,
   useMeeting,
-  useMeetings,
   useMeetingShares,
+  useMeetings,
   useMeetingTranscript,
   useRenameMeeting,
   useResendMeetingShareEmail,
@@ -102,7 +102,8 @@ export function useMeetingRestore(organizationId: string) {
     restoringId: restore.isPending ? restore.variables : undefined,
     restore: (meetingId: string) =>
       restore.mutate(meetingId, {
-        onError: (error) => toast.error(getErrorMessage(error, 'The meeting could not be restored')),
+        onError: (error) =>
+          toast.error(getErrorMessage(error, 'The meeting could not be restored')),
       }),
   }
 }
@@ -214,8 +215,7 @@ export function useRecordMeeting(organizationId: string) {
       recorder && (recording?.phase === 'recording' || recording?.phase === 'paused')
     ),
     /** Why Record is off, when this person may not record here. */
-    blockedReason:
-      policy.data?.canRecord === false ? MEETING_REFUSALS.access_removed : undefined,
+    blockedReason: policy.data?.canRecord === false ? MEETING_REFUSALS.access_removed : undefined,
     start,
     openRecording: () => void recorder?.openWindow(),
     /** Recording here would end the one on another Mac, so it asks first. */
@@ -509,7 +509,9 @@ export function useMeetingAsk({ meeting, chatId, onAnswer }: MeetingAskOptions) 
 
   const flushThen = async (ask: () => void) => {
     setFlushing(true)
-    await getMeetingRecorder()?.flush().catch(() => undefined)
+    await getMeetingRecorder()
+      ?.flush()
+      .catch(() => undefined)
     setFlushing(false)
     ask()
   }

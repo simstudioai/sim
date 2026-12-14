@@ -20,7 +20,7 @@ import { isHiddenUnder, overlayVisibility } from '@/blocks/visibility/context'
  * Everything a caller needs to render a service-account connect control:
  * whether to show it at all, what to call it, and the props the modal takes.
  */
-export interface ServiceAccountConnectTarget {
+interface ServiceAccountConnectTarget {
   serviceAccountProviderId: ServiceAccountProviderId
   /**
    * Name the setup surface is titled with — the vendor ("Atlassian") for a
@@ -53,7 +53,7 @@ interface UseServiceAccountConnectTargetArgs {
  * block visibility. Reads the overlay without subscribing to it, so a component
  * that calls it during render also calls `useCustomBlockOverlayVersion()`.
  */
-export function isServiceAccountSetupHidden(providerId: string | undefined): boolean {
+function isServiceAccountSetupHidden(providerId: string | undefined): boolean {
   const gatingBlockType = providerId ? getServiceAccountGatingBlockType(providerId) : null
   if (!gatingBlockType) return false
   const gatingBlock = getBlockDisplay(gatingBlockType)

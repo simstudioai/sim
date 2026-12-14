@@ -92,12 +92,14 @@ const FEATURE_FLAGS = {
     fallback: 'PEOPLE',
   },
   meetings: {
+    gate: 'access',
     description:
       'Enable meeting notes: the Meetings page, recording in Sim Desktop, and meetings in Search. ' +
       'Supports organization rollout; disabled by default.',
     fallback: 'MEETINGS',
   },
   'meetings-included': {
+    gate: 'access',
     description:
       'Include meeting notes in an organization’s plan: its usage is recorded at no cost and never ' +
       'counts against, or is stopped by, a usage limit. Organization targeting only; AppConfig-only.',
@@ -168,6 +170,7 @@ const FEATURE_FLAGS = {
     fallback: null,
   },
   'organization-activity-rollup-reads': {
+    gate: 'rollout',
     description:
       'Serve organization activity summaries and breakdowns from the hourly workflow activity ' +
       'rollup where it covers the window, with identical results. Supports organization rollout; ' +
@@ -176,6 +179,7 @@ const FEATURE_FLAGS = {
     fallback: 'ORGANIZATION_ACTIVITY_ROLLUP_READS',
   },
   'activity-rollup-maintenance': {
+    gate: 'rollout',
     description:
       'Run the activity rollup pass on its cron: backfill and maintain workflow_activity_hourly. ' +
       'Global on/off only; off by default, which starts no pass. Off-AppConfig falls back to ' +
@@ -191,6 +195,7 @@ const FEATURE_FLAGS = {
     fallback: null,
   },
   'sponsored-subscriptions': {
+    gate: 'rollout',
     description:
       'Allow issuing sponsorships: the admin sponsored Team and Enterprise pilot issue, and ' +
       'sponsored subscription offers. Paid Enterprise offers are unaffected. Global on/off only; ' +

@@ -31,19 +31,22 @@ import {
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/desktop/computer-use'
 import { ShortcutRow } from '@/app/(product)/o/[organizationId]/settings/_components/sections/desktop/shortcut-row'
 
-const MEETING_SHORTCUT_ROWS: { action: MeetingShortcutAction; label: string; description: string }[] =
-  [
-    {
-      action: 'record',
-      label: 'Record meeting shortcut',
-      description: 'Start recording a meeting from anywhere',
-    },
-    {
-      action: 'hide',
-      label: 'Hide meeting shortcut',
-      description: 'Hide the meeting window from anywhere',
-    },
-  ]
+const MEETING_SHORTCUT_ROWS: {
+  action: MeetingShortcutAction
+  label: string
+  description: string
+}[] = [
+  {
+    action: 'record',
+    label: 'Record meeting shortcut',
+    description: 'Start recording a meeting from anywhere',
+  },
+  {
+    action: 'hide',
+    label: 'Hide meeting shortcut',
+    description: 'Hide the meeting window from anywhere',
+  },
+]
 
 interface DesktopData {
   preferences: DesktopPreferences

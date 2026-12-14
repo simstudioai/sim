@@ -423,7 +423,7 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
     <div className={styles.access}>
       {editors.error ? (
         <FailureNotice
-          message="Failed to load editors. You may no longer have access to this skill."
+          message='Failed to load editors. You may no longer have access to this skill.'
           retrying={editors.isFetching}
           onRetry={() => void editors.refetch()}
         />

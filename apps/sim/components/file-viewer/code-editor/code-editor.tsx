@@ -13,6 +13,7 @@ import {
 import {
   type CodeViewFileItem,
   canUseWASM,
+  type HighlighterTypes,
   registerCustomCSSVariableTheme,
   type SupportedLanguages,
 } from '@pierre/diffs'
@@ -47,7 +48,7 @@ registerCustomCSSVariableTheme(THEME_NAME, {})
  * the main thread the way a whole-file Shiki pass does; Shiki remains for browsers without
  * WebAssembly SIMD.
  */
-const PREFERRED_HIGHLIGHTER =
+const PREFERRED_HIGHLIGHTER: HighlighterTypes =
   typeof window !== 'undefined' && !canUseWASM() ? 'shiki-js' : 'highlights'
 
 const createEditor: EditorFactory<undefined, undefined> = (type, options, editStateKey) =>

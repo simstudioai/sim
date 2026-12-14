@@ -82,7 +82,7 @@ export function PasswordDetail({ credential, onBack }: PasswordDetailProps) {
 
   const copy = async () => {
     const credentials = getDesktopBridge()?.browserCredentials
-    if (!credentials) return
+    if (!credentials?.copy) return
     setBusy(true)
     try {
       await credentials.copy(credential.id)
@@ -104,6 +104,8 @@ export function PasswordDetail({ credential, onBack }: PasswordDetailProps) {
   }
 
   const site = siteLabel(credential.origin)
+  /** Windows has no copy: its clipboard history keeps what clearing the clipboard removes. */
+  const canCopy = typeof getDesktopBridge()?.browserCredentials?.copy === 'function'
   return (
     <>
       <DetailHeader
@@ -147,13 +149,15 @@ export function PasswordDetail({ credential, onBack }: PasswordDetailProps) {
                   disabled={busy}
                   onClick={() => void toggleReveal()}
                 />
-                <Button
-                  label='Copy password'
-                  iconLeft='I006'
-                  size='sm'
-                  disabled={busy}
-                  onClick={() => void copy()}
-                />
+                {canCopy && (
+                  <Button
+                    label='Copy password'
+                    iconLeft='I006'
+                    size='sm'
+                    disabled={busy}
+                    onClick={() => void copy()}
+                  />
+                )}
               </>
             }
           />

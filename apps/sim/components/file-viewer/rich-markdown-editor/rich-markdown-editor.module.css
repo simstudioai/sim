@@ -536,7 +536,9 @@
   transition: opacity var(--ui-motion-color);
 }
 
-.prose [class~="collaboration-carets__caret"][data-caret-outside] [class~="collaboration-carets__label"] {
+.prose
+  [class~="collaboration-carets__caret"][data-caret-outside]
+  [class~="collaboration-carets__label"] {
   display: none;
 }
 

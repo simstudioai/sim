@@ -12,7 +12,6 @@ import {
 } from '@/lib/billing/client/plan-view'
 import { useUpgradeState } from '@/lib/billing/client/upgrade-state'
 import { ANNUAL_DISCOUNT_RATE } from '@/lib/billing/constants'
-import { formatMonthlyPlanPrice } from '@/lib/billing/plan-helpers'
 import { type CellValue, COMPARISON_SECTIONS, PLAN_COLUMNS } from '@/lib/billing/plan-comparison'
 import {
   ENTERPRISE_PLAN_CREDITS,
@@ -22,6 +21,7 @@ import {
   PRO_PLAN_CREDITS,
   PRO_PLAN_FEATURES,
 } from '@/lib/billing/plan-configs'
+import { formatMonthlyPlanPrice } from '@/lib/billing/plan-helpers'
 import { canManageWorkspaceBilling } from '@/lib/billing/workspace-permissions'
 import { toast } from '@/lib/toast/sink'
 import { useOrganizationBillingSummary } from '@/hooks/queries/organization-billing-summary'

@@ -147,6 +147,7 @@ describe('Admin organization races in PostgreSQL', () => {
       ownerUserId: ownerId,
       name: 'Race delete',
       slug,
+      actor: { type: 'user', userId: ownerId },
     })
     const subscriptionId = generateId()
     const holder = await holdLock(

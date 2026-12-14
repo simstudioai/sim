@@ -30,7 +30,7 @@
     {
       "type": "sim_workspace_event",
       "name": "Sim Workspace Events",
-      "description": "Run this workflow when workspace events occur: run errors or successes, deployments, and alert conditions like latency or cost spikes.",
+      "description": "Run this workflow when workspace events occur: run errors or successes, deployments, schedules Sim turns off, and alert conditions like latency or cost spikes.",
       "category": "triggers",
       "hidden": false,
       "sourceWorkspaceName": null,
@@ -96,7 +96,7 @@
     {
       "type": "credential",
       "name": "Credential",
-      "description": "Select credentials or find organization accounts and MCP connections",
+      "description": "Select credentials, find organization accounts and MCP connections, or ask people to connect",
       "category": "blocks",
       "hidden": false,
       "sourceWorkspaceName": null,
@@ -274,6 +274,22 @@
       "hidden": false,
       "sourceWorkspaceName": null,
       "tools": []
+    },
+    {
+      "type": "organization",
+      "name": "Organization Search",
+      "description": "Search your organization’s sources and people directory, find who knows a topic, and list your own chat history and activity",
+      "category": "blocks",
+      "hidden": false,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "organization_search", "label": "Organization Search" },
+        { "id": "organization_read_document", "label": "Organization Read Document" },
+        { "id": "organization_search_people", "label": "Organization Search People" },
+        { "id": "organization_list_my_chat_history", "label": "Organization List My Chat History" },
+        { "id": "organization_search_experts", "label": "Organization Search Experts" },
+        { "id": "organization_list_my_activity", "label": "Organization List My Activity" }
+      ]
     },
     {
       "type": "pi",
@@ -1014,6 +1030,8 @@
         { "id": "ashby_create_note", "label": "Ashby Create Note" },
         { "id": "ashby_delete_application", "label": "Ashby Delete Application" },
         { "id": "ashby_get_application", "label": "Ashby Get Application" },
+        { "id": "ashby_get_file", "label": "Ashby Get File" },
+        { "id": "ashby_get_interview_briefing", "label": "Ashby Get Interview Briefing" },
         { "id": "ashby_get_candidate", "label": "Ashby Get Candidate" },
         { "id": "ashby_get_job", "label": "Ashby Get Job" },
         { "id": "ashby_get_job_posting", "label": "Ashby Get Job Posting" },
@@ -1509,6 +1527,40 @@
         {
           "id": "microsoft_ad_get_conditional_access_policy",
           "label": "Get Microsoft Entra ID Conditional Access Policy"
+        },
+        { "id": "microsoft_ad_list_direct_reports", "label": "List Azure AD Direct Reports" },
+        { "id": "microsoft_ad_set_manager", "label": "Set Azure AD User Manager" },
+        { "id": "microsoft_ad_remove_manager", "label": "Remove Azure AD User Manager" },
+        { "id": "microsoft_ad_invite_guest", "label": "Invite Azure AD Guest User" },
+        {
+          "id": "microsoft_ad_list_deleted_items",
+          "label": "List Azure AD Deleted Users or Groups"
+        },
+        {
+          "id": "microsoft_ad_restore_deleted_item",
+          "label": "Restore Azure AD Deleted User or Group"
+        },
+        { "id": "microsoft_ad_list_group_owners", "label": "List Azure AD Group Owners" },
+        { "id": "microsoft_ad_add_group_owner", "label": "Add Azure AD Group Owner" },
+        { "id": "microsoft_ad_remove_group_owner", "label": "Remove Azure AD Group Owner" },
+        {
+          "id": "microsoft_ad_create_temporary_access_pass",
+          "label": "Create Azure AD Temporary Access Pass"
+        },
+        { "id": "microsoft_ad_list_role_definitions", "label": "List Azure AD Role Definitions" },
+        { "id": "microsoft_ad_list_role_assignments", "label": "List Azure AD Role Assignments" },
+        { "id": "microsoft_ad_create_role_assignment", "label": "Create Azure AD Role Assignment" },
+        { "id": "microsoft_ad_delete_role_assignment", "label": "Delete Azure AD Role Assignment" },
+        { "id": "microsoft_ad_assign_group_license", "label": "Assign Azure AD Group License" },
+        {
+          "id": "microsoft_ad_reprocess_license_assignment",
+          "label": "Reprocess Azure AD License Assignment"
+        },
+        { "id": "microsoft_ad_list_risky_users", "label": "List Azure AD Risky Users" },
+        { "id": "microsoft_ad_dismiss_user_risk", "label": "Dismiss Azure AD User Risk" },
+        {
+          "id": "microsoft_ad_confirm_user_compromised",
+          "label": "Confirm Azure AD User Compromised"
         }
       ]
     },
@@ -3324,7 +3376,8 @@
         { "id": "embeddings_gemini", "label": "Gemini Embeddings" },
         { "id": "embeddings_cohere", "label": "Cohere Embeddings" },
         { "id": "embeddings_mistral", "label": "Mistral Embeddings" },
-        { "id": "embeddings_ollama", "label": "Ollama Embeddings" }
+        { "id": "embeddings_ollama", "label": "Ollama Embeddings" },
+        { "id": "embeddings_bedrock", "label": "AWS Bedrock Embeddings" }
       ]
     },
     {
@@ -3739,7 +3792,35 @@
         { "id": "github_unstar_repo_v2", "label": "GitHub Unstar Repository" },
         { "id": "github_check_star_v2", "label": "GitHub Check Star" },
         { "id": "github_list_stargazers_v2", "label": "GitHub List Stargazers" },
-        { "id": "github_list_review_threads", "label": "GitHub List Review Threads" }
+        { "id": "github_list_check_runs", "label": "GitHub List Check Runs" },
+        { "id": "github_get_commit_status", "label": "GitHub Get Commit Status" },
+        { "id": "github_create_commit_status", "label": "GitHub Create Commit Status" },
+        { "id": "github_list_commit_pulls", "label": "GitHub List Pull Requests for Commit" },
+        { "id": "github_list_pr_reviews", "label": "GitHub List PR Reviews" },
+        { "id": "github_list_pr_commits", "label": "GitHub List PR Commits" },
+        { "id": "github_update_pr_branch", "label": "GitHub Update PR Branch" },
+        { "id": "github_reply_pr_comment", "label": "GitHub Reply to PR Comment" },
+        { "id": "github_list_review_threads", "label": "GitHub List Review Threads" },
+        { "id": "github_reply_review_thread", "label": "GitHub Reply To Review Thread" },
+        { "id": "github_resolve_review_thread", "label": "GitHub Resolve Review Thread" },
+        { "id": "github_list_workflow_jobs", "label": "GitHub List Workflow Jobs" },
+        { "id": "github_job_logs", "label": "GitHub Job Logs" },
+        { "id": "github_rerun_failed_jobs", "label": "GitHub Rerun Failed Jobs" },
+        { "id": "github_list_workflow_artifacts", "label": "GitHub List Workflow Artifacts" },
+        { "id": "github_download_artifact", "label": "GitHub Download Artifact" },
+        { "id": "github_list_labels", "label": "GitHub List Labels" },
+        { "id": "github_create_label", "label": "GitHub Create Label" },
+        { "id": "github_remove_assignees", "label": "GitHub Remove Assignees" },
+        { "id": "github_list_sub_issues", "label": "GitHub List Sub-Issues" },
+        { "id": "github_add_sub_issue", "label": "GitHub Add Sub-Issue" },
+        { "id": "github_remove_sub_issue", "label": "GitHub Remove Sub-Issue" },
+        { "id": "github_get_release_by_tag", "label": "GitHub Get Release by Tag" },
+        { "id": "github_generate_release_notes", "label": "GitHub Generate Release Notes" },
+        { "id": "github_get_git_tree", "label": "GitHub Get Git Tree" },
+        { "id": "github_list_org_repos", "label": "GitHub List Organization Repositories" },
+        { "id": "github_list_my_repos", "label": "GitHub List My Repositories" },
+        { "id": "github_get_authenticated_user", "label": "GitHub Get Authenticated User" },
+        { "id": "github_get_user", "label": "GitHub Get User" }
       ]
     },
     {
@@ -3851,7 +3932,16 @@
         { "id": "gmail_list_threads_v2", "label": "Gmail List Threads" },
         { "id": "gmail_get_thread_v2", "label": "Gmail Get Thread" },
         { "id": "gmail_trash_thread_v2", "label": "Gmail Trash Thread" },
-        { "id": "gmail_untrash_thread_v2", "label": "Gmail Untrash Thread" }
+        { "id": "gmail_untrash_thread_v2", "label": "Gmail Untrash Thread" },
+        { "id": "gmail_modify_thread_v2", "label": "Gmail Modify Thread Labels" },
+        { "id": "gmail_batch_modify_v2", "label": "Gmail Batch Modify Labels" },
+        { "id": "gmail_get_attachment_v2", "label": "Gmail Get Attachment" },
+        { "id": "gmail_send_draft_v2", "label": "Gmail Send Draft" },
+        { "id": "gmail_list_history_v2", "label": "Gmail List History" },
+        { "id": "gmail_get_profile_v2", "label": "Gmail Get Profile" },
+        { "id": "gmail_list_filters_v2", "label": "Gmail List Filters" },
+        { "id": "gmail_get_vacation_v2", "label": "Gmail Get Vacation Settings" },
+        { "id": "gmail_list_send_as_v2", "label": "Gmail List Send-As Aliases" }
       ]
     },
     {
@@ -3982,7 +4072,14 @@
         { "id": "google_calendar_share_calendar_v2", "label": "Google Calendar Share Calendar" },
         { "id": "google_calendar_update_acl_v2", "label": "Google Calendar Update Sharing" },
         { "id": "google_calendar_list_acl_v2", "label": "Google Calendar List Sharing" },
-        { "id": "google_calendar_unshare_calendar_v2", "label": "Google Calendar Remove Sharing" }
+        { "id": "google_calendar_unshare_calendar_v2", "label": "Google Calendar Remove Sharing" },
+        { "id": "google_calendar_get_colors_v2", "label": "Google Calendar Get Colors" },
+        { "id": "google_calendar_list_settings_v2", "label": "Google Calendar List Settings" },
+        {
+          "id": "google_calendar_add_calendar_to_list_v2",
+          "label": "Google Calendar Add Calendar to List"
+        },
+        { "id": "google_calendar_import_event_v2", "label": "Google Calendar Import Event" }
       ]
     },
     {
@@ -4050,7 +4147,35 @@
         {
           "id": "google_docs_delete_named_range",
           "label": "Delete Named Range in Google Docs Document"
-        }
+        },
+        {
+          "id": "google_docs_replace_named_range_content",
+          "label": "Replace Named Range Content in Google Docs Document"
+        },
+        { "id": "google_docs_copy", "label": "Copy Google Docs Document" },
+        { "id": "google_docs_export", "label": "Export Google Docs Document" },
+        {
+          "id": "google_docs_insert_table_row",
+          "label": "Insert Table Row in Google Docs Document"
+        },
+        {
+          "id": "google_docs_insert_table_column",
+          "label": "Insert Table Column in Google Docs Document"
+        },
+        {
+          "id": "google_docs_delete_table_row",
+          "label": "Delete Table Row in Google Docs Document"
+        },
+        {
+          "id": "google_docs_delete_table_column",
+          "label": "Delete Table Column in Google Docs Document"
+        },
+        { "id": "google_docs_replace_image", "label": "Replace Image in Google Docs Document" },
+        { "id": "google_docs_create_header", "label": "Create Header in Google Docs Document" },
+        { "id": "google_docs_create_footer", "label": "Create Footer in Google Docs Document" },
+        { "id": "google_docs_add_tab", "label": "Add Tab to Google Docs Document" },
+        { "id": "google_docs_update_tab", "label": "Rename Tab in Google Docs Document" },
+        { "id": "google_docs_delete_tab", "label": "Delete Tab from Google Docs Document" }
       ]
     },
     {
@@ -4083,7 +4208,22 @@
         { "id": "google_drive_list_comments", "label": "List Google Drive Comments" },
         { "id": "google_drive_create_comment", "label": "Create Google Drive Comment" },
         { "id": "google_drive_delete_comment", "label": "Delete Google Drive Comment" },
-        { "id": "google_drive_get_about", "label": "Get Google Drive Info" }
+        { "id": "google_drive_get_about", "label": "Get Google Drive Info" },
+        { "id": "google_drive_reply_comment", "label": "Reply to Google Drive Comment" },
+        { "id": "google_drive_resolve_comment", "label": "Resolve Google Drive Comment" },
+        { "id": "google_drive_update_permission", "label": "Update Google Drive Permission" },
+        {
+          "id": "google_drive_list_access_proposals",
+          "label": "List Google Drive Access Requests"
+        },
+        {
+          "id": "google_drive_resolve_access_proposal",
+          "label": "Resolve Google Drive Access Request"
+        },
+        { "id": "google_drive_list_labels", "label": "List Google Drive File Labels" },
+        { "id": "google_drive_modify_labels", "label": "Modify Google Drive File Labels" },
+        { "id": "google_drive_list_drives", "label": "List Google Shared Drives" },
+        { "id": "google_drive_create_drive", "label": "Create Google Shared Drive" }
       ]
     },
     {
@@ -4218,7 +4358,17 @@
         { "id": "google_sheets_copy_sheet_v2", "label": "Copy Sheet V2" },
         { "id": "google_sheets_delete_rows_v2", "label": "Delete Rows from Google Sheets V2" },
         { "id": "google_sheets_delete_sheet_v2", "label": "Delete Sheet V2" },
-        { "id": "google_sheets_delete_spreadsheet_v2", "label": "Delete Spreadsheet V2" }
+        { "id": "google_sheets_delete_spreadsheet_v2", "label": "Delete Spreadsheet V2" },
+        { "id": "google_sheets_add_sheet_v2", "label": "Add Sheet V2" },
+        { "id": "google_sheets_update_sheet_properties_v2", "label": "Update Sheet Properties V2" },
+        { "id": "google_sheets_insert_dimension_v2", "label": "Insert Rows or Columns V2" },
+        { "id": "google_sheets_delete_columns_v2", "label": "Delete Columns V2" },
+        { "id": "google_sheets_find_replace_v2", "label": "Find and Replace V2" },
+        { "id": "google_sheets_sort_range_v2", "label": "Sort Range V2" },
+        { "id": "google_sheets_format_cells_v2", "label": "Format Cells V2" },
+        { "id": "google_sheets_delete_duplicates_v2", "label": "Remove Duplicates V2" },
+        { "id": "google_sheets_trim_whitespace_v2", "label": "Trim Whitespace V2" },
+        { "id": "google_sheets_set_data_validation_v2", "label": "Set Data Validation V2" }
       ]
     },
     {
@@ -4585,7 +4735,7 @@
     {
       "type": "greptile",
       "name": "Greptile",
-      "description": "AI-powered codebase search and Q&A",
+      "description": "Index repositories and check indexing status with Greptile",
       "category": "tools",
       "hidden": false,
       "sourceWorkspaceName": null,
@@ -5091,7 +5241,7 @@
     {
       "type": "jira",
       "name": "Jira",
-      "description": "Manage Jira issues, comments, attachments, and worklogs",
+      "description": "Manage Jira issues, comments, attachments, worklogs, and sprints",
       "category": "tools",
       "hidden": false,
       "sourceWorkspaceName": null,
@@ -5126,7 +5276,29 @@
         { "id": "jira_get_project", "label": "Jira Get Project" },
         { "id": "jira_get_transitions", "label": "Jira Get Transitions" },
         { "id": "jira_list_issue_types", "label": "Jira List Issue Types" },
-        { "id": "jira_get_fields", "label": "Jira Get Fields" }
+        { "id": "jira_get_fields", "label": "Jira Get Fields" },
+        { "id": "jira_get_changelog", "label": "Jira Get Changelog" },
+        { "id": "jira_get_remote_links", "label": "Jira Get Remote Links" },
+        { "id": "jira_add_remote_link", "label": "Jira Add Remote Link" },
+        { "id": "jira_delete_remote_link", "label": "Jira Delete Remote Link" },
+        { "id": "jira_bulk_create_issues", "label": "Jira Bulk Create Issues" },
+        { "id": "jira_list_versions", "label": "Jira List Versions" },
+        { "id": "jira_get_version", "label": "Jira Get Version" },
+        { "id": "jira_list_components", "label": "Jira List Components" },
+        { "id": "jira_list_link_types", "label": "Jira List Link Types" },
+        { "id": "jira_get_project_statuses", "label": "Jira Get Project Statuses" },
+        { "id": "jira_get_create_fields", "label": "Jira Get Create Fields" },
+        { "id": "jira_count_issues", "label": "Jira Count Issues" },
+        { "id": "jira_get_comment", "label": "Jira Get Comment" },
+        { "id": "jira_list_labels", "label": "Jira List Labels" },
+        { "id": "jira_find_assignable_users", "label": "Jira Find Assignable Users" },
+        { "id": "jira_get_current_user", "label": "Jira Get Current User" },
+        { "id": "jira_list_filters", "label": "Jira List Filters" },
+        { "id": "jira_update_sprint", "label": "Jira Update Sprint" },
+        { "id": "jira_move_issues_to_sprint", "label": "Jira Move Issues to Sprint" },
+        { "id": "jira_list_boards", "label": "Jira List Boards" },
+        { "id": "jira_list_sprints", "label": "Jira List Sprints" },
+        { "id": "jira_get_sprint", "label": "Jira Get Sprint" }
       ]
     },
     {
@@ -5590,7 +5762,59 @@
         { "id": "linear_create_project_status", "label": "Linear Create Project Status" },
         { "id": "linear_update_project_status", "label": "Linear Update Project Status" },
         { "id": "linear_delete_project_status", "label": "Linear Delete Project Status" },
-        { "id": "linear_list_project_statuses", "label": "Linear List Project Statuses" }
+        { "id": "linear_list_project_statuses", "label": "Linear List Project Statuses" },
+        { "id": "linear_list_documents", "label": "Linear List Documents" },
+        { "id": "linear_get_document", "label": "Linear Get Document" },
+        { "id": "linear_create_document", "label": "Linear Create Document" },
+        { "id": "linear_update_document", "label": "Linear Update Document" },
+        { "id": "linear_delete_document", "label": "Linear Delete Document" },
+        { "id": "linear_search_documents", "label": "Linear Search Documents" },
+        { "id": "linear_list_initiatives", "label": "Linear List Initiatives" },
+        { "id": "linear_get_initiative", "label": "Linear Get Initiative" },
+        { "id": "linear_create_initiative", "label": "Linear Create Initiative" },
+        { "id": "linear_update_initiative", "label": "Linear Update Initiative" },
+        { "id": "linear_archive_initiative", "label": "Linear Archive Initiative" },
+        { "id": "linear_list_project_initiatives", "label": "Linear List Project Initiatives" },
+        { "id": "linear_add_project_to_initiative", "label": "Linear Add Project to Initiative" },
+        {
+          "id": "linear_remove_project_from_initiative",
+          "label": "Linear Remove Project from Initiative"
+        },
+        { "id": "linear_create_initiative_update", "label": "Linear Create Initiative Update" },
+        { "id": "linear_list_initiative_updates", "label": "Linear List Initiative Updates" },
+        { "id": "linear_batch_create_issues", "label": "Linear Batch Create Issues" },
+        { "id": "linear_batch_update_issues", "label": "Linear Batch Update Issues" },
+        { "id": "linear_find_issue_by_branch", "label": "Linear Find Issue by Branch" },
+        { "id": "linear_subscribe_to_issue", "label": "Linear Subscribe to Issue" },
+        { "id": "linear_unsubscribe_from_issue", "label": "Linear Unsubscribe from Issue" },
+        { "id": "linear_list_issue_history", "label": "Linear List Issue History" },
+        { "id": "linear_resolve_comment", "label": "Linear Resolve Comment" },
+        { "id": "linear_unresolve_comment", "label": "Linear Unresolve Comment" },
+        { "id": "linear_create_reaction", "label": "Linear Create Reaction" },
+        { "id": "linear_delete_reaction", "label": "Linear Delete Reaction" },
+        { "id": "linear_find_attachments_by_url", "label": "Linear Find Attachments by URL" },
+        { "id": "linear_link_url", "label": "Linear Link URL" },
+        { "id": "linear_link_slack_message", "label": "Linear Link Slack Message" },
+        { "id": "linear_update_cycle", "label": "Linear Update Cycle" },
+        { "id": "linear_search_projects", "label": "Linear Search Projects" },
+        { "id": "linear_unarchive_project", "label": "Linear Unarchive Project" },
+        { "id": "linear_update_project_update", "label": "Linear Update Project Update" },
+        { "id": "linear_get_user", "label": "Linear Get User" },
+        { "id": "linear_get_team", "label": "Linear Get Team" },
+        { "id": "linear_list_team_members", "label": "Linear List Team Members" },
+        { "id": "linear_get_workspace", "label": "Linear Get Workspace" },
+        { "id": "linear_delete_customer_request", "label": "Linear Delete Customer Request" },
+        { "id": "linear_upsert_customer", "label": "Linear Upsert Customer" },
+        { "id": "linear_delete_favorite", "label": "Linear Delete Favorite" },
+        { "id": "linear_restore_label", "label": "Linear Restore Label" },
+        { "id": "linear_list_custom_views", "label": "Linear List Custom Views" },
+        { "id": "linear_list_custom_view_issues", "label": "Linear List Custom View Issues" },
+        { "id": "linear_list_templates", "label": "Linear List Templates" },
+        { "id": "linear_list_releases", "label": "Linear List Releases" },
+        { "id": "linear_get_release", "label": "Linear Get Release" },
+        { "id": "linear_create_release", "label": "Linear Create Release" },
+        { "id": "linear_update_release", "label": "Linear Update Release" },
+        { "id": "linear_list_release_pipelines", "label": "Linear List Release Pipelines" }
       ]
     },
     {
@@ -5754,6 +5978,10 @@
         },
         { "id": "mailchimp_update_member", "label": "Update Member in Mailchimp Audience" },
         { "id": "mailchimp_delete_member", "label": "Delete Member from Mailchimp Audience" },
+        {
+          "id": "mailchimp_delete_member_permanent",
+          "label": "Permanently Delete Member from Mailchimp Audience"
+        },
         { "id": "mailchimp_archive_member", "label": "Archive Member from Mailchimp Audience" },
         { "id": "mailchimp_unarchive_member", "label": "Unarchive Member in Mailchimp Audience" },
         { "id": "mailchimp_get_campaigns", "label": "Get Campaigns from Mailchimp" },
@@ -6075,7 +6303,30 @@
         { "id": "microsoft_excel_format_range", "label": "Format Microsoft Excel Range" },
         { "id": "microsoft_excel_create_table", "label": "Create Microsoft Excel Table" },
         { "id": "microsoft_excel_delete_worksheet", "label": "Delete Microsoft Excel Worksheet" },
-        { "id": "microsoft_excel_sort_range", "label": "Sort Microsoft Excel Range" }
+        { "id": "microsoft_excel_sort_range", "label": "Sort Microsoft Excel Range" },
+        {
+          "id": "microsoft_excel_list_table_columns",
+          "label": "Microsoft Excel List Table Columns"
+        },
+        { "id": "microsoft_excel_add_table_column", "label": "Microsoft Excel Add Table Column" },
+        {
+          "id": "microsoft_excel_apply_table_filter",
+          "label": "Microsoft Excel Apply Table Filter"
+        },
+        {
+          "id": "microsoft_excel_clear_table_filter",
+          "label": "Microsoft Excel Clear Table Filter"
+        },
+        {
+          "id": "microsoft_excel_convert_table_to_range",
+          "label": "Microsoft Excel Convert Table to Range"
+        },
+        { "id": "microsoft_excel_list_named_items", "label": "Microsoft Excel List Named Items" },
+        { "id": "microsoft_excel_get_named_range", "label": "Microsoft Excel Get Named Range" },
+        { "id": "microsoft_excel_insert_range", "label": "Microsoft Excel Insert Range" },
+        { "id": "microsoft_excel_delete_range", "label": "Microsoft Excel Delete Range" },
+        { "id": "microsoft_excel_add_chart", "label": "Microsoft Excel Add Chart" },
+        { "id": "microsoft_excel_get_chart_image", "label": "Microsoft Excel Get Chart Image" }
       ]
     },
     {
@@ -6091,6 +6342,7 @@
         { "id": "intune_list_detected_apps", "label": "Microsoft Intune List Detected Apps" },
         { "id": "intune_get_detected_app", "label": "Microsoft Intune Get Detected App" },
         { "id": "intune_list_app_devices", "label": "Microsoft Intune List App Devices" },
+        { "id": "intune_list_managed_apps", "label": "Microsoft Intune List Managed Apps" },
         {
           "id": "intune_list_compliance_policies",
           "label": "Microsoft Intune List Compliance Policies"
@@ -6111,7 +6363,27 @@
         { "id": "intune_sync_device", "label": "Microsoft Intune Sync Device" },
         { "id": "intune_reboot_device", "label": "Microsoft Intune Reboot Device" },
         { "id": "intune_remote_lock_device", "label": "Microsoft Intune Remote Lock Device" },
-        { "id": "intune_retire_device", "label": "Microsoft Intune Retire Device" }
+        { "id": "intune_retire_device", "label": "Microsoft Intune Retire Device" },
+        { "id": "intune_wipe_device", "label": "Microsoft Intune Wipe Device" }
+      ]
+    },
+    {
+      "type": "microsoft_onenote",
+      "name": "Microsoft OneNote",
+      "description": "Read and write OneNote notebooks, sections, and pages",
+      "category": "tools",
+      "hidden": false,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "microsoft_onenote_list_notebooks", "label": "List OneNote Notebooks" },
+        { "id": "microsoft_onenote_create_notebook", "label": "Create OneNote Notebook" },
+        { "id": "microsoft_onenote_list_sections", "label": "List OneNote Sections" },
+        { "id": "microsoft_onenote_create_section", "label": "Create OneNote Section" },
+        { "id": "microsoft_onenote_list_pages", "label": "List OneNote Pages" },
+        { "id": "microsoft_onenote_create_page", "label": "Create OneNote Page" },
+        { "id": "microsoft_onenote_get_page_content", "label": "Get OneNote Page Content" },
+        { "id": "microsoft_onenote_update_page", "label": "Update OneNote Page" },
+        { "id": "microsoft_onenote_delete_page", "label": "Delete OneNote Page" }
       ]
     },
     {
@@ -6173,7 +6445,7 @@
     {
       "type": "microsoft_teams",
       "name": "Microsoft Teams",
-      "description": "Manage messages, reactions, and members in Teams",
+      "description": "Manage messages, chats, channels, reactions, and members in Teams",
       "category": "tools",
       "hidden": false,
       "sourceWorkspaceName": null,
@@ -6219,13 +6491,18 @@
         { "id": "microsoft_teams_list_chat_members", "label": "List Microsoft Teams Chat Members" },
         { "id": "microsoft_teams_list_teams", "label": "List Microsoft Teams" },
         { "id": "microsoft_teams_list_chats", "label": "List Microsoft Teams Chats" },
-        { "id": "microsoft_teams_list_channels", "label": "List Microsoft Teams Channels" }
+        { "id": "microsoft_teams_list_channels", "label": "List Microsoft Teams Channels" },
+        { "id": "microsoft_teams_create_chat", "label": "Create Microsoft Teams Chat" },
+        { "id": "microsoft_teams_add_chat_member", "label": "Add Microsoft Teams Chat Member" },
+        { "id": "microsoft_teams_create_channel", "label": "Create Microsoft Teams Channel" },
+        { "id": "microsoft_teams_update_channel", "label": "Update Microsoft Teams Channel" },
+        { "id": "microsoft_teams_list_replies", "label": "List Microsoft Teams Message Replies" }
       ]
     },
     {
       "type": "microsoft_word",
       "name": "Microsoft Word",
-      "description": "Create, fill, read, edit, and export Word documents",
+      "description": "Create, fill, read, edit, export, and download Word documents",
       "category": "tools",
       "hidden": false,
       "sourceWorkspaceName": null,
@@ -6240,7 +6517,8 @@
         { "id": "microsoft_word_append", "label": "Append to Microsoft Word Document" },
         { "id": "microsoft_word_replace_text", "label": "Replace Text in Microsoft Word Document" },
         { "id": "microsoft_word_list", "label": "List Microsoft Word Documents" },
-        { "id": "microsoft_word_export_pdf", "label": "Export Microsoft Word Document as PDF" }
+        { "id": "microsoft_word_export_pdf", "label": "Export Microsoft Word Document as PDF" },
+        { "id": "microsoft_word_download", "label": "Download Microsoft Word Document" }
       ]
     },
     {
@@ -6309,6 +6587,65 @@
         { "id": "modal_call_function", "label": "Modal Call Function" },
         { "id": "modal_chat_completion", "label": "Modal Chat Completion" },
         { "id": "modal_list_models", "label": "Modal List Models" }
+      ]
+    },
+    {
+      "type": "monaco",
+      "name": "Monaco",
+      "description": "Manage Monaco CRM records, tasks, meetings, and outreach",
+      "category": "tools",
+      "hidden": false,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "monaco_list_contacts", "label": "Monaco List Contacts" },
+        { "id": "monaco_get_contact", "label": "Monaco Get Contact" },
+        { "id": "monaco_create_contact", "label": "Monaco Create Contact" },
+        { "id": "monaco_update_contact", "label": "Monaco Update Contact" },
+        { "id": "monaco_upsert_contact", "label": "Monaco Upsert Contact" },
+        { "id": "monaco_delete_contact", "label": "Monaco Delete Contact" },
+        { "id": "monaco_list_accounts", "label": "Monaco List Accounts" },
+        { "id": "monaco_get_account", "label": "Monaco Get Account" },
+        { "id": "monaco_upsert_account", "label": "Monaco Upsert Account" },
+        { "id": "monaco_update_account", "label": "Monaco Update Account" },
+        { "id": "monaco_delete_account", "label": "Monaco Delete Account" },
+        { "id": "monaco_list_opportunities", "label": "Monaco List Opportunities" },
+        { "id": "monaco_get_opportunity", "label": "Monaco Get Opportunity" },
+        { "id": "monaco_create_opportunity", "label": "Monaco Create Opportunity" },
+        { "id": "monaco_update_opportunity", "label": "Monaco Update Opportunity" },
+        { "id": "monaco_delete_opportunity", "label": "Monaco Delete Opportunity" },
+        { "id": "monaco_list_opportunity_contacts", "label": "Monaco List Opportunity Contacts" },
+        { "id": "monaco_link_opportunity_contacts", "label": "Monaco Link Opportunity Contacts" },
+        {
+          "id": "monaco_unlink_opportunity_contacts",
+          "label": "Monaco Unlink Opportunity Contacts"
+        },
+        { "id": "monaco_list_pipelines", "label": "Monaco List Pipelines" },
+        { "id": "monaco_list_tasks", "label": "Monaco List Tasks" },
+        { "id": "monaco_get_task", "label": "Monaco Get Task" },
+        { "id": "monaco_create_task", "label": "Monaco Create Task" },
+        { "id": "monaco_update_task", "label": "Monaco Update Task" },
+        { "id": "monaco_list_meetings", "label": "Monaco List Meetings" },
+        { "id": "monaco_get_meeting", "label": "Monaco Get Meeting" },
+        { "id": "monaco_list_messages", "label": "Monaco List Messages" },
+        { "id": "monaco_get_conversation", "label": "Monaco Get Conversation" },
+        { "id": "monaco_list_tags", "label": "Monaco List Tags" },
+        { "id": "monaco_create_tag", "label": "Monaco Create Tag" },
+        { "id": "monaco_list_users", "label": "Monaco List Users" },
+        { "id": "monaco_get_current_user", "label": "Monaco Get Current User" },
+        { "id": "monaco_get_field_schemas", "label": "Monaco Get Field Schemas" },
+        { "id": "monaco_list_sequences", "label": "Monaco List Sequences" },
+        { "id": "monaco_get_sequence", "label": "Monaco Get Sequence" },
+        { "id": "monaco_update_sequence", "label": "Monaco Update Sequence" },
+        { "id": "monaco_list_audiences", "label": "Monaco List Audiences" },
+        { "id": "monaco_get_audience", "label": "Monaco Get Audience" },
+        { "id": "monaco_list_audience_contacts", "label": "Monaco List Audience Contacts" },
+        { "id": "monaco_create_audience", "label": "Monaco Create Audience" },
+        { "id": "monaco_add_audience_contacts", "label": "Monaco Add Audience Contacts" },
+        { "id": "monaco_remove_audience_contacts", "label": "Monaco Remove Audience Contacts" },
+        { "id": "monaco_list_campaigns", "label": "Monaco List Campaigns" },
+        { "id": "monaco_get_campaign", "label": "Monaco Get Campaign" },
+        { "id": "monaco_enroll_campaign_contacts", "label": "Monaco Enroll Campaign Contacts" },
+        { "id": "monaco_add_campaign_audiences", "label": "Monaco Add Campaign Audiences" }
       ]
     },
     {
@@ -6483,6 +6820,7 @@
         { "id": "okta_deactivate_user", "label": "Deactivate User in Okta" },
         { "id": "okta_suspend_user", "label": "Suspend User in Okta" },
         { "id": "okta_unsuspend_user", "label": "Unsuspend User in Okta" },
+        { "id": "okta_unlock_user", "label": "Unlock User in Okta" },
         { "id": "okta_reset_password", "label": "Reset Password in Okta" },
         { "id": "okta_delete_user", "label": "Delete User from Okta" },
         { "id": "okta_list_groups", "label": "List Groups from Okta" },
@@ -6493,6 +6831,7 @@
         { "id": "okta_add_user_to_group", "label": "Add User to Group in Okta" },
         { "id": "okta_remove_user_from_group", "label": "Remove User from Group in Okta" },
         { "id": "okta_list_group_members", "label": "List Group Members from Okta" },
+        { "id": "okta_list_user_groups", "label": "List User Groups from Okta" },
         { "id": "okta_list_group_rules", "label": "List Group Rules from Okta" },
         { "id": "okta_get_group_rule", "label": "Get Group Rule from Okta" },
         { "id": "okta_create_group_rule", "label": "Create Group Rule in Okta" },
@@ -6524,7 +6863,7 @@
     {
       "type": "onedrive",
       "name": "OneDrive",
-      "description": "Create, upload, download, search, move, copy, share, and delete files",
+      "description": "Create, upload, download, search, move, copy, share, version, and track changes to files",
       "category": "tools",
       "hidden": false,
       "sourceWorkspaceName": null,
@@ -6539,7 +6878,16 @@
         { "id": "onedrive_move", "label": "Move or Rename OneDrive File" },
         { "id": "onedrive_copy", "label": "Copy OneDrive File" },
         { "id": "onedrive_create_share_link", "label": "Create OneDrive Sharing Link" },
-        { "id": "onedrive_delete", "label": "Delete File from OneDrive" }
+        { "id": "onedrive_delete", "label": "Delete File from OneDrive" },
+        { "id": "onedrive_list_changes", "label": "List OneDrive Changes" },
+        { "id": "onedrive_get_copy_status", "label": "Get OneDrive Copy Status" },
+        { "id": "onedrive_list_versions", "label": "List OneDrive File Versions" },
+        { "id": "onedrive_restore_version", "label": "Restore OneDrive File Version" },
+        { "id": "onedrive_list_permissions", "label": "List OneDrive Permissions" },
+        { "id": "onedrive_invite", "label": "Share OneDrive Item with People" },
+        { "id": "onedrive_remove_permission", "label": "Remove OneDrive Permission" },
+        { "id": "onedrive_checkout", "label": "Check Out OneDrive File" },
+        { "id": "onedrive_checkin", "label": "Check In OneDrive File" }
       ]
     },
     {
@@ -6750,6 +7098,23 @@
       ]
     },
     {
+      "type": "oracle_p6",
+      "name": "Oracle Primavera P6",
+      "description": "Read and update P6 EPPM projects, activities, and schedules",
+      "category": "tools",
+      "hidden": false,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "oracle_p6_list_projects", "label": "Oracle P6 List Projects" },
+        { "id": "oracle_p6_list_activities", "label": "Oracle P6 List Activities" },
+        { "id": "oracle_p6_query_objects", "label": "Oracle P6 Query Objects" },
+        { "id": "oracle_p6_create_objects", "label": "Oracle P6 Create Objects" },
+        { "id": "oracle_p6_update_objects", "label": "Oracle P6 Update Objects" },
+        { "id": "oracle_p6_delete_object", "label": "Oracle P6 Delete Object" },
+        { "id": "oracle_p6_schedule_project", "label": "Oracle P6 Schedule Project" }
+      ]
+    },
+    {
       "type": "otter_v2",
       "name": "Otter.ai",
       "description": "Read Otter.ai meeting conversations, transcripts, and summaries",
@@ -6800,7 +7165,20 @@
         { "id": "outlook_calendar_create_event", "label": "Outlook Create Calendar Event" },
         { "id": "outlook_calendar_update_event", "label": "Outlook Update Calendar Event" },
         { "id": "outlook_calendar_delete_event", "label": "Outlook Delete Calendar Event" },
-        { "id": "outlook_calendar_respond", "label": "Outlook Respond to Calendar Invite" }
+        { "id": "outlook_calendar_respond", "label": "Outlook Respond to Calendar Invite" },
+        { "id": "outlook_list_calendars", "label": "Outlook List Calendars" },
+        { "id": "outlook_send_draft", "label": "Outlook Send Draft" },
+        { "id": "outlook_create_reply_draft", "label": "Outlook Create Reply Draft" },
+        { "id": "outlook_get_auto_replies", "label": "Outlook Get Automatic Replies" },
+        { "id": "outlook_set_auto_replies", "label": "Outlook Set Automatic Replies" },
+        { "id": "outlook_list_rules", "label": "Outlook List Inbox Rules" },
+        { "id": "outlook_create_rule", "label": "Outlook Create Inbox Rule" },
+        { "id": "outlook_update_rule", "label": "Outlook Update Inbox Rule" },
+        { "id": "outlook_delete_rule", "label": "Outlook Delete Inbox Rule" },
+        { "id": "outlook_list_categories", "label": "Outlook List Categories" },
+        { "id": "outlook_create_category", "label": "Outlook Create Category" },
+        { "id": "outlook_list_contacts", "label": "Outlook List Contacts" },
+        { "id": "outlook_create_contact", "label": "Outlook Create Contact" }
       ]
     },
     {
@@ -6829,6 +7207,93 @@
         { "id": "pagerduty_list_schedules", "label": "PagerDuty List Schedules" },
         { "id": "pagerduty_list_users", "label": "PagerDuty List Users" },
         { "id": "pagerduty_send_event", "label": "PagerDuty Send Event" }
+      ]
+    },
+    {
+      "type": "palantir_foundry",
+      "name": "Palantir Foundry",
+      "description": "Read and act on your Palantir Foundry ontology and datasets",
+      "category": "tools",
+      "hidden": false,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "palantir_foundry_load_object_set", "label": "Palantir Foundry Load Object Set" },
+        {
+          "id": "palantir_foundry_list_object_edits",
+          "label": "Palantir Foundry List Object Edits"
+        },
+        {
+          "id": "palantir_foundry_get_latest_point",
+          "label": "Palantir Foundry Get Latest Time Series Point"
+        },
+        { "id": "palantir_foundry_create_build", "label": "Palantir Foundry Create Build" },
+        { "id": "palantir_foundry_cancel_build", "label": "Palantir Foundry Cancel Build" },
+        { "id": "palantir_foundry_get_user", "label": "Palantir Foundry Get User" },
+        { "id": "palantir_foundry_search_objects", "label": "Palantir Foundry Search Objects" },
+        { "id": "palantir_foundry_list_objects", "label": "Palantir Foundry List Objects" },
+        { "id": "palantir_foundry_get_object", "label": "Palantir Foundry Get Object" },
+        {
+          "id": "palantir_foundry_list_linked_objects",
+          "label": "Palantir Foundry List Linked Objects"
+        },
+        {
+          "id": "palantir_foundry_aggregate_objects",
+          "label": "Palantir Foundry Aggregate Objects"
+        },
+        { "id": "palantir_foundry_apply_action", "label": "Palantir Foundry Apply Action" },
+        {
+          "id": "palantir_foundry_apply_action_batch",
+          "label": "Palantir Foundry Apply Action Batch"
+        },
+        { "id": "palantir_foundry_validate_action", "label": "Palantir Foundry Validate Action" },
+        { "id": "palantir_foundry_execute_query", "label": "Palantir Foundry Execute Query" },
+        { "id": "palantir_foundry_list_attachments", "label": "Palantir Foundry List Attachments" },
+        {
+          "id": "palantir_foundry_download_attachment",
+          "label": "Palantir Foundry Download Attachment"
+        },
+        {
+          "id": "palantir_foundry_upload_attachment",
+          "label": "Palantir Foundry Upload Attachment"
+        },
+        { "id": "palantir_foundry_list_ontologies", "label": "Palantir Foundry List Ontologies" },
+        {
+          "id": "palantir_foundry_list_object_types",
+          "label": "Palantir Foundry List Object Types"
+        },
+        { "id": "palantir_foundry_get_object_type", "label": "Palantir Foundry Get Object Type" },
+        { "id": "palantir_foundry_list_link_types", "label": "Palantir Foundry List Link Types" },
+        {
+          "id": "palantir_foundry_list_action_types",
+          "label": "Palantir Foundry List Action Types"
+        },
+        { "id": "palantir_foundry_get_action_type", "label": "Palantir Foundry Get Action Type" },
+        { "id": "palantir_foundry_list_query_types", "label": "Palantir Foundry List Queries" },
+        { "id": "palantir_foundry_get_query_type", "label": "Palantir Foundry Get Query" },
+        { "id": "palantir_foundry_get_dataset", "label": "Palantir Foundry Get Dataset" },
+        {
+          "id": "palantir_foundry_get_dataset_schema",
+          "label": "Palantir Foundry Get Dataset Schema"
+        },
+        { "id": "palantir_foundry_read_dataset", "label": "Palantir Foundry Read Dataset" },
+        {
+          "id": "palantir_foundry_list_dataset_files",
+          "label": "Palantir Foundry List Dataset Files"
+        },
+        {
+          "id": "palantir_foundry_download_dataset_file",
+          "label": "Palantir Foundry Download Dataset File"
+        },
+        {
+          "id": "palantir_foundry_upload_dataset_file",
+          "label": "Palantir Foundry Upload Dataset File"
+        },
+        { "id": "palantir_foundry_run_schedule", "label": "Palantir Foundry Run Schedule" },
+        {
+          "id": "palantir_foundry_list_schedule_runs",
+          "label": "Palantir Foundry List Schedule Runs"
+        },
+        { "id": "palantir_foundry_get_build", "label": "Palantir Foundry Get Build" }
       ]
     },
     {
@@ -7364,6 +7829,7 @@
         { "id": "powerbi_list_workspaces", "label": "Power BI List Workspaces" },
         { "id": "powerbi_list_reports", "label": "Power BI List Reports" },
         { "id": "powerbi_get_report", "label": "Power BI Get Report" },
+        { "id": "powerbi_export_report", "label": "Power BI Export Report" },
         { "id": "powerbi_list_datasets", "label": "Power BI List Semantic Models" },
         { "id": "powerbi_get_dataset", "label": "Power BI Get Semantic Model" },
         { "id": "powerbi_execute_query", "label": "Power BI Execute DAX Query" },
@@ -8698,7 +9164,24 @@
         { "id": "sharepoint_upload_file", "label": "Upload File to SharePoint" },
         { "id": "sharepoint_download_file", "label": "Download File from SharePoint" },
         { "id": "sharepoint_get_drive_item", "label": "Get SharePoint Drive Item" },
-        { "id": "sharepoint_delete_file", "label": "Delete SharePoint File" }
+        { "id": "sharepoint_delete_file", "label": "Delete SharePoint File" },
+        { "id": "sharepoint_list_drives", "label": "List SharePoint Document Libraries" },
+        { "id": "sharepoint_list_folder", "label": "List SharePoint Folder" },
+        { "id": "sharepoint_search_files", "label": "Search SharePoint Library" },
+        { "id": "sharepoint_search", "label": "Search SharePoint" },
+        { "id": "sharepoint_get_drive_changes", "label": "Get SharePoint Library Changes" },
+        { "id": "sharepoint_get_list_changes", "label": "Get SharePoint List Changes" },
+        { "id": "sharepoint_create_sharing_link", "label": "Create SharePoint Sharing Link" },
+        { "id": "sharepoint_grant_access", "label": "Grant SharePoint Access" },
+        { "id": "sharepoint_list_permissions", "label": "List SharePoint Permissions" },
+        { "id": "sharepoint_remove_permission", "label": "Remove SharePoint Permission" },
+        { "id": "sharepoint_check_out_file", "label": "Check Out SharePoint File" },
+        { "id": "sharepoint_check_in_file", "label": "Check In SharePoint File" },
+        { "id": "sharepoint_list_versions", "label": "List SharePoint File Versions" },
+        { "id": "sharepoint_restore_version", "label": "Restore SharePoint File Version" },
+        { "id": "sharepoint_copy_item", "label": "Copy SharePoint File or Folder" },
+        { "id": "sharepoint_move_item", "label": "Move or Rename SharePoint File or Folder" },
+        { "id": "sharepoint_create_column", "label": "Add SharePoint List Column" }
       ]
     },
     {
@@ -10536,7 +11019,26 @@
         { "id": "zendesk_update_organization", "label": "Update Organization in Zendesk" },
         { "id": "zendesk_delete_organization", "label": "Delete Organization from Zendesk" },
         { "id": "zendesk_search", "label": "Search Zendesk" },
-        { "id": "zendesk_search_count", "label": "Count Search Results in Zendesk" }
+        { "id": "zendesk_search_count", "label": "Count Search Results in Zendesk" },
+        { "id": "zendesk_get_ticket_comments", "label": "Get Ticket Comments from Zendesk" },
+        { "id": "zendesk_add_ticket_comment", "label": "Add Ticket Comment in Zendesk" },
+        { "id": "zendesk_add_ticket_tags", "label": "Add Ticket Tags in Zendesk" },
+        { "id": "zendesk_remove_ticket_tags", "label": "Remove Ticket Tags in Zendesk" },
+        { "id": "zendesk_get_ticket_audits", "label": "Get Ticket Audits from Zendesk" },
+        { "id": "zendesk_get_ticket_metrics", "label": "Get Ticket Metrics from Zendesk" },
+        { "id": "zendesk_get_views", "label": "Get Views from Zendesk" },
+        { "id": "zendesk_get_view_tickets", "label": "Get View Tickets from Zendesk" },
+        { "id": "zendesk_get_macros", "label": "Get Macros from Zendesk" },
+        { "id": "zendesk_preview_macro", "label": "Preview Macro in Zendesk" },
+        { "id": "zendesk_get_groups", "label": "Get Groups from Zendesk" },
+        { "id": "zendesk_get_group_users", "label": "Get Group Users from Zendesk" },
+        { "id": "zendesk_get_ticket_fields", "label": "Get Ticket Fields from Zendesk" },
+        { "id": "zendesk_get_user_tickets", "label": "Get User Tickets from Zendesk" },
+        { "id": "zendesk_create_or_update_user", "label": "Create or Update User in Zendesk" },
+        { "id": "zendesk_get_organization_users", "label": "Get Organization Users from Zendesk" },
+        { "id": "zendesk_get_job_status", "label": "Get Job Status from Zendesk" },
+        { "id": "zendesk_search_articles", "label": "Search Help Center Articles in Zendesk" },
+        { "id": "zendesk_get_article", "label": "Get Help Center Article from Zendesk" }
       ]
     },
     {
@@ -10676,7 +11178,10 @@
     "together",
     "baseten",
     "nebius",
-    "thinkingmachines"
+    "thinkingmachines",
+    "minimax",
+    "alibaba",
+    "vercel-ai-gateway"
   ],
   "dynamicProviderIds": [
     "ollama",
@@ -10686,7 +11191,8 @@
     "openrouter",
     "fireworks",
     "together",
-    "baseten"
+    "baseten",
+    "vercel-ai-gateway"
   ],
   "providers": [
     {
@@ -10707,8 +11213,14 @@
       "modelPatterns": [{ "source": "^fireworks\\/", "flags": "" }],
       "models": [
         { "id": "fireworks/glm-5.3", "inStaticCatalog": true, "sunset": null },
-        { "id": "fireworks/glm-5.2", "inStaticCatalog": true, "sunset": null },
-        { "id": "fireworks/kimi-k3", "inStaticCatalog": true, "sunset": null }
+        { "id": "fireworks/minimax-m3.1-flash", "inStaticCatalog": true, "sunset": null },
+        { "id": "fireworks/hy4-flash", "inStaticCatalog": true, "sunset": null },
+        { "id": "fireworks/deepseek-v4.1-flash-1017", "inStaticCatalog": true, "sunset": null },
+        { "id": "fireworks/deepseek-v4.1-flash", "inStaticCatalog": true, "sunset": null },
+        { "id": "fireworks/glm-5.3-flash", "inStaticCatalog": true, "sunset": null },
+        { "id": "fireworks/glm-5.2", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "fireworks/kimi-k3.1-pro", "inStaticCatalog": true, "sunset": null },
+        { "id": "fireworks/kimi-k3", "inStaticCatalog": true, "sunset": "legacy" }
       ]
     },
     {
@@ -10717,13 +11229,21 @@
       "namespaced": true,
       "modelPatterns": [{ "source": "^nebius\\/", "flags": "" }],
       "models": [
-        { "id": "nebius/deepseek-ai/DeepSeek-V4.1-Flash", "inStaticCatalog": true, "sunset": null },
+        {
+          "id": "nebius/deepseek-ai/DeepSeek-V4.1-Flash",
+          "inStaticCatalog": true,
+          "sunset": "deprecated"
+        },
         {
           "id": "nebius/deepseek-ai/DeepSeek-V4-Flash-0731",
           "inStaticCatalog": true,
-          "sunset": null
+          "sunset": "deprecated"
         },
-        { "id": "nebius/deepseek-ai/DeepSeek-V4-Pro", "inStaticCatalog": true, "sunset": null },
+        {
+          "id": "nebius/deepseek-ai/DeepSeek-V4-Pro",
+          "inStaticCatalog": true,
+          "sunset": "deprecated"
+        },
         {
           "id": "nebius/deepseek-ai/DeepSeek-V4-Pro-0813",
           "inStaticCatalog": true,
@@ -10731,19 +11251,23 @@
         },
         { "id": "nebius/google/gemma-3-27b-it", "inStaticCatalog": true, "sunset": null },
         { "id": "nebius/MiniMaxAI/MiniMax-M3", "inStaticCatalog": true, "sunset": null },
-        { "id": "nebius/moonshotai/Kimi-K2.6", "inStaticCatalog": true, "sunset": null },
-        { "id": "nebius/moonshotai/Kimi-K2.7-Code", "inStaticCatalog": true, "sunset": null },
+        { "id": "nebius/moonshotai/Kimi-K2.6", "inStaticCatalog": true, "sunset": "deprecated" },
+        {
+          "id": "nebius/moonshotai/Kimi-K2.7-Code",
+          "inStaticCatalog": true,
+          "sunset": "deprecated"
+        },
         { "id": "nebius/moonshotai/Kimi-K3", "inStaticCatalog": true, "sunset": null },
         { "id": "nebius/NousResearch/Hermes-4-405B", "inStaticCatalog": true, "sunset": null },
         {
           "id": "nebius/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B",
           "inStaticCatalog": true,
-          "sunset": null
+          "sunset": "legacy"
         },
         {
           "id": "nebius/nvidia/nemotron-3-super-120b-a12b",
           "inStaticCatalog": true,
-          "sunset": null
+          "sunset": "legacy"
         },
         {
           "id": "nebius/nvidia/Nemotron-3-Ultra-550b-a55b",
@@ -10752,20 +11276,20 @@
         },
         { "id": "nebius/nvidia/Nemotron-3_5-Lightning", "inStaticCatalog": true, "sunset": null },
         { "id": "nebius/openai/gpt-oss-120b", "inStaticCatalog": true, "sunset": null },
-        { "id": "nebius/openbmb/MiniCPM-V-4_5", "inStaticCatalog": true, "sunset": null },
+        { "id": "nebius/openbmb/MiniCPM-V-4_5", "inStaticCatalog": true, "sunset": "deprecated" },
         {
           "id": "nebius/Qwen/Qwen3-235B-A22B-Instruct-2507",
           "inStaticCatalog": true,
-          "sunset": null
+          "sunset": "deprecated"
         },
         {
           "id": "nebius/Qwen/Qwen3-30B-A3B-Instruct-2507",
           "inStaticCatalog": true,
           "sunset": null
         },
-        { "id": "nebius/Qwen/Qwen3.5-397B-A17B", "inStaticCatalog": true, "sunset": null },
+        { "id": "nebius/Qwen/Qwen3.5-397B-A17B", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "nebius/Qwen/Qwen3.8-27B", "inStaticCatalog": true, "sunset": null },
-        { "id": "nebius/zai-org/GLM-5.1", "inStaticCatalog": true, "sunset": null },
+        { "id": "nebius/zai-org/GLM-5.1", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "nebius/zai-org/GLM-5.2", "inStaticCatalog": true, "sunset": null },
         { "id": "nebius/zai-org/GLM-5.3", "inStaticCatalog": true, "sunset": null },
         { "id": "nebius/zai-org/GLM-5.3-Flash", "inStaticCatalog": true, "sunset": null }
@@ -10777,9 +11301,31 @@
       "namespaced": true,
       "modelPatterns": [{ "source": "^thinkingmachines\\/", "flags": "" }],
       "models": [
-        { "id": "thinkingmachines/inkling", "inStaticCatalog": true, "sunset": null },
+        { "id": "thinkingmachines/inkling", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "thinkingmachines/inkling-2-small", "inStaticCatalog": true, "sunset": null },
         { "id": "thinkingmachines/inkling-small", "inStaticCatalog": true, "sunset": null }
+      ]
+    },
+    {
+      "id": "minimax",
+      "name": "MiniMax",
+      "namespaced": true,
+      "modelPatterns": [{ "source": "^minimax\\/", "flags": "" }],
+      "models": [
+        { "id": "minimax/minimax-m3.1-flash", "inStaticCatalog": true, "sunset": null },
+        { "id": "minimax/minimax-m3", "inStaticCatalog": true, "sunset": null }
+      ]
+    },
+    {
+      "id": "alibaba",
+      "name": "Alibaba Cloud",
+      "namespaced": false,
+      "modelPatterns": [],
+      "models": [
+        { "id": "qwen4-max", "inStaticCatalog": true, "sunset": null },
+        { "id": "qwen3.7-plus", "inStaticCatalog": true, "sunset": null },
+        { "id": "qwen3.8-flash", "inStaticCatalog": true, "sunset": null },
+        { "id": "qwen3.8-27b", "inStaticCatalog": true, "sunset": null }
       ]
     },
     {
@@ -10787,20 +11333,51 @@
       "name": "Together AI",
       "namespaced": true,
       "modelPatterns": [{ "source": "^together\\/", "flags": "" }],
-      "models": []
+      "models": [
+        { "id": "together/moonshotai/Kimi-K3.1-Pro", "inStaticCatalog": true, "sunset": null },
+        { "id": "together/MiniMaxAI/MiniMax-M3.1-Flash", "inStaticCatalog": true, "sunset": null },
+        {
+          "id": "together/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "inStaticCatalog": true,
+          "sunset": null
+        },
+        {
+          "id": "together/deepseek-ai/DeepSeek-V4.1-Flash",
+          "inStaticCatalog": true,
+          "sunset": null
+        },
+        { "id": "together/zai-org/GLM-5.3", "inStaticCatalog": true, "sunset": null },
+        { "id": "together/zai-org/GLM-5.3-Flash", "inStaticCatalog": true, "sunset": null }
+      ]
     },
     {
       "id": "baseten",
       "name": "Baseten",
       "namespaced": true,
       "modelPatterns": [{ "source": "^baseten\\/", "flags": "" }],
-      "models": []
+      "models": [
+        { "id": "baseten/moonshotai/Kimi-K3.1-Pro", "inStaticCatalog": true, "sunset": null },
+        {
+          "id": "baseten/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "inStaticCatalog": true,
+          "sunset": null
+        },
+        { "id": "baseten/zai-org/GLM-5.3", "inStaticCatalog": true, "sunset": null },
+        { "id": "baseten/zai-org/GLM-5.3-Flash", "inStaticCatalog": true, "sunset": null }
+      ]
     },
     {
       "id": "openrouter",
       "name": "OpenRouter",
       "namespaced": true,
       "modelPatterns": [{ "source": "^openrouter\\/", "flags": "" }],
+      "models": []
+    },
+    {
+      "id": "vercel-ai-gateway",
+      "name": "Vercel AI Gateway",
+      "namespaced": true,
+      "modelPatterns": [{ "source": "^vercel-ai-gateway\\/", "flags": "" }],
       "models": []
     },
     {
@@ -10834,13 +11411,16 @@
         { "source": "^text-embedding", "flags": "" }
       ],
       "models": [
+        { "id": "gpt-6.3-astra", "inStaticCatalog": true, "sunset": null },
+        { "id": "gpt-6.2-astra", "inStaticCatalog": true, "sunset": null },
+        { "id": "gpt-6.2-sol", "inStaticCatalog": true, "sunset": null },
         { "id": "gpt-6-astra", "inStaticCatalog": true, "sunset": null },
         { "id": "gpt-6.1-sol", "inStaticCatalog": true, "sunset": null },
         { "id": "gpt-6.1-terra", "inStaticCatalog": true, "sunset": null },
         { "id": "gpt-6-sol", "inStaticCatalog": true, "sunset": null },
         { "id": "gpt-6-luna", "inStaticCatalog": true, "sunset": null },
-        { "id": "gpt-4.1", "inStaticCatalog": true, "sunset": null },
-        { "id": "gpt-4.1-mini", "inStaticCatalog": true, "sunset": null },
+        { "id": "gpt-4.1", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "gpt-4.1-mini", "inStaticCatalog": true, "sunset": "legacy" },
         { "id": "gpt-4.1-nano", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "gpt-5.6-sol", "inStaticCatalog": true, "sunset": null },
         { "id": "gpt-5.6-terra", "inStaticCatalog": true, "sunset": null },
@@ -10850,22 +11430,22 @@
         { "id": "gpt-5.4-pro", "inStaticCatalog": true, "sunset": null },
         { "id": "gpt-5.4", "inStaticCatalog": true, "sunset": null },
         { "id": "gpt-5.4-mini", "inStaticCatalog": true, "sunset": null },
-        { "id": "gpt-5.4-nano", "inStaticCatalog": true, "sunset": null },
-        { "id": "gpt-5.3-codex", "inStaticCatalog": true, "sunset": null },
+        { "id": "gpt-5.4-nano", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "gpt-5.3-codex", "inStaticCatalog": true, "sunset": "legacy" },
         { "id": "gpt-5.2-pro", "inStaticCatalog": true, "sunset": null },
         { "id": "gpt-5.2", "inStaticCatalog": true, "sunset": null },
-        { "id": "gpt-5.1", "inStaticCatalog": true, "sunset": null },
-        { "id": "gpt-5-pro", "inStaticCatalog": true, "sunset": null },
-        { "id": "gpt-5", "inStaticCatalog": true, "sunset": null },
-        { "id": "gpt-5-mini", "inStaticCatalog": true, "sunset": null },
-        { "id": "gpt-5-nano", "inStaticCatalog": true, "sunset": null },
+        { "id": "gpt-5.1", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "gpt-5-pro", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "gpt-5", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "gpt-5-mini", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "gpt-5-nano", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "chat-latest", "inStaticCatalog": true, "sunset": null },
         { "id": "gpt-5-chat-latest", "inStaticCatalog": true, "sunset": "deprecated" },
-        { "id": "o4-mini", "inStaticCatalog": true, "sunset": "legacy" },
-        { "id": "o3-pro", "inStaticCatalog": true, "sunset": null },
-        { "id": "o3", "inStaticCatalog": true, "sunset": "legacy" },
-        { "id": "o3-mini", "inStaticCatalog": true, "sunset": "legacy" },
-        { "id": "o1", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "o4-mini", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "o3-pro", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "o3", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "o3-mini", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "o1", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "gpt-4o", "inStaticCatalog": true, "sunset": "legacy" }
       ]
     },
@@ -10889,7 +11469,7 @@
         { "id": "claude-opus-4-5", "inStaticCatalog": true, "sunset": "legacy" },
         { "id": "claude-opus-4-1", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "claude-opus-4-0", "inStaticCatalog": true, "sunset": "deprecated" },
-        { "id": "claude-sonnet-4-5", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "claude-sonnet-4-5", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "claude-sonnet-4-0", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "claude-haiku-5-5", "inStaticCatalog": true, "sunset": null },
         { "id": "claude-haiku-4-5", "inStaticCatalog": true, "sunset": null },
@@ -10903,6 +11483,7 @@
       "modelPatterns": [{ "source": "^azure\\/", "flags": "" }],
       "models": [
         { "id": "azure/gpt-6.1-sol", "inStaticCatalog": true, "sunset": null },
+        { "id": "azure/gpt-6.1-terra", "inStaticCatalog": true, "sunset": null },
         { "id": "azure/gpt-6-sol", "inStaticCatalog": true, "sunset": null },
         { "id": "azure/gpt-6-luna", "inStaticCatalog": true, "sunset": null },
         { "id": "azure/gpt-6-astra", "inStaticCatalog": true, "sunset": null },
@@ -10921,12 +11502,12 @@
         { "id": "azure/gpt-5", "inStaticCatalog": true, "sunset": null },
         { "id": "azure/gpt-5-mini", "inStaticCatalog": true, "sunset": null },
         { "id": "azure/gpt-5-nano", "inStaticCatalog": true, "sunset": null },
-        { "id": "azure/gpt-5-chat", "inStaticCatalog": true, "sunset": null },
-        { "id": "azure/o3", "inStaticCatalog": true, "sunset": null },
-        { "id": "azure/o4-mini", "inStaticCatalog": true, "sunset": null },
-        { "id": "azure/gpt-4.1", "inStaticCatalog": true, "sunset": null },
-        { "id": "azure/gpt-4.1-mini", "inStaticCatalog": true, "sunset": null },
-        { "id": "azure/gpt-4.1-nano", "inStaticCatalog": true, "sunset": null },
+        { "id": "azure/gpt-5-chat", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "azure/o3", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "azure/o4-mini", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "azure/gpt-4.1", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "azure/gpt-4.1-mini", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "azure/gpt-4.1-nano", "inStaticCatalog": true, "sunset": "legacy" },
         { "id": "azure/model-router", "inStaticCatalog": true, "sunset": null }
       ]
     },
@@ -10936,19 +11517,29 @@
       "namespaced": true,
       "modelPatterns": [{ "source": "^azure-anthropic\\/", "flags": "" }],
       "models": [
-        { "id": "azure-anthropic/claude-fable-5-1", "inStaticCatalog": true, "sunset": null },
+        { "id": "azure-anthropic/claude-fable-5-2", "inStaticCatalog": true, "sunset": null },
+        { "id": "azure-anthropic/claude-fable-5-1", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "azure-anthropic/claude-fable-5", "inStaticCatalog": true, "sunset": "legacy" },
         { "id": "azure-anthropic/claude-opus-5-5", "inStaticCatalog": true, "sunset": null },
         { "id": "azure-anthropic/claude-sonnet-5-5", "inStaticCatalog": true, "sunset": null },
         { "id": "azure-anthropic/claude-haiku-5-5", "inStaticCatalog": true, "sunset": null },
-        { "id": "azure-anthropic/claude-opus-5", "inStaticCatalog": true, "sunset": null },
-        { "id": "azure-anthropic/claude-opus-4-8", "inStaticCatalog": true, "sunset": null },
-        { "id": "azure-anthropic/claude-opus-4-7", "inStaticCatalog": true, "sunset": null },
-        { "id": "azure-anthropic/claude-opus-4-6", "inStaticCatalog": true, "sunset": null },
-        { "id": "azure-anthropic/claude-opus-4-5", "inStaticCatalog": true, "sunset": null },
-        { "id": "azure-anthropic/claude-sonnet-5", "inStaticCatalog": true, "sunset": null },
-        { "id": "azure-anthropic/claude-sonnet-4-6", "inStaticCatalog": true, "sunset": null },
-        { "id": "azure-anthropic/claude-sonnet-4-5", "inStaticCatalog": true, "sunset": null },
-        { "id": "azure-anthropic/claude-opus-4-1", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "azure-anthropic/claude-opus-5", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "azure-anthropic/claude-opus-4-8", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "azure-anthropic/claude-opus-4-7", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "azure-anthropic/claude-opus-4-6", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "azure-anthropic/claude-opus-4-5", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "azure-anthropic/claude-sonnet-5", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "azure-anthropic/claude-sonnet-4-6", "inStaticCatalog": true, "sunset": "legacy" },
+        {
+          "id": "azure-anthropic/claude-sonnet-4-5",
+          "inStaticCatalog": true,
+          "sunset": "deprecated"
+        },
+        {
+          "id": "azure-anthropic/claude-opus-4-1",
+          "inStaticCatalog": true,
+          "sunset": "deprecated"
+        },
         { "id": "azure-anthropic/claude-haiku-4-5", "inStaticCatalog": true, "sunset": null }
       ]
     },
@@ -10956,26 +11547,30 @@
       "id": "google",
       "name": "Google",
       "namespaced": false,
-      "modelPatterns": [
-        { "source": "^gemini", "flags": "" },
-        { "source": "^deep-research", "flags": "" }
-      ],
+      "modelPatterns": [{ "source": "^gemini", "flags": "" }],
       "models": [
-        { "id": "gemini-4-argon", "inStaticCatalog": true, "sunset": null },
+        { "id": "gemini-4-neon", "inStaticCatalog": true, "sunset": null },
+        { "id": "gemini-4-hydrogen", "inStaticCatalog": true, "sunset": null },
+        { "id": "gemini-4-carbon", "inStaticCatalog": true, "sunset": null },
+        { "id": "gemini-4-argon", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "gemini-3.8-flash", "inStaticCatalog": true, "sunset": null },
-        { "id": "gemini-3.7-flash", "inStaticCatalog": true, "sunset": null },
+        { "id": "gemini-3.7-flash", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "gemini-3.6-flash", "inStaticCatalog": true, "sunset": null },
         { "id": "gemini-3.5-flash-lite", "inStaticCatalog": true, "sunset": null },
-        { "id": "gemini-3.5-flash", "inStaticCatalog": true, "sunset": null },
+        { "id": "gemini-3.5-flash", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "gemini-3.1-pro-preview", "inStaticCatalog": true, "sunset": null },
         { "id": "gemini-3.1-flash-lite", "inStaticCatalog": true, "sunset": null },
         { "id": "gemini-3-flash-preview", "inStaticCatalog": true, "sunset": null },
-        { "id": "gemini-2.5-pro", "inStaticCatalog": true, "sunset": null },
-        { "id": "gemini-2.5-flash", "inStaticCatalog": true, "sunset": null },
+        { "id": "gemini-2.5-pro", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "gemini-2.5-flash", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "gemini-2.5-flash-lite", "inStaticCatalog": true, "sunset": null },
         { "id": "gemini-2.0-flash", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "gemini-2.0-flash-lite", "inStaticCatalog": true, "sunset": "deprecated" },
-        { "id": "deep-research-pro-preview-12-2025", "inStaticCatalog": true, "sunset": null }
+        {
+          "id": "deep-research-pro-preview-12-2025",
+          "inStaticCatalog": true,
+          "sunset": "deprecated"
+        }
       ]
     },
     {
@@ -10984,24 +11579,28 @@
       "namespaced": true,
       "modelPatterns": [{ "source": "^vertex\\/", "flags": "" }],
       "models": [
+        { "id": "vertex/gemini-4-neon", "inStaticCatalog": true, "sunset": null },
+        { "id": "vertex/gemini-4-hydrogen", "inStaticCatalog": true, "sunset": null },
+        { "id": "vertex/gemini-4-carbon", "inStaticCatalog": true, "sunset": null },
+        { "id": "vertex/gemini-4-argon", "inStaticCatalog": true, "sunset": null },
         { "id": "vertex/gemini-3.8-flash", "inStaticCatalog": true, "sunset": null },
-        { "id": "vertex/gemini-3.7-flash", "inStaticCatalog": true, "sunset": null },
-        { "id": "vertex/gemini-3.6-flash", "inStaticCatalog": true, "sunset": null },
+        { "id": "vertex/gemini-3.7-flash", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "vertex/gemini-3.6-flash", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "vertex/gemini-3.5-flash-lite", "inStaticCatalog": true, "sunset": null },
         { "id": "vertex/gemini-3.5-flash", "inStaticCatalog": true, "sunset": null },
         { "id": "vertex/gemini-3.1-pro-preview", "inStaticCatalog": true, "sunset": null },
         { "id": "vertex/gemini-3.1-flash-lite", "inStaticCatalog": true, "sunset": null },
         { "id": "vertex/gemini-3-pro-preview", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "vertex/gemini-3-flash-preview", "inStaticCatalog": true, "sunset": null },
-        { "id": "vertex/gemini-2.5-pro", "inStaticCatalog": true, "sunset": null },
-        { "id": "vertex/gemini-2.5-flash", "inStaticCatalog": true, "sunset": null },
-        { "id": "vertex/gemini-2.5-flash-lite", "inStaticCatalog": true, "sunset": null },
+        { "id": "vertex/gemini-2.5-pro", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "vertex/gemini-2.5-flash", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "vertex/gemini-2.5-flash-lite", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "vertex/gemini-2.0-flash", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "vertex/gemini-2.0-flash-lite", "inStaticCatalog": true, "sunset": "deprecated" },
         {
           "id": "vertex/deep-research-pro-preview-12-2025",
           "inStaticCatalog": true,
-          "sunset": null
+          "sunset": "deprecated"
         }
       ]
     },
@@ -11013,11 +11612,11 @@
       "models": [
         { "id": "deepseek-v4-pro", "inStaticCatalog": true, "sunset": null },
         { "id": "deepseek-flash", "inStaticCatalog": true, "sunset": null },
-        { "id": "deepseek-v4-flash", "inStaticCatalog": true, "sunset": null },
-        { "id": "deepseek-chat", "inStaticCatalog": true, "sunset": null },
+        { "id": "deepseek-v4-flash", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "deepseek-chat", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "deepseek-v3", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "deepseek-r1", "inStaticCatalog": true, "sunset": "deprecated" },
-        { "id": "deepseek-reasoner", "inStaticCatalog": true, "sunset": null }
+        { "id": "deepseek-reasoner", "inStaticCatalog": true, "sunset": "deprecated" }
       ]
     },
     {
@@ -11058,8 +11657,8 @@
           "inStaticCatalog": true,
           "sunset": "deprecated"
         },
-        { "id": "cerebras/zai-glm-4.7", "inStaticCatalog": true, "sunset": null },
-        { "id": "cerebras/gemma-4-31b", "inStaticCatalog": true, "sunset": null }
+        { "id": "cerebras/zai-glm-4.7", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "cerebras/gemma-4-31b", "inStaticCatalog": true, "sunset": "deprecated" }
       ]
     },
     {
@@ -11073,9 +11672,9 @@
         { "id": "groq/openai/gpt-oss-safeguard-20b", "inStaticCatalog": true, "sunset": null },
         { "id": "groq/qwen/qwen3-32b", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "groq/qwen/qwen3.8-27b", "inStaticCatalog": true, "sunset": null },
-        { "id": "groq/qwen/qwen3.6-27b", "inStaticCatalog": true, "sunset": null },
-        { "id": "groq/llama-3.1-8b-instant", "inStaticCatalog": true, "sunset": null },
-        { "id": "groq/llama-3.3-70b-versatile", "inStaticCatalog": true, "sunset": null },
+        { "id": "groq/qwen/qwen3.6-27b", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "groq/llama-3.1-8b-instant", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "groq/llama-3.3-70b-versatile", "inStaticCatalog": true, "sunset": "deprecated" },
         {
           "id": "groq/meta-llama/llama-4-scout-17b-16e-instruct",
           "inStaticCatalog": true,
@@ -11110,18 +11709,22 @@
       "modelPatterns": [{ "source": "^nvidia\\/", "flags": "" }],
       "models": [
         { "id": "nvidia/nemotron-3.5-lightning-30b-a3b", "inStaticCatalog": true, "sunset": null },
-        { "id": "nvidia/llama-3.1-nemotron-70b-instruct", "inStaticCatalog": true, "sunset": null },
+        {
+          "id": "nvidia/llama-3.1-nemotron-70b-instruct",
+          "inStaticCatalog": true,
+          "sunset": "deprecated"
+        },
         {
           "id": "nvidia/llama-3.1-nemotron-ultra-253b-v1",
           "inStaticCatalog": true,
-          "sunset": null
+          "sunset": "deprecated"
         },
         {
           "id": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
           "inStaticCatalog": true,
-          "sunset": null
+          "sunset": "deprecated"
         },
-        { "id": "nvidia/nemotron-3-nano-30b-a3b", "inStaticCatalog": true, "sunset": null },
+        { "id": "nvidia/nemotron-3-nano-30b-a3b", "inStaticCatalog": true, "sunset": "deprecated" },
         {
           "id": "nvidia/nemotron-3-super-120b-a12b",
           "inStaticCatalog": true,
@@ -11134,10 +11737,13 @@
       "id": "meta",
       "name": "Meta",
       "namespaced": false,
-      "modelPatterns": [{ "source": "^muse-spark", "flags": "" }],
+      "modelPatterns": [{ "source": "^muse-(?:wonder|spark|ember)-\\d", "flags": "" }],
       "models": [
+        { "id": "muse-wonder-1.0", "inStaticCatalog": true, "sunset": null },
         { "id": "muse-spark-1.3", "inStaticCatalog": true, "sunset": null },
-        { "id": "muse-spark-1.1", "inStaticCatalog": true, "sunset": null }
+        { "id": "muse-spark-1.1", "inStaticCatalog": true, "sunset": null },
+        { "id": "muse-ember-1.1", "inStaticCatalog": true, "sunset": null },
+        { "id": "muse-ember-1.0", "inStaticCatalog": true, "sunset": null }
       ]
     },
     {
@@ -11146,10 +11752,11 @@
       "namespaced": false,
       "modelPatterns": [],
       "models": [
+        { "id": "kimi-k3.1-pro", "inStaticCatalog": true, "sunset": null },
         { "id": "kimi-k3", "inStaticCatalog": true, "sunset": null },
-        { "id": "kimi-k2.7-code", "inStaticCatalog": true, "sunset": null },
-        { "id": "kimi-k2.7-code-highspeed", "inStaticCatalog": true, "sunset": null },
-        { "id": "kimi-k2.6", "inStaticCatalog": true, "sunset": null }
+        { "id": "kimi-k2.7-code", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "kimi-k2.7-code-highspeed", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "kimi-k2.6", "inStaticCatalog": true, "sunset": "legacy" }
       ]
     },
     {
@@ -11173,11 +11780,11 @@
         { "id": "kie/gpt-6-1-sol", "inStaticCatalog": true, "sunset": null },
         { "id": "kie/gpt-6-astra", "inStaticCatalog": true, "sunset": null },
         { "id": "kie/gpt-6-sol", "inStaticCatalog": true, "sunset": null },
-        { "id": "kie/gpt-6-luna", "inStaticCatalog": true, "sunset": null },
+        { "id": "kie/gpt-6-luna", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "kie/gpt-5-6-sol", "inStaticCatalog": true, "sunset": null },
         { "id": "kie/gpt-5-6-terra", "inStaticCatalog": true, "sunset": null },
         { "id": "kie/gpt-5-6-luna", "inStaticCatalog": true, "sunset": null },
-        { "id": "kie/gpt-5-5", "inStaticCatalog": true, "sunset": null },
+        { "id": "kie/gpt-5-5", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "kie/grok-4-6", "inStaticCatalog": true, "sunset": null },
         { "id": "kie/grok-4-5", "inStaticCatalog": true, "sunset": null },
         { "id": "kie/grok-4-3", "inStaticCatalog": true, "sunset": null },
@@ -11221,31 +11828,31 @@
       ],
       "models": [
         { "id": "mistral-large-4", "inStaticCatalog": true, "sunset": null },
-        { "id": "mistral-medium-3-5", "inStaticCatalog": true, "sunset": null },
-        { "id": "mistral-medium-3", "inStaticCatalog": true, "sunset": null },
+        { "id": "mistral-medium-3-5", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "mistral-medium-3", "inStaticCatalog": true, "sunset": "legacy" },
         { "id": "zai-glm-5-3", "inStaticCatalog": true, "sunset": null },
-        { "id": "zai-glm-5-2", "inStaticCatalog": true, "sunset": null },
-        { "id": "labs-leanstral-1-5", "inStaticCatalog": true, "sunset": null },
+        { "id": "zai-glm-5-2", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "labs-leanstral-1-5", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "mistral-large-latest", "inStaticCatalog": true, "sunset": null },
-        { "id": "mistral-large-2512", "inStaticCatalog": true, "sunset": null },
+        { "id": "mistral-large-2512", "inStaticCatalog": true, "sunset": "legacy" },
         { "id": "mistral-small-2603", "inStaticCatalog": true, "sunset": null },
-        { "id": "devstral-2512", "inStaticCatalog": true, "sunset": null },
+        { "id": "devstral-2512", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "mistral-large-2411", "inStaticCatalog": true, "sunset": "deprecated" },
-        { "id": "magistral-medium-latest", "inStaticCatalog": true, "sunset": null },
-        { "id": "magistral-medium-2509", "inStaticCatalog": true, "sunset": null },
-        { "id": "magistral-small-latest", "inStaticCatalog": true, "sunset": "legacy" },
-        { "id": "magistral-small-2509", "inStaticCatalog": true, "sunset": "legacy" },
-        { "id": "mistral-medium-latest", "inStaticCatalog": true, "sunset": null },
+        { "id": "magistral-medium-latest", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "magistral-medium-2509", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "magistral-small-latest", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "magistral-small-2509", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "mistral-medium-latest", "inStaticCatalog": true, "sunset": "legacy" },
         { "id": "mistral-medium-2604", "inStaticCatalog": true, "sunset": null },
-        { "id": "mistral-medium-2508", "inStaticCatalog": true, "sunset": null },
-        { "id": "mistral-medium-2505", "inStaticCatalog": true, "sunset": null },
+        { "id": "mistral-medium-2508", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "mistral-medium-2505", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "mistral-small-latest", "inStaticCatalog": true, "sunset": null },
-        { "id": "mistral-small-2506", "inStaticCatalog": true, "sunset": "legacy" },
-        { "id": "open-mistral-nemo", "inStaticCatalog": true, "sunset": null },
+        { "id": "mistral-small-2506", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "open-mistral-nemo", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "codestral-latest", "inStaticCatalog": true, "sunset": null },
         { "id": "codestral-2508", "inStaticCatalog": true, "sunset": null },
-        { "id": "devstral-latest", "inStaticCatalog": true, "sunset": null },
-        { "id": "devstral-small-latest", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "devstral-latest", "inStaticCatalog": true, "sunset": "deprecated" },
+        { "id": "devstral-small-latest", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "devstral-small-2507", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "devstral-medium-2507", "inStaticCatalog": true, "sunset": "deprecated" },
         { "id": "ministral-14b-latest", "inStaticCatalog": true, "sunset": null },
@@ -11270,22 +11877,35 @@
       "modelPatterns": [{ "source": "^bedrock\\/", "flags": "" }],
       "models": [
         { "id": "bedrock/openai.gpt-6.1-sol", "inStaticCatalog": true, "sunset": null },
-        { "id": "bedrock/anthropic.claude-opus-5", "inStaticCatalog": true, "sunset": null },
-        { "id": "bedrock/anthropic.claude-sonnet-5", "inStaticCatalog": true, "sunset": null },
-        { "id": "bedrock/anthropic.claude-fable-5", "inStaticCatalog": true, "sunset": null },
-        { "id": "bedrock/anthropic.claude-opus-4-8", "inStaticCatalog": true, "sunset": null },
-        { "id": "bedrock/anthropic.claude-opus-4-7", "inStaticCatalog": true, "sunset": null },
-        { "id": "bedrock/anthropic.claude-sonnet-4-6", "inStaticCatalog": true, "sunset": null },
-        { "id": "bedrock/anthropic.claude-opus-4-6-v1", "inStaticCatalog": true, "sunset": null },
+        { "id": "bedrock/anthropic.claude-fable-5-2", "inStaticCatalog": true, "sunset": null },
+        { "id": "bedrock/anthropic.claude-opus-5-5", "inStaticCatalog": true, "sunset": null },
+        { "id": "bedrock/anthropic.claude-sonnet-5-5", "inStaticCatalog": true, "sunset": null },
+        { "id": "bedrock/anthropic.claude-haiku-5-5", "inStaticCatalog": true, "sunset": null },
+        { "id": "bedrock/anthropic.claude-fable-5-1", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "bedrock/anthropic.claude-opus-5", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "bedrock/anthropic.claude-sonnet-5", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "bedrock/anthropic.claude-fable-5", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "bedrock/anthropic.claude-opus-4-8", "inStaticCatalog": true, "sunset": "legacy" },
+        { "id": "bedrock/anthropic.claude-opus-4-7", "inStaticCatalog": true, "sunset": "legacy" },
+        {
+          "id": "bedrock/anthropic.claude-sonnet-4-6",
+          "inStaticCatalog": true,
+          "sunset": "legacy"
+        },
+        {
+          "id": "bedrock/anthropic.claude-opus-4-6-v1",
+          "inStaticCatalog": true,
+          "sunset": "legacy"
+        },
         {
           "id": "bedrock/anthropic.claude-opus-4-5-20251101-v1:0",
           "inStaticCatalog": true,
-          "sunset": null
+          "sunset": "legacy"
         },
         {
           "id": "bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0",
           "inStaticCatalog": true,
-          "sunset": null
+          "sunset": "legacy"
         },
         {
           "id": "bedrock/anthropic.claude-haiku-4-5-20251001-v1:0",
@@ -11308,7 +11928,11 @@
         { "id": "bedrock/moonshotai.kimi-k2.5", "inStaticCatalog": true, "sunset": null },
         { "id": "bedrock/deepseek.v3.2", "inStaticCatalog": true, "sunset": null },
         { "id": "bedrock/amazon.nova-2-lite-v1:0", "inStaticCatalog": true, "sunset": null },
-        { "id": "bedrock/amazon.nova-premier-v1:0", "inStaticCatalog": true, "sunset": "legacy" },
+        {
+          "id": "bedrock/amazon.nova-premier-v1:0",
+          "inStaticCatalog": true,
+          "sunset": "deprecated"
+        },
         { "id": "bedrock/amazon.nova-pro-v1:0", "inStaticCatalog": true, "sunset": null },
         { "id": "bedrock/amazon.nova-lite-v1:0", "inStaticCatalog": true, "sunset": null },
         { "id": "bedrock/amazon.nova-micro-v1:0", "inStaticCatalog": true, "sunset": null },
@@ -11399,8 +12023,12 @@
           "inStaticCatalog": true,
           "sunset": "deprecated"
         },
-        { "id": "bedrock/cohere.command-r-plus-v1:0", "inStaticCatalog": true, "sunset": "legacy" },
-        { "id": "bedrock/cohere.command-r-v1:0", "inStaticCatalog": true, "sunset": "legacy" }
+        {
+          "id": "bedrock/cohere.command-r-plus-v1:0",
+          "inStaticCatalog": true,
+          "sunset": "deprecated"
+        },
+        { "id": "bedrock/cohere.command-r-v1:0", "inStaticCatalog": true, "sunset": "deprecated" }
       ]
     }
   ],
@@ -11467,6 +12095,7 @@
     { "value": "trello", "label": "Trello" },
     { "value": "typeform", "label": "Typeform" },
     { "value": "webflow", "label": "Webflow" },
+    { "value": "website", "label": "Website" },
     { "value": "wordpress", "label": "WordPress" },
     { "value": "workday", "label": "Workday Help" },
     { "value": "x", "label": "X" },

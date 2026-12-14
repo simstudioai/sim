@@ -348,7 +348,9 @@ export const ActionBar = memo(
      */
     const getTooltipMessage = (defaultMessage: string) => {
       if (disabled) {
-        return userPermissions.isOfflineMode ? 'Connection lost. Refresh the page.' : 'Read-only mode'
+        return userPermissions.isOfflineMode
+          ? 'Connection lost. Refresh the page.'
+          : 'Read-only mode'
       }
       return defaultMessage
     }
@@ -450,13 +452,7 @@ export const ActionBar = memo(
 
           {userPermissions.canAdmin && (
             <Tooltip
-              label={
-                isLocked && isParentLocked
-                  ? 'Parent is locked'
-                  : isLocked
-                    ? 'Unlock'
-                    : 'Lock'
-              }
+              label={isLocked && isParentLocked ? 'Parent is locked' : isLocked ? 'Unlock' : 'Lock'}
               enabled={!isWorkflowRunning}
             >
               <button

@@ -32,10 +32,7 @@ const FIELD_LABELS: Record<DirectoryIssueField, string> = {
 const listFormat = new Intl.ListFormat('en', { type: 'conjunction' })
 
 /** Why the sync could not publish an account by its email. */
-function emailProblem(
-  issue: Pick<PeopleSyncIssue, 'kind' | 'email'>,
-  sourceText: string
-): string {
+function emailProblem(issue: Pick<PeopleSyncIssue, 'kind' | 'email'>, sourceText: string): string {
   if (issue.kind === 'duplicate_email')
     return `Shares ${issue.email ?? 'an email'} with another account`
   return issue.email ? `Email not valid: ${issue.email}` : `No email in ${sourceText}`

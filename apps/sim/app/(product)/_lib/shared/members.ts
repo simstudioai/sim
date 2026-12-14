@@ -6,8 +6,8 @@ import type {
   RosterWorkspaceAccess,
 } from '@/lib/api/contracts/organization'
 import { workspaceRoleLockReason } from '@/lib/workspaces/permissions/role-lock'
-import type { useOrganizationPlanSeats } from '@/hooks/queries/organization-plan-seats'
 import { plural } from '@/app/(product)/_lib/shared/plural'
+import type { useOrganizationPlanSeats } from '@/hooks/queries/organization-plan-seats'
 
 type OrganizationRole = RosterMember['role']
 type PlanSeats = NonNullable<ReturnType<typeof useOrganizationPlanSeats>['data']>['data']

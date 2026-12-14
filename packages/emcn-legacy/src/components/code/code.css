@@ -3,8 +3,7 @@
  * Cursor/VS Code base colors with Sim's vibrant saturation.
  * Colors aligned to Sim brand where applicable.
  *
- * The palette is a set of `--code-token-*` variables so Shiki surfaces (diffs, via
- * `CODE_TOKEN_COLORS` in `syntax-theme.ts`) color code exactly like Prism does here.
+ * The palette is a set of `--code-token-*` variables.
  * A `.light` island inside `.dark` redeclares the light palette, matching the app's
  * nesting-aware dark variant.
  *

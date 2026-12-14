@@ -48,7 +48,11 @@ function ConnectionInstructions({ endpoint, client }: ConnectionInstructionsProp
   if (client.command) {
     const quotedEndpoint = `'${endpoint.replace(/'/g, "'\\''")}'`
     return (
-      <CopyField label='Terminal command' value={client.command(quotedEndpoint)} hint={client.hint} />
+      <CopyField
+        label='Terminal command'
+        value={client.command(quotedEndpoint)}
+        hint={client.hint}
+      />
     )
   }
   return <CopyField label='Server URL' value={endpoint} hint={client.hint} />

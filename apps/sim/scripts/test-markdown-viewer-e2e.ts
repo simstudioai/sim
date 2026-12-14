@@ -316,8 +316,7 @@ async function proveFeatures(page: Page) {
   assert(
     await image.evaluate(
       (element) =>
-        element.getBoundingClientRect().width <=
-        (element.closest('.ProseMirror')?.clientWidth ?? 0)
+        element.getBoundingClientRect().width <= (element.closest('.ProseMirror')?.clientWidth ?? 0)
     ),
     'Image exceeds the reading column'
   )
@@ -428,10 +427,9 @@ async function editLastCell(page: Page, marker: string) {
     assert(saved.includes(preserved), `Saving lost ${preserved}`)
   }
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await expect(page.locator('.ProseMirror').filter({ visible: true })).toContainText(
-    marker,
-    { timeout: 120_000 }
-  )
+  await expect(page.locator('.ProseMirror').filter({ visible: true })).toContainText(marker, {
+    timeout: 120_000,
+  })
   await contained(page)
   await expect(page.locator('.ProseMirror[contenteditable="true"]')).toBeVisible({
     timeout: 120_000,

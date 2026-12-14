@@ -12,6 +12,7 @@ vi.mock('@/lib/internal/workflows/read-tool-enrichment', () => ({
   readWorkflowMetadataForTool: workflowMetadataMocks.readWorkflowMetadataForTool,
 }))
 
+import { getParamsForToolOperation } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/tool-input/param-dependents'
 import {
   filterRulesToFilter,
   filterRulesToPredicate,
@@ -19,7 +20,6 @@ import {
 } from '@/lib/table/query-builder/converters'
 import { normalizeTablePredicate } from '@/lib/table/query-builder/predicate'
 import type { FilterRule, Predicate, SortRule } from '@/lib/table/types'
-import { getParamsForToolOperation } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/tool-input/param-dependents'
 import { CbInsightsV2Block } from '@/blocks/blocks/cbinsights'
 import { CheckrV2Block } from '@/blocks/blocks/checkr'
 import { GaugeBlock } from '@/blocks/blocks/gauge'

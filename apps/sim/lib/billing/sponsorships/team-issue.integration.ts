@@ -997,6 +997,7 @@ describe('admin paths into a sponsored Team', () => {
       sourceOrganizationId,
       destinationOrganizationId: team.organizationId,
       role: 'member',
+      actor: { type: 'system', name: 'Test' },
     })
     expect(result.success).toBe(false)
     expect(await isMemberOf(moverId, team.organizationId)).toBe(false)
@@ -2104,14 +2105,18 @@ describe('personal plan conversion during a sponsorship', () => {
 
     await expect(
       db.transaction((tx) =>
-        ensureOrganizationForTeamSubscriptionTx(tx, {
-          id: personalId,
-          plan: 'team_25000',
-          referenceId: ownerId,
-          status: 'active',
-          seats: 1,
-          workspaceIdsToAttach: [],
-        })
+        ensureOrganizationForTeamSubscriptionTx(
+          tx,
+          {
+            id: personalId,
+            plan: 'team_25000',
+            referenceId: ownerId,
+            status: 'active',
+            seats: 1,
+            workspaceIdsToAttach: [],
+          },
+          { type: 'system', name: 'Test' }
+        )
       )
     ).rejects.toThrow('sponsorship')
     const personal = await readSubscription(personalId)

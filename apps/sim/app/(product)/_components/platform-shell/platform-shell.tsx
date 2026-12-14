@@ -79,7 +79,11 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
   const { surfacePath } = useSurfacePath()
   if (isMeetingWindowPath(surfacePath))
     return <MeetingWindowFrame data={data}>{children}</MeetingWindowFrame>
-  return <ProductShell data={data} banner={banner}>{children}</ProductShell>
+  return (
+    <ProductShell data={data} banner={banner}>
+      {children}
+    </ProductShell>
+  )
 }
 
 function ProductShell({ data, banner, children }: PlatformShellProps) {

@@ -76,7 +76,12 @@ export function ResourceView({ resource, workspaceId }: WorkspaceResourceProps) 
   switch (resource.type) {
     case 'file':
       return (
-        <AccessBoundary workspaceId={workspaceId} configKey='hideFilesTab' current='files' layout='fill'>
+        <AccessBoundary
+          workspaceId={workspaceId}
+          configKey='hideFilesTab'
+          current='files'
+          layout='fill'
+        >
           <WorkspaceRealtime>
             <FileView
               key={resource.id}

@@ -57,7 +57,11 @@ function SummaryLink({ href, meetingId, children }: SummaryLinkProps) {
   const paths = meetingPaths(useSurfaceScope(), meetingId)
   const line = href ? linkedLine(href, paths.meeting) : null
   if (line !== null)
-    return <Link href={paths.line(line)} scroll={false} className={styles.link}>{children}</Link>
+    return (
+      <Link href={paths.line(line)} scroll={false} className={styles.link}>
+        {children}
+      </Link>
+    )
   const url = href && URL.canParse(href) ? new URL(href) : null
   if (!url || !['http:', 'https:', 'mailto:'].includes(url.protocol)) return <>{children}</>
   return (
@@ -164,8 +168,7 @@ function MissingSummary({ organizationId, meeting }: MeetingSummaryProps) {
  * Transcript tab. While a new one is written, or after one failed, the last one stays under a notice.
  */
 export function MeetingSummary({ organizationId, meeting }: MeetingSummaryProps) {
-  if (!meeting.summary)
-    return <MissingSummary organizationId={organizationId} meeting={meeting} />
+  if (!meeting.summary) return <MissingSummary organizationId={organizationId} meeting={meeting} />
   return (
     <article className={styles.summary}>
       {meeting.status === 'processing' && (

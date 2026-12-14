@@ -405,12 +405,7 @@ export async function attachOwnedWorkspacesToOrganizationTx(
       ownerUserId,
       organizationId,
     })
-    return {
-      attachedWorkspaceIds: [],
-      addedMemberIds: [],
-      skippedMembers: [],
-      usageLimitUserIds: [],
-    }
+    return nothingAttached
   }
 
   const ownedWorkspaceIds = ownedWorkspaces.map((row) => row.id)

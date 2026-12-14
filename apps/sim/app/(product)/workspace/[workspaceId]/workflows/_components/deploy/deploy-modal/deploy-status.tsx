@@ -35,9 +35,7 @@ export function DeployStatus({ isDeployed, attemptStatus, attemptError }: Deploy
       <InlineNotice
         intent='danger'
         message={`${attemptError || 'Deployment failed'} ${
-          isDeployed
-            ? 'The previous version is still live.'
-            : 'The workflow is not deployed.'
+          isDeployed ? 'The previous version is still live.' : 'The workflow is not deployed.'
         }`}
       />
     )

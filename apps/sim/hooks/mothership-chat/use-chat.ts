@@ -84,6 +84,7 @@ import {
 import type { FilePreviewSession } from '@/lib/mothership/request/session/file-preview-session-contract'
 import { canDisplayResource } from '@/lib/mothership/resources/availability'
 import { ResourcePersistenceQueue } from '@/lib/mothership/resources/client-persistence-queue'
+import type { MothershipResource } from '@/lib/mothership/resources/types'
 import {
   type ChatResourceAddress,
   chatResourceKeyFor,
@@ -95,7 +96,6 @@ import {
   reorderStoredChatResources,
   sanitizeChatResources,
 } from '@/lib/mothership/resources/types'
-import type { MothershipResource } from '@/lib/mothership/resources/types'
 import { executeBrowserToolOnClient } from '@/lib/mothership/tools/client/browser-tool-execution'
 import { executeComputerToolOnClient } from '@/lib/mothership/tools/client/computer-tool-execution'
 import {

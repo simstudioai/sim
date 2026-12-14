@@ -10,8 +10,8 @@ import { LiveChatEvents } from '@/app/(product)/_lib/data/chat-events'
 import { OrganizationProvider } from '@/app/(product)/_lib/data/organization'
 import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
 import { type ShellNavigation, useShellData } from '@/app/(product)/_lib/data/shell'
-import { LiveSourceHistory } from '@/app/(product)/_lib/data/source-links'
 import { LiveShellContext } from '@/app/(product)/_lib/data/shell-context'
+import { LiveSourceHistory } from '@/app/(product)/_lib/data/source-links'
 import { getQueryClient } from '@/hooks/queries/utils/get-query-client'
 
 function LiveShellProvider({

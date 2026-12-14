@@ -200,4 +200,3 @@ export function getAgentIcon(name: string): IconComponent {
 export function getToolIcon(name: string): IconComponent {
   return Object.hasOwn(TOOL_ICONS, name) ? TOOL_ICONS[name] : Wrench
 }
-

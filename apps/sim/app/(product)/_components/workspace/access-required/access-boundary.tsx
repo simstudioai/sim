@@ -8,7 +8,7 @@ import { useResourceListAccess } from '@/app/(product)/_lib/data/folders'
 interface AccessBoundaryProps {
   workspaceId: string
   /** The permission-group config key that closes this page. */
-  configKey: ComponentProps<typeof AccessRequired>['configKey']
+  configKey: Parameters<typeof useResourceListAccess>[1]
   /** The tab whose frame holds the prompt. */
   current: ComponentProps<typeof LiveWorkspacePage>['current']
   layout?: ComponentProps<typeof LiveWorkspacePage>['layout']
@@ -32,7 +32,11 @@ export function AccessBoundary({
   if (access.hidden)
     return (
       <LiveWorkspacePage workspaceId={workspaceId} current={current} layout={layout}>
-        <AccessRequired workspaceId={workspaceId} configKey={configKey} onRefresh={access.refresh} />
+        <AccessRequired
+          workspaceId={workspaceId}
+          configKey={configKey}
+          onRefresh={access.refresh}
+        />
       </LiveWorkspacePage>
     )
   return children

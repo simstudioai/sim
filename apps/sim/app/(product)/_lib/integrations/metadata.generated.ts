@@ -251,7 +251,7 @@ export const providerMetadata = [
   {
     id: 'jira',
     name: 'Jira',
-    description: 'Manage Jira issues, comments, attachments, and worklogs',
+    description: 'Manage Jira issues, comments, attachments, worklogs, and sprints',
     category: 'Productivity',
     setupGuideUrl: 'https://docs.sim.ai/search/jira',
     searchResource: 'Projects',
@@ -362,6 +362,9 @@ export const providerMetadata = [
       { id: 'read:cmdb-type:jira', label: 'View Assets object types' },
       { id: 'read:cmdb-attribute:jira', label: 'View Assets object type attributes' },
       { id: 'write:sprint:jira-software', label: 'Create and update Jira Software sprints' },
+      { id: 'read:board-scope:jira-software', label: 'View Jira Software boards' },
+      { id: 'read:project:jira', label: 'Read Jira projects' },
+      { id: 'read:sprint:jira-software', label: 'View Jira Software sprints' },
     ],
   },
   {
@@ -587,23 +590,12 @@ export const credentialGroupCatalog = [
   { key: 'mcp:zoom', provider: 'zoom', method: 'mcp', name: 'Zoom (member access)' },
 ] as const
 export const gmailToolMetadata = [
-  {
-    id: 'gmail_send_v2',
-    label: 'Gmail Send',
-    description: 'Send emails using Gmail.',
-    kind: 'write',
-  },
-  {
-    id: 'gmail_draft_v2',
-    label: 'Gmail Draft',
-    description: 'Draft emails using Gmail.',
-    kind: 'write',
-  },
+  { id: 'gmail_send_v2', label: 'Gmail Send', description: 'Send emails using Gmail.' },
+  { id: 'gmail_draft_v2', label: 'Gmail Draft', description: 'Draft emails using Gmail.' },
   {
     id: 'gmail_list_labels_v2',
     label: 'Gmail List Labels',
     description: 'List all labels in a Gmail account',
-    kind: 'read',
   },
 ] as const
 export const memberSecretMetadata = {

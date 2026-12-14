@@ -8,10 +8,7 @@ import {
 import { and, desc, eq, getTableColumns, gt, isNull } from 'drizzle-orm'
 import { defineAuthorizedOrganizationBillingUseCase } from '@/lib/billing/application/organization-billing/authorized-organization-billing-use-case'
 import { organizationBillingOperations } from '@/lib/billing/application/organization-billing/operations'
-import {
-  getOrganizationSubscription,
-  getPersonalBillingSummary,
-} from '@/lib/billing/core/billing'
+import { getOrganizationSubscription, getPersonalBillingSummary } from '@/lib/billing/core/billing'
 import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import {
   getOrganizationBillingBlockState,

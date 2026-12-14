@@ -112,6 +112,7 @@ async function leave(userId: string) {
     userId,
     organizationId,
     memberId: membership.id,
+    actor: { type: 'user', userId },
     skipBillingLogic: true,
   })
 }
@@ -306,7 +307,12 @@ it('an admin it is shared with removing the owner, without either waiting for th
   const sharing = vi.fn()
   const removed = await whileHeld(
     (tx) => tx.select().from(member).where(eq(member.userId, colleague)).for('update'),
-    () => removeUserFromOrganization({ ...removal, skipBillingLogic: true }),
+    () =>
+      removeUserFromOrganization({
+        ...removal,
+        actor: { type: 'user', userId: colleague },
+        skipBillingLogic: true,
+      }),
     () => share(id).catch(sharing)
   )
   expect(removed).toMatchObject({ success: true })

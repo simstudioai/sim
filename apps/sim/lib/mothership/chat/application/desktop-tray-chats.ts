@@ -39,7 +39,10 @@ export const listDesktopTrayChats: OperationUseCase<
       .from(copilotChats)
       .where(
         and(
-          inArray(copilotChats.id, chats.map((chat) => chat.id)),
+          inArray(
+            copilotChats.id,
+            chats.map((chat) => chat.id)
+          ),
           isNotNull(copilotChats.workspaceId)
         )
       )

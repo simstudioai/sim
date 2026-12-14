@@ -23,26 +23,24 @@ import {
 } from '@/app/(product)/_lib/data/two-factor'
 import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/account/account-section.module.css'
 
-const STEP_UP: Record<
-  StepUpAction,
-  { title: string; description: string; confirmLabel: string }
-> = {
-  disable: {
-    title: 'Turn off two-factor authentication',
-    description: 'Sign-in stops asking for a code from your authenticator app',
-    confirmLabel: 'Turn off',
-  },
-  regenerate: {
-    title: 'Regenerate backup codes',
-    description: 'Your current backup codes stop working',
-    confirmLabel: 'Regenerate',
-  },
-  replace: {
-    title: 'Change authenticator app',
-    description: 'Your current authenticator app and backup codes stop working when you continue',
-    confirmLabel: 'Continue',
-  },
-}
+const STEP_UP: Record<StepUpAction, { title: string; description: string; confirmLabel: string }> =
+  {
+    disable: {
+      title: 'Turn off two-factor authentication',
+      description: 'Sign-in stops asking for a code from your authenticator app',
+      confirmLabel: 'Turn off',
+    },
+    regenerate: {
+      title: 'Regenerate backup codes',
+      description: 'Your current backup codes stop working',
+      confirmLabel: 'Regenerate',
+    },
+    replace: {
+      title: 'Change authenticator app',
+      description: 'Your current authenticator app and backup codes stop working when you continue',
+      confirmLabel: 'Continue',
+    },
+  }
 
 function rowDescription(twoFactor: AccountTwoFactor): string {
   if (!twoFactor.enabled) return 'Ask for a code from your authenticator app when you sign in'

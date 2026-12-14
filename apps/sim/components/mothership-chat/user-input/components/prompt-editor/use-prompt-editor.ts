@@ -506,10 +506,10 @@ export function usePromptEditor({
   const attachQuote = useCallback(
     (quote: ChatQuoteContext) => {
       const prepared = prepareContextForInsert(quote, contextManagementRef.current.selectedContexts)
-      if (prepared) addContextNotified(prepared)
+      if (prepared) addEnabledContext(prepared)
       focusAtEnd()
     },
-    [addContextNotified, focusAtEnd]
+    [addEnabledContext, focusAtEnd]
   )
 
   /**
@@ -1239,8 +1239,6 @@ export function usePromptEditor({
     const pastedPlainText = e.clipboardData?.getData('text/plain') ?? ''
     // A selection copied from a file/table (Cmd+C) carries its context on a
     // custom clipboard type — paste it as a reference chip instead of plain text.
-    // Registers via `addContext` (not the notified path) so paste never opens a
-    // side panel, matching the portable-chip-link paste below.
     //
     // `preventDefault` waits until there is a chip to insert: when the selection
     // is already attached there is nothing to add, and claiming the event anyway

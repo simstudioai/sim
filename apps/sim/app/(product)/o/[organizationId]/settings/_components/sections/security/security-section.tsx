@@ -311,10 +311,7 @@ export default function SecuritySection({ organization }: SettingsSectionProps) 
           billingEnabled={deployment.billingEnabled}
         />
       )}
-      <TwoFactorSection
-        organizationId={organizationId}
-        canManage={organization.viewer.isAdmin}
-      />
+      <TwoFactorSection organizationId={organizationId} canManage={organization.viewer.isAdmin} />
       <NetworkSection organizationId={organizationId} />
     </SectionStack>
   )

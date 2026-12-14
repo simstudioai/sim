@@ -46,9 +46,7 @@ import {
   type MessagePhase,
 } from '@/components/mothership-chat/message-content'
 import { parseQuestionAnswerMessage } from '@/components/mothership-chat/message-content/components/question'
-import {
-  credentialTagHasVisibleCard,
-} from '@/components/mothership-chat/message-content/components/special-tags'
+import { credentialTagHasVisibleCard } from '@/components/mothership-chat/message-content/components/special-tags'
 import type { SearchIntegrationConnectionProps } from '@/components/mothership-chat/message-content/components/special-tags/search-integration-connection'
 import {
   JumpToLatest,

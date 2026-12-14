@@ -722,8 +722,7 @@ export function stopRunToolExecutions(toolCallIds: ReadonlySet<string>): void {
  * The client executor reads the canvas stores and the block registry, so chats outside the
  * editor load it on demand: started when a run is requested, awaited when it starts.
  */
-const loadWorkflowExecutor = () =>
-  import('@/components/workflow-editor/utils/workflow-execution')
+const loadWorkflowExecutor = () => import('@/components/workflow-editor/utils/workflow-execution')
 
 async function doExecuteRunTool(
   toolCallId: string,

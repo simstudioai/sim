@@ -145,12 +145,7 @@ export function DocumentTagEntry({
   }
 
   if (!isLoading && tagDefinitions.length === 0 && knowledgeBaseId) {
-    return (
-      <InlineNotice
-        title='No tags yet'
-        message='Add tags to the knowledge base first'
-      />
-    )
+    return <InlineNotice title='No tags yet' message='Add tags to the knowledge base first' />
   }
 
   return (

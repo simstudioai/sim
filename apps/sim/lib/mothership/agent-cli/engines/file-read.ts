@@ -158,7 +158,7 @@ export const fileReadCommand: AgentCliEngine = {
           { ...resolved.attachment, path: reference, source: 'upload' },
           flags,
           query.data,
-          runtime.signal
+          runtime
         )
       const { file } = resolved
       runtime.signal?.throwIfAborted()
@@ -207,7 +207,6 @@ export const fileReadCommand: AgentCliEngine = {
         type: file.type,
       }
       const mediaKind = understandableMediaKind(type)
-      const principal = runtime.principal
       const media = mediaKind
         ? await observeMedia(
             {

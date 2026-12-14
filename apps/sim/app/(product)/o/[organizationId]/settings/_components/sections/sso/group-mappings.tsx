@@ -34,7 +34,7 @@ import {
 import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 import { plural } from '@/app/(product)/_lib/shared/plural'
 
-type PermissionGroups = NonNullable<ReturnType<typeof usePermissionGroups>['data']>
+type PermissionGroups = NonNullable<ReturnType<typeof usePermissionGroups>['data']>['groups']
 type Workspaces = NonNullable<ReturnType<typeof useOrganizationWorkspaces>['data']>
 
 interface AddMappingProps {

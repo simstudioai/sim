@@ -391,9 +391,7 @@ async function run() {
             await route.continue()
           })
           await retry.click()
-          await expect(
-            sourcePicker(page).getByRole('button', { name: 'Retrying…' })
-          ).toBeVisible()
+          await expect(sourcePicker(page).getByRole('button', { name: 'Retrying…' })).toBeVisible()
           await expect(source(page, 'Gong', 'Request access')).toBeVisible()
           await page.unroute(discovery)
         })

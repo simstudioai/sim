@@ -146,8 +146,7 @@ export function ConnectorRecovery({
       : removed
         ? 'Sync paused because its account was removed'
         : 'Sync paused after repeated failures'
-  const canReconnect =
-    canEdit && mayReconnect && !needsSettings && Boolean(serviceId && providerId)
+  const canReconnect = canEdit && mayReconnect && !needsSettings && Boolean(serviceId && providerId)
   const docsUrl = isSearchIndex ? meta?.searchDocsUrl : undefined
 
   return (

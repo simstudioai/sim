@@ -85,7 +85,7 @@ export function Versions({
 
   const rows = versions.map((version) => {
     const state = versionState(version)
-    const renaming = rename?.version === version.version
+    const renameValue = rename?.version === version.version ? rename.value : null
     const actions: MenuAction[] = [
       {
         id: 'rename',
@@ -140,10 +140,10 @@ export function Versions({
         version: (
           <span className={styles.version}>
             <span className={styles.number}>v{version.version}</span>
-            {renaming ? (
+            {renameValue !== null ? (
               <RenameField
                 version={version.version}
-                value={rename.value}
+                value={renameValue}
                 saving={renameMutation.isPending}
                 onChange={(value) => setRename({ version: version.version, value })}
                 onSubmit={saveRename}

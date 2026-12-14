@@ -327,8 +327,8 @@ export function overlayForkMappingEntries(
     )
   }
   for (const entry of entries) {
-    if (!sourceIsParent && entry.targetId === null) continue
-    const parentResourceId = sourceIsParent ? entry.sourceId : entry.targetId!
+    const parentResourceId = sourceIsParent ? entry.sourceId : entry.targetId
+    if (parentResourceId === null) continue
     const childResourceId = sourceIsParent ? entry.targetId : entry.sourceId
     next = next.filter(
       (row) => row.resourceType !== entry.resourceType || row.parentResourceId !== parentResourceId

@@ -75,9 +75,7 @@ export function ShareMeeting({ organizationId, meeting, open, onOpenChange }: Sh
         value={selected}
         onValueChange={setSelected}
         disabled={sharing.loading}
-        error={
-          tooMany ? `Add up to ${sharing.batchMax} people at a time` : sharing.readError
-        }
+        error={tooMany ? `Add up to ${sharing.batchMax} people at a time` : sharing.readError}
       />
       <Section label='People with access' empty='Only you'>
         {sharing.people.map((person) => {

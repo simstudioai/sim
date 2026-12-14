@@ -24,10 +24,10 @@ import {
   parseInputFormatFiles,
   serializeInputFormatFiles,
 } from '@/app/(product)/_lib/data/workflow-editor/structured'
+import type { FileValueUpdate } from '@/app/(product)/_lib/data/workflow-editor/uploads'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import { EntryCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/entry-card/entry-card'
 import { ActionField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/field-label-row/field-label-row'
-import type { FileValueUpdate } from '@/app/(product)/_lib/data/workflow-editor/uploads'
 import { FileUpload } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/file-upload/file-upload'
 import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/input-format/input-format.module.css'
@@ -162,11 +162,7 @@ export function InputFormat({
     const stored = useSubBlockStore.getState().getValue(blockId, subBlockId)
     const current: Field[] = Array.isArray(stored) && stored.length > 0 ? stored : fields
     const field = current.find((candidate) => candidate.id === id)
-    if (
-      !field ||
-      !isFileFieldType(field.type) ||
-      fileFieldModeRef.current(field).mode !== 'upload'
-    )
+    if (!field || !isFileFieldType(field.type) || fileFieldModeRef.current(field).mode !== 'upload')
       return false
     const files = parseInputFormatFiles(field.value)
     const updated = update(filesToControlValue(files))

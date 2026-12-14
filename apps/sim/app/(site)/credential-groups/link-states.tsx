@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { AuthButton as Chip, AuthLinkButton as ChipLink } from '@sim/emcn-auth/button'
 import { cn } from '@sim/emcn/lib/cn'
+import { AuthButton as Chip, AuthLinkButton as ChipLink } from '@sim/emcn-auth/button'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { AuthHeader, AuthShell as LogoShell, SupportFooter } from '@/app/(auth)/components'

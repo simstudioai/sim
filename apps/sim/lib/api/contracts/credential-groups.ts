@@ -143,7 +143,6 @@ export const credentialGroupEnrollmentDetailSchema = credentialGroupEnrollmentSc
     .max(CREDENTIAL_GROUP_MCP_SERVER_LIMIT * 3),
 })
 
-
 const credentialGroupAccessPolicySchema = z
   .object({
     revision: z.number().int().positive(),

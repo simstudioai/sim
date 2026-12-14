@@ -6,8 +6,8 @@ import type {
 } from '@/lib/api/contracts/sandboxes'
 import {
   SANDBOX_CLI_TOOL_CATEGORIES,
+  SANDBOX_CLI_TOOL_IDS,
   SANDBOX_CLI_TOOLS,
-  SANDBOX_SELECTABLE_CLI_TOOL_IDS,
 } from '@/lib/execution/remote-sandbox/cli-tools'
 
 type SandboxLanguage = Sandbox['language']
@@ -24,9 +24,10 @@ export const LANGUAGE_OPTIONS = [
 
 /** The selectable managed CLIs, grouped by category in catalog order. */
 export const CLI_TOOL_OPTIONS = SANDBOX_CLI_TOOL_CATEGORIES.flatMap((category) =>
-  SANDBOX_SELECTABLE_CLI_TOOL_IDS.filter((id) => SANDBOX_CLI_TOOLS[id].category === category).map(
-    (id) => ({ value: id, label: SANDBOX_CLI_TOOLS[id].label })
-  )
+  SANDBOX_CLI_TOOL_IDS.filter((id) => SANDBOX_CLI_TOOLS[id].category === category).map((id) => ({
+    value: id,
+    label: SANDBOX_CLI_TOOLS[id].label,
+  }))
 )
 
 /** Placeholders double as the format documentation, so they swap with the language. */

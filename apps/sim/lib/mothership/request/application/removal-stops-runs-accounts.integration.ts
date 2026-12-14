@@ -45,7 +45,6 @@ import { NextRequest } from 'next/server'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { admitChatTurn } from '@/lib/mothership/chat/application/admit-turn'
 import { abortRun } from '@/lib/mothership/request/application/controls'
-import { steerRun } from '@/lib/mothership/request/application/steer-run'
 import {
   grantWrite,
   hasStop,
@@ -61,6 +60,7 @@ import {
   seedWorkspace,
   useRemovalSuite,
 } from '@/lib/mothership/request/application/removal-stops-runs.test-helpers'
+import { steerRun } from '@/lib/mothership/request/application/steer-run'
 import {
   acquirePendingChatStream,
   getLocalChatStreamLease,

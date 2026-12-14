@@ -682,6 +682,7 @@ it('moving to another organization deletes a person’s meetings there and ends 
       sourceOrganizationId: from,
       destinationOrganizationId: to,
       role: 'member',
+      actor: { type: 'system', name: 'Test' },
     })
   expect(await move(organizationId, elsewhere)).toMatchObject({ success: true })
   expect(await meetingRow(theirs)).toMatchObject({
@@ -714,6 +715,7 @@ it('leaving the organization deletes a person’s meetings and ends their shares
     userId: colleague,
     organizationId,
     memberId: membership.id,
+    actor: { type: 'user', userId: colleague },
     skipBillingLogic: true,
   })
   expect(result).toMatchObject({ success: true })

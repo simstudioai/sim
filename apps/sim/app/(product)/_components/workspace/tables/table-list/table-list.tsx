@@ -798,7 +798,11 @@ export function TableList({ workspaceId }: TableListProps) {
       table={!access.hidden}
     >
       {access.hidden ? (
-        <AccessRequired workspaceId={workspaceId} configKey='hideTablesTab' onRefresh={access.refresh} />
+        <AccessRequired
+          workspaceId={workspaceId}
+          configKey='hideTablesTab'
+          onRefresh={access.refresh}
+        />
       ) : (
         <ResourceTable
           label='Tables'

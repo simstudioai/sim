@@ -157,7 +157,8 @@ function deleteDescription(target: DeleteTarget) {
         : target.names.length > 1
           ? 'Their APIs, chats, schedules, and triggers will stop working.'
           : 'Its API, chat, schedules, and triggers will stop working.'
-  const multiple = target.names.length > 1 || target.folderIds.length > 0 && target.workflowIds.length > 0
+  const multiple =
+    target.names.length > 1 || (target.folderIds.length > 0 && target.workflowIds.length > 0)
   const restore = `You can restore ${multiple ? 'them' : 'it'} from Recently deleted in Settings${target.folderIds.length === 0 ? ', then redeploy' : ''}.`
   return `Delete ${subject}? ${warning} ${restore}`
 }
@@ -720,8 +721,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         id: 'duplicate',
         label: 'Duplicate',
         icon: 'duplicate',
-        disabled:
-          !canEdit || ops.isDuplicating || !exportable || duplicateLocked([], [folder.id]),
+        disabled: !canEdit || ops.isDuplicating || !exportable || duplicateLocked([], [folder.id]),
         disabledReason: !canEdit
           ? undefined
           : !exportable

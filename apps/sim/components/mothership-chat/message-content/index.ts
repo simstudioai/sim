@@ -1,7 +1,9 @@
 export {
   assistantMessageHasRenderableContent,
+  MessageContent,
+} from '@/components/mothership-chat/message-content/message-content'
+export {
   getOrchestratorMessageText,
   getOrchestratorMessageTextSegments,
-  MessageContent,
-} from './message-content'
-export type { MessagePhase } from './utils'
+} from '@/components/mothership-chat/message-content/parse-blocks'
+export type { MessagePhase } from '@/components/mothership-chat/message-content/tool-status'

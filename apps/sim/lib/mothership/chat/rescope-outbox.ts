@@ -7,8 +7,8 @@ import {
   deliverRunStop,
   readStoppedRunWork,
 } from '@/lib/mothership/request/application/stop-delivery'
-import { fetchWorker } from '@/lib/mothership/request/worker/fetch'
 import { mothershipRequestHeaders } from '@/lib/mothership/request/headers'
+import { fetchWorker } from '@/lib/mothership/request/worker/fetch'
 import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
 
 const logger = createLogger('ChatRescopeOutbox')

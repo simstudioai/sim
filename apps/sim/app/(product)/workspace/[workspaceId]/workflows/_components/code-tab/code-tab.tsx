@@ -34,10 +34,13 @@ export function CodeTab({ isActive }: CodeTabProps) {
   const { workspaceId } = useWorkflowScope()
   const workflowId = useScopedWorkflowId()
   const { data: workflows = {} } = useWorkflowMap(workspaceId)
-  const { data: code, error, isPending, isFetching, refetch } = useWorkflowCode(
-    workflowId,
-    isActive
-  )
+  const {
+    data: code,
+    error,
+    isPending,
+    isFetching,
+    refetch,
+  } = useWorkflowCode(workflowId, isActive)
   const contentRef = useRef<HTMLDivElement>(null)
   const {
     isSearchActive,
@@ -91,28 +94,26 @@ export function CodeTab({ isActive }: CodeTabProps) {
        * A failed refresh replaces the code rather than leaving a copy that no longer matches the
        * draft. The notice raises only while the tab shows, so a hidden tab never notifies.
        */}
-      {error ? (
-        isActive && (
-          <FailureNotice
-            title='Failed to load code'
-            message={getErrorMessage(error, 'Try again.')}
-            retrying={isFetching}
-            onRetry={() => void refetch()}
-          />
-        )
-      ) : (
-        !isPending && (
-          <CodeViewer
-            code={code}
-            language='typescript'
-            wrapText={false}
-            searchQuery={isSearchActive ? searchQuery : undefined}
-            currentMatchIndex={currentMatchIndex}
-            onMatchCountChange={handleMatchCountChange}
-            contentRef={contentRef}
-          />
-        )
-      )}
+      {error
+        ? isActive && (
+            <FailureNotice
+              title='Failed to load code'
+              message={getErrorMessage(error, 'Try again.')}
+              retrying={isFetching}
+              onRetry={() => void refetch()}
+            />
+          )
+        : !isPending && (
+            <CodeViewer
+              code={code}
+              language='typescript'
+              wrapText={false}
+              searchQuery={isSearchActive ? searchQuery : undefined}
+              currentMatchIndex={currentMatchIndex}
+              onMatchCountChange={handleMatchCountChange}
+              contentRef={contentRef}
+            />
+          )}
     </div>
   )
 }

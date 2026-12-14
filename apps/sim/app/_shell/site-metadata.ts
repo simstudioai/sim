@@ -114,4 +114,3 @@ export const SITE_METADATA: Metadata = {
     'msapplication-config': 'none',
   },
 }
-

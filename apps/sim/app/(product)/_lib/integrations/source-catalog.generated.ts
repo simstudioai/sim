@@ -158,10 +158,10 @@ export const searchSourceCatalog = [
     supportedModes: ['service_account'],
     docs: 'https://docs.sim.ai/search/gitlab',
     connectionLabels: {
-      add: 'Add project',
-      title: 'Add GitLab project',
-      empty: 'No GitLab projects added.',
-      searchPlaceholder: 'Search GitLab projects…',
+      add: 'Add connection',
+      title: 'Connect GitLab',
+      empty: 'No GitLab connections added.',
+      searchPlaceholder: 'Search GitLab connections…',
     },
     fields: [
       {
@@ -170,6 +170,35 @@ export const searchSourceCatalog = [
         required: true,
         optional: false,
         placeholder: 'gitlab.example.com',
+      },
+      {
+        id: 'scope',
+        label: 'Scope',
+        required: false,
+        optional: false,
+        placeholder: 'Project',
+        options: [
+          { value: 'project', label: 'Project' },
+          { value: 'group', label: 'Group' },
+        ],
+      },
+      {
+        id: 'group',
+        label: 'Group',
+        required: true,
+        optional: false,
+        placeholder: 'group/subgroup or numeric ID',
+      },
+      {
+        id: 'includeSubgroups',
+        label: 'Include subgroups',
+        required: false,
+        optional: false,
+        placeholder: 'No',
+        options: [
+          { value: 'false', label: 'No' },
+          { value: 'true', label: 'Yes' },
+        ],
       },
       {
         id: 'project',

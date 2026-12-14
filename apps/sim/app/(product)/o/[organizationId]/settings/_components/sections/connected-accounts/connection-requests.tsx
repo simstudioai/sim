@@ -46,9 +46,7 @@ export function ConnectionRequests({ organizationId }: ConnectionRequestsProps) 
       return
     }
     if (!policy) return
-    requests
-      .save({ ...policy, enabled })
-      .catch((error: Error) => toast.error(error.message))
+    requests.save({ ...policy, enabled }).catch((error: Error) => toast.error(error.message))
   }
 
   return (
@@ -110,7 +108,12 @@ interface ConnectionRequestDialogProps {
   onClose: () => void
 }
 
-function ConnectionRequestDialog({ state, enabled, onSave, onClose }: ConnectionRequestDialogProps) {
+function ConnectionRequestDialog({
+  state,
+  enabled,
+  onSave,
+  onClose,
+}: ConnectionRequestDialogProps) {
   const [draft, setDraft] = useState(() => connectionRequestDraft(state.policy))
   const read = readConnectionRequestDraft(draft, enabled)
   return (
@@ -140,9 +143,7 @@ function ConnectionRequestDialog({ state, enabled, onSave, onClose }: Connection
               label: workspace.name,
             })),
           ]}
-          value={
-            draft.workspaces.mode === 'all' ? [ALL_WORKSPACES] : draft.workspaces.workspaceIds
-          }
+          value={draft.workspaces.mode === 'all' ? [ALL_WORKSPACES] : draft.workspaces.workspaceIds}
           onValueChange={(values) =>
             setDraft({
               ...draft,

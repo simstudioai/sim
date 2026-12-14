@@ -1,4 +1,9 @@
 export {
+  type CanonicalMode,
+  type CanonicalModeOverrides,
+  scopeCanonicalModesForTool,
+} from '@sim/workflow-code/catalog/canonical-index'
+export {
   extractSchemaParameters,
   FUNCTION_NAME_LOCKED,
   validateCustomToolSchema,
@@ -30,11 +35,6 @@ export {
 export type { McpToolSchema } from '@/lib/mcp/types'
 export { NO_DENIED_OPERATIONS } from '@/lib/permission-groups/operation-access'
 export { resolveStoredToolName } from '@/lib/workflows/subblocks/display'
-export {
-  type CanonicalMode,
-  type CanonicalModeOverrides,
-  scopeCanonicalModesForTool,
-} from '@sim/workflow-code/catalog/canonical-index'
 export {
   reindexToolCanonicalModes,
   resolveDependencyValue,

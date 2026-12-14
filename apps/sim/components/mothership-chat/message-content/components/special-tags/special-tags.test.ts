@@ -10,9 +10,7 @@ import { describe, expect, it, vi } from 'vitest'
  */
 vi.mock('@/lib/auth/client', () => authClientMock)
 
-import {
-  credentialTagHasVisibleCard,
-} from '@/components/mothership-chat/message-content/components/special-tags/special-tags'
+import { credentialTagHasVisibleCard } from '@/components/mothership-chat/message-content/components/special-tags/special-tags'
 import { formatUsageUpgradeTag } from '@/lib/billing/usage-upgrade'
 import type {
   ContentSegment,

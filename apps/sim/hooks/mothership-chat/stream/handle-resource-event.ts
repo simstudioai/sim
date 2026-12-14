@@ -8,13 +8,13 @@ import {
 import type { FilePreviewSession } from '@/lib/mothership/request/session'
 import type { PersistedStreamEventEnvelope } from '@/lib/mothership/request/session/contract'
 import { searchResourceMatchesOwner } from '@/lib/mothership/resources/search'
+import type { MothershipResource, MothershipResourceType } from '@/lib/mothership/resources/types'
 import {
   chatResourceKeyFor,
   getChatResourceSelectionId,
   isFileResourceType,
   mergeChatResource,
 } from '@/lib/mothership/resources/types'
-import type { MothershipResource, MothershipResourceType } from '@/lib/mothership/resources/types'
 import { notifyWorkflowExternalUpdate } from '@/lib/workflows/external-update'
 import {
   hasRenderableFilePreviewContent,

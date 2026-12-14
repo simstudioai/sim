@@ -352,9 +352,7 @@ function CellRender({ kind, isEditing }: CellRenderProps): ReactElement | null {
           label='Pending'
           intent='warning'
           tip={
-            kind.paused
-              ? 'Paused until it gets input.'
-              : 'Waiting on an earlier block in this run.'
+            kind.paused ? 'Paused until it gets input.' : 'Waiting on an earlier block in this run.'
           }
         />
       )
@@ -370,13 +368,7 @@ function CellRender({ kind, isEditing }: CellRenderProps): ReactElement | null {
       )
 
     case 'queued':
-      return (
-        <StatusCell
-          hidden={isEditing}
-          label='Queued'
-          tip='Waiting for its turn to run.'
-        />
-      )
+      return <StatusCell hidden={isEditing} label='Queued' tip='Waiting for its turn to run.' />
 
     case 'waiting':
       return (

@@ -1,6 +1,7 @@
 import type { IconName } from '@sim/emcn/catalog/icon-geometry'
 import { FALLBACK_PROVIDER_MARK, providerMark } from '@sim/emcn/icon/provider-marks'
 import type { RecentItem } from '@sim/emcn-platform/recent-items'
+import { getWallClockParts, zonedWallClock } from '@sim/utils/timezone'
 import type { SearchHistoryResponse } from '@/lib/api/contracts/knowledge/search-history'
 import type { SearchIntegrationStatus } from '@/lib/api/contracts/knowledge/search-integrations'
 import type { OrganizationActivitySummary } from '@/lib/api/contracts/organization-activity'
@@ -10,7 +11,6 @@ import type {
   OrganizationHomeEmail,
 } from '@/lib/api/contracts/organization-home'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
-import { getWallClockParts, zonedWallClock } from '@sim/utils/timezone'
 import type { MemberIntegration } from '@/lib/credential-groups/member-integrations'
 import {
   type CredentialGroupProvider,

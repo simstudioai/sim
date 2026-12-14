@@ -263,9 +263,7 @@ export function Transcript({
         <FailureNotice message='The transcript could not be loaded.' onRetry={view.readMissing} />
       )
     return (
-      <EmptyState
-        title={view.inProgress ? 'Nothing transcribed yet' : 'Nothing was transcribed'}
-      />
+      <EmptyState title={view.inProgress ? 'Nothing transcribed yet' : 'Nothing was transcribed'} />
     )
   }
 

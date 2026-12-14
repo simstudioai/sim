@@ -132,8 +132,7 @@ export function useSponsorship(organizationId: string, sponsored: boolean, isOwn
         : 'When the sponsored period ends',
       firstCharge: firstCharge(sponsorship),
       /** A Team sponsorship continues on the owner's card; an Enterprise one is invoiced. */
-      cardLabel:
-        sponsorship.kind === 'team' ? (continuing?.cardLabel ?? 'No card on file') : null,
+      cardLabel: sponsorship.kind === 'team' ? (continuing?.cardLabel ?? 'No card on file') : null,
       ending: endingSoon
         ? {
             title: days === 1 ? 'Sponsorship ends in 1 day' : `Sponsorship ends in ${days} days`,
@@ -143,7 +142,10 @@ export function useSponsorship(organizationId: string, sponsored: boolean, isOwn
           }
         : null,
       after: continuing
-        ? { label: `Continues on ${sponsorship.planName} after ${endShort}`, description: undefined }
+        ? {
+            label: `Continues on ${sponsorship.planName} after ${endShort}`,
+            description: undefined,
+          }
         : {
             label: `After ${endShort}`,
             description: isOwner

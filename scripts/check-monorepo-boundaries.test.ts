@@ -73,10 +73,9 @@ describe('package boundary command', () => {
       mkdirSync(path.join(fixture, 'apps'))
       mkdirSync(path.join(fixture, 'packages/workflow-code/src'), { recursive: true })
       mkdirSync(path.join(fixture, 'packages/other/src'), { recursive: true })
-      copyFileSync(
-        path.join(ROOT, 'scripts/check-monorepo-boundaries.ts'),
-        path.join(fixture, 'scripts/check-monorepo-boundaries.ts')
-      )
+      for (const script of ['check-monorepo-boundaries.ts', 'platform-product-routes.ts']) {
+        copyFileSync(path.join(ROOT, 'scripts', script), path.join(fixture, 'scripts', script))
+      }
       const source = 'packages/workflow-code/src/compile.ts'
       const cases = [
         ["import vm from 'vm'", source, false],

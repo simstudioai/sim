@@ -35,7 +35,6 @@ import {
   useReorderWorkflows,
   useWorkflowRegistry,
   type WorkflowFolder,
-  type WorkflowMetadata,
 } from '@/app/(product)/_lib/data/workflows'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 

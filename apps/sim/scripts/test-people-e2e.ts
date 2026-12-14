@@ -533,7 +533,7 @@ async function run() {
     )
   })
 
-  const unlinked = await seedMember(teamOrg, 'member', 'Rae Dunn')
+  await seedMember(teamOrg, 'member', 'Rae Dunn')
   await check(
     'top-level teams exclude individual members and include leaders whose manager is suspended',
     async () => {

@@ -25,6 +25,13 @@ import {
 const mockSaveWorkflowToNormalizedTables =
   workflowsPersistenceUtilsMockFns.mockSaveWorkflowToNormalizedTables
 
+/** The arguments of the last workflow save. */
+function lastSave() {
+  const call = mockSaveWorkflowToNormalizedTables.mock.lastCall
+  if (!call) throw new Error('expected the workflow to be saved')
+  return call
+}
+
 beforeEach(() => {
   resetDbChainMock()
   queueTableRows(workspace, [{ archivedAt: null, forkSyncNewWorkflowsExcluded: false }])
@@ -328,7 +335,7 @@ describe('copyWorkflowStateIntoTarget source tool identities', () => {
           })
         }
       )
-      const saved = mockSaveWorkflowToNormalizedTables.mock.calls.at(-1)![1] as WorkflowState
+      const saved = lastSave()[1] as WorkflowState
       const value = saved.blocks['target-agent'].subBlocks.tools.value
       const copied = typeof value === 'string' ? JSON.parse(value) : value
       expect(copied).toEqual([
@@ -384,7 +391,7 @@ describe('copied MCP configuration normalization', () => {
         return { ...subBlocks, serverSelector: { ...subBlocks.serverSelector, value: '' } }
       },
     })
-    const [, state] = mockSaveWorkflowToNormalizedTables.mock.calls.at(-1)!
+    const [, state] = lastSave()
     const persisted = Object.values(state.blocks)[0] as {
       subBlocks: Record<string, { value: unknown }>
       data: { canonicalModes: unknown }
@@ -443,7 +450,7 @@ describe('copyWorkflowStateIntoTarget canonicalModes reindex propagation', () =>
         },
       })
 
-      const [, remappedState] = mockSaveWorkflowToNormalizedTables.mock.calls.at(-1)!
+      const [, remappedState] = lastSave()
       const persistedBlock = Object.values(remappedState.blocks)[0] as {
         data?: { canonicalModes?: Record<string, 'basic' | 'advanced'> }
       }

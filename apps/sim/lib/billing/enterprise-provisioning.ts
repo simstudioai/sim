@@ -33,8 +33,8 @@ import { parseAdminInvitationOperationPayload } from '@/lib/admin/invitation-ope
 import { ADMIN_INVITATION_OPERATION_EVENT_TYPE } from '@/lib/admin/invitation-operation-event'
 import { parseBillingConcurrencyLimit } from '@/lib/billing/concurrency-defaults'
 import { getBillingConcurrencyLimit } from '@/lib/billing/concurrency-limits'
-import { payerOrganizationIdSql } from '@/lib/billing/core/payer-organization'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
+import { payerOrganizationIdSql } from '@/lib/billing/core/payer-organization'
 import { resolveEnterpriseReportingPeriod } from '@/lib/billing/core/reporting-period'
 import {
   getBillingPeriodUsageCost,
@@ -92,9 +92,7 @@ import {
   resolveOwnerStripeCustomer,
 } from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
-import {
-  reapplyPaidOrgJoinBillingForExistingMemberTx,
-} from '@/lib/billing/organizations/membership'
+import { reapplyPaidOrgJoinBillingForExistingMemberTx } from '@/lib/billing/organizations/membership'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
 import {
   ensureSponsorshipCoupon,

@@ -128,7 +128,7 @@ function KeyDialog({ provider, existing, description, onSave, onClose }: KeyDial
     >
       <AutofillDecoys />
       <FieldStack>
-        {endpoint && (
+        {provider.baseUrlPlaceholder !== undefined && (
           <TextField
             label='Base URL'
             required

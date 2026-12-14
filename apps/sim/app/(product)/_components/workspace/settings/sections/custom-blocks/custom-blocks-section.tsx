@@ -39,10 +39,7 @@ function blockGlyph(name: string, iconUrl: string | null) {
 
 /** The organization's custom blocks available here, and publishing a workflow as one. */
 export default function CustomBlocksSection({ workspaceId }: WorkspaceSettingsSectionProps) {
-  const { canMutate: canAdmin } = useWorkspaceSettingsSection(
-    workspaceId,
-    'custom-blocks'
-  )
+  const { canMutate: canAdmin } = useWorkspaceSettingsSection(workspaceId, 'custom-blocks')
   const access = useCanPublishCustomBlock(workspaceId)
   const blocksQuery = useCustomBlocks(workspaceId)
   // Placeholder data is another workspace's blocks reading as success, so it counts as loading.

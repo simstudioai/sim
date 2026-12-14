@@ -51,12 +51,8 @@ import {
   QuestionDisplay,
 } from '@/components/mothership-chat/message-content/components/question'
 import { ResourceMention } from '@/components/mothership-chat/message-content/components/resource-mention'
-import {
-  CredentialWorkspaceHost,
-} from '@/components/mothership-chat/message-content/components/special-tags/credential-workspace'
-import {
-  useCredentialWorkspaceId,
-} from '@/components/mothership-chat/message-content/components/special-tags/credential-workspace-context'
+import { CredentialWorkspaceHost } from '@/components/mothership-chat/message-content/components/special-tags/credential-workspace'
+import { useCredentialWorkspaceId } from '@/components/mothership-chat/message-content/components/special-tags/credential-workspace-context'
 import {
   OrganizationSecretInputHost,
   useOrganizationSecretInput,

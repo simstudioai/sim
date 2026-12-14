@@ -55,11 +55,7 @@ export function FileRow({
         <>
           {replace}
           {!onRemove ? (
-            <span
-              className={styles.fileStatus}
-              role='status'
-              aria-label={`Uploading ${name}`}
-            >
+            <span className={styles.fileStatus} role='status' aria-label={`Uploading ${name}`}>
               <Spinner />
             </span>
           ) : (

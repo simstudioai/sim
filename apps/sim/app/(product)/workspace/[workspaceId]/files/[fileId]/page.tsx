@@ -16,7 +16,12 @@ export default async function Page({
   if (resolvePlatformMode() !== 'live') notFound()
   const { workspaceId, fileId } = await params
   return (
-    <AccessBoundary workspaceId={workspaceId} configKey='hideFilesTab' current='files' layout='fill'>
+    <AccessBoundary
+      workspaceId={workspaceId}
+      configKey='hideFilesTab'
+      current='files'
+      layout='fill'
+    >
       <FileView key={fileId} workspaceId={workspaceId} fileId={fileId} />
     </AccessBoundary>
   )

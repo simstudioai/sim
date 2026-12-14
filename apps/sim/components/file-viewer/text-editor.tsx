@@ -299,8 +299,7 @@ export function TextEditor({
       {
         id: 'copy-all',
         label: 'Copy all',
-        onSelect: () =>
-          void navigator.clipboard.writeText(editor?.getText() ?? '').catch(() => {}),
+        onSelect: () => void navigator.clipboard.writeText(editor?.getText() ?? '').catch(() => {}),
       },
       ...(readOnly
         ? []

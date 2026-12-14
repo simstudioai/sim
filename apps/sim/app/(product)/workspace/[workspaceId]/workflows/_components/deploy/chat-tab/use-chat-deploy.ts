@@ -162,8 +162,7 @@ export function useChatDeploy({
       next.password = 'Password cannot contain only whitespace'
     if ((form.authType === 'email' || form.authType === 'sso') && form.emails.length === 0)
       next.emails = 'Add at least one email or domain'
-    if (form.selectedOutputBlocks.length === 0)
-      next.outputBlocks = 'Select at least one output'
+    if (form.selectedOutputBlocks.length === 0) next.outputBlocks = 'Select at least one output'
     setErrors(next)
     return Object.keys(next).length === 0
   }

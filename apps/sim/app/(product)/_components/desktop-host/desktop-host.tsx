@@ -29,7 +29,7 @@ export function useDesktopCommands(handle: (command: DesktopCommand) => void) {
 export function DesktopHost() {
   useEffect(() => {
     const root = document.documentElement
-    const stop = observeDesktopTitleBar(root, navigator.userAgent, bridge())
+    const stop = observeDesktopTitleBar(root, bridge())
     return () => {
       stop?.()
       root.removeAttribute('data-sim-desktop-title-bar')

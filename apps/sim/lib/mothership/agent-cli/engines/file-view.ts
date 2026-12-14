@@ -157,7 +157,7 @@ export const fileViewCommand: AgentCliEngine = {
           { ...resolved.attachment, path: reference, source: 'upload' },
           { ...flags, render: true },
           {},
-          runtime.signal
+          runtime
         )
       const { metadata, ...result } = resolved.file
       return { ...result, stdout: JSON.stringify({ ...metadata, id: metadata.fileId }) }

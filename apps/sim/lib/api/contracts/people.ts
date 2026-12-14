@@ -102,7 +102,7 @@ export const listDepartmentsContract = defineRouteContract({
 })
 
 /** The most direct reports one chart request returns; larger teams page through the rest. */
-export const CHART_REPORTS_PAGE_SIZE = 50
+const CHART_REPORTS_PAGE_SIZE = 50
 
 export const getPeopleChartContract = defineRouteContract({
   method: 'GET',

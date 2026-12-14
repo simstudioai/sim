@@ -1152,13 +1152,7 @@ const WorkflowContent = memo(function WorkflowContent({
         resizeLoopNodesWrapper()
       }
     },
-    [
-      blocks,
-      clipboard,
-      collaborativeBatchAddBlocks,
-      setPendingSelection,
-      resizeLoopNodesWrapper,
-    ]
+    [blocks, clipboard, collaborativeBatchAddBlocks, setPendingSelection, resizeLoopNodesWrapper]
   )
 
   const handleContextPaste = useCallback(() => {
@@ -4636,7 +4630,9 @@ const WorkflowContent = memo(function WorkflowContent({
           })
           return
         }
-        toast({ message: `Skipped ${protectedIds.length} locked block${protectedIds.length === 1 ? '' : 's'}` })
+        toast({
+          message: `Skipped ${protectedIds.length} locked block${protectedIds.length === 1 ? '' : 's'}`,
+        })
       }
       if (deletableIds.length > 0) {
         collaborativeBatchRemoveBlocks(deletableIds)

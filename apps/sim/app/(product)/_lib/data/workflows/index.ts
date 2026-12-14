@@ -41,6 +41,10 @@ export {
 } from '@sim/emcn-legacy/icons'
 export { createLogger } from '@sim/logger'
 export {
+  buildCanonicalIndex,
+  evaluateSubBlockCondition,
+} from '@sim/workflow-code/catalog/canonical-index'
+export {
   BLOCK_DIMENSIONS,
   CONTAINER_DIMENSIONS,
   clampNoteBlockHeight,
@@ -224,6 +228,7 @@ export {
 } from '@/lib/workflows/notes/canvas-requests'
 export type { FailedItem } from '@/lib/workflows/operations/import-export'
 export { loadImportExport } from '@/lib/workflows/operations/load-import-export'
+export { describeScheduleDisable } from '@/lib/workflows/schedules/disable-reasons'
 export { indexWorkflowSearchMatches } from '@/lib/workflows/search-replace/indexer'
 export { buildWorkflowSearchReplacePlan } from '@/lib/workflows/search-replace/replacements'
 export {
@@ -241,7 +246,6 @@ export type {
   WorkflowSearchReplacementOption,
   WorkflowSearchReplaceSubflowUpdate,
 } from '@/lib/workflows/search-replace/types'
-export { describeScheduleDisable } from '@/lib/workflows/schedules/disable-reasons'
 export {
   getDependsOnFields,
   getTransitiveSubBlockDependents,
@@ -260,10 +264,6 @@ export {
   resolveWorkflowMultiSelectLabel,
   resolveWorkflowSelectionLabel,
 } from '@/lib/workflows/subblocks/display'
-export {
-  buildCanonicalIndex,
-  evaluateSubBlockCondition,
-} from '@sim/workflow-code/catalog/canonical-index'
 export {
   buildCanonicalIndexForSurface,
   hasAdvancedValues,

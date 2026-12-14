@@ -178,8 +178,8 @@ export function AdminDirectory({ directory, onImpersonate }: AdminDirectoryProps
               : action === 'Reset two-factor'
                 ? `Resetting removes ${pendingUser.email}'s two-factor authentication and signs them out everywhere. If their organization requires it, they set it up again on their next sign-in`
                 : action === 'Demote'
-                ? `Demoting ${pendingUser.email} removes their platform admin access.`
-                : `Promoting ${pendingUser.email} grants full platform admin access, including impersonating any user`
+                  ? `Demoting ${pendingUser.email} removes their platform admin access.`
+                  : `Promoting ${pendingUser.email} grants full platform admin access, including impersonating any user`
           }
           confirmLabel={action === 'Reset two-factor' ? 'Reset' : pending.action}
           destructive={action !== 'Promote'}

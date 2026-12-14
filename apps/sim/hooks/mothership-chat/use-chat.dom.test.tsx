@@ -664,8 +664,9 @@ const FETCHED_PATHS = new Set([
   '/api/copilot/chat/steer/disposition',
 ])
 
-const actualRequest =
-  await vi.importActual<typeof import('@/lib/api/client/request')>('@/lib/api/client/request')
+const actualRequest = await vi.importActual<typeof import('@/lib/api/client/request')>(
+  '@/lib/api/client/request'
+)
 
 describe('useChat remount send recovery', () => {
   beforeEach(() => {

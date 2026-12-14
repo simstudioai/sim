@@ -525,29 +525,30 @@ export async function copyWorkflowStateIntoTarget(
     remappedVariables[newVarId] = { ...variable, id: newVarId }
   }
 
+  const sourceBlocks = Object.entries(sourceState.blocks).map(([oldBlockId, savedBlock]) => ({
+    oldBlockId,
+    savedBlock,
+    newBlockId: resolveBlockId
+      ? resolveBlockId(targetWorkflowId, oldBlockId)
+      : deriveForkBlockId(targetWorkflowId, oldBlockId),
+  }))
   const blockIdMapping = new Map<string, string>()
-  for (const oldBlockId of Object.keys(sourceState.blocks)) {
-    blockIdMapping.set(
-      oldBlockId,
-      resolveBlockId
-        ? resolveBlockId(targetWorkflowId, oldBlockId)
-        : deriveForkBlockId(targetWorkflowId, oldBlockId)
-    )
-  }
+  for (const { oldBlockId, newBlockId } of sourceBlocks) blockIdMapping.set(oldBlockId, newBlockId)
 
   const newBlocks: Record<string, BlockState> = {}
   const clearedDependents: NeedsConfigurationField[] = []
-  for (const [oldBlockId, savedBlock] of Object.entries(sourceState.blocks)) {
+  for (const { oldBlockId, savedBlock, newBlockId } of sourceBlocks) {
     const block = migrateMcpOperationControls(savedBlock)
-    const newBlockId = blockIdMapping.get(oldBlockId)!
 
     let updatedData = block.data
     if (isRecordLike(block.data)) {
       const dataObj = block.data as Record<string, unknown>
-      if (typeof dataObj.parentId === 'string' && blockIdMapping.has(dataObj.parentId)) {
+      const newParentId =
+        typeof dataObj.parentId === 'string' ? blockIdMapping.get(dataObj.parentId) : undefined
+      if (newParentId !== undefined) {
         updatedData = {
           ...dataObj,
-          parentId: blockIdMapping.get(dataObj.parentId)!,
+          parentId: newParentId,
           extent: 'parent',
         } as BlockData
       }
