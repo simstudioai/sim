@@ -75,7 +75,7 @@ import {
 } from '@/lib/auth/oauth-provider'
 import { bindOAuthIssuedResource, oauthResourcePlugin } from '@/lib/auth/oauth-resource'
 import { getMemberOrganizationId } from '@/lib/auth/security-policy'
-import { prepareSessionForCreation } from '@/lib/auth/session-hooks'
+import { prepareSessionForCreation, wasSessionRefreshedRecently } from '@/lib/auth/session-hooks'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { assertSignInNotLocked, clearFailedSignIns } from '@/lib/auth/sign-in-lockout'
@@ -1047,6 +1047,15 @@ export const auth = betterAuth({
          * the next ordinary session request can still renew the same session.
          */
         if (ctx.path === '/oauth2/authorize') await setShouldSkipSessionRefresh(true)
+
+        /** Any request that reads the session may slide it, so each one checks when it last slid. */
+        const sessionToken = await ctx.getSignedCookie(
+          ctx.context.authCookies.sessionToken.name,
+          ctx.context.secret
+        )
+        if (sessionToken && (await wasSessionRefreshedRecently(sessionToken))) {
+          await setShouldSkipSessionRefresh(true)
+        }
 
         /**
          * Restrict the unauthenticated sign-in endpoints to first-party login
