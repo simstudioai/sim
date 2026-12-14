@@ -64,6 +64,9 @@ export function CredentialMembersSection({
     try {
       await upsertMember.mutateAsync({ credentialId, userId, role })
     } catch (error) {
+      toast.error('Failed to update role', {
+        description: getErrorMessage(error, 'Try again.'),
+      })
       logger.error('Failed to change member role', error)
     }
   }
@@ -72,6 +75,9 @@ export function CredentialMembersSection({
     try {
       await removeMember.mutateAsync({ credentialId, userId })
     } catch (error) {
+      toast.error('Failed to remove member', {
+        description: getErrorMessage(error, 'Try again.'),
+      })
       logger.error('Failed to remove credential member', error)
     }
   }

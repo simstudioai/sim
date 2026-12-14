@@ -33,7 +33,10 @@ import {
 } from '@/lib/uploads/client/admission'
 import { formatFileSize, validateKnowledgeBaseFile } from '@/lib/uploads/utils/file'
 import { ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
-import { useKnowledgeUpload } from '@/app/workspace/[workspaceId]/knowledge/hooks/use-knowledge-upload'
+import {
+  KnowledgeUploadError,
+  useKnowledgeUpload,
+} from '@/app/workspace/[workspaceId]/knowledge/hooks/use-knowledge-upload'
 import { useCreateKnowledgeBase, useDeleteKnowledgeBase } from '@/hooks/queries/kb/knowledge'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 
@@ -183,16 +186,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
   const [files, setFiles] = useState<File[]>([])
   const [fileError, setFileError] = useState<string | null>(null)
 
-  const { uploadFiles, isUploading, uploadProgress, uploadError, clearError } = useKnowledgeUpload({
-    workspaceId,
-  })
-
-  const handleClose = (open: boolean) => {
-    if (!open) {
-      clearError()
-    }
-    onOpenChange(open)
-  }
+  const { uploadFiles, isUploading, uploadProgress } = useKnowledgeUpload({ workspaceId })
 
   const {
     register,
@@ -324,22 +318,33 @@ export const CreateBaseModal = memo(function CreateBaseModal({
           logger.info(`Successfully uploaded ${uploadedFiles.length} files`)
           logger.info(`Started processing ${uploadedFiles.length} documents in the background`)
         } catch (uploadError) {
-          logger.error('File upload failed, deleting knowledge base:', uploadError)
-          try {
-            await deleteKnowledgeBaseMutation.mutateAsync({
-              knowledgeBaseId: newKnowledgeBase.id,
-            })
-            logger.info(`Deleted orphaned knowledge base: ${newKnowledgeBase.id}`)
-          } catch (deleteError) {
-            logger.error('Failed to delete orphaned knowledge base:', deleteError)
+          logger.error('Failed to upload files to the new knowledge base', { error: uploadError })
+          const hasUploadedFiles =
+            uploadError instanceof KnowledgeUploadError &&
+            uploadError.code === 'PARTIAL_UPLOAD_FAILURE'
+          if (!hasUploadedFiles) {
+            /** Nothing to keep: clear the way for this form to be submitted again. */
+            try {
+              await deleteKnowledgeBaseMutation.mutateAsync({
+                knowledgeBaseId: newKnowledgeBase.id,
+              })
+            } catch (deleteError) {
+              logger.error('Failed to delete the empty knowledge base', { error: deleteError })
+            }
+            throw uploadError
           }
-          throw uploadError
+          /** Submitting this form again would create a second one, so it closes. */
+          toast.error(`Created "${newKnowledgeBase.name}", but not every file uploaded`, {
+            description: getErrorMessage(uploadError, 'Add the files again.'),
+            duration: 0,
+            persistAcrossRoutes: true,
+          })
         }
       }
 
       setFiles([])
 
-      handleClose(false)
+      onOpenChange(false)
     } catch (error) {
       logger.error('Error creating knowledge base:', error)
       setSubmitStatus({
@@ -350,8 +355,14 @@ export const CreateBaseModal = memo(function CreateBaseModal({
   }
 
   return (
-    <ChipModal open={open} onOpenChange={handleClose} srTitle='Create Knowledge Base' size='lg'>
-      <ChipModalHeader onClose={() => handleClose(false)}>Create Knowledge Base</ChipModalHeader>
+    <ChipModal
+      open={open}
+      onOpenChange={onOpenChange}
+      dismissDisabled={isSubmitting}
+      srTitle='Create Knowledge Base'
+      size='lg'
+    >
+      <ChipModalHeader onClose={() => onOpenChange(false)}>Create Knowledge Base</ChipModalHeader>
 
       <form onSubmit={handleSubmit(onSubmit, onInvalid)} className='flex min-h-0 flex-1 flex-col'>
         <button type='submit' hidden disabled={isSubmitting || !nameValue?.trim()} />
@@ -558,11 +569,11 @@ export const CreateBaseModal = memo(function CreateBaseModal({
             </ChipModalField>
           )}
 
-          <ChipModalError>{uploadError?.message || submitStatus?.message}</ChipModalError>
+          <ChipModalError>{submitStatus?.message}</ChipModalError>
         </ChipModalBody>
 
         <ChipModalFooter
-          onCancel={() => handleClose(false)}
+          onCancel={() => onOpenChange(false)}
           cancelDisabled={isSubmitting}
           primaryAction={{
             label: isSubmitting

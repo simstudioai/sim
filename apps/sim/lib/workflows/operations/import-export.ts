@@ -1,11 +1,8 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
-import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
-  getWorkflowStateContract,
-  getWorkflowVariablesContract,
   putWorkflowNormalizedStateContract,
   type WorkflowStateContractInput,
   workflowVariablesContract,
@@ -18,6 +15,7 @@ import {
 } from '@/lib/workflows/sanitization/json-sanitizer'
 import { sanitizeMalformedSubBlocks } from '@/lib/workflows/sanitization/subblocks'
 import { normalizeImportedVariables } from '@/lib/workflows/variables/parse'
+import { fetchWorkflowEnvelope } from '@/hooks/queries/utils/fetch-workflow-envelope'
 import { regenerateWorkflowIds } from '@/stores/workflows/utils'
 import type { Variable, WorkflowState } from '@/stores/workflows/workflow/types'
 
@@ -79,77 +77,48 @@ export function downloadFile(
   filename: string,
   mimeType = 'application/json'
 ): void {
-  try {
-    const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
-  } catch (error) {
-    logger.error('Failed to download file:', error)
-  }
+  const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
+/** An item a bulk action could not finish, and why. */
+export interface FailedItem {
+  name: string
+  reason: string
 }
 
 /**
- * Fetches a workflow's state and variables for export.
- * Returns null if the workflow cannot be fetched.
+ * Fetches each workflow's state and variables for export, in order. One that cannot be fetched
+ * is reported in `failed` and the rest continue.
  */
-export async function fetchWorkflowForExport(
-  workflowId: string,
-  workflowMeta: { name: string; description?: string; folderId?: string | null }
-): Promise<WorkflowExportData | null> {
-  try {
-    let workflowData: { state?: WorkflowState }
-    try {
-      const response = await requestJson(getWorkflowStateContract, {
-        params: { id: workflowId },
-      })
-      workflowData = { state: response.data.state as WorkflowState }
-    } catch {
-      logger.error(`Failed to fetch workflow ${workflowId}`)
-      return null
-    }
+export async function fetchWorkflowsForExport(
+  workflows: ReadonlyArray<WorkflowExportData['workflow']>
+): Promise<{ exported: WorkflowExportData[]; failed: FailedItem[] }> {
+  const exported: WorkflowExportData[] = []
+  const failed: FailedItem[] = []
 
-    if (!workflowData?.state) {
-      logger.warn(`Workflow ${workflowId} has no state`)
-      return null
-    }
-
-    let workflowVariables: Record<string, Variable> | undefined
+  for (const workflow of workflows) {
     try {
-      const { data } = await requestJson(getWorkflowVariablesContract, {
-        params: { id: workflowId },
+      const envelope = await fetchWorkflowEnvelope(workflow.id)
+      exported.push({
+        workflow,
+        state: envelope.state as WorkflowState,
+        variables: envelope.variables as Record<string, Variable> | undefined,
       })
-      workflowVariables = data as Record<string, Variable>
     } catch (error) {
-      if (error instanceof ApiClientError) {
-        logger.warn(`Failed to fetch workflow ${workflowId} variables for export`, {
-          status: error.status,
-          message: error.message,
-        })
-      } else {
-        logger.warn(`Failed to fetch workflow ${workflowId} variables for export:`, error)
-      }
+      logger.error('Failed to fetch workflow for export', { workflowId: workflow.id, error })
+      failed.push({ name: workflow.name, reason: getErrorMessage(error, 'Try again.') })
     }
-
-    return {
-      workflow: {
-        id: workflowId,
-        name: workflowMeta.name,
-        description: workflowMeta.description,
-        folderId: workflowMeta.folderId,
-      },
-      state: workflowData.state,
-      variables: workflowVariables,
-    }
-  } catch (error) {
-    logger.error(`Failed to fetch workflow ${workflowId} for export:`, error)
-    return null
   }
+
+  return { exported, failed }
 }
 
 /**
@@ -196,6 +165,29 @@ export async function exportWorkflowsToZip(workflows: WorkflowExportData[]): Pro
   return await zip.generateAsync({ type: 'blob' })
 }
 
+/** The longest folder name the API accepts. */
+const MAX_FOLDER_NAME_LENGTH = 255
+
+/**
+ * Numbers folders that would otherwise share a ZIP path with a sibling: folders selected from
+ * different parents can have the same name, and names can differ only in characters a path
+ * segment drops. The importer finds a workflow's folder by that path.
+ */
+function uniquifyFolderPaths(folders: FolderExportData[]): FolderExportData[] {
+  const taken = new Set<string>()
+
+  return folders.map((folder) => {
+    const pathKey = (name: string) => `${folder.parentId ?? ''}/${sanitizePathSegment(name)}`
+    let name = folder.name
+    for (let count = 1; taken.has(pathKey(name)); count++) {
+      const suffix = ` (${count})`
+      name = `${folder.name.slice(0, MAX_FOLDER_NAME_LENGTH - suffix.length)}${suffix}`
+    }
+    taken.add(pathKey(name))
+    return { ...folder, name }
+  })
+}
+
 function buildFolderPath(
   folderId: string | null | undefined,
   foldersMap: Map<string, FolderExportData>
@@ -221,14 +213,15 @@ export async function exportWorkspaceToZip(
 ): Promise<Blob> {
   const JSZip = await getJSZip()
   const zip = new JSZip()
-  const foldersMap = new Map(folders.map((f) => [f.id, f]))
+  const uniqueFolders = uniquifyFolderPaths(folders)
+  const foldersMap = new Map(uniqueFolders.map((f) => [f.id, f]))
 
   const metadata = {
     workspace: {
       name: workspaceName,
       exportedAt: new Date().toISOString(),
     },
-    folders: folders.map((f) => ({
+    folders: uniqueFolders.map((f) => ({
       id: f.id,
       name: f.name,
       parentId: f.parentId,
@@ -274,48 +267,44 @@ export async function exportWorkspaceToZip(
  * @param folderName - Name of the folder being exported
  * @param workflows - Workflows to export (should be filtered to only those in the folder subtree)
  * @param folders - Subfolders within the exported folder (parentId should be null for direct children)
+ * @param onWorkflowFailed - Hears of each workflow left out of the ZIP because it could not be written
  */
 export async function exportFolderToZip(
   folderName: string,
   workflows: WorkflowExportData[],
-  folders: FolderExportData[]
+  folders: FolderExportData[],
+  onWorkflowFailed?: (failure: FailedItem) => void
 ): Promise<Blob> {
   const JSZip = await getJSZip()
   const zip = new JSZip()
-  const foldersMap = new Map(folders.map((f) => [f.id, f]))
+  const uniqueFolders = uniquifyFolderPaths(folders)
+  const foldersMap = new Map(uniqueFolders.map((f) => [f.id, f]))
 
   const metadata = {
     folder: {
       name: folderName,
       exportedAt: new Date().toISOString(),
     },
-    folders: folders.map((f) => ({ id: f.id, name: f.name, parentId: f.parentId })),
+    folders: uniqueFolders.map((f) => ({ id: f.id, name: f.name, parentId: f.parentId })),
   }
 
   zip.file('_folder.json', JSON.stringify(metadata, null, 2))
 
   for (const workflow of workflows) {
     try {
-      const workflowState = {
-        ...workflow.state,
-        metadata: {
-          name: workflow.workflow.name,
-          description: workflow.workflow.description,
-          exportedAt: new Date().toISOString(),
-        },
-        variables: workflow.variables,
-      }
-
-      const exportState = sanitizeForExport(workflowState)
       const sanitizedName = sanitizePathSegment(workflow.workflow.name)
       const filename = `${sanitizedName}-${workflow.workflow.id}.json`
 
       const folderPath = buildFolderPath(workflow.workflow.folderId, foldersMap)
       const fullPath = folderPath ? `${folderPath}/${filename}` : filename
 
-      zip.file(fullPath, JSON.stringify(exportState, null, 2))
+      zip.file(fullPath, exportWorkflowToJson(workflow))
     } catch (error) {
       logger.error(`Failed to export workflow ${workflow.workflow.id}:`, error)
+      onWorkflowFailed?.({
+        name: workflow.workflow.name,
+        reason: getErrorMessage(error, 'Try again.'),
+      })
     }
   }
 
@@ -330,7 +319,8 @@ export interface ImportedWorkflow {
 }
 
 export interface WorkspaceImportMetadata {
-  workspaceName: string
+  /** Absent for a folder export, whose import is named after the ZIP file. */
+  workspaceName?: string
   exportedAt?: string
   folders?: Array<{
     id: string
@@ -371,6 +361,16 @@ export async function extractWorkflowsFromZip(
         }
       } catch (error) {
         logger.error('Failed to parse workspace metadata:', error)
+      }
+      continue
+    }
+
+    if (path === '_folder.json') {
+      try {
+        const parsed = JSON.parse(await file.async('string'))
+        metadata = { exportedAt: parsed.folder?.exportedAt, folders: parsed.folders }
+      } catch (error) {
+        logger.error('Failed to parse folder metadata:', error)
       }
       continue
     }
