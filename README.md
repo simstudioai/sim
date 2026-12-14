@@ -4,7 +4,7 @@
   </a>
 </p>
 
-<p>
+<p align="center">
   <a href="https://sim.ai"><img src="https://img.shields.io/badge/Sim-sim.ai-3B3B3B?labelColor=1A1A1A" alt="sim.ai"></a>
   <a href="https://docs.sim.ai"><img src="https://img.shields.io/badge/Docs-docs.sim.ai-3B3B3B?labelColor=1A1A1A" alt="Docs"></a>
   <a href="https://x.com/simdotai"><img src="https://img.shields.io/badge/X-%40simdotai-3B3B3B?labelColor=1A1A1A" alt="X"></a>
