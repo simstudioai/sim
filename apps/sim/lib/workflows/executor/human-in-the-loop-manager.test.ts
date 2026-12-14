@@ -64,6 +64,8 @@ vi.mock('@/lib/billing/calculations/usage-reservation', () => billingUsageReserv
 
 vi.mock('@/lib/execution/payloads/large-value-metadata', () => largeValueMetadataMock)
 
+vi.mock('@/lib/workspace-events/emitter', () => ({ emitRunStrandedEvent: vi.fn() }))
+
 import {
   createResumeAttemptTimeoutController,
   type FailedResumeOutcome,
@@ -72,7 +74,10 @@ import {
   updateResumeOutputInAggregationBuffers,
 } from '@/lib/workflows/executor/human-in-the-loop-manager'
 import { getAutomaticResumeWaitingMetadata } from '@/lib/workflows/executor/paused-execution-metadata'
-import { AUTOMATIC_RESUME_WAITING_REASON_MAX_LENGTH } from '@/lib/workflows/executor/resume-policy'
+import {
+  AUTOMATIC_RESUME_WAITING_REASON_MAX_LENGTH,
+  MAX_TRANSIENT_RESUME_ADMISSION_RETRIES,
+} from '@/lib/workflows/executor/resume-policy'
 import type { SerializableExecutionState } from '@/executor/execution/types'
 import type { PausePoint, SerializedSnapshot } from '@/executor/types'
 
@@ -1636,7 +1641,7 @@ describe('PauseResumeManager blocked resume readmission', () => {
       contextId: 'context-1',
       failureReason,
       preserveForRetry: true,
-      retryable: true,
+      failure: 'transient',
     })
 
     expect(dbChainMockFns.set).toHaveBeenNthCalledWith(1, {
@@ -1652,8 +1657,8 @@ describe('PauseResumeManager blocked resume readmission', () => {
       automaticResumeRetryCount: number
     }
     expect(pausedUpdate).toEqual(expect.objectContaining({ nextResumeAt: expect.any(Date) }))
-    expect(pausedUpdate.nextResumeAt.getTime() - startedAt).toBeGreaterThanOrEqual(59_000)
-    expect(pausedUpdate.nextResumeAt.getTime() - startedAt).toBeLessThanOrEqual(61_000)
+    expect(pausedUpdate.nextResumeAt.getTime() - startedAt).toBeGreaterThanOrEqual(47_000)
+    expect(pausedUpdate.nextResumeAt.getTime() - startedAt).toBeLessThanOrEqual(73_000)
     expect(pausedUpdate.automaticResumeRetryCount).toBe(1)
     const persistedWaitingState = JSON.stringify({
       pausePoints: pausedUpdate.pausePoints,
@@ -1706,17 +1711,16 @@ describe('PauseResumeManager blocked resume readmission', () => {
     )
   })
 
-  it('stores a bounded automatic waiting reason with the requested retry time', async () => {
+  it('stores a bounded automatic waiting reason with the next retry time', async () => {
     const reason = 'Temporary admission outage '.repeat(100)
-    const retryAt = new Date('2026-07-10T12:01:00.000Z')
+    const startedAt = Date.now()
     dbChainMockFns.limit.mockResolvedValueOnce([{ automaticResumeRetryCount: 0, status: 'paused' }])
 
     await PauseResumeManager.setAutomaticResumeWaiting({
       pausedExecutionId: 'paused-exec-1',
       contextId: 'context-1',
       reason,
-      retryAt,
-      retryable: true,
+      failure: 'transient',
     })
 
     const update = dbChainMockFns.set.mock.calls[0]?.[0] as {
@@ -1725,7 +1729,8 @@ describe('PauseResumeManager blocked resume readmission', () => {
       metadata: unknown
       automaticResumeRetryCount: number
     }
-    expect(update.nextResumeAt).toBe(retryAt)
+    expect(update.nextResumeAt.getTime() - startedAt).toBeGreaterThanOrEqual(47_000)
+    expect(update.nextResumeAt.getTime() - startedAt).toBeLessThanOrEqual(73_000)
     expect(update.automaticResumeRetryCount).toBe(1)
     const serializedWaitingState = JSON.stringify({
       pausePoints: update.pausePoints,
@@ -1745,9 +1750,8 @@ describe('PauseResumeManager blocked resume readmission', () => {
     await PauseResumeManager.setAutomaticResumeWaiting({
       pausedExecutionId: 'paused-exec-1',
       contextId: 'context-1',
-      reason: 'Usage limit reached',
-      retryAt: null,
-      retryable: false,
+      reason: 'Account suspended',
+      failure: 'permanent',
     })
 
     expect(dbChainMockFns.set).toHaveBeenNthCalledWith(
@@ -1771,7 +1775,9 @@ describe('PauseResumeManager blocked resume readmission', () => {
 
   it('fails the queued attempt and leaves the pause manually resumable after exhaustion', async () => {
     queueTableRows(workflowExecutionLogs, [{ status: 'running' }])
-    queueTableRows(pausedExecutions, [{ automaticResumeRetryCount: 3, status: 'paused' }])
+    queueTableRows(pausedExecutions, [
+      { automaticResumeRetryCount: MAX_TRANSIENT_RESUME_ADMISSION_RETRIES, status: 'paused' },
+    ])
 
     await PauseResumeManager.markResumeAttemptFailed({
       resumeEntryId: 'resume-entry-1',
@@ -1780,7 +1786,7 @@ describe('PauseResumeManager blocked resume readmission', () => {
       contextId: 'context-1',
       failureReason: 'Usage admission unavailable',
       preserveForRetry: true,
-      retryable: true,
+      failure: 'transient',
     })
 
     expect(dbChainMockFns.set).toHaveBeenNthCalledWith(
@@ -1793,7 +1799,7 @@ describe('PauseResumeManager blocked resume readmission', () => {
     expect(dbChainMockFns.set).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        automaticResumeRetryCount: 3,
+        automaticResumeRetryCount: MAX_TRANSIENT_RESUME_ADMISSION_RETRIES,
         nextResumeAt: null,
       })
     )

@@ -27,7 +27,9 @@ import {
   MAX_PAUSED_EXECUTION_SNAPSHOT_BYTES,
 } from '@/lib/workflows/executor/paused-execution-policy'
 import {
-  getResumeAdmissionRetryAt,
+  type AutomaticResumeFailureKind,
+  classifyAutomaticResumeFailure,
+  isResumeDue,
   normalizeAutomaticResumeWaitingReason,
 } from '@/lib/workflows/executor/resume-policy'
 import { ExecutionSnapshot } from '@/executor/execution/snapshot'
@@ -335,8 +337,7 @@ async function recordAutomaticAdmissionWait(
   row: DueRow,
   contextId: string,
   reason: string,
-  now: Date,
-  retryable: boolean
+  failure: AutomaticResumeFailureKind
 ): Promise<string> {
   const boundedReason = normalizeAutomaticResumeWaitingReason(reason)
   try {
@@ -344,8 +345,7 @@ async function recordAutomaticAdmissionWait(
       pausedExecutionId: row.id,
       contextId,
       reason: boundedReason,
-      retryAt: retryable ? getResumeAdmissionRetryAt(now) : null,
-      retryable,
+      failure,
     })
   } catch (error) {
     logger.warn('Failed to persist automatic resume waiting state', {
@@ -364,11 +364,7 @@ async function dispatchRow(row: PreparedDueRow, now: Date): Promise<RowResult> {
     (point) =>
       point.pauseKind === 'time' && (!point.resumeStatus || point.resumeStatus === 'paused')
   )
-  const duePoints = eligiblePoints.filter((point) => {
-    if (!point.resumeAt) return false
-    const at = new Date(point.resumeAt)
-    return !Number.isNaN(at.getTime()) && at <= now
-  })
+  const duePoints = eligiblePoints.filter((point) => isResumeDue(point.resumeAt, now))
 
   const failures: DispatchFailure[] = []
   let dispatched = 0
@@ -390,8 +386,7 @@ async function dispatchRow(row: PreparedDueRow, now: Date): Promise<RowResult> {
       row,
       contextIds[0] ?? 'automatic-resume',
       metadataError,
-      now,
-      false
+      'permanent'
     )
     for (const contextId of contextIds) {
       failures.push({
@@ -421,8 +416,7 @@ async function dispatchRow(row: PreparedDueRow, now: Date): Promise<RowResult> {
         row,
         contextId,
         message,
-        now,
-        isRetryableInfrastructureError(error)
+        isRetryableInfrastructureError(error) ? 'transient' : 'permanent'
       )
       failures.push({
         executionId: row.executionId,
@@ -457,8 +451,7 @@ async function dispatchRow(row: PreparedDueRow, now: Date): Promise<RowResult> {
       row,
       contextIds[0] ?? 'automatic-resume',
       toError(error).message,
-      now,
-      isRetryableInfrastructureError(error)
+      isRetryableInfrastructureError(error) ? 'transient' : 'permanent'
     )
     for (const contextId of contextIds) {
       failures.push({
@@ -477,9 +470,8 @@ async function dispatchRow(row: PreparedDueRow, now: Date): Promise<RowResult> {
     const waitingReason = await recordAutomaticAdmissionWait(
       row,
       contextIds[0] ?? 'automatic-resume',
-      preprocessing.error?.message ?? 'Resume admission failed',
-      now,
-      preprocessing.error?.retryable === true
+      preprocessing.error.message || 'Resume admission failed',
+      classifyAutomaticResumeFailure(preprocessing.error)
     )
     for (const contextId of contextIds) {
       failures.push({
