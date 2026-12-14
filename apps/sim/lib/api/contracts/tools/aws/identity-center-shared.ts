@@ -99,7 +99,7 @@ export const identityCenterUserNameSchema = z
 
 /**
  * A free-text Identity Store user attribute (display name, name parts, email, title): 1-1024
- * characters of the documented class, which allows spaces but not other control characters.
+ * characters of the documented class, which allows tabs and line breaks.
  *
  * @see https://docs.aws.amazon.com/singlesignon/latest/IdentityStoreAPIReference/API_CreateUser.html
  */

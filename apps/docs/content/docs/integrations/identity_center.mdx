@@ -18,7 +18,7 @@ AWS requires a permission set ARN alongside the account ID on this call, so *Lis
 
 Creating and deleting an account assignment are **asynchronous**: both return a request ID, and each has its own status poller — use *Check Assignment Status* for creations and *Check Assignment Deletion Status* for deletions, as the two request-ID types are not interchangeable. And the account-listing operations call AWS Organizations, which is global per partition; the block resolves the correct endpoint for commercial, GovCloud, and China regions automatically.
 
-*Create User*, *Delete User*, *Add User to Group*, and *Remove User from Group* write to the Identity Store directly. Removing a user from a group takes the membership ID, which *List Group Memberships For User* returns for each group. If your users come from an external identity provider over SCIM, or from Active Directory, AWS still accepts these calls, but the change is not synced back to that source and a later sync may not correct it, so make the same change there. A user deleted or disabled this way can keep using an already open session until it ends.
+*Create User*, *Delete User*, *Add User to Group*, and *Remove User from Group* write to the Identity Store directly. Removing a user from a group takes the membership ID, which *List Group Memberships For User* returns for each group. If your users come from an external identity provider over SCIM, or from Active Directory, AWS still accepts these calls, but the change is not synced back to that source and a later SCIM sync may not correct it, so make the same change there. A deleted user can keep using an already open session until it ends.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
@@ -549,7 +549,7 @@ List the users in an Identity Store
 
 ### Identity Center Create User
 
-Create a user in an Identity Store. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it
+Create a user in an Identity Store. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there, and a later SCIM sync may not correct it
 
 <ReferenceDetails>
 
@@ -578,7 +578,7 @@ Create a user in an Identity Store. If users come from an external identity prov
 
 ### Identity Center Delete User
 
-Delete a user from an Identity Store. AWS notes that a user with an active session can keep using accounts and applications until that session ends. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it
+Delete a user from an Identity Store. AWS notes that a user with an active session can keep using accounts and applications until that session ends. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there, and a later SCIM sync may not correct it
 
 <ReferenceDetails>
 
@@ -600,7 +600,7 @@ Delete a user from an Identity Store. AWS notes that a user with an active sessi
 
 ### Identity Center Add User to Group
 
-Add a user to an Identity Store group, granting the access assigned to that group. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it
+Add a user to an Identity Store group, granting the access assigned to that group. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there, and a later SCIM sync may not correct it
 
 <ReferenceDetails>
 
@@ -625,7 +625,7 @@ Add a user to an Identity Store group, granting the access assigned to that grou
 
 ### Identity Center Remove User from Group
 
-Remove a user from an Identity Store group by membership ID (from List Group Memberships for User). If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it
+Remove a user from an Identity Store group by membership ID (from List Group Memberships for User). If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there, and a later SCIM sync may not correct it
 
 <ReferenceDetails>
 

@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12",
+  "updatedAt": "2026-12-14",
   "integrations": [
     {
       "type": "onepassword",
@@ -2739,19 +2739,19 @@
         },
         {
           "name": "Create User",
-          "description": "Create a user in an Identity Store. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it"
+          "description": "Create a user in an Identity Store. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there, and a later SCIM sync may not correct it"
         },
         {
           "name": "Delete User",
-          "description": "Delete a user from an Identity Store. AWS notes that a user with an active session can keep using accounts and applications until that session ends. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it"
+          "description": "Delete a user from an Identity Store. AWS notes that a user with an active session can keep using accounts and applications until that session ends. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there, and a later SCIM sync may not correct it"
         },
         {
           "name": "Add User to Group",
-          "description": "Add a user to an Identity Store group, granting the access assigned to that group. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it"
+          "description": "Add a user to an Identity Store group, granting the access assigned to that group. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there, and a later SCIM sync may not correct it"
         },
         {
           "name": "Remove User from Group",
-          "description": "Remove a user from an Identity Store group by membership ID (from List Group Memberships for User). If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it"
+          "description": "Remove a user from an Identity Store group by membership ID (from List Group Memberships for User). If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there, and a later SCIM sync may not correct it"
         },
         {
           "name": "List Group Memberships For User",
@@ -2766,7 +2766,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["cloud", "identity"],
-      "updatedAt": "2026-12-12"
+      "updatedAt": "2026-12-14"
     },
     {
       "type": "secrets_manager_v2",

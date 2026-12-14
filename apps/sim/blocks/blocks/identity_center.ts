@@ -604,6 +604,7 @@ export const IdentityCenterBlock: BlockConfig = {
             result.email = rest.email
             break
           case 'describe_user':
+          case 'delete_user':
             result.identityStoreId = rest.identityStoreId
             result.userId = rest.userId
             break
@@ -625,6 +626,7 @@ export const IdentityCenterBlock: BlockConfig = {
             if (rest.nextToken) result.nextToken = rest.nextToken
             break
           case 'list_groups':
+          case 'list_users':
             result.identityStoreId = rest.identityStoreId
             if (maxResults) {
               const parsed = Number.parseInt(String(maxResults), 10)
@@ -667,14 +669,6 @@ export const IdentityCenterBlock: BlockConfig = {
             }
             if (rest.nextToken) result.nextToken = rest.nextToken
             break
-          case 'list_users':
-            result.identityStoreId = rest.identityStoreId
-            if (maxResults) {
-              const parsed = Number.parseInt(String(maxResults), 10)
-              if (!Number.isNaN(parsed)) result.maxResults = parsed
-            }
-            if (rest.nextToken) result.nextToken = rest.nextToken
-            break
           case 'list_group_memberships_for_member':
             result.identityStoreId = rest.identityStoreId
             result.userId = rest.userId
@@ -696,10 +690,6 @@ export const IdentityCenterBlock: BlockConfig = {
             result.familyName = rest.familyName
             result.email = rest.email || undefined
             result.title = rest.title || undefined
-            break
-          case 'delete_user':
-            result.identityStoreId = rest.identityStoreId
-            result.userId = rest.userId
             break
           case 'create_group_membership':
             result.identityStoreId = rest.identityStoreId
@@ -924,7 +914,7 @@ export const IdentityCenterBlockMeta = {
       description:
         'Remove a departing user from every Identity Center group and account assignment, then delete the user. Use for offboarding when Identity Center is the user directory.',
       content:
-        '# Offboard Identity Center User\n\nRemove a user and all of their AWS access.\n\n## Steps\n1. Get the user by email to find the user ID.\n2. List group memberships for the user, and remove the user from each group by its membership ID.\n3. List account assignments for the user as principal, delete each, and poll check assignment deletion status until it reports SUCCEEDED.\n4. Delete the user.\n\n## Output\nReport the groups and assignments removed and confirm the user was deleted. Note that a session already open can keep working until it ends. If users are synced from an external identity provider, remove the user there too, or the next sync may not match.',
+        '# Offboard Identity Center User\n\nRemove a user and all of their AWS access.\n\n## Steps\n1. Get the user by email to find the user ID.\n2. List group memberships for the user, and remove the user from each group by its membership ID.\n3. List account assignments for the user as principal, delete each, and poll check assignment deletion status until it reports SUCCEEDED.\n4. If access must end now, revoke the active sessions of the user in the Identity Center console before deleting; they cannot be revoked there afterwards.\n5. Delete the user.\n\n## Output\nReport the groups and assignments removed and confirm the user was deleted. Note that a session already open can keep working until it ends. If users are synced from an external identity provider, remove the user there too; a later SCIM sync may not correct the difference.',
     },
     {
       name: 'access-audit-report',

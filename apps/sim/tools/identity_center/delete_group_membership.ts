@@ -12,7 +12,7 @@ export const deleteGroupMembershipTool: InternalToolConfig<
   id: 'identity_center_delete_group_membership',
   name: 'Identity Center Remove User from Group',
   description:
-    'Remove a user from an Identity Store group by membership ID (from List Group Memberships for User). If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it',
+    'Remove a user from an Identity Store group by membership ID (from List Group Memberships for User). If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there, and a later SCIM sync may not correct it',
   version: '1.0.0',
   effect: 'write',
   oauth: AWS_CREDENTIAL_OAUTH,

@@ -12,7 +12,7 @@ export const deleteUserTool: InternalToolConfig<
   id: 'identity_center_delete_user',
   name: 'Identity Center Delete User',
   description:
-    'Delete a user from an Identity Store. AWS notes that a user with an active session can keep using accounts and applications until that session ends. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it',
+    'Delete a user from an Identity Store. AWS notes that a user with an active session can keep using accounts and applications until that session ends. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there, and a later SCIM sync may not correct it',
   version: '1.0.0',
   effect: 'write',
   oauth: AWS_CREDENTIAL_OAUTH,

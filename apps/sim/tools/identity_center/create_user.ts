@@ -12,7 +12,7 @@ export const createUserTool: InternalToolConfig<
   id: 'identity_center_create_user',
   name: 'Identity Center Create User',
   description:
-    'Create a user in an Identity Store. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it',
+    'Create a user in an Identity Store. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there, and a later SCIM sync may not correct it',
   version: '1.0.0',
   effect: 'write',
   oauth: AWS_CREDENTIAL_OAUTH,

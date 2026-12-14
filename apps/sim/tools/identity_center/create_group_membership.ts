@@ -12,7 +12,7 @@ export const createGroupMembershipTool: InternalToolConfig<
   id: 'identity_center_create_group_membership',
   name: 'Identity Center Add User to Group',
   description:
-    'Add a user to an Identity Store group, granting the access assigned to that group. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there and a later sync may not correct it',
+    'Add a user to an Identity Store group, granting the access assigned to that group. If users come from an external identity provider (SCIM) or Active Directory, the change is not synced back there, and a later SCIM sync may not correct it',
   version: '1.0.0',
   effect: 'write',
   oauth: AWS_CREDENTIAL_OAUTH,

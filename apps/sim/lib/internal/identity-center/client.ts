@@ -192,22 +192,7 @@ export async function getUserByEmail(
   })
   const describeResponse = await client.send(describeCommand, { abortSignal: signal })
 
-  const primaryEmail =
-    describeResponse.Emails?.find((entry) => entry.Primary)?.Value ??
-    describeResponse.Emails?.[0]?.Value ??
-    null
-
-  return {
-    userId,
-    userName: describeResponse.UserName ?? '',
-    displayName: describeResponse.DisplayName ?? null,
-    email: primaryEmail,
-    givenName: describeResponse.Name?.GivenName ?? null,
-    familyName: describeResponse.Name?.FamilyName ?? null,
-    userStatus: describeResponse.UserStatus ?? null,
-    title: describeResponse.Title ?? null,
-    externalIds: mapExternalIds(describeResponse.ExternalIds),
-  }
+  return { ...mapUser(describeResponse), userId }
 }
 
 function mapExternalIds(externalIds: ExternalId[] | undefined) {
@@ -440,24 +425,7 @@ export async function describeUserById(
 ) {
   const command = new DescribeUserCommand({ IdentityStoreId: identityStoreId, UserId: userId })
   const response = await client.send(command, { abortSignal: signal })
-  const primaryEmail =
-    response.Emails?.find((entry) => entry.Primary)?.Value ?? response.Emails?.[0]?.Value ?? null
-
-  return {
-    userId: response.UserId ?? userId,
-    userName: response.UserName ?? '',
-    displayName: response.DisplayName ?? null,
-    email: primaryEmail,
-    userStatus: response.UserStatus ?? null,
-    title: response.Title ?? null,
-    givenName: response.Name?.GivenName ?? null,
-    familyName: response.Name?.FamilyName ?? null,
-    externalIds:
-      response.ExternalIds?.map((externalId) => ({
-        issuer: externalId.Issuer ?? '',
-        id: externalId.Id ?? '',
-      })) ?? [],
-  }
+  return { ...mapUser(response), userId: response.UserId ?? userId }
 }
 
 export async function describeGroupById(

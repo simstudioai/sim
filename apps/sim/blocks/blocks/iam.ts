@@ -867,6 +867,7 @@ export const IAMBlock: BlockConfig = {
             if (rest.userName) result.userName = rest.userName
             break
           case 'delete_user':
+          case 'delete_login_profile':
             result.userName = rest.userName
             break
           case 'create_user': {
@@ -929,7 +930,14 @@ export const IAMBlock: BlockConfig = {
             if (rest.userName) result.userName = rest.userName
             break
           case 'list_access_keys':
+          case 'list_groups_for_user':
+          case 'list_user_policies':
+          case 'list_mfa_devices':
+          case 'list_signing_certificates':
+          case 'list_ssh_public_keys':
+          case 'list_service_specific_credentials':
             if (rest.userName) result.userName = rest.userName
+            if (rest.serviceName) result.serviceName = rest.serviceName
             if (maxItems) {
               const parsed = Number.parseInt(String(maxItems), 10)
               if (!Number.isNaN(parsed)) result.maxItems = parsed
@@ -987,30 +995,6 @@ export const IAMBlock: BlockConfig = {
               if (!Number.isNaN(parsed)) result.maxResults = parsed
             }
             if (rest.marker) result.marker = rest.marker
-            break
-          case 'list_groups_for_user':
-          case 'list_user_policies':
-          case 'list_mfa_devices':
-          case 'list_signing_certificates':
-          case 'list_ssh_public_keys':
-            if (rest.userName) result.userName = rest.userName
-            if (maxItems) {
-              const parsed = Number.parseInt(String(maxItems), 10)
-              if (!Number.isNaN(parsed)) result.maxItems = parsed
-            }
-            if (rest.marker) result.marker = rest.marker
-            break
-          case 'list_service_specific_credentials':
-            if (rest.userName) result.userName = rest.userName
-            if (rest.serviceName) result.serviceName = rest.serviceName
-            if (maxItems) {
-              const parsed = Number.parseInt(String(maxItems), 10)
-              if (!Number.isNaN(parsed)) result.maxItems = parsed
-            }
-            if (rest.marker) result.marker = rest.marker
-            break
-          case 'delete_login_profile':
-            result.userName = rest.userName
             break
           case 'deactivate_mfa_device':
             result.userName = rest.userName
