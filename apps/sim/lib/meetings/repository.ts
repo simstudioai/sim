@@ -12,6 +12,7 @@ import {
   textKey,
 } from '@/lib/api/list-query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { DbTransaction } from '@/lib/db/types'
 import {
   holdMembership,
   type MeetingActor,
@@ -183,7 +184,12 @@ export async function deleteMeeting(actor: MeetingActor, meetingId: string): Pro
  * Brings a deleted meeting back, with the people it was shared with who are still members. One due
  * to be purged stays gone, even before its purge has begun.
  */
-export async function restoreMeeting(actor: MeetingActor, meetingId: string): Promise<void> {
+export async function restoreMeeting(
+  actor: MeetingActor,
+  meetingId: string,
+  /** Runs in the transaction that brings the meeting back. */
+  onRestored: (tx: DbTransaction) => Promise<void>
+): Promise<void> {
   await db.transaction(async (tx) => {
     await holdMembership(tx, actor)
     const [owner] = await tx
@@ -210,5 +216,6 @@ export async function restoreMeeting(actor: MeetingActor, meetingId: string): Pr
       })
     if (!restored) throw new MeetingNotFoundError()
     if (restored.status === 'processing') await requestSummary(tx, restored)
+    await onRestored(tx)
   })
 }
