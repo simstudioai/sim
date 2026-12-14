@@ -55,44 +55,57 @@ export function OrganizationApiKeys({ organizationId }: OrganizationApiKeysProps
             isRetrying={keys.isFetching}
             onRetry={() => void keys.refetch()}
           />
-        ) : !keys.data ? null : keys.data.length === 0 ? (
-          <SettingsEmptyState>No API keys yet</SettingsEmptyState>
-        ) : (
-          <div className={RESOURCE_LIST_STACK}>
-            {keys.data.map((apiKey) => (
-              <SettingsResourceRow
-                key={apiKey.id}
-                title={apiKey.name}
-                description={apiKey.displayKey}
-                badge={
-                  <span className='flex items-center gap-2'>
-                    {apiKey.scopes.map((scope) => (
-                      <ChipTag key={scope} variant='gray'>
-                        {ORGANIZATION_API_KEY_SCOPE_LABELS[scope]}
-                      </ChipTag>
-                    ))}
-                    <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
-                      {formatApiKeyCaption(apiKey)}
-                    </span>
-                  </span>
-                }
-                trailing={
-                  <div className='shrink-0'>
-                    <RowActionsMenu
-                      label='API key actions'
-                      actions={[
-                        {
-                          label: 'Delete',
-                          destructive: true,
-                          onSelect: () => setPendingDelete(apiKey),
-                        },
-                      ]}
-                    />
-                  </div>
-                }
+        ) : !keys.data ? null : (
+          <>
+            {keys.isError && (
+              <SettingsQueryErrorState
+                variant='inline'
+                error={keys.error}
+                fallback='Failed to refresh API keys'
+                isRetrying={keys.isFetching}
+                onRetry={() => void keys.refetch()}
               />
-            ))}
-          </div>
+            )}
+            {keys.data.length === 0 ? (
+              <SettingsEmptyState>No API keys yet</SettingsEmptyState>
+            ) : (
+              <div className={RESOURCE_LIST_STACK}>
+                {keys.data.map((apiKey) => (
+                  <SettingsResourceRow
+                    key={apiKey.id}
+                    title={apiKey.name}
+                    description={apiKey.displayKey}
+                    badge={
+                      <span className='flex items-center gap-2'>
+                        {apiKey.scopes.map((scope) => (
+                          <ChipTag key={scope} variant='gray'>
+                            {ORGANIZATION_API_KEY_SCOPE_LABELS[scope]}
+                          </ChipTag>
+                        ))}
+                        <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
+                          {formatApiKeyCaption(apiKey)}
+                        </span>
+                      </span>
+                    }
+                    trailing={
+                      <div className='shrink-0'>
+                        <RowActionsMenu
+                          label='API key actions'
+                          actions={[
+                            {
+                              label: 'Delete',
+                              destructive: true,
+                              onSelect: () => setPendingDelete(apiKey),
+                            },
+                          ]}
+                        />
+                      </div>
+                    }
+                  />
+                ))}
+              </div>
+            )}
+          </>
         )}
       </SettingsPanel>
 

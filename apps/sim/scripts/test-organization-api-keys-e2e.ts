@@ -194,10 +194,8 @@ async function cleanup() {
     await sql.begin(async (tx) => {
       const users = await tx`select id from "user" where email like ${`%@${fixture.domain}`}`
       const userIds = users.map((row) => string(row.id))
-      const keys =
-        await tx`select id from organization_api_key where organization_id = ${fixture.orgId}`
-      if (keys.length) {
-        await tx`delete from audit_log where resource_id in ${tx(keys.map((row) => string(row.id)))}`
+      if (issuedKeyIds.length) {
+        await tx`delete from audit_log where resource_id in ${tx(issuedKeyIds)}`
       }
       await tx`delete from permissions where entity_type = 'workspace' and entity_id = ${fixture.workspaceId}`
       await tx`delete from workspace where id = ${fixture.workspaceId}`

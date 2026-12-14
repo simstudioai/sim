@@ -114,8 +114,9 @@ export function CreateOrganizationApiKeyModal({
             required
           />
           <ChipModalField type='custom' title='Scopes' required submitOnEnter={false}>
-            {() => (
+            {(aria) => (
               <ChipCombobox
+                {...aria}
                 aria-label='Scopes'
                 multiSelect
                 options={SCOPE_OPTIONS}
