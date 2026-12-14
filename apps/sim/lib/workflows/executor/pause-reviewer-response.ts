@@ -1,25 +1,6 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
-import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
-import { canonicalInputFormatFieldType } from '@/lib/workflows/input-format-schema'
 import { PAUSE_RESUME } from '@/executor/constants'
 import type { PauseInputField, PausePoint } from '@/executor/types'
-
-/**
- * Only the name, type, and required flag of each field a point stored before pause content
- * was scrubbed: its labels, descriptions, placeholders, options, and default values were
- * resolved from the run and may hold a secret.
- */
-function unscrubbedPointInputFields(inputFormat: unknown): PauseInputField[] {
-  return normalizeInputFormatValue(inputFormat).map((field) => {
-    const name = field.name?.trim() ?? ''
-    return {
-      name,
-      label: name,
-      type: field.type && canonicalInputFormatFieldType(field.type) ? field.type : 'string',
-      required: toRecord(field).required === true,
-    }
-  })
-}
 
 /** Each scrubbed field with the literal default captured for it, if any. */
 function withLiteralDefaults(
@@ -40,8 +21,8 @@ function withLiteralDefaults(
  * resolved, its resume links, and its API-mode status and headers; it stays stored for the
  * resume itself and is never returned. Of it only the operation is read, and only when it is
  * one of the known values. A field's default is prefilled only where it was captured as a
- * literal (see `inputDefaults`). A point stored before scrubbing existed has no display, and its
- * fields keep only their names, types, and required flags.
+ * literal (see `inputDefaults`). A point stored before scrubbing existed returns only its
+ * operation: everything else in it, field names included, was stored resolved.
  */
 export function reviewerPauseResponse(
   point: Pick<
@@ -54,16 +35,7 @@ export function reviewerPauseResponse(
     (known) => known === stored.operation
   )
 
-  if (point.displayScrubbed !== true) {
-    return {
-      data: {
-        operation,
-        ...(stored.inputFormat
-          ? { inputFormat: unscrubbedPointInputFields(stored.inputFormat) }
-          : {}),
-      },
-    }
-  }
+  if (point.displayScrubbed !== true) return { data: { operation } }
 
   const display: unknown = point.display ?? null
   if (display !== null && !isRecordLike(display)) return { data: display }

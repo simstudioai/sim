@@ -563,7 +563,7 @@ describe('resume page reads', () => {
   it('returns a workspace reader no resolved secret from any pause read, and the reviewer content from the scrubbed display', async () => {
     const { displayScrubbed, display, inputFields, ...legacy } = humanBranchPoint(1, undefined)
     legacy.response.data.inputFormat[0].description = SECRET
-    legacy.response.data.inputFormat.push({ name: 'evidence', type: 'file[]', value: SECRET })
+    legacy.response.data.inputFormat.push({ name: SECRET, type: 'string' })
     const executionId = await publishPausedRun([
       humanBranchPoint(0, registryWithResolvedSecret()),
       legacy,
@@ -615,13 +615,7 @@ describe('resume page reads', () => {
       },
     })
     expect(reviewerResponses[BRANCH_IDS[1]]).toEqual({
-      data: {
-        operation: 'human',
-        inputFormat: [
-          { name: 'approved', label: 'approved', type: 'boolean', required: true },
-          { name: 'evidence', label: 'evidence', type: 'file[]', required: false },
-        ],
-      },
+      data: { operation: 'human' },
     })
   })
 

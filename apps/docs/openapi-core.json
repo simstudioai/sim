@@ -1810,7 +1810,7 @@
             "description": "Name of the paused block as the run executed it. Absent for a point paused before names were recorded whose run had no deployment version."
           },
           "response": {
-            "description": "What the block shows the reviewer, with the run's resolved secrets redacted: `data` holds the display content (such as `responseStructure`), `operation`, and `inputFormat` (the form fields, without default values). Resume links, response status and headers are not included."
+            "description": "What the block shows the reviewer, with the run's resolved secrets redacted: `data` holds the display content (such as `responseStructure`), `operation`, and `inputFormat` (the form fields, each with a `value` only when its default is configured as a literal; a default that uses a reference is omitted). Resume links, response status and headers are not included."
           },
           "registeredAt": {
             "type": "string",
