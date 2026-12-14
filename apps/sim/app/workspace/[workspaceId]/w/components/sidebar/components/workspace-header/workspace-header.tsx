@@ -421,8 +421,8 @@ function WorkspaceHeaderImpl({
        * left the confirm modal sitting open with no indication of why, so the
        * server's reason is surfaced the way the teammates list surfaces it.
        */
-      toast.error("Couldn't leave workspace", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+      toast.error('Failed to leave workspace', {
+        description: getErrorMessage(error, 'Try again.'),
       })
     }
   }
@@ -596,7 +596,7 @@ function WorkspaceHeaderImpl({
                 >
                   {filteredWorkspaces.length === 0 && workspaceSearch && (
                     <div className='px-2 py-[5px] text-[var(--text-muted)] text-caption'>
-                      No results for "{workspaceSearch}"
+                      No workspaces found
                     </div>
                   )}
                   {filteredWorkspaces.map((workspace, idx) => {
@@ -867,9 +867,9 @@ function WorkspaceHeaderImpl({
         srTitle='Leave workspace'
         title='Leave workspace'
         text={[
-          'Are you sure you want to leave ',
+          'Leave ',
           { text: leaveTarget?.name ?? 'this workspace', bold: true },
-          '? You will lose access to all workflows and data in this workspace. This action cannot be undone.',
+          '? You will lose access to all its workflows and data. This cannot be undone.',
         ]}
         confirm={{
           label: 'Leave workspace',

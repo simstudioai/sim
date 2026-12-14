@@ -30,7 +30,7 @@ describe('Slack search presentation', () => {
     const api = {
       json: vi.fn(async (path: string) => {
         if (path === '/api/conversations.replies')
-          return { ok: true, messages: [{ text: 'hi', user: 'U1' }] }
+          return { ok: true, messages: [{ ts: '123.456', text: 'hi', user: 'U1' }] }
         if (path === '/api/chat.getPermalink')
           return { ok: true, permalink: 'https://sim.slack.com/archives/D1/p123456' }
         throw aborted

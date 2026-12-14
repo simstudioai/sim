@@ -6,7 +6,10 @@ import {
   organizationAccountAccessPolicyCodec,
   organizationAccountPolicyAllowsWorkspace,
 } from '@/lib/credential-groups/application/workspace-access-policy'
-import type { OrganizationCredentialType } from '@/lib/credential-groups/credential-types'
+import {
+  getOrganizationCredentialTypeCatalog,
+  type OrganizationCredentialType,
+} from '@/lib/credential-groups/credential-types'
 import { loadScopedAccountsCredentialListContext } from '@/lib/credential-groups/credentials'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { requireResourcePolicy } from '@/lib/resource-policies/repository'
@@ -65,11 +68,12 @@ export async function requireOrganizationAccountsWorkspaceAccess(
   if (
     !organizationAccountPolicyAllowsWorkspace(policy.document, context.workspaceId, credentialType)
   ) {
+    const provider = getOrganizationCredentialTypeCatalog().find(
+      (entry) => entry.id === credentialType
+    )?.label
     throw new OrchestrationError(
       'forbidden',
-      credentialType
-        ? `This workspace is not allowed to use ${credentialType} credentials`
-        : 'An organization admin must allow this workspace to use Credential Groups'
+      `This workspace can't use the organization's ${provider ? `${provider} accounts` : 'connected accounts'}. An organization admin can allow it in organization settings under Connected account groups → Access.`
     )
   }
   return policy.document

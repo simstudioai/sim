@@ -653,7 +653,7 @@ export function AddResourceDropdown({
               />
             ))}
             {!workspaces.length && (
-              <DropdownMenuItem disabled>No accessible workspaces</DropdownMenuItem>
+              <DropdownMenuItem disabled>No workspaces you can access</DropdownMenuItem>
             )}
             <ResourceMenuSections sections={[]} groups={nativeGroups} onSelect={select} />
           </ResourceMenuSearch>

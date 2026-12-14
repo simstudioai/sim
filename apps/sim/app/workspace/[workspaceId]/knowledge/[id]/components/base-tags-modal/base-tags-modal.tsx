@@ -261,9 +261,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
             <div className='flex flex-col gap-2'>
               {kbTagDefinitions.length === 0 && !isCreatingTag && (
                 <div className='rounded-md border p-4 text-center'>
-                  <p className='text-[var(--text-tertiary)] text-caption'>
-                    No tag definitions yet. Create your first tag to organize documents.
-                  </p>
+                  <p className='text-[var(--text-tertiary)] text-caption'>No tags yet</p>
                 </div>
               )}
 
@@ -293,7 +291,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
                     </span>
                     <div className='flex shrink-0 items-center gap-1'>
                       <Button
-                        aria-label='Delete Tag'
+                        aria-label='Delete tag'
                         variant='ghost'
                         onClick={(e) => {
                           e.stopPropagation()
@@ -315,7 +313,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
                   disabled={!SUPPORTED_FIELD_TYPES.some((type) => hasAvailableSlots(type))}
                   className='w-full'
                 >
-                  Add Tag
+                  Add tag
                 </Button>
               )}
 
@@ -323,7 +321,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
                 <div className='space-y-2 rounded-md border p-3'>
                   <ChipModalField
                     type='custom'
-                    title='Tag Name'
+                    title='Tag name'
                     flush
                     error={tagNameConflict ? 'A tag with this name already exists' : undefined}
                   >
@@ -354,7 +352,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
                     flush
                     error={
                       !hasAvailableSlots(createTagForm.fieldType)
-                        ? 'No available slots for this type. Choose a different type.'
+                        ? 'Tag limit reached for this type. Choose another type.'
                         : undefined
                     }
                   >
@@ -380,7 +378,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
                         !hasAvailableSlots(createTagForm.fieldType)
                       }
                     >
-                      {createTagMutation.isPending ? 'Creating...' : 'Create Tag'}
+                      {createTagMutation.isPending ? 'Creating...' : 'Create tag'}
                     </Button>
                   </div>
                 </div>
@@ -405,20 +403,20 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
             closeDeleteTagDialog()
           }
         }}
-        srTitle='Delete Tag'
-        title='Delete Tag'
+        srTitle='Delete tag'
+        title='Delete tag'
         text={[
-          'Are you sure you want to delete the ',
-          { text: selectedTag?.displayName ?? 'selected', bold: true },
-          ' tag? ',
+          'Delete ',
+          { text: selectedTag?.displayName ?? 'this tag', bold: true },
+          '? ',
           {
-            text: `This will remove this tag from ${selectedTagUsage?.documentCount || 0} document${selectedTagUsage?.documentCount !== 1 ? 's' : ''}.`,
+            text: `It will be removed from ${selectedTagUsage?.documentCount || 0} document${selectedTagUsage?.documentCount !== 1 ? 's' : ''}.`,
             error: true,
           },
-          ' This action cannot be undone.',
+          ' This cannot be undone.',
         ]}
         confirm={{
-          label: 'Delete Tag',
+          label: 'Delete tag',
           onClick: confirmDeleteTag,
           pending: deleteTagMutation.isPending,
           pendingLabel: 'Deleting...',
@@ -447,18 +445,10 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
           <div className='flex flex-col gap-2 px-2'>
             <p className='text-[var(--text-secondary)]'>
               {selectedTagUsage?.documentCount || 0} document
-              {selectedTagUsage?.documentCount !== 1 ? 's are' : ' is'} currently using this tag
-              definition.
+              {selectedTagUsage?.documentCount !== 1 ? 's use' : ' uses'} this tag.
             </p>
 
-            {selectedTagUsage?.documentCount === 0 ? (
-              <div className='rounded-md border p-4 text-center'>
-                <p className='text-[var(--text-secondary)]'>
-                  This tag definition is not being used by any documents. You can safely delete it
-                  to free up the tag slot.
-                </p>
-              </div>
-            ) : (
+            {selectedTagUsage?.documentCount !== 0 && (
               <DocumentList
                 documents={selectedTagUsage?.documents || []}
                 totalCount={selectedTagUsage?.documentCount || 0}

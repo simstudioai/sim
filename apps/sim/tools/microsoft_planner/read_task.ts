@@ -7,11 +7,58 @@ import type {
   MicrosoftPlannerToolParams,
   PlannerTaskSummary,
 } from '@/tools/microsoft_planner/types'
+import { collectPlannerPages, readPlannerJson } from '@/tools/microsoft_planner/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 function identityUserId(value: unknown): string | null {
   return toStringOrNull(toRecord(toRecord(value).user).id)
+}
+
+function toPlannerTaskSummary(value: unknown): PlannerTaskSummary {
+  const task = toRecord(value)
+  let etagValue = toStringOrNull(task['@odata.etag'])
+  if (etagValue?.includes('\\"')) {
+    etagValue = etagValue.replace(/\\"/g, '"')
+  }
+
+  const assignments = toRecord(task.assignments)
+
+  return {
+    id: toStringOrNull(task.id) ?? undefined,
+    title: toStringOrNull(task.title) ?? undefined,
+    planId: toStringOrNull(task.planId) ?? undefined,
+    bucketId: toStringOrNull(task.bucketId),
+    percentComplete: toNumberOrNull(task.percentComplete) ?? undefined,
+    priority: toNumberOrNull(task.priority) ?? undefined,
+    dueDateTime: toStringOrNull(task.dueDateTime),
+    createdDateTime: toStringOrNull(task.createdDateTime) ?? undefined,
+    completedDateTime: toStringOrNull(task.completedDateTime),
+    hasDescription: toBooleanOrNull(task.hasDescription) ?? undefined,
+    assignments: Object.keys(assignments),
+    etag: etagValue,
+    startDateTime: toStringOrNull(task.startDateTime),
+    orderHint: toStringOrNull(task.orderHint),
+    assigneePriority: toStringOrNull(task.assigneePriority),
+    appliedCategories: Object.entries(toRecord(task.appliedCategories))
+      .filter(([, applied]) => applied === true)
+      .map(([category]) => category),
+    previewType: toStringOrNull(task.previewType),
+    checklistItemCount: toNumberOrNull(task.checklistItemCount),
+    activeChecklistItemCount: toNumberOrNull(task.activeChecklistItemCount),
+    referenceCount: toNumberOrNull(task.referenceCount),
+    conversationThreadId: toStringOrNull(task.conversationThreadId),
+    createdBy: identityUserId(task.createdBy),
+    completedBy: identityUserId(task.completedBy),
+    assignees: Object.entries(assignments).map(([userId, assignment]) => {
+      const details = toRecord(assignment)
+      return {
+        userId,
+        assignedDateTime: toStringOrNull(details.assignedDateTime),
+        assignedBy: identityUserId(details.assignedBy),
+      }
+    }),
+  }
 }
 
 const logger = createLogger('MicrosoftPlannerReadTask')
@@ -20,7 +67,7 @@ export const readTaskTool: ToolConfig<MicrosoftPlannerToolParams, MicrosoftPlann
   id: 'microsoft_planner_read_task',
   name: 'Read Microsoft Planner Tasks',
   description:
-    'Read tasks from Microsoft Planner - get all user tasks or all tasks from a specific plan',
+    'Read tasks from Microsoft Planner - get a single task, all tasks in a bucket, all tasks in a plan, or all tasks assigned to the current user',
   version: '1.0',
   effect: 'read',
   errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
@@ -50,12 +97,22 @@ export const readTaskTool: ToolConfig<MicrosoftPlannerToolParams, MicrosoftPlann
       visibility: 'user-or-llm',
       description: 'The ID of the task to get (e.g., "pbT5K2OVkkO1M7r5bfsJ6JgAGD5m")',
     },
+    bucketId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'The ID of a bucket to get all tasks from (e.g., "hsOf2dhOJkC6Fey9VjDg1JgAC9Rq"). Ignored when taskId is set; takes precedence over planId.',
+    },
   },
 
   request: {
     url: (params) => {
       if (params.taskId) {
         return `https://graph.microsoft.com/v1.0/planner/tasks/${safeUrlPathSegment(params.taskId, 'taskId')}`
+      }
+      if (params.bucketId?.trim()) {
+        return `https://graph.microsoft.com/v1.0/planner/buckets/${safeUrlPathSegment(params.bucketId.trim(), 'bucketId')}/tasks`
       }
       if (params.planId) {
         return `https://graph.microsoft.com/v1.0/planner/plans/${safeUrlPathSegment(params.planId, 'planId')}/tasks`
@@ -75,56 +132,14 @@ export const readTaskTool: ToolConfig<MicrosoftPlannerToolParams, MicrosoftPlann
     },
   },
 
-  transformResponse: async (response: Response) => {
-    const data = await response.json()
-
-    const rawTasks: unknown[] = data.value ? data.value : Array.isArray(data) ? data : [data]
-
-    const tasks: PlannerTaskSummary[] = rawTasks.map((value) => {
-      const task = toRecord(value)
-      let etagValue = toStringOrNull(task['@odata.etag'])
-      if (etagValue?.includes('\\"')) {
-        etagValue = etagValue.replace(/\\"/g, '"')
-      }
-
-      const assignments = toRecord(task.assignments)
-
-      return {
-        id: toStringOrNull(task.id) ?? undefined,
-        title: toStringOrNull(task.title) ?? undefined,
-        planId: toStringOrNull(task.planId) ?? undefined,
-        bucketId: toStringOrNull(task.bucketId),
-        percentComplete: toNumberOrNull(task.percentComplete) ?? undefined,
-        priority: toNumberOrNull(task.priority) ?? undefined,
-        dueDateTime: toStringOrNull(task.dueDateTime),
-        createdDateTime: toStringOrNull(task.createdDateTime) ?? undefined,
-        completedDateTime: toStringOrNull(task.completedDateTime),
-        hasDescription: toBooleanOrNull(task.hasDescription) ?? undefined,
-        assignments: Object.keys(assignments),
-        etag: etagValue,
-        startDateTime: toStringOrNull(task.startDateTime),
-        orderHint: toStringOrNull(task.orderHint),
-        assigneePriority: toStringOrNull(task.assigneePriority),
-        appliedCategories: Object.entries(toRecord(task.appliedCategories))
-          .filter(([, applied]) => applied === true)
-          .map(([category]) => category),
-        previewType: toStringOrNull(task.previewType),
-        checklistItemCount: toNumberOrNull(task.checklistItemCount),
-        activeChecklistItemCount: toNumberOrNull(task.activeChecklistItemCount),
-        referenceCount: toNumberOrNull(task.referenceCount),
-        conversationThreadId: toStringOrNull(task.conversationThreadId),
-        createdBy: identityUserId(task.createdBy),
-        completedBy: identityUserId(task.completedBy),
-        assignees: Object.entries(assignments).map(([userId, assignment]) => {
-          const details = toRecord(assignment)
-          return {
-            userId,
-            assignedDateTime: toStringOrNull(details.assignedDateTime),
-            assignedBy: identityUserId(details.assignedBy),
-          }
-        }),
-      }
-    })
+  transformResponse: async (response, params, context) => {
+    const data = await readPlannerJson(response, context?.signal)
+    const isCollection = Array.isArray(data.value)
+    const { items: tasks, hasMore } = isCollection
+      ? await collectPlannerPages(data, params?.accessToken, context?.signal, toPlannerTaskSummary)
+      : { items: [toPlannerTaskSummary(data)], hasMore: false }
+    const requestedBucketId = params?.bucketId?.trim()
+    const bucketId = !params?.taskId && requestedBucketId ? requestedBucketId : null
 
     const result: MicrosoftPlannerReadResponse = {
       success: true,
@@ -132,16 +147,18 @@ export const readTaskTool: ToolConfig<MicrosoftPlannerToolParams, MicrosoftPlann
         tasks,
         metadata: {
           planId: tasks.length > 0 ? tasks[0].planId : null,
-          userId: data.value ? null : 'me',
+          userId: isCollection ? null : 'me',
           planUrl:
             tasks.length > 0
               ? `https://graph.microsoft.com/v1.0/planner/plans/${tasks[0].planId}`
               : null,
+          ...(bucketId ? { bucketId } : {}),
+          hasMore,
         },
       },
     }
 
-    logger.info('Transformed Planner tasks', { count: tasks.length })
+    logger.info('Transformed Planner tasks', { count: tasks.length, hasMore })
     return result
   },
 
@@ -274,7 +291,7 @@ export const readTaskTool: ToolConfig<MicrosoftPlannerToolParams, MicrosoftPlann
     },
     metadata: {
       type: 'object',
-      description: 'Metadata including planId, userId, and planUrl',
+      description: 'Metadata including planId, userId, planUrl, bucketId, and hasMore',
       properties: {
         planId: { type: 'string', description: 'Plan ID', optional: true },
         userId: { type: 'string', description: 'User ID', optional: true },
@@ -282,6 +299,15 @@ export const readTaskTool: ToolConfig<MicrosoftPlannerToolParams, MicrosoftPlann
           type: 'string',
           description: 'Microsoft Graph API URL for the plan',
           optional: true,
+        },
+        bucketId: {
+          type: 'string',
+          description: 'Bucket ID when tasks were read from a bucket',
+          optional: true,
+        },
+        hasMore: {
+          type: 'boolean',
+          description: 'True when more tasks exist beyond the page limit and were not returned',
         },
       },
     },

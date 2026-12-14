@@ -9,6 +9,7 @@ import { parseRequest } from '@/lib/api/server'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import { admissionRejectedResponse, tryAdmit } from '@/lib/core/admission/gate'
 import { env } from '@/lib/core/config/env'
+import { getUserFacingErrorMessage } from '@/lib/core/errors/database-query-error'
 import {
   enforceIpRateLimitWithIndependentBackstop,
   enforceResourceRateLimit,
@@ -406,11 +407,17 @@ export const POST = withRouteHandler(
         // Setup failed before the workflow stream took over slot release;
         // free the reserved billing slot (idempotent if already released).
         await releaseExecutionSlot(executionId)
-        return createCodedErrorResponse(error.message || 'Failed to process request', 500)
+        return createCodedErrorResponse(
+          getUserFacingErrorMessage(error) || 'Failed to process request',
+          500
+        )
       }
     } catch (error: any) {
       logger.error('Error processing chat request:', error)
-      return createCodedErrorResponse(error.message || 'Failed to process request', 500)
+      return createCodedErrorResponse(
+        getUserFacingErrorMessage(error) || 'Failed to process request',
+        500
+      )
     } finally {
       ticket.release()
     }
@@ -463,7 +470,10 @@ export const GET = withRouteHandler(
       return createSuccessResponse(toChatConfigResponse(deployment))
     } catch (error: any) {
       logger.error('Error fetching chat info:', error)
-      return createCodedErrorResponse(error.message || 'Failed to fetch chat information', 500)
+      return createCodedErrorResponse(
+        getUserFacingErrorMessage(error) || 'Failed to fetch chat information',
+        500
+      )
     }
   }
 )

@@ -13,7 +13,7 @@ export default function WorkspaceNotFound() {
   return (
     <ErrorShell
       title='Page not found'
-      description="The page you're looking for doesn't exist or has been moved. Head back to your workspace to keep building."
+      description="This page doesn't exist or has been moved."
       icon={<Compass className='size-[22px]' />}
     >
       <Chip leftIcon={ArrowLeft} onClick={() => router.back()}>

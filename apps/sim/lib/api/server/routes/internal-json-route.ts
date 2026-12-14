@@ -211,6 +211,22 @@ export interface InternalErrorPolicy {
    * body.
    */
   outage?(error: unknown): JsonErrorResponseDescriptor | null
+  /**
+   * Renders a failure `project` left unanswered that carries its own status (an `HttpError`, or
+   * a transient database failure on a read answered 503) in the surface's own envelope. Without
+   * this it answers `{ error, requestId }`.
+   */
+  typed?(error: Error, status: number): JsonErrorResponseDescriptor
+}
+
+/** The route handler's answer to a failure carrying its own status, under `policy`'s `typed`. */
+export function internalTypedErrorResponse(
+  policy: InternalErrorPolicy,
+  { error, status, requestId }: { error: Error; status: number; requestId: string }
+): NextResponse {
+  const typed = policy.typed?.(error, status)
+  if (typed) return createJsonErrorResponse(typed)
+  return NextResponse.json({ error: error.message, requestId }, { status })
 }
 
 /**
@@ -282,6 +298,7 @@ export function extendInternalErrorPolicy(
     },
     unhandled: base.unhandled,
     outage: base.outage,
+    typed: base.typed,
   }
 }
 
@@ -577,8 +594,8 @@ export function defineInternalJsonRoute<
         createJsonErrorResponse(
           internalErrorResponse(499, { error: 'Client cancelled request', requestId })
         ),
-      typedErrorResponse: ({ error, status, requestId }) =>
-        NextResponse.json({ error: error.message, requestId }, { status }),
+      typedErrorResponse: (typedError) =>
+        internalTypedErrorResponse(options.errorPolicy, typedError),
       unhandledErrorResponse: () =>
         createJsonErrorResponse(
           options.errorPolicy.unhandled?.() ??

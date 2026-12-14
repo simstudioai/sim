@@ -468,7 +468,7 @@ function PersonalModal({ sponsorship, open, onOpenChange }: PersonalModalProps) 
         <ChipModalField
           type='custom'
           title='Then'
-          hint={`A personal plan is available from this page after ${end}; it isn't available while the sponsorship covers you. Usage by everyone in those workspaces is billed to your plan.`}
+          hint={`Available after ${end}. Everyone's usage in those workspaces is billed to your plan.`}
         >
           <Value>Choose Pro or Max for yourself</Value>
         </ChipModalField>

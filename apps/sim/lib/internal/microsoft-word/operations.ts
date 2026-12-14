@@ -40,12 +40,13 @@ const PDF_MIME_TYPE = 'application/pdf'
 
 /**
  * Graph documents "The maximum size limit for files to use format conversion is
- * 2 MB", yet larger documents sometimes convert, so this explains a failed
- * conversion rather than refusing one up front.
+ * 2 MB". Graph may still convert larger files, so this only explains a failed
+ * conversion rather than refusing one up front. Decimal megabytes, so a failure
+ * is explained under either reading of "2 MB".
  *
  * @see https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format
  */
-const GRAPH_CONVERSION_MAX_BYTES = 2 * 1024 * 1024
+const GRAPH_CONVERSION_MAX_BYTES = 2_000_000
 
 /** Failures that say nothing about the document's size, so they pass through as-is. */
 const NON_CONVERSION_STATUSES = new Set([401, 403, 404, 429])
@@ -321,6 +322,7 @@ function explainOversizedConversion(
 ): unknown {
   if (
     !(error instanceof GraphRequestError) ||
+    error.status >= 500 ||
     NON_CONVERSION_STATUSES.has(error.status) ||
     !size ||
     size <= GRAPH_CONVERSION_MAX_BYTES

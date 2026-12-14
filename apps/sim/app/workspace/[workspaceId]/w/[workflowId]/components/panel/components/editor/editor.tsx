@@ -489,7 +489,7 @@ export function Editor() {
                 <Tooltip.Content side='top'>
                   <p>
                     {isAncestorLocked
-                      ? 'Ancestor container is locked'
+                      ? 'Container is locked'
                       : userPermissions.canAdmin && currentBlock.locked
                         ? 'Unlock block'
                         : 'Block is locked'}
@@ -587,7 +587,7 @@ export function Editor() {
                   <>
                     <div className='subblock-content flex flex-col gap-[9.5px]'>
                       <div className='pl-0.5 text-[var(--text-primary)] text-small leading-none'>
-                        Workflow Preview
+                        Workflow preview
                       </div>
                       <div className='relative h-[160px] overflow-hidden rounded-sm border border-[var(--border)]'>
                         {isLoadingChildWorkflow ? (
@@ -626,7 +626,7 @@ export function Editor() {
                         ) : (
                           <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
                             <span className='text-[var(--text-tertiary)] text-small'>
-                              Unable to load preview
+                              Failed to load preview
                             </span>
                           </div>
                         )}
@@ -637,7 +637,7 @@ export function Editor() {
                 )}
                 {subBlocks.length === 0 && !isWorkflowBlock ? (
                   <div className='flex h-full items-center justify-center text-center text-[var(--text-placeholder)] text-small'>
-                    This block has no subblocks
+                    This block has no settings
                   </div>
                 ) : (
                   <div className='flex flex-col'>

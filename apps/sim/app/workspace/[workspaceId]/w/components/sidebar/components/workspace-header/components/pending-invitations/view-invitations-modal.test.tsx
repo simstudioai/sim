@@ -203,4 +203,21 @@ describe('ViewInvitationsModal', () => {
     await act(async () => button('Refresh invitation')?.click())
     expect(mocks.refetch).toHaveBeenCalledOnce()
   })
+
+  it.each([
+    ['Accept', mocks.accept],
+    ['Decline', mocks.decline],
+  ])(
+    'clears the way to verify when %s is refused for an unverified email',
+    async (label, action) => {
+      action.mockRejectedValueOnce(new Error('email-not-verified'))
+      await renderModal()
+      await act(async () => button(label)?.click())
+      expect(mocks.close).toHaveBeenCalledWith(false)
+      await act(async () => button('Verify email')?.click())
+      expect(mockPush).toHaveBeenCalledWith(
+        `/verify?sendCode=true&redirectAfter=${encodeURIComponent('/invite/invitation-1')}`
+      )
+    }
+  )
 })

@@ -66,7 +66,7 @@ function spendHoldsKey(payer: BillingEntity): string {
   return `${SPEND_HOLDS_KEY_PREFIX}${payer.type}:${payer.id}`
 }
 
-export interface SpendHoldRequest {
+interface SpendHoldRequest {
   /** The spender: one per run, so each renewal replaces its earlier hold. */
   holderId: string
   /** Everything the spender may have cost once its in-flight calls settle, in dollars. */

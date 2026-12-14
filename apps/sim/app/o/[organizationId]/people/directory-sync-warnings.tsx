@@ -128,7 +128,7 @@ export function DirectorySyncWarnings({
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
         {query.isPending ? (
-          <ChipModalDescription>Loading sync warnings…</ChipModalDescription>
+          <ChipModalDescription>Loading sync warnings...</ChipModalDescription>
         ) : query.isError ? (
           <ChipModalError>{query.error.message}</ChipModalError>
         ) : total === 0 ? (
@@ -174,7 +174,7 @@ export function DirectorySyncWarnings({
         onCancel={onBack}
         cancelLabel='Back'
         primaryAction={{
-          label: exportIssues.isPending ? 'Exporting…' : 'Export CSV',
+          label: exportIssues.isPending ? 'Exporting...' : 'Export CSV',
           onClick: () => exportIssues.mutate(),
           disabled: exportIssues.isPending || total === 0,
         }}

@@ -31,7 +31,7 @@ export function ChatPlanModal() {
     <ChipModal
       open={isOpen}
       onOpenChange={(open) => !open && close()}
-      srTitle='Paid Plan Required'
+      srTitle='Paid plan required'
       size='sm'
     >
       <ChatPlanModalContent onClose={close} />
@@ -61,7 +61,7 @@ function ChatPlanModalContent({ onClose }: ChatPlanModalContentProps) {
 
   return (
     <>
-      <ChipModalHeader onClose={onClose}>Paid Plan Required</ChipModalHeader>
+      <ChipModalHeader onClose={onClose}>Paid plan required</ChipModalHeader>
       <ChipModalBody>
         <ChipModalDescription>
           {CHAT_PLAN_REQUIRED_UPGRADE.message}

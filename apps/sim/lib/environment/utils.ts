@@ -764,7 +764,7 @@ export async function upsertWorkspaceEnvVars(
     // Written inside this transaction because a value committed without its
     // credential row cannot be repaired by retrying: the key is in the map by
     // then, so the next attempt reads it as pre-existing and creates nothing.
-    const newKeys = updatedKeys.filter((key) => !(key in existing))
+    const newKeys = updatedKeys.filter((key) => !Object.hasOwn(existing, key))
     await createWorkspaceEnvCredentials({
       workspaceId,
       newKeys,

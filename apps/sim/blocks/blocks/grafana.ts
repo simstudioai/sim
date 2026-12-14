@@ -1,7 +1,12 @@
 import { GrafanaIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, toolCallArg, withSavedCredential } from '@/blocks/utils'
+import {
+  mapperOperation,
+  noChangeOptionsUnless,
+  toolCallArg,
+  withSavedCredential,
+} from '@/blocks/utils'
 
 export const GrafanaBlock: BlockConfig = {
   type: 'grafana',
@@ -530,12 +535,16 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       id: 'noDataState',
       title: 'No Data State',
       type: 'dropdown',
-      options: [
-        { label: 'No Data', id: 'NoData' },
-        { label: 'Alerting', id: 'Alerting' },
-        { label: 'OK', id: 'OK' },
-      ],
-      value: () => 'NoData',
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['grafana_create_alert_rule'],
+        [
+          { label: 'No Data', id: 'NoData' },
+          { label: 'Alerting', id: 'Alerting' },
+          { label: 'OK', id: 'OK' },
+        ]
+      ),
+      value: (params) => (params?.operation === 'grafana_create_alert_rule' ? 'NoData' : undefined),
       condition: {
         field: 'operation',
         value: ['grafana_create_alert_rule', 'grafana_update_alert_rule'],
@@ -545,12 +554,16 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       id: 'execErrState',
       title: 'Error State',
       type: 'dropdown',
-      options: [
-        { label: 'Error', id: 'Error' },
-        { label: 'Alerting', id: 'Alerting' },
-        { label: 'OK', id: 'OK' },
-      ],
-      value: () => 'Error',
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['grafana_create_alert_rule'],
+        [
+          { label: 'Error', id: 'Error' },
+          { label: 'Alerting', id: 'Alerting' },
+          { label: 'OK', id: 'OK' },
+        ]
+      ),
+      value: (params) => (params?.operation === 'grafana_create_alert_rule' ? 'Error' : undefined),
       condition: {
         field: 'operation',
         value: ['grafana_create_alert_rule', 'grafana_update_alert_rule'],

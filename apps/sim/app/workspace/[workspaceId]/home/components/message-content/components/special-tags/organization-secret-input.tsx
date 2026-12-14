@@ -53,7 +53,7 @@ export function OrganizationSecretInputHost({
   if (!organizationContext || !matchesOrganization || !session?.user?.id)
     return renderContent(
       null,
-      <p role='status'>Open this request in an organization conversation to add Generic Secrets.</p>
+      <p role='status'>Open this chat in your organization to add Generic Secrets.</p>
     )
   if (sourceQuery.isPending)
     return renderContent(null, <p role='status'>Loading Generic Secrets</p>)
@@ -61,7 +61,7 @@ export function OrganizationSecretInputHost({
     return renderContent(
       null,
       <p role='status'>
-        Could not load Generic Secrets.{' '}
+        Failed to load Generic Secrets.{' '}
         <button type='button' className='underline' onClick={() => void sourceQuery.refetch()}>
           Retry
         </button>

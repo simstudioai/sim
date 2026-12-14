@@ -663,7 +663,7 @@ export function WorkflowSidebarBody({
                 ) : (
                   <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
                     <span className='text-[var(--text-tertiary)] text-small'>
-                      Unable to load preview
+                      Failed to load preview
                     </span>
                   </div>
                 )}
@@ -685,7 +685,7 @@ export function WorkflowSidebarBody({
             onChange={handleWorkflowChange}
             placeholder='Select a workflow'
             disabled={!workflows || workflows.length === 0 || isEditOutputMode || isEnrichment}
-            emptyMessage='No deployed workflows available'
+            emptyMessage='No deployed workflows'
             maxHeight={260}
             searchable
             searchPlaceholder='Search workflows...'
@@ -700,12 +700,12 @@ export function WorkflowSidebarBody({
           <ChipCombobox
             multiSelect={!outputPickerSingleSelect}
             searchable
-            searchPlaceholder='Search outputs…'
+            searchPlaceholder='Search outputs...'
             className='w-full'
             dropdownWidth='trigger'
             maxHeight={280}
             disabled={workflowState.isLoading || blockOutputGroups.length === 0}
-            emptyMessage={workflowState.isLoading ? 'Loading workflow…' : 'No outputs found.'}
+            emptyMessage={workflowState.isLoading ? 'Loading workflow...' : 'No outputs found'}
             // Combobox ignores `options` when `groups` is set (see combobox.tsx),
             // but the prop is required by the type — pass an empty array.
             options={[]}
@@ -807,7 +807,7 @@ export function WorkflowSidebarBody({
           disabled={saveDisabled}
           className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
         >
-          {saveDisabled ? 'Saving…' : 'Save'}
+          {saveDisabled ? 'Saving...' : 'Save'}
         </Button>
       </div>
     </div>

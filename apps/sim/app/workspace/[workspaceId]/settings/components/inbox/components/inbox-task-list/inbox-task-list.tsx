@@ -116,7 +116,7 @@ export function InboxTaskList() {
             <SettingsEmptyState>
               {config?.address
                 ? `No email tasks yet. Send an email to ${config.address} to get started.`
-                : 'No email tasks yet.'}
+                : 'No email tasks yet'}
             </SettingsEmptyState>
           )
         ) : (

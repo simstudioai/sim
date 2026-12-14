@@ -2,6 +2,7 @@ import type {
   MicrosoftAdAddDirectoryRoleMemberParams,
   MicrosoftAdAddDirectoryRoleMemberResponse,
 } from '@/tools/microsoft_ad/types'
+import { directoryObjectRef } from '@/tools/microsoft_ad/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -12,7 +13,7 @@ export const addDirectoryRoleMemberTool: ToolConfig<
   id: 'microsoft_ad_add_directory_role_member',
   name: 'Add Microsoft Entra ID Directory Role Member',
   description:
-    'Grant a user an administrator role in Microsoft Entra ID. This is a privileged change that expands what the user can do across the tenant.',
+    'Grant a user an administrator role in Microsoft Entra ID. This is a privileged change that expands what the user can do across the tenant. Works only for activated roles; use Create Role Assignment for any role. The signed-in user needs Privileged Role Administrator.',
   version: '1.0.0',
   effect: 'write',
   errorExtractor: 'nested-error-object',
@@ -54,9 +55,7 @@ export const addDirectoryRoleMemberTool: ToolConfig<
     body: (params) => {
       const memberId = params.memberId?.trim()
       if (!memberId) throw new Error('Member ID is required')
-      return {
-        '@odata.id': `https://graph.microsoft.com/v1.0/directoryObjects/${safeUrlPathSegment(memberId, 'memberId')}`,
-      }
+      return directoryObjectRef(memberId, 'memberId')
     },
   },
   transformResponse: async (

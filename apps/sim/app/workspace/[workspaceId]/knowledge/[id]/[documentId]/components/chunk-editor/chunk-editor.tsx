@@ -128,7 +128,7 @@ export function ChunkEditor({
       throw new Error(message)
     }
     if (trimmed.length === 0) failValidation('Content cannot be empty')
-    if (trimmed.length > 10000) failValidation('Content exceeds maximum length (10,000 characters)')
+    if (trimmed.length > 10000) failValidation('Content must be 10,000 characters or less')
     if (validationToastIdRef.current) {
       toast.dismiss(validationToastIdRef.current)
       validationToastIdRef.current = null

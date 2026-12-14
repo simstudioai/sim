@@ -59,18 +59,31 @@ export interface AdminUseCaseArgs<I> {
   actor: () => Promise<AdminMutationActor>
 }
 
+/** Options for {@link defineAdminUseCase}. */
+interface AdminUseCaseOptions<I> {
+  /**
+   * A check `authorize` runs after the Admin access check; `execute` does not run it. A `HEAD` on
+   * a `headSafe: false` route runs only `authorize`, so a lookup here answers it 404 for a missing
+   * resource without running the use case, which does its own lookup.
+   */
+  authorize?: (args: { admin: AdminPrincipal; input: I }) => Promise<void>
+}
+
 /**
  * An Admin use case that admits only an Admin credential with the operation's declared access.
- * Its `authorize` is that check alone, which is what a `HEAD` on a `GET` that writes runs.
+ * Its `authorize` is that check plus `options.authorize`, which is what a `HEAD` on a `GET` that
+ * writes runs.
  */
 export function defineAdminUseCase<const O extends AdminOperation, I, R>(
   operation: O,
-  execute: (args: AdminUseCaseArgs<I>) => Promise<R>
+  execute: (args: AdminUseCaseArgs<I>) => Promise<R>,
+  options: AdminUseCaseOptions<I> = {}
 ): OperationUseCase<O, I, R> {
   return {
     operation,
-    async authorize({ principal }) {
-      requireAdmin(principal, operation.access)
+    async authorize({ principal, input }) {
+      const admin = requireAdmin(principal, operation.access)
+      await options.authorize?.({ admin, input })
     },
     async execute({ principal, input, request }) {
       const admin = requireAdmin(principal, operation.access)

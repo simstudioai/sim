@@ -94,6 +94,8 @@ export interface PausePoint {
   /** The caller who resumed this point, recorded when the resume is admitted. */
   resumedBy?: ExecutionResumer
   automaticResumeWaitingReason?: string
+  /** A copy of the waiting reason when Sim wrote it; readers return the reason only if they match. */
+  automaticResumeWaitingMessage?: string
   snapshotReady: boolean
   parallelScope?: ParallelPauseScope
   loopScope?: LoopPauseScope
@@ -116,6 +118,13 @@ export interface PausePoint {
   display?: unknown
   /** Fields a human pause asks the resumer to fill, without their default values. */
   inputFields?: PauseInputField[] | null
+  /**
+   * Default values of {@link inputFields} by field name, kept only where the block configures
+   * the default as a literal (no `<block.output>`, `<variable.name>`, or `{{ENV_VAR}}`
+   * reference), so each is the value anyone reading the workflow already sees in its editor.
+   * Scrubbed on their own; null when no field has a literal default or scrubbing is unprovable.
+   */
+  inputDefaults?: Record<string, unknown> | null
 }
 
 export interface PauseInputField {
@@ -488,6 +497,8 @@ export interface ExecutionContext {
   /** Trusted source block for saved MCP operation restrictions. */
   mcpBlockId?: string
   isDeployedContext?: boolean
+  /** Set on a run another workflow called (Workflow or custom block), which has no resume path. */
+  isChildExecution?: boolean
   enforceCredentialAccess?: boolean
   copilotToolExecution?: boolean
   /** In-flight block-output PII redaction policy (resolved `blockOutputs` stage). */

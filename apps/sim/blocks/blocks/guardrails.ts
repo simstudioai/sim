@@ -1,11 +1,14 @@
 import { ShieldCheckIcon } from '@/components/icons'
 import { PII_ENTITY_GROUPS, PII_LANGUAGES } from '@/lib/guardrails/pii-entities'
-import type { BlockConfig } from '@/blocks/types'
+import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
 import {
+  BEDROCK_SAVED_CREDENTIAL_INPUTS,
   getModelOptions,
   getProviderCredentialSubBlocks,
+  getSelectedBedrockCredential,
   PROVIDER_CREDENTIAL_INPUTS,
 } from '@/blocks/utils'
+import { findProviderFromModel } from '@/providers/models'
 import type { ToolResponse } from '@/tools/types'
 
 export interface GuardrailsResponse extends ToolResponse {
@@ -16,6 +19,27 @@ export interface GuardrailsResponse extends ToolResponse {
     error?: string
     score?: number
     reasoning?: string
+  }
+}
+
+const HALLUCINATION_CONDITION = { field: 'validationType', value: ['hallucination'] }
+
+/**
+ * Shows a provider credential field only for the hallucination check. The
+ * field's own condition reads the block's values (the selected model, the AWS
+ * authentication mode), so it is evaluated against them on every read rather
+ * than once with none, which would hide the field whenever a model is chosen.
+ */
+function forHallucinationCheck(subBlock: SubBlockConfig): SubBlockConfig {
+  const providerCondition = subBlock.condition
+  return {
+    ...subBlock,
+    condition: (values?: Record<string, unknown>) => {
+      const clause =
+        typeof providerCondition === 'function' ? providerCondition(values) : providerCondition
+      return clause ? { ...HALLUCINATION_CONDITION, and: clause } : HALLUCINATION_CONDITION
+    },
+    dependsOn: ['validationType'],
   }
 }
 
@@ -173,20 +197,7 @@ Return ONLY the regex pattern - no explanations, no quotes, no forward slashes, 
       },
       dependsOn: ['validationType'],
     },
-    // Provider credential subblocks - only shown for hallucination validation
-    ...getProviderCredentialSubBlocks().map((subBlock) => ({
-      ...subBlock,
-      // Combine with hallucination condition
-      condition: subBlock.condition
-        ? {
-            field: 'validationType' as const,
-            value: ['hallucination'],
-            and:
-              typeof subBlock.condition === 'function' ? subBlock.condition() : subBlock.condition,
-          }
-        : { field: 'validationType' as const, value: ['hallucination'] },
-      dependsOn: ['validationType'],
-    })),
+    ...getProviderCredentialSubBlocks({ bedrockSavedCredential: true }).map(forHallucinationCheck),
     {
       id: 'piiEntityTypes',
       title: 'PII Types to Detect',
@@ -249,6 +260,17 @@ Return ONLY the regex pattern - no explanations, no quotes, no forward slashes, 
   ],
   tools: {
     access: ['guardrails_validate'],
+    config: {
+      tool: () => 'guardrails_validate',
+      params: (params: Record<string, unknown>) => ({
+        bedrockCredential:
+          params.validationType === 'hallucination' &&
+          typeof params.model === 'string' &&
+          findProviderFromModel(params.model.trim()) === 'bedrock'
+            ? getSelectedBedrockCredential(params)
+            : undefined,
+      }),
+    },
   },
   inputs: {
     input: {
@@ -280,6 +302,7 @@ Return ONLY the regex pattern - no explanations, no quotes, no forward slashes, 
       description: 'LLM model for hallucination scoring (default: gpt-4o-mini)',
     },
     ...PROVIDER_CREDENTIAL_INPUTS,
+    ...BEDROCK_SAVED_CREDENTIAL_INPUTS,
     piiEntityTypes: {
       type: 'json',
       description: 'PII entity types to detect (array of strings, empty = detect all)',

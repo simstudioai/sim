@@ -188,6 +188,7 @@ import {
   MicrosoftDataverseIcon,
   MicrosoftExcelIcon,
   MicrosoftOneDriveIcon,
+  MicrosoftOneNoteIcon,
   MicrosoftPlannerIcon,
   MicrosoftSharepointIcon,
   MicrosoftSqlIcon,
@@ -2516,6 +2517,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#FFFFFF',
     icon: MicrosoftExcelIcon,
     hideFromToolbar: false,
+  },
+  microsoft_onenote: {
+    type: 'microsoft_onenote',
+    name: 'Microsoft OneNote',
+    category: 'tools',
+    bgColor: '#FFFFFF',
+    icon: MicrosoftOneNoteIcon,
   },
   microsoft_planner: {
     type: 'microsoft_planner',

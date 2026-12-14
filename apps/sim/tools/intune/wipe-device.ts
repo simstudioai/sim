@@ -28,6 +28,7 @@ export const intuneWipeDeviceTool: ToolConfig<IntuneWipeDeviceParams, IntuneWipe
       type: 'boolean',
       required: true,
       visibility: 'user-only',
+      requiresHumanConfirmation: true,
       description: 'Explicit user confirmation to erase this device',
     },
     keepEnrollmentData: {

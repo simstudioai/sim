@@ -25,7 +25,10 @@ import {
   parseInputFormatFiles,
 } from '@/lib/workflows/input-format'
 import type { InputFormatFieldState } from '@/lib/workflows/input-format-schema'
-import { FileUpload } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/file-upload/file-upload'
+import {
+  FileUpload,
+  type FileValueUpdate,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/file-upload/file-upload'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import {
   controlValueToFiles,
@@ -39,6 +42,7 @@ import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/c
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
+import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 
 type Field = Pick<InputFormatFieldState, 'id' | 'name'> &
   Partial<Omit<InputFormatFieldState, 'id' | 'name'>>
@@ -242,6 +246,36 @@ function FieldFormat({
     []
   )
 
+  const getFileFieldModeRef = useRef(getFileFieldMode)
+  getFileFieldModeRef.current = getFileFieldMode
+
+  /**
+   * Writes a file field from the stored fields rather than `fieldsRef`, which stops tracking
+   * edits once this editor unmounts and an upload can finish after that. Returns false, writing
+   * nothing, when the field no longer holds uploads: the value may be JSON typed meanwhile.
+   */
+  const updateFieldFiles = (id: string, update: FileValueUpdate): boolean => {
+    if (isReadOnlyRef.current) return false
+
+    const stored = useSubBlockStore.getState().getValue(blockId, subBlockId)
+    const current: Field[] = Array.isArray(stored) && stored.length > 0 ? stored : fieldsRef.current
+    const field = current.find((candidate) => candidate.id === id)
+    if (
+      !field ||
+      !isFileFieldType(field.type) ||
+      getFileFieldModeRef.current(field).mode !== 'upload'
+    ) {
+      return false
+    }
+
+    const files = parseInputFormatFiles(field.value)
+    const updated = update(filesToControlValue(files))
+    if (updated === undefined) return false
+    const value = serializeInputFormatFiles(controlValueToFiles(updated, files))
+    setStoreValueRef.current(current.map((f) => (f.id === id ? { ...f, value } : f)))
+    return true
+  }
+
   const editorValueChangeHandlersRef = useRef<Record<string, (newValue: string) => void>>({})
 
   const getEditorValueChangeHandler = useCallback(
@@ -413,7 +447,7 @@ function FieldFormat({
       >
         <Button variant='ghost' onClick={addField} disabled={isReadOnly} className='h-auto p-0'>
           <Plus className='size-[14px]' />
-          <span className='sr-only'>Add {title}</span>
+          <span className='sr-only'>Add {title.toLowerCase()}</span>
         </Button>
         <Button
           variant='ghost'
@@ -422,7 +456,7 @@ function FieldFormat({
           className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)] hover-hover:opacity-90'
         >
           <Trash className='size-[14px]' />
-          <span className='sr-only'>Delete Field</span>
+          <span className='sr-only'>Delete field</span>
         </Button>
       </div>
     </div>
@@ -555,21 +589,14 @@ function FieldFormat({
       const { mode } = getFileFieldMode(field)
 
       if (mode === 'upload') {
-        const currentFiles = parseInputFormatFiles(field.value)
         return (
           <FileUpload
             blockId={blockId}
             subBlockId={subBlockId}
             multiple
             disabled={isReadOnly}
-            value={filesToControlValue(currentFiles)}
-            onValueChange={(next) =>
-              updateField(
-                field.id,
-                'value',
-                serializeInputFormatFiles(controlValueToFiles(next, currentFiles))
-              )
-            }
+            value={filesToControlValue(parseInputFormatFiles(field.value))}
+            onValueChange={(update) => updateFieldFiles(field.id, update)}
           />
         )
       }

@@ -156,6 +156,9 @@ function modelPage(provider: CatalogProvider, model: CatalogModel) {
   const comparisons = getModelComparisonsFor(model)
   const related = getRelatedModels(model, 6)
   const successor = provider.currentModels.find((entry) => entry.id === provider.defaultModel)
+  const replacement = model.replacedBy
+    ? provider.currentModels.find((entry) => entry.id === model.replacedBy)
+    : undefined
   const tiers = model.pricing.tiers ?? []
 
   page(
@@ -186,9 +189,11 @@ function modelPage(provider: CatalogProvider, model: CatalogModel) {
         buildModelCapabilityFacts(model).map((fact) => [fact.label, text(fact.value)])
       ),
       `## Use ${text(model.displayName)} in Sim`,
-      model.retired
-        ? `${text(provider.name)} has retired this model, so API calls to it fail and it no longer appears in the model picker. Workflows that still name it keep validating; switch their [Agent blocks](${AGENT_BLOCK}) to a current model${successor ? ` such as ${link(successor.displayName, successor.href)}` : ''}.`
-        : `Select **${text(model.displayName)}** in the model picker of an [Agent block](${AGENT_BLOCK}).${model.deprecated ? ` ${text(provider.name)} has superseded this model; it still accepts requests, but new agents should use a current model${successor ? ` such as ${link(successor.displayName, successor.href)}` : ''}.` : ''} Each Agent block selects its own model, so you can change it without changing the rest of the workflow.`,
+      model.retired && replacement
+        ? `${text(provider.name)} has retired this model, and it no longer appears in the model picker. Workflows that still name it run on ${link(replacement.displayName, replacement.href)} in its place, billed at that model's price. To choose a different model, select it in their [Agent blocks](${AGENT_BLOCK}).`
+        : model.retired
+          ? `${text(provider.name)} has retired this model, so API calls to it fail and it no longer appears in the model picker. Workflows that still name it keep validating; switch their [Agent blocks](${AGENT_BLOCK}) to a current model${successor ? ` such as ${link(successor.displayName, successor.href)}` : ''}.`
+          : `Select **${text(model.displayName)}** in the model picker of an [Agent block](${AGENT_BLOCK}).${model.deprecated ? ` ${text(provider.name)} has superseded this model; it still accepts requests, but new agents should use a current model${successor ? ` such as ${link(successor.displayName, successor.href)}` : ''}.` : ''} Each Agent block selects its own model, so you can change it without changing the rest of the workflow.`,
       comparisons.length ? `## Compare ${text(model.displayName)}` : '',
       comparisons.length ? comparisonLinks(comparisons) : '',
       related.length ? '## Related models' : '',

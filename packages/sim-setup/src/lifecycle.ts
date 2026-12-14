@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { toRecordOrNull } from '@sim/utils/object'
+import { directoryOverride } from './arguments'
 import {
   adoptUnmanagedComposeFile,
   ensureProductionComposeFile,
@@ -21,7 +22,7 @@ import {
   legacyComposeProjectName,
   listComposeProjects,
 } from './compose-project'
-import { directoryOverride, resolveSetupContextAtRoot, SETUP_CONTEXT } from './context'
+import { resolveSetupContextAtRoot, SETUP_CONTEXT } from './context'
 import { DB_CONTAINER, type Detection, REDIS_CONTAINER, runDetection } from './detect'
 import { archiveEnvFile, archiveFile, parseEnv, ROOT, upsertEnv, writeEnvFile } from './env-files'
 import { SetupError } from './errors'
@@ -401,6 +402,10 @@ function describeInstall(install: Install): string {
 /** One install → use it; several → let the user pick; none → null. */
 async function resolveInstall(installs: Install[]): Promise<Install | null> {
   if (installs.length <= 1) return installs[0] ?? null
+  p.requireTerminal('Choosing between several installs', [
+    ...installs.map((install) => `found: ${describeInstall(install)}`),
+    `pass ${theme.command('--dir <path>')} to pick a Docker Compose install`,
+  ])
   const choice = await p.select({
     message: 'Multiple installs detected — which one?',
     options: installs.map((install, index) => ({
@@ -708,10 +713,10 @@ async function update(install: Install, yes: boolean): Promise<void> {
   )
 }
 
-function showLogs(install: Install): void {
+/** Streams logs; returns the log command's exit code (0 for a dev install, which only prints hints). */
+function showLogs(install: Install): number {
   if (install.kind === 'compose') {
-    dockerInherit(composeArgs(install, 'logs', '-f', '--tail', '100'), install.dir)
-    return
+    return dockerInherit(composeArgs(install, 'logs', '-f', '--tail', '100'), install.dir)
   }
   if (install.kind === 'dev') {
     const names = managedNames(install)
@@ -722,24 +727,42 @@ function showLogs(install: Install): void {
       ].join('\n'),
       'Logs'
     )
-    return
+    return 0
   }
-  spawnSync(
-    'kubectl',
-    ['--context', install.context, '-n', K8S_NAMESPACE, 'logs', '-f', `deploy/${K8S_RELEASE}-app`],
-    { stdio: 'inherit' }
+  return (
+    spawnSync(
+      'kubectl',
+      [
+        '--context',
+        install.context,
+        '-n',
+        K8S_NAMESPACE,
+        'logs',
+        '-f',
+        `deploy/${K8S_RELEASE}-app`,
+      ],
+      { stdio: 'inherit' }
+    ).status ?? 1
   )
 }
 
-async function down(install: Install): Promise<void> {
-  const ok = await p.confirm({
-    message: `Remove ${describeInstall(install)} containers? Data volumes are kept.`,
-    initialValue: false,
-  })
+async function down(install: Install, yes: boolean): Promise<void> {
+  if (!yes) {
+    p.requireTerminal('Confirming down', [
+      `re-run ${theme.command('npx sim-setup down --yes')} to remove the containers`,
+    ])
+  }
+  const ok =
+    yes ||
+    (await p.confirm({
+      message: `Remove ${describeInstall(install)} containers? Data volumes are kept.`,
+      initialValue: false,
+    }))
   if (!ok) {
     p.log.info('Left it running.')
     return
   }
+  if (yes) p.log.step(`Removing ${describeInstall(install)} containers (--yes)`)
   if (install.kind === 'compose') {
     persistComposeFiles(install, installComposeFiles(install))
     dockerRun(composeArgs(install, 'down'), 'docker compose down failed', install.dir)
@@ -765,7 +788,7 @@ async function down(install: Install): Promise<void> {
   p.log.step(`Uninstalled ${K8S_RELEASE}`)
 }
 
-async function reset(install: Install | null): Promise<void> {
+async function reset(install: Install | null, yes: boolean): Promise<void> {
   // Name the exact target: k8s acts on the ambient context, so spelling out which
   // cluster (or compose file / dev containers) is about to be wiped keeps a reset
   // from silently hitting the wrong same-named install after a context switch.
@@ -783,16 +806,24 @@ async function reset(install: Install | null): Promise<void> {
       hints
     )
   }
-  const ok = await p.confirm({
-    message: theme.error(
-      `Reset archives your .env files and wipes managed data (volumes).${target} Continue?`
-    ),
-    initialValue: false,
-  })
+  if (!yes) {
+    p.requireTerminal('Confirming reset', [
+      `re-run ${theme.command('npx sim-setup reset --yes')} to archive .env and delete the data volumes`,
+    ])
+  }
+  const ok =
+    yes ||
+    (await p.confirm({
+      message: theme.error(
+        `Reset archives your .env files and wipes managed data (volumes).${target} Continue?`
+      ),
+      initialValue: false,
+    }))
   if (!ok) {
     p.log.info('Reset cancelled.')
     return
   }
+  if (yes) p.log.step(`Resetting (--yes):${target || ' no install detected.'}`)
   // Tear down before archiving: Compose reads the required secrets from `.env`
   // even for `down`, and a failed teardown should leave the config in place.
   if (install?.kind === 'compose') {
@@ -847,7 +878,8 @@ async function reset(install: Install | null): Promise<void> {
   p.note(`start fresh with ${theme.command('npx sim-setup')}`, 'Reset complete')
 }
 
-async function status(): Promise<void> {
+/** Prints what is installed and healthy; 1 when nothing is installed or a local install is unhealthy. */
+async function status(): Promise<number> {
   const detection = await runDetection()
   const installs = scopeInstallsToInvocation(detectInstalls(detection))
   const docker = dockerReachable()
@@ -868,7 +900,7 @@ async function status(): Promise<void> {
         ? ` ${glyph.warn} No Sim install detected — run ${theme.command('npx sim-setup')}.`
         : ` ${glyph.warn} No install detected, but that may just be Docker being down.`
     )
-    return
+    return 1
   }
   for (const install of installs) console.log(` ${glyph.pass} ${describeInstall(install)}`)
   const containerState = (state: ServiceState) => {
@@ -891,36 +923,55 @@ async function status(): Promise<void> {
   console.log()
   console.log(` app (:3000)       ${app ? glyph.pass : glyph.fail}`)
   console.log(` realtime (:3002)  ${realtime ? glyph.pass : glyph.fail}`)
+  // A Kubernetes release answers on these ports only while port-forwarding, so they say nothing
+  // about its health; only a local install's health decides the exit code.
+  const local = installs.some((install) => install.kind !== 'k8s')
+  if (!local) {
+    console.log(
+      `   ${theme.muted('Kubernetes answers here only while port-forwarding; check pods with kubectl.')}`
+    )
+  }
+  return !local || (app && realtime) ? 0 : 1
 }
 
+/** Runs a lifecycle command and returns the process exit code. */
 export async function runLifecycle(
   command: LifecycleCommand,
   { yes = false }: { yes?: boolean } = {}
-): Promise<void> {
+): Promise<number> {
   if (command === 'status') return status()
 
   const installs = scopeInstallsToInvocation(detectInstalls(await runDetection()))
 
   // Reset stays useful with nothing running — it still archives stray .env files.
-  if (command === 'reset') return reset(await resolveInstall(installs))
+  if (command === 'reset') {
+    await reset(await resolveInstall(installs), yes)
+    return 0
+  }
 
   const install = await resolveInstall(installs)
   if (!install) {
     p.log.warn(`No Sim install detected. Run ${theme.command('npx sim-setup')} first.`)
-    return
+    return 1
   }
   switch (command) {
     case 'start':
-      return start(install)
+      start(install)
+      break
     case 'stop':
-      return stop(install)
+      stop(install)
+      break
     case 'restart':
-      return restart(install)
+      restart(install)
+      break
     case 'update':
-      return update(install, yes)
+      await update(install, yes)
+      break
     case 'logs':
       return showLogs(install)
     case 'down':
-      return down(install)
+      await down(install, yes)
+      break
   }
+  return 0
 }

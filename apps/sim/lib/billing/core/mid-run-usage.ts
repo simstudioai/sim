@@ -14,11 +14,7 @@ import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
 import { resolveSubscriptionUsagePeriod } from '@/lib/billing/core/reporting-period'
-import {
-  readSpendHoldEpoch,
-  reserveSpendHold,
-  type SpendHoldRequest,
-} from '@/lib/billing/core/spend-holds'
+import { readSpendHoldEpoch, reserveSpendHold } from '@/lib/billing/core/spend-holds'
 import {
   checkExecutionUsageLimits,
   USAGE_GATE_SETTLE_TIMEOUT_MS,
@@ -66,8 +62,11 @@ interface MidRunUsageReadOptions {
    * keeps the cached admission.
    */
   uncachedForCappedPayer?: boolean
-  /** The run's hold for a `strict` payer's next call ({@link reserveSpendHold}). */
-  hold?: SpendHoldRequest
+  /**
+   * The run's hold for a `strict` payer's next call ({@link reserveSpendHold}). `amount` is read
+   * as the hold is sent, so a call of the run's that settled during the ledger read is not held.
+   */
+  hold?: { holderId: string; amount: () => number }
 }
 
 /**
@@ -158,11 +157,18 @@ function limitReachedWith(
   return undefined
 }
 
+/**
+ * How many times a reservation reads the ledger before it gives up on other runs' releases landing
+ * between its read and its hold. Each release bumps the payer's epoch, so a payer whose runs keep
+ * finishing could otherwise stop a run that is well within its limit.
+ */
+const MAX_STALE_HOLD_READS = 4
+
 async function readGateVerdict(
   attribution: BillingAttributionSnapshot,
   unrecordedCost: number,
   options: MidRunUsageReadOptions,
-  retryStaleHold = true
+  staleReadsLeft = MAX_STALE_HOLD_READS
 ): Promise<MidRunUsageVerdict> {
   const capped = runCapEnforcement(attribution) === 'strict'
   const hold = capped ? options.hold : undefined
@@ -192,7 +198,7 @@ async function readGateVerdict(
     try {
       outcome = await reserveSpendHold(
         attribution.billingEntity,
-        hold,
+        { holderId: hold.holderId, amount: hold.amount() },
         limit - currentUsage,
         holdEpoch
       )
@@ -202,8 +208,8 @@ async function readGateVerdict(
     }
     // Another run recorded its spend and released its hold after this read: read both again.
     if (outcome === 'stale') {
-      return retryStaleHold
-        ? readGateVerdict(attribution, unrecordedCost, options, false)
+      return staleReadsLeft > 1
+        ? readGateVerdict(attribution, unrecordedCost, options, staleReadsLeft - 1)
         : { status: 'unknown' }
     }
     return outcome === 'granted' ? { status: 'within' } : { status: 'exceeded', scope: 'payer' }

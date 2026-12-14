@@ -97,11 +97,11 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
   if (!canManageBilling || state.billedThroughMarketplace || state.billingLookupFailed) {
     const description = !canManageBilling
       ? hostContext.hostOrganizationId
-        ? `Plans for ${hostContext.workspace.name} are managed by its organization administrators. Contact an organization admin to change this workspace’s plan.`
-        : `Only the owner of ${hostContext.workspace.name} can change this workspace’s plan.`
+        ? `Ask an organization admin to change the plan for ${hostContext.workspace.name}.`
+        : `Only the owner of ${hostContext.workspace.name} can change its plan.`
       : state.billedThroughMarketplace
         ? 'Your subscription is billed through AWS Marketplace, so plans can’t be changed here.'
-        : 'We couldn’t confirm how this workspace is billed.'
+        : 'Failed to load billing for this workspace.'
     const canRetryLookup = canManageBilling && state.billingLookupFailed
 
     return (
@@ -121,7 +121,7 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
                 disabled={state.isRetryingBillingLookup}
                 onClick={state.retryBillingLookup}
               >
-                {state.isRetryingBillingLookup ? 'Retrying…' : 'Try again'}
+                {state.isRetryingBillingLookup ? 'Retrying...' : 'Try again'}
               </Chip>
             )}
           </div>
@@ -151,11 +151,11 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
       if (state.wantsIntervalSwitch) {
         return {
           ...cta,
-          label: `Switch to ${state.isAnnual ? 'Annual' : 'Monthly'}`,
+          label: `Switch to ${state.isAnnual ? 'annual' : 'monthly'}`,
           onClick: () =>
             state
               .handleSwitchInterval(state.isAnnual ? 'year' : 'month')
-              .catch((e) => toast.error(getErrorMessage(e, 'Failed to switch interval'))),
+              .catch((e) => toast.error(getErrorMessage(e, 'Failed to switch billing period'))),
         }
       }
       return { ...cta, onClick: () => {}, disabled: true }

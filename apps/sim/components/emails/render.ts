@@ -32,7 +32,9 @@ import {
   WorkspaceInvitationEmail,
 } from '@/components/emails/invitations'
 import {
+  ConnectionNeedsReconnectEmail,
   DeprecatedModelEmail,
+  MeetingSharedEmail,
   PermissionAccessRequestEmail,
   ScheduleDisabledEmail,
   type SubprocessorChange,
@@ -179,6 +181,14 @@ export async function renderPermissionAccessRequestEmail(params: {
   return await render(PermissionAccessRequestEmail(params))
 }
 
+export async function renderMeetingSharedEmail(params: {
+  ownerName: string
+  meetingTitle: string
+  meetingLink: string
+}): Promise<string> {
+  return await render(MeetingSharedEmail(params))
+}
+
 export async function renderScheduleDisabledEmail(params: {
   recipientName?: string
   resourceName?: string
@@ -187,6 +197,16 @@ export async function renderScheduleDisabledEmail(params: {
   manageLink?: string
 }): Promise<string> {
   return await render(ScheduleDisabledEmail(params))
+}
+
+/** Renders the email telling an owner that a connected account stopped working. */
+export async function renderConnectionNeedsReconnectEmail(params: {
+  recipientName?: string
+  providerName: string
+  connectionName?: string
+  reconnectLink: string
+}): Promise<string> {
+  return await render(ConnectionNeedsReconnectEmail(params))
 }
 
 export async function renderTriggerDisabledEmail(params: {
@@ -203,6 +223,7 @@ export async function renderDeprecatedModelEmail(params: {
   recipientName?: string
   workflowName: string
   model: string
+  successor?: string
   workflowLink?: string
 }): Promise<string> {
   return await render(DeprecatedModelEmail(params))

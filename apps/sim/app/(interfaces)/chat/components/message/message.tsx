@@ -56,6 +56,24 @@ export interface ChatMessage {
   isToolStreaming?: boolean
   attachments?: ChatAttachment[]
   files?: ChatFile[]
+  /** Said about the reply, such as that it was stopped or cut off; never part of its text. */
+  notice?: string
+}
+
+function hasMessageContent({ content }: ChatMessage): boolean {
+  return Boolean(typeof content === 'string' ? content.trim() : content)
+}
+
+/** Whether a message shows anything yet; a reply that has only just started doesn't. */
+export function isMessageVisible(message: ChatMessage): boolean {
+  return Boolean(
+    message.type === 'user' ||
+      hasMessageContent(message) ||
+      message.files?.length ||
+      message.thinking ||
+      message.toolCalls?.length ||
+      message.notice
+  )
 }
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -116,12 +134,9 @@ export const ClientChatMessage = memo(function ClientChatMessage({
   const cleanTextContent = message.content
   const hasThinking = typeof message.thinking === 'string' && message.thinking.length > 0
   const hasToolCalls = Array.isArray(message.toolCalls) && message.toolCalls.length > 0
-  const hasContent = isJsonObject || Boolean((message.content as string).trim())
-  const hasFiles = Boolean(message.files?.length)
+  const hasContent = hasMessageContent(message)
 
-  if (message.type === 'assistant' && !hasContent && !hasFiles && !hasThinking && !hasToolCalls) {
-    return null
-  }
+  if (!isMessageVisible(message)) return null
 
   const content =
     message.type === 'user' ? (
@@ -214,8 +229,7 @@ export const ClientChatMessage = memo(function ClientChatMessage({
             </div>
           )}
 
-          {/* `Sent N file(s)` is a placeholder for attachment-only sends, not user text. */}
-          {message.content && !String(message.content).startsWith('Sent') && (
+          {hasContent && (
             <div className='flex justify-end'>
               <div className='min-w-0 max-w-[90%] rounded-3xl bg-[var(--surface-3)] px-4 py-3 md:max-w-[80%]'>
                 <div className='whitespace-pre-wrap text-[var(--text-primary)] text-base leading-relaxed [overflow-wrap:anywhere]'>
@@ -260,6 +274,14 @@ export const ClientChatMessage = memo(function ClientChatMessage({
                   )}
                 </div>
               )}
+              {message.notice && (
+                <p
+                  role='alert'
+                  className={cn('text-[var(--text-muted)] text-sm', hasContent && 'mt-3')}
+                >
+                  {message.notice}
+                </p>
+              )}
             </div>
             {message.files && message.files.length > 0 && (
               <div className='flex flex-wrap gap-2'>
@@ -274,7 +296,7 @@ export const ClientChatMessage = memo(function ClientChatMessage({
                   <Tooltip.Root>
                     <Tooltip.Trigger asChild>
                       <Button
-                        aria-label={isCopied ? 'Copied!' : 'Copy to clipboard'}
+                        aria-label={isCopied ? 'Copied' : 'Copy to clipboard'}
                         variant='ghost-secondary'
                         className='p-0'
                         onClick={() => {
@@ -291,7 +313,7 @@ export const ClientChatMessage = memo(function ClientChatMessage({
                       </Button>
                     </Tooltip.Trigger>
                     <Tooltip.Content side='top' align='center' sideOffset={5}>
-                      {isCopied ? 'Copied!' : 'Copy to clipboard'}
+                      {isCopied ? 'Copied' : 'Copy to clipboard'}
                     </Tooltip.Content>
                   </Tooltip.Root>
                 )}

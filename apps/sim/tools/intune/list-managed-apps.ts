@@ -15,6 +15,10 @@ import type { ToolConfig } from '@/tools/types'
 
 const MOBILE_APPS_PATH = 'deviceAppManagement/mobileApps'
 
+/** The fields mapIntuneMobileApp reads, so large ones such as `largeIcon` stay out of the page. */
+const MOBILE_APP_SELECT =
+  'id,displayName,description,publisher,developer,owner,isFeatured,publishingState,createdDateTime,lastModifiedDateTime,informationUrl,privacyInformationUrl'
+
 export const intuneListManagedAppsTool: ToolConfig<
   IntuneListManagedAppsParams,
   IntuneListManagedAppsResponse
@@ -31,7 +35,12 @@ export const intuneListManagedAppsTool: ToolConfig<
     ...INTUNE_PAGE_PARAMS,
   },
   request: {
-    url: (params) => buildIntuneCollectionUrl(MOBILE_APPS_PATH, params),
+    url: (params) => {
+      const url = new URL(buildIntuneCollectionUrl(MOBILE_APPS_PATH, params))
+      // A Graph nextLink already carries the first page's $select.
+      if (!params.nextLink?.trim()) url.searchParams.set('$select', MOBILE_APP_SELECT)
+      return url.toString()
+    },
     method: 'GET',
     headers: intuneHeaders,
     redirectPolicy: () => ({ mode: 'standard', sendCredentialsOnCrossOriginRedirect: false }),

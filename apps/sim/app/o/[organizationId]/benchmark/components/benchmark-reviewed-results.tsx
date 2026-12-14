@@ -75,14 +75,14 @@ export function BenchmarkReviewedResults({ run, organizationId }: BenchmarkRevie
               maxLength={2_000}
               rows={4}
               disabled={mutation.isPending}
-              hint={`Your judgment for “${draft.id}” updates the score. The AI assessment is preserved.`}
+              hint={`Your judgment for “${draft.id}” updates the score.`}
             />
             <ChipModalError>{mutation.error?.message}</ChipModalError>
           </ChipModalBody>
           <ChipModalFooter
             onCancel={close}
             primaryAction={{
-              label: mutation.isPending ? 'Saving…' : 'Save review',
+              label: mutation.isPending ? 'Saving...' : 'Save review',
               disabled: mutation.isPending,
               onClick: () =>
                 mutation.mutate(

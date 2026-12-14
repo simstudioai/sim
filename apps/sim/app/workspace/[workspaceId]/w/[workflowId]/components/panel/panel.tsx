@@ -23,7 +23,7 @@ import {
 } from '@sim/emcn'
 import { BubbleChatDelay, Code as CodeIcon, Download, Lock, Plus, Unlock, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
+import { getErrorMessage, toError } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
 import { VariableIcon } from '@/components/icons'
@@ -77,7 +77,7 @@ import {
   useDeleteCopilotChat,
 } from '@/hooks/queries/copilot-chats'
 import { useFolderMap } from '@/hooks/queries/folders'
-import { isWorkflowEffectivelyLocked } from '@/hooks/queries/utils/folder-tree'
+import { canDuplicateAny, isWorkflowEffectivelyLocked } from '@/hooks/queries/utils/folder-tree'
 import { fetchWorkflowSourceText } from '@/hooks/queries/workflow-source'
 import { useDuplicateWorkflowMutation, useWorkflowMap } from '@/hooks/queries/workflows'
 import { useCollaborativeWorkflow } from '@/hooks/use-collaborative-workflow'
@@ -186,7 +186,7 @@ export const Panel = memo(function Panel() {
 
   // Hooks
   const userPermissions = useUserPermissionsContext()
-  const { config: permissionConfig } = usePermissionConfig()
+  const { isCapabilityAllowed } = usePermissionConfig()
 
   /**
    * The Chat tab is hidden when the deployment has Chat off, or when the user's
@@ -194,7 +194,7 @@ export const Panel = memo(function Panel() {
    * `hidden`, so a persisted `activeTab: 'copilot'` would hide all of them and
    * paint an empty panel — resolve it to the toolbar instead.
    */
-  const isCopilotTabAvailable = chatEnabled && !permissionConfig.hideCopilot
+  const isCopilotTabAvailable = chatEnabled && isCapabilityAllowed('copilot.use')
   const activeTab: PanelTab =
     storedActiveTab === 'copilot' && !isCopilotTabAvailable ? 'toolbar' : storedActiveTab
   /**
@@ -329,6 +329,9 @@ export const Panel = memo(function Panel() {
   const currentWorkflow = activeWorkflowId ? workflows[activeWorkflowId] : null
   const workflowLocked = isWorkflowEffectivelyLocked(currentWorkflow, folders)
   const canMutateWorkflow = userPermissions.canEdit && !workflowLocked
+  const isInLockedFolder = Boolean(
+    currentWorkflow && !canDuplicateAny([currentWorkflow], [], folders)
+  )
   const { isSnapshotView } = useCurrentWorkflow()
 
   const {
@@ -708,6 +711,7 @@ export const Panel = memo(function Panel() {
       logger.info('Workflow exported as JSON')
     } catch (error) {
       logger.error('Failed to export workflow as JSON:', error)
+      toast.error('Failed to export workflow')
     } finally {
       setIsExporting(false)
       setIsMenuOpen(false)
@@ -725,7 +729,7 @@ export const Panel = memo(function Panel() {
       downloadFile(source, filename, 'text/typescript')
     } catch (error) {
       logger.error('Failed to download workflow source', { error })
-      toast.error("Couldn't download the code")
+      toast.error('Failed to download code')
     } finally {
       setIsExporting(false)
       setIsMenuOpen(false)
@@ -757,6 +761,9 @@ export const Panel = memo(function Panel() {
       }
     } catch (error) {
       logger.error('Error duplicating workflow:', error)
+      toast.error(`Failed to duplicate "${sourceWorkflow.name}"`, {
+        description: getErrorMessage(error, 'Try again.'),
+      })
     } finally {
       setIsDuplicating(false)
       setIsMenuOpen(false)
@@ -913,7 +920,7 @@ export const Panel = memo(function Panel() {
                       disabled={!hasBlocks || workflowLocked}
                       title={
                         workflowLocked
-                          ? 'Workflow is locked at the row or folder level — release it from the workflow notification or folder menu'
+                          ? 'Workflow is locked. Unlock it from the workflow notification or folder menu.'
                           : undefined
                       }
                     >
@@ -937,7 +944,11 @@ export const Panel = memo(function Panel() {
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={handleDuplicateWorkflow}
-                    disabled={!userPermissions.canEdit || isDuplicating}
+                    disabled={!userPermissions.canEdit || isDuplicating || isInLockedFolder}
+                    title={
+                      isInLockedFolder ? 'Unlock the containing folder to duplicate' : undefined
+                    }
+                    className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-default'
                   >
                     <Duplicate />
                     Duplicate workflow
@@ -1213,18 +1224,18 @@ export const Panel = memo(function Panel() {
       <ChipConfirmModal
         open={isDeleteModalOpen}
         onOpenChange={setIsDeleteModalOpen}
-        srTitle='Delete Workflow'
-        title='Delete Workflow'
+        srTitle='Delete workflow'
+        title='Delete workflow'
         defaultAction='dismiss'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: currentWorkflow?.name ?? 'this workflow', bold: true },
           '? ',
           {
-            text: 'All associated blocks, executions, and configuration will be removed.',
+            text: 'Its API, chat, schedules, and triggers will stop working.',
             error: true,
           },
-          ' You can restore it from Recently Deleted in Settings.',
+          ' Past runs stay in Logs. You can restore it from Recently deleted in Settings, but must redeploy it.',
         ]}
         confirm={{
           label: 'Delete',

@@ -71,7 +71,7 @@ export function OrganizationAccountInviteModal({
       setDeliveryError(
         result.sentCount > 0
           ? `${result.sentCount} sent. ${failures.length} failed: ${failures.map((item) => item.email).join(', ')}`
-          : `No invitations were sent: ${failures.map((item) => `${item.email} (${item.error})`).join(', ')}`
+          : `No requests were sent: ${failures.map((item) => `${item.email} (${item.error})`).join(', ')}`
       )
     } catch {
       return
@@ -100,7 +100,7 @@ export function OrganizationAccountInviteModal({
         />
         <ChipModalError>
           {deliveryError ??
-            (invite.error ? getErrorMessage(invite.error, 'Failed to send invitations') : null)}
+            (invite.error ? getErrorMessage(invite.error, 'Failed to send requests') : null)}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter

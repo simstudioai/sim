@@ -2,7 +2,7 @@ import { ADMIN_API_ACTOR_ID, AuditAction, AuditResourceType, recordAudit } from 
 import { db } from '@sim/db'
 import { folder as folderTable, workflow } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
-import { type AdminUseCaseArgs, defineAdminUseCase, requireAdmin } from '@/lib/admin/operation'
+import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 import {
   exportArchiveFilename,
   type FolderExportPayload,
@@ -12,7 +12,6 @@ import {
 } from '@/lib/admin/workflows/export'
 import { adminWorkspaceOperations } from '@/lib/admin/workspaces/operations'
 import { requireAdminWorkspace } from '@/lib/admin/workspaces/records'
-import type { OperationUseCase } from '@/lib/core/application'
 import { exportWorkspaceToZip } from '@/lib/workflows/operations/import-export'
 
 interface AdminWorkspaceExportInput {
@@ -44,7 +43,11 @@ type AdminWorkspaceExport =
     }
   | { format: 'zip'; archive: ArrayBuffer; filename: string }
 
-const exportWorkspace = defineAdminUseCase(
+/**
+ * Exporting records an audit entry, so a `HEAD` runs only `authorize`: the Admin access check and
+ * the workspace lookup, without exporting or auditing.
+ */
+export const exportAdminWorkspace = defineAdminUseCase(
   adminWorkspaceOperations.export,
   async ({
     input,
@@ -120,21 +123,10 @@ const exportWorkspace = defineAdminUseCase(
       request,
     })
     return result
+  },
+  {
+    async authorize({ input }) {
+      await requireAdminWorkspace(input.workspaceId, { includeArchived: true })
+    },
   }
 )
-
-/**
- * Exporting records an audit entry, so a `HEAD` runs only {@link exportAdminWorkspace}'s
- * `authorize`: the Admin access check and the workspace lookup, without exporting or auditing.
- */
-export const exportAdminWorkspace: OperationUseCase<
-  typeof adminWorkspaceOperations.export,
-  AdminWorkspaceExportInput,
-  AdminWorkspaceExport
-> = {
-  ...exportWorkspace,
-  async authorize({ principal, input }) {
-    requireAdmin(principal, adminWorkspaceOperations.export.access)
-    await requireAdminWorkspace(input.workspaceId, { includeArchived: true })
-  },
-}

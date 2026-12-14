@@ -2,6 +2,7 @@ import { normalizeEmail } from '@sim/utils/string'
 import { fetchAppConfigProfile } from '@/lib/core/config/appconfig'
 import { env } from '@/lib/core/config/env'
 import { isAppConfigEnabled } from '@/lib/core/config/env-flags'
+import { emailDomain } from '@/lib/messaging/email/disposable'
 
 /**
  * Name of the AppConfig configuration profile holding the signup/login gating
@@ -50,6 +51,25 @@ export function isEmailBlockedByAccessControl(
   const normalized = normalizeEmail(email)
   if (config.blockedEmails.includes(normalized)) return true
   return isEmailInDenylist(normalized, config.blockedSignupDomains)
+}
+
+/**
+ * True when the email may hold an account and sign in: not blocked, and on the login allowlist
+ * when one is configured. Call it wherever the address becomes known, because a social or SSO
+ * sign-in request carries none.
+ */
+export function isEmailAdmittedByAccessControl(
+  email: string | undefined | null,
+  config: AccessControlConfig
+): boolean {
+  if (isEmailBlockedByAccessControl(email, config)) return false
+  const { allowedLoginEmails, allowedLoginDomains } = config
+  if (allowedLoginEmails.length === 0 && allowedLoginDomains.length === 0) return true
+  if (!email) return false
+  const normalized = normalizeEmail(email)
+  return (
+    allowedLoginEmails.includes(normalized) || allowedLoginDomains.includes(emailDomain(normalized))
+  )
 }
 
 function normalizeList(values: unknown): string[] {

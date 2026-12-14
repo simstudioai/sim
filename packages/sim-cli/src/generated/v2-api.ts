@@ -2155,7 +2155,6 @@ type CancelOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -2530,7 +2529,6 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -3116,6 +3114,7 @@ export type CreateCredentialConnectionBody =
         | 'microsoft-dataverse'
         | 'microsoft-excel'
         | 'microsoft-intune'
+        | 'microsoft-onenote'
         | 'microsoft-planner'
         | 'microsoft-powerbi'
         | 'microsoft-teams'
@@ -3930,7 +3929,6 @@ export type CreateOrganizationAccessRequestBody = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -4011,7 +4009,6 @@ type CreateOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -4148,8 +4145,27 @@ export type CreatePermissionGroupBody = {
     defaultAgentModel?: string | null
     deniedAccessRequests?: Array<string>
     disableComputerUse?: boolean
-    allowedOAuthClientOrigins?: Array<string> | null
-    disableLocalOAuthClients?: boolean
+    allowedOAuthApps?: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
+    deniedModelVendors?: Array<'cohere' | 'falai'>
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4207,8 +4223,27 @@ type CreatePermissionGroupResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
-    allowedOAuthClientOrigins: Array<string> | null
-    disableLocalOAuthClients: boolean
+    allowedOAuthApps: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string
@@ -5631,7 +5666,6 @@ export type CreateWorkspaceAccessRequestBody = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -5712,7 +5746,6 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -6792,7 +6825,6 @@ type DiscoverOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -6902,7 +6934,6 @@ type DiscoverWorkspaceAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -8615,8 +8646,27 @@ type GetPermissionGroupResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
-    allowedOAuthClientOrigins: Array<string> | null
-    disableLocalOAuthClients: boolean
+    allowedOAuthApps: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string
@@ -9058,6 +9108,9 @@ export type GetSelectorBody = {
     | 'microsoft.teams'
     | 'microsoft.chats'
     | 'microsoft.channels'
+    | 'microsoft.onenote.notebooks'
+    | 'microsoft.onenote.sections'
+    | 'microsoft.onenote.pages'
     | 'microsoft.planner'
     | 'onedrive.files'
     | 'onedrive.folders'
@@ -11095,8 +11148,27 @@ type GetWorkspacePermissionConfigResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
-    allowedOAuthClientOrigins: Array<string> | null
-    disableLocalOAuthClients: boolean
+    allowedOAuthApps: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   } | null
   entitled: boolean
   organizationId: string | null
@@ -12654,7 +12726,6 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -12764,7 +12835,6 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -12875,7 +12945,6 @@ type ListOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -13280,8 +13349,27 @@ type ListPermissionGroupsResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
-    allowedOAuthClientOrigins: Array<string> | null
-    disableLocalOAuthClients: boolean
+    allowedOAuthApps: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string
@@ -13636,6 +13724,9 @@ export type ListSelectorBody = {
     | 'microsoft.teams'
     | 'microsoft.chats'
     | 'microsoft.channels'
+    | 'microsoft.onenote.notebooks'
+    | 'microsoft.onenote.sections'
+    | 'microsoft.onenote.pages'
     | 'microsoft.planner'
     | 'onedrive.files'
     | 'onedrive.folders'
@@ -15679,7 +15770,6 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
             | 'disableOAuthAppAccess'
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
-            | 'disableLocalOAuthClients'
         }
       | {
           kind: 'integration'
@@ -15772,8 +15862,8 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       | 'disableKnowledgeBaseExport'
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
-      | 'allowedOAuthClientOrigins'
-      | 'disableLocalOAuthClients'
+      | 'allowedOAuthApps'
+      | 'deniedModelVendors'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -15841,7 +15931,6 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
             | 'disableOAuthAppAccess'
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
-            | 'disableLocalOAuthClients'
         }
       | {
           kind: 'integration'
@@ -15934,8 +16023,8 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       | 'disableKnowledgeBaseExport'
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
-      | 'allowedOAuthClientOrigins'
-      | 'disableLocalOAuthClients'
+      | 'allowedOAuthApps'
+      | 'deniedModelVendors'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -17653,7 +17742,6 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -19456,8 +19544,27 @@ export type UpdatePermissionGroupBody = {
     defaultAgentModel?: string | null
     deniedAccessRequests?: Array<string>
     disableComputerUse?: boolean
-    allowedOAuthClientOrigins?: Array<string> | null
-    disableLocalOAuthClients?: boolean
+    allowedOAuthApps?: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
+    deniedModelVendors?: Array<'cohere' | 'falai'>
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -19515,8 +19622,27 @@ type UpdatePermissionGroupResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
-    allowedOAuthClientOrigins: Array<string> | null
-    disableLocalOAuthClients: boolean
+    allowedOAuthApps: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string
@@ -24528,6 +24654,9 @@ export const V2_OPERATIONS = {
           'microsoft.teams',
           'microsoft.chats',
           'microsoft.channels',
+          'microsoft.onenote.notebooks',
+          'microsoft.onenote.sections',
+          'microsoft.onenote.pages',
           'microsoft.planner',
           'onedrive.files',
           'onedrive.folders',
@@ -27078,6 +27207,9 @@ export const V2_OPERATIONS = {
           'microsoft.teams',
           'microsoft.chats',
           'microsoft.channels',
+          'microsoft.onenote.notebooks',
+          'microsoft.onenote.sections',
+          'microsoft.onenote.pages',
           'microsoft.planner',
           'onedrive.files',
           'onedrive.folders',

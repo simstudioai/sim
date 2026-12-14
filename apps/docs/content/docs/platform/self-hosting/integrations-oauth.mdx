@@ -46,7 +46,7 @@ Use one [Entra app registration](https://learn.microsoft.com/en-us/entra/identit
 
 | Environment variables | Provider IDs |
 | --- | --- |
-| `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` | `outlook`, `onedrive`, `sharepoint`, `microsoft-teams`, `microsoft-excel`, `microsoft-word`, `microsoft-planner`, `microsoft-powerbi`, `microsoft-dataverse`, `microsoft-ad`, `microsoft-intune` |
+| `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` | `outlook`, `onedrive`, `sharepoint`, `microsoft-teams`, `microsoft-excel`, `microsoft-word`, `microsoft-onenote`, `microsoft-planner`, `microsoft-powerbi`, `microsoft-dataverse`, `microsoft-ad`, `microsoft-intune` |
 
 1. Create or select the app under **Entra ID → App registrations**. Choose the account types appropriate for the connectors you will use.
 2. Under **Authentication**, register each connector callback as a **Web** redirect URI. If using Sim login, also register `/api/auth/callback/microsoft`.

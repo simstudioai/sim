@@ -25,7 +25,6 @@ const hoisted = vi.hoisted(() => ({
   foreignTargets: vi.fn(),
   clamp: vi.fn(),
   invalidateSession: vi.fn(),
-  invalidateSecurity: vi.fn(),
 }))
 
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
@@ -35,9 +34,6 @@ vi.mock('@/lib/billing/retention', () => ({
 vi.mock('@/lib/auth/session-policy', () => ({
   eagerClampOrgSessions: hoisted.clamp,
   invalidateSessionPolicyCache: hoisted.invalidateSession,
-}))
-vi.mock('@/lib/auth/security-policy', () => ({
-  invalidateSecurityPolicyVersionCache: hoisted.invalidateSecurity,
 }))
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@sim/audit', () => auditMock)
@@ -238,7 +234,6 @@ describe('organization configuration behavior', () => {
       expect.anything()
     )
     expect(mocks.invalidateSession).not.toHaveBeenCalled()
-    expect(mocks.invalidateSecurity).not.toHaveBeenCalled()
     expect(mocks.audit).not.toHaveBeenCalled()
   })
 })

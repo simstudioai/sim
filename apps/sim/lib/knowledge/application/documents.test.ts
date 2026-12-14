@@ -19,6 +19,7 @@ import {
   knowledgeDocumentsServiceMock,
   knowledgeDocumentsServiceMockFns,
 } from '@sim/testing/mocks/knowledge-documents-service.mock'
+import { knowledgeProcessingOutboxEventMock } from '@sim/testing/mocks/knowledge-processing-outbox-event.mock'
 import {
   knowledgeTagsServiceMock,
   knowledgeTagsServiceMockFns,
@@ -52,6 +53,11 @@ vi.mock('@/lib/knowledge/application/contexts', () => knowledgeContextsMock)
 vi.mock('@/lib/knowledge/documents/service', () => knowledgeDocumentsServiceMock)
 
 vi.mock('@/lib/knowledge/tags/service', () => knowledgeTagsServiceMock)
+
+vi.mock(
+  '@/lib/knowledge/documents/processing-outbox-event',
+  () => knowledgeProcessingOutboxEventMock
+)
 
 vi.mock('@/lib/knowledge/orchestration/documents', () => ({
   performUploadKnowledgeDocument: hoisted.performSingleUpload,

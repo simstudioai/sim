@@ -25,7 +25,10 @@ import {
 } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
-import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
+import {
+  isCapabilityWithheldForUser,
+  isOAuthClientWithheldForUser,
+} from '@/lib/permission-groups/user-scope.server'
 import {
   type ActiveWorkspaceApplicationContext,
   loadActiveWorkspaceApplicationContext,
@@ -111,11 +114,14 @@ async function resolveBillingReadScope(
      * caller is in no organization or no group governs them.
      */
     if (isUserCredentialPrincipal(principal)) {
-      if (await isCapabilityWithheldForUser(principal.userId, 'personal_api_key.use')) {
+      if (
+        principal.kind === 'personal_api_key' &&
+        (await isCapabilityWithheldForUser(principal.userId, 'personal_api_key.use'))
+      ) {
         throw new PersonalApiKeysDisabledError()
       }
       /**
-       * permission-group-enforced: cli.use, oauth_apps.use — an OAuth token reads the account's
+       * permission-group-enforced: cli.use, oauth_apps.use, oauth_apps.client — an OAuth token reads the account's
        * plan, balance and usage here without naming a workspace, so the
        * workspace-scoped check in the funnel never sees it.
        */
@@ -131,6 +137,12 @@ async function resolveBillingReadScope(
         (await isCapabilityWithheldForUser(principal.userId, 'cli.use'))
       ) {
         refuseCapability('cli.use')
+      }
+      if (
+        principal.kind === 'oauth_access_token' &&
+        (await isOAuthClientWithheldForUser(principal.userId, principal.clientId))
+      ) {
+        refuseCapability('oauth_apps.client')
       }
     }
     return { kind: 'account', userId: principal.userId }

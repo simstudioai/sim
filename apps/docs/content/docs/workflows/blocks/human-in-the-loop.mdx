@@ -8,6 +8,8 @@ import { BlockPreview, WorkflowPreview, HITL_APPROVAL_WORKFLOW, HITL_MULTISTAGE_
 
 The **Human** block pauses a run until a person submits input. Use it for approvals, feedback, or correcting extracted data. The pause has no automatic response timeout; it remains pending until resumed or cancelled.
 
+A Human block can't run inside a workflow that another workflow calls yet; see [Workflow](/workflows/blocks/workflow#approvals-and-async-waits).
+
 <BlockPreview type="human_in_the_loop" />
 
 ## Approve before an action

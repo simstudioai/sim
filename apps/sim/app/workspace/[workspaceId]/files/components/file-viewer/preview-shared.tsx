@@ -30,7 +30,7 @@ export const UnsupportedPreview = memo(function UnsupportedPreview({
         Preview not available{reason ? '' : ext ? ` for .${ext} files` : ' for this file'}
       </p>
       <p className='text-[var(--text-muted)] text-small'>
-        {reason ?? 'Use the download button to view this file'}
+        {reason ?? 'Download this file to view it'}
       </p>
     </div>
   )
@@ -109,7 +109,7 @@ export function resolvePreviewError(
   // legacy file with no artifact. Give a clear, actionable message instead of a
   // generic fetch error.
   if (fetchError?.name === 'DocNotReadyError') {
-    return "Couldn't generate this document preview. Re-run the file generation to rebuild it."
+    return 'Failed to generate this preview. Generate the file again.'
   }
   if (fetchError) return fetchError.message
   return renderError

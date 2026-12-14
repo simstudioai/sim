@@ -1,6 +1,7 @@
 import { copyFileSync, readFileSync } from 'node:fs'
 import type {
   DesktopZoomPercent,
+  MeetingShortcut,
   QuickChatShortcut,
   TerminalAppearanceTheme,
 } from '@sim/desktop-bridge'
@@ -99,6 +100,12 @@ export interface DesktopSettings {
   preventSleepWhileRunning?: boolean
   /** Global shortcut for the quick chat window; null is off, absent is the platform default. */
   quickChatShortcut?: QuickChatShortcut | null
+  /** Global shortcuts for meetings; null or absent is off. */
+  meetingRecordShortcut?: MeetingShortcut | null
+  meetingHideShortcut?: MeetingShortcut | null
+  /** Where the recording pill was left, and whether the meeting window fills the screen's edge. */
+  meetingPillPosition?: { x: number; y: number }
+  meetingWindowDocked?: boolean
   /** Native app access is opt-in and cleared when the signed-in account changes. */
   computerUseEnabled?: boolean
   /** Ask before operating an app for the first time; by default every unprotected app is allowed. */

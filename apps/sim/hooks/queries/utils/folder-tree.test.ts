@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canDuplicateAny,
   findLockedAncestorFolder,
   getFolderPath,
   isFolderOrAncestorLocked,
@@ -70,5 +71,24 @@ describe('isWorkflowEffectivelyLocked', () => {
       be: makeFolder({ id: 'be', parentId: 'eng' }),
     }
     expect(isWorkflowEffectivelyLocked({ locked: false, folderId: 'be' }, folders)).toBe(true)
+  })
+})
+
+describe('canDuplicateAny', () => {
+  const folders = {
+    locked: makeFolder({ id: 'locked', locked: true }),
+    inside: makeFolder({ id: 'inside', parentId: 'locked' }),
+  }
+
+  it('allows a locked folder that is not inside another locked folder', () => {
+    expect(canDuplicateAny([], ['locked'], folders)).toBe(true)
+  })
+
+  it('refuses items inside a locked folder', () => {
+    expect(canDuplicateAny([{ folderId: 'inside' }], ['inside'], folders)).toBe(false)
+  })
+
+  it('allows a selection while any item in it can be duplicated', () => {
+    expect(canDuplicateAny([{ folderId: 'locked' }, { folderId: null }], [], folders)).toBe(true)
   })
 })

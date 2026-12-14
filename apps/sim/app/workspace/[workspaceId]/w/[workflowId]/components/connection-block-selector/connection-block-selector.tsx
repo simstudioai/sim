@@ -479,7 +479,7 @@ export function ConnectionBlockSelector({ id, data }: NodeProps<ConnectionBlockS
             )}
           >
             <Command.Empty className='flex items-center justify-center px-4 py-8 text-center text-[var(--text-subtle)] text-sm'>
-              No blocks found.
+              No blocks found
             </Command.Empty>
             {isSearching ? (
               searchResults.length > 0 && (

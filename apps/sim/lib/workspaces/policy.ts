@@ -135,8 +135,8 @@ export interface WorkspaceCreationPolicy {
 
 /**
  * The acting user's row is gone, so no workspace can reference it. Reached
- * when a request still carrying a cached session cookie arrives after the
- * account was deleted; the caller should answer as unauthenticated.
+ * when the account is deleted while a request it authenticated is still in
+ * flight; the caller should answer as unauthenticated.
  */
 export class WorkspaceOwnerMissingError extends Error {
   constructor(userId: string) {

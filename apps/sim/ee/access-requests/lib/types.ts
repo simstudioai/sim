@@ -87,3 +87,10 @@ export type AccessRequestPreview = Omit<
       }
     | { resolutionKind: 'usage_limit'; group: null; currentLimitCredits: number | null }
   )
+
+/** The kinds a list can send a viewer to request, and what the catalog calls each. */
+export const ACCESS_REQUEST_CATALOG_KINDS = {
+  provider: 'model providers',
+} as const
+
+export type AccessRequestCatalogKind = keyof typeof ACCESS_REQUEST_CATALOG_KINDS

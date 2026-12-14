@@ -177,7 +177,7 @@ function LiveSearchResults({
       )}
       {!data?.live && data?.retrieval.status === 'partial' && (
         <p className='px-2 py-1 text-[var(--text-muted)] text-caption'>
-          Coverage is incomplete. Narrow the query or ask Assistant to refine it.
+          Results are incomplete. Try a narrower search.
         </p>
       )}
       <div

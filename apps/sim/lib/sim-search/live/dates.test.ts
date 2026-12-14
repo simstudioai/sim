@@ -148,21 +148,19 @@ describe('generic live search dates', () => {
     api.json
       .mockResolvedValueOnce({
         ok: true,
-        messages: [{ ts: '1790060400.000001', text: 'reply' }],
-        has_more: true,
+        messages: [
+          { ts: '1789974000.000001', thread_ts: '1789974000.000001', text: 'root' },
+          { ts: '1790060400.000001', thread_ts: '1789974000.000001', text: 'reply' },
+        ],
       })
       .mockResolvedValueOnce({
         ok: true,
         permalink: 'https://workspace.slack.com/archives/C123/p1790060400000001',
       })
     const read = await readSlack(api, '1790060400.000001', 'C123', undefined, '1789974000.000001')
-    expect(api.json.mock.calls[1]?.[1].query).toMatchObject({
-      ts: '1789974000.000001',
-      oldest: '1790060400.000001',
-      inclusive: 'true',
-    })
+    expect(api.json.mock.calls[1]?.[1].query).toMatchObject({ ts: '1789974000.000001' })
     expect(read.modifiedAt).toBe(result.documents[0]?.modifiedAt)
-    expect(read.content).toContain('Thread continues')
+    expect(read.content).toContain('reply')
     expect(api.json).toHaveBeenCalledTimes(3)
   })
 })

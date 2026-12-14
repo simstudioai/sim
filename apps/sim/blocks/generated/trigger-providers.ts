@@ -42,6 +42,7 @@ export const TRIGGER_PROVIDERS: readonly string[] = [
   'linq',
   'monaco',
   'monday',
+  'microsoft-ad',
   'microsoft-teams',
   'notion',
   'otter',

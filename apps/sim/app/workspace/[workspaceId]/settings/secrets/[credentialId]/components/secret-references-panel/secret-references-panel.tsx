@@ -82,10 +82,7 @@ export function SecretReferencesPanel({
 
   if (shadowed) {
     return (
-      <SettingsEmptyState variant='inline'>
-        Overridden by a workspace variable, so every reference to this name resolves to that
-        variable instead.
-      </SettingsEmptyState>
+      <SettingsEmptyState variant='inline'>Overridden by a workspace variable.</SettingsEmptyState>
     )
   }
 

@@ -50,8 +50,8 @@ import '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown
 const BODY_PORTAL: React.RefObject<HTMLDivElement | null> = { current: null }
 
 function warnRichMarkdownPasteLimit() {
-  toast.warning('Paste is too large for rich-text editing', {
-    description: `Keep this document under ${formatPasteLimit(PASTE_LIMITS.RICH_MARKDOWN_BYTES)}, or import the content as a file.`,
+  toast.warning('Paste is too large', {
+    description: `Keep this document under ${formatPasteLimit(PASTE_LIMITS.RICH_MARKDOWN_BYTES)}, or import it as a file.`,
   })
 }
 
@@ -137,7 +137,7 @@ interface RichMarkdownFieldProps {
 function LoadedRichMarkdownField({
   value,
   onChange,
-  placeholder = "Write something, or press '/' for commands…",
+  placeholder = "Write something, or press '/' for commands...",
   disabled = false,
   isStreaming = false,
   autoFocus = false,

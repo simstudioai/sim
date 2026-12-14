@@ -5,7 +5,6 @@ import { Loader } from '@sim/emcn/icons'
 interface BenchmarkStepProps {
   number: number
   title: string
-  description: string
   pending?: boolean
   action?: ReactNode
   children?: ReactNode
@@ -14,7 +13,6 @@ interface BenchmarkStepProps {
 export function BenchmarkStep({
   number,
   title,
-  description,
   pending = false,
   action,
   children,
@@ -43,7 +41,6 @@ export function BenchmarkStep({
           <h2 id={`benchmark-step-${number}`} className='text-[var(--text-primary)] text-base'>
             {title}
           </h2>
-          <p className='mt-1 text-[var(--text-muted)] text-small'>{description}</p>
         </div>
         {action}
       </div>

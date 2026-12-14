@@ -85,9 +85,7 @@ function getSlashCommandsError(commands: readonly SlackSlashCommandDraft[]): str
 }
 
 function getAgentDescriptionError(description: string): string | null {
-  return description.trim().length > 300
-    ? 'Slack Agent View descriptions must be 300 characters or fewer.'
-    : null
+  return description.trim().length > 300 ? 'Descriptions must be 300 characters or fewer.' : null
 }
 
 interface ConnectSlackBotModalProps {
@@ -249,7 +247,7 @@ export function ConnectSlackBotModal({
       setCreated(true)
       onCreated?.(credentialId)
     } catch (err: unknown) {
-      setCreateError(getErrorMessage(err, 'Could not connect the Slack bot.'))
+      setCreateError(getErrorMessage(err, 'Failed to connect the Slack bot. Try again.'))
       logger.error('Failed to add custom Slack bot credential', err)
     }
   }
@@ -403,7 +401,7 @@ function StepConfigure({
         value={appDescription}
         onChange={onAppDescriptionChange}
         placeholder={
-          reconnect ? 'Optional description' : "Optional — shown on the bot's Slack profile"
+          reconnect ? 'Optional description' : "Optional, shown on the bot's Slack profile"
         }
         maxLength={140}
         error={descriptionError}
@@ -414,7 +412,7 @@ function StepConfigure({
           title='Additional permissions'
           hint={
             allSelected
-              ? 'All additional permissions enabled — the bot can read messages, react, access files and users, and people can authorize it through Connected accounts.'
+              ? 'The bot can read messages, react, access files and users, and people can authorize it through Connected accounts.'
               : undefined
           }
         >
@@ -534,10 +532,7 @@ function StepCreate({ manifestJson, createAppUrl, reconnect }: StepCreateProps) 
           </a>
           .
         </SubStep>
-        <SubStep n={2}>
-          Keep its existing App Manifest and permissions. Reconnecting updates only the credentials
-          saved in Sim.
-        </SubStep>
+        <SubStep n={2}>Leave its app manifest and permissions unchanged.</SubStep>
       </SubStepList>
     )
   }
@@ -546,7 +541,7 @@ function StepCreate({ manifestJson, createAppUrl, reconnect }: StepCreateProps) 
     <div className='space-y-4'>
       <SubStepList>
         <SubStep n={1}>
-          <div>Open Slack with the manifest for your selected permissions already filled in:</div>
+          <div>Open Slack with your selected permissions already filled in:</div>
           <div className='mt-2'>
             <SlackAppManifest manifest={manifestJson} createAppUrl={createAppUrl} />
           </div>
@@ -644,7 +639,7 @@ function StepDone({ searchOnly, pending, created, error, onRetry }: StepDoneProp
     return (
       <div className='flex flex-col items-center gap-3 py-10 text-center'>
         <Loader className='size-6 animate-spin text-[var(--text-muted)]' />
-        <p className='text-[var(--text-secondary)] text-sm'>Verifying your bot and connecting…</p>
+        <p className='text-[var(--text-secondary)] text-sm'>Connecting your bot...</p>
       </div>
     )
   }
@@ -666,7 +661,7 @@ function StepDone({ searchOnly, pending, created, error, onRetry }: StepDoneProp
           <p className='max-w-sm text-[var(--text-secondary)] text-sm leading-relaxed'>
             {searchOnly
               ? 'Click Done to verify member access.'
-              : "It's now selectable in Slack triggers and actions across this workspace. Click Done to finish."}
+              : 'You can now use it in Slack triggers and actions in this workspace.'}
           </p>
         </div>
       </div>

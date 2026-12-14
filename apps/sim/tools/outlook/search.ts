@@ -5,8 +5,27 @@ import type {
   OutlookSearchResponse,
 } from '@/tools/outlook/types'
 import { OUTLOOK_MESSAGE_OUTPUT_PROPERTIES } from '@/tools/outlook/types'
-import { cleanOutlookMessage } from '@/tools/outlook/utils'
+import { assertOutlookMessagesContinuation, cleanOutlookMessage } from '@/tools/outlook/utils'
+import { getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 import type { ToolConfig } from '@/tools/types'
+
+/**
+ * Largest page this tool requests. Graph allows `$top` up to 1,000 and returns at most 1,000
+ * `$search` results, but each message carries its full body, so larger result sets are read page by
+ * page through `pageToken`.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/search-query-parameter
+ */
+const MAX_SEARCH_PAGE_SIZE = 100
+
+/**
+ * Wraps a query as a Graph `$search` clause: the whole clause in double quotes, with embedded
+ * backslashes and double quotes escaped, so phrases and KQL such as `from:alice "q3 report"`
+ * survive intact.
+ */
+function toSearchClause(query: string): string {
+  return `"${query.replace(/[\\"]/g, '\\$&')}"`
+}
 
 export const outlookSearchTool: ToolConfig<OutlookSearchParams, OutlookSearchResponse> = {
   id: 'outlook_search',
@@ -39,25 +58,33 @@ export const outlookSearchTool: ToolConfig<OutlookSearchParams, OutlookSearchRes
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Maximum number of messages to retrieve (default: 10, max: 25)',
+      description: `Maximum number of messages per page (default: 10, max: ${MAX_SEARCH_PAGE_SIZE})`,
+    },
+    pageToken: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'nextLink from a previous search to fetch the next page of results',
     },
   },
 
   request: {
     url: (params) => {
-      const rawQuery = params.query?.trim()
-      if (!rawQuery) {
-        throw new Error('A search query is required')
+      if (params.pageToken) {
+        return assertOutlookMessagesContinuation(params.pageToken, { search: true })
       }
-      const query = rawQuery.replace(/"/g, ' ').trim()
+      const query = params.query?.trim()
       if (!query) {
         throw new Error('A search query is required')
       }
       const maxResults = params.maxResults
-        ? Math.max(1, Math.min(Math.abs(Number(params.maxResults)), 25))
+        ? Math.max(
+            1,
+            Math.min(Math.floor(Math.abs(Number(params.maxResults))), MAX_SEARCH_PAGE_SIZE)
+          )
         : 10
       const searchParams = new URLSearchParams({
-        $search: `"${query}"`,
+        $search: toSearchClause(query),
         $top: String(maxResults),
       })
       return `https://graph.microsoft.com/v1.0/me/messages?${searchParams.toString()}`
@@ -76,6 +103,7 @@ export const outlookSearchTool: ToolConfig<OutlookSearchParams, OutlookSearchRes
   transformResponse: async (response: Response) => {
     const data: OutlookMessagesResponse = await response.json()
     const messages = data.value || []
+    const nextLink = getGraphNextPageUrl(data) ?? null
 
     if (messages.length === 0) {
       return {
@@ -83,6 +111,7 @@ export const outlookSearchTool: ToolConfig<OutlookSearchParams, OutlookSearchRes
         output: {
           message: 'No matching messages found.',
           results: [],
+          nextLink,
         },
       }
     }
@@ -94,6 +123,7 @@ export const outlookSearchTool: ToolConfig<OutlookSearchParams, OutlookSearchRes
       output: {
         message: `Found ${cleanedMessages.length} matching message(s).`,
         results: cleanedMessages,
+        nextLink,
       },
     }
   },
@@ -107,6 +137,12 @@ export const outlookSearchTool: ToolConfig<OutlookSearchParams, OutlookSearchRes
         type: 'object',
         properties: OUTLOOK_MESSAGE_OUTPUT_PROPERTIES,
       },
+    },
+    nextLink: {
+      type: 'string',
+      description: 'Pass as pageToken to fetch the next page; null on the last page',
+      optional: true,
+      nullable: true,
     },
   },
 }

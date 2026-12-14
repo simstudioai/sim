@@ -158,7 +158,7 @@ export function LiveSearchSettings() {
         !secretSource &&
         !search &&
         !(accounts.data && assistantAccountOptions(accounts.data, search).visible.length) ? (
-        <SettingsEmptyState>No sources yet. Add a source to get started.</SettingsEmptyState>
+        <SettingsEmptyState>No sources yet</SettingsEmptyState>
       ) : (
         <>
           <div className={RESOURCE_LIST_STACK}>

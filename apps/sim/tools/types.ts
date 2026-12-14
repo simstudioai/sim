@@ -274,6 +274,13 @@ export interface ToolConfig<P = any, R = any> {
       type: string
       required?: boolean
       visibility?: ParameterVisibility
+      /**
+       * Only a person may set this param, in the workflow editor: a destructive operation's
+       * explicit confirmation. Unlike plain `user-only` (which Copilot may still fill with a
+       * `{{VAR}}` reference), it is left out of every model-facing schema, dropped from any
+       * argument a model sends, and refused when Copilot writes it into a workflow.
+       */
+      requiresHumanConfirmation?: true
       default?: any
       description?: string
       items?: ToolParameterItemSchema
@@ -587,6 +594,8 @@ export interface ToolHostingConfig<P = Record<string, unknown>> {
    * provider whose receipt arrives after the result. `falai` settles through fal's billing events.
    */
   exactCostSettlement?: 'falai'
+  /** Withholds the hosted key during a trial as well as on the free plan ({@link mayUseHostedKey}). */
+  refuseTrials?: boolean
   /** Pricing when using hosted key */
   pricing: ToolHostingPricing<P>
   /** Hosted key rate limit configuration (required for hosted key distribution) */

@@ -11,7 +11,10 @@ import {
 import { adminWorkflowOperations } from '@/lib/admin/workflows/operations'
 import { requireAdminWorkspace } from '@/lib/admin/workspaces/records'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { parseWorkflowJson } from '@/lib/workflows/operations/import-export'
+import {
+  parseWorkflowJson,
+  unwrapWorkflowExportEnvelope,
+} from '@/lib/workflows/operations/import-export'
 import { createWorkflowWithState } from '@/lib/workflows/orchestration/workflow-lifecycle'
 import { prepareWorkflowStateForPersistence } from '@/lib/workflows/persistence/prepare-state'
 import { normalizeImportedVariables } from '@/lib/workflows/variables/parse'
@@ -68,7 +71,10 @@ export async function createImportedWorkflow({
   return { workflowId, created }
 }
 
-/** The name and description of a workflow in either the full export payload or raw state form. */
+/**
+ * The name and description of a workflow in the full export payload, bare or inside the Admin
+ * export response's `{ data }` envelope, or in raw state form.
+ */
 function extractWorkflowMetadata(
   workflowJson: unknown,
   overrideName?: string
@@ -77,8 +83,9 @@ function extractWorkflowMetadata(
     name: overrideName || 'Imported Workflow',
     description: 'Imported via Admin API',
   }
-  if (!workflowJson || typeof workflowJson !== 'object') return defaults
-  const stringAt = (path: string) => toStringOrNull(getValueAtPath(workflowJson, path))
+  const payload = unwrapWorkflowExportEnvelope(workflowJson)
+  if (!payload || typeof payload !== 'object') return defaults
+  const stringAt = (path: string) => toStringOrNull(getValueAtPath(payload, path))
 
   const name =
     overrideName ||

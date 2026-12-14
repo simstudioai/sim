@@ -52,6 +52,8 @@ export interface CdpCallbacks {
 /** Per-tab callbacks, so a background tab's events reach ITS driver, not the
  * most-recently-instrumented tab's. */
 const callbacksByContents = new WeakMap<WebContents, CdpCallbacks>()
+/** Pages whose dialog CDP reported opening and Electron has not yet shown a native sheet for. */
+const awaitingSheet = new WeakSet<WebContents>()
 /** Pages whose current dialog was answered before Electron opened its native sheet for it. */
 const answeredBeforeSheet = new WeakSet<WebContents>()
 /** Contents already instrumented (attach survives for the tab's lifetime). */
@@ -128,6 +130,7 @@ export async function ensureInstrumented(contents: WebContents, cb: CdpCallbacks
     // Electron's own `-run-dialog` listener opens the sheet synchronously and was added first.
     const electronEvents: NodeJS.EventEmitter = contents
     electronEvents.on('-run-dialog', () => {
+      awaitingSheet.delete(contents)
       if (answeredBeforeSheet.delete(contents)) closeAnsweredNativeDialogs(contents)
     })
   }
@@ -205,13 +208,16 @@ function handleDebuggerEvent(
   const callbacks = callbacksByContents.get(contents)
   if (method === 'Page.javascriptDialogClosed') {
     closeAnsweredNativeDialogs(contents)
-    answeredBeforeSheet.add(contents)
+    if (awaitingSheet.delete(contents)) answeredBeforeSheet.add(contents)
     callbacks?.onDialogClosed()
     return
   }
   if (method === 'Page.javascriptDialogOpening') {
     answeredBeforeSheet.delete(contents)
     const type = String(params.type ?? 'dialog')
+    // Electron shows beforeunload without `-run-dialog`, so only the other dialogs await a sheet.
+    if (type === 'beforeunload') awaitingSheet.delete(contents)
+    else awaitingSheet.add(contents)
     const rawMessage = String(params.message ?? '')
     const message = truncateAtCodePoint(rawMessage, 500, '')
     const requested = callbacks?.dialogResponse() ?? null
@@ -420,6 +426,21 @@ async function isolatedFrameContext(
 }
 
 /**
+ * The message a page-side exception carries to the model. Chromium's description of a thrown
+ * `Error` is its stack (`Error: message` then `    at …` frames of Sim's own injected functions),
+ * which tells the model nothing it can act on, so only the message is kept.
+ */
+function pageExceptionMessage(
+  details: { text?: string; exception?: { description?: string } },
+  fallback: string
+): string {
+  const description = details.exception?.description
+  if (!description) return details.text || fallback
+  const [message] = description.split(/\n\s+at /, 1)
+  return message.replace(/^Error: /, '').trim() || fallback
+}
+
+/**
  * Executes code in a persistent isolated world belonging to one frame.
  * WebFrameMain.executeJavaScript runs in the untrusted page's main world,
  * where the page can replace the ref registry and built-ins between tools.
@@ -447,11 +468,7 @@ export async function evaluateInIsolatedFrame(
     sessionId
   )
   if (evaluation.exceptionDetails) {
-    throw new Error(
-      evaluation.exceptionDetails.exception?.description ||
-        evaluation.exceptionDetails.text ||
-        'Frame evaluation failed'
-    )
+    throw new Error(pageExceptionMessage(evaluation.exceptionDetails, 'Frame evaluation failed'))
   }
   if (!evaluation.result) throw new Error('Chromium returned no frame evaluation result')
   if ('value' in evaluation.result) return evaluation.result.value
@@ -845,9 +862,7 @@ async function checkedRemoteResult(
     ])
     await Promise.all([...ids].map((id) => releaseRemoteObject(contents, id, sessionId)))
     throw new Error(
-      evaluation.exceptionDetails.exception?.description ||
-        evaluation.exceptionDetails.text ||
-        'File input evaluation failed'
+      pageExceptionMessage(evaluation.exceptionDetails, 'File input evaluation failed')
     )
   }
   if (!evaluation.result) throw new Error('Chromium returned no file input evaluation result')

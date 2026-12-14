@@ -21,9 +21,7 @@ const AUTOSAVE_DELAY_MS = 1000
 /** Static help accessory for the usage-limit header; hoisted so it's a stable reference. */
 const USAGE_LIMIT_INFO = (
   <Info side='top' className='text-[var(--text-muted)]'>
-    {
-      "Max usage to consume per billing period, set in credits — Sim's usage unit (1,000 credits = $5). By default, it's your plan's included usage (a year's worth on annual billing, or the trial allowance during a trial), but you can set it beyond."
-    }
+    {'Maximum credits per billing period. 1,000 credits = $5.'}
   </Info>
 )
 
@@ -134,7 +132,7 @@ export function UsageLimitField({
     if (context === 'organization') {
       if (!organizationId) {
         toast.error("Couldn't update usage limit", {
-          description: 'Organization billing context is unavailable. Please refresh and try again.',
+          description: 'Billing is unavailable. Refresh and try again.',
         })
         return
       }

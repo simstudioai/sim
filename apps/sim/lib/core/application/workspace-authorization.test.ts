@@ -668,11 +668,21 @@ describe('authorizeWorkspaceOperation OAuth access token policy', () => {
     }
   )
 
-  it('refuses an existing token once its app leaves the allowed web apps', async () => {
+  it('admits an OAuth token while the group withholds only personal API keys', async () => {
+    resolveGroupConfigMock.mockResolvedValue({
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      disablePersonalApiKeys: true,
+    })
+    await expect(
+      authorizeWorkspaceOperation(token({ clientId: 'partner-app' }), readOperation, context)
+    ).resolves.toBeUndefined()
+  })
+
+  it('refuses an existing token once its app leaves the allowed apps', async () => {
     const existingToken = token({ clientId: 'partner-app' })
     resolveGroupConfigMock.mockResolvedValue({
       ...DEFAULT_PERMISSION_GROUP_CONFIG,
-      allowedOAuthClientOrigins: ['https://partner.example'],
+      allowedOAuthApps: ['https://partner.example'],
     })
     queueTableRows(schemaMock.oauthClient, [{ redirectUris: ['https://partner.example/cb'] }])
     await expect(
@@ -681,7 +691,7 @@ describe('authorizeWorkspaceOperation OAuth access token policy', () => {
 
     resolveGroupConfigMock.mockResolvedValue({
       ...DEFAULT_PERMISSION_GROUP_CONFIG,
-      allowedOAuthClientOrigins: ['https://claude.ai'],
+      allowedOAuthApps: ['claude'],
     })
     queueTableRows(schemaMock.oauthClient, [{ redirectUris: ['https://partner.example/cb'] }])
     await expect(

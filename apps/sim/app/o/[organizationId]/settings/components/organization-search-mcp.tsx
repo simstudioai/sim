@@ -9,8 +9,7 @@ export function OrganizationSearchMcp() {
   if (!viewer.canUseSearchMcp) {
     return (
       <p className='max-w-xl text-[var(--text-muted)] text-sm'>
-        Your organization’s policy disables Sim Search MCP access. Contact an organization admin to
-        enable it.
+        Search MCP is turned off for your organization. Contact an organization admin to turn it on.
       </p>
     )
   }
@@ -18,7 +17,11 @@ export function OrganizationSearchMcp() {
 
   return (
     <div className='flex max-w-xl flex-col gap-4'>
-      <SearchMcpConnection key={organization.id} endpoint={endpoint} />
+      <SearchMcpConnection
+        key={organization.id}
+        endpoint={endpoint}
+        allowedApps={viewer.allowedOAuthApps}
+      />
     </div>
   )
 }

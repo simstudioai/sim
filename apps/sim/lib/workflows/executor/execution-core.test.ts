@@ -1597,7 +1597,7 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
           abortSignal: signal,
         })
       },
-      () => rssBytes
+      () => ({ rssBytes, heapUsedBytes: 0, heapLimitBytes: 4 * 1024 ** 3 })
     )
     await loggingSession.setPostExecutionPromise.mock.calls[0][0]
 

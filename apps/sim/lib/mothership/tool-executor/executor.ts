@@ -7,12 +7,14 @@ import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-i
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import { ASSISTANT_TOOLS, isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
+import { isToolAllowed, TOOL_NOT_ALLOWED_MESSAGE } from '@/lib/mothership/chat/policy'
 import { createRegistryContentGate } from '@/lib/mothership/content-delivery'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
 import { isOwnerScopedFile } from '@/lib/mothership/file-owners'
 import { projectToolErrorMessageForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
 import { recordSecretUsage } from '@/lib/secrets/usage/record'
 import { executeTool as executeAppTool } from '@/tools'
+import { humanConfirmationMessage, humanConfirmationParams } from '@/tools/human-confirmation'
 import { getToolMetadata } from '@/tools/metadata'
 import { getToolEntry, isClientExecuted, isKnownTool, isSimExecuted } from './router'
 import type { ToolExecutionContext, ToolExecutionResult, ToolHandler } from './types'
@@ -44,6 +46,8 @@ export async function executeTool(
   params: Record<string, unknown>,
   context: ToolExecutionContext
 ): Promise<ToolExecutionResult> {
+  if (!(await isToolAllowed(toolId, context)))
+    return { success: false, error: TOOL_NOT_ALLOWED_MESSAGE }
   if (
     context.benchmark &&
     !(context.benchmark === 'distill'
@@ -240,6 +244,14 @@ async function executeGatedTool(
       hasHandler(toolId) &&
       (!isKnownTool(toolId) || isSimExecuted(toolId) || usesHeadlessClientFallback)
     if (!canUseRegisteredHandler) {
+      // Only a person confirms a destructive operation, so a tool that needs one never runs here.
+      const confirmationParams = humanConfirmationParams(toolId)
+      if (confirmationParams.length > 0) {
+        return {
+          success: false,
+          error: humanConfirmationMessage(`Tool "${toolId}"`, confirmationParams),
+        }
+      }
       const appParams = buildAppToolParams(params, context)
       const options = {
         ...(context.resolvedSecretTraceRegistry

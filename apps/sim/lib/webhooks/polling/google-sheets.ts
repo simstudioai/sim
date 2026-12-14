@@ -28,6 +28,9 @@ const MAX_ROWS_PER_POLL = 100
 /** Maximum number of leading rows to scan when auto-detecting the header row. */
 const HEADER_SCAN_ROWS = 10
 
+/** Columns A-Z: header rows were read only this far before they were read in full. */
+const LEGACY_HEADER_COLUMNS = 26
+
 type ValueRenderOption = 'FORMATTED_VALUE' | 'UNFORMATTED_VALUE' | 'FORMULA'
 type DateTimeRenderOption = 'SERIAL_NUMBER' | 'FORMATTED_STRING'
 
@@ -435,6 +438,11 @@ async function processRows(
             }
             for (let j = headers.length; j < row.length; j++) {
               mappedRow[`Column ${j + 1}`] = row[j] ?? ''
+            }
+            // Headers used to stop at column Z, so saved references to later columns read `Column N`.
+            for (let j = LEGACY_HEADER_COLUMNS; j < headers.length; j++) {
+              const legacyKey = `Column ${j + 1}`
+              if (headers[j]) mappedRow[legacyKey] = row[j] ?? ''
             }
           }
 

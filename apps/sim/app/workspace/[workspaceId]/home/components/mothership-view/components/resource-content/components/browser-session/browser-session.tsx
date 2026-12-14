@@ -248,7 +248,7 @@ function browserPermissionPrompt(request: BrowserPermissionRequest): {
   if ('tabId' in request) {
     return {
       title: 'Open another website?',
-      text: `This page wants to open ${request.origin}. Allow this destination for the rest of this browser task? Only continue if you trust this website.`,
+      text: `This page wants to open ${request.origin}. If you allow it, it stays allowed for the rest of this browser task. Only allow websites you trust.`,
     }
   }
 
@@ -1382,9 +1382,7 @@ export function BrowserSession({
         {!pageState && (
           <div className='absolute inset-0 flex flex-col items-center justify-center gap-2'>
             <Globe className='size-[18px] text-[var(--text-tertiary)]' />
-            <p className='text-[var(--text-muted)] text-small'>
-              Waiting for the browser session to start
-            </p>
+            <p className='text-[var(--text-muted)] text-small'>Starting browser...</p>
           </div>
         )}
         {showEmptyState && (

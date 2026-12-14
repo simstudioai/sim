@@ -33,6 +33,8 @@ If `model-id` is omitted, validate every model in the provider.
 
 Capture per model: `id`, full `pricing`, full `capabilities`, `contextWindow`, `releaseDate`, `recommended`, `speedOptimized`, `deprecated`.
 
+An entry with `mirrorOf` inherits from that model: audit the resolved values in `PROVIDER_DEFINITIONS`, not the missing fields (see "Reseller providers" in the `add-model` skill).
+
 ## Step 2: Live-fetch authoritative sources
 
 Use the canonical provider URL table in the `add-model` skill (`.agents/skills/add-model/SKILL.md`), Step 1, as the single source of truth — fetch the models index, pricing, and reasoning/parameter caveats pages listed there for the target provider.
@@ -117,7 +119,7 @@ After reporting, ask: *"Want me to fix the critical and warning items? I'll prin
 
 1. Print the proposed diff (do not apply yet)
 2. Get user confirmation
-3. Edit `models.ts` in a single pass
+3. Edit `models.ts` in a single pass. Correct a mirror with an override, never a full copy, and check an upstream model's mirrors before editing it
 4. Run `bun run lint`
 5. Re-run only the failed rows of the checklist on the new state
 

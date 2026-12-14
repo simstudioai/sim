@@ -54,7 +54,7 @@ export function WorkflowComparisonModal({
         </p>
         {error ? (
           <div className='flex h-full items-center justify-center text-[var(--text-error)] text-small'>
-            {error.message || 'Could not load one of the versions.'}
+            {error.message || 'Failed to load versions'}
           </div>
         ) : isLoading || !baseState || !targetState ? (
           <WorkflowDiffSkeleton />

@@ -694,15 +694,15 @@ export function useForkSync(params: {
   // names ITS obstacle (an unmapped credential/secret is a required-mapping failure, not a
   // cleared-ref blocker; see `pendingRequiredKinds`).
   const syncDisabledReason = dataError
-    ? "Couldn't load sync details — reload the page to retry"
+    ? 'Failed to load sync details. Reload the page.'
     : syncBlocked
-      ? 'Resolve every blocking reference first — map it, copy it, or fix it in the source'
+      ? 'Resolve every blocking reference first: map it, copy it, or fix it in the source'
       : !requiredComplete
         ? `Map all required ${forkRequiredKindsLabel(pendingRequiredKinds)} first`
         : !reconfigComplete
           ? 'Reconfigure all required fields first'
           : dataPending
-            ? 'Loading sync details…'
+            ? 'Loading sync details...'
             : undefined
 
   const workflowChanges = useMemo<ForkWorkflowChange[]>(() => {
@@ -1045,13 +1045,13 @@ export function useForkSync(params: {
       const deadUrls = result.triggerUrlChanges.length
       const urlSuffix =
         deadUrls > 0
-          ? ` ${deadUrls} webhook URL${deadUrls === 1 ? '' : 's'} stopped being served — re-register ${deadUrls === 1 ? 'it' : 'them'}.`
+          ? ` ${deadUrls} webhook URL${deadUrls === 1 ? '' : 's'} stopped working. Re-register ${deadUrls === 1 ? 'it' : 'them'}.`
           : ''
       const suffix = `${droppedSuffix}${urlSuffix}`
       if (result.deployFailed > 0) {
         const n = result.deployFailed
         toast.warning(
-          `${label}, but ${n} workflow${n === 1 ? '' : 's'} failed to deploy — open and redeploy ${n === 1 ? 'it' : 'them'}.${suffix}`
+          `${label}, but ${n} workflow${n === 1 ? '' : 's'} failed to deploy. Open and redeploy ${n === 1 ? 'it' : 'them'}.${suffix}`
         )
       } else if (suffix !== '') {
         toast.warning(`${label}.${suffix}`)
@@ -1072,7 +1072,7 @@ export function useForkSync(params: {
     isError: mapping.isError,
     errorMessage: mapping.isError ? getErrorMessage(mapping.error, 'Failed to load mapping') : null,
     diffErrorMessage: diff.isError
-      ? getErrorMessage(diff.error, "Couldn't load sync details. Reload the page to retry.")
+      ? getErrorMessage(diff.error, 'Failed to load sync details. Reload the page.')
       : null,
     hasDiff: Boolean(diff.data),
     comparisonReady,

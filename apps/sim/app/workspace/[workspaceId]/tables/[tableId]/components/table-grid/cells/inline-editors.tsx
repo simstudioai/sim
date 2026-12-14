@@ -88,7 +88,7 @@ function InlineDateEditor(props: InlineEditorProps) {
     return (
       <span role='status' className='w-full min-w-0 truncate text-[var(--text-muted)] text-small'>
         {timezoneState.status === 'loading'
-          ? 'Loading timezone…'
+          ? 'Loading timezone...'
           : timezoneState.status === 'invalid'
             ? 'Invalid timezone'
             : 'Timezone unavailable'}

@@ -18,6 +18,7 @@ import type { Detection } from './detect'
 import {
   type EnvFile,
   generateSecret,
+  holdsReference,
   isPlaceholder,
   isUsableSecret,
   SECRET_KEYS,
@@ -30,12 +31,21 @@ import { LOGIN_PROVIDERS, SELF_HOST_UNLOCKS } from './twins'
 /** Where the Chat key is minted when SIM_CLI_AUTH_ORIGIN is unset. */
 const DEFAULT_CLI_AUTH_ORIGIN = 'https://www.sim.ai'
 
-/** Reuses existing valid secrets (never regenerates them) and generates the rest. */
+/**
+ * Reuses existing valid secrets (never regenerates them) and generates the rest. One written as a
+ * reference is left out, because its value cannot be judged here and replacing it could orphan
+ * encrypted data.
+ */
 export function collectSecrets(existing: EnvFile): Record<string, string> {
   const secrets: Record<string, string> = {}
   const generated: string[] = []
   const replaced: string[] = []
+  const references: string[] = []
   for (const key of SECRET_KEYS) {
+    if (holdsReference(existing, key)) {
+      references.push(key)
+      continue
+    }
     const current = existing.vars.get(key)
     if (current && isUsableSecret(key, current)) {
       secrets[key] = current
@@ -46,6 +56,9 @@ export function collectSecrets(existing: EnvFile): Record<string, string> {
       if (current && !isPlaceholder(current)) replaced.push(key)
       else generated.push(key)
     }
+  }
+  if (references.length > 0) {
+    p.log.step(`Left ${references.join(', ')} as written, because it refers to another variable`)
   }
   if (replaced.length > 0) {
     const detail = replaced.map((key) => `${key} (${secretRequirement(key)})`).join(', ')
@@ -196,7 +209,9 @@ export async function promptLlmKeys(
   }
   if (custom && Object.keys(values).length === 0 && detection.shellLlmKeys.length === 0) {
     p.log.info(
-      theme.muted('No LLM keys configured — you can add keys per-workspace in the UI later (BYOK).')
+      theme.muted(
+        'No LLM keys configured — add them per workspace in the UI later (BYOK), or run npx sim-setup add llm for deployment keys or AWS Bedrock.'
+      )
     )
   }
   return values

@@ -31,6 +31,7 @@ import { isEnvVarReference } from '@/executor/constants'
 import { resolveEnvVarReferences } from '@/executor/utils/reference-validation'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { executeTool as executeRegistryTool } from '@/tools'
+import { humanConfirmationMessage, humanConfirmationParams } from '@/tools/human-confirmation'
 import type { ExecutableToolConfig } from '@/tools/types'
 import { getTool } from '@/tools/utils'
 
@@ -249,9 +250,11 @@ function assertRequiredCallerInputsPresent(
   tool: ExecutableToolConfig,
   toolId: string,
   params: Record<string, unknown>,
+  resolvedParams: Record<string, unknown>,
   hasCredential: boolean
 ): void {
-  const hostedKeyParam = hostedKeyParamFor(tool, params)
+  // Which provider a call selects can hide behind a {{VAR}}, so the key gate reads resolved values.
+  const hostedKeyParam = hostedKeyParamFor(tool, resolvedParams)
   // A saved credential fills these server-side; the caller does not pass them.
   const credentialSupplied = new Set(hasCredential ? tool.oauth?.credentialSuppliedParams : [])
 
@@ -344,6 +347,17 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
     if (!tool) throw new OrchestrationError('not_found', 'Tool not found')
     assertNoUndeclaredInputs(tool, toolId, input.input)
 
+    // Copilot reaches this through its CLI; only a person confirms a destructive operation.
+    if (principal.kind === 'delegated' && principal.serviceId === 'copilot') {
+      const confirmations = humanConfirmationParams(toolId)
+      if (confirmations.length > 0) {
+        throw new OrchestrationError(
+          'validation',
+          humanConfirmationMessage(`Tool "${toolId}"`, confirmations)
+        )
+      }
+    }
+
     const selector = declaredCredentialSelector(tool)
     const requiresCredential =
       tool.oauth?.required === true || (selector !== undefined && tool.params[selector]?.required)
@@ -365,12 +379,24 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
       ...input.input,
       ...(input.credentialId ? { [selector ?? 'credential']: input.credentialId } : {}),
     }
-    assertRequiredCallerInputsPresent(tool, toolId, callerParams, Boolean(input.credentialId))
-
     const userId = principalUserId(principal)
     if (!userId) {
       throw new OrchestrationError('forbidden', 'Tool execution requires an acting user')
     }
+
+    const resolvedCallerParams = await resolveUserOnlyReferences(
+      tool,
+      callerParams,
+      userId,
+      context.workspaceId
+    )
+    assertRequiredCallerInputsPresent(
+      tool,
+      toolId,
+      callerParams,
+      resolvedCallerParams,
+      Boolean(input.credentialId)
+    )
 
     // The executor authorizes credentials with no workflow, so only this ties the credential
     // to the workspace whose allowedIntegrations and deniedTools govern the call.
@@ -401,12 +427,7 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
      * has charged it. A BYOK workspace is gated too, since only the registry can
      * see that key — the same standing every workflow run is held to.
      */
-    if (
-      hostedKeyParamFor(
-        tool,
-        await resolveUserOnlyReferences(tool, callerParams, userId, context.workspaceId)
-      )
-    ) {
+    if (hostedKeyParamFor(tool, resolvedCallerParams)) {
       const usage = await checkExecutionUsageLimits(billingAttribution)
       if (usage.isExceeded) {
         throw new ToolUsageLimitExceededError(

@@ -1,22 +1,16 @@
 import {
   PERMISSION_GROUP_FIELDS,
-  type PermissionGroupCapabilityScope,
   type PermissionGroupConfig,
   type PermissionGroupConfigKey,
+  type PlatformFeatureMeta,
 } from '@/lib/permission-groups/fields'
 
 export type BooleanPermissionGroupConfigKey = {
   [Key in keyof PermissionGroupConfig]: PermissionGroupConfig[Key] extends boolean ? Key : never
 }[keyof PermissionGroupConfig]
 
-export interface PermissionGroupPlatformFeature {
-  id: string
-  label: string
-  category: string
+export interface PermissionGroupPlatformFeature extends PlatformFeatureMeta {
   configKey: BooleanPermissionGroupConfigKey
-  hint: string
-  /** See {@link PermissionGroupCapabilityScope}. */
-  scope: PermissionGroupCapabilityScope
 }
 
 /**
@@ -25,8 +19,7 @@ export interface PermissionGroupPlatformFeature {
  * One sentence, in one place, so the editor and any other surface that has to
  * explain the row say the same thing.
  */
-export const ORGANIZATION_SCOPED_FEATURE_NOTE =
-  "Read from the organization's default group, so it applies organization-wide no matter which group sets it."
+export const ORGANIZATION_SCOPED_FEATURE_NOTE = "Set in the organization's default group."
 
 /**
  * Whether a group editor can decide this key at all.

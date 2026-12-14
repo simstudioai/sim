@@ -125,9 +125,7 @@ export function CustomTools() {
       {error ? (
         <SettingsEmptyState>{getErrorMessage(error, 'Failed to load tools')}</SettingsEmptyState>
       ) : isLoading ? null : showEmptyState ? (
-        <SettingsEmptyState>
-          {canEdit ? 'Click "Add tool" above to get started' : 'No custom tools configured'}
-        </SettingsEmptyState>
+        <SettingsEmptyState>No custom tools yet</SettingsEmptyState>
       ) : (
         <div className={RESOURCE_LIST_STACK}>
           {filteredTools.map((tool) => (

@@ -68,6 +68,7 @@ export const quickbooksVoidSalesReceiptTool: ToolConfig<
       type: 'boolean',
       required: true,
       visibility: 'user-only',
+      requiresHumanConfirmation: true,
       description: 'Explicit confirmation that the sales receipt should be voided',
     },
   },

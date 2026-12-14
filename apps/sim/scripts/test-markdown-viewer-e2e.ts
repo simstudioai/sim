@@ -954,19 +954,27 @@ async function proveCollaborationScroll(page: Page) {
     await expect(label).toBeAttached({ timeout: 20_000 })
     await table.scrollIntoViewIfNeeded()
     for (const edge of ['right', 'left', 'center'] as const) {
-      await label.evaluate((element, edge) => {
-        const caret = element.parentElement
-        const wrapper = element.closest('.tableWrapper')
-        if (!caret || !(wrapper instanceof HTMLElement)) throw new Error('Missing caret viewport')
-        const viewport = wrapper.getBoundingClientRect()
-        const target =
-          edge === 'right'
-            ? viewport.right - 20
-            : edge === 'left'
-              ? viewport.left + 20
-              : (viewport.left + viewport.right) / 2
-        wrapper.scrollLeft += caret.getBoundingClientRect().left - target
-      }, edge)
+      // The editor replaces a peer's caret when it redraws it, which can detach the label mid-step.
+      await expect
+        .poll(
+          () =>
+            label.evaluate((element, edge) => {
+              const caret = element.parentElement
+              const wrapper = element.closest('.tableWrapper')
+              if (!caret || !(wrapper instanceof HTMLElement)) return false
+              const viewport = wrapper.getBoundingClientRect()
+              const target =
+                edge === 'right'
+                  ? viewport.right - 20
+                  : edge === 'left'
+                    ? viewport.left + 20
+                    : (viewport.left + viewport.right) / 2
+              wrapper.scrollLeft += caret.getBoundingClientRect().left - target
+              return true
+            }, edge),
+          { message: 'the caret is in the table viewport' }
+        )
+        .toBe(true)
       await expect
         .poll(() =>
           label.evaluate((element) => {

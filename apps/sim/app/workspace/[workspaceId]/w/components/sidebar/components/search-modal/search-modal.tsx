@@ -44,9 +44,11 @@ import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import { getFolderPathNames } from '@/lib/folders/tree'
 import { sendMothershipMessage } from '@/lib/mothership/events'
+import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/capabilities'
 import { captureEvent } from '@/lib/posthog/client'
 import { toSearchToken } from '@/lib/search/tokens'
 import { parseWorkspaceFileFolderDisplayPath } from '@/lib/workspace-files/folder-display-path'
+import { useCanOpenFileShare } from '@/app/workspace/[workspaceId]/files/components/share-modal/share-access'
 import { useInvokeGlobalCommand } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import {
   CommandFadedList,
@@ -87,6 +89,7 @@ import {
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { SIDEBAR_SCROLL_EVENT } from '@/app/workspace/[workspaceId]/w/components/sidebar/sidebar'
 import { useWorkspaceAccessRequestFeatures } from '@/ee/access-requests/components/permission-access-boundary'
+import { useKnowledgeConnectorAccess } from '@/ee/access-requests/components/use-knowledge-connector-access'
 import { useFolderMap } from '@/hooks/queries/folders'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
 import { useTablesList } from '@/hooks/queries/tables'
@@ -137,6 +140,16 @@ export function SearchModal({ open, ...props }: SearchModalProps) {
   return <SearchModalContent {...props} />
 }
 
+/** The module a page belongs to. Withholding it blocks the page, so its commands go too. */
+const MODULE_BY_CONTEXT: Partial<Record<ActionItem['context'], StaticPermissionGroupCapability>> = {
+  tables: 'tables.use',
+  tableDetail: 'tables.use',
+  files: 'files.use',
+  fileDetail: 'files.use',
+  knowledge: 'knowledge.use',
+  knowledgeBase: 'knowledge.use',
+}
+
 function SearchModalContent({
   onOpenChange,
   workflows = [],
@@ -154,7 +167,7 @@ function SearchModalContent({
 }: SearchModalContentProps) {
   const params = useParams()
   const router = useRouter()
-  const { chatEnabled } = useDeploymentShape()
+  const deployment = useDeploymentShape()
   const workspaceId = params.workspaceId as string
   const currentWorkflowId = params.workflowId as string | undefined
   const inputRef = useRef<HTMLInputElement>(null)
@@ -163,7 +176,18 @@ function SearchModalContent({
   const nativeSurfaceReady = useNativeSurfaceOcclusionReady(true, 'modal')
   const visuallyOpen = nativeSurfaceReady
   const { navigateToSettings } = useSettingsNavigation()
-  const { config: permissionConfig } = usePermissionConfig()
+  const {
+    config: permissionConfig,
+    isCapabilityAllowed,
+    isInvitationsDisabled,
+  } = usePermissionConfig()
+  const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess({
+    scope: { kind: 'workspace', workspaceId },
+    enabled: canEdit && pageContext === 'knowledgeBase',
+  })
+  const openFileId = typeof params.fileId === 'string' ? params.fileId : undefined
+  const canShareOpenFile = useCanOpenFileShare(workspaceId, openFileId)
+  const canUseChat = Boolean(deployment.chatEnabled) && isCapabilityAllowed('copilot.use')
   const accessRequests = useWorkspaceAccessRequestFeatures()
   const requestableFeatureKeys = accessRequests.requestableFeatureKeys
   const invokeCommand = useInvokeGlobalCommand()
@@ -374,7 +398,7 @@ function SearchModalContent({
         },
       }
     )
-    if (chatEnabled) {
+    if (canUseChat) {
       list.push({
         id: 'new-chat',
         name: 'New chat',
@@ -418,6 +442,7 @@ function SearchModalContent({
     }
     list.push({
       id: 'invite-teammates',
+      allowed: !isInvitationsDisabled,
       name: 'Invite teammates',
       keywords: 'members people add user organization',
       icon: Send,
@@ -429,6 +454,7 @@ function SearchModalContent({
       list.push(
         {
           id: 'tables-new-table',
+          allowed: isCapabilityAllowed('tables.create'),
           name: 'New table',
           keywords: 'create add',
           icon: Plus,
@@ -445,6 +471,7 @@ function SearchModalContent({
         },
         {
           id: 'tables-import-csv',
+          allowed: isCapabilityAllowed('tables.create'),
           name: 'Import CSV',
           keywords: 'upload tsv spreadsheet',
           icon: Upload,
@@ -456,6 +483,7 @@ function SearchModalContent({
     if (pageContext === 'tableDetail') {
       list.push({
         id: 'table-export-csv',
+        allowed: isCapabilityAllowed('tables.export'),
         name: 'Export CSV',
         keywords: 'download spreadsheet',
         icon: Download,
@@ -532,6 +560,7 @@ function SearchModalContent({
           },
           {
             id: 'file-share',
+            allowed: canShareOpenFile,
             name: 'Share',
             keywords: 'link send',
             icon: Send,
@@ -553,6 +582,7 @@ function SearchModalContent({
       list.push(
         {
           id: 'knowledge-new-base',
+          allowed: isCapabilityAllowed('knowledge.create'),
           name: 'New base',
           keywords: 'create add knowledge kb',
           icon: Plus,
@@ -573,6 +603,7 @@ function SearchModalContent({
       list.push(
         {
           id: 'knowledge-base-new-documents',
+          allowed: isCapabilityAllowed('knowledge.upload'),
           name: 'New documents',
           keywords: 'add upload document',
           icon: Plus,
@@ -581,6 +612,7 @@ function SearchModalContent({
         },
         {
           id: 'knowledge-base-new-connector',
+          allowed: canAddConnector,
           name: 'New connector',
           keywords: 'add sync source connect',
           icon: Integration,
@@ -625,6 +657,7 @@ function SearchModalContent({
       if (canEdit) {
         list.push({
           id: 'logs-export',
+          allowed: isCapabilityAllowed('logs.export'),
           name: 'Export',
           keywords: 'download csv',
           icon: Download,
@@ -652,12 +685,19 @@ function SearchModalContent({
             }
       )
     }
-    return list
+    return list.filter(({ allowed, context }) => {
+      const module = MODULE_BY_CONTEXT[context]
+      return allowed !== false && (!module || isCapabilityAllowed(module))
+    })
   }, [
     workspaceId,
+    isCapabilityAllowed,
+    canAddConnector,
+    isInvitationsDisabled,
+    canShareOpenFile,
     canEdit,
     canAdmin,
-    chatEnabled,
+    canUseChat,
     pageContext,
     onCreateWorkflow,
     onCreateFolder,
@@ -726,7 +766,7 @@ function SearchModalContent({
    */
   const handleSearchKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLInputElement>) => {
-      if (event.key !== 'Tab' || !chatEnabled) return
+      if (event.key !== 'Tab' || !canUseChat) return
       event.preventDefault()
       setAskMode((mode) => !mode)
       requestAnimationFrame(() => {
@@ -735,7 +775,7 @@ function SearchModalContent({
         )
       })
     },
-    [chatEnabled]
+    [canUseChat]
   )
 
   useEffect(() => {
@@ -1371,7 +1411,7 @@ function SearchModalContent({
                 )}
               >
                 <Command.Empty className='flex items-center justify-center px-4 py-6 text-[var(--text-subtle)] text-sm'>
-                  No results found.
+                  No results found
                 </Command.Empty>
 
                 {askMode ? (
@@ -1402,7 +1442,7 @@ function SearchModalContent({
               <CommandSearch
                 ref={inputRef}
                 surface='palette'
-                cycleResultsOnTab={!chatEnabled}
+                cycleResultsOnTab={!canUseChat}
                 autoFocus={!atomicBrowserOcclusion}
                 aria-label={askMode ? 'Ask Sim' : 'Search anything'}
                 value={search}
@@ -1410,7 +1450,7 @@ function SearchModalContent({
                 onKeyDown={handleSearchKeyDown}
                 placeholder={askMode ? 'Ask Sim anything...' : 'Search anything...'}
                 endAdornment={
-                  chatEnabled ? (
+                  canUseChat ? (
                     <span className='shrink-0 whitespace-nowrap text-[var(--text-subtle)] text-xs'>
                       {askMode ? '⇥ Search' : '⇥ Ask Sim'}
                     </span>

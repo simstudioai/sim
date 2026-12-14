@@ -28,21 +28,23 @@ import {
 import { verifiedGitLabEmail } from '@/connectors/gitlab/permissions'
 import { encodeGitLabResourceId } from '@/tools/gitlab/utils'
 
-/** Prose collections, where a question's stopwords would be required words; code keeps them. */
-const GITLAB_PROSE_KINDS: ReadonlySet<string> = new Set<GitLabSearchKind>([
+/**
+ * Collections every GitLab search backend matches word by word, requiring each one, so a
+ * question's stopwords would be required words. Basic search matches code, wiki and commits
+ * against the whole query as one string, where dropping a word would break an exact phrase.
+ */
+const GITLAB_WORD_MATCHED_KINDS: ReadonlySet<string> = new Set<GitLabSearchKind>([
   'issues',
   'merge_requests',
-  'wiki',
-  'commits',
 ])
 
 /**
- * The text GitLab searches for. GitLab finds only items holding every word (advanced search ANDs
- * them; basic search matches the text as written), so prose searches drop stopwords. This applies
+ * The text GitLab searches for, without stopwords where every word is required. Dropping them in
+ * this one pass avoids a retry, which a slow group search has no deadline left for. This applies
  * to native queries too: the kind fan-out passes every query on as a native one.
  */
 const gitLabSearchText = (input: NativeSearchInput, kind: string) =>
-  GITLAB_PROSE_KINDS.has(kind) ? withoutStopwords(nativeText(input)) : nativeText(input)
+  GITLAB_WORD_MATCHED_KINDS.has(kind) ? withoutStopwords(nativeText(input)) : nativeText(input)
 
 /** Collections a search without a kind covers; commits must be asked for, as on GitHub. */
 const GITLAB_DEFAULT_KINDS = ['issues', 'code', 'merge_requests'] as const

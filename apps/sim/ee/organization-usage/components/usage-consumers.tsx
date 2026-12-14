@@ -277,10 +277,10 @@ export function UsageConsumers({
   onExpandOther,
 }: UsageConsumersProps) {
   if (isError) {
-    return <SettingsEmptyState variant='inline'>Couldn't load this view.</SettingsEmptyState>
+    return <SettingsEmptyState variant='inline'>Failed to load usage</SettingsEmptyState>
   }
   if (isLoading || !breakdown) {
-    return <SettingsEmptyState variant='inline'>Loading…</SettingsEmptyState>
+    return <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
   }
   if (breakdown.rows.length === 0) {
     return (

@@ -50,7 +50,7 @@ function buildMicrosoftDataverseOAuthLinkRequest({
 /** Fails before a credential draft is created when this web-only flow cannot start. */
 export function assertMicrosoftDataverseWebOAuthAvailable(): void {
   if (getDesktopBridge()?.beginOAuthConnect) {
-    throw new Error('Microsoft Dataverse connections must currently be created in the Sim web app.')
+    throw new Error('Connect Microsoft Dataverse in the Sim web app.')
   }
 }
 
@@ -64,13 +64,11 @@ export function assertMicrosoftDataverseReconnectAvailable({
   credentialQueryFailed,
 }: AssertMicrosoftDataverseReconnectAvailableParams): void {
   if (credentialQueryFailed) {
-    throw new Error(
-      'Could not verify this Dataverse credential’s environment binding. Please try again.'
-    )
+    throw new Error('Failed to check this Dataverse connection. Try again.')
   }
   if (bindingState === 'invalid') {
     throw new Error(
-      'This Dataverse credential has an invalid environment binding and cannot be reconnected in place.'
+      'This Dataverse connection has an invalid environment and cannot be reconnected. Create a new one.'
     )
   }
   if (bindingState === 'bound') assertMicrosoftDataverseWebOAuthAvailable()
@@ -89,7 +87,7 @@ export function useConnectMicrosoftDataverseOAuthService() {
         throw new Error(
           getErrorMessage(
             result.error.message,
-            result.error.statusText || 'Failed to start Microsoft Dataverse OAuth'
+            result.error.statusText || 'Failed to connect Microsoft Dataverse'
           )
         )
       }

@@ -15,7 +15,6 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipModalTabs,
-  Info,
   OverflowText,
   Skeleton,
   Switch,
@@ -38,6 +37,7 @@ import {
 } from '@/lib/permission-groups/features'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { resolveAgentDefaultModel } from '@/lib/permission-groups/model-access'
+import { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
 import {
   groupSearchParam,
   groupSearchUrlKeys,
@@ -58,9 +58,10 @@ import { getAllBlocks } from '@/blocks'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { AgentDefault } from '@/ee/access-control/components/agent-default'
-import { OAuthClientOrigins } from '@/ee/access-control/components/oauth-client-origins'
+import { OAuthAppAllowlist } from '@/ee/access-control/components/oauth-app-allowlist'
 import {
   BlockToolRow,
+  ModelVendorRow,
   PermissionBulkSelect,
   PermissionGrid,
   PlatformPermissionRow,
@@ -338,6 +339,8 @@ function AddMembersModal({
 
 interface GroupDetailProps {
   group: PermissionGroup
+  /** Config keys of features this organization is not offered. */
+  unavailableFeatures: readonly string[]
   organizationId: string
   workspaceId?: string
   workspaceOptions: { value: string; label: string }[]
@@ -354,6 +357,7 @@ interface GroupDetailProps {
  */
 export function GroupDetail({
   group,
+  unavailableFeatures,
   organizationId,
   workspaceId,
   workspaceOptions,
@@ -466,6 +470,11 @@ export function GroupDetail({
     const blacklist = blacklistedProviders.data.blacklistedProviders
     return getAllProviderIds().filter((id) => !blacklist.includes(id.toLowerCase()))
   }, [blacklistedProviders.data, blacklistedProviders.isSuccess])
+  const modelVendors = useMemo(() => {
+    if (!blacklistedProviders.isSuccess) return []
+    const hidden = blacklistedProviders.data.blacklistedProviders
+    return MODEL_VENDORS.filter(({ id }) => !hidden.includes(id))
+  }, [blacklistedProviders.data, blacklistedProviders.isSuccess])
   const isAgentDefaultValid =
     !editingConfig.defaultAgentModel ||
     !!resolveAgentDefaultModel(editingConfig, {
@@ -491,10 +500,10 @@ export function GroupDetail({
     () =>
       createAccessRequestCatalog({
         integrations: allBlocks.map((block) => ({ id: block.type, label: block.name })),
-        providers: allProviderIds.map((id) => ({
-          id,
-          label: PROVIDER_DEFINITIONS[id]?.name ?? id,
-        })),
+        providers: [
+          ...allProviderIds.map((id) => ({ id, label: PROVIDER_DEFINITIONS[id]?.name ?? id })),
+          ...modelVendors.map(({ id, name }) => ({ id, label: name })),
+        ],
         models: allProviderIds.flatMap((providerId) =>
           getStaticProviderModels(providerId)
             .filter((model) => model.sunset?.status !== 'deprecated')
@@ -506,7 +515,7 @@ export function GroupDetail({
           label,
         })),
       }),
-    [allBlocks, allProviderIds, publicTools]
+    [allBlocks, allProviderIds, modelVendors, publicTools]
   )
 
   const canRequest = useCallback(
@@ -559,11 +568,12 @@ export function GroupDetail({
 
   const searchedPlatformFeatures = useMemo(() => {
     const search = searchTerm.trim().toLowerCase()
-    if (!search) return PLATFORM_FEATURES
-    return PLATFORM_FEATURES.filter(
+    const offered = PLATFORM_FEATURES.filter((f) => !unavailableFeatures.includes(f.configKey))
+    if (!search) return offered
+    return offered.filter(
       (f) => f.label.toLowerCase().includes(search) || f.category.toLowerCase().includes(search)
     )
-  }, [searchTerm])
+  }, [searchTerm, unavailableFeatures])
 
   /** Split from the search pass for the same reason as the provider and block lists. */
   const filteredPlatformFeatures = useMemo(() => {
@@ -639,6 +649,13 @@ export function GroupDetail({
     )
   }, [searchedProviders, statusFilter, getState])
 
+  const filteredVendors = modelVendors.filter(
+    ({ id, name }) =>
+      `${name} ${id}`.toLowerCase().includes(searchTerm.trim().toLowerCase()) &&
+      (statusFilter === 'all' ||
+        matchesStatusFilter(statusFilter, getState({ kind: 'provider', id })))
+  )
+
   const searchedBlocks = useMemo(() => {
     const query = searchTerm.trim().toLowerCase()
     if (!query) return visibleBlocks
@@ -700,11 +717,12 @@ export function GroupDetail({
       />
     ),
     'disable-oauth-app-access': (
-      <OAuthClientOrigins
-        value={editingConfig.allowedOAuthClientOrigins}
-        savedValue={viewingGroup.config.allowedOAuthClientOrigins}
-        onChange={(allowedOAuthClientOrigins) =>
-          setEditingConfig((previous) => ({ ...previous, allowedOAuthClientOrigins }))
+      <OAuthAppAllowlist
+        value={editingConfig.allowedOAuthApps}
+        savedValue={viewingGroup.config.allowedOAuthApps}
+        personalApiKeysAllowed={!editingConfig.disablePersonalApiKeys}
+        onChange={(allowedOAuthApps) =>
+          setEditingConfig((previous) => ({ ...previous, allowedOAuthApps }))
         }
         disabled={editingConfig.disableOAuthAppAccess}
       />
@@ -922,13 +940,6 @@ export function GroupDetail({
           <ChipModalTabs tabs={tabs} value={configTab} onChange={handleTabChange} />
         </div>
 
-        {configTab !== 'general' && (
-          <p className='text-[var(--text-muted)] text-sm'>
-            Allowed permits use. Can request requires admin approval. Unavailable blocks both.
-            Workspace roles and deployment settings still apply.
-          </p>
-        )}
-
         {configTab === 'general' && (
           <>
             <SettingsSection label='Details'>
@@ -956,8 +967,7 @@ export function GroupDetail({
             <SettingsSection label='Default group'>
               <div className='flex items-center justify-between gap-3'>
                 <span className='text-[var(--text-muted)] text-small'>
-                  Applies to everyone in the organization not assigned to another group, including
-                  external workspace members
+                  Applies to everyone not in another group, including external members
                 </span>
                 <Switch
                   checked={viewingGroup.isDefault}
@@ -1106,11 +1116,13 @@ export function GroupDetail({
                   onChange={(next) => void setStatusFilter(next)}
                 />
                 <PermissionBulkSelect
-                  targets={filteredProviders.map((id) => ({ kind: 'provider', id }))}
+                  targets={[...filteredProviders, ...filteredVendors.map(({ id }) => id)].map(
+                    (id) => ({ kind: 'provider', id })
+                  )}
                   {...controls}
                 />
               </div>
-              {filteredProviders.length === 0 ? (
+              {filteredProviders.length === 0 && filteredVendors.length === 0 ? (
                 <SettingsEmptyState variant='inline'>
                   No providers match your filters.
                 </SettingsEmptyState>
@@ -1123,6 +1135,9 @@ export function GroupDetail({
                       workspaceId={workspaceId}
                       {...controls}
                     />
+                  ))}
+                  {filteredVendors.map((vendor) => (
+                    <ModelVendorRow key={vendor.id} vendor={vendor} {...controls} />
                   ))}
                 </div>
               )}
@@ -1172,12 +1187,6 @@ export function GroupDetail({
             {filteredToolBlocks.length > 0 && (
               <SettingsSection
                 label='Integrations and Triggers'
-                headerAccessory={
-                  <Info side='top' label='About integration and trigger permissions'>
-                    Choose access for an integration, then expand it to set individual tools. Parent
-                    restrictions apply to every tool.
-                  </Info>
-                }
                 action={
                   <PermissionBulkSelect
                     targets={filteredToolBlocks.map((block) => ({
@@ -1280,11 +1289,11 @@ export function GroupDetail({
         srTitle='Delete Permission Group'
         title='Delete Permission Group'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: viewingGroup.name, bold: true },
           '? ',
           { text: 'All members will be removed from this group.', error: true },
-          ' This action cannot be undone.',
+          ' This cannot be undone.',
         ]}
         confirm={{
           label: 'Delete',

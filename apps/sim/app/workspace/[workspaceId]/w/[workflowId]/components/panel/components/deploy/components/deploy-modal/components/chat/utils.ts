@@ -40,9 +40,3 @@ export function shouldConfirmPasswordChange(
 export function getPasswordPlaceholder(existingPassword: boolean): string {
   return existingPassword ? 'Enter new password to change' : 'Enter password'
 }
-
-export function getPasswordHelperText(existingPassword: boolean): string {
-  return existingPassword
-    ? 'Leave empty to keep the current password'
-    : 'This password will be required to access your chat'
-}

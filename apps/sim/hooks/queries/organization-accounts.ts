@@ -78,7 +78,7 @@ function useAccountConnectionMutation<Variables>(
     mutationKey: organizationAccountsKeys.connection(),
     mutationFn: async (variables: Variables) => {
       if (client.isMutating({ mutationKey: organizationAccountsKeys.connection() }) > 1) {
-        throw new Error('Finish or cancel your current account connection before starting another.')
+        throw new Error('Finish or cancel your current account connection first.')
       }
       pending.current?.abort()
       const controller = new AbortController()

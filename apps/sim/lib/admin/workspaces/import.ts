@@ -29,7 +29,7 @@ interface ImportedWorkflowSource {
 /** What the adapter read from the request body: parsed JSON entries or a ZIP archive. */
 export type AdminWorkspaceImportSource =
   | { kind: 'workflows'; workflows: ImportedWorkflowSource[] }
-  | { kind: 'zip'; archive: ArrayBuffer }
+  | { kind: 'zip'; archive: Blob }
 
 interface AdminWorkspaceImportInput {
   workspaceId: string
@@ -206,9 +206,7 @@ export const importAdminWorkspace = defineAdminUseCase(
         ? source.workflows
         : (
             await extractWorkflowsFromZip(
-              new File([new Blob([source.archive], { type: 'application/zip' })], 'import.zip', {
-                type: 'application/zip',
-              })
+              new File([source.archive], 'import.zip', { type: 'application/zip' })
             )
           ).workflows
     if (workflowsToImport.length === 0) {

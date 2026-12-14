@@ -1240,7 +1240,7 @@ export class LocalFilesystemService {
     if (!uri) {
       throw new LocalFilesystemError(
         'MOUNT_NOT_FOUND',
-        'That local folder is not shared with Sim. Ask the user to select it again.'
+        "That path is not in a local folder shared with Sim. Use a shared folder's user-local/ path, ask the user to share the folder, or copy the file in with import_local_files and attach it from files/."
       )
     }
     const resolved = await this.resolveUri(uri)

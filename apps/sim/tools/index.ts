@@ -59,6 +59,7 @@ import {
   INTERNAL_EXECUTION_DEADLINE_HEADER,
   serializeExecutionDeadlineHeader,
 } from '@/lib/execution/deadline-header'
+import { trackInFlightWork } from '@/lib/execution/in-flight-work'
 import {
   addModelInputProvenanceToRequest,
   createModelInputProvenanceRequestMetadata,
@@ -82,6 +83,7 @@ import {
   RESOLVED_SECRET_PROVENANCE_METADATA_V1,
 } from '@/lib/execution/private-tool-metadata'
 import { executeFunctionTool } from '@/lib/internal/function/execute'
+import { DEFAULT_GEMINI_STT_MODEL } from '@/lib/internal/stt/schema'
 import { createInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import {
   presentInternalToolOperationResult,
@@ -93,6 +95,7 @@ import type {
   AuthorizedServiceAccountCredential,
   InternalToolOperationContext,
 } from '@/lib/internal/tool-operations/types'
+import { DEFAULT_VISION_MODEL } from '@/lib/internal/vision/schema'
 import { hostedKeyMetrics } from '@/lib/monitoring/metrics'
 import {
   assistantConnectedAccountTokenParam,
@@ -109,8 +112,10 @@ import {
 } from '@/lib/mothership/secret-mount-policy'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import type { CredentialTokenPayload } from '@/lib/oauth/token-resolution'
-import { isFalAICostSource } from '@/lib/tools/falai-pricing'
-import { scheduleFalAICostSettlement } from '@/lib/tools/falai-settlement'
+import { governedSubjectUserId } from '@/lib/permission-groups/governed-subject'
+import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
+import { type FalAICostMetadata, isFalAICostSource } from '@/lib/tools/falai-pricing'
+import { billUndeliveredFalAICost, scheduleFalAICostSettlement } from '@/lib/tools/falai-settlement'
 import { resolveWorkspaceFileReference } from '@/lib/uploads/contexts/workspace/file-manager'
 import { markWorkspaceFileSecretProvenanceUnknown } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
@@ -252,6 +257,7 @@ function createInternalToolOperationContext(
     workspaceId: context.workspaceId,
     executionId: context.executionId,
     userId: context.userId,
+    governedUserId: governedSubjectUserId(context.userId, context) ?? null,
     executorDelegationOrigin: context.executorDelegationOrigin,
     mcpBlockId: context.mcpBlockId,
     copilotToolExecution: context.copilotToolExecution,
@@ -711,8 +717,9 @@ async function injectHostedKeyIfNeeded(
     }
   }
 
-  if (!(await mayUseHostedKey(workspaceId, billingAttribution))) {
-    throw new HostedKeyRequiresPaidPlanError(tool.name)
+  const { refuseTrials } = tool.hosting
+  if (!(await mayUseHostedKey(workspaceId, billingAttribution, { refuseTrials }))) {
+    throw new HostedKeyRequiresPaidPlanError(tool.name, { refuseTrials })
   }
 
   if (!drawKey) {
@@ -1140,7 +1147,6 @@ async function scheduleExactCostSettlement(
     return
   }
 
-  const { billingAttribution, copilotToolExecution, workflowId, executionId } = scope
   await scheduleFalAICostSettlement({
     cost: {
       endpointId,
@@ -1150,11 +1156,23 @@ async function scheduleExactCostSettlement(
     },
     envVarName,
     markupMultiplier,
+    ...falAIChargeScope(scope),
+  })
+}
+
+/** Who pays for a hosted fal charge, and the run it belongs to. */
+function falAIChargeScope({
+  billingAttribution,
+  copilotToolExecution,
+  workflowId,
+  executionId,
+}: ToolExecutionScope) {
+  return {
     source: copilotToolExecution ? 'copilot' : executionId ? 'workflow' : 'api-tool',
     billingAttribution,
     workflowId,
     executionId,
-  })
+  } as const
 }
 
 /**
@@ -1743,6 +1761,26 @@ function getPrivateToolMetadataPolicy(toolId: string): PrivateToolMetadataPolicy
  * marks the parent unknown without replacing the tool's functional result; malformed metadata is
  * rejected inside the transport consumer and never committed to the parent.
  */
+/**
+ * Tools that send their input straight to a catalog model, each with the model it runs when the
+ * call names none. The Agent, Router, Evaluator, Translate and guardrail paths check their model
+ * where they call the provider; these call it themselves, so `executeTool` checks the model they
+ * will run, after references resolve and the default applies. A retired model is judged by the
+ * successor it now runs on.
+ */
+const DIRECT_MODEL_TOOL_DEFAULTS: Readonly<Record<string, string>> = {
+  vision_tool: DEFAULT_VISION_MODEL,
+  vision_tool_v2: DEFAULT_VISION_MODEL,
+  stt_gemini: DEFAULT_GEMINI_STT_MODEL,
+  stt_gemini_v2: DEFAULT_GEMINI_STT_MODEL,
+}
+
+function getDirectToolModel(toolId: string, params: Record<string, unknown>): string | undefined {
+  const fallback = DIRECT_MODEL_TOOL_DEFAULTS[toolId]
+  if (!fallback) return undefined
+  return typeof params.model === 'string' && params.model ? params.model : fallback
+}
+
 export async function executeTool(
   toolId: string,
   params: Record<string, any>,
@@ -1867,6 +1905,9 @@ async function executeToolImplementation(
   // Hoisted so the outer catch can attribute a thrown failure to the chosen key.
   let hostedKeyForMetrics: { provider: string; tool: string; key: string } | undefined
   let completePendingSecretActivation: (() => void) | undefined
+  /** Set while fal has charged Sim's key for a job whose cost no result carries yet. */
+  let billUndeliveredFalJob: (() => Promise<void>) | undefined
+  let settleHostedFalCall: (() => void) | undefined
 
   try {
     let tool: ExecutableToolConfig | undefined
@@ -2014,6 +2055,25 @@ async function executeToolImplementation(
     enforceCopilotCredentialSelection(toolId, tool, contextParams, scope)
     await resolveToolEnvReferences(tool, contextParams, scope, resolvedSecretTraceRegistry)
 
+    const directModel = getDirectToolModel(normalizedToolId, contextParams)
+    /** Judged after references resolve, since one can name the provider. */
+    const modelVendor = asModelVendorId(
+      !tool.hosting?.enabled || tool.hosting.enabled(contextParams)
+        ? tool.hosting?.byokProviderId
+        : undefined
+    )
+    if ((directModel || modelVendor) && scope.userId && scope.workspaceId) {
+      effectiveSignal?.throwIfAborted()
+      await assertPermissionsAllowed({
+        userId: scope.userId,
+        workspaceId: scope.workspaceId,
+        model: directModel,
+        modelVendor,
+        ctx: executionContext,
+        signal: effectiveSignal,
+      })
+    }
+
     /**
      * Decided before a hosted key is drawn, so a call the run's side-effect policy will not send
      * spends no rate-limit slot.
@@ -2068,6 +2128,7 @@ async function executeToolImplementation(
     let refreshCredential: ((signal: AbortSignal) => Promise<void>) | undefined
     // Set only by the credential resolution below, never from tool params.
     let authorizedServiceAccountCredential: AuthorizedServiceAccountCredential | undefined
+    let connectionMissesScopes = false
     if (contextParams.credential) {
       logger.info('Resolving tool access token', { requestId, toolId: normalizedToolId })
       try {
@@ -2152,6 +2213,7 @@ async function executeToolImplementation(
             data.credentialType === 'service_account' && credentialTool.oauth
               ? { credentialId, service: credentialTool.oauth.provider }
               : undefined
+          connectionMissesScopes = Boolean(data.missingScopes?.length)
           for (const paramId of credentialTool.oauth?.authoritativeParams ?? []) {
             contextParams[paramId] = undefined
           }
@@ -2408,6 +2470,18 @@ async function executeToolImplementation(
               registry: resolvedSecretTraceRegistry,
             })
           : undefined
+      const { envVarName } = hostedKeyInfo
+      const billsUndeliveredFalJob =
+        tool.hosting?.exactCostSettlement === 'falai' && !scope.copilotToolExecution
+      if (envVarName && billsUndeliveredFalJob) {
+        // A stopped run abandons this call, so it waits for the cost to be billed.
+        trackInFlightWork(
+          scope.executionId,
+          new Promise<void>((resolve) => {
+            settleHostedFalCall = resolve
+          })
+        )
+      }
       const result = await executeDeclaredInternalOperation({
         toolId: normalizedToolId,
         tool,
@@ -2421,16 +2495,25 @@ async function executeToolImplementation(
         refreshCredential,
         authorizedServiceAccountCredential,
         codeNetwork,
+        onFalCost:
+          envVarName && billsUndeliveredFalJob
+            ? (cost) => {
+                billUndeliveredFalJob = () =>
+                  billUndeliveredFalAICost({ cost, envVarName, ...falAIChargeScope(scope) })
+              }
+            : undefined,
       }).catch(async (error: unknown) => {
         const hint = codeNetwork?.failureHint()
         if (hint && error instanceof Error) error.message = `${error.message} ${hint}`
-        throw authorizedServiceAccountCredential
-          ? await explainExpiredServiceAccountToken(
-              error,
-              authorizedServiceAccountCredential.credentialId,
-              requestId
-            )
-          : error
+        if (authorizedServiceAccountCredential) {
+          throw await explainExpiredServiceAccountToken(
+            error,
+            authorizedServiceAccountCredential.credentialId,
+            requestId
+          )
+        }
+        if (connectionMissesScopes) await explainMissingScopes(error, tool)
+        throw error
       })
 
       let finalResult = result
@@ -2463,6 +2546,7 @@ async function executeToolImplementation(
           requestId,
           hostedKeyInfo.envVarName
         )
+        billUndeliveredFalJob = undefined
       } else if (hostedKeyForMetrics) {
         hostedKeyMetrics.recordFailed({ ...hostedKeyForMetrics, reason: 'other' })
       }
@@ -2535,6 +2619,7 @@ async function executeToolImplementation(
               requestId
             )
           }
+          if (connectionMissesScopes) await explainMissingScopes(error, tool)
           throw error
         })
 
@@ -2733,6 +2818,8 @@ async function executeToolImplementation(
     }
   } finally {
     completePendingSecretActivation?.()
+    await billUndeliveredFalJob?.()
+    settleHostedFalCall?.()
   }
 }
 
@@ -2875,6 +2962,7 @@ interface ExecuteDeclaredInternalOperationInput {
   authorizedServiceAccountCredential?: AuthorizedServiceAccountCredential
   /** The run's side-effect policy for a Function's code (never from tool params). */
   codeNetwork?: CodeNetwork
+  onFalCost?: (cost: FalAICostMetadata) => void
 }
 
 function isFunctionExecuteBody(value: unknown): value is FunctionExecuteBody {
@@ -2932,6 +3020,7 @@ async function executeDeclaredInternalOperation({
   refreshCredential,
   authorizedServiceAccountCredential,
   codeNetwork,
+  onFalCost,
 }: ExecuteDeclaredInternalOperationInput): Promise<ToolResponse> {
   const organizationScratch =
     toolId === 'function_execute' &&
@@ -3074,6 +3163,7 @@ async function executeDeclaredInternalOperation({
         context: { ...context, authorizedServiceAccountCredential },
         requestId,
         signal: operationController.signal,
+        onFalCost,
       })
       if (
         result instanceof Response &&
@@ -3104,6 +3194,7 @@ async function executeDeclaredInternalOperation({
           resolvedSecretTraceRegistry,
           internalSandboxProfile,
           authorizedServiceAccountCredential,
+          onFalCost,
         })
       }
       response = await presentInternalToolOperationResult(
@@ -3254,6 +3345,20 @@ async function explainExpiredServiceAccountToken(
     })
     return error
   }
+}
+
+/**
+ * Makes a 401 or 403 for a connection that lacks a scope the tool needs ask for a reconnect. The
+ * error is edited in place, so it keeps the provider's status and body and its log attribution.
+ * Any other failure is left unchanged.
+ */
+async function explainMissingScopes(error: unknown, tool: ToolDefinition): Promise<void> {
+  if (!(error instanceof Error) || !('status' in error) || !tool.oauth) return
+  if (error.status !== 401 && error.status !== 403) return
+  const { getServiceConfigByProviderId } = await import('@/lib/oauth/utils')
+  const { provider } = tool.oauth
+  const name = getServiceConfigByProviderId(provider)?.name ?? provider
+  error.message = `This ${name} account was connected without a permission this action needs. Reconnect ${name} to grant it, or ask your admin if your organization blocks it. ${name} answered: ${error.message}`
 }
 
 /**

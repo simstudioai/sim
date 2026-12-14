@@ -30,6 +30,7 @@ import {
   InvitationsNotAllowedError,
   McpToolsNotAllowedError,
   ModelNotAllowedError,
+  ModelVendorNotAllowedError,
   ProviderNotAllowedError,
   resolveVerifiedUserAccessControlContext,
   ToolNotAllowedError,
@@ -39,6 +40,7 @@ import {
   validateModelProvider,
   validatePublicFileSharing,
 } from '@/ee/access-control/utils/permission-check'
+import { getModelSuccessor, PROVIDER_DEFINITIONS } from '@/providers/models'
 
 const mockIsOrganizationOnEnterprisePlan =
   billingSubscriptionMockFns.mockIsOrganizationOnEnterprisePlan
@@ -377,6 +379,34 @@ describe('validateModelProvider', () => {
       ModelNotAllowedError
     )
   })
+
+  it('refuses a retired model whose successor the denylist names, naming both models', async () => {
+    const retired = PROVIDER_DEFINITIONS.anthropic.models.find(
+      (model) => model.sunset?.status === 'deprecated' && model.sunset.replacedBy
+    )
+    const successor = getModelSuccessor(retired?.id)
+    expect(retired && successor).toBeTruthy()
+    queueGroupResolution([{ config: { deniedModels: [successor as string] } }])
+    mockGetProviderFromModel.mockReturnValue('anthropic')
+
+    await expect(
+      validateModelProvider('user-123', 'workspace-1', retired?.id as string)
+    ).rejects.toThrow(`"${retired?.id}" was retired by its provider and now runs on "${successor}"`)
+  })
+
+  it('lets a retired model through when the caller keeps it, even if its successor is denied', async () => {
+    const retired = PROVIDER_DEFINITIONS.anthropic.models.find(
+      (model) => model.sunset?.status === 'deprecated' && model.sunset.replacedBy
+    )
+    const successor = getModelSuccessor(retired?.id)
+    expect(retired && successor).toBeTruthy()
+    queueGroupResolution([{ config: { deniedModels: [successor as string] } }])
+    mockGetProviderFromModel.mockReturnValue('anthropic')
+
+    await expect(
+      validateModelProvider('user-123', 'workspace-1', retired?.id as string, undefined, null)
+    ).resolves.toBeUndefined()
+  })
 })
 
 describe('assertPermissionsAllowed (MCP tools)', () => {
@@ -392,6 +422,33 @@ describe('assertPermissionsAllowed (MCP tools)', () => {
     await expect(
       assertPermissionsAllowed({ userId: 'user-123', workspaceId: 'workspace-1', toolKind: 'mcp' })
     ).rejects.toBeInstanceOf(McpToolsNotAllowedError)
+  })
+})
+
+describe('assertPermissionsAllowed (model vendors)', () => {
+  const callFal = () =>
+    assertPermissionsAllowed({
+      userId: 'user-123',
+      workspaceId: 'workspace-1',
+      modelVendor: 'falai',
+    })
+
+  beforeEach(() => {
+    resetDbChainMock()
+    mockGetAllowedIntegrationsFromEnv.mockReturnValue(null)
+    setEnterpriseOrgWorkspace()
+  })
+
+  it('refuses a vendor the group blocks', async () => {
+    queueGroupResolution([{ config: { deniedModelVendors: ['falai'] } }])
+    await expect(callFal()).rejects.toBeInstanceOf(ModelVendorNotAllowedError)
+  })
+
+  it('keeps a vendor running under an allowlist written without it', async () => {
+    queueGroupResolution([
+      { config: { allowedModelProviders: ['anthropic'], deniedModelVendors: ['cohere'] } },
+    ])
+    await expect(callFal()).resolves.toBeUndefined()
   })
 })
 

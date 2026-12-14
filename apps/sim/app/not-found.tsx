@@ -11,10 +11,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <LogoShell center theme='inherit'>
-      <StatusPageContent
-        title='Page not found'
-        description="The page you're looking for doesn't exist or has been moved."
-      >
+      <StatusPageContent title='Page not found' description="It doesn't exist or has been moved.">
         <ReturnHomeLink />
       </StatusPageContent>
     </LogoShell>

@@ -18,14 +18,13 @@ function found(source: string, file = 'lib/file.ts') {
 }
 
 describe('check-sealed-columns', () => {
-  it('flags comparison operators and raw interpolations but not the sealed helper', () => {
+  it('flags comparison operators and raw interpolations but not reads or null checks', () => {
     const source = [
       'where(eq(account.refreshToken, token))',
       'where(inArray(schema.account.accessToken, tokens))',
       `sql\`\${account.accessToken} IS NOT NULL\``,
       'where(like(account.accessToken, prefix))',
       'where(gte(account.refreshToken, token))',
-      'where(sealedTextEquals(account.refreshToken, token))',
       'where(isNotNull(account.refreshToken))',
       'select({ accessToken: account.accessToken })',
     ].join('\n')

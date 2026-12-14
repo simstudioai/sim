@@ -106,11 +106,11 @@ export function AddPeopleModal({
         (result): result is PromiseRejectedResult => result.status === 'rejected'
       )
       logger.error('Failed to add some members', firstError?.reason)
-      const reason = getErrorMessage(firstError?.reason, 'Please try again in a moment.')
+      const reason = getErrorMessage(firstError?.reason, 'Try again in a moment.')
       setSubmitError(
         failures.length === targets.length
-          ? `Couldn't add people. ${reason}`
-          : `Couldn't add ${failures.length} of ${targets.length} people. ${reason}`
+          ? `Failed to add people. ${reason}`
+          : `Failed to add ${failures.length} of ${targets.length} people. ${reason}`
       )
     } finally {
       setIsAdding(false)
