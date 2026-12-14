@@ -128,6 +128,30 @@ function pinValues(subBlock: SubBlock, values: Params): Array<[string, string]> 
   return [[pinned, `${pinned}-other`]]
 }
 
+/**
+ * The sibling values that show the field: each condition clause on a field other than the
+ * operation, set to its first required value, so a field shown only for a non-default sibling
+ * (a sharing switch shown for the owner role) is checked too.
+ */
+function revealingValues(subBlock: SubBlock, values: Params): Params {
+  let condition: SubBlock['condition']
+  try {
+    condition =
+      typeof subBlock.condition === 'function' ? subBlock.condition(values) : subBlock.condition
+  } catch {
+    return {}
+  }
+  if (!condition) return {}
+  const revealed: Params = {}
+  for (const clause of [condition, condition.and]) {
+    if (!clause || clause.not || clause.field === 'operation' || clause.value === undefined)
+      continue
+    const [required] = Array.isArray(clause.value) ? clause.value : [clause.value]
+    if (required !== undefined) revealed[clause.field] = String(required)
+  }
+  return revealed
+}
+
 function modelValue(type: string | undefined, pinned: unknown): unknown {
   switch (type) {
     case 'number':
@@ -154,7 +178,7 @@ function tryRun(transform: (params: Params) => Params, params: Params): Params |
 
 const same = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b)
 
-const violations: string[] = []
+const violations = new Set<string>()
 const matchedAllowances = new Set<string>()
 const unresolved: string[] = []
 let pairsChecked = 0
@@ -215,7 +239,7 @@ for (const block of getAllBlocks()) {
       for (const [pinned, other] of pinValues(field, operationValues)) {
         const stored = omitConditionHiddenParams(
           block.subBlocks,
-          { ...seeded, [field.id]: pinned },
+          { ...seeded, ...revealingValues(field, seeded), [field.id]: pinned },
           operation
         )
         if (!isNonEmpty(stored[field.id])) continue
@@ -260,7 +284,7 @@ for (const block of getAllBlocks()) {
             matchedAllowances.add(key)
             continue
           }
-          violations.push(key)
+          violations.add(key)
         }
       }
     }
@@ -271,16 +295,16 @@ const staleAllowances = blockFilter
   ? []
   : Object.keys(ALLOWED).filter((key) => !matchedAllowances.has(key))
 
-if (violations.length > 0 || staleAllowances.length > 0 || unresolved.length > 0) {
+if (violations.size > 0 || staleAllowances.length > 0 || unresolved.length > 0) {
   if (unresolved.length > 0) {
     console.error(
       `✗ ${unresolved.length} operation(s) resolve to no registered tool, so they went unchecked:`
     )
     for (const operation of unresolved) console.error(`  ${operation}`)
   }
-  if (violations.length > 0) {
+  if (violations.size > 0) {
     console.error(
-      `✗ ${violations.length} tool param(s) let the model's argument replace a value pinned under a block-only field:`
+      `✗ ${violations.size} tool param(s) let the model's argument replace a value pinned under a block-only field:`
     )
     for (const violation of violations) console.error(`  ${violation}`)
     console.error(

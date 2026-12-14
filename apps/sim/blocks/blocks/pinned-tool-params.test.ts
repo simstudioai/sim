@@ -89,6 +89,12 @@ const CASES: ReadonlyArray<
   [DubBlock, 'update_link', { linkArchived: 'false' }, { archived: true }],
   [DynamoDBBlock, 'update', { updateReturnValues: 'ALL_NEW' }, { returnValues: 'NONE' }],
   [GoogleDriveBlock, 'list', { listDriveId: 'drive-pinned' }, { driveId: 'drive-model' }],
+  [
+    GoogleDriveBlock,
+    'share',
+    { shareType: 'domain', shareAllowFileDiscovery: 'false' },
+    { allowFileDiscovery: true },
+  ],
   [HubSpotBlock, 'get_lists', { limit: '10' }, { count: 50 }],
   [
     IncidentioBlock,

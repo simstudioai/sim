@@ -2256,6 +2256,7 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
             ? trimmedOf(blockFieldOrToolArg(context, updatePermissionRole, rest.role))
             : rest.role
 
+        const isBlank = (value: unknown) => value === undefined || value === null || value === ''
         const rolePinned =
           operation === 'update_permission'
             ? Boolean(updatePermissionRole)
@@ -2372,6 +2373,15 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
           ...(rolePinned &&
             isToolCall(context) && {
               transferOwnership: effectiveRole === 'owner' ? true : undefined,
+            }),
+          // The row's sharing switches beat the model's same-named flags.
+          ...(isShare &&
+            isToolCall(context) &&
+            !isBlank(shareAllowFileDiscovery) && { allowFileDiscovery: allowFileDiscoveryValue }),
+          ...(isShare &&
+            isToolCall(context) &&
+            !isBlank(shareMoveToNewOwnersRoot) && {
+              moveToNewOwnersRoot: moveToNewOwnersRootValue,
             }),
           ...operationParams,
         }
