@@ -309,7 +309,7 @@ async function executeImportWorkflowIntoWorkspace(
   const workflowState: WorkflowState = { ...parsedState, ...preparedState }
 
   if (params.refuseHumanConfirmations) {
-    const [given] = takeBackHumanConfirmations({}, workflowState.blocks).given
+    const [given] = takeBackHumanConfirmations({ blocks: {}, edges: [] }, workflowState).given
     if (given) return { success: false, status: 400, error: given.message }
   }
 

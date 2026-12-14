@@ -69,8 +69,7 @@ function semanticData(block: BlockState): Record<string, unknown> {
   return data
 }
 
-/** How two versions of one block differ, or `null`. Layout-only differences are ignored. */
-export function diffBlock(base: BlockState, target: BlockState): ModifiedBlock | null {
+function diffBlock(base: BlockState, target: BlockState): ModifiedBlock | null {
   const subBlocks: string[] = []
   const subBlockIds = new Set([
     ...Object.keys(base.subBlocks ?? {}),

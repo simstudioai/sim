@@ -1,4 +1,4 @@
-import type { BlockState } from '@sim/workflow-types/workflow'
+import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
 import { describe, expect, it, vi } from 'vitest'
 import { takeBackHumanConfirmations } from '@/lib/workflows/editing/human-confirmation'
 
@@ -6,6 +6,7 @@ vi.unmock('@/blocks/registry')
 vi.unmock('@/tools/metadata')
 
 type Blocks = Record<string, BlockState>
+type Edges = WorkflowState['edges']
 
 function block(
   id: string,
@@ -35,8 +36,11 @@ const agent = (tools: unknown, attributes?: Partial<BlockState>) =>
   block('a1', 'agent', { tools }, attributes)
 
 /** What a write from `base` to `target` gave and had cleared, and what of it stays confirmed. */
-function judge(base: Blocks, target: Blocks) {
-  const { blocks, given, cleared } = takeBackHumanConfirmations(base, target)
+function judge(base: Blocks, target: Blocks, baseEdges: Edges = [], targetEdges = baseEdges) {
+  const { blocks, given, cleared } = takeBackHumanConfirmations(
+    { blocks: base, edges: baseEdges },
+    { blocks: target, edges: targetEdges }
+  )
   return {
     given: given.length,
     cleared: cleared.length,
@@ -77,6 +81,16 @@ describe('takeBackHumanConfirmations', () => {
       { b1: { ...wipe(true).b1, data: { canonicalModes: { oauthCredential: 'advanced' } } } },
     ],
     ['its container', wipe(true), { b1: { ...wipe(true).b1, data: { parentId: 'loop-1' } } }],
+    [
+      "whether a tool entry's agent is enabled",
+      agent([wipeTool()], { enabled: false }),
+      agent([wipeTool()]),
+    ],
+    [
+      "a tool entry's agent's container",
+      agent([wipeTool()]),
+      agent([wipeTool()], { data: { parentId: 'loop-1' } }),
+    ],
     ['whether it is enabled', { b1: { ...wipe(true).b1, enabled: false } }, wipe(true)],
     ["a tool entry's target", agent([wipeTool()]), agent([wipeTool({ managedDeviceId: 'd2' })])],
     [
@@ -122,6 +136,14 @@ describe('takeBackHumanConfirmations', () => {
     expect(judge(base, target)).toEqual(KEPT)
   })
 
+  it('clears a confirmation when what leads into its block changes, not what follows it', () => {
+    const approved: Edges = [{ id: 'e1', source: 'gate', sourceHandle: 'if', target: 'b1' }]
+    const always: Edges = [{ id: 'e1', source: 'start', target: 'b1' }]
+    const followed: Edges = [...approved, { id: 'e2', source: 'b1', target: 'note' }]
+    expect(judge(wipe(true), wipe(true), approved, always)).toEqual(CLEARED)
+    expect(judge(wipe(true), wipe(true), approved, followed)).toEqual(KEPT)
+  })
+
   it('confirms only one of two copies of a confirmed tool entry', () => {
     expect(judge(agent([wipeTool()]), agent([wipeTool(), wipeTool()]))).toEqual({
       given: 1,
@@ -135,7 +157,7 @@ describe('takeBackHumanConfirmations', () => {
 
     const target = { ...wipe(true), ...agent([wipeTool()]) }
     const before = structuredClone(target)
-    takeBackHumanConfirmations({}, target)
+    takeBackHumanConfirmations({ blocks: {}, edges: [] }, { blocks: target, edges: [] })
     expect(target).toEqual(before)
   })
 })

@@ -311,10 +311,7 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
       )
       const confirmationWarnings: string[] = []
       if (isCopilot) {
-        const confirmations = takeBackHumanConfirmations(
-          asGraph(baseGraph).blocks ?? {},
-          asGraph(modifiedGraph).blocks
-        )
+        const confirmations = takeBackHumanConfirmations(asGraph(baseGraph), asGraph(modifiedGraph))
         modifiedGraph.blocks = confirmations.blocks
         validationErrors.push(
           ...confirmations.given.map(({ message, ...finding }) => ({ ...finding, error: message }))

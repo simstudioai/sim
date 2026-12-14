@@ -91,7 +91,7 @@ export async function gateSourceGraph(
 
   // Source apply refuses whole, so a confirmation Copilot gave is an error; a reused one is cleared.
   if (isCopilot) {
-    const confirmations = takeBackHumanConfirmations(storedGraph.blocks, blocks)
+    const confirmations = takeBackHumanConfirmations(storedGraph, { blocks, edges })
     blocks = confirmations.blocks
     const located = ({ blockId, field, message }: (typeof confirmations.given)[number]) => ({
       message,

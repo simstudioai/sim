@@ -1,8 +1,8 @@
 import { isPlainRecord, omit } from '@sim/utils/object'
 import { scopeCanonicalModesForTool } from '@sim/workflow-code/catalog/canonical-index'
 import type { BlockState, SubBlockState } from '@sim/workflow-types/workflow'
-import { isEqual } from 'es-toolkit'
-import { diffBlock } from '@/lib/workflows/code/apply/graph-diff'
+import { isEqual, mapValues } from 'es-toolkit'
+import { diffGraphs, type SourceGraph } from '@/lib/workflows/code/apply/graph-diff'
 import { coerceObjectArray } from '@/lib/workflows/persistence/remap-internal-ids'
 import { getBlock } from '@/blocks/registry'
 import {
@@ -20,8 +20,6 @@ interface HumanConfirmationFinding {
   value: unknown
   message: string
 }
-
-type Blocks = Record<string, BlockState>
 
 /** Block attributes that change neither what a block runs nor when, so a confirmation outlives them. */
 const INERT_ATTRIBUTES: ReadonlySet<string> = new Set([
@@ -45,24 +43,39 @@ function confirmationKeys(blockType: unknown): string[] {
   return [...params]
 }
 
-/** Whether anything but the block's confirmations differs, unset and null being the same. */
-function changedBesides(keys: string[], before: BlockState, block: BlockState): boolean {
+/** Whether a subblock besides the block's confirmations differs, unset and null being the same. */
+function fieldsChanged(keys: string[], before: BlockState, block: BlockState): boolean {
   const fields = new Set([
     ...Object.keys(before.subBlocks ?? {}),
     ...Object.keys(block.subBlocks ?? {}),
   ])
-  return (
-    [...fields].some(
-      (field) =>
-        !keys.includes(field) &&
-        !isEqual(before.subBlocks?.[field]?.value ?? null, block.subBlocks?.[field]?.value ?? null)
-    ) ||
-    Boolean(
-      diffBlock({ ...UNSET_FLAGS, ...before }, { ...UNSET_FLAGS, ...block })?.attributes.some(
-        (name) => !INERT_ATTRIBUTES.has(name)
-      )
-    )
+  return [...fields].some(
+    (field) =>
+      !keys.includes(field) &&
+      !isEqual(before.subBlocks?.[field]?.value ?? null, block.subBlocks?.[field]?.value ?? null)
   )
+}
+
+/**
+ * The attributes that decide when or as what each block runs and differ between the graphs, by
+ * block id: its own (enabled, container, active basic/advanced members) and its incoming edges.
+ */
+function changedAttributes(base: SourceGraph, target: SourceGraph): Map<string, Set<string>> {
+  const withFlags = ({ blocks, edges }: SourceGraph): SourceGraph => ({
+    blocks: mapValues(blocks, (block) => ({ ...UNSET_FLAGS, ...block })),
+    edges,
+  })
+  const diff = diffGraphs(withFlags(base), withFlags(target))
+  const changed = new Map(
+    diff.modified.map(({ id, attributes }) => [
+      id,
+      new Set(attributes.filter((name) => !INERT_ATTRIBUTES.has(name))),
+    ])
+  )
+  for (const { target: id } of [...diff.edgesAdded, ...diff.edgesRemoved]) {
+    changed.set(id, (changed.get(id) ?? new Set()).add('edges'))
+  }
+  return changed
 }
 
 /** One tool-list entry: the confirmations it holds, and everything else that decides what it runs. */
@@ -99,7 +112,7 @@ function confirmedEntries(block: BlockState | undefined, field: string): Confirm
 }
 
 /**
- * Takes back every confirmation a Copilot write from `base` to `blocks` gives or reuses, without
+ * Takes back every confirmation a Copilot write from `base` to `target` gives or reuses, without
  * touching either graph. Only a person confirms, and only what they saw, so a confirmation stays
  * just where the stored block (or tool-list entry) already held it and nothing else on it changed:
  *
@@ -110,27 +123,34 @@ function confirmedEntries(block: BlockState | undefined, field: string): Confirm
  * operation would bring it into effect.
  */
 export function takeBackHumanConfirmations(
-  base: Blocks,
-  blocks: Blocks
-): { blocks: Blocks; given: HumanConfirmationFinding[]; cleared: HumanConfirmationFinding[] } {
+  base: SourceGraph,
+  target: SourceGraph
+): {
+  blocks: SourceGraph['blocks']
+  given: HumanConfirmationFinding[]
+  cleared: HumanConfirmationFinding[]
+} {
   const given: HumanConfirmationFinding[] = []
   const cleared: HumanConfirmationFinding[] = []
-  const result = { ...blocks }
+  const result = { ...target.blocks }
+  const changes = changedAttributes(base, target)
 
-  for (const [blockId, block] of Object.entries(blocks)) {
-    const before = base[blockId]?.type === block.type ? base[blockId] : undefined
+  for (const [blockId, block] of Object.entries(target.blocks)) {
+    const stored = base.blocks[blockId]
+    const before = stored?.type === block.type ? stored : undefined
+    const changedHere = [...(changes.get(blockId) ?? [])]
     const takeBack = (
-      stored: boolean,
+      wasStored: boolean,
       field: string,
       key: string,
       value: unknown,
       nextValue: unknown,
       subject = `Block type "${block.type}"`
     ) => {
-      const message = stored
+      const message = wasStored
         ? `${subject}: "${key}" was cleared because Copilot changed what a person had confirmed. Ask the user to confirm it again in the workflow editor.`
         : humanConfirmationMessage(subject, [key])
-      const findings = stored ? cleared : given
+      const findings = wasStored ? cleared : given
       findings.push({ blockId, blockType: block.type, field, value, message })
       const { subBlocks } = result[blockId]
       result[blockId] = {
@@ -146,9 +166,9 @@ export function takeBackHumanConfirmations(
     for (const key of keys) {
       const value = block.subBlocks?.[key]?.value
       if (isDeclinedConfirmation(value)) continue
-      const stored = before !== undefined && isEqual(before.subBlocks?.[key]?.value, value)
-      if (stored && !changedBesides(keys, before, block)) continue
-      takeBack(stored, key, key, value, null)
+      const wasStored = before !== undefined && isEqual(before.subBlocks?.[key]?.value, value)
+      if (wasStored && changedHere.length === 0 && !fieldsChanged(keys, before, block)) continue
+      takeBack(wasStored, key, key, value, null)
     }
 
     for (const { id: field, type } of getBlock(block.type)?.subBlocks ?? []) {
@@ -160,12 +180,14 @@ export function takeBackHumanConfirmations(
         if (at >= 0) storedEntries.splice(at, 1)
         return at >= 0
       }
+      // An entry compares its own basic/advanced members, so the block's other ones do not count.
+      const blockChanged = changedHere.some((name) => name !== 'data.canonicalModes')
       const changed = confirmedEntries(block, field).filter(
         ({ index: _index, ...entry }) =>
-          !claim(({ index: _storedIndex, ...stored }) => isEqual(stored, entry))
+          blockChanged || !claim(({ index: _storedIndex, ...stored }) => isEqual(stored, entry))
       )
       for (const { index, confirmations } of changed) {
-        const stored = claim((entry) => isEqual(entry.confirmations, confirmations))
+        const wasStored = claim((entry) => isEqual(entry.confirmations, confirmations))
         for (const [key, value] of Object.entries(confirmations)) {
           const entries = coerceObjectArray(result[blockId].subBlocks[field].value).array ?? []
           const nextValue = entries.map((entry, at) =>
@@ -173,7 +195,7 @@ export function takeBackHumanConfirmations(
               ? { ...entry, params: omit(entry.params, [key]) }
               : entry
           )
-          takeBack(stored, field, key, value, nextValue, `Tool ${index + 1} in "${field}"`)
+          takeBack(wasStored, field, key, value, nextValue, `Tool ${index + 1} in "${field}"`)
         }
       }
     }

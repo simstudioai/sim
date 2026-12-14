@@ -216,7 +216,7 @@ export async function applyMappedWorkflowImport(
       const importState = structuredClone(prepared.plan.state)
       // An import holds no person's confirmation yet, so Copilot cannot bring one in.
       if (principal.kind === 'delegated' && principal.serviceId === 'copilot') {
-        const [given] = takeBackHumanConfirmations({}, importState.blocks).given
+        const [given] = takeBackHumanConfirmations({ blocks: {}, edges: [] }, importState).given
         if (given) throw new OrchestrationError('validation', given.message)
       }
       const variableIdMap = regenerateImportedVariableIds(importState)

@@ -6,8 +6,8 @@
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
-import { db } from '@sim/db'
-import { permissions, user, workflow, workspace } from '@sim/db/schema'
+import { db, runOutsideTransactionContext } from '@sim/db'
+import { permissions, user, workflow, workflowBlocks, workspace } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import {
   createDelegatedPrincipal,
@@ -16,10 +16,11 @@ import {
 import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { realtimeNotifyMock } from '@sim/testing/mocks/realtime-notify.mock'
 import { getErrorMessage } from '@sim/utils/errors'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { saveWorkflowToNormalizedTables } from '@sim/workflow-persistence/save'
 import type { BlockState } from '@sim/workflow-types/workflow'
-import { eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
@@ -82,7 +83,7 @@ function block(
   }
 }
 
-/** A start block wired to a device wipe a person confirmed for `device-1`. */
+/** Start, then a device wipe a person confirmed for `device-1`, then a function block. */
 function confirmedGraph() {
   const start = block('start_trigger', 'Start')
   const wipe = block('intune', 'Wipe', {
@@ -90,11 +91,16 @@ function confirmedGraph() {
     managedDeviceId: ['short-input', 'device-1'],
     confirmAction: ['switch', true],
   })
+  const note = block('function', 'Note', { code: ['code', 'return 1'] })
   return {
     wipeId: wipe.id,
+    noteId: note.id,
     state: {
-      blocks: { [start.id]: start, [wipe.id]: wipe },
-      edges: [{ id: generateId(), source: start.id, target: wipe.id }],
+      blocks: { [start.id]: start, [wipe.id]: wipe, [note.id]: note },
+      edges: [
+        { id: generateId(), source: start.id, target: wipe.id },
+        { id: generateId(), source: wipe.id, target: note.id },
+      ],
       loops: {},
       parallels: {},
     },
@@ -113,10 +119,10 @@ async function seed() {
     createdAt: now,
     updatedAt: now,
   })
-  const { state, wipeId } = confirmedGraph()
+  const { state, ...ids } = confirmedGraph()
   const saved = await saveWorkflowToNormalizedTables(workflowId, state)
   if (!saved.success) throw new Error(`Seeding the workflow failed: ${saved.error}`)
-  return { workflowId, wipeId }
+  return { workflowId, ...ids }
 }
 
 async function stored(workflowId: string) {
@@ -130,11 +136,30 @@ async function wipeFields(workflowId: string, wipeId: string) {
   return { device: subBlocks.managedDeviceId.value, confirmed: subBlocks.confirmAction?.value }
 }
 
+const CONFIRMED = { device: 'device-1', confirmed: true }
 const RETARGETED = { device: 'device-2', confirmed: null }
 const CLEARED = expect.stringContaining('"confirmAction" was cleared')
 const REFUSED = expect.objectContaining({
   message: expect.stringContaining("needs a person's explicit confirmation"),
 })
+
+async function applySourceEdit(workflowId: string, from: string, to: string) {
+  const source = await readWorkflowSource.execute({
+    principal: copilot,
+    input: { workflowId, functionCode: 'inline' },
+  })
+  const text = source.files['workflow.ts']
+  expect(text.split(from), `workflow.ts holds "${from}" once`).toHaveLength(2)
+  return applyWorkflowSource.execute({
+    principal: copilot,
+    input: {
+      workflowId,
+      files: { ...source.files, 'workflow.ts': text.replace(from, to) },
+      lock: source.lock,
+      base: source.base,
+    },
+  })
+}
 
 function retarget(principal: typeof copilot | typeof person, workflowId: string, wipeId: string) {
   return applyWorkflowOperations.execute({
@@ -224,22 +249,77 @@ check('state replace clears a confirmation Copilot retargets', async () => {
 
 check('source apply clears a confirmation Copilot retargets', async () => {
   const { workflowId, wipeId } = await seed()
-  const source = await readWorkflowSource.execute({ principal: copilot, input: { workflowId } })
-  const text = source.files['workflow.ts']
-  expect(text.split('device-1'), 'workflow.ts names the device once').toHaveLength(2)
-
-  const result = await applyWorkflowSource.execute({
-    principal: copilot,
-    input: {
-      workflowId,
-      files: { ...source.files, 'workflow.ts': text.replace('device-1', 'device-2') },
-      lock: source.lock,
-      base: source.base,
-    },
-  })
+  const result = await applySourceEdit(workflowId, 'device-1', 'device-2')
 
   expect(result.diagnostics).toContainEqual(expect.objectContaining({ message: CLEARED }))
   expect(await wipeFields(workflowId, wipeId)).toEqual(RETARGETED)
+})
+
+check("every path keeps a person's confirmation when Copilot changes another block", async () => {
+  const { workflowId, wipeId, noteId } = await seed()
+
+  await applyWorkflowOperations.execute({
+    principal: copilot,
+    input: {
+      workflowId,
+      operations: [
+        {
+          operation_type: 'edit',
+          block_id: noteId,
+          params: { type: 'function', inputs: { code: 'return 2' } },
+        },
+      ],
+    },
+  })
+  expect(await wipeFields(workflowId, wipeId)).toEqual(CONFIRMED)
+
+  await applySourceEdit(workflowId, 'return 2', 'return 3')
+  expect(await wipeFields(workflowId, wipeId)).toEqual(CONFIRMED)
+
+  const { blocks, edges } = await stored(workflowId)
+  blocks[noteId].subBlocks.code.value = 'return 4'
+  await replaceWorkflowState.execute({
+    principal: copilot,
+    input: { workflowId, blocks, edges },
+  })
+  expect(await wipeFields(workflowId, wipeId)).toEqual(CONFIRMED)
+})
+
+check('state replace refuses to undo a person unconfirming while it ran', async () => {
+  const { workflowId, wipeId } = await seed()
+  const { blocks, edges } = await stored(workflowId)
+  let replaced: Promise<unknown> | undefined
+
+  // The held row lock keeps the replace waiting after it has judged the stored graph.
+  await db.transaction(async (tx) => {
+    await tx.select().from(workflow).where(eq(workflow.id, workflowId)).for('update')
+    const [{ pid }] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+    replaced = runOutsideTransactionContext(() =>
+      replaceWorkflowState.execute({
+        principal: copilot,
+        input: { workflowId, blocks, edges },
+      })
+    ).catch((error: unknown) => error)
+    await runOutsideTransactionContext(async () => {
+      for (let attempt = 0; attempt < 200; attempt++) {
+        const [{ waiting }] = await db.execute<{ waiting: boolean }>(
+          sql`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE ${pid} = ANY(pg_blocking_pids(pid))) AS waiting`
+        )
+        if (waiting) return
+        await sleep(25)
+      }
+      throw new Error('The replace never waited on the workflow row')
+    })
+    await tx
+      .update(workflowBlocks)
+      .set({
+        subBlocks: sql`jsonb_set(${workflowBlocks.subBlocks}::jsonb, '{confirmAction,value}', 'false')`,
+      })
+      .where(and(eq(workflowBlocks.workflowId, workflowId), eq(workflowBlocks.id, wipeId)))
+  })
+
+  expect(await replaced).toMatchObject({ code: 'conflict' })
+  expect(await wipeFields(workflowId, wipeId)).toEqual({ device: 'device-1', confirmed: false })
 })
 
 check('import refuses a confirmation Copilot brings in', async () => {

@@ -1,4 +1,4 @@
-import { isRecordLike } from '@sim/utils/object'
+import { isRecordLike, omit } from '@sim/utils/object'
 import { isEmptyTagValue } from '@/tools/shared/tags'
 
 /**
@@ -132,11 +132,5 @@ export function stripModelBlockedParams(
   blockedParams: string[] | undefined,
   llmArgs: Record<string, unknown>
 ): Record<string, unknown> {
-  if (!blockedParams?.length) return llmArgs
-  const blocked = new Set(blockedParams)
-  const filtered: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(llmArgs)) {
-    if (!blocked.has(key)) filtered[key] = value
-  }
-  return filtered
+  return blockedParams?.length ? omit(llmArgs, blockedParams) : llmArgs
 }
