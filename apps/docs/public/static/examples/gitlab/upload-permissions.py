@@ -134,13 +134,48 @@ class Sim:
             raise UploadError("Set SIM_ORG_ID and SIM_SOURCE_ID to the existing source's identifiers.")
         if not api_key or any(char.isspace() for char in api_key):
             raise UploadError("Set SIM_API_KEY to an organization admin's personal API key with Full access.")
-        self.url = (base_url.rstrip("/") + "/api/v2/organizations/" + quote(organization_id, safe="")
-                    + "/search/sources/" + quote(source_id, safe="") + "/permissions/imports")
+        self.url = base_url.rstrip("/") + "/api/v2/organizations/" + quote(organization_id, safe="") + "/search/sources"
+        self.source_id = source_id
+        self.imports = "/" + quote(source_id, safe="") + "/permissions/imports"
         self.api_key = api_key
         self.opener = build_opener(NoRedirects(), HTTPSHandler(context=ssl.create_default_context()))
 
+    def error_message(self, message):
+        redacted = message.replace(self.api_key, "[redacted]")
+        return " ".join("".join(char if char.isprintable() else " " for char in redacted).split())[:1024]
+
+    def discover(self, revision, import_id=None):
+        payload = {"sourceId": self.source_id, "expectedRevision": revision}
+        if import_id:
+            payload["importId"] = import_id
+        result = self.request("POST", "/discoveries", payload)
+        discovery_id = result.get("discoveryId")
+        if discovery_id is None and result.get("status") == "ready":
+            return {}
+        if not isinstance(discovery_id, str) or not discovery_id or len(discovery_id) > 255:
+            raise UploadError("Sim returned an invalid discovery identifier.")
+        path = "/discoveries/" + quote(discovery_id, safe="")
+        previous = None
+        deadline = time.monotonic() + 7200
+        while result.get("status") == "pending":
+            if time.monotonic() >= deadline:
+                raise UploadError("Group discovery timed out. Check the source and retry.")
+            count = result.get("projects")
+            if type(count) is int and count != previous:
+                print(f"GitLab discovery — {count:,} projects listed", file=sys.stderr)
+                previous = count
+            time.sleep(5)
+            result = self.request("GET", path, None, retry=True)
+            if result.get("discoveryId") != discovery_id:
+                raise UploadError("Sim returned a different discovery identifier.")
+        if result.get("status") != "ready":
+            if isinstance(result.get("error"), str) and result["error"]:
+                raise UploadError(self.error_message(result["error"]))
+            raise UploadError("GitLab discovery failed. Check group access and retry the upload.")
+        return {"discoveryId": discovery_id}
+
     def request(self, method, suffix, payload, retry=False):
-        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        body = None if payload is None else json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         for attempt in range(5 if retry else 1):
             request = Request(self.url + suffix, data=body, method=method, headers={
                 "X-API-Key": self.api_key, "Accept": "application/json", "Content-Type": "application/json",
@@ -163,8 +198,7 @@ class Sim:
                     result = json.loads(raw) if len(raw) <= 65536 else None
                     detail = result.get("error") if isinstance(result, dict) else None
                     if isinstance(detail, dict) and isinstance(detail.get("message"), str):
-                        redacted = detail["message"].replace(self.api_key, "[redacted]")
-                        message = " ".join("".join(char if char.isprintable() else " " for char in redacted).split())[:1024]
+                        message = self.error_message(detail["message"])
                 except (ValueError, UnicodeError, OSError, HTTPException):
                     pass
                 finally:
@@ -207,20 +241,22 @@ def main():
         manifests, parts = stage_files(Path(temporary), {
             "userMapping": args.user_mapping, "projectPermissions": args.project_permissions,
         })
-        created = client.request("POST", "", {
+        created = client.request("POST", client.imports, {
+            **client.discover(args.expected_revision),
             "provider": args.provider, "expectedRevision": args.expected_revision, **manifests,
         })
         import_id = created.get("id")
         if not isinstance(import_id, str) or not import_id or len(import_id) > 255:
             raise UploadError("Sim returned an invalid import identifier.")
-        suffix = "/" + quote(import_id, safe="")
+        suffix = client.imports + "/" + quote(import_id, safe="")
         for number, (field, path) in enumerate(parts):
             result = client.request("PUT", f"{suffix}/parts/{number}", {
                 "field": field, "content": path.read_text(encoding="utf-8"),
             }, retry=True)
             if type(result.get("nextPart")) is not int or result["nextPart"] != number + 1:
                 raise UploadError("Sim returned an unexpected part number; the import was not completed.")
-        result = client.request("POST", suffix + "/complete", {}, retry=True)
+        discovery = client.discover(args.expected_revision, import_id)
+        result = client.request("POST", suffix + "/complete", discovery, retry=True)
         if type(result.get("revision")) is not int or result["revision"] <= args.expected_revision:
             raise UploadError("Sim returned an invalid completed revision.")
         print(json.dumps({"revision": result["revision"]}))

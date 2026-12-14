@@ -47,6 +47,7 @@ export type JobType =
   | 'cleanup-dispatch'
   | 'run-data-drain'
   | 'knowledge-connector-directory-sync'
+  | 'gitlab-group-discovery'
 
 type AsyncExecutionCorrelationSource =
   | 'workflow'

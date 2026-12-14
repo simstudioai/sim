@@ -355,9 +355,11 @@ export function useConnectorSettingsForm({
     complete: permissionsComplete,
     dirty: permissionsDirty,
     input: permissionInput,
+    setDiscovery,
     reset: resetPermissions,
   } = gitlabPermissions
 
+  const organizationId = scope.kind === 'organization' ? scope.organizationId : undefined
   const handleSave = useCallback(() => {
     if (
       !searchSettingsAllowed ||
@@ -431,8 +433,22 @@ export function useConnectorSettingsForm({
       return
     }
 
+    const groupConfig = updates.sourceConfig ?? connector.sourceConfig
+    const discover =
+      showGitLabPermissions &&
+      organizationId &&
+      groupConfig.scope === 'group' &&
+      (updates.sourceConfig || updates.permissionConfig)
+    if (discover) updates.permissionConfig = permissionInput
     updateConnector(
-      { knowledgeBaseId, connectorId: connector.id, updates },
+      {
+        knowledgeBaseId,
+        connectorId: connector.id,
+        updates,
+        ...(discover
+          ? { organizationId, discoveryConfig: groupConfig, onDiscovery: setDiscovery }
+          : {}),
+      },
       {
         onSuccess: (updated) => {
           resetPermissions(updated.permissionConfig)
@@ -460,6 +476,8 @@ export function useConnectorSettingsForm({
     onSaved,
     permissionApiKey,
     permissionInput,
+    setDiscovery,
+    organizationId,
     permissionsComplete,
     permissionsDirty,
     persistedCanonicalModes,

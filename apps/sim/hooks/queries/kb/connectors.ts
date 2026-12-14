@@ -1,13 +1,16 @@
 import { useEffect, useRef } from 'react'
+import { interruptibleSleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import {
   keepPreviousData,
   type QueryClient,
+  skipToken,
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type ConnectorData,
@@ -41,6 +44,11 @@ import {
   type SearchSourcePage,
   updateConnectorBodySchema,
 } from '@/lib/api/contracts/knowledge/connectors'
+import {
+  readSourceDiscoveryContract,
+  type SourceDiscoveryStatus,
+  startSourceDiscoveryContract,
+} from '@/lib/api/contracts/knowledge/source-discovery'
 import {
   type ResourceScope,
   resourceScopeFields,
@@ -259,15 +267,111 @@ function optimisticallyQueueSync(
   return { status: cached.status }
 }
 
-type CreateConnectorParams = CreateConnectorBody & { knowledgeBaseId: string }
+export interface DiscoveryWait {
+  organizationId: string
+  discoveryId: string
+  controller: AbortController
+}
 
-async function createConnector({
-  knowledgeBaseId,
-  ...body
-}: CreateConnectorParams): Promise<ConnectorData> {
+/** Subscribe to the progress of the current save without starting a second polling loop. */
+export function useDiscoveryProgress({ organizationId, discoveryId }: DiscoveryWait) {
+  return useQuery<SourceDiscoveryStatus>({
+    queryKey: searchSourceKeys.discovery(organizationId, discoveryId),
+    queryFn: skipToken,
+    staleTime: Number.POSITIVE_INFINITY,
+  }).data
+}
+
+interface DiscoveryOptions {
+  organizationId?: string
+  onDiscovery?: (progress: DiscoveryWait | null) => void
+}
+
+/** Only group metadata is sent before discovery. The original mutation retains the CSVs and revision. */
+async function discoverGroup(
+  client: QueryClient,
+  payload: UpdateConnectorBody,
+  options: DiscoveryOptions,
+  sourceId?: string,
+  sourceConfig = payload.sourceConfig
+) {
+  const { organizationId, onDiscovery } = options
+  const { permissionConfig } = payload
+  if (permissionConfig?.mode === 'csv') {
+    const uploadError = getGitLabUploadSizeError(
+      organizationId && sourceConfig?.scope === 'group'
+        ? { ...payload, permissionConfig: { ...permissionConfig, discoveryId: generateId() } }
+        : payload
+    )
+    if (uploadError) throw new Error(uploadError)
+  }
+  if (!organizationId || permissionConfig?.provider !== 'gitlab' || sourceConfig?.scope !== 'group')
+    return
+  const { host, group, includeSubgroups } = sourceConfig
+  if (typeof host !== 'string' || typeof group !== 'string')
+    throw new Error('Enter a GitLab host and group.')
+  const started = await requestJson(startSourceDiscoveryContract, {
+    body: {
+      organizationId,
+      sourceId,
+      expectedRevision: permissionConfig.expectedRevision,
+      setup: {
+        mode: permissionConfig.mode,
+        apiKey: payload.apiKey,
+        sourceConfig: {
+          host,
+          group,
+          includeSubgroups: includeSubgroups === 'true' ? 'true' : 'false',
+        },
+      },
+    },
+  })
+  const { discoveryId } = started.data
+  if (!discoveryId) throw new Error('Could not start GitLab discovery.')
+  const controller = new AbortController()
+  const queryKey = searchSourceKeys.discovery(organizationId, discoveryId)
+  let status = started.data
+  client.setQueryData(queryKey, status)
+  const deadline = Date.now() + 7200_000
+  try {
+    onDiscovery?.({ organizationId, discoveryId, controller })
+    while (status.status === 'pending') {
+      if (Date.now() >= deadline) throw new Error('GitLab discovery timed out. Try again.')
+      await interruptibleSleep(5000, controller.signal)
+      controller.signal.throwIfAborted()
+      status = await client.fetchQuery({
+        queryKey,
+        staleTime: 0,
+        queryFn: async ({ signal }) => {
+          const result = await requestJson(readSourceDiscoveryContract, {
+            query: { organizationId, discoveryId },
+            signal: AbortSignal.any([signal, controller.signal]),
+          })
+          return result.data
+        },
+        retry: (attempt, error) =>
+          !controller.signal.aborted &&
+          attempt < 3 &&
+          (!isApiClientError(error) || error.status >= 500 || error.status === 429),
+      })
+    }
+    controller.signal.throwIfAborted()
+    if (status.status !== 'ready')
+      throw new Error(status.error ?? 'GitLab discovery failed. Try again.')
+    permissionConfig.discoveryId = discoveryId
+  } finally {
+    onDiscovery?.(null)
+  }
+}
+
+type CreateConnectorParams = CreateConnectorBody & DiscoveryOptions & { knowledgeBaseId: string }
+
+async function createConnector(
+  client: QueryClient,
+  { knowledgeBaseId, organizationId, onDiscovery, ...body }: CreateConnectorParams
+): Promise<ConnectorData> {
   const payload = createConnectorBodySchema.parse(body)
-  const uploadError = payload.permissionConfig?.mode === 'csv' && getGitLabUploadSizeError(payload)
-  if (uploadError) throw new Error(uploadError)
+  await discoverGroup(client, payload, { organizationId, onDiscovery })
   const result = await requestJson(createKnowledgeConnectorContract, {
     params: { id: knowledgeBaseId },
     body: payload,
@@ -288,7 +392,7 @@ export function useCreateConnector() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: createConnector,
+    mutationFn: (params: CreateConnectorParams) => createConnector(queryClient, params),
     /**
      * Only the connector list gains a row — a new connector has no documents
      * yet, so the base's own totals do not move here. They move when the first
@@ -304,20 +408,32 @@ export function useCreateConnector() {
   })
 }
 
-interface UpdateConnectorParams {
+interface UpdateConnectorParams extends DiscoveryOptions {
+  discoveryConfig?: UpdateConnectorBody['sourceConfig']
   knowledgeBaseId: string
   connectorId: string
   updates: UpdateConnectorBody
 }
 
-async function updateConnector({
-  knowledgeBaseId,
-  connectorId,
-  updates,
-}: UpdateConnectorParams): Promise<ConnectorData> {
+async function updateConnector(
+  client: QueryClient,
+  {
+    knowledgeBaseId,
+    connectorId,
+    updates,
+    organizationId,
+    onDiscovery,
+    discoveryConfig,
+  }: UpdateConnectorParams
+): Promise<ConnectorData> {
   const payload = updateConnectorBodySchema.parse(updates)
-  const uploadError = payload.permissionConfig?.mode === 'csv' && getGitLabUploadSizeError(payload)
-  if (uploadError) throw new Error(uploadError)
+  await discoverGroup(
+    client,
+    payload,
+    { organizationId, onDiscovery },
+    connectorId,
+    discoveryConfig
+  )
   const result = await requestJson(updateKnowledgeConnectorContract, {
     params: { id: knowledgeBaseId, connectorId },
     body: payload,
@@ -330,7 +446,7 @@ export function useUpdateConnector() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: updateConnector,
+    mutationFn: (params: UpdateConnectorParams) => updateConnector(queryClient, params),
     onMutate: async ({ knowledgeBaseId, connectorId, updates }) => {
       if (!updates.status) return undefined
       await queryClient.cancelQueries({ queryKey: connectorKeys.all(knowledgeBaseId) })

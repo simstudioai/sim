@@ -103,6 +103,8 @@ describe('Search permission CSV upload', () => {
         ...identity,
         transport: async (url, init) => {
           const path = String(url)
+          if (path.endsWith('/discoveries'))
+            return Response.json({ data: { status: 'ready', projects: 0 } })
           const body = JSON.parse(String(init?.body ?? '{}'))
           if (path.endsWith('/imports')) return Response.json({ data: { id: 'import-1' } })
           if (path.endsWith('/complete')) return Response.json({ data: { revision: 8 } })
@@ -133,6 +135,8 @@ describe('Search permission CSV upload', () => {
         ...identity,
         transport: async (url, init) => {
           const path = new URL(String(url)).pathname
+          if (path.endsWith('/discoveries'))
+            return Response.json({ data: { status: 'ready', projects: 0 } })
           calls.push({ path, body: String(init?.body ?? '') })
           if (path.endsWith('/imports')) return Response.json({ data: { id: 'import-1' } })
           if (path.endsWith('/parts/0') && !partFailed) {
@@ -173,6 +177,7 @@ describe('Search permission CSV upload', () => {
   it('stages immutable bounded parts, preserves CSV records, and activates only after both files', async () => {
     const requests: { path: string; body: Record<string, unknown> }[] = []
     const released: string[] = []
+    const polled: string[] = []
     const users = '\ufeff user_id , email \r\n \t\r\n 42 , "person@example.com" \r\n'
     const grants = `project_path,user_id\n${' "team/repo" , 42 \n'.repeat(5001)}`
     const result = await runEmbeddedCli(
@@ -182,6 +187,28 @@ describe('Search permission CSV upload', () => {
         transport: async (url, init) => {
           const path = new URL(String(url)).pathname
           const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {}
+          if (path.endsWith('/discoveries')) {
+            expect(body).toMatchObject({ sourceId: 'source-1', expectedRevision: 7 })
+            if (requests.length) {
+              expect(requests).toHaveLength(4)
+              expect(body.importId).toBe('import-1')
+            }
+            return Response.json({
+              data: {
+                discoveryId: requests.length ? 'final' : 'initial',
+                status: 'pending',
+                projects: 100,
+              },
+            })
+          }
+          if (path.includes('/discoveries/')) {
+            expect(init?.method ?? 'GET').toBe('GET')
+            polled.push(path.slice(path.lastIndexOf('/') + 1))
+            return Response.json({
+              data: { discoveryId: path.split('/').at(-1), status: 'ready', projects: 1200 },
+            })
+          }
+          expect(polled).toEqual(path.endsWith('/complete') ? ['initial', 'final'] : ['initial'])
           requests.push({ path, body })
           const data = path.endsWith('/imports')
             ? { id: 'import-1', expiresAt: '2027-01-01T00:00:00Z' }
@@ -199,7 +226,9 @@ describe('Search permission CSV upload', () => {
       }
     )
     expect(result.exitCode, result.stderr).toBe(0)
+    expect(requests.at(-1)?.body).toEqual({ discoveryId: 'final' })
     expect(requests[0].body).toMatchObject({
+      discoveryId: 'initial',
       expectedRevision: 7,
       userMapping: { rowCount: 1, parts: 1 },
       projectPermissions: { rowCount: 5001, parts: 2 },
@@ -262,6 +291,8 @@ describe('Search permission CSV upload', () => {
         ...identity,
         transport: async (url) => {
           const path = String(url)
+          if (path.endsWith('/discoveries'))
+            return Response.json({ data: { status: 'ready', projects: 0 } })
           paths.push(path)
           return path.endsWith('/imports')
             ? Response.json({ data: { id: 'import-1' } })

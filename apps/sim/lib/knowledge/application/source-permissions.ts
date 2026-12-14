@@ -24,12 +24,14 @@ import {
   lockOrganizationSearchApproval,
   searchIntegrationAccessCondition,
 } from '@/lib/knowledge/search/integration-policy'
+import { discoveryReference } from '@/connectors/gitlab/permission-config/discovery'
 
 interface SourceInput {
   organizationId: string
   sourceId: string
 }
 interface ReplacementInput extends SourceInput {
+  discoveryId?: string
   expectedRevision: number
   permissions: ConnectorPermissionGrants
 }
@@ -110,7 +112,10 @@ export const replaceSearchSourcePermissions = defineAuthorizedOrganizationUseCas
         'The permissions must match the configured source provider.'
       )
     }
-    const prepared = await source.replacement.prepare(source, expectedRevision, permissions, source)
+    const prepared = await source.replacement.prepare(source, expectedRevision, permissions, {
+      ...source,
+      discovery: discoveryReference(principal, input, 'permissions'),
+    })
     const revision = await withPermissionSourceLock(principal, input, source, (tx) =>
       writeConnectorPermissions(tx, sourceId, { ...prepared, expectedRevision })
     )

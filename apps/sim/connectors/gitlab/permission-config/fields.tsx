@@ -3,6 +3,7 @@
 import { Chip, ChipModalField, ChipModalTabs } from '@sim/emcn'
 import type { GitLabCsvKind } from '@/connectors/gitlab/permission-config/types'
 import type { GitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
+import { type DiscoveryWait, useDiscoveryProgress } from '@/hooks/queries/kb/connectors'
 
 const TABS = [
   { value: 'administrator', label: 'Administrator token' },
@@ -41,7 +42,30 @@ export function GitLabPermissionTabs({ form, disabled }: GitLabPermissionFieldsP
   )
 }
 
+function DiscoveryProgress({ wait }: { wait: DiscoveryWait }) {
+  const progress = useDiscoveryProgress(wait)
+  return (
+    <div className='flex items-center gap-2 px-2'>
+      <p role='status' className='text-[var(--text-muted)] text-caption'>
+        Discovering GitLab projects… {progress?.projects.toLocaleString()}
+        {progress?.total !== undefined ? ` of ${progress.total.toLocaleString()}` : ''} listed. Keep
+        this page open to finish saving.
+      </p>
+      <Chip
+        onClick={() =>
+          wait.controller.abort(
+            new Error('Stopped before saving. Existing permissions are unchanged.')
+          )
+        }
+      >
+        Stop waiting
+      </Chip>
+    </div>
+  )
+}
+
 export function GitLabPermissionUploads({ form, disabled }: GitLabPermissionFieldsProps) {
+  if (form.discovery) return <DiscoveryProgress wait={form.discovery} />
   if (form.mode !== 'csv') return null
   return (
     <>

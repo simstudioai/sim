@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { interruptibleSleep } from '@sim/utils/helpers'
 import { normalizeEmail } from '@sim/utils/string'
 import {
   createPinnedConnectionPool,
@@ -83,9 +84,9 @@ export async function validateGitLabGroupToken(
   const host = normalizeGitLabHost(config.host)
   const requested = typeof config.group === 'string' ? config.group.trim() : ''
   if (!requested || (config.project !== undefined && config.project !== ''))
-    throw new Error('Provide a GitLab group ID or full path without a project.')
+    throw new GitLabDiscoveryError('Provide a GitLab group ID or full path without a project.')
   if (![undefined, '', 'true', 'false'].includes(config.includeSubgroups as string | undefined))
-    throw new Error('Invalid GitLab subgroup setting')
+    throw new GitLabDiscoveryError('Invalid GitLab subgroup setting')
   const encodedGroup = encodeGitLabResourceId(requested)
   const base = `https://${host}/api/v4`
   const viewer = await read<GitLabPermissionUser>(
@@ -102,7 +103,7 @@ export async function validateGitLabGroupToken(
     !Number.isSafeInteger(viewer.id) ||
     (mode === 'administrator' && viewer.is_admin !== true)
   )
-    throw new Error(
+    throw new GitLabDiscoveryError(
       mode === 'administrator'
         ? 'Use an active GitLab administrator token, or choose non-admin CSV permissions.'
         : 'An active GitLab identity with read_api access is required'
@@ -121,7 +122,7 @@ export async function validateGitLabGroupToken(
     typeof record.full_path !== 'string' ||
     !record.full_path
   )
-    throw new Error('GitLab did not return the group identity')
+    throw new GitLabDiscoveryError('GitLab did not return the group identity')
   const group = {
     id: record.id,
     path: record.full_path,
@@ -130,7 +131,78 @@ export async function validateGitLabGroupToken(
   return { host, group }
 }
 
-/** Resolve a bounded, complete group scope before any permission snapshot can be replaced. */
+/** Only local validation messages may be surfaced by a discovery worker. */
+export class GitLabDiscoveryError extends Error {}
+
+export interface GitLabPageCursor {
+  page: number
+  count: number
+  total?: number
+  bytes: number
+}
+
+interface GroupPage {
+  projects: GitLabGroupScope['projects']
+  cursor: GitLabPageCursor
+  done: boolean
+}
+
+/** Rebuild each offset from validated parameters. A checkpoint never contains a provider URL. */
+export async function* gitLabGroupPages(
+  token: string,
+  group: GitLabGroupScope['group'],
+  host: string,
+  signal: AbortSignal,
+  connectionPool: PinnedConnectionPool,
+  resume?: GitLabPageCursor
+): AsyncGenerator<GroupPage> {
+  let bytes = resume?.bytes ?? 0
+  for await (const { rows, page, count, total, done } of listPages<GitLabPermissionProject>(
+    `https://${host}/api/v4/groups/${group.id}/projects?with_shared=false&include_subgroups=${group.includeSubgroups}&simple=true&order_by=id&sort=asc`,
+    token,
+    signal,
+    GITLAB_GROUP_MAX_PROJECTS,
+    connectionPool,
+    resume
+  )) {
+    const projects = rows.map((row) => {
+      if (
+        !Number.isSafeInteger(row.id) ||
+        row.id <= 0 ||
+        typeof row.path_with_namespace !== 'string' ||
+        row.path_with_namespace.length > 1024 ||
+        !gitLabProjectInGroup(row.path_with_namespace, group)
+      )
+        throw new GitLabDiscoveryError(
+          'GitLab returned an inconsistent group project listing. Retry the update.'
+        )
+      const project = { id: row.id, path: row.path_with_namespace }
+      bytes += Buffer.byteLength(JSON.stringify(project), 'utf8') + 1
+      if (bytes > 16 * 1024 * 1024)
+        throw new GitLabDiscoveryError(
+          'GitLab group project paths exceed 16 MiB. Choose a narrower group.'
+        )
+      return project
+    })
+    yield { projects, cursor: { page, count, total, bytes }, done }
+  }
+}
+
+/** Validate uniqueness across all pages, including pages read by previous workers. */
+export function completeGitLabListing(projects: GitLabGroupScope['projects']) {
+  if (!projects.length)
+    throw new GitLabDiscoveryError('The GitLab token cannot read any projects in this group.')
+  if (
+    new Set(projects.map((p) => p.id)).size !== projects.length ||
+    new Set(projects.map((p) => p.path)).size !== projects.length
+  )
+    throw new GitLabDiscoveryError(
+      'GitLab returned an inconsistent group project listing. Retry the update.'
+    )
+  return projects.sort((a, b) => a.id - b.id)
+}
+
+/** Compatibility path for clients that do not submit a completed discovery. */
 export async function discoverGitLabGroup(
   token: string,
   config: Record<string, unknown>,
@@ -148,48 +220,14 @@ export async function discoverGitLabGroup(
       discoverySignal,
       connectionPool
     )
-    const base = `https://${host}/api/v4`
     const projects: GitLabGroupScope['projects'] = []
-    const ids = new Set<number>()
-    const paths = new Set<string>()
-    let manifestBytes = 0
-    for await (const rows of listPages<GitLabPermissionProject>(
-      `${base}/groups/${group.id}/projects?with_shared=false&include_subgroups=${group.includeSubgroups}&simple=true&order_by=id&sort=asc`,
-      token,
-      discoverySignal,
-      GITLAB_GROUP_MAX_PROJECTS,
-      connectionPool
-    )) {
-      for (const row of rows) {
-        if (
-          !Number.isSafeInteger(row.id) ||
-          row.id <= 0 ||
-          typeof row.path_with_namespace !== 'string' ||
-          row.path_with_namespace.length > 1024 ||
-          !gitLabProjectInGroup(row.path_with_namespace, group) ||
-          ids.has(row.id) ||
-          paths.has(row.path_with_namespace)
-        )
-          throw new Error(
-            'GitLab returned an inconsistent group project listing. Retry the update.'
-          )
-        const project = { id: row.id, path: row.path_with_namespace }
-        manifestBytes += Buffer.byteLength(JSON.stringify(project), 'utf8') + 1
-        if (manifestBytes > 16 * 1024 * 1024)
-          throw new Error('GitLab group project paths exceed 16 MiB. Choose a narrower group.')
-        ids.add(project.id)
-        paths.add(project.path)
-        projects.push(project)
-      }
-    }
-    if (!projects.length)
-      throw new Error('The GitLab token cannot read any projects in this group.')
-    projects.sort((left, right) => left.id - right.id)
-    return { host, group, projects }
+    for await (const page of gitLabGroupPages(token, group, host, discoverySignal, connectionPool))
+      projects.push(...page.projects)
+    return { host, group, projects: completeGitLabListing(projects) }
   } catch (error) {
     if (deadline.aborted && !signal?.aborted)
       throw new Error(
-        'GitLab group discovery exceeded five minutes. Retry or choose a narrower group.'
+        'GitLab group discovery exceeded five minutes. Use background discovery or choose a narrower group.'
       )
     throw error
   } finally {
@@ -276,15 +314,17 @@ async function read<T>(
         : {}),
     })
     if (response.status === 401) {
-      throw new Error('GitLab did not accept the token. Use a valid token with read_api scope.')
+      throw new GitLabDiscoveryError(
+        'GitLab did not accept the token. Use a valid token with read_api scope.'
+      )
     }
     if (response.status === 403) {
-      throw new Error(
+      throw new GitLabDiscoveryError(
         'GitLab denied access. Check read_api scope, token access, and IP restrictions.'
       )
     }
     if (response.status === 404) {
-      throw new Error(
+      throw new GitLabDiscoveryError(
         operation === 'group'
           ? 'Could not access this GitLab group. Check the group ID or full path, token access, and IP restrictions.'
           : operation === 'project'
@@ -292,7 +332,7 @@ async function read<T>(
             : 'Could not verify the GitLab account. Check the host and API access.'
       )
     }
-    throw new Error(
+    throw new GitLabDiscoveryError(
       `GitLab could not verify ${operation} access (HTTP ${response.status}). Try again.`
     )
   }
@@ -335,21 +375,31 @@ async function* listPages<T>(
   token: string,
   signal?: AbortSignal,
   maxItems?: number,
-  connectionPool?: PinnedConnectionPool
-): AsyncGenerator<T[]> {
+  connectionPool?: PinnedConnectionPool,
+  resume?: GitLabPageCursor
+): AsyncGenerator<{ rows: T[]; page: number; count: number; total?: number; done: boolean }> {
   const initial = new URL(url)
   initial.searchParams.set('per_page', String(PAGE_SIZE))
-  let next: URL | null = initial
+  let next: URL | null = new URL(initial)
+  if (resume?.page) next.searchParams.set('page', String(resume.page + 1))
+  let lastRequest = 0
   const seen = new Set<string>()
-  let itemCount = 0
+  let itemCount = resume?.count ?? 0
   let retainedBytes = 0
-  let expectedTotal: number | undefined
+  let expectedTotal = resume?.total
   const maxPages =
     maxItems === undefined ? MAX_DIRECTORY_PAGES : Math.ceil(maxItems / PAGE_SIZE) + 1
-  for (let page = 0; next && page < maxPages; page += 1) {
+  for (let page = resume?.page ?? 0; next && page < maxPages; page += 1) {
     signal?.throwIfAborted()
-    if (seen.has(next.href)) throw new Error('GitLab permission pagination repeated a page')
+    if (seen.has(next.href))
+      throw new GitLabDiscoveryError('GitLab permission pagination repeated a page')
     seen.add(next.href)
+    if (resume) {
+      const delay = lastRequest + 125 - Date.now()
+      if (delay > 0) await interruptibleSleep(delay, signal)
+      signal?.throwIfAborted()
+      lastRequest = Date.now()
+    }
     const response = await secureFetchWithRetry(
       next.href,
       {
@@ -360,15 +410,17 @@ async function* listPages<T>(
       },
       { maxResponseBytes: MAX_RESPONSE_BYTES, signal }
     )
-    if (!response.ok) throw new Error(`GitLab permission listing failed (${response.status})`)
+    if (!response.ok)
+      throw new GitLabDiscoveryError(`GitLab permission listing failed (${response.status})`)
     const body = (await response.json()) as T[]
-    if (!Array.isArray(body)) throw new Error('GitLab permission listing was not an array')
+    if (!Array.isArray(body))
+      throw new GitLabDiscoveryError('GitLab permission listing was not an array')
     if (maxItems === undefined) retainedBytes += Buffer.byteLength(JSON.stringify(body), 'utf8')
     if (
       body.length > PAGE_SIZE ||
       (maxItems === undefined && retainedBytes > MAX_DIRECTORY_BYTES)
     ) {
-      throw new Error('GitLab permission directory exceeded its response budget')
+      throw new GitLabDiscoveryError('GitLab permission directory exceeded its response budget')
     }
     itemCount += body.length
     if (maxItems !== undefined) {
@@ -376,27 +428,37 @@ async function* listPages<T>(
       if (totalHeader !== null) {
         const total = Number(totalHeader)
         if (!/^\d+$/.test(totalHeader) || !Number.isSafeInteger(total))
-          throw new Error('GitLab returned an invalid group project total.')
+          throw new GitLabDiscoveryError('GitLab returned an invalid group project total.')
         if (total > maxItems)
-          throw new Error('GitLab group exceeds 50,000 projects. Choose a narrower group.')
+          throw new GitLabDiscoveryError(
+            'GitLab group exceeds 50,000 projects. Choose a narrower group.'
+          )
         if (expectedTotal !== undefined && total !== expectedTotal)
-          throw new Error('GitLab group projects changed during discovery. Retry the update.')
+          throw new GitLabDiscoveryError(
+            'GitLab group projects changed during discovery. Retry the update.'
+          )
         expectedTotal = total
       }
       if (itemCount > maxItems)
-        throw new Error('GitLab group exceeds 50,000 projects. Choose a narrower group.')
+        throw new GitLabDiscoveryError(
+          'GitLab group exceeds 50,000 projects. Choose a narrower group.'
+        )
     }
-    yield body
     const link = response.headers
       .get('link')
       ?.split(',')
       .find((part) => /rel="?next"?/i.test(part))
     const linked = link?.match(/<([^>]+)>/)?.[1]
     const nextPage = response.headers.get('x-next-page')
+    if (
+      maxItems !== undefined &&
+      ((link && !linked) || (nextPage && nextPage !== String(page + 2)))
+    )
+      throw new GitLabDiscoveryError('GitLab returned an invalid next page.')
     if (linked) {
       const candidate = new URL(linked, initial)
       if (candidate.origin !== initial.origin || candidate.pathname !== initial.pathname) {
-        throw new Error('GitLab permission pagination changed its source')
+        throw new GitLabDiscoveryError('GitLab permission pagination changed its source')
       }
       if (
         maxItems !== undefined &&
@@ -404,10 +466,15 @@ async function* listPages<T>(
           ([key, value]) => key !== 'page' && candidate.searchParams.get(key) !== value
         )
       )
-        throw new Error('GitLab group pagination changed its scope')
-      next = candidate
+        throw new GitLabDiscoveryError('GitLab group pagination changed its scope')
+      if (maxItems !== undefined) {
+        if (candidate.searchParams.get('page') !== String(page + 2))
+          throw new GitLabDiscoveryError('GitLab returned a non-contiguous group listing.')
+        next = new URL(initial)
+        next.searchParams.set('page', String(page + 2))
+      } else next = candidate
     } else if (nextPage) {
-      if (!/^\d+$/.test(nextPage)) throw new Error('Invalid GitLab permission page')
+      if (!/^\d+$/.test(nextPage)) throw new GitLabDiscoveryError('Invalid GitLab permission page')
       next = new URL(initial)
       next.searchParams.set('page', nextPage)
     } else if (
@@ -420,15 +487,22 @@ async function* listPages<T>(
     } else {
       next = null
     }
+    if (
+      expectedTotal !== undefined &&
+      (itemCount > expectedTotal || (!next && itemCount !== expectedTotal))
+    )
+      throw new GitLabDiscoveryError('GitLab group project listing was incomplete')
+    if (maxItems !== undefined && next && !body.length)
+      throw new GitLabDiscoveryError('GitLab returned an empty page before the end of the listing.')
+    if (next && page + 1 >= maxPages)
+      throw new GitLabDiscoveryError('GitLab permission directory exceeded its page limit')
+    yield { rows: body, page: page + 1, count: itemCount, total: expectedTotal, done: !next }
   }
-  if (expectedTotal !== undefined && itemCount !== expectedTotal)
-    throw new Error('GitLab group project listing was incomplete')
-  if (next) throw new Error('GitLab permission directory exceeded its page limit')
 }
 
 async function listAll<T>(url: string, token: string, signal?: AbortSignal): Promise<T[]> {
   const items: T[] = []
-  for await (const page of listPages<T>(url, token, signal)) items.push(...page)
+  for await (const page of listPages<T>(url, token, signal)) items.push(...page.rows)
   return items
 }
 
