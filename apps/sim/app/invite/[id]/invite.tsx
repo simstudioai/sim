@@ -13,7 +13,7 @@ import { acceptInvitationContract } from '@/lib/api/contracts/invitations'
 import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
-import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
+import { buildAuthCrossLink, buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { InvitationDisclosure, InviteLayout, InviteStatusCard } from '@/app/invite/components'
 import { useInvitationDetails } from '@/hooks/queries/invitations'
 import { organizationKeys } from '@/hooks/queries/organization'
@@ -122,6 +122,7 @@ type InviteErrorCode =
   | 'expired'
   | 'already-processed'
   | 'email-mismatch'
+  | 'email-not-verified'
   | 'workspace-not-found'
   | 'disclosure-outdated'
   | 'user-not-found'
@@ -167,6 +168,10 @@ function getInviteError(code: string): InviteError {
       code: 'email-mismatch',
       message: 'This invitation was sent to a different email address.',
       requiresAuth: true,
+    },
+    'email-not-verified': {
+      code: 'email-not-verified',
+      message: 'Verify your email address to accept this invitation.',
     },
     'workspace-not-found': {
       code: 'workspace-not-found',
@@ -453,6 +458,26 @@ export default function Invite({ registrationDisabled }: InviteProps) {
                 label: 'Sign in with a different account',
                 onClick: () =>
                   signOutAndRedirect(router.push, inviteAuthLink('/login', callbackUrl)),
+              },
+              { label: 'Return home', onClick: returnHome },
+            ]}
+          />
+        </InviteLayout>
+      )
+    }
+
+    if (error.code === 'email-not-verified') {
+      return (
+        <InviteLayout>
+          <InviteStatusCard
+            type='warning'
+            title='Verify your email'
+            description={error.message}
+            icon='mail'
+            actions={[
+              {
+                label: 'Verify email',
+                onClick: () => router.push(buildVerifyEmailPath(callbackUrl)),
               },
               { label: 'Return home', onClick: returnHome },
             ]}
