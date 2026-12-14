@@ -4,6 +4,7 @@ import type {
 } from '@/tools/jumpcloud/types'
 import {
   JUMPCLOUD_APPLICATION_ID_PARAM,
+  JUMPCLOUD_APPLICATION_USER_OUTPUTS,
   JUMPCLOUD_AUTH_PARAMS,
   JUMPCLOUD_OAUTH,
   JUMPCLOUD_REDIRECT_POLICY,
@@ -49,9 +50,5 @@ export const jumpcloudAddUserToApplicationTool: ToolConfig<
       success: true,
     },
   }),
-  outputs: {
-    applicationId: { type: 'string', description: 'The application' },
-    userId: { type: 'string', description: 'The user' },
-    success: { type: 'boolean', description: 'Whether JumpCloud accepted the change' },
-  },
+  outputs: JUMPCLOUD_APPLICATION_USER_OUTPUTS,
 }

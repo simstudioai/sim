@@ -113,7 +113,7 @@ function optionalNumber(value: unknown): number | undefined {
 export const JumpCloudBlock: BlockConfig = {
   type: 'jumpcloud',
   name: 'JumpCloud',
-  description: 'Manage JumpCloud users, groups, and devices',
+  description: 'Manage JumpCloud users, groups, app access, and devices',
   longDescription:
     'Onboard and offboard people in JumpCloud: find, create, update, activate, suspend, and delete users, unlock accounts, reset MFA, expire passwords, manage user group membership and application access, look up devices and who can sign in to them, lock, restart, or erase Windows and Linux devices, run saved commands, and query Directory Insights events.',
   docsLink: 'https://docs.sim.ai/integrations/jumpcloud',
@@ -696,7 +696,7 @@ export const JumpCloudBlock: BlockConfig = {
         'Users (id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created)',
     },
     user: { type: 'json', description: 'User, with the same fields as each entry in users' },
-    totalCount: { type: 'number', description: 'Total results matching a search' },
+    totalCount: { type: 'number', description: 'Total results JumpCloud reports' },
     userId: { type: 'string', description: 'User an action was applied to' },
     groupId: { type: 'string', description: 'User group a change applied to' },
     applications: {

@@ -3,6 +3,7 @@ import type {
   JumpCloudApplicationGroupResponse,
 } from '@/tools/jumpcloud/types'
 import {
+  JUMPCLOUD_APPLICATION_GROUP_OUTPUTS,
   JUMPCLOUD_APPLICATION_ID_PARAM,
   JUMPCLOUD_AUTH_PARAMS,
   JUMPCLOUD_GROUP_ID_PARAM,
@@ -49,9 +50,5 @@ export const jumpcloudRemoveGroupFromApplicationTool: ToolConfig<
       success: true,
     },
   }),
-  outputs: {
-    applicationId: { type: 'string', description: 'The application' },
-    groupId: { type: 'string', description: 'The user group' },
-    success: { type: 'boolean', description: 'Whether JumpCloud accepted the change' },
-  },
+  outputs: JUMPCLOUD_APPLICATION_GROUP_OUTPUTS,
 }

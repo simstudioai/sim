@@ -25,7 +25,7 @@ export const jumpcloudListApplicationGroupsTool: ToolConfig<
   id: 'jumpcloud_list_application_groups',
   name: 'JumpCloud List Application Groups',
   description:
-    'List the user groups that have access to a JumpCloud application. Returns group IDs; find names with List User Groups.',
+    'List the user groups with access to a JumpCloud application, directly or through another association; a path with a single hop is direct. Returns group IDs; find names with List User Groups.',
   version: '1.0.0',
   effect: 'read',
   oauth: JUMPCLOUD_OAUTH,

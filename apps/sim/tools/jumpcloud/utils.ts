@@ -665,6 +665,18 @@ export const JUMPCLOUD_APPLICATION_ID_PARAM = {
   description: 'JumpCloud application ID, as returned by List Applications',
 } as const satisfies ToolConfig['params'][string]
 
+export const JUMPCLOUD_APPLICATION_GROUP_OUTPUTS = {
+  applicationId: { type: 'string', description: 'The application' },
+  groupId: { type: 'string', description: 'The user group' },
+  success: { type: 'boolean', description: 'Whether JumpCloud accepted the change' },
+} as const satisfies Record<string, OutputProperty>
+
+export const JUMPCLOUD_APPLICATION_USER_OUTPUTS = {
+  applicationId: { type: 'string', description: 'The application' },
+  userId: { type: 'string', description: 'The user' },
+  success: { type: 'boolean', description: 'Whether JumpCloud accepted the change' },
+} as const satisfies Record<string, OutputProperty>
+
 /** The URL that manages an application's direct associations with user groups and users. */
 export function jumpcloudApplicationAccessUrl(params: JumpCloudApplicationIdParams): string {
   return jumpcloudV2Url(
