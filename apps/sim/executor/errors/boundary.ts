@@ -18,6 +18,8 @@ export type CustomBlockErrorType =
   | 'usage_limit'
   /** The child run was cancelled (the invoking run aborted or was cancelled). */
   | 'cancelled'
+  /** The block's workflow paused for an approval or async wait, which a called workflow cannot. */
+  | 'unsupported_pause'
   | 'execution_failed'
 
 /** What a failed custom block tells its consumer. Leaks nothing about the source run. */

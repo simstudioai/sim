@@ -138,7 +138,7 @@
     "apps/sim/executor/handlers/evaluator/handler.ts": 16,
     "apps/sim/executor/handlers/function/handler.ts": 2,
     "apps/sim/executor/handlers/generic/handler.ts": 3,
-    "apps/sim/executor/handlers/human-in-the-loop/handler.ts": 19,
+    "apps/sim/executor/handlers/human-in-the-loop/handler.ts": 18,
     "apps/sim/executor/handlers/human-in-the-loop/notification-params.test.ts": 1,
     "apps/sim/executor/handlers/mothership/handler.ts": 2,
     "apps/sim/executor/handlers/pi/handler.ts": 2,

@@ -49,8 +49,10 @@ import {
 import {
   BoundarySafeError,
   type CustomBlockErrorType,
+  type CustomBlockFailure,
   isBoundarySafeError,
 } from '@/executor/errors/boundary'
+import { ChildWorkflowPauseError, isChildWorkflowPauseError } from '@/executor/errors/child-pause'
 import {
   ChildWorkflowError,
   formatWorkflowChainMessage,
@@ -69,7 +71,7 @@ import {
   type StartBlockRunMetadata,
   type StreamingExecution,
 } from '@/executor/types'
-import { hasExecutionResult } from '@/executor/utils/errors'
+import { attachExecutionResult, hasExecutionResult } from '@/executor/utils/errors'
 import { getIterationContext } from '@/executor/utils/iteration-context'
 import { parseJSON } from '@/executor/utils/json'
 import { lazyCleanupInputMapping } from '@/executor/utils/lazy-cleanup'
@@ -960,6 +962,13 @@ export class WorkflowBlockHandler implements BlockHandler {
       const executionResult = this.toExecutionResult(result)
       const duration = performance.now() - startTime
 
+      // The Wait and Human handlers refuse to pause in a child; this catches any other pause.
+      if (executionResult.status === 'paused') {
+        const pauseError = new ChildWorkflowPauseError(executionResult.pausePoints?.[0]?.blockName)
+        attachExecutionResult(pauseError, executionResult)
+        throw pauseError
+      }
+
       if (childSession && childSessionStarted) {
         await this.finalizeChildSession(childSession, executionResult, duration, childWorkflowInput)
         childSessionFinalized = true
@@ -1122,9 +1131,8 @@ export class WorkflowBlockHandler implements BlockHandler {
   /**
    * Completes a custom-block child's own logging session, so the publisher gets a
    * full run record — trace waterfall, duration, and ledger rows — in the source
-   * workspace. A paused child goes through the normal completion path rather than
-   * `safeCompleteWithPause`: a nested child has no resume path, and the pause path
-   * deliberately skips the reservation release, which would strand a pending row.
+   * workspace. A paused child never reaches here: it has no resume path, so it fails
+   * through `failChildSession` instead.
    */
   private async finalizeChildSession(
     session: LoggingSession,
@@ -1225,7 +1233,16 @@ export class WorkflowBlockHandler implements BlockHandler {
       )
     }
 
-    const safe = isBoundarySafeError(error) ? error : undefined
+    const safe: Pick<CustomBlockFailure, 'errorType' | 'message'> | undefined = isBoundarySafeError(
+      error
+    )
+      ? error
+      : findCause(error, isChildWorkflowPauseError)
+        ? {
+            errorType: 'unsupported_pause',
+            message: `Custom block "${blockName}" pauses for an approval or an async wait, which isn't supported inside another workflow yet.`,
+          }
+        : undefined
     const errorType: CustomBlockErrorType = safe?.errorType ?? 'execution_failed'
     // The ref is the child run's own execution id — opaque to the consumer, and
     // the handle a publisher needs to find the exact failing run in their logs.
