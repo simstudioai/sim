@@ -3,6 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { htmlToText } from 'html-to-text'
 import { pollingIdempotency } from '@/lib/core/idempotency/service'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
+import { isMicrosoftGraphUrl, microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { AttachmentDownloadBudget } from '@/lib/uploads/utils/attachment-download-budget'
 import {
@@ -227,7 +228,7 @@ async function fetchNewOutlookEmails(
   logger: Logger
 ) {
   try {
-    const apiUrl = 'https://graph.microsoft.com/v1.0/me/messages'
+    const apiUrl = microsoftGraphUrl('/v1.0/me/messages')
     const params = new URLSearchParams()
 
     params.append(
@@ -275,8 +276,10 @@ async function fetchNewOutlookEmails(
       const remaining = maxEmails - allEmails.length
       allEmails.push(...pageEmails.slice(0, remaining))
 
-      nextUrl =
+      const nextLink =
         allEmails.length < maxEmails ? (data['@odata.nextLink'] as string | undefined) : undefined
+      // A server-supplied link carries the bearer token when followed, so one off the Graph origin is dropped.
+      nextUrl = nextLink && isMicrosoftGraphUrl(nextLink) ? nextLink : undefined
 
       if (pageEmails.length === 0) break
     }
@@ -334,14 +337,11 @@ async function resolveWellKnownFolderId(
   logger: Logger
 ): Promise<string | null> {
   try {
-    const response = await fetchWithRetry(
-      `https://graph.microsoft.com/v1.0/me/mailFolders/${folderName}`,
-      {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      }
-    )
+    const response = await fetchWithRetry(microsoftGraphUrl(`/v1.0/me/mailFolders/${folderName}`), {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    })
 
     if (!response.ok) {
       logger.warn(`Failed to resolve well-known folder '${folderName}': ${response.status}`)
@@ -541,7 +541,7 @@ async function processOutlookEmails(
 async function markOutlookEmailAsRead(accessToken: string, messageId: string, logger: Logger) {
   try {
     const response = await fetchWithRetry(
-      `https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(messageId)}`,
+      microsoftGraphUrl(`/v1.0/me/messages/${encodeURIComponent(messageId)}`),
       {
         method: 'PATCH',
         headers: {

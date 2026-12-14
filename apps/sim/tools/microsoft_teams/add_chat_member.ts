@@ -1,4 +1,5 @@
 import { toStringOrNull } from '@sim/utils/coerce'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftTeamsAddChatMemberParams,
   MicrosoftTeamsAddChatMemberResponse,
@@ -64,7 +65,7 @@ export const addChatMemberTool: ToolConfig<
     url: (params) => {
       const chatId = params.chatId?.trim()
       if (!chatId) throw new Error('Chat ID is required')
-      return `https://graph.microsoft.com/v1.0/chats/${safeUrlPathSegment(chatId, 'Chat ID')}/members`
+      return microsoftGraphUrl(`/v1.0/chats/${safeUrlPathSegment(chatId, 'Chat ID')}/members`)
     },
     method: 'POST',
     headers: (params) => {

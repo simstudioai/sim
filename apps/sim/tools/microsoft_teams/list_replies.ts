@@ -1,4 +1,5 @@
 import { toArray } from '@sim/utils/object'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftTeamsListRepliesParams,
   MicrosoftTeamsListRepliesResponse,
@@ -97,7 +98,9 @@ export const listRepliesTool: ToolConfig<
       ]
         .filter(Boolean)
         .join('&')
-      return `https://graph.microsoft.com/v1.0/teams/${teamId}/channels/${channelId}/messages/${messageId}/replies?${query}`
+      return microsoftGraphUrl(
+        `/v1.0/teams/${teamId}/channels/${channelId}/messages/${messageId}/replies?${query}`
+      )
     },
     method: 'GET',
     headers: (params) => {

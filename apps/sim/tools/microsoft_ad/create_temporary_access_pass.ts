@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdCreateTemporaryAccessPassParams,
   MicrosoftAdCreateTemporaryAccessPassResponse,
@@ -57,7 +58,9 @@ export const createTemporaryAccessPassTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/authentication/temporaryAccessPassMethods`
+      return microsoftGraphUrl(
+        `/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/authentication/temporaryAccessPassMethods`
+      )
     },
     method: 'POST',
     headers: (params) => ({

@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdListAuthenticationMethodsParams,
   MicrosoftAdListAuthenticationMethodsResponse,
@@ -39,7 +40,9 @@ export const listAuthenticationMethodsTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/authentication/methods`
+      return microsoftGraphUrl(
+        `/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/authentication/methods`
+      )
     },
     method: 'GET',
     headers: (params) => ({

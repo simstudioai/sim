@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdRemoveGroupMemberParams,
   MicrosoftAdRemoveGroupMemberResponse,
@@ -45,7 +46,9 @@ export const removeGroupMemberTool: ToolConfig<
       const memberId = params.memberId?.trim()
       if (!groupId) throw new Error('Group ID is required')
       if (!memberId) throw new Error('Member ID is required')
-      return `https://graph.microsoft.com/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}/members/${safeUrlPathSegment(memberId, 'memberId')}/$ref`
+      return microsoftGraphUrl(
+        `/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}/members/${safeUrlPathSegment(memberId, 'memberId')}/$ref`
+      )
     },
     method: 'DELETE',
     headers: (params) => ({

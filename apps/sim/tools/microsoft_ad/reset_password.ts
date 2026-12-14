@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdResetPasswordParams,
   MicrosoftAdResetPasswordResponse,
@@ -60,7 +61,9 @@ export const resetPasswordTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/authentication/methods/${PASSWORD_METHOD_ROUTE_SEGMENT}/resetPassword`
+      return microsoftGraphUrl(
+        `/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/authentication/methods/${PASSWORD_METHOD_ROUTE_SEGMENT}/resetPassword`
+      )
     },
     method: 'POST',
     headers: (params) => ({

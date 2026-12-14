@@ -5,6 +5,7 @@ import { PEOPLE_IMPORT_MAX_ROWS, type PeopleImportBody } from '@/lib/api/contrac
 import type { DirectoryIssueField } from '@/lib/api/contracts/people-sync'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { validateOktaDomain } from '@/lib/core/security/input-validation'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { managerFinder } from '@/lib/people/manager-reference'
 import {
   checkedDirectoryNextLink,
@@ -122,7 +123,7 @@ const OKTA_CURRENT_STATUSES = [
 
 function usersEndpoint(input: DirectoryAccess, appOnly: boolean): URL {
   if (input.source === 'entra') {
-    const url = new URL('https://graph.microsoft.com/v1.0/users')
+    const url = new URL(microsoftGraphUrl('/v1.0/users'))
     url.searchParams.set(
       '$select',
       'id,displayName,mail,userPrincipalName,accountEnabled,jobTitle,department,officeLocation,employeeHireDate'

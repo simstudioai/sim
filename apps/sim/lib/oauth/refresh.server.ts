@@ -13,6 +13,10 @@ import {
   DEFAULT_MAX_ERROR_BODY_BYTES,
   readResponseTextWithLimit,
 } from '@/lib/core/utils/stream-limits'
+import {
+  microsoftConfigurationError,
+  microsoftOAuthEndpoints,
+} from '@/lib/credentials/microsoft-endpoints'
 import { APOLLO_TOKEN_URL } from '@/lib/oauth/apollo'
 import { getDocusignOAuthUrl } from '@/lib/oauth/docusign'
 import {
@@ -265,8 +269,12 @@ function getProviderAuthConfig(
         'MICROSOFT_CLIENT_ID',
         'MICROSOFT_CLIENT_SECRET'
       )
+      const configurationError = microsoftConfigurationError()
+      if (configurationError) {
+        throw new Error(`OAuth client microsoft is misconfigured: ${configurationError}`)
+      }
       return {
-        tokenEndpoint: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+        tokenEndpoint: microsoftOAuthEndpoints('common').tokenUrl,
         clientId,
         clientSecret,
         useBasicAuth: false,

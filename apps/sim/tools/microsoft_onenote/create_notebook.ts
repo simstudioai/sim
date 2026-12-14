@@ -6,7 +6,7 @@ import type {
 import {
   mapNotebook,
   NOTEBOOK_OUTPUT_PROPERTIES,
-  ONENOTE_BASE_URL,
+  oneNoteBaseUrl,
   oneNoteHeaders,
   requireDisplayName,
 } from '@/tools/microsoft_onenote/utils'
@@ -45,7 +45,7 @@ export const createNotebookTool: ToolConfig<
   },
 
   request: {
-    url: `${ONENOTE_BASE_URL}/notebooks`,
+    url: () => `${oneNoteBaseUrl()}/notebooks`,
     method: 'POST',
     headers: (params) => oneNoteHeaders(params.accessToken, 'application/json'),
     body: (params) => ({ displayName: requireDisplayName(params.displayName, 'Notebook name') }),

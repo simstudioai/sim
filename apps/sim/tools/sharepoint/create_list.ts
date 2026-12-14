@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   SharepointCreateListResponse,
   SharepointList,
@@ -72,7 +73,7 @@ export const createListTool: ToolConfig<SharepointToolParams, SharepointCreateLi
   request: {
     url: (params) => {
       const siteId = optionalTrim(params.siteId) || optionalTrim(params.siteSelector) || 'root'
-      return `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/lists`
+      return microsoftGraphUrl(`/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/lists`)
     },
     method: 'POST',
     headers: (params) => ({

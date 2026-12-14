@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import {
   AttachmentDownloadBudget,
   rethrowAttachmentDownloadError,
@@ -98,7 +99,9 @@ export const readChannelTool: ToolConfig<MicrosoftTeamsToolParams, MicrosoftTeam
         .join('&')
 
       // Graph defaults to 20 channel messages per page; 50 is the documented maximum.
-      return `https://graph.microsoft.com/v1.0/teams/${encodedTeamId}/channels/${encodedChannelId}/messages?${query}`
+      return microsoftGraphUrl(
+        `/v1.0/teams/${encodedTeamId}/channels/${encodedChannelId}/messages?${query}`
+      )
     },
     method: 'GET',
     headers: (params) => {

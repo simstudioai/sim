@@ -55,6 +55,27 @@ Use one [Entra app registration](https://learn.microsoft.com/en-us/entra/identit
 
 Each integration page lists its delegated permissions, for example [Outlook](/integrations/outlook#oauth-scopes), [Teams](/integrations/microsoft_teams#oauth-scopes), and [SharePoint](/integrations/sharepoint#oauth-scopes). Azure AD, Intune, Teams, and Planner permissions need tenant admin consent. Power BI uses its own connection, with the `https://analysis.windows.net/powerbi/api/` resource prefix. For Dataverse and Dynamics 365, add **Dynamics CRM → Delegated permissions → user_impersonation**.
 
+#### Single-tenant apps [#microsoft-single-tenant]
+
+By default members sign in through the multi-tenant `/common` endpoint (`/organizations` for Intune and Power BI), which a single-tenant app registration refuses with `AADSTS50194`. For an app registered for **Accounts in this organizational directory only**, set `MICROSOFT_TENANT_ID` to the tenant's ID (a GUID) or a verified domain such as `contoso.onmicrosoft.com`, and register the connector callbacks on that tenant's app. Every Microsoft connection, token refresh, and **Sign in with Microsoft** then uses `https://<login host>/<tenant>/`, so only accounts in that tenant can connect or sign in.
+
+#### GCC High, DoD, and China [#microsoft-national-clouds]
+
+A tenant in a Microsoft national cloud needs an app registered in that cloud and `MICROSOFT_CLOUD` set to match. Microsoft 365 GCC (moderate) tenants use the global cloud and need neither.
+
+| `MICROSOFT_CLOUD` | Register the app at | Sign-in host | Microsoft Graph host |
+| --- | --- | --- | --- |
+| `global` (default) | `portal.azure.com` | `login.microsoftonline.com` | `graph.microsoft.com` |
+| `usgov` (GCC High) | `portal.azure.us` | `login.microsoftonline.us` | `graph.microsoft.us` |
+| `usgov_dod` (DoD) | `portal.azure.us` | `login.microsoftonline.us` | `dod-graph.microsoft.us` |
+| `china` (21Vianet) | `portal.azure.cn` | `login.partner.microsoftonline.cn` | `microsoftgraph.chinacloudapi.cn` |
+
+1. Register the app in the cloud's portal with the same callbacks and delegated Microsoft Graph permissions as above. Tokens from one cloud are not accepted by another, so a global app cannot serve a national-cloud tenant.
+2. Set `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_CLOUD`, and usually `MICROSOFT_TENANT_ID`, then restart Sim.
+3. Allow outbound HTTPS from Sim to the cloud's sign-in and Graph hosts.
+
+Connections and token refresh use the cloud's hosts. **Sign in with Microsoft** is not available in a national cloud, so Sim turns it off; members sign in with [SSO](/platform/enterprise/sso) or another method. Power BI, Dataverse, and Dynamics 365 call APIs outside Microsoft Graph that Sim reaches only in the global cloud, so a national-cloud deployment does not offer them for member connections, and a connect attempt is refused with a message saying so. [Microsoft app credentials](/integrations/microsoft-app-credentials#national-clouds) for Azure AD, SharePoint, and Intune must be registered in the same cloud. Switching `MICROSOFT_CLOUD` on a deployment that already has Microsoft connections requires members to reconnect them.
+
 ### Atlassian
 
 Configure Confluence and Jira with their respective OAuth credentials and callbacks. A personal/member OAuth app is separate from an Atlassian service-account credential used to restrict a Search source.
