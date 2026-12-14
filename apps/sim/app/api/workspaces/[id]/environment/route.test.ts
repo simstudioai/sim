@@ -102,7 +102,7 @@ describe('GET /api/workspaces/[id]/environment', () => {
     mockGetUserEntityPermissions.mockResolvedValue('admin')
     mockGetWorkspaceEnvKeyAdminAccess.mockResolvedValue({
       adminKeys: new Set<string>(),
-      knownKeys: new Set<string>(),
+      knownKeys: new Set(['OPENAI_API_KEY', 'DATABASE_URL']),
     })
 
     const { body } = await callGet()
@@ -115,7 +115,7 @@ describe('GET /api/workspaces/[id]/environment', () => {
     mockGetUserEntityPermissions.mockResolvedValue('write')
     mockGetWorkspaceEnvKeyAdminAccess.mockResolvedValue({
       adminKeys: new Set<string>(),
-      knownKeys: new Set<string>(),
+      knownKeys: new Set(['OPENAI_API_KEY', 'DATABASE_URL']),
     })
 
     const { body } = await callGet()
