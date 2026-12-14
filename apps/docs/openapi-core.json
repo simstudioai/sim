@@ -516,11 +516,24 @@
                             "workflowId": "3b1f7c92-8d4e-4a6b-9c0d-5e2f8a714b36"
                           },
                           "response": {
-                            "displayData": {
-                              "title": "Approval Required",
-                              "message": "Please review this request"
-                            },
-                            "formFields": []
+                            "data": {
+                              "responseStructure": [
+                                {
+                                  "name": "message",
+                                  "type": "string",
+                                  "value": "Please review this request"
+                                }
+                              ],
+                              "operation": "human",
+                              "inputFormat": [
+                                {
+                                  "name": "approved",
+                                  "label": "Approved",
+                                  "type": "boolean",
+                                  "required": true
+                                }
+                              ]
+                            }
                           }
                         }
                       ]
@@ -549,7 +562,7 @@
       "get": {
         "operationId": "getPausedExecution",
         "summary": "Get Paused Execution",
-        "description": "Get detailed information about a specific paused execution, including its pause points, execution snapshot, and resume queue. Use this to inspect the state before resuming.",
+        "description": "Get detailed information about a specific paused execution, including its pause points and resume queue. Use this to inspect the state before resuming.",
         "tags": ["Human in the Loop"],
         "x-codeSamples": [
           {
@@ -637,16 +650,6 @@
             "schema": {
               "type": "string",
               "example": "e4f8d2b6-9a1c-4e3d-8b7f-5c0a2d9e6f13"
-            }
-          },
-          {
-            "name": "includeSnapshot",
-            "in": "query",
-            "required": false,
-            "description": "Whether to include `executionSnapshot`, which carries every block's output and can be large. Defaults to `true`.",
-            "schema": {
-              "type": "boolean",
-              "default": true
             }
           }
         ],
@@ -1807,7 +1810,7 @@
             "description": "Name of the paused block as the run executed it. Absent for a point paused before names were recorded whose run had no deployment version."
           },
           "response": {
-            "description": "Data returned by the block before pausing, including display data and form fields."
+            "description": "What the block shows the reviewer, with the run's resolved secrets redacted: `data` holds the display content (such as `responseStructure`), `operation`, and `inputFormat` (the form fields, each with a `value` only when its default is configured as a literal; a default that uses a reference is omitted). Resume links, response status and headers are not included."
           },
           "registeredAt": {
             "type": "string",
@@ -1953,7 +1956,7 @@
       },
       "PausedExecutionDetail": {
         "type": "object",
-        "description": "Detailed information about a paused execution, including the execution snapshot and resume queue.",
+        "description": "Detailed information about a paused execution, including its resume queue.",
         "allOf": [
           {
             "$ref": "#/components/schemas/PausedExecutionSummary"
@@ -1961,23 +1964,6 @@
           {
             "type": "object",
             "properties": {
-              "executionSnapshot": {
-                "type": "object",
-                "description": "Serialized execution state for resumption. Omitted when the resume path is read with `includeSnapshot=false`.",
-                "properties": {
-                  "snapshot": {
-                    "type": "string",
-                    "description": "Serialized execution snapshot data."
-                  },
-                  "triggerIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    },
-                    "description": "Trigger IDs from the snapshot."
-                  }
-                }
-              },
               "queue": {
                 "type": "array",
                 "items": {

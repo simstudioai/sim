@@ -32,6 +32,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { executeWorkflowOperation } from '@/lib/workflows/application/execute-workflow'
 import { listPausedRuns } from '@/lib/workflows/application/list-paused-runs'
+import { readPausedWorkflowExecution } from '@/lib/workflows/application/read-paused-workflow-execution'
 import { readWorkflowRun } from '@/lib/workflows/application/read-workflow-run'
 import { listWorkflowExecutions } from '@/lib/workflows/executor/execution-queries'
 import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
@@ -75,7 +76,11 @@ const deployedState = {
         inputFormat: {
           id: 'inputFormat',
           type: 'input-format',
-          value: [{ id: 'approved', name: 'approved', type: 'boolean', required: true }],
+          value: [
+            { id: 'approved', name: 'approved', type: 'boolean', required: true },
+            { id: 'note', name: 'note', type: 'string', value: 'Looks fine' },
+            { id: 'token', name: 'token', type: 'string', value: '{{API_KEY}}' },
+          ],
         },
       },
     },
@@ -127,7 +132,11 @@ function readRun(
 const REDACTED_DISPLAY = {
   responseStructure: [{ name: 'summary', type: 'string', value: 'Token is {{API_KEY}}' }],
 }
-const INPUT_FIELDS = [{ name: 'approved', label: 'approved', type: 'boolean', required: true }]
+const INPUT_FIELDS = [
+  { name: 'approved', label: 'approved', type: 'boolean', required: true },
+  { name: 'note', label: 'note', type: 'string', required: false },
+  { name: 'token', label: 'token', type: 'string', required: false },
+]
 
 beforeAll(async () => {
   const now = new Date()
@@ -274,6 +283,34 @@ describe('a deployed run paused at a human-in-the-loop block', () => {
       }),
     ])
     expect(JSON.stringify(run)).not.toContain(SECRET)
+  })
+
+  it('gives the resume page its redacted content and literal defaults, never a resolved default', async () => {
+    const runId = await pausedRun()
+
+    const view = await readPausedWorkflowExecution.execute({
+      principal: owner,
+      input: { workflowId, executionId: runId },
+    })
+    const context = await PauseResumeManager.getPauseContextDetail({
+      workflowId,
+      executionId: runId,
+      contextId: 'approval',
+    })
+
+    expect(context?.pausePoint.response).toEqual({
+      data: {
+        ...REDACTED_DISPLAY,
+        operation: 'human',
+        inputFormat: [
+          INPUT_FIELDS[0],
+          { ...INPUT_FIELDS[1], value: 'Looks fine' },
+          INPUT_FIELDS[2],
+        ],
+      },
+    })
+    expect(JSON.stringify(view)).not.toContain(SECRET)
+    expect(JSON.stringify(context)).not.toContain(SECRET)
   })
 
   it('withholds reviewer content unless output was asked for, keeping the input fields', async () => {
