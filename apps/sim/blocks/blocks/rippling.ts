@@ -1403,8 +1403,8 @@ Return ONLY the sort expression - no explanations, no extra text.`,
           mapped.postalCode = params.postalCode
         if (params.addressCountry != null && params.addressCountry !== '')
           mapped.country = params.addressCountry
-        if (params.addressType != null && params.addressType !== '')
-          mapped.addressType = params.addressType
+        /** Assigned even when blank: the executor merges the raw `''` of "No change" otherwise. */
+        if (params.addressType != null) mapped.addressType = params.addressType || undefined
 
         if (params.category != null && params.category !== '') mapped.category = params.category
         if (params.pluralLabel != null && params.pluralLabel !== '')

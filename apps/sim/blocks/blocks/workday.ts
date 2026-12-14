@@ -487,39 +487,20 @@ Output: {"Marital_Status_Reference":{"ID":{"attributes":{"wd:type":"Marital_Stat
     config: {
       tool: (params) => `workday_${params.operation}`,
       params: (params, context) => {
-        const {
-          orgType,
-          fields,
-          jobProfileId,
-          locationId,
-          supervisoryOrgId,
-          workerIdType,
-          activeOnly,
-          workerType,
-          changedSince,
-          changedThrough,
-          includeManagementChain,
-          ...rest
-        } = params
+        const { orgType, fields, jobProfileId, locationId, supervisoryOrgId, ...rest } = params
         /** Agent tool calls carry the stored operation only on `context`, not in `params`. */
         const operation = mapperOperation(params, context)
 
         if (rest.limit != null && rest.limit !== '') rest.limit = Number(rest.limit)
         if (rest.offset != null && rest.offset !== '') rest.offset = Number(rest.offset)
 
-        if (operation === 'get_worker' && workerIdType) rest.workerIdType = workerIdType
-        if (operation === 'list_workers') {
-          if (parseOptionalBooleanInput(activeOnly) === true) rest.activeOnly = true
-          if (workerType) rest.workerType = workerType
-          if (changedSince) rest.changedSince = changedSince
-          if (changedThrough) rest.changedThrough = changedThrough
-        }
-        if (
-          (operation === 'get_worker' || operation === 'list_workers') &&
-          parseOptionalBooleanInput(includeManagementChain) === true
-        ) {
-          rest.includeManagementChain = true
-        }
+        /** Assigned even when blank: the executor merges the raw value otherwise. */
+        rest.workerIdType = rest.workerIdType || undefined
+        rest.workerType = rest.workerType || undefined
+        rest.changedSince = rest.changedSince || undefined
+        rest.changedThrough = rest.changedThrough || undefined
+        rest.activeOnly = parseOptionalBooleanInput(rest.activeOnly)
+        rest.includeManagementChain = parseOptionalBooleanInput(rest.includeManagementChain)
 
         if (orgType) rest.type = orgType
 

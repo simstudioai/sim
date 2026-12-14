@@ -1,4 +1,5 @@
 import { isRecordLike } from '@sim/utils/object'
+import { parseUtcDateTime } from '@/lib/core/utils/utc-date-time'
 import { WORKER_CHANGE_EVENT_TYPES } from '@/tools/rippling/types'
 
 /**
@@ -60,26 +61,12 @@ export function customObjectRecordFields(data: unknown): Record<string, unknown>
   return fields
 }
 
-/**
- * An ISO 8601 date or date-time as the `YYYY-MM-DDTHH:MM:SS` UTC value Rippling filters compare
- * dates with; a value without an offset is read as UTC. Throws on anything else, so a typo fails
- * instead of being sent as an unbounded filter.
- */
-function ripplingFilterDateTime(value: string, field: string): string {
-  const trimmed = value.trim()
-  const withZone = /T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(trimmed) ? `${trimmed}Z` : trimmed
-  const date = new Date(withZone)
-  if (!/^\d{4}-\d{2}-\d{2}(T|$)/.test(trimmed) || Number.isNaN(date.getTime())) {
-    throw new Error(`${field} must be an ISO 8601 date or date-time`)
-  }
-  return date.toISOString().slice(0, 19)
-}
-
 const RIPPLING_FILTER_ID = /^[A-Za-z0-9_-]+$/
 const RIPPLING_FIELD_KEY = /^[A-Za-z0-9_.-]+$/
 
 /**
- * The `filter` expression for List worker changes, joining each set condition with `and`. Values
+ * The `filter` expression for List worker changes, joining each set condition with `and`. Dates are
+ * the unquoted `YYYY-MM-DDTHH:MM:SS` form Rippling compares with, in UTC. Text values
  * are checked against their documented shapes before they are quoted, so a value cannot close the
  * quote and add conditions of its own.
  */
@@ -90,8 +77,11 @@ export function workerChangesFilter(params: {
   fieldKey?: string
 }): string | undefined {
   const conditions: string[] = []
-  const since = params.since?.trim()
-  if (since) conditions.push(`applied_on ge ${ripplingFilterDateTime(since, 'since')}`)
+  if (params.since) {
+    const since = parseUtcDateTime(params.since)
+    if (!since) throw new Error('since must be an ISO 8601 date or date-time')
+    conditions.push(`applied_on ge ${since.toISOString().slice(0, 19)}`)
+  }
   const workerId = params.workerId?.trim()
   if (workerId) {
     if (!RIPPLING_FILTER_ID.test(workerId)) throw new Error('workerId must be a Rippling worker ID')

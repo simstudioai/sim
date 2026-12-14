@@ -10,6 +10,7 @@ import type {
   WorkdayTerminateBody,
   WorkdayUpdateWorkerBody,
 } from '@/lib/api/contracts/tools/workday'
+import { parseUtcDateTime } from '@/lib/core/utils/utc-date-time'
 import {
   createWorkdaySoapClient,
   extractRefId,
@@ -73,15 +74,10 @@ function responseFilterCount(limit: number | undefined): number {
  */
 const CHANGED_THROUGH_LAG_MS = 60_000
 
-/**
- * An ISO 8601 date or date-time as the UTC `xsd:dateTime` Workday expects; a value without an
- * offset is read as UTC. Throws a 400 for anything else.
- */
+/** A date input as the UTC `xsd:dateTime` Workday expects. */
 function toWorkdayDateTime(value: string, field: string): string {
-  const trimmed = value.trim()
-  const withZone = /T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(trimmed) ? `${trimmed}Z` : trimmed
-  const date = new Date(withZone)
-  if (!/^\d{4}-\d{2}-\d{2}(T|$)/.test(trimmed) || Number.isNaN(date.getTime())) {
+  const date = parseUtcDateTime(value)
+  if (!date) {
     throw new WorkdayOperationError(`${field} must be an ISO 8601 date or date-time`, 400)
   }
   return date.toISOString()

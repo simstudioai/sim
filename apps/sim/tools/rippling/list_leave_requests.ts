@@ -59,7 +59,7 @@ export const ripplingListLeaveRequestsTool: ToolConfig<RipplingListLeaveRequests
       if (params.filter) query.set('filter', params.filter)
       if (params.expand) query.set('expand', params.expand)
       if (params.orderBy) query.set('order_by', params.orderBy)
-      if (params.limit != null) query.set('limit', String(params.limit))
+      if (params.limit) query.set('limit', String(params.limit))
       if (params.cursor) query.set('cursor', params.cursor)
       const qs = query.toString()
       return `https://rest.ripplingapis.com/leave-requests/${qs ? `?${qs}` : ''}`
