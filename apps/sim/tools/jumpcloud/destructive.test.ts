@@ -13,6 +13,8 @@ import {
 } from '@/tools/jumpcloud'
 import { type ExecutableToolConfig, isInternalToolConfig } from '@/tools/types'
 
+vi.unmock('@/tools/metadata')
+
 const DESTRUCTIVE: [ExecutableToolConfig, string][] = [
   [jumpcloudLockDeviceTool, 'confirmLock'],
   [jumpcloudRestartDeviceTool, 'confirmRestart'],
@@ -89,6 +91,21 @@ describe('JumpCloud destructive operations', () => {
       expect(fetch.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual([])
     }
   )
+
+  it('reports an accepted action as sent even when its response body breaks', async () => {
+    const broken = new ReadableStream({
+      start: (controller) => controller.error(new Error('connection reset')),
+    })
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ osFamily: 'linux' }))
+      .mockResolvedValueOnce(new Response(broken, { status: 201 }))
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(runJumpCloudDeviceAction('erase')(FIELDS)).resolves.toMatchObject({
+      success: true,
+    })
+  })
 
   it('sends the command once to a supported device', async () => {
     const fetch = vi.fn().mockImplementation(async () => jsonResponse({ osFamily: 'Windows' }))
