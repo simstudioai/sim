@@ -393,7 +393,9 @@ async function formatTeamsGraphNotification(
                       shareToken = `u!${base64Url}`
                     }
 
-                    const metadataUrl = microsoftGraphUrl(`/v1.0/shares/${shareToken}/driveItem`)
+                    const metadataUrl = microsoftGraphUrl(
+                      `/v1.0/shares/${encodeURIComponent(shareToken)}/driveItem`
+                    )
                     const metadataRes = await outboundFetch(metadataUrl, {
                       headers: {
                         Authorization: `Bearer ${accessToken}`,
@@ -403,7 +405,7 @@ async function formatTeamsGraphNotification(
 
                     if (!metadataRes.ok) {
                       const directUrl = microsoftGraphUrl(
-                        `/v1.0/shares/${shareToken}/driveItem/content`
+                        `/v1.0/shares/${encodeURIComponent(shareToken)}/driveItem/content`
                       )
                       const directRes = await outboundFetch(directUrl, {
                         headers: { Authorization: `Bearer ${accessToken}` },

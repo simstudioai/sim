@@ -3,7 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { htmlToText } from 'html-to-text'
 import { pollingIdempotency } from '@/lib/core/idempotency/service'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
-import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
+import { isMicrosoftGraphUrl, microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { AttachmentDownloadBudget } from '@/lib/uploads/utils/attachment-download-budget'
 import {
@@ -276,8 +276,10 @@ async function fetchNewOutlookEmails(
       const remaining = maxEmails - allEmails.length
       allEmails.push(...pageEmails.slice(0, remaining))
 
-      nextUrl =
+      const nextLink =
         allEmails.length < maxEmails ? (data['@odata.nextLink'] as string | undefined) : undefined
+      // A server-supplied link carries the bearer token when followed, so one off the Graph origin is dropped.
+      nextUrl = nextLink && isMicrosoftGraphUrl(nextLink) ? nextLink : undefined
 
       if (pageEmails.length === 0) break
     }

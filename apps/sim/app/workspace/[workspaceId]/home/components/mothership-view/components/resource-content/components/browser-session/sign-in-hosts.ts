@@ -20,8 +20,9 @@ const SIGN_IN_HOSTS: readonly SignInHost[] = [
   { host: 'awsapps.com', subdomains: true, paths: ['/login'] },
   { host: 'signin.aws', subdomains: true },
   { host: 'login.microsoftonline.com' },
-  // Microsoft's US Government clouds (GCC High, DoD) sign in here.
+  // Microsoft's US Government (GCC High, DoD) and China clouds sign in here.
   { host: 'login.microsoftonline.us' },
+  { host: 'login.partner.microsoftonline.cn' },
   { host: 'login.live.com' },
   { host: 'okta.com', subdomains: true },
   { host: 'oktapreview.com', subdomains: true },

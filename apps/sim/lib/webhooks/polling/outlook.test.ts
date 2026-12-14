@@ -98,4 +98,19 @@ describe('outlookPollingHandler in a US Government deployment', () => {
     expect(mockProcessEvent).toHaveBeenCalledTimes(1)
     expect(mockMarkWebhookFailed).not.toHaveBeenCalled()
   })
+  it('does not follow a next page link off the Graph origin', async () => {
+    knowledgeSecureFetchMockFns.mockFetchWithRetry.mockResolvedValueOnce(
+      jsonResponse({
+        value: [{ id: 'm-only', subject: 'only', receivedDateTime: '2026-12-03T10:00:00Z' }],
+        '@odata.nextLink': 'https://attacker.example/v1.0/me/messages?$skip=10',
+      })
+    )
+
+    await outlookPollingHandler.pollWebhook(context())
+
+    const requested = knowledgeSecureFetchMockFns.mockFetchWithRetry.mock.calls.map(([url]) =>
+      String(url)
+    )
+    expect(requested.some((url) => url.startsWith('https://attacker.example'))).toBe(false)
+  })
 })

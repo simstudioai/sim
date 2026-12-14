@@ -85,12 +85,13 @@ export function microsoftGraphUrl(path: string): string {
 
 /**
  * Whether `url` is on the deployment's Microsoft Graph origin, the only host a Graph bearer token
- * may be sent to. An unparseable URL is not.
+ * may be sent to. An unparseable URL is not, and nothing is while the Microsoft settings are
+ * invalid, so callers that only test a URL (such as another directory's paging) never throw.
  */
 export function isMicrosoftGraphUrl(url: string | URL): boolean {
-  const graphOrigin = microsoftGraphOrigin()
+  if (microsoftConfigurationError() !== null) return false
   try {
-    return new URL(url).origin === graphOrigin
+    return new URL(url).origin === microsoftGraphOrigin()
   } catch {
     return false
   }

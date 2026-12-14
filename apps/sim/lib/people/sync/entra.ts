@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { PeopleSyncConfig } from '@/lib/api/contracts/people-sync'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
+  microsoftConfigurationError,
   microsoftGraphOrigin,
   microsoftGraphUrl,
   microsoftLoginOrigin,
@@ -141,6 +142,8 @@ export async function openEntraReader(
   config: Extract<PeopleSyncConfig, { source: 'entra' }>
 ): Promise<DirectoryReader> {
   const tenantId = config.tenantId.toLowerCase()
+  const configurationError = microsoftConfigurationError()
+  if (configurationError) throw new OrchestrationError('validation', configurationError)
   const { data } = await readDirectoryResponse(
     new URL(`${microsoftLoginOrigin()}/${tenantId}/oauth2/v2.0/token`),
     {

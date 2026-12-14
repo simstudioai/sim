@@ -88,13 +88,15 @@ function readJson<T>(
 }
 
 function driveItemUrl(driveId: string, itemId: string): string {
+  let drive: string
+  let item: string
   try {
-    const drive = graphPathSegment(driveId, 'driveId')
-    const item = graphPathSegment(itemId, 'itemId')
-    return microsoftGraphUrl(`/v1.0/drives/${drive}/items/${item}`)
+    drive = graphPathSegment(driveId, 'driveId')
+    item = graphPathSegment(itemId, 'itemId')
   } catch (error) {
     throw new SharePointGraphError(getErrorMessage(error, 'Invalid drive item path'), 400)
   }
+  return microsoftGraphUrl(`/v1.0/drives/${drive}/items/${item}`)
 }
 
 function graphErrorMessage(
