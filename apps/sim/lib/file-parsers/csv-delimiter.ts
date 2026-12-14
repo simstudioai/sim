@@ -1,31 +1,52 @@
-/**
- * Detects the CSV delimiter by counting commas, tabs and semicolons outside quoted headers.
- * Shared by the file viewer and server-streamed previews.
- */
-export function detectDelimiter(line: string): string {
-  let commaCount = 0
-  let tabCount = 0
-  let semiCount = 0
-  let quoted = false
+/** Count separators using only this candidate's field boundaries. */
+function inspectHeader(line: string, delimiter: string) {
+  let count = 0
   let fieldStart = true
+  let quoted = false
+  let hasQuotedField = false
+
   for (let i = line.charCodeAt(0) === 0xfeff ? 1 : 0; i < line.length; i++) {
     const char = line[i]
     if (quoted) {
-      if (char === '"') {
-        if (line[i + 1] === '"') i++
-        else quoted = false
+      if (char !== '"') continue
+      if (line[i + 1] === '"') {
+        i++
+        continue
       }
+      quoted = false
+      while (line[i + 1] === ' ') i++
+      if (i + 1 === line.length || line[i + 1] === delimiter) hasQuotedField = true
       continue
     }
 
     // The preview parser permits literal quotes inside unquoted fields.
-    if (char === '"' && fieldStart) quoted = true
-    fieldStart = char === ',' || char === '\t' || char === ';'
-    if (char === ',') commaCount++
-    else if (char === '\t') tabCount++
-    else if (char === ';') semiCount++
+    if (char === delimiter) {
+      count++
+      fieldStart = true
+    } else if (char !== ' ') {
+      quoted = fieldStart && char === '"'
+      fieldStart = false
+    }
   }
-  if (tabCount > commaCount && tabCount > semiCount) return '\t'
-  if (semiCount > commaCount) return ';'
-  return ','
+  return { delimiter, count, hasQuotedField: count > 0 && hasQuotedField }
+}
+
+/**
+ * Prefer a delimiter that bounds a complete quoted field over punctuation inside
+ * that field. Otherwise keep the existing frequency and tie order.
+ */
+export function detectDelimiter(line: string): string {
+  const header = line.endsWith('\r') ? line.slice(0, -1) : line
+  let best = inspectHeader(header, ',')
+  for (const delimiter of [';', '\t']) {
+    const candidate = inspectHeader(header, delimiter)
+    if (
+      candidate.hasQuotedField !== best.hasQuotedField
+        ? candidate.hasQuotedField
+        : candidate.count > best.count
+    ) {
+      best = candidate
+    }
+  }
+  return best.delimiter
 }
