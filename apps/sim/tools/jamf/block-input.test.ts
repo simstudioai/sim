@@ -107,6 +107,20 @@ describe.each(['editor', 'API'] as const)('Jamf writes from the %s', (path) => {
   })
 })
 
+describe('Jamf number fields', () => {
+  it('reads a deferral limit of only spaces as missing, not as zero', () => {
+    expect(() =>
+      blockBody('editor', 'jamf_create_software_update_plan', {
+        deviceId: '7',
+        objectType: 'COMPUTER',
+        updateAction: 'DOWNLOAD_INSTALL_ALLOW_DEFERRAL',
+        versionType: 'LATEST_MINOR',
+        maxDeferrals: '  ',
+      })
+    ).toThrow('how many times the update can be deferred')
+  })
+})
+
 describe('Jamf writes from an agent', () => {
   it.each(TOOLS.map((tool) => [tool.id, tool] as const))(
     'offers the model every input of %s and keeps what it passes',

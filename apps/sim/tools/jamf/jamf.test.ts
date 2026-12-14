@@ -92,6 +92,22 @@ describe('Jamf request building', () => {
   })
 })
 
+describe('Jamf computer sections', () => {
+  const sectionsOf = (sections?: string) => {
+    const build = jamfTools.jamfGetComputerTool.request.url as (input: unknown) => string
+    return new URL(build({ ...params, sections })).searchParams.getAll('section')
+  }
+
+  it('asks for a small set by default, and for more only when told to', () => {
+    expect(sectionsOf()).toEqual(['GENERAL', 'HARDWARE', 'OPERATING_SYSTEM', 'USER_AND_LOCATION'])
+    expect(sectionsOf('security, applications')).toEqual(['SECURITY', 'APPLICATIONS'])
+  })
+
+  it('names an unknown section and the ones it can use', () => {
+    expect(() => sectionsOf('GENERAL,SALARY')).toThrow(/Unknown section "SALARY".*GENERAL/)
+  })
+})
+
 describe('Jamf responses', () => {
   it('keeps passwords and unlock tokens out of device records', async () => {
     const record = await readJamfRecord(
@@ -105,6 +121,24 @@ describe('Jamf responses', () => {
       id: '1',
       ios: { security: { passcodePresent: true } },
       tvos: { model: 'Apple TV' },
+    })
+  })
+
+  it('returns extension attributes only when their section is asked for', async () => {
+    const read = async (sections?: string) => {
+      const record = {
+        id: '7',
+        general: { name: 'Mac', extensionAttributes: [{ name: 'Salary band' }] },
+      }
+      const result = await jamfTools.jamfGetComputerTool.transformResponse?.(
+        Response.json(record),
+        { ...params, sections }
+      )
+      return result?.output.computer
+    }
+    expect(await read()).toEqual({ id: '7', general: { name: 'Mac' } })
+    expect(await read('general,extension_attributes')).toMatchObject({
+      general: { extensionAttributes: [{ name: 'Salary band' }] },
     })
   })
 

@@ -4,48 +4,18 @@ import {
   JAMF_COMPUTER_PROPERTIES,
   JAMF_TOTAL_OUTPUT,
   jamfAuthParams,
+  jamfComputer,
+  jamfComputerSections,
+  jamfComputerSectionsParam,
   jamfOAuth,
   jamfPage,
   jamfPageParams,
   jamfReadRequest,
-  jamfSections,
   jamfText,
   jamfUrl,
   readJamfPage,
 } from '@/tools/jamf/utils'
 import type { ToolConfig } from '@/tools/types'
-
-const COMPUTER_SECTIONS = [
-  'GENERAL',
-  'DISK_ENCRYPTION',
-  'PURCHASING',
-  'APPLICATIONS',
-  'STORAGE',
-  'USER_AND_LOCATION',
-  'CONFIGURATION_PROFILES',
-  'PRINTERS',
-  'SERVICES',
-  'HARDWARE',
-  'LOCAL_USER_ACCOUNTS',
-  'CERTIFICATES',
-  'ATTACHMENTS',
-  'PACKAGE_RECEIPTS',
-  'SECURITY',
-  'OPERATING_SYSTEM',
-  'LICENSED_SOFTWARE',
-  'IBEACONS',
-  'SOFTWARE_UPDATES',
-  'EXTENSION_ATTRIBUTES',
-  'CONTENT_CACHING',
-  'GROUP_MEMBERSHIPS',
-] as const
-
-const DEFAULT_COMPUTER_SECTIONS = [
-  'GENERAL',
-  'HARDWARE',
-  'OPERATING_SYSTEM',
-  'USER_AND_LOCATION',
-] as const
 
 export const jamfListComputersTool: ToolConfig<JamfListComputersParams, JamfListComputersResponse> =
   {
@@ -58,13 +28,7 @@ export const jamfListComputersTool: ToolConfig<JamfListComputersParams, JamfList
     oauth: jamfOAuth,
     params: {
       ...jamfAuthParams,
-      sections: {
-        type: 'string',
-        required: false,
-        visibility: 'user-or-llm',
-        description:
-          'Comma-separated inventory sections to return, for example GENERAL,SECURITY (default GENERAL,HARDWARE,OPERATING_SYSTEM,USER_AND_LOCATION)',
-      },
+      ...jamfComputerSectionsParam,
       filter: {
         type: 'string',
         required: false,
@@ -85,15 +49,21 @@ export const jamfListComputersTool: ToolConfig<JamfListComputersParams, JamfList
       method: 'GET',
       url: (params) =>
         jamfUrl(params.instanceUrl, 'api', '/v4/computers-inventory', {
-          section: jamfSections(params.sections, COMPUTER_SECTIONS, DEFAULT_COMPUTER_SECTIONS),
+          section: jamfComputerSections(params.sections),
           filter: jamfText(params.filter),
           sort: jamfText(params.sort),
           ...jamfPage(params),
         }),
     },
-    transformResponse: async (response) => {
+    transformResponse: async (response, params) => {
       const { results, totalCount } = await readJamfPage(response)
-      return { success: true, output: { computers: results, totalCount } }
+      return {
+        success: true,
+        output: {
+          computers: results.map((computer) => jamfComputer(computer, params?.sections)),
+          totalCount,
+        },
+      }
     },
     outputs: {
       computers: {

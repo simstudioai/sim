@@ -658,10 +658,15 @@ Return ONLY the filter.`,
     {
       id: 'sections',
       title: 'Sections',
+      description:
+        'Inventory sections to return, separated by commas. By default you get GENERAL, HARDWARE, and USER_AND_LOCATION, plus OPERATING_SYSTEM for computers. Anything else, such as APPLICATIONS, SECURITY, or EXTENSION_ATTRIBUTES, comes back only when listed.',
       type: 'short-input',
       placeholder: 'GENERAL,HARDWARE,SECURITY',
       mode: 'advanced',
-      condition: { field: 'operation', value: ['jamf_list_computers', 'jamf_list_mobile_devices'] },
+      condition: {
+        field: 'operation',
+        value: ['jamf_list_computers', 'jamf_get_computer', 'jamf_list_mobile_devices'],
+      },
     },
     {
       id: 'sort',
@@ -840,7 +845,7 @@ Return ONLY the filter.`,
     computer: {
       type: 'json',
       description:
-        'Computer record (id, udid, general, hardware, operatingSystem, userAndLocation, security, applications, groupMemberships, extensionAttributes, and more)',
+        'Computer record (id, udid, general, hardware, operatingSystem, userAndLocation, plus any other requested section)',
       condition: { field: 'operation', value: ['jamf_get_computer'] },
     },
     mobileDevices: {

@@ -1,6 +1,6 @@
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { isValidUuid } from '@sim/utils/id'
-import { filterUndefined, isRecordLike, toRecord } from '@sim/utils/object'
+import { filterUndefined, isRecordLike, omit, toRecord } from '@sim/utils/object'
 import { normalizeJamfInstanceUrl } from '@/lib/jamf/instance-url'
 import type { OutputProperty, ToolConfig, ToolRetryConfig } from '@/tools/types'
 
@@ -258,13 +258,76 @@ export function jamfSections(
   allowed: readonly string[],
   defaults: readonly string[]
 ): readonly string[] {
-  if (value === undefined || value === null || value === '') return defaults
+  if (!jamfText(value)) return defaults
   const sections = jamfList(value, 'Sections').map((section) => section.toUpperCase())
   const unknown = sections.find((section) => !allowed.includes(section))
   if (unknown) {
     throw new Error(`Unknown section "${unknown}". Use one of: ${allowed.join(', ')}`)
   }
   return sections
+}
+
+const COMPUTER_SECTIONS = [
+  'GENERAL',
+  'DISK_ENCRYPTION',
+  'PURCHASING',
+  'APPLICATIONS',
+  'STORAGE',
+  'USER_AND_LOCATION',
+  'CONFIGURATION_PROFILES',
+  'PRINTERS',
+  'SERVICES',
+  'HARDWARE',
+  'LOCAL_USER_ACCOUNTS',
+  'CERTIFICATES',
+  'ATTACHMENTS',
+  'PACKAGE_RECEIPTS',
+  'SECURITY',
+  'OPERATING_SYSTEM',
+  'LICENSED_SOFTWARE',
+  'IBEACONS',
+  'SOFTWARE_UPDATES',
+  'EXTENSION_ATTRIBUTES',
+  'CONTENT_CACHING',
+  'GROUP_MEMBERSHIPS',
+] as const
+
+const DEFAULT_COMPUTER_SECTIONS = [
+  'GENERAL',
+  'HARDWARE',
+  'OPERATING_SYSTEM',
+  'USER_AND_LOCATION',
+] as const
+
+export const jamfComputerSectionsParam = {
+  sections: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'Comma-separated inventory sections to return. Default: GENERAL,HARDWARE,OPERATING_SYSTEM,USER_AND_LOCATION. Anything else, such as APPLICATIONS, SECURITY, DISK_ENCRYPTION, LOCAL_USER_ACCOUNTS, GROUP_MEMBERSHIPS, or EXTENSION_ATTRIBUTES, is returned only when listed',
+  },
+} as const satisfies ToolConfig['params']
+
+export function jamfComputerSections(value: unknown): readonly string[] {
+  return jamfSections(value, COMPUTER_SECTIONS, DEFAULT_COMPUTER_SECTIONS)
+}
+
+/**
+ * Jamf puts an extension attribute inside whichever section an admin chose for it, so the
+ * default sections can carry them too. They are kept only when their own section was asked for.
+ */
+export function jamfComputer(
+  computer: Record<string, unknown>,
+  sections: unknown
+): Record<string, unknown> {
+  if (jamfComputerSections(sections).includes('EXTENSION_ATTRIBUTES')) return computer
+  return Object.fromEntries(
+    Object.entries(computer).map(([key, section]) => [
+      key,
+      isRecordLike(section) ? omit(section, ['extensionAttributes']) : section,
+    ])
+  )
 }
 
 export function jamfOneOf(value: unknown, allowed: string[], name: string): string {

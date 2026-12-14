@@ -55,6 +55,7 @@ export interface JamfListComputersResponse extends ToolResponse {
 
 export interface JamfGetComputerParams extends JamfAuth {
   computerId: string
+  sections?: string
 }
 
 export interface JamfGetComputerResponse extends ToolResponse {

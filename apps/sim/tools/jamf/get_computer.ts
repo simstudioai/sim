@@ -3,6 +3,9 @@ import type { JamfGetComputerParams, JamfGetComputerResponse } from '@/tools/jam
 import {
   JAMF_COMPUTER_PROPERTIES,
   jamfAuthParams,
+  jamfComputer,
+  jamfComputerSections,
+  jamfComputerSectionsParam,
   jamfId,
   jamfOAuth,
   jamfReadRequest,
@@ -14,7 +17,8 @@ import type { ToolConfig } from '@/tools/types'
 export const jamfGetComputerTool: ToolConfig<JamfGetComputerParams, JamfGetComputerResponse> = {
   id: 'jamf_get_computer',
   name: 'Jamf Get Computer',
-  description: 'Read the full inventory record of one Mac',
+  description:
+    'Read the inventory record of one Mac: its details, hardware, operating system, and assigned person, plus any other sections asked for',
   version: '1.0.0',
   effect: 'read',
   errorExtractor: ErrorExtractorId.JAMF_ERRORS,
@@ -27,6 +31,7 @@ export const jamfGetComputerTool: ToolConfig<JamfGetComputerParams, JamfGetCompu
       visibility: 'user-or-llm',
       description: 'Jamf Pro computer ID (a number)',
     },
+    ...jamfComputerSectionsParam,
   },
   request: {
     ...jamfReadRequest,
@@ -35,16 +40,18 @@ export const jamfGetComputerTool: ToolConfig<JamfGetComputerParams, JamfGetCompu
       jamfUrl(
         params.instanceUrl,
         'api',
-        `/v4/computers-inventory-detail/${jamfId(params.computerId, 'Computer ID')}`
+        `/v4/computers-inventory/${jamfId(params.computerId, 'Computer ID')}`,
+        { section: jamfComputerSections(params.sections) }
       ),
   },
-  transformResponse: async (response) => {
-    return { success: true, output: { computer: await readJamfRecord(response) } }
+  transformResponse: async (response, params) => {
+    const computer = jamfComputer(await readJamfRecord(response), params?.sections)
+    return { success: true, output: { computer } }
   },
   outputs: {
     computer: {
       type: 'object',
-      description: 'Computer inventory record with every section',
+      description: 'Computer inventory record with the requested sections',
       properties: JAMF_COMPUTER_PROPERTIES,
       open: true,
     },
