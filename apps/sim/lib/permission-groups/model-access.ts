@@ -5,10 +5,10 @@ import {
   type ModelGateConfig,
   resolveAgentDefault,
 } from '@/lib/permission-groups/model-gate'
+import { isAutoModel } from '@/providers/model-lookup'
 import {
   findProviderFromModel,
   getModelSunsetStatus,
-  isAutoModel,
   isCustomModelId,
   isKnownModelId,
 } from '@/providers/models'

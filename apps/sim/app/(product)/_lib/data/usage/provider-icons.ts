@@ -21,12 +21,15 @@ import {
   SakanaIcon,
   TogetherIcon,
   TypeSafeIcon,
+  VercelIcon,
   VertexIcon,
   VllmIcon,
   xAIIcon,
   ZaiIcon,
 } from '@/components/icons'
+import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
+import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 
 /**
@@ -37,6 +40,7 @@ import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
  */
 export const MODEL_PROVIDER_ICONS: Readonly<Record<string, ComponentType<{ className?: string }>>> =
   {
+    alibaba: QwenIcon,
     anthropic: AnthropicIcon,
     'azure-anthropic': AzureIcon,
     'azure-openai': AzureIcon,
@@ -51,6 +55,7 @@ export const MODEL_PROVIDER_ICONS: Readonly<Record<string, ComponentType<{ class
     kimi: KimiIcon,
     litellm: LitellmIcon,
     meta: MetaIcon,
+    minimax: MiniMaxIcon,
     mistral: MistralIcon,
     nebius: NebiusIcon,
     nvidia: NvidiaIcon,
@@ -62,6 +67,7 @@ export const MODEL_PROVIDER_ICONS: Readonly<Record<string, ComponentType<{ class
     thinkingmachines: ThinkingMachinesIcon,
     together: TogetherIcon,
     typesafe: TypeSafeIcon,
+    'vercel-ai-gateway': VercelIcon,
     vertex: VertexIcon,
     vllm: VllmIcon,
     xai: xAIIcon,

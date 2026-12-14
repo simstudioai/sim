@@ -41,14 +41,7 @@ import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
 import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import { LARGE_VALUE_THRESHOLD_BYTES } from '@/lib/execution/payloads/large-value-ref'
-import {
-  findProviderForModel,
-  isAutoModel,
-  isCustomModelIn,
-  isKnownModelIn,
-  OLLAMA_MODEL_NAME,
-  SIM_AUTO_MODEL_ID,
-} from '@/providers/model-lookup'
+import { findProviderForModel, isCustomModelIn, isKnownModelIn } from '@/providers/model-lookup'
 import { type ProviderDeclaration, resolveProviderDeclarations } from '@/providers/model-mirrors'
 import type { OpenModelId } from '@/providers/open-models'
 import type { ModelPricing, ProviderId } from '@/providers/types'
@@ -6527,8 +6520,6 @@ export function suggestModelIdsForUnknownModel(_modelId: string, limit = 5): str
     .filter(Boolean)
     .slice(0, limit)
 }
-
-export { isAutoModel, OLLAMA_MODEL_NAME, SIM_AUTO_MODEL_ID }
 
 export function getBaseModelProviders(): Record<string, ProviderId> {
   return Object.entries(PROVIDER_DEFINITIONS)

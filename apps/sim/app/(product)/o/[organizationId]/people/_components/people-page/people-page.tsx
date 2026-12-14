@@ -184,7 +184,7 @@ export function PeoplePage({ organizationId }: PeoplePageProps) {
       ) : !outside ? (
         <OrgChart
           branch={branch}
-          pageSize={chart.size}
+          pageCount={chart.pageCount}
           links={links}
           onFocus={moveTo}
           onPageChange={(page) => void chart.setView({ page })}

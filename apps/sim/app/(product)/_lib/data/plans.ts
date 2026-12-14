@@ -12,6 +12,7 @@ import {
 } from '@/lib/billing/client/plan-view'
 import { useUpgradeState } from '@/lib/billing/client/upgrade-state'
 import { ANNUAL_DISCOUNT_RATE } from '@/lib/billing/constants'
+import { formatMonthlyPlanPrice } from '@/lib/billing/plan-helpers'
 import { type CellValue, COMPARISON_SECTIONS, PLAN_COLUMNS } from '@/lib/billing/plan-comparison'
 import {
   ENTERPRISE_PLAN_CREDITS,
@@ -24,6 +25,7 @@ import {
 import { canManageWorkspaceBilling } from '@/lib/billing/workspace-permissions'
 import { toast } from '@/lib/toast/sink'
 import { useOrganizationBillingSummary } from '@/hooks/queries/organization-billing-summary'
+import { useSubscriptionData } from '@/hooks/queries/subscription'
 import { useWorkspaceHostContextQuery } from '@/hooks/queries/workspace-host'
 
 /** The demo form, so a sales booking passes the same spam checks as every other. */
@@ -41,6 +43,8 @@ export interface PlanCard {
   features: readonly string[]
   current: boolean
   cta: { label: string; primary: boolean; disabled: boolean; onClick: () => void }
+  /** A quieter second action, such as checking out without the trial. */
+  secondary: { label: string; onClick: () => void } | null
 }
 
 /**
@@ -93,6 +97,11 @@ export function usePlanPicker({
   const state = useUpgradeState({ hostContext, workspaceId })
   const canManageBilling = canManageWorkspaceBilling(hostContext, session?.user?.id)
   const leaving = canManageBilling && state.subscription.isEnterprise
+  /** The trial is a personal checkout, so only a payer viewing their own plans can start one. */
+  const personal = !hostContext.hostOrganizationId
+  const viewerBilling = useSubscriptionData({ enabled: canManageBilling && personal })
+  const proTrialEligible = personal && viewerBilling.data?.data?.proTrialEligible === true
+  const proTrialSkippable = proTrialEligible && viewerBilling.data?.data?.proTrialSkippable === true
 
   useEffect(() => {
     if (leaving) onLeave()
@@ -118,6 +127,11 @@ export function usePlanPicker({
 
   const planTier: PlanTier = state.subscription.isFree ? 'free' : state.isOnMaxTier ? 'max' : 'pro'
   const checkoutTarget = state.subscription.isOrgScoped ? 'team' : 'pro'
+  /** Only a personal Pro checkout starts the trial, so only that card says so. */
+  const proStartsTrial =
+    getUpgradeCardCta(planTier, 'pro').intent === 'upgrade' &&
+    checkoutTarget === 'pro' &&
+    proTrialEligible
 
   function resolveCta(card: UpgradeCardId): PlanCard['cta'] {
     const cta = getUpgradeCardCta(planTier, card)
@@ -136,7 +150,7 @@ export function usePlanPicker({
       return { label: cta.label, primary, disabled: true, onClick: () => {} }
     }
     return {
-      label: cta.label,
+      label: card === 'pro' && proStartsTrial ? 'Start free trial' : cta.label,
       primary,
       disabled: false,
       onClick: () => {
@@ -159,16 +173,8 @@ export function usePlanPicker({
   }
 
   const discount = state.isAnnual ? `${Math.round(ANNUAL_DISCOUNT_RATE * 100)}% off` : undefined
-  const proPrice = `$${
-    state.isAnnual
-      ? Math.round(state.proTier.dollars * (1 - ANNUAL_DISCOUNT_RATE))
-      : state.proTier.dollars
-  }`
-  const maxPrice = `$${
-    state.isAnnual
-      ? Math.round(state.maxTier.dollars * (1 - ANNUAL_DISCOUNT_RATE))
-      : state.maxTier.dollars
-  }`
+  const proPrice = formatMonthlyPlanPrice(state.proTier.dollars, state.isAnnual)
+  const maxPrice = formatMonthlyPlanPrice(state.maxTier.dollars, state.isAnnual)
   const priceDetail = state.isAnnual
     ? 'per user/month, billed annually'
     : 'per user/month, billed monthly'
@@ -185,6 +191,15 @@ export function usePlanPicker({
       features: PRO_PLAN_FEATURES,
       current: state.isOnPro,
       cta: resolveCta('pro'),
+      /** A prepaid card Stripe refused for the trial can still pay for the plan outright. */
+      secondary:
+        proStartsTrial && proTrialSkippable
+          ? {
+              label: 'Subscribe without trial',
+              onClick: () =>
+                void state.doUpgrade('pro', state.proTier.credits, { skipTrial: true }),
+            }
+          : null,
     },
     {
       id: 'max',
@@ -197,6 +212,7 @@ export function usePlanPicker({
       features: MAX_PLAN_FEATURES,
       current: state.isOnMax,
       cta: resolveCta('max'),
+      secondary: null,
     },
     {
       id: 'enterprise',
@@ -207,6 +223,7 @@ export function usePlanPicker({
       features: ENTERPRISE_PLAN_FEATURES,
       current: false,
       cta: resolveCta('enterprise'),
+      secondary: null,
     },
   ]
 

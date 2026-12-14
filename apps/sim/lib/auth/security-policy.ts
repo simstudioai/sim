@@ -1,7 +1,7 @@
 import { db, isPrimaryPoolClient } from '@sim/db'
-import { member } from '@sim/db/schema'
+import { member, organization } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import type { DbOrTx } from '@/lib/db/types'
 
@@ -51,8 +51,8 @@ export function invalidateMembershipCache(userId: string): void {
 }
 
 /**
- * Resolves the org a user belongs to (users belong to at most one org),
- * served from a short TTL cache. Org security policies govern MEMBERS, not
+ * Resolves the team org a user belongs to (users belong to at most one team org;
+ * a personal org holds no security policy), served from a short TTL cache. Org security policies govern MEMBERS, not
  * just sessions that happen to carry an `activeOrganizationId` — a session
  * created before the user joined an org has none, and without this fallback
  * such sessions would dodge the org's policies.
@@ -71,7 +71,8 @@ export async function getMemberOrganizationId(
     const [row] = await executor
       .select({ organizationId: member.organizationId })
       .from(member)
-      .where(eq(member.userId, userId))
+      .innerJoin(organization, eq(organization.id, member.organizationId))
+      .where(and(eq(member.userId, userId), eq(organization.kind, 'team')))
       .limit(1)
 
     const organizationId = row?.organizationId ?? null

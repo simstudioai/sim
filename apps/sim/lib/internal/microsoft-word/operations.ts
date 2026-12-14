@@ -25,7 +25,7 @@ import {
   parseReplacements,
   replaceTextInDocx,
 } from '@/lib/microsoft-word/document.server'
-import { formatFileSize } from '@/lib/uploads/utils/file'
+import { formatFileSize } from '@/lib/uploads/utils/file-size'
 import {
   buildCreateUploadUrl,
   ensureDocxExtension,

@@ -46,8 +46,6 @@ export SCIM_E2E_REPORT_PATH=/tmp/sim-scim-e2e-report.json
 bun run test:scim:e2e
 ```
 
-Set `PEOPLE_E2E_SCREENSHOT_DIR` to run the signed-in People import flow in Chromium and save its screenshots. Install Chromium with `bunx --no-install playwright install chromium` when using that option.
-
 The first four variables are required; the report path is optional. The app and
 the harness must use the same database, Redis, and authentication secret. The report
 contains check names, outcomes, timing, and HTTP request count; it excludes

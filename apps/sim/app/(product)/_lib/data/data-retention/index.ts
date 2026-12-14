@@ -15,7 +15,6 @@ export {
   useUpdateOrganizationRetention,
 } from '@/ee/data-retention/hooks/data-retention'
 export {
-  buildRetentionUpdate,
   hoursToDisplayDays,
   newOverrideDraft,
   normalizePolicyDraft,
@@ -26,7 +25,6 @@ export {
   overrideWorkspaceIds,
   type PolicyDraft,
   pruneEntitiesForLanguage,
-  type RetentionSnapshot,
   retentionSelectOptions,
   stageHasContent,
   updateStagePolicy,
@@ -34,3 +32,4 @@ export {
   withOverridePolicy,
   withoutOverride,
 } from '@/ee/data-retention/lib/policy-draft'
+export { type RetentionState, retentionChanges } from '@/ee/data-retention/changes'

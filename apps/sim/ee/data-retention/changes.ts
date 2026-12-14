@@ -40,7 +40,8 @@ export function toRetentionHours(days: string): number {
   return Math.min(MAX_RETENTION_DAYS, Math.round(parsed)) * 24
 }
 
-function daysToHours(days: string): number | null {
+/** A day value as stored hours: `'never'` keeps forever. */
+export function daysToHours(days: string): number | null {
   if (days === 'never') return null
   return toRetentionHours(days)
 }

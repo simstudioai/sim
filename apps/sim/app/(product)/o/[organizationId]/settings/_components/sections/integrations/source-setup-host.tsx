@@ -23,6 +23,8 @@ interface SourceSetupProps {
   scope: Extract<ResourceScope, { kind: 'organization' }>
   backLabel: string
   canAdmin: boolean
+  allowedConnectors: readonly string[] | null
+  canConnectAccount: boolean
   memberAccessAvailable: boolean
   mirroredAccessAvailable: boolean
 }
@@ -48,6 +50,7 @@ export function SourceSetup({ backLabel, children, ...options }: SourceSetupProp
           `${knowledgeBaseId}:${selectedType}:${accessMode}`
         )}
         backLabel={backLabel}
+        canConnectAccount={setup.canConnectAccount}
         onClose={() => void setup.setSelectedType(null)}
         onCreated={(type, connector) => void setup.handleCreated(type, connector, accessMode)}
       />

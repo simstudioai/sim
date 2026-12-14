@@ -149,7 +149,6 @@ export const SETTINGS_SECTIONS: Record<SettingsSectionKey, SettingsSectionEntry>
   usage: {
     subpaths: ['events'],
   },
-  whitelabeling: {},
   requests: {
     Section: dynamic(
       () =>

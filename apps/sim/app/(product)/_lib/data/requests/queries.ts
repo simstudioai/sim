@@ -5,6 +5,7 @@ import type {
   AccessRequestRecord,
   AccessRequestScope,
   AccessRequestTarget,
+  DiscoverAccessRequestsQuery,
 } from '@/lib/api/contracts/access-requests'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { formatInstantDate } from '@/app/(product)/_lib/shared/time'
@@ -90,6 +91,22 @@ export function useRequestsUrl(canReview: boolean) {
   return { params, setParams, view }
 }
 
+/**
+ * Whether an admin lets the viewer request something of `kind` that their group withholds, so a
+ * list that leaves those out can end with one way to ask. Off while `enabled` is false.
+ */
+export function useCanRequestMore(
+  scope: RequestScope,
+  kind: NonNullable<DiscoverAccessRequestsQuery['targetKind']>,
+  enabled: boolean
+): boolean {
+  const { data } = useDiscoverAccessRequests(
+    { ...scope, targetKind: kind, state: 'requestable', limit: 1, offset: 0 },
+    enabled
+  )
+  return Boolean(enabled && data?.enabled && data.entries.length > 0)
+}
+
 /** My requests, the catalog behind Browse access, and whether the catalog tab has anything. */
 export function useMyRequests(scope: RequestScope, view: 'requests' | 'catalog' | 'review') {
   const [params, setParams] = useQueryStates(REQUESTS_PARAMS, accessRequestUrlOptions)
@@ -102,6 +119,7 @@ export function useMyRequests(scope: RequestScope, view: 'requests' | 'catalog' 
   const requests = useMyAccessRequests(scope, offset, undefined, view === 'requests')
   const catalog = useDiscoverAccessRequests({
     ...scope,
+    ...(params.kind && { targetKind: params.kind }),
     search: view === 'catalog' ? debounced : '',
     state: 'requestable',
     limit: view === 'catalog' ? ACCESS_REQUEST_PAGE_SIZE : 1,

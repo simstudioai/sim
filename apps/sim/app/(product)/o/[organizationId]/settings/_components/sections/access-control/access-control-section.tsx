@@ -110,7 +110,7 @@ export default function AccessControlSection({ organization }: SettingsSectionPr
   const groups = usePermissionGroups(organizationId)
   const params = useAccessControlParams()
   const [creating, setCreating] = useState(false)
-  const permissionGroups = groups.data ?? []
+  const permissionGroups = groups.data?.groups ?? []
   const query = params.search.trim().toLowerCase()
   const filtered = query
     ? permissionGroups.filter((group) => group.name.toLowerCase().includes(query))
@@ -130,6 +130,7 @@ export default function AccessControlSection({ organization }: SettingsSectionPr
         organizationId={organizationId}
         hosted={organization.deployment.hosted}
         projectsEnabled={organization.featureFlags.projects}
+        unavailableFeatures={groups.data?.unavailableFeatures ?? []}
         onBack={params.closeGroup}
       />
     )
@@ -162,7 +163,7 @@ export default function AccessControlSection({ organization }: SettingsSectionPr
           <SettingsList
             title='Permission groups'
             empty={
-              list.length === 0
+              list.groups.length === 0
                 ? {
                     title: 'No permission groups yet',
                     description: 'Limit what a set of members can use',

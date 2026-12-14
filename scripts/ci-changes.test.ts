@@ -479,10 +479,10 @@ describe('CI task attribution through real Turborepo', () => {
       desktop_live: false,
     })
   })
-  it('keeps a new platform folder an input until it is declared check-only', () => {
+  it('keeps a new product folder an input until it is declared check-only', () => {
     const { repo } = fixture()
     const before = buildHash(repo)
-    write(repo, 'apps/sim/platform/new-shared/thing.ts', 'export const thing = 1\n')
+    write(repo, 'apps/sim/app/(product)/_lib/new-shared/thing.ts', 'export const thing = 1\n')
     git(repo, 'add', '-A')
     git(repo, 'commit', '--quiet', '-m', 'new folder')
     expect(buildHash(repo)).not.toBe(before)

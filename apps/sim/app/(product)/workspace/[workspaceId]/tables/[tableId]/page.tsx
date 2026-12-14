@@ -19,7 +19,7 @@ export default async function Page({
     import('@/app/(product)/_components/workspace/access-required/access-boundary'),
   ])
   return (
-    <AccessBoundary workspaceId={workspaceId} gate='hideTablesTab' current='tables' layout='canvas'>
+    <AccessBoundary workspaceId={workspaceId} configKey='hideTablesTab' current='tables' layout='canvas'>
       <TableRoute workspaceId={workspaceId} tableId={tableId} />
     </AccessBoundary>
   )

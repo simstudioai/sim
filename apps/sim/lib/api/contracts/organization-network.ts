@@ -12,6 +12,7 @@ const organizationNetworkSchema = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('blocked') }),
   z.object({ mode: z.literal('unavailable') }),
 ])
+export type OrganizationNetwork = z.output<typeof organizationNetworkSchema>
 
 export const getOrganizationNetworkContract = defineRouteContract({
   method: 'GET',

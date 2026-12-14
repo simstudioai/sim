@@ -26,11 +26,11 @@ import { getWorkflowSourceContract, type WorkflowSource } from '@/lib/api/contra
  * disposable database. SQL seeds the user, workspace, session and personal API key; the workflow
  * is built through the v2 routes.
  *
- * - The editor shows the draft's source and ignores typing; disabling a block on the canvas and
- *   applying source through `POST /api/v2/workflows/{id}/source` each refresh it; dragging a block
- *   does not.
- * - A failed source read shows the error state, on the first read and on a refresh while the tab
- *   is open.
+ * - The tab shows the draft's source as read-only text that ignores typing; disabling a block on
+ *   the canvas and applying source through `POST /api/v2/workflows/{id}/source` each refresh it;
+ *   dragging a block does not.
+ * - A failed source read raises the failure notice and shows no code, on the first read and on a
+ *   refresh while the tab is open.
  *
  *   WORKFLOW_CODE_UI_E2E_BASE_URL=http://127.0.0.1:3028 \
  *   WORKFLOW_CODE_UI_E2E_DATABASE_URL=postgres://…/sim_test \
@@ -217,7 +217,7 @@ function entryFile(source: WorkflowSource): string {
   return text
 }
 
-/** The editor wraps long lines; compare without whitespace. */
+/** Empty lines render as a non-breaking space; compare without whitespace. */
 const compact = (text: string) => text.replace(/\s+/g, '')
 
 const isSourceRead = (url: string | URL) =>
@@ -228,7 +228,12 @@ function workflowPanel(page: Page) {
 }
 
 function codeTab(page: Page) {
-  return workflowPanel(page).locator('[data-tab-content="code"]')
+  return workflowPanel(page).locator('#workflow-panel-code')
+}
+
+/** The tab's rendered lines, in document order. The test workflow is short enough to render whole. */
+function codeLines(page: Page) {
+  return codeTab(page).locator('pre')
 }
 
 /**
@@ -236,34 +241,21 @@ function codeTab(page: Page) {
  * has no handler and is lost: click until the tab shows.
  */
 async function openCodeTab(page: Page) {
-  const button = workflowPanel(page).locator('[data-tab-button="code"]')
+  const button = workflowPanel(page).getByRole('tab', { name: 'Code', exact: true })
   await expect(async () => {
     await button.click()
     await expect(codeTab(page)).toBeVisible({ timeout: 2_000 })
   }).toPass({ timeout: PAGE_LOAD_TIMEOUT_MS })
 }
 
-/** The editor's rendered lines in document order; Playwright's CSS locators pierce its shadow root. */
-async function editorText(page: Page): Promise<string> {
-  return codeTab(page)
-    .locator('[data-code-editor] [data-content] [data-line]')
-    .evaluateAll((lines) =>
-      lines
-        .sort((a, b) => Number(a.getAttribute('data-line')) - Number(b.getAttribute('data-line')))
-        .map((line) => line.textContent ?? '')
-        .join('\n')
-    )
-}
-
-/** Whether the editor's editable surface holds focus, inside the host's shadow root. */
-async function editorHasFocus(page: Page): Promise<boolean> {
-  return page.evaluate(
-    () => document.activeElement?.shadowRoot?.activeElement?.hasAttribute('data-content') === true
+async function codeText(page: Page): Promise<string> {
+  return codeLines(page).evaluateAll((lines) =>
+    lines.map((line) => line.textContent ?? '').join('\n')
   )
 }
 
-/** Waits until the stored source differs from `previous`, then until the editor shows exactly it. */
-async function expectEditorToShowNewSource(page: Page, previous: WorkflowSource) {
+/** Waits until the stored source differs from `previous`, then until the tab shows exactly it. */
+async function expectTabToShowNewSource(page: Page, previous: WorkflowSource) {
   let current = previous
   await expect
     .poll(async () => {
@@ -272,7 +264,7 @@ async function expectEditorToShowNewSource(page: Page, previous: WorkflowSource)
     })
     .not.toBe(previous.base.fingerprint)
   const expected = compact(entryFile(current))
-  await expect.poll(async () => compact(await editorText(page))).toBe(expected)
+  await expect.poll(async () => compact(await codeText(page))).toBe(expected)
   return current
 }
 
@@ -287,7 +279,7 @@ async function toggleScoreBlock(page: Page, action: 'Disable' | 'Enable') {
 }
 
 async function visitWorkflow(page: Page) {
-  await page.goto(new URL(`/workspace/${workspaceId}/w/${workflowId}`, baseUrl).href, {
+  await page.goto(new URL(`/workspace/${workspaceId}/workflows/${workflowId}`, baseUrl).href, {
     waitUntil: 'domcontentloaded',
     timeout: PAGE_LOAD_TIMEOUT_MS,
   })
@@ -320,33 +312,31 @@ try {
   const page = await signedInPage()
   let shown = await serverSource()
 
-  await check('the Code tab shows the draft source in a read-only editor', page, async () => {
+  await check('the Code tab shows the draft source as read-only text', page, async () => {
     await visitWorkflow(page)
     await openCodeTab(page)
-    const editor = codeTab(page).locator('[data-code-editor][data-read-only]')
-    await expect(editor).toBeVisible()
-    await expect.poll(async () => compact(await editorText(page))).toBe(compact(entryFile(shown)))
+    await expect(codeLines(page).first()).toBeVisible()
+    await expect.poll(async () => compact(await codeText(page))).toBe(compact(entryFile(shown)))
     assert(entryFile(shown).includes(SCORE_CODE), 'The inline source carries the function code')
-    await codeTab(page).locator('[data-code-editor] [data-content] [data-line]').first().click()
-    await expect.poll(() => editorHasFocus(page)).toBe(true)
+    await codeLines(page).first().click()
     await page.keyboard.type('typed into a read-only view')
     await page.keyboard.press('Enter')
     await page.keyboard.press('Backspace')
     await page.evaluate(() => navigator.clipboard.writeText('pasted into a read-only view'))
     await page.keyboard.press('ControlOrMeta+v')
-    // The editor paints edits on the next animation frame; two frames cover any queued render.
+    // Any edit would paint by the next animation frame; two frames cover a queued render.
     await page.evaluate(
       () =>
         new Promise<void>((done) =>
           requestAnimationFrame(() => requestAnimationFrame(() => done()))
         )
     )
-    assert.equal(compact(await editorText(page)), compact(entryFile(shown)))
+    assert.equal(compact(await codeText(page)), compact(entryFile(shown)))
   })
 
   await check('disabling a block on the canvas refreshes the code', page, async () => {
     await toggleScoreBlock(page, 'Disable')
-    shown = await expectEditorToShowNewSource(page, shown)
+    shown = await expectTabToShowNewSource(page, shown)
     assert.match(entryFile(shown), /disabled: true/)
   })
 
@@ -393,12 +383,12 @@ try {
     // The drag above selected the block, which opens the Editor tab: reopening Code proves an
     // apply that lands while the tab is hidden shows on return.
     await openCodeTab(page)
-    shown = await expectEditorToShowNewSource(page, shown)
+    shown = await expectTabToShowNewSource(page, shown)
     assert(entryFile(shown).includes(APPLIED_CODE), 'The refreshed source carries the applied code')
   })
 
   await check(
-    'a refused source read while the tab is open shows the error state',
+    'a refused source read while the tab is open raises the failure notice',
     page,
     async () => {
       await page.route(isSourceRead, (route) =>
@@ -407,8 +397,8 @@ try {
       const refused = page.waitForResponse((response) => isSourceRead(response.url()))
       await toggleScoreBlock(page, 'Enable')
       await refused
-      await expect(codeTab(page).getByTestId('workflow-code-error')).toBeVisible()
-      await expect(codeTab(page).locator('[data-code-editor]')).toHaveCount(0)
+      await expect(page.getByText('Failed to load code', { exact: true })).toBeVisible()
+      await expect(codeLines(page)).toHaveCount(0)
       await page.unroute(isSourceRead)
     }
   )
@@ -416,11 +406,11 @@ try {
 
   const failingPage = await signedInPage()
   await failingPage.route(isSourceRead, (route) => route.abort('failed'))
-  await check('a failed source read shows the error state', failingPage, async () => {
+  await check('a failed source read raises the failure notice', failingPage, async () => {
     await visitWorkflow(failingPage)
     await openCodeTab(failingPage)
-    await expect(codeTab(failingPage).getByTestId('workflow-code-error')).toBeVisible()
-    await expect(codeTab(failingPage).locator('[data-code-editor]')).toHaveCount(0)
+    await expect(failingPage.getByText('Failed to load code', { exact: true })).toBeVisible()
+    await expect(codeLines(failingPage)).toHaveCount(0)
   })
   await failingPage.context().close()
 } catch (error) {

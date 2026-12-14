@@ -54,13 +54,17 @@ export function GitLabCsvUploads({ form, disabled }: GitLabFieldsProps) {
                   ? {
                       name: filename,
                       detail:
-                        count !== undefined && !selected?.loading
+                        count !== undefined &&
+                        !selected?.loading &&
+                        !(selected?.upload && form.uploadError)
                           ? `${count.toLocaleString(LOCALE)} ${count === 1 ? 'row' : 'rows'} · ${selected?.upload ? 'Ready to save' : 'Saved'}`
                           : undefined,
                     }
                   : undefined
               }
-              error={selected?.error}
+              error={
+                selected?.error ?? (kind === 'projectPermissions' ? form.uploadError : undefined)
+              }
               onFileChange={(file) => void form.selectFile(kind, file)}
             />
             <Button

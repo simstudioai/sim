@@ -44,7 +44,7 @@ export function SetupDetails({ enrollment }: SetupDetailsProps) {
         />
       </div>
 
-      {secret && <AuthReadonlyInput value={secret} label='Setup key' copyLabel='Copy setup key' />}
+      {secret && <AuthReadonlyInput value={secret} label='Setup key' />}
 
       <div className='au:flex au:flex-col au:gap-2'>
         <div className='au:flex au:items-center au:justify-between au:gap-2'>

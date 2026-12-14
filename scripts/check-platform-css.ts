@@ -9,11 +9,11 @@
  *   (hashed) class, and nothing may opt out through `:global`. A top-level `@layer components` block
  *   may join the existing layer; layer-order statements and new layers remain forbidden.
  * - `route-reach`: only the product routes may load the design system. No other Next entry (the
- *   site's pages, auth, the extension's panel) may reach `platform/` or `packages/emcn-platform`
- *   through any import, static or dynamic. Dynamic counts because Next attaches a dynamically
- *   imported module's CSS to a Server Component's route whether or not it renders. A stylesheet's
- *   `@import` and `composes … from` count too; so does a type-only import, which the scan does
- *   not tell apart.
+ *   site's pages, auth, the extension's panel) may reach the product's code (`PRODUCT_ROUTES`, its
+ *   `_lib`, `_components` and `_styles` included) or `packages/emcn-platform` through any import,
+ *   static or dynamic. Dynamic counts because Next attaches a dynamically imported module's CSS to
+ *   a Server Component's route whether or not it renders. A stylesheet's `@import` and
+ *   `composes … from` count too; so does a type-only import, which the scan does not tell apart.
  *
  * Run: `bun run check:platform-css`
  */
@@ -29,7 +29,6 @@ import { listRepoFiles } from './repo-files'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const APP = path.join(ROOT, 'apps/sim')
-const PLATFORM = path.join(APP, 'platform')
 const SHARED = path.join(ROOT, 'packages/emcn/src')
 const PLATFORM_COMPONENTS = path.join(ROOT, 'packages/emcn-platform/src')
 const PRODUCT = path.join(APP, PRODUCT_ROUTES)
@@ -115,16 +114,17 @@ function cssImports(css: string): string[] {
 }
 
 /**
- * Walks importers back from `platform/`, so each module is visited once however the graph cycles.
- * Code and CSS files count: a site stylesheet composing a design-system class loads its sheet.
+ * Walks importers back from the design system, so each module is visited once however the graph
+ * cycles. Code and CSS files count: a site stylesheet composing a design-system class loads its
+ * sheet.
  */
 export function findRouteReach(root = ROOT): Finding[] {
   const app = path.join(root, 'apps/sim')
   const packages = emcnPackages(root)
   const product = path.join(app, PRODUCT_ROUTES)
   const insidePlatform = (file: string) =>
-    [path.join(app, 'platform'), path.join(root, 'packages/emcn-platform/src')].some((directory) =>
-      file.startsWith(`${directory}${path.sep}`)
+    [path.resolve(app, PRODUCT_ROUTES), path.join(root, 'packages/emcn-platform/src')].some(
+      (directory) => file.startsWith(`${directory}${path.sep}`)
     )
   const sources = packages.map((owner) => `${owner.source}${path.sep}`)
   const files = listRepoFiles(root)
@@ -140,7 +140,7 @@ export function findRouteReach(root = ROOT): Finding[] {
     )
   const importers = new Map<string, string[]>()
   const queue: string[] = []
-  /** Maps a module that reaches `platform/` to its next step on the way there. */
+  /** Maps a module that reaches the design system to its next step on the way there. */
   const nextStep = new Map<string, string>()
   for (const file of files) {
     const source = readFileSync(file, 'utf8')
@@ -206,7 +206,7 @@ if (import.meta.main) {
   const compile = async (file: string) =>
     (await postcss(plugins).process(readFileSync(file, 'utf8'), { from: file })).css
 
-  const owners = [PRODUCT, PLATFORM, SHARED, PLATFORM_COMPONENTS]
+  const owners = [PRODUCT, SHARED, PLATFORM_COMPONENTS]
   const modules = listRepoFiles(ROOT)
     .map((file) => path.join(ROOT, file))
     .filter(

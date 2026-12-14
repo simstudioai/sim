@@ -210,8 +210,8 @@ app:
     ADMIN_API_KEY: ""                                    # Admin API key for organization/user management (generate with: openssl rand -hex 32)
 
     # Sim Enterprise license (from ee@sim.ai). Unlocks SSO, SCIM, audit logs, permission
-    # groups, retention, drains, session policies, whitelabeling and usage monitoring; without
-    # it those stay off. See apps/sim/ee/README.md and docs: /platform/enterprise/self-hosted
+    # groups, retention, drains, session policies and usage monitoring; without it those stay
+    # off. See apps/sim/ee/README.md and docs: /platform/enterprise/self-hosted
     SIM_LICENSE_KEY: ""                                  # sim_ee_v1.… license key
     # ENTERPRISE_ENABLED turns on the free organization features (organizations, custom blocks,
     # workspace forks, credential groups); per-feature flags below override it either way. Each

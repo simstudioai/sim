@@ -33,7 +33,6 @@ const ADMIN_SECTIONS = [
   'billing',
   'connected-accounts',
   'usage',
-  'whitelabeling',
   'audit-logs',
   'access-control',
   'sso',

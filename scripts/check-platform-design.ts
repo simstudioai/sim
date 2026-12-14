@@ -34,9 +34,9 @@ import {
 import { productUsage } from './platform-variant-usage'
 /**
  * Enforces the design ownership boundary for the Platform: its product routes in the main app
- * (`PRODUCT_ROUTES`) and the project beside them in `platform/` (data seam, shared helpers,
- * fixtures, styles). Only a real screen, or a Base used by one, can establish a variant. Native
- * layout and interactive behavior are checked in the browser.
+ * (`PRODUCT_ROUTES`), with their private data seam, shared helpers, fixtures and styles (`_lib`,
+ * `_fixtures`, `_styles`). Only a real screen, or a Base used by one, can establish a variant.
+ * Native layout and interactive behavior are checked in the browser.
  */
 import { registryMirror } from './registry-mirror'
 import { listRepoFiles } from './repo-files'
@@ -308,7 +308,7 @@ const runsOnServer = (file: string) => /\.test\.tsx?$/.test(file) || isServerOnl
 /** Each pulls in a whole subsystem, which only the workflow editor's seam may bundle. */
 const seamClosureBanned = /^(?:blocks|tools|triggers)\/registry\.tsx?$/
 const seamPackages =
-  /^@sim\/(?:utils|logger|browser-extension-protocol|browser-protocol|desktop-bridge|terminal-protocol|platform-authz\/predicates|realtime-protocol|auth\/principal)(?:\/|$)/
+  /^@sim\/(?:utils|logger|browser-extension-protocol|browser-protocol|desktop-bridge|terminal-protocol|platform-authz\/predicates|realtime-protocol|auth\/principal|table-cells)(?:\/|$)/
 /**
  * The Workflows tab runs the legacy editor's logic unchanged (the user asked for the canvas exactly
  * as it is), so its seam folders are the one place the blocks and tools registry, the workflow
@@ -319,11 +319,12 @@ const seamPackages =
 const workflowSeam =
   /^app\/\(product\)\/_lib\/data\/(?:workflows|workflow-editor|workflow-deploy|knowledge\/connector-selectors)\//
 /**
- * The workflow model, its persisted shape, the realtime protocol, the renderer's pure layout data and
- * the legacy glyph set block configs already name their icons from.
+ * The workflow model, its persisted shape, the catalog's canonical sub-block index, the realtime
+ * protocol, the renderer's pure layout data and the legacy glyph set block configs already name their
+ * icons from.
  */
 const workflowSeamPackages =
-  /^@sim\/(?:workflow-types|workflow-persistence|realtime-protocol)(?:\/|$)|^@sim\/workflow-renderer\/(?:dimensions|note-colors|note-content|tile-icon-color)$|^@sim\/emcn-legacy\/icons$/
+  /^@sim\/(?:workflow-types|workflow-persistence|realtime-protocol)(?:\/|$)|^@sim\/workflow-code\/catalog\/canonical-index$|^@sim\/workflow-renderer\/(?:dimensions|note-colors|note-content|tile-icon-color)$|^@sim\/emcn-legacy\/icons$/
 const workflowClosureGlyphs = /^components\/icons\/[\w-]+\.tsx$/
 function resolveImport(file: string, specifier: string) {
   const workspace = resolveEmcnImport(packages, specifier, path.join(app, file))
@@ -861,7 +862,6 @@ const program = ts.createProgram(
     jsx: ts.JsxEmit.Preserve,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
     paths: {
-      '@/platform/*': [path.join(app, 'platform/*')],
       [`@/${PRODUCT_ROUTES}*`]: [path.join(app, `${PRODUCT_ROUTES}*`)],
       ...emcnTypeScriptPaths(packages),
     },

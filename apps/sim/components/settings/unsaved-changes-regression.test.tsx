@@ -28,12 +28,6 @@ vi.mock(
   async () => (await import('@sim/testing/mocks/next-navigation.mock')).nextNavigationMock
 )
 vi.mock('@/lib/auth/client', () => authClientMock)
-// The fork tests never render CustomBlockInputField, but the real one imports every trigger
-// definition (about 700 modules) through the workflow editor's reference dropdowns and scope hook.
-// Loaded cold with the lazy sync page, that can outlast the first fork test's timeout.
-vi.mock('@/ee/workspace-forking/components/fork-sync/custom-block-input-field', () => ({
-  CustomBlockInputField: () => null,
-}))
 
 function UsageEditor() {
   const { data } = useSubscriptionData({ includeOrg: false })

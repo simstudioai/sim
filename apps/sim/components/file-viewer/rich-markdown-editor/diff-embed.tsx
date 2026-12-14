@@ -6,9 +6,9 @@ import { Icon, type IconName } from '@sim/emcn/icon'
 import { OverflowText } from '@sim/emcn/overflow-text'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { getErrorMessage } from '@sim/utils/errors'
-import { diffWordsWithSpace } from 'diff'
 import { useParams } from 'next/navigation'
 import styles from '@/components/file-viewer/rich-markdown-editor/diff-embed.module.css'
+import { pairWords, type WordPart } from '@/lib/diff/lines'
 import {
   type DiffHunk,
   type DiffLine,
@@ -33,12 +33,6 @@ function formatInstantDate(instant: string | number | Date) {
 
 const CONTEXT_EDGE = 3
 const COLLAPSE_AFTER = CONTEXT_EDGE * 2 + 2
-const WORD_DIFF_MAX_CHARS = 1000
-
-interface Segment {
-  text: string
-  changed: boolean
-}
 
 type VisibleItem = { line: DiffLine; key: number } | { collapsed: number; key: number }
 type PairedRow = { old?: DiffLine; new?: DiffLine; key: number }
@@ -51,9 +45,9 @@ interface CardHeading {
   href?: string
 }
 
-/** Pairs removed and added lines in each change block for bounded word-level highlights. */
-function wordSegments(lines: DiffLine[]): Map<DiffLine, Segment[]> {
-  const segments = new Map<DiffLine, Segment[]>()
+/** Pairs removed and added lines in each change block and marks the words that differ. */
+function wordSegments(lines: DiffLine[]): Map<DiffLine, WordPart[]> {
+  const segments = new Map<DiffLine, WordPart[]>()
   for (let index = 0; index < lines.length; ) {
     if (lines[index].type === 'context') {
       index++
@@ -67,26 +61,16 @@ function wordSegments(lines: DiffLine[]): Map<DiffLine, Segment[]> {
       else adds.push(line)
     }
     for (let pair = 0; pair < Math.min(dels.length, adds.length); pair++) {
-      if (dels[pair].text.length + adds[pair].text.length > WORD_DIFF_MAX_CHARS) continue
-      const parts = diffWordsWithSpace(dels[pair].text, adds[pair].text)
-      segments.set(
-        dels[pair],
-        parts
-          .filter((part) => !part.added)
-          .map((part) => ({ text: part.value, changed: !!part.removed }))
-      )
-      segments.set(
-        adds[pair],
-        parts
-          .filter((part) => !part.removed)
-          .map((part) => ({ text: part.value, changed: !!part.added }))
-      )
+      const words = pairWords(dels[pair].text, adds[pair].text)
+      if (!words) continue
+      segments.set(dels[pair], words.removed)
+      segments.set(adds[pair], words.added)
     }
   }
   return segments
 }
 
-function LineText({ line, segments }: { line: DiffLine; segments: Segment[] | undefined }) {
+function LineText({ line, segments }: { line: DiffLine; segments: WordPart[] | undefined }) {
   const label = line.type === 'add' ? 'Added: ' : line.type === 'del' ? 'Removed: ' : null
   return (
     <>
@@ -94,7 +78,7 @@ function LineText({ line, segments }: { line: DiffLine; segments: Segment[] | un
       {segments
         ? segments.map((segment, index) => (
             <span key={index} data-changed={(segment.changed && line.type) || undefined}>
-              {segment.text}
+              {segment.value}
             </span>
           ))
         : line.text || ' '}
@@ -235,7 +219,7 @@ function HunkRows({ hunk, index, numbered }: HunkRowsProps) {
 type ProseItem =
   | { kind: 'heading'; hunk: DiffHunk; key: string }
   | { kind: 'collapsed'; count: number; key: string }
-  | { kind: 'row'; item: PairedRow; segments: Map<DiffLine, Segment[]>; key: string }
+  | { kind: 'row'; item: PairedRow; segments: Map<DiffLine, WordPart[]>; key: string }
 
 interface ProseColumnProps {
   items: ProseItem[]

@@ -11,7 +11,6 @@ import { organizationBillingOperations } from '@/lib/billing/application/organiz
 import {
   getOrganizationSubscription,
   getPersonalBillingSummary,
-  getPlanPricing,
 } from '@/lib/billing/core/billing'
 import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import {
@@ -281,7 +280,8 @@ async function getPersonalOrganizationBillingSummary(
     totalSeats: paid ? 1 : 0,
     totalCurrentUsage: roundCurrency(personal.currentUsage),
     totalUsageLimit: roundCurrency(personal.usageLimit),
-    minimumBillingAmount: paid ? roundCurrency(getPlanPricing(personal.plan).basePrice) : 0,
+    /** The plan's included usage as the account page reads it: a trial's allowance while trialing. */
+    minimumBillingAmount: paid ? roundCurrency(personal.includedUsage) : 0,
     billingPeriodEnd: personal.periodEnd?.toISOString() ?? null,
     billingBlocked: personal.billingBlocked,
     billingBlockedReason: personal.billingBlockedReason,

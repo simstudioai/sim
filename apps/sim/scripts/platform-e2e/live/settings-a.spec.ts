@@ -219,13 +219,6 @@ test('an unknown sim/ link opens the editor here, prefilled', async ({ page }) =
   await expect(page.getByRole('dialog').getByLabel('Name')).toHaveValue(name)
 })
 
-test('white-labeling reports its entitlement from the read', async ({ page }) => {
-  const response = await page.goto(settings('/whitelabeling'))
-  expect(response?.status(), 'hosted Enterprise serves White-labeling').toBe(200)
-  // The seeded organization holds an active Enterprise subscription.
-  await expect(page.getByRole('region', { name: 'Brand identity' })).toBeVisible()
-})
-
 test('recently deleted lists the seeded deleted chat, and says so when there is none', async ({
   page,
 }) => {

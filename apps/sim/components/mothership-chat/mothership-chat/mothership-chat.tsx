@@ -54,7 +54,6 @@ import {
   parseLastQuestionTag,
 } from '@/components/mothership-chat/message-content/components/special-tags'
 import type { SearchIntegrationConnectionProps } from '@/components/mothership-chat/message-content/components/special-tags/search-integration-connection'
-import { watchLabel } from '@/components/mothership-chat/message-content/components/watch-activity/watch-activity'
 import {
   JumpToLatest,
   MothershipChatSkeleton,
@@ -77,7 +76,7 @@ import type { ModelSelectorOptions } from '@/components/mothership-chat/user-inp
 import { UserMessageContent } from '@/components/mothership-chat/user-message-content'
 import { useOptionalWorkspacePermissionsContext } from '@/components/workspace-providers/workspace-permissions-provider'
 import { SMOOTH_CHASE_RATE } from '@/lib/core/utils/smooth-bottom-chase'
-import { parseAutomatedTurn } from '@/lib/mothership/chat/automated-turn'
+import { describeAutomatedTurn } from '@/lib/mothership/chat/automated-turn'
 import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import type {
   ChatMessage,
@@ -122,8 +121,6 @@ interface MothershipChatProps {
   onDismissMessage?: (messageId: string) => void
   userId?: string
   chatId?: string
-  /** Replies can only be copied, for a chat whose text must not be kept or moved elsewhere. */
-  copyOnly?: boolean
   onViewSources?: (messageId: string, requestId?: string) => void
   onNavigateToChat?: (chatId: string) => void
   onWorkspaceResourceSelect?: (resource: WorkspaceResourceRef) => void
@@ -213,25 +210,6 @@ const QUOTE_LABEL = 'Quote'
 
 function preventSelectionLoss(event: React.PointerEvent) {
   event.preventDefault()
-}
-
-function describeAutomatedTurn(
-  origin: TurnOrigin,
-  content: string,
-  workspaceId?: string
-): { label: string; text: string; note?: string } {
-  const turn = parseAutomatedTurn(origin, content)
-  if (turn?.origin === 'task') {
-    return {
-      label: 'Background task',
-      text: watchLabel(turn.task, workspaceId),
-      note: turn.task.note || undefined,
-    }
-  }
-  if (turn?.origin === 'job') return { label: `Scheduled job · ${turn.run}`, text: turn.title }
-  return origin === 'task'
-    ? { label: 'Background task', text: 'Task finished' }
-    : { label: 'Scheduled job', text: 'Run started' }
 }
 
 /**
@@ -482,7 +460,6 @@ export function MothershipChat({
   onDismissMessage,
   userId,
   chatId,
-  copyOnly,
   onViewSources,
   onNavigateToChat,
   onWorkspaceResourceSelect,
@@ -1003,7 +980,6 @@ export function MothershipChat({
       SearchConnectionComponent={SearchConnectionComponent}
       chatId={chatId}
       userId={userId}
-      copyOnly={copyOnly}
       onViewSources={onViewSources}
       onNavigateToChat={onNavigateToChat}
       onWorkspaceResourceSelect={onWorkspaceResourceSelect}

@@ -15,7 +15,8 @@ import { validateModelProvider } from '@/ee/access-control/utils/permission-chec
 import type { ExecutionContext } from '@/executor/types'
 import type { ModelCost } from '@/providers/cost-policy'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
-import { PROVIDER_DEFINITIONS, SIM_AUTO_MODEL_ID } from '@/providers/models'
+import { SIM_AUTO_MODEL_ID } from '@/providers/model-lookup'
+import { PROVIDER_DEFINITIONS } from '@/providers/models'
 import { getProviderFromModel } from '@/providers/utils'
 
 const logger = createLogger('ModelRouter')

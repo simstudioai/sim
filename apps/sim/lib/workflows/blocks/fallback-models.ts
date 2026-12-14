@@ -1,4 +1,5 @@
 import { providerRequiresFamilyCredentials, shouldRequireApiKeyForModel } from '@/blocks/utils'
+import { isAutoModel } from '@/providers/model-lookup'
 import {
   findProviderFromModel,
   getMaxTemperature,
@@ -6,7 +7,6 @@ import {
   getReasoningEffortValuesForModel,
   getThinkingLevelsForModel,
   getVerbosityValuesForModel,
-  isAutoModel,
   isKnownModelId,
 } from '@/providers/models'
 

@@ -22,12 +22,12 @@ import {
   useCodeViewerFeatures,
   useTerminalStore,
 } from '@/app/(product)/_lib/data/workflow-deploy/terminal'
-import { ResizeHandle } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/resize-handle/resize-handle'
-import { AgentThinking } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/agent-thinking/agent-thinking'
 import {
   CodeViewer,
   type CodeViewerLanguage,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/code-viewer/code-viewer'
+} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/code-viewer/code-viewer'
+import { ResizeHandle } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/resize-handle/resize-handle'
+import { AgentThinking } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/agent-thinking/agent-thinking'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/output-panel/output-panel.module.css'
 import { StructuredOutput } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/structured-output/structured-output'
 import {

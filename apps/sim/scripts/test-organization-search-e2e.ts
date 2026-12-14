@@ -1121,11 +1121,11 @@ try {
         where organization_id = ${organizationId} and is_default returning id`
       assert(group, 'The default group was not created')
 
-      await page.goto(`${baseUrl.origin}${root}/settings/search-mcp`)
-      const picker = page.getByRole('button', { name: /^MCP app: / })
-      await expect(picker).toHaveAccessibleName('MCP app: Claude')
+      await page.goto(appUrl(routes.settingsSection('search-mcp')))
+      const picker = page.getByRole('combobox', { name: 'MCP app', exact: true })
+      await expect(picker).toContainText('Claude')
       await picker.click()
-      await expect(page.getByRole('menuitemradio')).toHaveText([
+      await expect(page.getByRole('option')).toHaveText([
         'Claude',
         'Codex',
         'Claude Code',
@@ -1139,9 +1139,12 @@ try {
       await page.keyboard.press('Escape')
 
       await page.goto(
-        `${baseUrl.origin}${root}/settings/access-control?group-id=${group.id}&group-tab=platform`
+        appUrl(
+          `${routes.settingsSection('access-control')}?group-id=${group.id}&group-tab=platform`
+        )
       )
-      await page.getByRole('button', { name: 'OAuth App Access', exact: true }).click()
+      // OAuth App Access holds its app list in an Apps disclosure.
+      await page.locator('summary', { hasText: /^Apps$/ }).click()
       const claude = page.getByRole('checkbox', { name: 'Claude', exact: true })
       const commandLine = page.getByRole('checkbox', { name: 'Command-line apps', exact: true })
       const cursor = page.getByRole('checkbox', { name: 'Cursor', exact: true })

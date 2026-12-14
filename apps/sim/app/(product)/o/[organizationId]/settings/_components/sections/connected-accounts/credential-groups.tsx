@@ -34,6 +34,8 @@ interface CredentialGroupsProps {
   /** URL changes stay on the client, where the data is already whole; otherwise the server reads them. */
   shallow: boolean
   renderSlackSetup: (provider: CredentialProvider, onClose: () => void) => ReactNode
+  /** The Access tab's workflow connection requests, which only live data has. */
+  connectionRequests?: ReactNode
 }
 
 export function CredentialGroups({
@@ -42,6 +44,7 @@ export function CredentialGroups({
   actions,
   shallow,
   renderSlackSetup,
+  connectionRequests,
 }: CredentialGroupsProps) {
   const [tab, setTab] = useQueryState('tab', credentialGroupTabParser.withOptions({ shallow }))
   const [settingUp, setSettingUp] = useState(false)
@@ -78,7 +81,9 @@ export function CredentialGroups({
         <GroupProviders data={data} actions={actions} renderSlackSetup={renderSlackSetup} />
       )}
       {tab === 'people' && <GroupPeople people={people} actions={actions} />}
-      {tab === 'workspace-access' && <GroupAccess data={data} actions={actions} />}
+      {tab === 'workspace-access' && (
+        <GroupAccess data={data} actions={actions} connectionRequests={connectionRequests} />
+      )}
     </SectionStack>
   )
 }

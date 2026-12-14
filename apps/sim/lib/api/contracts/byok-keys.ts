@@ -53,7 +53,7 @@ export const byokProviderIdSchema = z.enum([
 export type BYOKProviderId = z.output<typeof byokProviderIdSchema>
 
 /** Maximum number of BYOK keys a single workspace or organization may store per provider. */
-const MAX_BYOK_KEYS_PER_PROVIDER = 10
+export const MAX_BYOK_KEYS_PER_PROVIDER = 10
 
 /**
  * Providers whose stored entry is an OpenAI-compatible server the workspace runs: each entry

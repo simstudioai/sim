@@ -513,6 +513,12 @@ const organizationSurfaceResponseSchema = z.object({
     canUseSearchMcp: z.boolean(),
     /** Whether the organization's permission group allows Chat to use apps on a Mac. */
     canUseComputerUse: z.boolean(),
+    /** Whether the viewer may connect a credential of their own rather than a shared one. */
+    canConnectPersonalCredentials: z.boolean(),
+    /** The apps and HTTPS origins OAuth sign-in accepts; `null` allows any app. */
+    allowedOAuthApps: z.array(z.string()).nullable(),
+    /** The knowledge connectors the viewer may add; `null` allows any connector. */
+    allowedKnowledgeConnectors: z.array(z.string()).nullable(),
   }),
   mothershipAvailable: z.boolean(),
   searchAccess: z.object({
@@ -531,6 +537,7 @@ const organizationSurfaceResponseSchema = z.object({
   deployment: deploymentShapeSchema,
   /** Which destinations the viewer's navigation lists; none of these authorizes the page behind it. */
   navFlags: z.object({
+    meetings: z.boolean(),
     people: z.boolean(),
     simLinks: z.boolean(),
     benchmark: z.boolean(),

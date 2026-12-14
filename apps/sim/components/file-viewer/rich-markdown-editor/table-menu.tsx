@@ -13,6 +13,7 @@ import {
   ToolbarButton,
   ToolbarDivider,
 } from '@/components/file-viewer/rich-markdown-editor/toolbar'
+import toolbarStyles from '@/components/file-viewer/rich-markdown-editor/toolbar.module.css'
 
 interface TableBubbleMenuProps {
   editor: Editor
@@ -60,6 +61,7 @@ export function TableBubbleMenu({ editor, scrollContainerRef }: TableBubbleMenuP
   return (
     <BubbleMenu
       ref={menuRef}
+      className={toolbarStyles.floatingMenu}
       editor={editor}
       pluginKey={menuKey}
       getReferencedVirtualElement={resolveAnchor}

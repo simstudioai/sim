@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import {
   LiveCredentialCard,
   LiveUsageNotice,
@@ -18,6 +18,7 @@ import { useLiveComposer } from '@/app/(product)/_lib/data/chat-composer'
 import { usePanelResources } from '@/app/(product)/_lib/data/chat-panel'
 import { useChatMountable, useViewerId } from '@/app/(product)/_lib/data/chat-restore'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
+import { ChatSourceSurface } from '@/app/(product)/_lib/data/source-links'
 
 const CARDS: ChatCards = {
   Credential: LiveCredentialCard,
@@ -28,6 +29,23 @@ const CARDS: ChatCards = {
 const PLACEHOLDERS = {
   agent: CHAT_PLACEHOLDERS,
   assistant: { ...CHAT_PLACEHOLDERS, first: 'Ask about your company’s knowledge…' },
+}
+
+interface LiveChatSurfaceProps {
+  destination: 'agent' | 'assistant'
+  children: ReactNode
+}
+
+/**
+ * What a live conversation's messages read around them: where their sources count as opened from,
+ * and the live credential, usage and receipt cards. The chat page and a chat a page embeds share it.
+ */
+export function LiveChatSurface({ destination, children }: LiveChatSurfaceProps) {
+  return (
+    <ChatSourceSurface destination={destination}>
+      <ChatCardsProvider value={CARDS}>{children}</ChatCardsProvider>
+    </ChatSourceSurface>
+  )
 }
 
 interface LiveChatProps {
@@ -57,7 +75,7 @@ function LiveConversation({ chat: opened, destination }: LiveChatProps) {
   })
   const hasChat = Boolean(chat.resolvedChatId ?? chatId) || runtime.turns.length > 0
   return (
-    <ChatCardsProvider value={CARDS}>
+    <LiveChatSurface destination={destination}>
       <ResourcePanels panel={resources} alwaysOpenable={destination === 'agent' && hasChat}>
         <Conversation
           runtime={runtime}
@@ -65,7 +83,7 @@ function LiveConversation({ chat: opened, destination }: LiveChatProps) {
           placeholders={PLACEHOLDERS[destination]}
         />
       </ResourcePanels>
-    </ChatCardsProvider>
+    </LiveChatSurface>
   )
 }
 

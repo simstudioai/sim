@@ -35,7 +35,7 @@ import {
   ProviderNotAllowedError,
 } from '@/ee/access-control/utils/permission-check'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
-import { isAutoModel } from '@/providers/models'
+import { isAutoModel } from '@/providers/model-lookup'
 import { isAbortError } from '@/providers/streaming-tool-loop-shared'
 import type { BedrockCredentialSession } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'

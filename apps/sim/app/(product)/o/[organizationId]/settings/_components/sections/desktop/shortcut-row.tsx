@@ -1,8 +1,8 @@
 'use client'
 
 import { Select } from '@sim/emcn/select'
-import { isMacPlatform } from '@/lib/core/utils/platform'
 import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
+import { isMacPlatform } from '@/app/(product)/_lib/data/desktop'
 
 const OFF = 'off'
 

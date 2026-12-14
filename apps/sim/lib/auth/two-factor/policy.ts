@@ -1,6 +1,6 @@
 import { db, isPrimaryPoolClient } from '@sim/db'
 import { member, organization, user } from '@sim/db/schema'
-import { eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import type { DbOrTx } from '@/lib/db/types'
@@ -86,8 +86,8 @@ export interface TwoFactorState {
  * Reads a user's two-factor state fresh from the database, the organization's requirement
  * included. Used where a session is being created, a sign-in challenged or a second factor
  * changed, where a cached answer from before an administrator turned the requirement on would let
- * a member through without enrolling. Users belong to at most one organization, the same
- * assumption every other membership policy makes.
+ * a member through without enrolling. Users belong to at most one team organization, the same
+ * assumption every other membership policy makes; a personal organization never requires it.
  */
 export async function getTwoFactorState(
   userId: string,
@@ -96,13 +96,17 @@ export async function getTwoFactorState(
   const [row] = await executor
     .select({
       enabled: user.twoFactorEnabled,
-      organizationId: member.organizationId,
+      organizationId: organization.id,
       requireTwoFactor: organization.requireTwoFactor,
     })
     .from(user)
     .leftJoin(member, eq(member.userId, user.id))
-    .leftJoin(organization, eq(organization.id, member.organizationId))
+    .leftJoin(
+      organization,
+      and(eq(organization.id, member.organizationId), eq(organization.kind, 'team'))
+    )
     .where(eq(user.id, userId))
+    .orderBy(sql`${organization.id} nulls last`)
     .limit(1)
 
   return {

@@ -36,9 +36,3 @@ export function shouldConfirmPasswordChange(
 ): boolean {
   return existingPassword && authType === 'password' && password.trim().length > 0
 }
-
-export function getPasswordHelperText(existingPassword: boolean): string {
-  return existingPassword
-    ? 'Leave empty to keep the current password'
-    : 'This password will be required to access your chat'
-}

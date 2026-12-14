@@ -51,9 +51,6 @@ function codeSurface(name: string, background: string): CodeSurface {
   }
 }
 
-/** Diffs sit on cards. */
-export const DIFF_SURFACE = codeSurface('sim-code', 'var(--surface-2)')
-
 /** The editor fills its pane, on the page background. */
 export const EDITOR_SURFACE = codeSurface('sim-code-editor', 'var(--bg)')
 

@@ -212,6 +212,7 @@ export const addAdminOrganizationMember = defineAdminUseCase(
         role,
         memberId,
         attachedWorkspaceIds: result.attachedWorkspaceIds,
+        skippedSplitProjectWorkspaceIds: result.skippedSplitProjectWorkspaceIds,
       },
       request,
     })

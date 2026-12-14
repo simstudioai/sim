@@ -1,0 +1,25 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). A meeting fills the pane: Back, the meeting
+ * and its tabs stay put on the page frame, and the open tab's panel scrolls itself below them. */
+.record {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+  padding-block-start: var(--padding-page-block);
+  gap: var(--gap-section);
+}
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-block);
+}
+.panel {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-block-size: 0;
+}
+/* Ask stays mounted once opened, so another tab keeps its draft and a running answer. */
+.panel[data-hidden] {
+  display: none;
+}

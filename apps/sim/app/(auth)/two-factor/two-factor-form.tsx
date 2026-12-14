@@ -3,7 +3,6 @@
 import { type FormEvent, useRef, useState } from 'react'
 import { cn } from '@sim/emcn/lib/cn'
 import { AuthButton, AuthLinkButton } from '@sim/emcn-auth/button'
-import { AuthOTP, AuthOTPGroup, AuthOTPSlot } from '@sim/emcn-auth/otp'
 import { AuthStack } from '@sim/emcn-auth/stack'
 import { createLogger } from '@sim/logger'
 import { useSearchParams } from 'next/navigation'
@@ -199,7 +198,7 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
           fullWidth
           onClick={handleStartSetup}
           loading={startSetup.isPending}
-          loadingLabel='Setting up...'
+          loadingLabel='Setting up…'
         >
           Set up authenticator app
         </AuthButton>
@@ -250,28 +249,24 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
           }
         >
           {activeMethod === 'totp' ? (
-            <AuthOTP
+            <AuthInput
               id={CODE_INPUT_ID}
               name='code'
-              maxLength={TOTP_CODE_LENGTH}
-              value={code}
               autoFocus={!isSetup}
+              autoComplete='one-time-code'
+              inputMode='numeric'
+              spellCheck={false}
+              placeholder='123456'
+              value={code}
               readOnly={busy}
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? `${CODE_INPUT_ID}-errors` : undefined}
-              pasteTransformer={normalizeTotpCode}
-              onChange={(value) => {
-                setCode(normalizeTotpCode(value))
+              error={Boolean(error)}
+              onChange={(event) => {
+                const digits = normalizeTotpCode(event.target.value)
+                setCode(digits)
                 setError(null)
+                if (digits.length === TOTP_CODE_LENGTH) submit(digits)
               }}
-              onComplete={submit}
-            >
-              <AuthOTPGroup>
-                {Array.from({ length: TOTP_CODE_LENGTH }, (_, index) => (
-                  <AuthOTPSlot key={index} index={index} />
-                ))}
-              </AuthOTPGroup>
-            </AuthOTP>
+            />
           ) : (
             <AuthInput
               id={CODE_INPUT_ID}
@@ -314,7 +309,7 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
 
         <AuthSubmitButton
           loading={busy}
-          loadingLabel={verify.isSuccess ? 'Signing in...' : 'Verifying...'}
+          loadingLabel={verify.isSuccess ? 'Signing in…' : 'Verifying…'}
           disabled={!isComplete}
         >
           {isSetup ? 'Verify and continue' : 'Verify'}

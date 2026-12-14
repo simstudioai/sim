@@ -72,6 +72,7 @@ const permissionGroupWriteSchema = z.object({
   /** Ids of targeted workspaces (empty for the default group). */
   workspaceIds: z.array(z.string()),
 })
+export type PermissionGroupWrite = z.output<typeof permissionGroupWriteSchema>
 
 const permissionGroupMemberSchema = z.object({
   id: z.string(),

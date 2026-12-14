@@ -402,6 +402,11 @@ export function useConnectorSettingsForm({
       modesChanged(config.canonicalModes, storedCanonicalModes)
     ) {
       const next: Record<string, unknown> = { ...connector.sourceConfig, ...changed }
+      // A conditional field the new settings hide (a GitLab project after switching to a group) is dropped.
+      for (const field of connectorConfig?.configFields ?? []) {
+        const key = field.canonicalParamId ?? field.id
+        if (field.condition && !Object.hasOwn(resolved, key)) delete next[key]
+      }
       if (Object.keys(config.canonicalModes).length > 0)
         next[CANONICAL_MODES_KEY] = config.canonicalModes
       else delete next[CANONICAL_MODES_KEY]

@@ -1,6 +1,5 @@
 'use client'
 
-import type { BrowserBringBackResult, BrowserPendingSignIn } from '@sim/desktop-bridge'
 import { Button } from '@sim/emcn/button'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { InlineNotice } from '@sim/emcn/status'
@@ -8,6 +7,10 @@ import {
   importErrorMessage,
   type useContinueSignIn,
 } from '@/app/(product)/_lib/data/browser-sign-in'
+import type {
+  BrowserBringBackResult,
+  BrowserPendingSignIn,
+} from '@/app/(product)/_lib/data/desktop'
 
 type ContinueSignIn = ReturnType<typeof useContinueSignIn>
 

@@ -27,7 +27,7 @@ import {
   PERIOD_LABELS,
   type UsageTab,
 } from '@/ee/organization-usage/constants'
-import { formatFailureRate, usageEventLabel } from '@/ee/organization-usage/format'
+import { formatRate, usageEventLabel } from '@/ee/organization-usage/format'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import { serializeOrganizationUsageParams } from '@/ee/organization-usage/search-params'
 import {
@@ -62,12 +62,24 @@ export function useUsageView() {
         workspace: workspaceId,
       }),
     selectTab: (tab: UsageTab) =>
-      void setState({ tab, workspace: null, expanded: null, activityPage: 0 }),
+      void setState({
+        tab,
+        workspace: null,
+        expanded: null,
+        activityPage: 0,
+        adoptionPage: 0,
+      }),
     /** Whether the viewer chose a custom range, which has no dates until they pick some. */
     selectPeriod: (label: string): boolean => {
       const next = USAGE_WINDOW_PRESETS.find((item) => PERIOD_LABELS[item] === label)
       if (!next || next === 'custom') return next === 'custom'
-      void setState({ preset: next, startDate: null, endDate: null, activityPage: 0 })
+      void setState({
+        preset: next,
+        startDate: null,
+        endDate: null,
+        activityPage: 0,
+        adoptionPage: 0,
+      })
       return false
     },
     applyRange: (start: string, end: string) => {
@@ -76,7 +88,13 @@ export function useUsageView() {
         toast.error(`Select a range of ${MAX_CUSTOM_RANGE_DAYS} days or fewer`)
         return false
       }
-      void setState({ preset: 'custom', startDate: start, endDate: end, activityPage: 0 })
+      void setState({
+        preset: 'custom',
+        startDate: start,
+        endDate: end,
+        activityPage: 0,
+        adoptionPage: 0,
+      })
       return true
     },
     currentPeriod: PERIOD_LABELS[view.preset],
@@ -181,7 +199,7 @@ export function useActivitySummary(
       },
       {
         label: 'Failure rate',
-        value: formatFailureRate(totals?.failureRate ?? null),
+        value: formatRate(totals?.failureRate ?? null),
         description: 'Failed workflows as a share of completed and failed workflows.',
       },
       {
@@ -210,7 +228,7 @@ export function useActivityBreakdown(
   return {
     rows: query.data?.rows.map((row) => ({
       ...row,
-      failureRateLabel: formatFailureRate(row.failureRate),
+      failureRateLabel: formatRate(row.failureRate),
     })),
     hasMore: Boolean(query.data?.hasMore),
     failed: query.isError,
@@ -252,17 +270,19 @@ function usageWindowHref(path: string, window: OrganizationUsageWindowKey): stri
   })
 }
 
-/** Downloads the window's CSV. */
+/** Downloads the window's CSV: the credit ledger, or one row per member for adoption. */
 export function exportUsageCsv(
   organizationId: string,
-  window: OrganizationUsageWindowKey
+  window: OrganizationUsageWindowKey,
+  report: 'usage' | 'adoption'
 ): Promise<void> {
   const params = new URLSearchParams({ preset: window.preset, timezone: window.timezone })
   if (window.startDate) params.set('startDate', window.startDate)
   if (window.endDate) params.set('endDate', window.endDate)
+  const path = report === 'adoption' ? 'adoption/export' : 'export'
   return downloadCsvExport({
-    url: `/api/organizations/${organizationId}/usage/export?${params}`,
-    filename: `organization-usage-${new Date().toISOString().slice(0, 10)}.csv`,
-    failure: 'Failed to export usage',
+    url: `/api/organizations/${organizationId}/usage/${path}?${params}`,
+    filename: `organization-${report}-${new Date().toISOString().slice(0, 10)}.csv`,
+    failure: `Failed to export ${report}`,
   })
 }

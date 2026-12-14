@@ -98,6 +98,8 @@ import {
 import { SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE } from '@/lib/billing/issued-subscriptions/offers/events'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
 import { issueSponsoredTeamInStripe } from '@/lib/billing/sponsorships/team-issue'
+import { PERSONAL_ORGANIZATION_AUDIT_EVENT } from '@/lib/organizations/lifecycle-audit-event'
+import { provisionPersonalOrganization } from '@/lib/organizations/provision-personal'
 import { POST as resendOfferRoute } from '@/app/api/v1/admin/dashboard/subscription-offers/[id]/resend/route'
 import { POST as revokeOfferRoute } from '@/app/api/v1/admin/dashboard/subscription-offers/[id]/revoke/route'
 import { POST as reviewOfferRoute } from '@/app/api/v1/admin/dashboard/subscription-offers/review/route'
@@ -723,6 +725,30 @@ describe('accepting once', () => {
       success: false,
       kind: 'already-claimed',
     })
+  })
+})
+
+describe('a claimant with a personal organization', () => {
+  it('converts it in place, recorded as the claimant rather than the issuing admin', async () => {
+    const recipient = await createUser()
+    const provisioned = await provisionPersonalOrganization(recipient.id)
+    if (provisioned.status !== 'provisioned') throw new Error('expected a personal organization')
+    const issued = await offer(teamTerms(recipient.email))
+
+    expect(await accept(recipient, issued.id, issued.token)).toMatchObject({ success: true })
+
+    expect((await readOffer(issued.id)).organizationId).toBe(provisioned.organizationId)
+    const conversions = await db
+      .select({ actor: sql<unknown>`${outboxEvent.payload} -> 'actor'` })
+      .from(outboxEvent)
+      .where(
+        and(
+          eq(outboxEvent.eventType, PERSONAL_ORGANIZATION_AUDIT_EVENT),
+          sql`${outboxEvent.payload} ->> 'organizationId' = ${provisioned.organizationId}`,
+          sql`${outboxEvent.payload} ->> 'change' = 'converted'`
+        )
+      )
+    expect(conversions).toEqual([{ actor: { type: 'user', userId: recipient.id } }])
   })
 })
 

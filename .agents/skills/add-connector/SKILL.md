@@ -592,13 +592,13 @@ export const CONNECTOR_REGISTRY: ConnectorRegistry = {
 ```typescript
 import { {service}ConnectorMeta } from '@/connectors/{service}/meta'
 
-export const CONNECTOR_META_REGISTRY: ConnectorMetaRegistry = {
+const CONNECTOR_METAS = {
   // ... existing connector metas ...
   {service}: {service}ConnectorMeta,
-}
+} satisfies ConnectorMetaRegistry
 ```
 
-`registry.ts` exports `CONNECTOR_META_REGISTRY: ConnectorMetaRegistry` plus the helpers `getConnectorMeta(id)` and `getAllConnectorMeta()`, importing each `@/connectors/{service}/meta` directly — never the runtime module. `registry.server.ts` exports `CONNECTOR_REGISTRY: ConnectorRegistry`.
+`registry.ts` exports `CONNECTOR_META_REGISTRY: ConnectorMetaRegistry` (built from `CONNECTOR_METAS`), the `ConnectorId` type, and the helper `getConnectorMeta(id)`, importing each `@/connectors/{service}/meta` directly — never the runtime module. `registry.server.ts` exports `CONNECTOR_REGISTRY: ConnectorRegistry`.
 
 ## Reference Implementations
 

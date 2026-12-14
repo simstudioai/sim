@@ -83,6 +83,7 @@ import {
   useWorkspaceWorkflowsRoom,
   type WorkflowMetadata,
 } from '@/app/(product)/_lib/data/workflows'
+import { useDownloadWorkflowCode } from '@/app/(product)/_lib/data/workflows/code'
 import { platformHref } from '@/app/(product)/_lib/navigation'
 import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
 
@@ -225,6 +226,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
   const { canDeleteWorkflows } = useCanDelete({ workspaceId })
   const exportWorkflow = useExportWorkflow({ workspaceId })
   const exportSelection = useExportSelection({ workspaceId })
+  const downloadCode = useDownloadWorkflowCode()
   const exporting =
     exportWorkflow.isExporting || exportSelection.isExporting || ops.exportingFolderId !== null
 
@@ -643,6 +645,13 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         icon: 'I049',
         disabled: !canEdit || exporting,
         onSelect: () => void exportRows([workflow.id], []),
+      },
+      {
+        id: 'download-code',
+        label: 'Download as code',
+        icon: 'I075',
+        disabled: downloadCode.isDownloading,
+        onSelect: () => void downloadCode.downloadWorkflowCode(workflow),
       },
       ...(canEdit && !locked ? [selectionMove([], [workflow.id])] : []),
       {

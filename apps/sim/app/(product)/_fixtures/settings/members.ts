@@ -197,6 +197,7 @@ export async function membersFixture(
         usedSeats: used + pending,
         membersTotal: used,
         hasEnterprisePlan: plan === 'enterprise',
+        seatCapKind: plan === 'free' ? null : plan === 'enterprise' ? 'fixed' : 'on-demand',
       },
     }
   }

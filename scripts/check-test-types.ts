@@ -4,7 +4,7 @@
  *
  * `apps/sim/tsconfig.json` excludes `*.test.ts(x)`, so `bun run type-check` never sees the ~3.4k
  * test files, and they carry thousands of type errors nobody is asked to fix today. The product's
- * tests (`app/(product)`, `platform/`) are part of the same project. Without a gate, every new test can add more, and a test whose mocks no longer match the code they stand
+ * tests (`app/(product)`) are part of the same project. Without a gate, every new test can add more, and a test whose mocks no longer match the code they stand
  * in for type-checks as fine as one that does. This check runs the native compiler (the root
  * `tsc`, which `check:native-typecheck` pins to TypeScript 7) on `apps/sim/tsconfig.tests.json`,
  * the app's config with the tests left in, counts errors per file and TS code, and compares the

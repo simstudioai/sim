@@ -133,6 +133,20 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
       `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/deploy/parameter-descriptions/parameter-descriptions.tsx#Parameters`,
     ]
   ),
+  ...granted(
+    'Per-app setup steps the Search MCP docs defer to ("Use the instructions displayed in Sim")',
+    [
+      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#antigravity`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#chatgpt`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#claude`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#cursor`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#databricks`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#devin`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#other`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#vscode`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#\`In \${label}, add a custom MCP connector with this URL, then sign in to Sim\``,
+    ]
+  ),
   [`${PRODUCT_ROUTES}_components/invite-modal/invite-modal.tsx#Email addresses`]:
     'Seat warning: the state of the plan, shown only when the invites exceed the open seats',
   [`${PRODUCT_ROUTES}_components/service-account-modal/google-service-account-modal.tsx#{field.label}`]:
@@ -141,6 +155,14 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
     'Why a view-only skill cannot be edited; a read-only TextField has no disabledReason',
   [`${PRODUCT_ROUTES}_components/workspace/knowledge/connector-fields/connector-fields.tsx#{label}`]:
     "The connector registry's own field description (apps/sim/connectors), shared with the legacy knowledge UI",
+  [`${ORGANIZATION_ROUTES}settings/_components/sections/access-control/oauth-app-allowlist.tsx#Allowed apps`]:
+    'A security exposure: personal API keys reach apps this list leaves out, shown only while they are allowed',
+  [`${ORGANIZATION_ROUTES}settings/_components/sections/connected-accounts/connection-requests.tsx#Email domains`]:
+    'A security exposure: a free mail domain lets anyone with such an address be asked, shown only then',
+  [`${ORGANIZATION_ROUTES}settings/_components/sections/data-retention/policy-detail.tsx#{label}`]:
+    'An irreversible consequence: a shortened meeting period permanently deletes older meetings, shown only then',
+  [`${ORGANIZATION_ROUTES}settings/_components/sections/account/two-factor.tsx#Backup codes`]:
+    'One-time secret: each code works once and is shown nowhere else',
   [`${ORGANIZATION_ROUTES}connect/_components/resource-editor/resource-editor.tsx#Key`]:
     "Design owner's copy, held for his review: the key's format could move into its placeholder",
   [`${ORGANIZATION_ROUTES}settings/_components/sections/integrations/connector-access.tsx#{slackSetupOnly ? 'Slack app' : allowWorkspace ? 'Connection method' : 'Sync using'}`]:
@@ -159,18 +181,6 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
     'Forwards the pending-change consequence from connector-settings-fields',
   [`${ORGANIZATION_ROUTES}settings/_components/sections/mothership/mothership-licenses.tsx#Sample license key`]:
     'One-time value: the sample appears once and cannot activate a deployment',
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/search-mcp/search-mcp-section.tsx#claude`]:
-    'Per-app setup steps the Search MCP docs defer to ("Use the instructions displayed in Sim")',
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/search-mcp/search-mcp-section.tsx#claude-code`]:
-    'Per-app setup steps the Search MCP docs defer to ("Use the instructions displayed in Sim")',
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/search-mcp/search-mcp-section.tsx#codex`]:
-    'Per-app setup steps the Search MCP docs defer to ("Use the instructions displayed in Sim")',
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/search-mcp/search-mcp-section.tsx#cursor`]:
-    'Per-app setup steps the Search MCP docs defer to ("Use the instructions displayed in Sim")',
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/search-mcp/search-mcp-section.tsx#devin`]:
-    'Per-app setup steps the Search MCP docs defer to ("Use the instructions displayed in Sim")',
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/search-mcp/search-mcp-section.tsx#other`]:
-    'Per-app setup steps the Search MCP docs defer to ("Use the instructions displayed in Sim")',
   [`${ORGANIZATION_ROUTES}settings/_components/sections/search-mcp/search-mcp-section.tsx#Server URL`]:
     "Renders the selected app's setup steps",
   [`${ORGANIZATION_ROUTES}settings/_components/sections/search-mcp/search-mcp-section.tsx#Terminal command`]:
@@ -345,6 +355,8 @@ const platformHostModules: ReasonedAllowlist = {
   'components/find-bar/find-bar': 'The one in-page find bar, which the file viewer also renders',
   'components/favicon/favicon':
     "The one site icon, with the shared miss cache, served only through Sim's favicon route",
+  'components/two-factor/qr-code':
+    'The one authenticator QR code, which the sign-in setup page also renders',
 }
 
 /**
@@ -369,7 +381,6 @@ const seamHelpers: ReasonedAllowlist = {
     'lib/core/utils/save-file',
     'lib/core/utils/csv',
     'lib/core/utils/csv-download',
-    'lib/core/utils/timezone',
     'lib/core/utils/timezone-picker',
     'lib/core/utils/urls',
     'lib/core/utils/validation',
@@ -421,10 +432,12 @@ const seamHelpers: ReasonedAllowlist = {
       'hooks/use-mothership-chat-events',
       'hooks/use-voice-input',
       'lib/mothership/chat/attachment-preview',
+      'lib/mothership/chat/automated-turn',
       'lib/mothership/chat/context',
       'lib/mothership/chat/search-params',
       'lib/mothership/chat/special-tags',
       'lib/mothership/chat/types',
+      'lib/mothership/generated/protocol',
       'lib/mothership/generated/tool-catalog-v1',
       'lib/mothership/model-options',
       'lib/mothership/resources/types',
@@ -472,6 +485,7 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/knowledge/connectors/sync-limits',
       'lib/knowledge/search/connection-target',
       'lib/knowledge/search/links',
+      'lib/knowledge/mcp/urls',
       'lib/sim-search/connectors',
       'lib/sim-search/connection-labels',
       'lib/sim-search/constants',
@@ -480,6 +494,7 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/sim-search/live/source-catalog',
       'lib/sim-search/params',
       'lib/credential-groups/limits',
+      'lib/credential-groups/connection-request-policy',
       'lib/credential-groups/slack-managed-user-scopes',
       'lib/oauth/github-installation-types',
       'hooks/use-github-installation-setup',
@@ -488,8 +503,10 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/credential-groups/member-integrations',
       'lib/sim-search/live/provider-catalog',
       'lib/sim-search/live/policy-schema',
+      'hooks/sim-search/source-history',
       'lib/organization-secrets/validation',
       'lib/integrations/credential-display',
+      'lib/integrations/oauth-service',
       'lib/credentials/database-connections/descriptors',
       'lib/credential-groups/providers',
       'lib/credential-groups/credential-types',
@@ -514,7 +531,6 @@ const seamHelpers: ReasonedAllowlist = {
       'hooks/use-settings-search',
       'hooks/use-url-sort',
       'lib/url-state/constants',
-      'lib/branding',
       'lib/favicon/url',
       'lib/help-links',
       'lib/invitations/error-messages',
@@ -536,6 +552,7 @@ const seamHelpers: ReasonedAllowlist = {
     'components/knowledge/base/components/consts',
     'hooks/knowledge/use-knowledge-upload',
     'components/knowledge/search-params',
+    'ee/access-requests/components/use-knowledge-connector-access',
     'hooks/kb/use-knowledge',
     'lib/chunkers/constants',
     'lib/tokenization/accurate',
@@ -560,13 +577,12 @@ const seamHelpers: ReasonedAllowlist = {
     'lib/table/column-naming',
     'lib/table/column-types',
     'lib/table/constants',
-    'lib/table/currency',
-    'lib/table/dates',
+    'lib/table/currency-format',
     'lib/table/deps',
     'lib/table/query-builder/cell-filter',
     'lib/table/query-builder/constants',
     'lib/table/query-builder/converters',
-    'lib/table/ttl-values',
+    'lib/table/ttl-picker',
     'lib/table/types',
     'lib/table/workflow-groups/deployment-mode',
     'stores/table/types',
@@ -596,9 +612,12 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/guardrails/pii-entities',
       'lib/logs/time-range',
       'lib/logs/get-trigger-options',
+      'lib/permission-groups/capabilities',
       'lib/permission-groups/features',
       'lib/permission-groups/fields',
       'lib/permission-groups/model-gate',
+      'lib/permission-groups/model-vendors',
+      'lib/permission-groups/oauth-apps',
       'providers/model-lookup',
       'stores/logs/filters/types',
     ]
@@ -623,6 +642,7 @@ const seamHelpers: ReasonedAllowlist = {
       'ee/data-drains/hooks/data-drains',
       'ee/data-drains/labels',
       'ee/data-retention/hooks/data-retention',
+      'ee/data-retention/changes',
       'ee/data-retention/lib/policy-draft',
       'ee/organization-usage/constants',
       'ee/organization-usage/format',
@@ -639,8 +659,6 @@ const seamHelpers: ReasonedAllowlist = {
       'ee/sso/hooks/sso-policy',
       'ee/sso/lib/provider-form',
       'ee/sso/search-params',
-      'ee/whitelabeling/form',
-      'ee/whitelabeling/hooks/whitelabel',
       'components/workspace-forking/fork-sync/cleared-refs-list',
       'components/workspace-forking/fork-sync/copy-reconciliation',
       'components/workspace-forking/fork-sync/custom-block-input-control',
@@ -651,7 +669,6 @@ const seamHelpers: ReasonedAllowlist = {
       'components/workspace-forking/hooks/use-forking-available',
       'components/workspace-forking/hooks/workspace-fork',
       'lib/workspace-forking/promote/sync-blockers',
-      'ee/access-requests/lib/navigation',
     ]
   ),
   ...granted('Generic client hooks with no UI of their own', [
@@ -673,12 +690,18 @@ const seamHelpers: ReasonedAllowlist = {
     'lib/desktop',
     'lib/desktop/appearance',
     'lib/desktop/chat-scope',
+    'lib/desktop/meetings',
     'lib/desktop/panel-focus',
     'lib/desktop/source-connect',
+  ]),
+  ...granted('Meeting limits and transcript offsets the Meetings pages read; pure, with no UI', [
+    'lib/meetings/constants',
+    'lib/meetings/offset',
   ]),
   ...granted('Billing plan, usage and upgrade models the Billing and usage pages read', [
     'lib/billing/upgrade-reasons',
     'lib/billing/usage-sources',
+    'lib/billing/chat-plan',
     'lib/billing/client/utils',
     'lib/billing/client/billing-scope',
     'lib/billing/client/plan-view',
@@ -692,6 +715,7 @@ const seamHelpers: ReasonedAllowlist = {
     'lib/billing/on-demand',
     'lib/billing/plan-helpers',
     'lib/billing/subscription-permissions',
+    'lib/billing/sponsorships/dates',
     'lib/billing/subscriptions/utils',
     'lib/billing/usage-limit-draft',
   ]),
@@ -699,6 +723,9 @@ const seamHelpers: ReasonedAllowlist = {
     'lib/posthog/client',
     'lib/consent/copy',
     'lib/telemetry/browser-preference',
+  ]),
+  ...granted('Two-factor codes and messages the account settings share with the sign-in page', [
+    'components/two-factor',
   ]),
   ...granted("The browser auth client and session context the product's client shell reads", [
     'lib/auth/browser-storage',
@@ -714,7 +741,12 @@ const seamHelpers: ReasonedAllowlist = {
   ),
   ...granted(
     'Model provider brand glyphs the Usage breakdown shows, which live outside the icon barrel.',
-    ['components/icons/nebius', 'components/icons/thinking-machines']
+    [
+      'components/icons/minimax',
+      'components/icons/nebius',
+      'components/icons/qwen',
+      'components/icons/thinking-machines',
+    ]
   ),
   ...granted(
     "Workspace Secrets and BYOK settings: the secrets editor's row helpers and record writes, credential-sharing email resolution and the provider brand glyphs.",
@@ -771,6 +803,15 @@ const seamHelpers: ReasonedAllowlist = {
       'hooks/workflow-actions/use-delete-selection',
       'hooks/workflow-actions/use-export-selection',
       'hooks/workflow-actions/use-export-workflow',
+      'hooks/workflow-actions/toast-failed-items',
+      'hooks/use-posthog',
+      'lib/folders/tree',
+      'lib/workflows/operations/load-import-export',
+      'lib/workflows/schedules/disable-reasons',
+      'providers/pi-successor',
+      'stores/operation-queue/store',
+      'stores/operation-queue/types',
+      'stores/workflows/registry/clipboard',
       'components/workspace-providers/socket-provider',
       'blocks',
       'blocks/custom/build-config',
@@ -857,6 +898,11 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/skills/authoring',
       'lib/skills/copy',
       'components/workflow-editor/components/panel/components/editor/components/sub-block/components/combobox/missing-option',
+      'components/workflow-editor/components/panel/components/editor/components/sub-block/components/combobox/typed-value',
+      'blocks/agent-tools',
+      'blocks/blocks/credential',
+      'providers/default-model',
+      'providers/open-models',
       'components/workflow-editor/components/panel/components/editor/components/sub-block/components/credential-selector/microsoft-dataverse-policy',
       'components/workflow-editor/components/panel/components/editor/components/sub-block/components/dropdown/stale-selections',
       'components/workflow-editor/components/panel/components/editor/components/sub-block/components/tool-input/param-dependents',
@@ -906,7 +952,6 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/workflows/blocks/outputs',
       'lib/workflows/blocks/reference-tags',
       'lib/workflows/blocks/retry-eligibility',
-      'lib/workflows/conditions',
       'lib/workflows/labels',
       'lib/workflows/sanitization/references',
       'lib/workflows/schedules/utils',
@@ -953,10 +998,10 @@ const seamHelpers: ReasonedAllowlist = {
       'components/workflow-editor/components/panel/components/deploy/hooks/use-deployment-view-state',
       'components/workflow-editor/components/panel/components/deploy/hooks/use-draft-workflow-state',
       'components/workflow-editor/workflow-diff/components/change-list/ordered-row-diff',
-      'components/workflow-editor/workflow-diff/components/change-list/text-diff-lines',
       'components/workflow-editor/workflow-diff/components/change-list/value-presentation',
       'components/workflow-editor/workflow-diff/utils',
       'lib/chat-deployments/urls',
+      'lib/diff/lines',
       'lib/mcp/workflow-tool-schema',
       'lib/workflows/comparison/compare',
       'lib/workflows/comparison/resolve-values',
@@ -976,7 +1021,9 @@ const seamClosureViews: ReasonedAllowlist = {
   'components/workspace-providers/socket-provider.tsx':
     'The one realtime socket the workspace tabs and the workflow editor share',
   'components/icons.tsx': 'The glyph set block configs name their icons from',
+  'components/icons/minimax.tsx': 'A model provider glyph the Usage breakdown and BYOK show',
   'components/icons/nebius.tsx': 'A model provider glyph the Usage breakdown shows',
+  'components/icons/qwen.tsx': 'A model provider glyph the Usage breakdown and BYOK show',
   'components/icons/thinking-machines.tsx': 'A model provider glyph the Usage breakdown shows',
   'components/dashboard-panel/dashboard-panel.tsx':
     "The dashboard panel the file viewer's markdown editor embeds for a dashboard block",
@@ -1003,6 +1050,12 @@ const workflowClosureViews: ReasonedAllowlist = granted(
 const LIVE_ONLY_ROUTES: ReasonedAllowlist = {
   [`${ORGANIZATION_ROUTES}connect/accounts/[credentialId]/page.tsx`]:
     "A connected account's detail exists only for a live credential",
+  [`${ORGANIZATION_ROUTES}meetings/page.tsx`]:
+    'Meetings reads recordings from Sim Desktop and has no example data',
+  [`${ORGANIZATION_ROUTES}meetings/[meetingId]/page.tsx`]:
+    'Meetings reads recordings from Sim Desktop and has no example data',
+  [`${ORGANIZATION_ROUTES}meetings/[meetingId]/live/page.tsx`]:
+    "The meeting window drives Sim Desktop's live recorder, which a fixture build has none of",
   [`${ORGANIZATION_ROUTES}people/[memberId]/page.tsx`]:
     'People reads the live roster and has no example data',
   [`${ORGANIZATION_ROUTES}people/page.tsx`]: 'People reads the live roster and has no example data',

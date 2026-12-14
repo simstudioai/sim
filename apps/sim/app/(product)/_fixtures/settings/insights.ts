@@ -2,9 +2,10 @@ import { settingsMembers } from '@/app/(product)/_fixtures/settings/members'
 import { settingsWorkspaces } from '@/app/(product)/_fixtures/settings/organization'
 import type { SettingsFixtureState } from '@/app/(product)/_fixtures/settings/state'
 import { csvRow } from '@/app/(product)/_lib/data/csv'
-import type {
-  OrganizationUsageBreakdown,
-  UsageBreakdownDimension,
+import {
+  ADOPTION_SURFACE_COLUMNS,
+  type OrganizationUsageBreakdown,
+  type UsageBreakdownDimension,
 } from '@/app/(product)/_lib/data/usage'
 import { calendarDayFormatter, compareText } from '@/app/(product)/_lib/shared/time'
 
@@ -220,6 +221,108 @@ function dailyBuckets(start: number, end: number, events: Ledger) {
   })
 }
 
+const ADOPTION_SURFACES = ADOPTION_SURFACE_COLUMNS.map((column) => column.key)
+type AdoptionSurface = (typeof ADOPTION_SURFACES)[number]
+
+/** The adoption surface each sample source counts toward. */
+const ADOPTION_SURFACE: Record<Event['source'], AdoptionSurface> = {
+  workflow: 'workflows',
+  'workspace-chat': 'assistant',
+  'knowledge-base': 'search',
+  enrichment: 'workflows',
+  mothership_block: 'agent',
+  'api-tool': 'search_mcp',
+}
+
+function adoptionUses(entries: Ledger) {
+  const uses = Object.fromEntries(ADOPTION_SURFACES.map((surface) => [surface, 0])) as Record<
+    AdoptionSurface,
+    number
+  >
+  for (const event of entries) uses[ADOPTION_SURFACE[event.source]] += 1
+  return uses
+}
+
+function adoption(
+  key: string,
+  events: Ledger,
+  start: number,
+  end: number,
+  params: URLSearchParams,
+  memberCount: number
+) {
+  const byMember = new Map<string, Ledger>()
+  for (const event of events)
+    byMember.set(event.member.id, [...(byMember.get(event.member.id) ?? []), event])
+  const activeSince = (since: number) =>
+    new Set(events.filter((event) => event.day >= since).map((event) => event.member.id)).size
+  if (key === 'adoption/summary') {
+    const days = dailyBuckets(start, end, events)
+    const daily = days.map(({ entries }) => new Set(entries.map((event) => event.member.id)).size)
+    const active = byMember.size
+    return {
+      members: memberCount,
+      activeMembers: {
+        day: activeSince(end - DAY),
+        week: activeSince(end - 7 * DAY),
+        month: activeSince(end - 28 * DAY),
+      },
+      windowActiveMembers: active,
+      historyStartsOn: null,
+      coverage: memberCount ? active / memberCount : null,
+      stickiness: active
+        ? daily.reduce((sum, value) => sum + value, 0) / days.length / active
+        : null,
+      surfaces: ADOPTION_SURFACES.map((surface) => {
+        const matching = events.filter((event) => ADOPTION_SURFACE[event.source] === surface)
+        return {
+          surface,
+          activeMembers: new Set(matching.map((event) => event.member.id)).size,
+          uses: matching.length,
+        }
+      }),
+      series: days.map(({ timestamp }, index) => ({ timestamp, activeMembers: daily[index] })),
+    }
+  }
+  if (key === 'adoption/members') {
+    const rows = [...byMember.values()].map((entries) => ({
+      userId: entries[0].member.id,
+      name: entries[0].member.name,
+      email: entries[0].member.email,
+      department: null,
+      daysActive: new Set(entries.map((event) => event.day)).size,
+      uses: adoptionUses(entries),
+      lastActiveAt: new Date(Math.max(...entries.map((event) => event.time))).toISOString(),
+    }))
+    rows.sort((a, b) => b.daysActive - a.daysActive || compareText(a.name, b.name))
+    const page = Number(params.get('page') ?? 0)
+    return { rows: rows.slice(page * 50, page * 50 + 50), hasMore: rows.length > page * 50 + 50 }
+  }
+  if (key === 'adoption/breakdown') {
+    const dimension = params.get('dimension') ?? 'department'
+    if (dimension === 'department')
+      return {
+        rows: [{ id: '', label: '', activeMembers: byMember.size, total: memberCount }],
+        truncated: false,
+      }
+    const calls = events.filter((event) => ADOPTION_SURFACE[event.source] === 'search_mcp')
+    return {
+      rows: calls.length
+        ? [
+            {
+              id: dimension === 'mcp_tool' ? 'search' : 'cursor',
+              label: dimension === 'mcp_tool' ? 'search' : 'Cursor',
+              activeMembers: new Set(calls.map((event) => event.member.id)).size,
+              total: calls.length,
+              failed: calls.filter((event) => event.failed).length,
+            },
+          ]
+        : [],
+      truncated: false,
+    }
+  }
+}
+
 export function insightsFixture(request: Request, path: string, state: SettingsFixtureState) {
   const prefix = `/api/organizations/${state.organizationId}/usage/`
   if (!path.startsWith(prefix) || request.method !== 'GET') return
@@ -251,6 +354,8 @@ export function insightsFixture(request: Request, path: string, state: SettingsF
   const dimension = params.get('dimension') ?? 'workspace'
   const limit = Number(params.get('limit') ?? 50)
   const sources = params.getAll('source')
+  if (key.startsWith('adoption/'))
+    return adoption(key, events, start, end, params, settingsMembers(state).length)
   switch (key) {
     case 'breakdown':
       return breakdown(events, dimension as UsageBreakdownDimension, limit)

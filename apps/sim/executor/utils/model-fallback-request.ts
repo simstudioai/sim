@@ -12,7 +12,7 @@ import {
 import { executeBlockProviderRequest } from '@/executor/utils/provider-request'
 import { projectResolvedSecretDiagnosticError } from '@/executor/utils/resolved-secret-content-projection'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
-import { isAutoModel, SIM_AUTO_MODEL_ID } from '@/providers/models'
+import { isAutoModel, SIM_AUTO_MODEL_ID } from '@/providers/model-lookup'
 import type { ProviderRequest, ProviderResponse } from '@/providers/types'
 import type { SerializedBlock } from '@/serializer/types'
 

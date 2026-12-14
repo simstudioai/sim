@@ -39,6 +39,8 @@ export async function billingFixture(request: Request, path: string, state: Sett
         blockedByOrgOwner: false,
         upgradeWorkspaceId: null,
         userRole: 'owner',
+        sponsored: false,
+        enterpriseSelfServe: null,
       },
     }
   }

@@ -7,5 +7,6 @@ export {
   useMemberLimitRequest,
   useSearchConnectionRow,
   useSecretSaver,
+  useServiceAccountSetupOffered,
   useUsageLink,
 } from './rows'

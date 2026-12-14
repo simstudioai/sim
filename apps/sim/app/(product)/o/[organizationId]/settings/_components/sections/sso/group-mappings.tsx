@@ -157,7 +157,7 @@ export function GroupMappings({
     refetch,
   } = useScimGroupMappings(organizationId)
   const permissionGroupsQuery = usePermissionGroups(organizationId)
-  const allPermissionGroups = permissionGroupsQuery.data ?? []
+  const allPermissionGroups = permissionGroupsQuery.data?.groups ?? []
   // The default group governs by having no members, so it cannot be a membership target.
   const permissionGroups = allPermissionGroups.filter((group) => !group.isDefault)
   const workspacesQuery = useOrganizationWorkspaces(organizationId)

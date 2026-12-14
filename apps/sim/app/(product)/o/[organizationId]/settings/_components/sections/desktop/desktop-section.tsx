@@ -1,13 +1,6 @@
 'use client'
 
 import { useEffect } from 'react'
-import {
-  MEETING_SHORTCUTS,
-  type MeetingShortcut,
-  type MeetingShortcutAction,
-  QUICK_CHAT_SHORTCUTS,
-  type QuickChatShortcut,
-} from '@sim/desktop-bridge'
 import { FailureNotice } from '@sim/emcn/status'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
@@ -21,6 +14,11 @@ import {
   getDesktopBridge,
   getDesktopPlatform,
   getDesktopShellVersion,
+  MEETING_SHORTCUTS,
+  type MeetingShortcut,
+  type MeetingShortcutAction,
+  QUICK_CHAT_SHORTCUTS,
+  type QuickChatShortcut,
   useComputerUseStatus,
   useDesktopPreferenceMutation,
   useDesktopRead,

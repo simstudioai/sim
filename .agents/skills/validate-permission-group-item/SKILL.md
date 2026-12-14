@@ -20,7 +20,7 @@ Record the builder, the `enforcement`, and the position.
 
 - **Default permissive?** The builders hardcode `false` / `null` / `[]`, so the risk is a *name* that inverts the meaning — an `allow<Feature>` boolean. A feature key that is `true` reads as denied (`directlyDenied` in `ee/access-requests/lib/targets.ts` returns `config[configKey]`), so the editor shows it ticked only when false, and a positively-named boolean renders backwards.
 - **Position stable?** Declaration order is the wire order, and no test catches a reorder. If `git log -p` shows the key was ever *moved* rather than appended, every open editor reads as unsaved (`group-detail.tsx` dirty-checks stringified configs).
-- **Phrasing accurate?** An allowlist's `{ limited, empty }` and a denylist's string are read by `getActivePermissionGroupRestrictions` in `features.ts` and surface to users through the Copilot workspace VFS and the enterprise platform context. Confirm `empty` says "none allowed", not "unrestricted".
+- **Phrasing accurate?** An allowlist's `limited` and a denylist's string become the key's schema description in `fields.ts` (with `effectiveConfig.<key>` read as "this list"), which API and Copilot callers read as what the key does. Confirm it states the restriction, and that `empty` says "none allowed", not "unrestricted".
 - **Does the `hint` tell the truth?** Highest-value read in this step. A `'capability'` key refuses at the API, so a hint saying it hides a tab, module, or nav item "from the sidebar" is a **lie an admin acts on** — they believe they are tidying chrome while withholding a module. The same string is reused as the prose for an *active* restriction, where "hide" is simply false. Any surviving "Hide the …" hint on a `'capability'` key is a finding, not a nit; check `label` and `category` the same way (a "Sidebar" or "Settings Tabs" section makes the claim structurally).
 
 ## Step 2: Schemas, type, defaults, parser
@@ -104,7 +104,6 @@ Set the key for a member and open every page that offers the action. Report a co
 
 - **`fields.test.ts`** — the key must be in both the `input` and `expected` halves of the `'a fully populated config'` fixture; that corpus is pinned so a changed row is defended rather than slipping through. The rest of the file derives from `DEFAULT_PERMISSION_GROUP_CONFIG` and needs no per-key edit.
 - **`capabilities.test.ts`** — a case for any rule with logic beyond reading one key: subsumption, allowlist three-state, auth-mode membership.
-- **`features.test.ts`** — no edit for a boolean; a non-boolean key's `limited` / `empty` prose should be pinned here.
 - **`config-scope.server.test.ts`** — the per-request memo. A gate resolving the config outside `resolvePermissionGroupConfig` is a Step 2 finding, not one here.
 
 ## Step 7: Run the checks

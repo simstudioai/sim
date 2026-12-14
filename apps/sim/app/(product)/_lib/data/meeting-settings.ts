@@ -11,14 +11,8 @@ export function useOrganizationMeetingSettings(organizationId: string) {
     try {
       await update.mutateAsync({ organizationId, patch })
     } catch (error) {
-      toast.error(getErrorMessage(error, "Couldn't save meeting settings"))
+      toast.error(getErrorMessage(error, 'Couldn’t save meeting settings'))
     }
   }
-  return {
-    settings: query.data,
-    error: query.error,
-    retry: () => void query.refetch(),
-    saving: update.isPending,
-    save,
-  }
+  return { query, saving: update.isPending, save }
 }

@@ -143,6 +143,26 @@ function toCustomBlockRow({
 }
 
 /**
+ * The org's custom blocks for the server overlay (`withCustomBlockOverlay`).
+ * Includes DISABLED rows (carrying `enabled`) so a still-placed disabled block
+ * stays resolvable — it survives serialization and fails loudly at run via
+ * `getCustomBlockAuthority` instead of being silently dropped from the graph; the
+ * overlay marks it `hideFromToolbar` so no new instance can be placed. No input
+ * fields: the server's `inputMapping` is schema-agnostic and the handler's remap
+ * filters every value against the child's live deployed Start.
+ */
+export async function getCustomBlockRowsForOrg(
+  organizationId: string
+): Promise<Array<CustomBlockRow & { enabled: boolean }>> {
+  const rows = await db
+    .select(CUSTOM_BLOCK_ROW_COLUMNS)
+    .from(customBlock)
+    .where(eq(customBlock.organizationId, organizationId))
+
+  return rows.map(toCustomBlockRow)
+}
+
+/**
  * The custom-block rows in scope for a workspace's organization, for wrapping an
  * execution in `withCustomBlockOverlay`. Returns `[]` when the workspace has no
  * organization or the organization is not entitled to custom blocks.

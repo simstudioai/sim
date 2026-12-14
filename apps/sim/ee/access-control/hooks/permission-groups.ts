@@ -247,16 +247,19 @@ export function useUpdatePermissionGroup() {
       queryClient.getQueryData<PermissionGroupWorkspaceRef[]>(
         permissionGroupKeys.orgWorkspaces(organizationId)
       ) ?? []
-    queryClient.setQueryData<PermissionGroup[]>(
+    queryClient.setQueryData<PermissionGroupList>(
       permissionGroupKeys.list(organizationId),
-      (groups) =>
-        groups?.map((group) =>
-          group.id === id
-            ? applyPermissionGroupPatch(group, patch, known)
-            : patch.isDefault === true && group.isDefault
-              ? { ...group, isDefault: false }
-              : group
-        )
+      (list) =>
+        list && {
+          ...list,
+          groups: list.groups.map((group) =>
+            group.id === id
+              ? applyPermissionGroupPatch(group, patch, known)
+              : patch.isDefault === true && group.isDefault
+                ? { ...group, isDefault: false }
+                : group
+          ),
+        }
     )
   }
 
@@ -274,7 +277,7 @@ export function useUpdatePermissionGroup() {
     onMutate: async ({ id, organizationId, ...patch }) => {
       const listKey = permissionGroupKeys.list(organizationId)
       await queryClient.cancelQueries({ queryKey: listKey })
-      const previous = queryClient.getQueryData<PermissionGroup[]>(listKey)
+      const previous = queryClient.getQueryData<PermissionGroupList>(listKey)
       patchList(organizationId, id, patch)
       return { previous }
     },

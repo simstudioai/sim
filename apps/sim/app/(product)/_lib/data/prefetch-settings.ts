@@ -165,14 +165,18 @@ const SECTION_PREFETCHES: Partial<Record<LiveSettingsKey, SectionPrefetch>> = {
         queryKey: permissionGroupKeys.list(organizationId),
         queryFn: () =>
           asViewer(async (principal) => {
-            const { data } = await listPermissionGroups.execute({
+            const { data, unavailableFeatures } = await listPermissionGroups.execute({
               principal,
               input: { organizationId },
             })
             const response = await asRouteResponse(listPermissionGroupsContract, {
               permissionGroups: data.map(presentPermissionGroup),
+              unavailableFeatures,
             })
-            return response.permissionGroups ?? []
+            return {
+              groups: response.permissionGroups ?? [],
+              unavailableFeatures: response.unavailableFeatures ?? [],
+            }
           }),
         staleTime: PERMISSION_GROUPS_STALE_TIME,
       }),

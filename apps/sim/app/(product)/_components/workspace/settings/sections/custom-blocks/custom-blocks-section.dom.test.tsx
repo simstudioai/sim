@@ -40,7 +40,6 @@ vi.mock('@/app/(product)/_lib/data/custom-blocks', () => ({
     refetch: vi.fn(),
   }),
   useSettingsSearch: () => ['', vi.fn()],
-  useWhitelabelSettings: () => ({ data: undefined }),
   useWorkspacesQuery: () => ({
     data: undefined,
     isError: true,

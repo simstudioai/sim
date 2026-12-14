@@ -27,34 +27,100 @@ export interface DatabricksConfiguration {
   hasSecret: boolean
 }
 
+/** The one state an admin acts on for a person, most urgent first. */
+export const CREDENTIAL_GROUP_PERSON_STATUSES = {
+  revoked: { label: 'Revoked', intent: 'neutral' },
+  delivery_failed: { label: 'Email failed', intent: 'danger' },
+  needs_reconnect: { label: 'Needs reconnect', intent: 'warning' },
+  connected: { label: 'Connected', intent: 'success' },
+  not_connected: { label: 'Not connected', intent: 'neutral' },
+  expired: { label: 'Expired', intent: 'warning' },
+  requested: { label: 'Requested', intent: 'info' },
+  invited: { label: 'Invited', intent: 'info' },
+} as const
+
+export type CredentialGroupPersonStatus = keyof typeof CREDENTIAL_GROUP_PERSON_STATUSES
+
 export interface CredentialGroupPerson {
   id: string
   email: string
-  revoked: boolean
+  status: CredentialGroupPersonStatus
+  /** The connected accounts, a reconnect-needed one marked so. */
   accounts: string[]
+  requestedByWorkflow: boolean
+  /** Sim has emailed the request, so a reminder follows it. */
+  emailed: boolean
+  /** An account the pool collects is still missing or needs reconnecting, so a reminder helps. */
+  remindable: boolean
 }
 
 type PeopleEnrollment = ContractJsonResponse<
   typeof listOrganizationAccountPeopleContract
 >['enrollments'][number]
 
-/** One person asked to connect accounts, with the accounts they have connected. */
-export function toCredentialGroupPerson(person: PeopleEnrollment): CredentialGroupPerson {
+/**
+ * Collapses an enrollment and its connections into the one status an admin acts on. A failed email
+ * matters only until the person accepts; a broken connection outranks a working one so it is never
+ * hidden; once accepted it is Not connected until an account is; an unaccepted request is Expired
+ * past its expiry, Invited once Sim emailed it, and Requested when only a workflow asked.
+ */
+function personStatus(person: PeopleEnrollment): CredentialGroupPersonStatus {
+  if (person.status === 'revoked') return 'revoked'
+  if (person.status === 'delivery_failed' && !person.bound) return 'delivery_failed'
+  const connections = [...person.connections, ...person.mcpConnections]
+  if (connections.some((connection) => connection.status === 'needs_reauth'))
+    return 'needs_reconnect'
+  if (connections.some((connection) => connection.status === 'active')) return 'connected'
+  if (person.status === 'in_progress' || person.status === 'completed' || person.bound)
+    return 'not_connected'
+  if (person.expired) return 'expired'
+  if (person.sentAt) return 'invited'
+  return person.requestedByWorkflow ? 'requested' : 'not_connected'
+}
+
+function accountLabel(name: string, count: number, status: string): string {
+  const label = count > 1 ? `${name} · ${count}` : name
+  return status === 'needs_reauth' ? `${label} (needs reconnect)` : label
+}
+
+/**
+ * One person asked to connect accounts, with the accounts they have connected. `configured` is the
+ * pool's `oauth:<provider>` and `mcp:<connector>` keys, which decide whether an account is missing.
+ */
+export function toCredentialGroupPerson(
+  person: PeopleEnrollment,
+  configured: readonly string[]
+): CredentialGroupPerson {
+  const status = personStatus(person)
+  const connected = new Set(
+    person.connections
+      .filter((entry) => entry.status === 'active')
+      .map((entry) => `oauth:${entry.provider}`)
+  )
+  const missing = configured.some((key) => key.startsWith('oauth:') && !connected.has(key))
   return {
     id: person.id,
     email: person.email,
-    revoked: person.status === 'revoked',
+    status,
     accounts: [
       ...person.connections
-        .filter((entry) => entry.status === 'active')
-        .map(
-          (entry) =>
-            `${credentialGroupCatalog.find((item) => item.method === 'oauth' && item.provider === entry.provider)?.name ?? 'GitLab'}${entry.count > 1 ? ` · ${entry.count}` : ''}`
+        .filter((entry) => entry.status !== 'revoked')
+        .map((entry) =>
+          accountLabel(
+            credentialGroupCatalog.find(
+              (item) => item.method === 'oauth' && item.provider === entry.provider
+            )?.name ?? 'GitLab',
+            entry.count,
+            entry.status
+          )
         ),
       ...person.mcpConnections
-        .filter((entry) => entry.status === 'active')
-        .map((entry) => entry.name),
+        .filter((entry) => entry.status !== 'revoked')
+        .map((entry) => accountLabel(entry.name, entry.count, entry.status)),
     ],
+    requestedByWorkflow: person.requestedByWorkflow,
+    emailed: person.sentAt !== null,
+    remindable: status !== 'revoked' && (status === 'needs_reconnect' || missing),
   }
 }
 

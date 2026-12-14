@@ -41,6 +41,7 @@ interface SourceSetupFormProps {
   accessMode: 'members' | 'admin'
   draftKey: string
   backLabel: string
+  canConnectAccount: boolean
   onClose: () => void
   onCreated: (connectorType: string, connector: ConnectorData) => void
 }
@@ -53,6 +54,7 @@ export function SourceSetupForm({
   accessMode,
   draftKey,
   backLabel,
+  canConnectAccount,
   onClose,
   onCreated,
 }: SourceSetupFormProps) {
@@ -67,6 +69,7 @@ export function SourceSetupForm({
     initialAccessMode: accessMode,
     lockConnectorType: true,
     lockedAccessMode: accessMode,
+    canConnectAccount,
     setupDraftKey: draftKey,
     onCreated,
   })

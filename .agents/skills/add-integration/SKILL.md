@@ -103,7 +103,7 @@ service id:
    picker and fails on a host-steering param left unmapped or unpinned.
 5. A credential-only block (including a successor) uses `authMode: AuthMode.OAuth`, so the
    generated catalog maps the service; a token-only block that keeps `AuthMode.ApiKey`, as Coda
-   does, registers in `tokenCredentialIntegrationTypes` instead (see below). The credential picker
+   does, is recognized through its picker's `serviceId` instead (see below). The credential picker
    sits directly under the operation dropdown (`add-block` → OAuth/Credentials). A new block
    writes the picker inline, as Higgsfield does: `{ id: 'credential', type: 'oauth-input', serviceId,
    credentialKind: 'service-account', canonicalParamId: 'oauthCredential', mode: 'basic',
@@ -409,9 +409,9 @@ the OAuth service configuration, deployment availability, and the setup CLI.
 1. Set `authMode: AuthMode.OAuth` for integrations using browser OAuth or customer-owned OAuth
    client credentials. Token-only service accounts can retain `AuthMode.ApiKey` with the shared
    picker, as Coda does; `oauth-input` alone does not determine the authentication protocol.
-   Register a new token-only service ID and block type in `tokenCredentialIntegrationTypes` in
-   `packages/deployment-config/src/integration-availability.ts` so availability and integration
-   policy recognize the saved credential path.
+   Such a block needs no registration: `packages/deployment-config/src/integration-availability.ts`
+   maps every catalog entry with an `oauthServiceId` to its block type and marks an API-key block's
+   saved credential available without a deployment OAuth client.
    For OAuth integrations, this value lets the catalog discover the connection flow instead of
    routing "Add to Sim" to chat. Ensure the block has exactly one distinct OAuth `serviceId`
    matching the canonical service in `apps/sim/lib/oauth/oauth.ts`. The canonical service's

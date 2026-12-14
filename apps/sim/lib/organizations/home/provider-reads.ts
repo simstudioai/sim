@@ -1,8 +1,8 @@
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { toArray, toRecord } from '@sim/utils/object'
 import { compareStrings, truncate } from '@sim/utils/string'
 import { LRUCache } from 'lru-cache'
 import { secureFetchWithValidation } from '@/lib/core/security/input-validation.server'
-import { mapWithConcurrency } from '@/lib/core/utils/concurrency'
 import { hasRateLimitEvidence } from '@/lib/knowledge/documents/utils'
 import {
   HOME_CALENDAR_ATTENDEE_LIMIT,

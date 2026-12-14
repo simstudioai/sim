@@ -10,8 +10,8 @@ import { useFeatureAccessPrompt } from '@/app/(product)/_lib/data/requests'
 
 interface AccessRequiredProps {
   workspaceId: string
-  /** The permission-group flag that closes this tab. */
-  gate: 'hideTablesTab' | 'hideFilesTab' | 'hideKnowledgeBaseTab'
+  /** The permission-group config key that closes this tab. */
+  configKey: 'hideTablesTab' | 'hideFilesTab' | 'hideKnowledgeBaseTab'
   onRefresh: () => void
 }
 
@@ -19,9 +19,9 @@ interface AccessRequiredProps {
  * Why a workspace tab is closed to the viewer, with the request legacy's access boundary offers:
  * Request access, View request while one is pending, and Refresh access once it is allowed.
  */
-export function AccessRequired({ workspaceId, gate, onRefresh }: AccessRequiredProps) {
+export function AccessRequired({ workspaceId, configKey, onRefresh }: AccessRequiredProps) {
   const router = useRouter()
-  const prompt = useFeatureAccessPrompt(workspaceId, gate)
+  const prompt = useFeatureAccessPrompt(workspaceId, configKey)
   const [requesting, setRequesting] = useState(false)
   const viewRequest = (requestId: string) =>
     router.push(

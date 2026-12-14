@@ -17,7 +17,6 @@ import {
   SettingsSection,
 } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
-  buildRetentionUpdate,
   type DataRetentionResponse,
   hoursToDisplayDays,
   newOverrideDraft,
@@ -29,7 +28,8 @@ import {
   overridePolicySummary,
   overrideWorkspaceIds,
   type PolicyDraft,
-  type RetentionSnapshot,
+  type RetentionState,
+  retentionChanges,
   useOrganizationRetention,
   useOrganizationWorkspaces,
   useUpdateOrganizationRetention,
@@ -46,13 +46,20 @@ import { PolicyDetail } from '@/app/(product)/o/[organizationId]/settings/_compo
 /** The sub-view id of the organization's own policy; any other id is an override's workspace. */
 const ORGANIZATION_POLICY = 'organization'
 
-function snapshotFrom(data: DataRetentionResponse): RetentionSnapshot {
+/** A meeting period as the page shows it, or null where the organization has no meeting notes. */
+function meetingDays(hours: number | null | undefined): string | null {
+  return hours === undefined ? null : hoursToDisplayDays(hours)
+}
+
+function snapshotFrom(data: DataRetentionResponse): RetentionState {
   const rules = data.configured.piiRedaction?.rules ?? []
   const defaultRule = rules.find((rule) => rule.workspaceId === null)
   return {
     logDays: hoursToDisplayDays(data.effective.logRetentionHours),
     softDeleteDays: hoursToDisplayDays(data.effective.softDeleteRetentionHours),
     taskCleanupDays: hoursToDisplayDays(data.effective.taskCleanupHours),
+    transcriptDays: meetingDays(data.configured.meetingTranscriptRetentionHours),
+    deletedMeetingDays: meetingDays(data.configured.deletedMeetingRetentionHours),
     defaultPii: defaultRule
       ? { id: defaultRule.id, stages: normalizeRuleStages(defaultRule) }
       : null,
@@ -90,7 +97,7 @@ function retentionModel(data: DataRetentionResponse, workspaces: { id: string; n
 interface PolicyEditorProps {
   name: string
   organizationId: string
-  snapshot: RetentionSnapshot
+  snapshot: RetentionState
   original: PolicyDraft
   isNew: boolean
   workspaceOptions: WorkspaceOption[]
@@ -99,9 +106,8 @@ interface PolicyEditorProps {
 }
 
 /**
- * One policy's detail, edited in place. The whole document is one save: the route replaces each
- * key, so all of it is always sent. The draft is held only once edited, so a save that lands shows
- * the server's policy.
+ * One policy's detail, edited in place. A save sends only the settings it changed. The draft is
+ * held only once edited, so a save that lands shows the server's policy.
  */
 function PolicyEditor({
   name,
@@ -118,8 +124,9 @@ function PolicyEditor({
   const draft = edited ?? original
   const dirty = edited !== null && normalizePolicyDraft(edited) !== normalizePolicyDraft(original)
 
-  async function persist(next: RetentionSnapshot) {
-    await update.mutateAsync({ orgId: organizationId, settings: buildRetentionUpdate(next) })
+  /** Sends only what changed, so a save never replaces what another admin just saved. */
+  async function persist(next: RetentionState) {
+    await update.mutateAsync({ orgId: organizationId, settings: retentionChanges(snapshot, next) })
   }
 
   async function save() {
@@ -145,6 +152,7 @@ function PolicyEditor({
     <PolicyDetail
       name={name}
       draft={draft}
+      saved={original}
       isNew={isNew}
       dirty={dirty}
       isSaving={update.isPending}

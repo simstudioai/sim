@@ -62,7 +62,6 @@ const ORGANIZATION_SETTINGS: readonly string[] = [
   'sessions',
   'data-retention',
   'data-drains',
-  'whitelabeling',
   'admin',
   'mothership',
   'self-host',

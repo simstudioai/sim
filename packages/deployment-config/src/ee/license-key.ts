@@ -23,7 +23,6 @@ export const LICENSED_FEATURES = [
   'dataRetention',
   'dataDrains',
   'sessionPolicies',
-  'whitelabeling',
   'usageMonitoring',
 ] as const
 

@@ -20,6 +20,7 @@ import {
   useProviderModelLists,
 } from '@/app/(product)/_lib/data/access-control'
 import {
+  ModelVendorRow,
   PermissionBulkSelect,
   type PermissionControls,
   ProviderRow,
@@ -114,9 +115,11 @@ export function ProvidersTab({
       />
     )
   }
-  const filtered = model.providerIds
-    .filter((id) => !query || id.toLowerCase().includes(query))
-    .filter((id) => matchesStatusFilter(status, controls.getState({ kind: 'provider', id })))
+  const shown = (id: string, name: string) =>
+    (!query || `${name} ${id}`.toLowerCase().includes(query)) &&
+    matchesStatusFilter(status, controls.getState({ kind: 'provider', id }))
+  const filtered = model.providerIds.filter((id) => shown(id, model.providerName(id)))
+  const vendors = model.modelVendors.filter(({ id, name }) => shown(id, name))
   return (
     <SectionStack>
       <SettingsSection title='Agent default'>
@@ -142,16 +145,26 @@ export function ProvidersTab({
       >
         <StatusFilter value={status} onChange={onStatusChange} />
         <PermissionBulkSelect
-          targets={filtered.map((id) => ({ kind: 'provider', id }))}
+          targets={[...filtered, ...vendors.map(({ id }) => id)].map((id) => ({
+            kind: 'provider',
+            id,
+          }))}
           controls={controls}
         />
       </ControlBar>
       <SettingsList
         title='Providers'
-        empty={filtered.length === 0 ? { title: 'No matching providers' } : undefined}
+        empty={
+          filtered.length === 0 && vendors.length === 0
+            ? { title: 'No matching providers' }
+            : undefined
+        }
       >
         {filtered.map((providerId) => (
           <ProviderRow key={providerId} providerId={providerId} model={model} controls={controls} />
+        ))}
+        {vendors.map((vendor) => (
+          <ModelVendorRow key={vendor.id} vendor={vendor} controls={controls} />
         ))}
       </SettingsList>
     </SectionStack>

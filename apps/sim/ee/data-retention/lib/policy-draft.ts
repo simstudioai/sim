@@ -1,5 +1,4 @@
 import { generateId } from '@sim/utils/id'
-import type { UpdateOrganizationDataRetentionBody } from '@/lib/api/contracts/organization'
 import type { RetentionOverride } from '@/lib/api/contracts/primitives'
 import {
   type CustomPiiPattern,
@@ -11,9 +10,13 @@ import {
   type PiiStageKey,
   type PiiStagePolicy,
   type PiiStages,
-  sanitizeCustomPatterns,
-  stripNerEntities,
 } from '@/lib/guardrails/pii-entities'
+import {
+  daysToHours,
+  MAX_RETENTION_DAYS,
+  MIN_RETENTION_DAYS,
+  type RetentionState,
+} from '@/ee/data-retention/changes'
 
 /** Sentinel `RetentionSelect` value meaning "inherit the org-level value". */
 const INHERIT = 'inherit'
@@ -45,12 +48,6 @@ export function retentionSelectOptions(
   return isKnown ? withInherit : [...withInherit, { value, label: `${value} days (custom)` }]
 }
 
-interface PiiOverride {
-  id: string
-  workspaceId: string
-  stages: PiiStages
-}
-
 /**
  * Unified editable shape for one retention policy — the organization default
  * (`isOrgDefault`) or a workspace override. Retention fields hold
@@ -64,6 +61,9 @@ export interface PolicyDraft {
   logDays: string
   softDeleteDays: string
   taskCleanupDays: string
+  /** Meeting periods: organization defaults only, and null where there are no meeting notes. */
+  transcriptDays: string | null
+  deletedMeetingDays: string | null
   piiOverride: boolean
   piiStages: PiiStages
 }
@@ -74,20 +74,6 @@ export interface EditingPolicy {
   isNew: boolean
 }
 
-/** Everything one save writes: the route replaces each provided key, so all of it is always sent. */
-export interface RetentionSnapshot {
-  logDays: string
-  softDeleteDays: string
-  taskCleanupDays: string
-  defaultPii: Omit<PiiOverride, 'workspaceId'> | null
-  piiOverrides: PiiOverride[]
-  overrides: RetentionOverride[]
-}
-
-/** Day bounds the retention contract accepts (1 day … 5 years). */
-const MIN_RETENTION_DAYS = 1
-const MAX_RETENTION_DAYS = 1825
-
 /**
  * Hours → display days, clamped to the contract's range. Sub-day values would
  * otherwise round to `0` and be re-sent as `0`, wedging every save on the page.
@@ -97,23 +83,9 @@ function clampDisplayDays(hours: number): string {
   return String(Math.min(MAX_RETENTION_DAYS, Math.max(MIN_RETENTION_DAYS, days)))
 }
 
-/** Day count → hours. Throws rather than send a value the contract rejects. */
-function toRetentionHours(days: string): number {
-  const parsed = Number(days)
-  if (!Number.isFinite(parsed) || parsed < MIN_RETENTION_DAYS) {
-    throw new Error(`Invalid retention period: ${JSON.stringify(days)}`)
-  }
-  return Math.min(MAX_RETENTION_DAYS, Math.round(parsed)) * 24
-}
-
 export function hoursToDisplayDays(hours: number | null): string {
   if (hours === null) return 'never'
   return clampDisplayDays(hours)
-}
-
-function daysToHours(days: string): number | null {
-  if (days === 'never') return null
-  return toRetentionHours(days)
 }
 
 /** Override field: `INHERIT` ⇄ undefined, `'never'` ⇄ null (forever), day count ⇄ hours. */
@@ -173,6 +145,8 @@ export function normalizePolicyDraft(draft: PolicyDraft): string {
     logDays: draft.logDays,
     softDeleteDays: draft.softDeleteDays,
     taskCleanupDays: draft.taskCleanupDays,
+    transcriptDays: draft.transcriptDays,
+    deletedMeetingDays: draft.deletedMeetingDays,
     piiOverride: draft.piiOverride,
     piiStages: draft.piiOverride ? serializeStages(draft.piiStages) : [],
   })
@@ -185,24 +159,6 @@ export function stageHasContent(policy: PiiStagePolicy): boolean {
 
 function anyStageHasContent(stages: PiiStages): boolean {
   return PII_STAGES.some((key) => stageHasContent(stages[key]))
-}
-
-/** Persist-time guarantee that `enabled` mirrors "has content" for every stage. */
-function withSyncedEnabled(stages: PiiStages): PiiStages {
-  return PII_STAGES.reduce((acc, key) => {
-    // Block outputs are regex-only — strip any NER before persisting.
-    const entityTypes =
-      key === 'blockOutputs' ? stripNerEntities(stages[key].entityTypes) : stages[key].entityTypes
-    // Drop half-typed rows (empty regex) so the boundary contract never rejects the save.
-    const customPatterns = sanitizeCustomPatterns(stages[key].customPatterns)
-    acc[key] = {
-      ...stages[key],
-      entityTypes,
-      customPatterns,
-      enabled: entityTypes.length > 0 || customPatterns.length > 0,
-    }
-    return acc
-  }, {} as PiiStages)
 }
 
 /** Prune entity selections that the chosen language has no recognizer for. */
@@ -247,19 +203,25 @@ function dayValueLabel(days: string): string {
   return `${days}d`
 }
 
-export function orgPolicySummary(snapshot: RetentionSnapshot): string {
+export function orgPolicySummary(snapshot: RetentionState): string {
   const { defaultPii } = snapshot
   return [
     `Log ${dayValueLabel(snapshot.logDays)}`,
     `Soft-delete ${dayValueLabel(snapshot.softDeleteDays)}`,
     `Task ${dayValueLabel(snapshot.taskCleanupDays)}`,
+    ...(snapshot.transcriptDays === null
+      ? []
+      : [`Transcripts ${dayValueLabel(snapshot.transcriptDays)}`]),
+    ...(snapshot.deletedMeetingDays === null
+      ? []
+      : [`Deleted meetings ${dayValueLabel(snapshot.deletedMeetingDays)}`]),
     defaultPii && anyStageHasContent(defaultPii.stages)
       ? `PII: ${stageSummary(defaultPii.stages)}`
       : 'No PII',
   ].join(' · ')
 }
 
-export function overridePolicySummary(snapshot: RetentionSnapshot, workspaceId: string): string {
+export function overridePolicySummary(snapshot: RetentionState, workspaceId: string): string {
   const ov = snapshot.overrides.find((o) => o.workspaceId === workspaceId)
   const pii = snapshot.piiOverrides.find((p) => p.workspaceId === workspaceId)
   return [
@@ -270,37 +232,15 @@ export function overridePolicySummary(snapshot: RetentionSnapshot, workspaceId: 
   ].join(' · ')
 }
 
-/** The whole document one save sends. */
-export function buildRetentionUpdate(next: RetentionSnapshot): UpdateOrganizationDataRetentionBody {
-  const rules: { id: string; workspaceId: string | null; stages: PiiStages }[] =
-    next.piiOverrides.map((p) => ({
-      id: p.id,
-      workspaceId: p.workspaceId,
-      stages: withSyncedEnabled(p.stages),
-    }))
-  if (next.defaultPii) {
-    rules.unshift({
-      id: next.defaultPii.id,
-      workspaceId: null,
-      stages: withSyncedEnabled(next.defaultPii.stages),
-    })
-  }
-  return {
-    logRetentionHours: daysToHours(next.logDays),
-    softDeleteRetentionHours: daysToHours(next.softDeleteDays),
-    taskCleanupHours: daysToHours(next.taskCleanupDays),
-    retentionOverrides: next.overrides,
-    piiRedaction: { rules },
-  }
-}
-
-export function orgPolicyDraft(snapshot: RetentionSnapshot): PolicyDraft {
+export function orgPolicyDraft(snapshot: RetentionState): PolicyDraft {
   return {
     isOrgDefault: true,
     workspaceIds: [],
     logDays: snapshot.logDays,
     softDeleteDays: snapshot.softDeleteDays,
     taskCleanupDays: snapshot.taskCleanupDays,
+    transcriptDays: snapshot.transcriptDays,
+    deletedMeetingDays: snapshot.deletedMeetingDays,
     piiOverride: true,
     piiStages: snapshot.defaultPii?.stages ?? emptyPiiStages(),
   }
@@ -313,12 +253,14 @@ export function newOverrideDraft(): PolicyDraft {
     logDays: INHERIT,
     softDeleteDays: INHERIT,
     taskCleanupDays: INHERIT,
+    transcriptDays: null,
+    deletedMeetingDays: null,
     piiOverride: false,
     piiStages: emptyPiiStages(),
   }
 }
 
-export function overrideDraft(snapshot: RetentionSnapshot, workspaceId: string): PolicyDraft {
+export function overrideDraft(snapshot: RetentionState, workspaceId: string): PolicyDraft {
   const ov = snapshot.overrides.find((o) => o.workspaceId === workspaceId)
   const pii = snapshot.piiOverrides.find((p) => p.workspaceId === workspaceId)
   return {
@@ -327,18 +269,22 @@ export function overrideDraft(snapshot: RetentionSnapshot, workspaceId: string):
     logDays: hoursToOverrideValue(ov?.logRetentionHours),
     softDeleteDays: hoursToOverrideValue(ov?.softDeleteRetentionHours),
     taskCleanupDays: hoursToOverrideValue(ov?.taskCleanupHours),
+    transcriptDays: null,
+    deletedMeetingDays: null,
     piiOverride: Boolean(pii),
     piiStages: pii?.stages ?? emptyPiiStages(),
   }
 }
 
 /** The snapshot after saving the organization defaults: empty redaction stores no rule at all. */
-export function withOrgPolicy(snapshot: RetentionSnapshot, draft: PolicyDraft): RetentionSnapshot {
+export function withOrgPolicy(snapshot: RetentionState, draft: PolicyDraft): RetentionState {
   return {
     ...snapshot,
     logDays: draft.logDays,
     softDeleteDays: draft.softDeleteDays,
     taskCleanupDays: draft.taskCleanupDays,
+    transcriptDays: draft.transcriptDays,
+    deletedMeetingDays: draft.deletedMeetingDays,
     defaultPii: anyStageHasContent(draft.piiStages)
       ? { id: snapshot.defaultPii?.id ?? generateId(), stages: draft.piiStages }
       : null,
@@ -347,9 +293,9 @@ export function withOrgPolicy(snapshot: RetentionSnapshot, draft: PolicyDraft): 
 
 /** The snapshot after saving a workspace override, which may have moved to other workspaces. */
 export function withOverridePolicy(
-  snapshot: RetentionSnapshot,
+  snapshot: RetentionState,
   editing: EditingPolicy
-): RetentionSnapshot {
+): RetentionState {
   const { draft, original } = editing
   const ids = draft.workspaceIds
   const clearIds = new Set([...original.workspaceIds, ...ids])
@@ -381,9 +327,9 @@ export function withOverridePolicy(
 
 /** The snapshot after removing an override from the workspaces it originally covered. */
 export function withoutOverride(
-  snapshot: RetentionSnapshot,
+  snapshot: RetentionState,
   workspaceIds: readonly string[]
-): RetentionSnapshot {
+): RetentionState {
   const idSet = new Set(workspaceIds)
   return {
     ...snapshot,
@@ -393,7 +339,7 @@ export function withoutOverride(
 }
 
 /** Every workspace holding an override of either kind. */
-export function overrideWorkspaceIds(snapshot: RetentionSnapshot): string[] {
+export function overrideWorkspaceIds(snapshot: RetentionState): string[] {
   return Array.from(
     new Set([
       ...snapshot.overrides.map((o) => o.workspaceId),

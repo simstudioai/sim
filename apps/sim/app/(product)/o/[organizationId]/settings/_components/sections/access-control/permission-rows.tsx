@@ -19,6 +19,7 @@ import {
   type EditorBlock,
   type EditorModel,
   inheritedPermissionResolvers,
+  type ModelVendor,
   ORGANIZATION_SCOPED_FEATURE_NOTE,
   type PermissionGroupAccessState,
   type PermissionGroupPlatformFeature,
@@ -284,6 +285,18 @@ export function ProviderRow({ providerId, model, controls }: ProviderRowProps) {
         />
       )}
     </PermissionRow>
+  )
+}
+
+/** Edits a vendor of non-chat models, which has no model choices of its own. */
+export function ModelVendorRow({ vendor, controls }: ControlsProps & { vendor: ModelVendor }) {
+  return (
+    <PermissionRow
+      target={{ kind: 'provider', id: vendor.id }}
+      label={vendor.name}
+      description={vendor.description}
+      controls={controls}
+    />
   )
 }
 

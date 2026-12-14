@@ -39,7 +39,7 @@ const SCAN_DIRS = [
   'apps/sim/lib/auth/connectors',
   'apps/sim/lib/credential-groups',
   'apps/sim/lib/credentials',
-  'apps/sim/lib/data-drains',
+  'apps/sim/ee/data-drains/lib',
   'apps/sim/lib/embeddings',
   'apps/sim/lib/internal',
   'apps/sim/lib/knowledge',

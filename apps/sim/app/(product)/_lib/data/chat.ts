@@ -11,6 +11,7 @@ import { desktopChatScopeId } from '@/lib/desktop/chat-scope'
 import { knowledgeDocumentLink } from '@/lib/knowledge/search/source-url'
 import type { ChatMessage, ChatRequestMode } from '@/lib/mothership/chat/types'
 import type { MothershipResource } from '@/lib/mothership/resources/types'
+import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import { finishTerminalHandoff, isTerminalAvailable } from '@/lib/terminal/transport'
 import { toast } from '@/lib/toast/sink'
 import { draftToSend } from '@/app/(product)/_lib/data/chat-draft'
@@ -26,6 +27,7 @@ import type {
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { plural } from '@/app/(product)/_lib/shared/plural'
+import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import { getMothershipUseChatOptions, useChat } from '@/hooks/mothership-chat/use-chat'
 import {
   useChatResourcePanel,
@@ -179,13 +181,20 @@ interface LiveChatOptions {
   /** The chat to open; absent for a new one, which belongs to the organization. */
   opened?: OpenedChat
   requestMode: ChatRequestMode
+  /**
+   * The page a chat is embedded in beside its own subject, such as a meeting's Ask tab: a finished
+   * turn's notification returns there, and with no panel beside it the chat projects no desktop
+   * tabs, keeps no resource in that page's address and opens no resources. Its replies can only be
+   * copied: no rating or fork carries their text out of the chat, since they quote the subject.
+   */
+  embeddedAt?: string
 }
 
 /**
  * Drives the existing chat hook for a Platform surface. Every send, steer, stream, stop and
  * reconnect rule stays in `useChat`; this module only supplies this app's URLs and projects its state.
  */
-export function useLiveChatRuntime({ opened, requestMode }: LiveChatOptions) {
+export function useLiveChatRuntime({ opened, requestMode, embeddedAt }: LiveChatOptions) {
   const surface = useOrganization()
   const { organization } = surface
   const pathFor = (id: string) => surfaceHref(surface, `/chat/${id}`)
@@ -203,9 +212,14 @@ export function useLiveChatRuntime({ opened, requestMode }: LiveChatOptions) {
         const resource = controller.activeResourceState[0]
         return `${pathFor(id)}${resource ? `?resource=${encodeURIComponent(resource)}` : ''}`
       },
-      onResourceEvent: controller.onResourceEvent,
-      activeResourceState: controller.activeResourceState,
+      ...(embeddedAt
+        ? { notificationRoute: embeddedAt }
+        : {
+            onResourceEvent: controller.onResourceEvent,
+            activeResourceState: controller.activeResourceState,
+          }),
     }),
+    ...(embeddedAt ? { projectsDesktopTabs: false } : {}),
   })
   const panel = useChatResourcePanel(chat, controller, session?.user?.id)
   const streaming = chat.isSending || chat.isReconnecting
@@ -270,12 +284,16 @@ export function useLiveChatRuntime({ opened, requestMode }: LiveChatOptions) {
   const awaitingIds = useToolPermissionStore((state) => state.awaitingIds)
   const submittedIds = useToolPermissionStore((state) => state.submittedIds)
   const { mutateAsync: decideToolPermissions } = useDecideToolPermissions()
+  // A workspace's permission group can withhold remembering a tool; the server then asks again.
+  const permissionConfig = useUserPermissionConfig(opened?.workspaceId).data?.config ?? null
+  const rememberable = !capabilityDeniedBy('copilot.tool_auto_approval', permissionConfig)
   const approvals = useMemo(
     () => ({
       outstanding: awaitingIds.filter((id) => !submittedIds.includes(id)),
       submitted: submittedIds,
+      rememberable,
     }),
-    [awaitingIds, submittedIds]
+    [awaitingIds, submittedIds, rememberable]
   )
   const decideTools = useCallback(
     async (ids: readonly string[], decision: ToolDecision): Promise<'ok' | 'gone'> => {
@@ -356,40 +374,48 @@ export function useLiveChatRuntime({ opened, requestMode }: LiveChatOptions) {
     registerApproval,
     decideTools,
     review,
-    openResource,
-    viewSources: (turnId, requestId) =>
-      panel.addResourceFromUser({
-        type: 'sources',
-        id: 'cited-sources',
-        title: 'Sources',
-        sources: { messageId: turnId, ...(requestId ? { requestId } : {}) },
-      }),
+    openResource: embeddedAt ? undefined : openResource,
+    viewSources: embeddedAt
+      ? undefined
+      : (turnId, requestId) =>
+          panel.addResourceFromUser({
+            type: 'sources',
+            id: 'cited-sources',
+            title: 'Sources',
+            sources: { messageId: turnId, ...(requestId ? { requestId } : {}) },
+          }),
     finishTerminalHandoff: isTerminalAvailable()
       ? (terminalId) => {
           void finishTerminalHandoff(terminalId, desktopChatScopeId('', chat.resolvedChatId))
         }
       : undefined,
-    rate: async ({ query, response, positive, details }) => {
-      if (!chat.resolvedChatId) return
-      await submitFeedback.mutateAsync({
-        chatId: chat.resolvedChatId,
-        userQuery: query,
-        agentResponse: response,
-        isPositiveFeedback: positive,
-        feedback: details,
-      })
-    },
-    fork: async (turnId) => {
-      if (!chat.resolvedChatId) return
-      const result = await forkChat.mutateAsync({
-        chatId: chat.resolvedChatId,
-        upToMessageId: turnId,
-      })
-      if (result.failedFileCopies) {
-        toast.warning(`${plural(result.failedFileCopies, 'file')} could not be copied to the fork`)
-      }
-      router.push(pathFor(result.id))
-    },
+    rate: embeddedAt
+      ? undefined
+      : async ({ query, response, positive, details }) => {
+          if (!chat.resolvedChatId) return
+          await submitFeedback.mutateAsync({
+            chatId: chat.resolvedChatId,
+            userQuery: query,
+            agentResponse: response,
+            isPositiveFeedback: positive,
+            feedback: details,
+          })
+        },
+    fork: embeddedAt
+      ? undefined
+      : async (turnId) => {
+          if (!chat.resolvedChatId) return
+          const result = await forkChat.mutateAsync({
+            chatId: chat.resolvedChatId,
+            upToMessageId: turnId,
+          })
+          if (result.failedFileCopies) {
+            toast.warning(
+              `${plural(result.failedFileCopies, 'file')} could not be copied to the fork`
+            )
+          }
+          router.push(pathFor(result.id))
+        },
   }
   return { runtime, chat, panel, controller }
 }

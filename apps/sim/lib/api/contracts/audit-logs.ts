@@ -55,6 +55,7 @@ const enterpriseAuditLogEntrySchema = z.object({
   metadata: z.unknown(),
   createdAt: z.string(),
 })
+export type EnterpriseAuditLogEntry = z.output<typeof enterpriseAuditLogEntrySchema>
 
 const listAuditLogsResponseSchema = z.object({
   success: z.boolean(),

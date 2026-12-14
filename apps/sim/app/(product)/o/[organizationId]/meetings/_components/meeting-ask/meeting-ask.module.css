@@ -1,0 +1,6 @@
+/* The conversation fills the panel, its thread scrolling over the docked composer. */
+.ask {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-block-size: 0;
+}

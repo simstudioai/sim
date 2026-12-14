@@ -24,7 +24,6 @@ import {
   useCanPublishCustomBlock,
   useCustomBlocks,
   useSettingsSearch,
-  useWhitelabelSettings,
   useWorkspacesQuery,
 } from '@/app/(product)/_lib/data/custom-blocks'
 import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
@@ -40,7 +39,7 @@ function blockGlyph(name: string, iconUrl: string | null) {
 
 /** The organization's custom blocks available here, and publishing a workflow as one. */
 export default function CustomBlocksSection({ workspaceId }: WorkspaceSettingsSectionProps) {
-  const { canMutate: canAdmin, hostContext } = useWorkspaceSettingsSection(
+  const { canMutate: canAdmin } = useWorkspaceSettingsSection(
     workspaceId,
     'custom-blocks'
   )
@@ -50,13 +49,6 @@ export default function CustomBlocksSection({ workspaceId }: WorkspaceSettingsSe
   const blocksLoading = blocksQuery.isPending || blocksQuery.isPlaceholderData
   const workspacesQuery = useWorkspacesQuery()
   const workspaces = workspacesQuery.data ?? []
-  // A block without an uploaded icon shows the host organization's logo, as the legacy branding did.
-  const { data: whitelabel } = useWhitelabelSettings(
-    hostContext?.viewer.isHostOrganizationMember
-      ? (hostContext.hostOrganizationId ?? undefined)
-      : undefined
-  )
-  const fallbackIconUrl = whitelabel?.settings.logoUrl ?? null
 
   // Publishing needs administration of a source workspace in this organization.
   const currentOrgId = workspaces.find((w) => w.id === workspaceId)?.organizationId ?? null
@@ -171,7 +163,7 @@ export default function CustomBlocksSection({ workspaceId }: WorkspaceSettingsSe
                   {filtered.map((block) => (
                     <ActivityRow
                       key={block.id}
-                      leading={blockGlyph(block.name, block.iconUrl || fallbackIconUrl)}
+                      leading={blockGlyph(block.name, block.iconUrl || null)}
                       title={block.name}
                       detail={block.description || undefined}
                       textMetadata={block.enabled ? undefined : 'Disabled'}

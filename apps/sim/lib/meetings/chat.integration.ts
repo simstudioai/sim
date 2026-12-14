@@ -23,7 +23,6 @@ import { eq, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
-import { copilotChatsSource } from '@/lib/data-drains/sources/copilot-chats'
 import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
 import { openMeetingChat } from '@/lib/meetings/application/chat'
 import {
@@ -60,8 +59,8 @@ import { runHeadlessCopilotLifecycle } from '@/lib/mothership/request/lifecycle/
 import type { StreamEvent } from '@/lib/mothership/request/types'
 import { executeTool } from '@/lib/mothership/tool-executor'
 import { executeSimControl } from '@/lib/mothership/transport/control'
-import { GET as listTrayChats } from '@/app/api/copilot/chats/route'
 import { POST as readLiveReferencesRoute } from '@/app/api/mothership/live-references/route'
+import { copilotChatsSource } from '@/ee/data-drains/lib/sources/copilot-chats'
 
 const { flags, worker, session } = vi.hoisted(() => ({
   flags: { meetings: true },
@@ -898,15 +897,6 @@ describe('where it appears', () => {
           includePlanChats: true,
           limit: 50,
         })
-      ).map(({ id }) => id),
-      tray: (
-        (
-          await (
-            await listTrayChats(new NextRequest('http://localhost/api/copilot/chats'), {
-              params: Promise.resolve({}),
-            })
-          ).json()
-        ).chats as { id: string }[]
       ).map(({ id }) => id),
       history: (
         await listMyChatHistory.execute({ principal: as(owner), input: { organizationId } })

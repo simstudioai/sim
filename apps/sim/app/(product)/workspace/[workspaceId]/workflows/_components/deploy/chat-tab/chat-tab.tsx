@@ -19,7 +19,6 @@ import { generatePassword } from '@sim/utils/random'
 import {
   type AuthType,
   buildChatDeploymentUrl,
-  getPasswordHelperText,
   useRevealChatPassword,
   validateAllowlistEntry,
 } from '@/app/(product)/_lib/data/workflow-deploy'
@@ -241,7 +240,7 @@ function PasswordField({
   const [current, setCurrent] = useState<string | null>(null)
   const shown = current ?? value
   const fetchesCurrent = canReveal && Boolean(chatId) && keepsCurrent
-  const hint = getPasswordHelperText(keepsCurrent)
+  const hint = keepsCurrent ? 'Leave empty to keep the current password' : undefined
   const fieldError =
     error ?? (canReveal && reveal.isError ? 'Failed to load the current password' : undefined)
 

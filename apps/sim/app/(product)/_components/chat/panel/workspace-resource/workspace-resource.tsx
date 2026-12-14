@@ -76,7 +76,7 @@ export function ResourceView({ resource, workspaceId }: WorkspaceResourceProps) 
   switch (resource.type) {
     case 'file':
       return (
-        <AccessBoundary workspaceId={workspaceId} gate='hideFilesTab' current='files' layout='fill'>
+        <AccessBoundary workspaceId={workspaceId} configKey='hideFilesTab' current='files' layout='fill'>
           <WorkspaceRealtime>
             <FileView
               key={resource.id}
@@ -91,7 +91,7 @@ export function ResourceView({ resource, workspaceId }: WorkspaceResourceProps) 
       return (
         <AccessBoundary
           workspaceId={workspaceId}
-          gate='hideTablesTab'
+          configKey='hideTablesTab'
           current='tables'
           layout='canvas'
         >
@@ -104,7 +104,7 @@ export function ResourceView({ resource, workspaceId }: WorkspaceResourceProps) 
       return (
         <AccessBoundary
           workspaceId={workspaceId}
-          gate='hideKnowledgeBaseTab'
+          configKey='hideKnowledgeBaseTab'
           current='knowledge'
           layout='fill'
         >

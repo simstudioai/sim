@@ -37,7 +37,7 @@ import {
 import { ensureOrganizationForTeamSubscription } from '@/lib/billing/organization'
 import { createOrganizationWithOwner } from '@/lib/billing/organizations/create-organization'
 import {
-  addUserToOrganization,
+  ensureUserInOrganization,
   ensureUserInOrganizationTx,
   removeUserFromOrganization,
 } from '@/lib/billing/organizations/membership'
@@ -443,7 +443,7 @@ describe('joining another organization', () => {
     if (provisioned.status !== 'provisioned') throw new Error('expected provisioning')
     const content = await createOrganizationContent(joinerId, provisioned.organizationId)
 
-    const joined = await addUserToOrganization({
+    const joined = await ensureUserInOrganization({
       actor: { type: 'system', name: 'Test' },
       userId: joinerId,
       organizationId: teamId,
@@ -490,7 +490,7 @@ describe('joining another organization', () => {
       slug: `second-${generateId()}`.toLowerCase(),
     })
 
-    const joined = await addUserToOrganization({
+    const joined = await ensureUserInOrganization({
       actor: { type: 'system', name: 'Test' },
       userId: firstOwnerId,
       organizationId: secondTeamId,
@@ -742,7 +742,7 @@ describe('leaving a team', () => {
       name: 'Left Team',
       slug: `left-${generateId()}`.toLowerCase(),
     })
-    const joined = await addUserToOrganization({
+    const joined = await ensureUserInOrganization({
       actor: { type: 'system', name: 'Test' },
       userId: leaverId,
       organizationId: teamId,
@@ -874,7 +874,7 @@ describe('joining another organization over colliding content', () => {
     const provisioned = await provisionPersonalOrganization(ownerId)
     if (provisioned.status !== 'provisioned') throw new Error('expected provisioning')
 
-    const joined = await addUserToOrganization({
+    const joined = await ensureUserInOrganization({
       actor: { type: 'system', name: 'Test' },
       userId: outsiderId,
       organizationId: provisioned.organizationId,

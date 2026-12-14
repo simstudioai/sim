@@ -178,8 +178,8 @@ function arrowTarget(tree: HTMLElement, from: HTMLElement, key: string): HTMLEle
 
 interface OrgChartProps {
   branch: ChartBranch
-  /** Reports per page: four on a wide screen, one on a phone. */
-  pageSize: number
+  /** How many pages the person's reports span: four a page on a wide screen, one on a phone. */
+  pageCount: number
   links: PersonLinks
   onFocus: (memberId: string) => void
   onPageChange: (page: number) => void
@@ -194,7 +194,7 @@ interface OrgChartProps {
  */
 export function OrgChart({
   branch,
-  pageSize,
+  pageCount,
   links,
   onFocus,
   onPageChange,
@@ -239,7 +239,6 @@ export function OrgChart({
     next.focus()
   }
 
-  const pageCount = Math.ceil(totalReports / pageSize)
   return (
     <section ref={tree} className={styles.tree} aria-label='Org chart' onKeyDown={onKeyDown}>
       <div className={styles.branch}>

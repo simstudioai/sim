@@ -33,6 +33,7 @@ import { useCreateConnector } from '@/hooks/queries/kb/connectors'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 import { useSourceAccounts } from '@/hooks/queries/source-accounts'
 import { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-triggers'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useOAuthReturnForKBConnectors } from '@/hooks/use-oauth-return'
 import { useConnectorSetupStore } from '@/stores/connector-setup/store'
 
@@ -89,6 +90,7 @@ export function useAddConnectorForm({
   const [step, setStep] = useState<'select-type' | 'configure'>(() =>
     initialType ? 'configure' : 'select-type'
   )
+  const { isCapabilityAllowed } = usePermissionConfig()
   const connectorAccess = useKnowledgeConnectorAccess({
     scope,
     enabled: step === 'select-type',
@@ -202,6 +204,8 @@ export function useAddConnectorForm({
   )
   const requiresServiceAccount =
     accessMode === 'admin' && connectorConfig?.auth.mode === 'oauth' && !canConnectOAuth
+  /** A group that withholds personal credentials leaves the viewer only the accounts already shared. */
+  const canAddOAuthAccount = canConnectOAuth && isCapabilityAllowed('credentials.personal')
   const serviceAccount = connectorServiceAccount({
     connectorConfig,
     providerId,
@@ -435,7 +439,7 @@ export function useAddConnectorForm({
     setSelectedCredentialId,
     contentCredentialId,
     setContentCredentialId,
-    canConnectOAuth,
+    canConnectOAuth: canAddOAuthAccount,
     serviceAccount,
     showCredentialPicker,
     config,

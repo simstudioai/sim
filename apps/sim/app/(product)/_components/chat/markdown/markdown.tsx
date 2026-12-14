@@ -8,8 +8,8 @@ import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { PageOverflow } from '@sim/emcn-platform/page-column'
 import { Streamdown } from 'streamdown'
 import styles from '@/app/(product)/_components/chat/markdown/markdown.module.css'
-import { onExternalLinkClick } from '@/app/(product)/_lib/data/external-link'
 import { extractTextContent } from '@/app/(product)/_lib/data/node-text'
+import { useSourceLinkClick } from '@/app/(product)/_lib/data/source-links'
 
 interface ContentProps {
   children?: ReactNode
@@ -45,13 +45,14 @@ function CodeBlock({ children }: ContentProps) {
 
 /** A link the response returns: the link glyph, then its text in the accent ink (L523). */
 function Link({ children, href }: ContentProps & { href?: string }) {
+  const onClick = useSourceLinkClick({ url: href, title: extractTextContent(children) })
   return (
     <a
       className={styles.link}
       href={href}
       target='_blank'
       rel='noopener noreferrer'
-      onClick={(event) => onExternalLinkClick(event, href)}
+      onClick={onClick}
     >
       <Icon name='link' />
       {children}

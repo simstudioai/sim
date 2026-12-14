@@ -1,12 +1,11 @@
 import type { SettingsFixtureState } from '@/app/(product)/_fixtures/settings/state'
-import { whitelabelFixture } from '@/app/(product)/_fixtures/settings/whitelabeling'
 
 export const settingsWorkspaces = [
   { id: '32e2f8a8-c088-4968-ba70-498e182d8e71', name: 'Workspace' },
   { id: 'd22aaa4d-3a8e-4b8b-abb4-17cc320707f6', name: 'Finance' },
 ]
 export async function organizationFixture(
-  request: Request,
+  _request: Request,
   path: string,
   state: SettingsFixtureState
 ): Promise<unknown> {
@@ -28,5 +27,4 @@ export async function organizationFixture(
     }
   if (base === '/workspaces') return { workspaces }
   if (base === '/api/invitations') return { invitations: [] }
-  if (base === '/whitelabel') return whitelabelFixture(request, state)
 }

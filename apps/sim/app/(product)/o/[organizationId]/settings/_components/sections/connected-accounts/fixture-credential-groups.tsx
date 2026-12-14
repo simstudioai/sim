@@ -118,9 +118,12 @@ export function FixtureCredentialGroups({ data }: { data: CredentialGroupsFixtur
           ...emails.map((email) => ({
             id: email,
             email,
-            revoked: false,
+            status: 'invited' as const,
             accounts:
               current.people.find((person) => person.email.toLowerCase() === email)?.accounts ?? [],
+            requestedByWorkflow: false,
+            emailed: true,
+            remindable: true,
           })),
         ],
       }))
@@ -133,7 +136,9 @@ export function FixtureCredentialGroups({ data }: { data: CredentialGroupsFixtur
       update((current) => ({
         ...current,
         people: current.people.map((person) =>
-          person.id === personId ? { ...person, revoked: true, accounts: [] } : person
+          person.id === personId
+            ? { ...person, status: 'revoked' as const, accounts: [], remindable: false }
+            : person
         ),
       })),
     saveGrants: async (grants) => update((current) => ({ ...current, grants })),

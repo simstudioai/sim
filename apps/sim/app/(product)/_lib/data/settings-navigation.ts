@@ -80,12 +80,6 @@ const LIVE_SETTINGS = [
         description: 'See how your organization uses Sim',
       },
       {
-        key: 'whitelabeling',
-        title: 'White-labeling',
-        icon: 'I036',
-        description: 'Brand Sim for your organization',
-      },
-      {
         key: 'recently-deleted',
         title: 'Recently deleted',
         icon: 'I053',

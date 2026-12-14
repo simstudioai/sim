@@ -24,13 +24,14 @@ export function useCredentialGroupPeopleSearch() {
 /** The live roster, a page at a time, matching the URL's search. */
 export function useLiveCredentialGroupPeople(
   organizationId: string,
+  configured: readonly string[],
   enabled: boolean
 ): CredentialGroupPeople {
   const [search] = useCredentialGroupPeopleSearch()
   const people = useOrganizationAccountPeople(organizationId, search.trim(), enabled)
   return {
-    rows: (people.data?.pages.flatMap((page) => page.enrollments) ?? []).map(
-      toCredentialGroupPerson
+    rows: (people.data?.pages.flatMap((page) => page.enrollments) ?? []).map((person) =>
+      toCredentialGroupPerson(person, configured)
     ),
     pending: people.isPending,
     failure:

@@ -93,11 +93,22 @@ const EXEMPT_ANNOTATION = 'permission-group-exempt:'
 const MAX_ANNOTATION_LOOKBACK = 3
 /** Where a page decides what to offer. API routes are the server's half, checked above. */
 const PAGE_ROOTS = ['apps/sim/app', 'apps/sim/components', 'apps/sim/hooks']
-const API_ROOT = 'apps/sim/app/api/'
+/**
+ * Under the page roots but not pages: the API, the permission-group editor (which names every key
+ * to edit it, not to gate anything) and the Platform's example data.
+ */
+const NOT_PAGES = [
+  'apps/sim/app/api/',
+  'apps/sim/app/(product)/o/[organizationId]/settings/_components/sections/access-control/',
+  'apps/sim/app/(product)/_fixtures/',
+]
 
 /** Capabilities no page reads, each with how the interface stays honest without it. */
 const NO_PAGE_READS: Readonly<Record<string, string>> = {
   'workspace.create': 'the server sends the creation policy the create buttons read',
+  'inbox.use': 'the Platform has no inbox page; every inbox route refuses on the server',
+  'integrations.manage':
+    "the server resolves the integration access the Connect pages and the organization surface's canConnectSearchIntegrations read",
   'organization.member_directory': 'the server leaves other members out of the rosters it returns',
   'cli.use': 'the CLI sign-in page exists only to approve, and shows the refusal in place',
   'oauth_apps.use': 'refused at OAuth consent; pages read the organization context instead',
@@ -737,7 +748,7 @@ function main(): void {
   }
 
   const pageSources = PAGE_ROOTS.flatMap((root) => walk(join(ROOT, root), [], /\.tsx?$/))
-    .filter((file) => !relative(ROOT, file).startsWith(API_ROOT))
+    .filter((file) => !NOT_PAGES.some((root) => relative(ROOT, file).startsWith(root)))
     .map((file) => readFileSync(file, 'utf8'))
   const { unread, stale } = findPageReadGaps(rules, pageSources, NO_PAGE_READS)
   for (const capability of unread) {

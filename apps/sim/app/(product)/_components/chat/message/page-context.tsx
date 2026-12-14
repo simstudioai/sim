@@ -43,7 +43,7 @@ export function PageContext({ snapshot, label }: PageContextProps) {
         open={open}
         title={title}
         accessibleName='Page context'
-        description={snapshot.truncated ? `${hostname} · Partial capture` : hostname}
+        description={snapshot.truncated ? `${hostname} · Some page text was left out` : hostname}
         onClose={() => setOpen(false)}
       >
         <p className={styles.pageContextText} data-type='T043'>

@@ -198,6 +198,8 @@ interface PolicyDetailProps {
   /** The override's workspace as its row names it; the organization's policy needs none. */
   name: string
   draft: PolicyDraft
+  /** The policy as saved, so a shortened meeting period can say what it deletes. */
+  saved: PolicyDraft
   isNew: boolean
   dirty: boolean
   isSaving: boolean
@@ -214,6 +216,26 @@ const RETENTION_FIELDS = [
   { key: 'softDeleteDays', label: 'Soft deletion cleanup' },
   { key: 'taskCleanupDays', label: 'Task cleanup' },
 ] as const
+
+/** Organization-default periods that exist only where the organization has meeting notes. */
+const MEETING_FIELDS = [
+  {
+    key: 'transcriptDays',
+    label: 'Meeting transcripts',
+    consequence: 'Transcripts of older meetings will be permanently deleted',
+  },
+  {
+    key: 'deletedMeetingDays',
+    label: 'Deleted meetings',
+    consequence: 'Older deleted meetings will be permanently deleted',
+  },
+] as const
+
+/** Whether `days` keeps less than the saved period, which permanently deletes what falls outside it. */
+function shortensRetention(days: string, savedDays: string | null): boolean {
+  if (days === 'never' || savedDays === null) return false
+  return savedDays === 'never' || Number(days) < Number(savedDays)
+}
 
 interface AddOverrideProps {
   dirty: boolean
@@ -238,6 +260,7 @@ function AddOverride({ dirty, isSaving, disabled, onDiscard, onSave }: AddOverri
 export function PolicyDetail({
   name,
   draft,
+  saved,
   isNew,
   dirty,
   isSaving,
@@ -311,6 +334,20 @@ export function PolicyDetail({
                 onValueChange={(value) => onChange({ ...draft, [key]: value })}
               />
             ))}
+            {MEETING_FIELDS.map(({ key, label, consequence }) => {
+              const days = draft[key]
+              if (days === null) return null
+              return (
+                <SelectField
+                  key={key}
+                  label={label}
+                  options={retentionSelectOptions(days, false)}
+                  value={days}
+                  hint={shortensRetention(days, saved[key]) ? consequence : undefined}
+                  onValueChange={(value) => onChange({ ...draft, [key]: value })}
+                />
+              )
+            })}
           </FieldStack>
         </SettingsSection>
         <SettingsSection title='PII redaction'>

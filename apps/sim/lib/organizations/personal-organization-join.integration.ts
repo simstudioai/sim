@@ -40,7 +40,7 @@ import {
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import {
-  addUserToOrganization,
+  ensureUserInOrganization,
   ensureUserInOrganizationTx,
 } from '@/lib/billing/organizations/membership'
 import { tryAcquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
@@ -174,7 +174,7 @@ describe('joining a team from a personal organization', () => {
       tenantId: `tenant-${generateId()}`,
     })
 
-    const joined = await addUserToOrganization({
+    const joined = await ensureUserInOrganization({
       actor: { type: 'system', name: 'Test' },
       userId: joinerId,
       organizationId: teamId,
@@ -204,7 +204,7 @@ describe('auditing a personal organization’s retirement', () => {
     const personalId = await personalOrganizationOf(joinerId)
     await db.insert(copilotChats).values({ userId: joinerId, organizationId: personalId })
 
-    await addUserToOrganization({
+    await ensureUserInOrganization({
       actor: { type: 'system', name: 'Test' },
       userId: joinerId,
       organizationId: teamId,
@@ -239,7 +239,7 @@ describe('auditing a personal organization’s retirement', () => {
     const teamId = await team(adminId)
     const personalId = await personalOrganizationOf(joinerId)
 
-    await addUserToOrganization({
+    await ensureUserInOrganization({
       actor: { type: 'user', userId: adminId },
       userId: joinerId,
       organizationId: teamId,
@@ -336,7 +336,7 @@ describe('joining a team while the personal organization is still being written 
     })
     await inserted
 
-    const join = addUserToOrganization({
+    const join = ensureUserInOrganization({
       actor: { type: 'system', name: 'Test' },
       userId: joinerId,
       organizationId: teamId,
@@ -388,7 +388,7 @@ describe('joining a team while the personal organization is still being written 
         skipSeatValidation: true,
       })
     )
-    const second = addUserToOrganization({
+    const second = ensureUserInOrganization({
       actor: { type: 'system', name: 'Test' },
       userId: joinerId,
       organizationId: secondTeamId,
@@ -488,7 +488,7 @@ describe('joining a team while an invitation into a personal workspace is being 
       })
       await tx.execute(sql`SELECT id FROM workspace WHERE id = ${personalWorkspace.id} FOR UPDATE`)
     })
-    const join = addUserToOrganization({
+    const join = ensureUserInOrganization({
       actor: { type: 'system', name: 'Test' },
       userId: joinerId,
       organizationId: teamId,
@@ -707,7 +707,7 @@ describe('starting a team from a personal organization while it is being changed
     await personalOrganizationOf(ownerId)
     const teamId = await team(await createUser())
     expect(
-      await addUserToOrganization({
+      await ensureUserInOrganization({
         actor: { type: 'system', name: 'Test' },
         userId: ownerId,
         organizationId: teamId,

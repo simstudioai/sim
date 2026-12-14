@@ -14,9 +14,11 @@ import { useAccountEmail, useResetPasswordAction } from '@/app/(product)/_lib/sh
 import { AuthorizedApps } from '@/app/(product)/o/[organizationId]/settings/_components/sections/account/authorized-apps'
 import { DeleteAccount } from '@/app/(product)/o/[organizationId]/settings/_components/sections/account/delete-account'
 import { OrganizationAccounts } from '@/app/(product)/o/[organizationId]/settings/_components/sections/account/organization-accounts'
+import { TwoFactorRow } from '@/app/(product)/o/[organizationId]/settings/_components/sections/account/two-factor'
 
 interface AccountSettingsRowsProps {
-  /** Leaves Reset password, Sign out and Delete account unavailable, where nothing could run them. */
+  organizationId: string
+  /** Leaves two-factor, Reset password, Sign out and Delete account unavailable, where nothing could run them. */
   actionsUnavailable?: boolean
   authorizedAppsHref: string
   organizationAccountsHref: string
@@ -57,6 +59,7 @@ export function AccountSettingsSubview({ view, backHref }: AccountSettingsSubvie
 
 /** A signed-in viewer's account rows; the route renders them only for a signed-in viewer. */
 export function AccountSettingsRows({
+  organizationId,
   actionsUnavailable,
   authorizedAppsHref,
   organizationAccountsHref,
@@ -83,6 +86,7 @@ export function AccountSettingsRows({
           Manage
         </Button>
       </SettingsRow>
+      <TwoFactorRow organizationId={organizationId} unavailable={actionsUnavailable} />
       <SettingsRow label='Reset password' description='Email yourself a password reset link'>
         <Button
           size='sm'

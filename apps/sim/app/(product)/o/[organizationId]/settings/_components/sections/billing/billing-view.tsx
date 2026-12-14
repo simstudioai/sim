@@ -1,6 +1,8 @@
 'use client'
 
+import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
 import { Icon } from '@sim/emcn/icon'
@@ -25,6 +27,12 @@ import {
   CreditUsage,
   CreditUsageGlance,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/billing/credit-usage'
+import {
+  type SponsorshipChoice,
+  SponsorshipDialogs,
+  SponsorshipNotice,
+  SponsorshipRows,
+} from '@/app/(product)/o/[organizationId]/settings/_components/sections/billing/sponsorship'
 
 const ON_DEMAND_LABEL = 'Allow usage to go past included usage'
 const ON_DEMAND_LOCKED =
@@ -57,6 +65,8 @@ export function BillingView({
   subpath,
 }: Pick<SettingsSectionProps, 'organization' | 'subpath'>) {
   const billing = useBillingSection(organization)
+  const [sponsorshipChoice, setSponsorshipChoice] = useState<SponsorshipChoice | null>(null)
+  const [confirmingPaidPlan, setConfirmingPaidPlan] = useState(false)
   const creditUsage = subpath[0] === 'credit-usage'
   if (billing.status === 'pending') return creditUsage ? null : <SettingsPageHeader />
   if (billing.status === 'error')
@@ -67,6 +77,12 @@ export function BillingView({
       </>
     )
   if (creditUsage) return <CreditUsage available={billing.showCreditUsage} />
+  const sponsorship = billing.sponsorship.details
+  const weeklyRefresh = billing.weeklyRefresh && (
+    <SettingsRow label='Weekly refresh' description='Credits your plan adds back each week'>
+      <span data-type='T043'>{billing.weeklyRefresh}</span>
+    </SettingsRow>
+  )
   return (
     <>
       <SettingsPageHeader />
@@ -81,12 +97,14 @@ export function BillingView({
               href={billing.explorePlansHref ? billing.explorePlansHref : undefined}
               size='sm'
               disabled={!billing.explorePlansHref}
+              disabledReason={billing.explorePlansDisabledReason}
             >
               {billing.explorePlansLabel}
             </Button>
           )}
         </SettingsRow>
       </SettingsSurface>
+      {sponsorship && <SponsorshipNotice details={sponsorship} onChoose={setSponsorshipChoice} />}
       {billing.showUsageLimit && (
         <UsageLimit
           current={billing.usageLimit.current}
@@ -122,31 +140,62 @@ export function BillingView({
       )}
       {billing.showSubscription && (
         <SettingsSection title='Subscription'>
-          {billing.periodEnd && (
+          {billing.sponsored ? (
+            <SponsorshipRows sponsorship={billing.sponsorship} onChoose={setSponsorshipChoice}>
+              {weeklyRefresh}
+            </SponsorshipRows>
+          ) : (
+            <>
+              {billing.periodEnd && (
+                <SettingsRow
+                  label={billing.periodEndLabel}
+                  description='When your current billing period ends'
+                >
+                  <span data-type='T043'>{billing.periodEnd}</span>
+                </SettingsRow>
+              )}
+              {billing.canStartPaidPlan && (
+                <SettingsRow
+                  label='Start paying today'
+                  description='End your free trial early and keep your plan'
+                >
+                  <Button size='sm' onClick={() => setConfirmingPaidPlan(true)}>
+                    Start paid plan
+                  </Button>
+                </SettingsRow>
+              )}
+              {weeklyRefresh}
+            </>
+          )}
+          {billing.enterprisePayment && (
+            <SettingsRow label='Payment method' description={billing.enterprisePayment.description}>
+              {billing.enterprisePayment.canManage && (
+                <Button
+                  size='sm'
+                  variant={billing.enterprisePayment.promptAutoPay ? 'primary' : 'default'}
+                  disabled={billing.enterprisePayment.actionDisabled}
+                  onClick={billing.enterprisePayment.setUp}
+                >
+                  {billing.enterprisePayment.actionLabel}
+                </Button>
+              )}
+            </SettingsRow>
+          )}
+          {billing.showPortal && (
             <SettingsRow
-              label={billing.periodEndLabel}
-              description='When your current billing period ends'
+              label={billing.paymentMethodLabel}
+              description='Update your card and billing details, and see every invoice, in Stripe'
             >
-              <span data-type='T043'>{billing.periodEnd}</span>
+              <Button
+                size='sm'
+                variant={billing.paymentProblem ? 'primary' : 'default'}
+                disabled={!billing.canOpenPortal || billing.portalPending}
+                onClick={billing.openPortal}
+              >
+                Manage in Stripe
+              </Button>
             </SettingsRow>
           )}
-          {billing.weeklyRefresh && (
-            <SettingsRow label='Weekly refresh' description='Credits your plan adds back each week'>
-              <span data-type='T043'>{billing.weeklyRefresh}</span>
-            </SettingsRow>
-          )}
-          <SettingsRow
-            label={billing.paymentMethodLabel}
-            description='Update your card and billing details, and see every invoice, in Stripe'
-          >
-            <Button
-              size='sm'
-              disabled={!billing.canOpenPortal || billing.portalPending}
-              onClick={billing.openPortal}
-            >
-              Manage in Stripe
-            </Button>
-          </SettingsRow>
           {billing.showCancellation && (
             <SettingsRow
               label={billing.cancelled ? 'Subscription canceled' : 'Cancel subscription'}
@@ -177,6 +226,15 @@ export function BillingView({
               )}
             </SettingsRow>
           )}
+        </SettingsSection>
+      )}
+      {billing.seatRows && (
+        <SettingsSection title='Seats'>
+          {billing.seatRows.map((row) => (
+            <SettingsRow key={row.label} label={row.label} description={row.description}>
+              <span data-type='T043'>{row.value}</span>
+            </SettingsRow>
+          ))}
         </SettingsSection>
       )}
       <AwsMarketplaceSubscription
@@ -218,6 +276,23 @@ export function BillingView({
         </SettingsSection>
       )}
       {billing.showCreditUsage && <CreditUsageGlance />}
+      {sponsorship && (
+        <SponsorshipDialogs
+          details={sponsorship}
+          choice={sponsorshipChoice}
+          onClose={() => setSponsorshipChoice(null)}
+        />
+      )}
+      <AlertDialog
+        target={confirmingPaidPlan}
+        onClose={() => setConfirmingPaidPlan(false)}
+        title='Start paid plan'
+        description='Your free trial ends now and your card is charged for the plan today'
+        confirmLabel='Start paid plan'
+        pendingLabel='Starting…'
+        safe
+        onConfirm={billing.startPaidPlan}
+      />
     </>
   )
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Checkbox, Label, OverflowText } from '@sim/emcn-legacy'
+import { AuthFormMessage } from '@sim/emcn-auth/feedback'
 import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
@@ -76,23 +76,30 @@ interface OfferSummaryProps {
   error: string | null
 }
 
-function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps) {
-  const workspaces = details.workspaces ?? []
+/** What accepting makes the viewer: the card's description, inline in its paragraph. */
+function OfferTerms({ details }: { details: SubscriptionOfferDetails }) {
   const organization = details.organizationName ? (
     <strong>{details.organizationName}</strong>
   ) : (
     'a new organization'
   )
   return (
-    <span className='block space-y-3 text-left'>
-      <span className='block text-pretty text-center'>
-        Accept to become the owner of {organization} on{' '}
-        {SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]}.
-        {details.kind === 'paid' && ' Billing starts only after you accept.'}
-      </span>
-      <span className='block rounded-lg border border-[var(--border)] p-4 text-sm tabular-nums'>
+    <>
+      Accept to become the owner of {organization} on{' '}
+      {`${SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]}.`}
+      {details.kind === 'paid' && ' Billing starts only after you accept.'}
+    </>
+  )
+}
+
+/** The offer's figures, the workspaces to bring into it, and why it cannot be accepted, if it cannot. */
+function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps) {
+  const workspaces = details.workspaces ?? []
+  return (
+    <div className='au:flex au:flex-col au:gap-[var(--auth-group-gap)]'>
+      <div className='au:flex au:flex-col au:gap-2 au:rounded-[var(--auth-control-radius)] au:border au:border-[var(--auth-border)] au:p-4 au:tabular-nums'>
         {details.kind === 'paid' && details.invoiceAmountUsd !== null && (
-          <span className='flex justify-between gap-4'>
+          <span className='au:flex au:justify-between au:gap-4'>
             <span>Invoice</span>
             <strong>
               {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(
@@ -103,60 +110,56 @@ function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps)
           </span>
         )}
         {details.endsAt && (
-          <span className='flex justify-between gap-4'>
+          <span className='au:flex au:justify-between au:gap-4'>
             <span>Sponsored until</span>
             <strong>{formatSponsorshipDate(details.endsAt)}</strong>
           </span>
         )}
-        <span className='mt-2 flex justify-between gap-4'>
+        <span className='au:flex au:justify-between au:gap-4'>
           <span>Seats</span>
           <strong>{details.seats.toLocaleString()}</strong>
         </span>
         {details.invitationCount > 0 && (
-          <span className='mt-2 flex justify-between gap-4'>
+          <span className='au:flex au:justify-between au:gap-4'>
             <span>People invited after activation</span>
             <strong>{details.invitationCount.toLocaleString()}</strong>
           </span>
         )}
-      </span>
+      </div>
       {workspaces.length === 0 ? (
-        <span className='block text-pretty text-center text-sm'>
+        <p className='au:text-pretty au:text-center'>
           A new workspace will be created for the organization.
-        </span>
+        </p>
       ) : (
-        <span className='block rounded-lg border border-[var(--border)] p-4 text-sm'>
-          <span className='mb-2 block text-[var(--text-muted)]'>Workspaces to bring</span>
+        <fieldset className='au:flex au:flex-col au:gap-2 au:rounded-[var(--auth-control-radius)] au:border au:border-[var(--auth-border)] au:p-4'>
+          <legend className='au:text-[var(--auth-secondary)]'>Workspaces to bring</legend>
           {workspaces.map((workspace) => (
-            <span key={workspace.id} className='flex items-center gap-2 py-1'>
-              <Checkbox
-                id={`offer-workspace-${workspace.id}`}
+            <label key={workspace.id} className='au:flex au:items-center au:gap-2'>
+              <input
+                type='checkbox'
+                className='au:size-4 au:shrink-0 au:accent-[var(--auth-accent)]'
                 checked={selected.has(workspace.id)}
-                onCheckedChange={(checked) => onToggle(workspace.id, checked === true)}
+                onChange={(event) => onToggle(workspace.id, event.target.checked)}
               />
-              <Label
-                htmlFor={`offer-workspace-${workspace.id}`}
-                className='flex min-w-0 flex-1 text-sm leading-normal'
-              >
-                <OverflowText label={workspace.name} className='flex-1' />
-              </Label>
+              <span className='au:min-w-0 au:flex-1 au:truncate'>{workspace.name}</span>
               {workspace.archived && (
-                <span className='text-[var(--text-muted)] text-caption'>Archived</span>
+                <span className='au:text-[var(--auth-secondary)] au:text-caption'>Archived</span>
               )}
-            </span>
+            </label>
           ))}
-        </span>
+        </fieldset>
       )}
       {details.acceptanceReview?.reason && (
-        <span className='block text-pretty rounded-lg border border-[var(--border)] p-3 text-center text-sm'>
+        <AuthFormMessage type='info' align='center'>
           {details.acceptanceReview.reason}
-        </span>
+        </AuthFormMessage>
       )}
       {error && (
-        <span className='block text-pretty text-center text-[var(--text-error)] text-caption'>
+        <AuthFormMessage type='error' align='center'>
           {error}
-        </span>
+        </AuthFormMessage>
       )}
-    </span>
+    </div>
   )
 }
 
@@ -409,7 +412,8 @@ export default function SubscriptionOfferClaim({
       <InviteStatusCard
         type='invitation'
         title={`${SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]} offer`}
-        description={
+        description={<OfferTerms details={details} />}
+        details={
           <OfferSummary
             details={details}
             selected={selectedIds}

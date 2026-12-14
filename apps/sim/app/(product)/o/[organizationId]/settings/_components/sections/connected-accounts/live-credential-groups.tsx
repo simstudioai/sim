@@ -11,6 +11,7 @@ import {
   useLiveCredentialGroupPeople,
 } from '@/app/(product)/_lib/data/credential-group-people'
 import type { CredentialGroupsData } from '@/app/(product)/_lib/data/models/connected-accounts'
+import { ConnectionRequests } from '@/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/connection-requests'
 import { CredentialGroups } from '@/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/credential-groups'
 import { SlackMemberSetup } from '@/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/slack-member-setup'
 
@@ -32,6 +33,7 @@ export function LiveCredentialGroups({
   const [tab] = useQueryState('tab', credentialGroupTabParser)
   const people = useLiveCredentialGroupPeople(
     organizationId,
+    data.configured,
     Boolean(groupId) && data.canManage && tab === 'people'
   )
   return (
@@ -40,6 +42,7 @@ export function LiveCredentialGroups({
       people={people}
       actions={actions}
       shallow={false}
+      connectionRequests={<ConnectionRequests organizationId={organizationId} />}
       renderSlackSetup={(_provider, onClose) =>
         groupId && (
           <SlackMemberSetup

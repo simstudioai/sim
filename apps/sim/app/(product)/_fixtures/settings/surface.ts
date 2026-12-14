@@ -24,7 +24,6 @@ export function settingsSurface(scenario: Scenario, plan: PreviewPlan): Platform
     sessionPolicies: true,
     sso: true,
     usageMonitoring: true,
-    whitelabeling: true,
   }
   const enterprise = plan === 'enterprise'
   const platformAdmin = scenario === 'stress'
@@ -39,6 +38,9 @@ export function settingsSurface(scenario: Scenario, plan: PreviewPlan): Platform
       canUsePersonalApiKeys: true,
       canUseSearchMcp: true,
       canUseComputerUse: true,
+      canConnectPersonalCredentials: true,
+      allowedOAuthApps: null,
+      allowedKnowledgeConnectors: null,
     },
     mothershipAvailable: true,
     searchAccess: { sourceMirrored: enterprise, memberScoped: enterprise },

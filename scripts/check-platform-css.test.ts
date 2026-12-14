@@ -50,10 +50,10 @@ describe('findRouteReach', () => {
       spawnSync('git', ['init', '-q'], { cwd: root })
       put('packages/emcn-platform/package.json', JSON.stringify({ name: '@sim/emcn-platform' }))
       put('packages/emcn-platform/src/surface.module.css', '.surface { color: red }')
-      put('apps/sim/platform/shell.tsx', 'export const Shell = () => null')
-      put('apps/sim/app/(product)/page.tsx', `import '@/platform/shell'`)
+      put('apps/sim/app/(product)/_lib/shell.tsx', 'export const Shell = () => null')
+      put('apps/sim/app/(product)/page.tsx', `import '@/app/(product)/_lib/shell'`)
       put('apps/sim/app/(site)/page.tsx', `import '@/components/banner'`)
-      put('apps/sim/components/banner.tsx', `import '@/platform/shell'`)
+      put('apps/sim/components/banner.tsx', `import '@/app/(product)/_lib/shell'`)
       put('apps/sim/app/(auth)/layout.tsx', `import './auth.module.css'`)
       put(
         'apps/sim/app/(auth)/auth.module.css',
@@ -69,7 +69,7 @@ describe('findRouteReach', () => {
         },
         {
           rule: 'route-reach',
-          detail: 'app/(site)/page.tsx -> components/banner.tsx -> platform/shell.tsx',
+          detail: 'app/(site)/page.tsx -> components/banner.tsx -> app/(product)/_lib/shell.tsx',
         },
       ])
     } finally {

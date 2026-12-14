@@ -1,3 +1,13 @@
+export {
+  type BrowserBringBackResult,
+  type BrowserPendingSignIn,
+  MEETING_SHORTCUTS,
+  type MeetingShortcut,
+  type MeetingShortcutAction,
+  QUICK_CHAT_SHORTCUTS,
+  type QuickChatShortcut,
+} from '@sim/desktop-bridge'
+export { isMacPlatform } from '@/lib/core/utils/platform'
 export { getDesktopBridge, getDesktopPlatform, getDesktopShellVersion } from '@/lib/desktop'
 export { loadDesktopTerminalThemeProfiles, withSelectedProfile } from '@/lib/desktop/appearance'
 export { useBrowserImportProfiles } from '@/hooks/queries/browser-import'

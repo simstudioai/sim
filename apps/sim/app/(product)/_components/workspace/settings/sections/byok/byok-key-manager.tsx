@@ -22,6 +22,7 @@ import {
 } from '@/app/(product)/_components/settings-parts/settings-section'
 import styles from '@/app/(product)/_components/workspace/settings/sections/byok/byok.module.css'
 import {
+  MODELS_SECTION,
   PROVIDER_SECTIONS,
   PROVIDERS,
 } from '@/app/(product)/_components/workspace/settings/sections/byok/providers'
@@ -214,6 +215,8 @@ interface ByokProviderListProps {
   inheritedProviderIds: ReadonlySet<BYOKProviderId>
   searchTerm: string
   onOpenProvider: (providerId: BYOKProviderId) => void
+  /** Where to ask for a model provider the group withholds, when an admin takes such requests. */
+  requestAccessHref?: string
 }
 
 /**
@@ -226,6 +229,7 @@ export function ByokProviderList({
   searchTerm,
   onOpenProvider,
   actions,
+  requestAccessHref,
 }: ByokProviderListProps) {
   const { capabilities } = actions
   const { providerKeys, edit, dialogs } = useKeyDialogs(actions)
@@ -242,7 +246,12 @@ export function ByokProviderList({
           provider.name.toLowerCase().includes(term) ||
           provider.description.toLowerCase().includes(term))
     ),
-  })).filter((section) => section.rows.length > 0)
+  }))
+    // The Models section stays while it ends in a way to request a withheld provider.
+    .filter(
+      (section) =>
+        section.rows.length > 0 || (section.label === MODELS_SECTION && requestAccessHref)
+    )
 
   return (
     <>
@@ -285,6 +294,16 @@ export function ByokProviderList({
                 </SettingsRow>
               )
             })}
+            {section.label === MODELS_SECTION && requestAccessHref && (
+              <SettingsRow
+                label='Need another model provider?'
+                description='Ask an admin to allow a provider your group withholds'
+              >
+                <Button size='sm' href={requestAccessHref}>
+                  Request access
+                </Button>
+              </SettingsRow>
+            )}
           </SettingsSection>
         ))
       )}

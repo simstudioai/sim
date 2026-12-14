@@ -31,7 +31,6 @@ import {
   type SettingsFixtureProfile,
   type SettingsFixtureState,
 } from '@/app/(product)/_fixtures/settings/state'
-import { readBrandImage } from '@/app/(product)/_fixtures/settings/whitelabeling'
 import { refreshMothershipLicenses } from '@/app/(product)/_lib/data/mothership-admin'
 import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
 import { SettingsProviders } from '@/app/(product)/_lib/data/settings-providers'
@@ -154,7 +153,6 @@ export function SettingsFixtureProvider({
       session={session}
       actions={{
         referenceTime,
-        uploadBrandImage: readBrandImage,
         previewByokWorkspaces: settingsWorkspaces.map((workspace, index) => ({
           ...workspace,
           keySource: index === 0 ? 'Workspace key' : 'Inherited from the organization',

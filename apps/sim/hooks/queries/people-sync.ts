@@ -1,5 +1,4 @@
 import { useRef } from 'react'
-import { toast } from '@sim/emcn'
 import {
   type QueryClient,
   useIsMutating,
@@ -20,6 +19,7 @@ import {
   previewPeopleSyncIssuesContract,
   runPeopleSyncContract,
 } from '@/lib/api/contracts/people-sync'
+import { toast } from '@/lib/toast/sink'
 import { fileNameFromDisposition, saveBlob } from '@/lib/uploads/client/download'
 import { peopleKeys } from '@/hooks/queries/people'
 

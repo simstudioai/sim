@@ -7,10 +7,10 @@ import {
 import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { isModelBlacklisted } from '@/providers/model-blacklist'
+import { isAutoModel } from '@/providers/model-lookup'
 import {
   findProviderFromModel,
   getModelSunsetStatus,
-  isAutoModel,
   isEvaluationModel,
   isKnownModelId,
   PROVIDER_DEFINITIONS,

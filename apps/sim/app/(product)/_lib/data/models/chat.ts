@@ -191,6 +191,8 @@ export interface FileStream extends FileStreamProps {
 interface ToolApprovalProgress {
   outstanding: readonly string[]
   submitted: readonly string[]
+  /** The viewer may answer Don't ask again; their permission group can withhold it. */
+  rememberable: boolean
 }
 
 /** A reviewed field as shown: readable label and value, and whether the reader may change it. */

@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useLayoutEffect, useRef, useState } from 'react'
+import { memo, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { FailureNotice } from '@sim/emcn/status'
@@ -51,9 +51,14 @@ interface ConversationProps {
   runtime: ChatRuntime
   composer: ComposerController
   placeholders: { first: string; followUp: string; running: string }
+  /**
+   * A chat a page hosts under its own heading, such as a meeting's Ask tab: no title row, and its
+   * quick asks above the composer.
+   */
+  embedded?: { prompts?: ReactNode }
 }
 
-export function Conversation({ runtime, composer, placeholders }: ConversationProps) {
+export function Conversation({ runtime, composer, placeholders, embedded }: ConversationProps) {
   const viewport = useRef<HTMLDivElement>(null)
   const reading = useScrollEdges('vertical', { viewport, tabStop: true })
   const [earlier, setEarlier] = useState(false)
@@ -81,7 +86,8 @@ export function Conversation({ runtime, composer, placeholders }: ConversationPr
   return (
     <ChatRuntimeProvider runtime={runtime}>
       <ChatFrame
-        title={title}
+        title={embedded ? undefined : title}
+        prompts={embedded?.prompts}
         containerRef={find.containerRef}
         onKeyDown={find.onKeyDown}
         readingRef={reading}

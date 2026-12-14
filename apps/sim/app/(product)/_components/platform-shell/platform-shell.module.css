@@ -1,3 +1,9 @@
+/* The meeting window's page fills the window, with no chrome around it. */
+.window {
+  display: flex;
+  flex-direction: column;
+  block-size: 100dvh;
+}
 .shell {
   position: relative;
   display: grid;

@@ -28,6 +28,7 @@ import {
   ActivityOverview,
   ActivityPanel,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/activity'
+import { AdoptionPanel } from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/adoption'
 import { PeriodPicker } from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/period-picker'
 import { UsageConsumers } from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-consumers'
 import { UsageCredits } from '@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-credits'
@@ -57,16 +58,18 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
   const isWorkspaceDetail =
     isWorkspaceSelected &&
     (workspaceList.loading || workspaceList.failed || workspaceName !== undefined)
+  /** Overview, Activity and Adoption draw no ranked list of their own; the value is never fetched. */
+  const drawsOwnPanel = isOverview || tab === 'activity' || tab === 'adoption'
   const dimension: UsageBreakdownDimension = isWorkspaceDetail
     ? 'workflow'
-    : isOverview || tab === 'activity'
+    : drawsOwnPanel
       ? 'member'
       : (tab as UsageBreakdownDimension)
   const isExpanded = (target: UsageBreakdownDimension) => expanded.includes(target)
   const expandOther = (target: UsageBreakdownDimension) =>
     isExpanded(target) ? undefined : () => void setState({ expanded: [...expanded, target] })
   const breakdown = useUsageBreakdown(organizationId, window, dimension, {
-    enabled: !isOverview && tab !== 'activity',
+    enabled: !drawsOwnPanel,
     expanded: isExpanded(dimension),
     workspaceId: isWorkspaceDetail && workspace ? workspace : undefined,
   })
@@ -135,6 +138,8 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
     </>
   ) : tab === 'activity' ? (
     <ActivityPanel organizationId={organizationId} />
+  ) : tab === 'adoption' ? (
+    <AdoptionPanel organizationId={organizationId} />
   ) : (
     <UsageConsumers
       title={SECTION_LABELS[dimension]}
@@ -188,7 +193,11 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
                       disabled={exporting}
                       onClick={async () => {
                         setExporting(true)
-                        await exportUsageCsv(organizationId, window)
+                        await exportUsageCsv(
+                          organizationId,
+                          window,
+                          tab === 'adoption' ? 'adoption' : 'usage'
+                        )
                         setExporting(false)
                       }}
                     >

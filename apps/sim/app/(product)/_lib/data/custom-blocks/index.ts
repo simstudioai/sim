@@ -9,7 +9,6 @@ export {
   type CustomBlockOutput,
   isReservedOutputName,
 } from '@/blocks/custom/build-config'
-export { useWhitelabelSettings } from '@/ee/whitelabeling/hooks/whitelabel'
 export {
   useCanPublishCustomBlock,
   useCustomBlocks,

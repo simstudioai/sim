@@ -40,16 +40,30 @@ export function credentialGroupsData(scenario: Scenario): CredentialGroupsFixtur
             {
               id: 'emir',
               email: 'emir@example.com',
-              revoked: false,
+              status: 'connected',
               accounts: ['Gmail', 'Fireflies'],
+              requestedByWorkflow: false,
+              emailed: true,
+              remindable: false,
             },
-            { id: 'jo', email: 'jo@example.test', revoked: false, accounts: [] },
+            {
+              id: 'jo',
+              email: 'jo@example.test',
+              status: 'invited',
+              accounts: [],
+              requestedByWorkflow: false,
+              emailed: true,
+              remindable: true,
+            },
             ...(scenario === 'stress'
               ? Array.from({ length: 64 }, (_, i) => ({
                   id: `operations-member-${i + 1}`,
                   email: `operations.member.${i + 1}@example.test`,
-                  revoked: false,
+                  status: 'requested' as const,
                   accounts: [],
+                  requestedByWorkflow: true,
+                  emailed: false,
+                  remindable: true,
                 }))
               : []),
           ],

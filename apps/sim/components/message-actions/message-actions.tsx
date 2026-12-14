@@ -58,7 +58,7 @@ export const MessageActions = memo(function MessageActions({
   const owner = params.organizationId
     ? { organizationId: params.organizationId }
     : params.workspaceId
-  const { chatId, copyOnly, onNavigateToChat } = useChatSurface()
+  const { chatId, onNavigateToChat } = useChatSurface()
   const { ResponseActionsComponent: ResponseActions } = useChatChrome()
   const { copied, copy: copyMessage } = useCopyToClipboard({ resetMs: 1500 })
   const [copiedRequestId, setCopiedRequestId] = useState(false)
@@ -159,13 +159,12 @@ export const MessageActions = memo(function MessageActions({
   }
 
   const canCopyContent = hasCopyContent ?? Boolean(content)
-  const canSubmitFeedback = Boolean(!copyOnly && chatId && userQuery)
+  const canSubmitFeedback = Boolean(chatId && userQuery)
   // A live (just-streamed) assistant message carries a synthetic id that the
   // persisted transcript doesn't know — forking it would 400. The button
   // appears once the transcript refetch swaps in the persisted message id.
   const canFork = Boolean(
-    !copyOnly &&
-      owner &&
+    owner &&
       chatId &&
       messageId &&
       !isLiveAssistantMessageId(messageId) &&

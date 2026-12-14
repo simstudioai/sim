@@ -53,7 +53,8 @@ import {
 } from '@/providers/conversation-metadata'
 import { installStreamingCostPolicy } from '@/providers/cost-policy'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
-import { getModelCapabilities, SIM_AUTO_MODEL_ID } from '@/providers/models'
+import { SIM_AUTO_MODEL_ID } from '@/providers/model-lookup'
+import { getModelCapabilities } from '@/providers/models'
 import {
   getProviderToolInputProvenance,
   getProviderToolModelInputRegistry,

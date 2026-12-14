@@ -78,11 +78,6 @@ const ADMIN_ROUTES: readonly (readonly [string, string, Landmark | null])[] = [
   ['settings-usage', liveRoute('/settings/usage'), settingsHeading('Insights')],
   ['settings-usage-events', liveRoute('/settings/usage/events'), settingsHeading('Usage events')],
   ['settings-links', liveRoute('/settings/links'), settingsHeading('Links')],
-  [
-    'settings-whitelabeling',
-    liveRoute('/settings/whitelabeling'),
-    settingsHeading('White-labeling'),
-  ],
   ['settings-audit-logs', liveRoute('/settings/audit-logs'), settingsHeading('Audit logs')],
   [
     'settings-access-control',

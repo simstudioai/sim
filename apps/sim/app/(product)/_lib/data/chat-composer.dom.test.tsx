@@ -41,6 +41,9 @@ const BUILDER_SURFACE = {
     canUsePersonalApiKeys: false,
     canUseSearchMcp: false,
     canUseComputerUse: false,
+    canConnectPersonalCredentials: true,
+    allowedOAuthApps: null,
+    allowedKnowledgeConnectors: null,
   },
   mothershipAvailable: true,
   searchAccess: { sourceMirrored: true, memberScoped: true },
@@ -72,7 +75,6 @@ const BUILDER_SURFACE = {
       sessionPolicies: false,
       sso: false,
       usageMonitoring: false,
-      whitelabeling: false,
     },
   },
   navFlags: {

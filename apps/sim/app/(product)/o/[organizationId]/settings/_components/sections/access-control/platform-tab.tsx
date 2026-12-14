@@ -17,6 +17,10 @@ import {
   searchPlatformFeatures,
 } from '@/app/(product)/_lib/data/access-control'
 import {
+  OAuthAppAllowlist,
+  type OAuthAppAllowlistProps,
+} from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/oauth-app-allowlist'
+import {
   PermissionBulkSelect,
   type PermissionControls,
   PermissionGrid,
@@ -29,9 +33,13 @@ interface PlatformTabProps {
   organizationId: string
   projectsEnabled: boolean
   isDefaultGroup: boolean
+  /** Config keys of features this organization is not offered. */
+  unavailableFeatures: readonly string[]
   model: EditorModel
   controls: PermissionControls
   deniedProjectIssues: string[]
+  /** The apps OAuth app access lets members connect, edited inside that feature's row. */
+  oauthApps: OAuthAppAllowlistProps
   search: string
   deferredSearch: string
   status: PermissionStatusFilter
@@ -75,9 +83,11 @@ export function PlatformTab({
   organizationId,
   projectsEnabled,
   isDefaultGroup,
+  unavailableFeatures,
   model,
   controls,
   deniedProjectIssues,
+  oauthApps,
   search,
   deferredSearch,
   status,
@@ -85,11 +95,13 @@ export function PlatformTab({
   onStatusChange,
   onDeniedProjectIssuesChange,
 }: PlatformTabProps) {
-  const features = searchPlatformFeatures(deferredSearch).filter((feature) =>
-    matchesStatusFilter(
-      status,
-      controls.getState({ kind: 'feature', configKey: feature.configKey })
-    )
+  const features = searchPlatformFeatures(deferredSearch).filter(
+    (feature) =>
+      !unavailableFeatures.includes(feature.configKey) &&
+      matchesStatusFilter(
+        status,
+        controls.getState({ kind: 'feature', configKey: feature.configKey })
+      )
   )
   const sections = platformFeatureSections(features)
   const editable = features.filter(
@@ -124,17 +136,32 @@ export function PlatformTab({
           {rows.map((feature) => {
             const grid =
               FEATURE_PERMISSION_GRIDS[feature.id as keyof typeof FEATURE_PERMISSION_GRIDS]
+            const appList = feature.configKey === 'disableOAuthAppAccess'
             return (
               <PlatformPermissionRow
                 key={feature.id}
                 feature={feature}
                 inert={isFeatureInertForGroup(feature, isDefaultGroup)}
                 detailsLabel={
-                  grid === 'knowledge_connector' ? 'Connectors' : 'Authentication modes'
+                  appList
+                    ? 'Apps'
+                    : grid === 'knowledge_connector'
+                      ? 'Connectors'
+                      : 'Authentication modes'
                 }
                 controls={controls}
               >
-                {grid && <FeatureGrid featureId={feature.id} model={model} controls={controls} />}
+                {appList ? (
+                  <OAuthAppAllowlist
+                    value={oauthApps.value}
+                    savedValue={oauthApps.savedValue}
+                    personalApiKeysAllowed={oauthApps.personalApiKeysAllowed}
+                    blocked={oauthApps.blocked}
+                    onChange={oauthApps.onChange}
+                  />
+                ) : (
+                  grid && <FeatureGrid featureId={feature.id} model={model} controls={controls} />
+                )}
               </PlatformPermissionRow>
             )
           })}

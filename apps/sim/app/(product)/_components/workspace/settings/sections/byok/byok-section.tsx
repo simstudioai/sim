@@ -17,6 +17,7 @@ import {
   ByokProviderList,
 } from '@/app/(product)/_components/workspace/settings/sections/byok/byok-key-manager'
 import {
+  MODELS_SECTION,
   PROVIDER_SECTIONS,
   PROVIDERS,
 } from '@/app/(product)/_components/workspace/settings/sections/byok/providers'
@@ -30,6 +31,8 @@ import {
   useDeploymentShape,
   useInheritedBYOKStatus,
   useOrganizationBYOKKeys,
+  getAccessCatalogHref,
+  useCanRequestMore,
   usePermissionConfig,
   useSettingsSearch,
   useUpsertBYOKKey,
@@ -39,7 +42,7 @@ import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
 import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
 
 const MODEL_PROVIDER_IDS = new Set<BYOKProviderId>(
-  PROVIDER_SECTIONS.find((section) => section.label === 'Models')?.ids ?? []
+  PROVIDER_SECTIONS.find((section) => section.label === MODELS_SECTION)?.ids ?? []
 )
 
 const SCOPE_OPTIONS = [
@@ -75,6 +78,9 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
     enabled: isOrganizationScope,
   })
   const inheritedStatus = useInheritedBYOKStatus(inheritedStatusWorkspaceId)
+  // Organization keys serve every workspace, so no one workspace's group narrows them.
+  const requestScope = { kind: 'workspace', workspaceId } as const
+  const canRequestProvider = useCanRequestMore(requestScope, 'provider', !isOrganizationScope)
   const upsertWorkspaceKey = useUpsertBYOKKey()
   const deleteWorkspaceKey = useDeleteBYOKKey()
   const upsertOrganizationKey = useUpsertOrganizationBYOKKey()
@@ -220,6 +226,9 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
             searchTerm={searchTerm}
             onOpenProvider={subview.open}
             actions={keyActions}
+            requestAccessHref={
+              canRequestProvider ? getAccessCatalogHref(requestScope, 'provider') : undefined
+            }
           />
         )}
       </SettingsRead>

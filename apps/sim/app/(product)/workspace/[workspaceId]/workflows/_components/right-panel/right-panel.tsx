@@ -8,15 +8,20 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
 } from 'react'
 import { ControlRow } from '@sim/emcn/button/control-row'
 import { useShallow } from 'zustand/react/shallow'
 import {
+  captureEvent,
   PANEL_WIDTH,
   usePanelEditorStore,
   usePanelStore,
+  usePostHog,
   useVariablesModalStore,
+  useWorkflowScope,
 } from '@/app/(product)/_lib/data/workflows'
+import { CodeTab } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/code-tab/code-tab'
 import { EditorPanel } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/editor-panel/editor-panel'
 import { ResizeHandle } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/resize-handle/resize-handle'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/right-panel/right-panel.module.css'
@@ -26,11 +31,12 @@ import {
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/toolbar/toolbar'
 
 /** The panel's tabs. Variables live here rather than in the legacy floating window. */
-export type RightPanelTab = 'toolbar' | 'editor' | 'variables'
+type RightPanelTab = 'toolbar' | 'editor' | 'code' | 'variables'
 
 const TABS: readonly { id: RightPanelTab; label: string }[] = [
   { id: 'toolbar', label: 'Toolbar' },
   { id: 'editor', label: 'Editor' },
+  { id: 'code', label: 'Code' },
   { id: 'variables', label: 'Variables' },
 ]
 
@@ -41,7 +47,7 @@ function clampPanelWidth(width: number) {
 }
 
 /**
- * The tab the panel shows. The panel store keeps Toolbar or Editor as legacy does (selecting a
+ * The tab the panel shows. The panel store keeps Toolbar, Editor or Code as legacy does (selecting a
  * block opens the Editor); the legacy variables window's open flag stands for the Variables tab, so
  * the canvas menu's Variables command still opens it. A stored Copilot tab, removed here, reads as
  * the Toolbar.
@@ -55,8 +61,8 @@ export function useRightPanelTab(): [RightPanelTab, (tab: RightPanelTab) => void
   )
   const current: RightPanelTab = variablesOpen
     ? 'variables'
-    : storedTab === 'editor'
-      ? 'editor'
+    : storedTab === 'editor' || storedTab === 'code'
+      ? storedTab
       : 'toolbar'
   const select = (tab: RightPanelTab) => {
     if (tab === 'variables') {
@@ -120,17 +126,33 @@ interface RightPanelProps {
 }
 
 /**
- * The editor's right panel: Toolbar, Editor and Variables tabs over a resizable column. Every tab
- * stays mounted while hidden, as in legacy, so switching tabs keeps each one's state.
+ * The editor's right panel: Toolbar, Editor, Code and Variables tabs over a resizable column. Every
+ * tab stays mounted while hidden, as in legacy, so switching tabs keeps each one's state. Code mounts
+ * the first time it shows and then stays: its draft subscriptions keep the source fresh while
+ * hidden, and a session that never opens it pays for none of them.
  */
 export function RightPanel({ toolbarRef, variables }: RightPanelProps) {
   const panelRef = useRef<HTMLElement>(null)
-  const [current, select] = useRightPanelTab()
+  const [current, setCurrent] = useRightPanelTab()
+  const { workspaceId, workflowId } = useWorkflowScope()
+  const posthog = usePostHog()
+  const [hasOpenedCode, setHasOpenedCode] = useState(false)
+  if (current === 'code' && !hasOpenedCode) setHasOpenedCode(true)
   useEditorFollowsSelection()
   const startResize = usePanelWidth(panelRef)
   const tabRefs = useRef<Map<RightPanelTab, HTMLButtonElement> | null>(null)
   tabRefs.current ??= new Map()
   const tabNodes = tabRefs.current
+
+  const select = (tab: RightPanelTab) => {
+    if (tab === 'code' && current !== 'code' && workflowId) {
+      captureEvent(posthog, 'code_tab_opened', {
+        workflow_id: workflowId,
+        workspace_id: workspaceId,
+      })
+    }
+    setCurrent(tab)
+  }
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
@@ -184,6 +206,15 @@ export function RightPanel({ toolbarRef, variables }: RightPanelProps) {
         hidden={current !== 'editor'}
       >
         <EditorPanel />
+      </div>
+      <div
+        className={styles.pane}
+        role='tabpanel'
+        id='workflow-panel-code'
+        aria-labelledby='workflow-panel-tab-code'
+        hidden={current !== 'code'}
+      >
+        {hasOpenedCode && <CodeTab isActive={current === 'code'} />}
       </div>
       <div
         className={styles.pane}

@@ -27,7 +27,7 @@ export function ToolApproval({ tool }: { tool: PlatformTool }) {
   const { notify } = usePlatformNotices()
   const [expired, setExpired] = useState(false)
   useEffect(() => registerApproval(tool.id), [registerApproval, tool.id])
-  const { outstanding, submitted } = approvals
+  const { outstanding, submitted, rememberable } = approvals
   const busy = submitted.includes(tool.id)
   const browser = BROWSER_TOOL.test(tool.name)
   async function submit(decision: ToolDecision, ids: readonly string[]) {
@@ -38,7 +38,7 @@ export function ToolApproval({ tool }: { tool: PlatformTool }) {
       notify({
         id: generateId(),
         variant: 'error',
-        title: 'Could not record your choice. Please try again.',
+        title: 'Failed to save your choice. Try again.',
       })
     }
   }
@@ -66,24 +66,26 @@ export function ToolApproval({ tool }: { tool: PlatformTool }) {
         >
           Allow
         </Button>
-        <Menu
-          label="Don't ask again"
-          icon='I051'
-          actions={[
-            {
-              id: 'chat',
-              label: browser ? 'Browser actions in this chat' : 'For this chat',
-              disabled: busy,
-              onSelect: () => void submit('allow_chat', [tool.id]),
-            },
-            {
-              id: 'every',
-              label: browser ? 'Browser actions in every chat' : 'For every chat',
-              disabled: busy,
-              onSelect: () => void submit('always_allow', [tool.id]),
-            },
-          ]}
-        />
+        {rememberable && (
+          <Menu
+            label="Don't ask again"
+            icon='I051'
+            actions={[
+              {
+                id: 'chat',
+                label: browser ? 'Browser actions in this chat' : 'For this chat',
+                disabled: busy,
+                onSelect: () => void submit('allow_chat', [tool.id]),
+              },
+              {
+                id: 'every',
+                label: browser ? 'Browser actions in every chat' : 'For every chat',
+                disabled: busy,
+                onSelect: () => void submit('always_allow', [tool.id]),
+              },
+            ]}
+          />
+        )}
         <Button size='sm' disabled={busy} onClick={() => void submit('skip', [tool.id])}>
           Skip
         </Button>

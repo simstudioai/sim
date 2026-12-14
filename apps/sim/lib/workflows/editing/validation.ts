@@ -47,15 +47,14 @@ import type { SubBlockConfig } from '@/blocks/types'
 import { getAgentModelOptions, MODEL_OPTION_SOURCES } from '@/blocks/utils'
 import { overlayVisibility } from '@/blocks/visibility/context'
 import { BlockType, EDGE, normalizeName } from '@/executor/constants'
+import { isAutoModel, OLLAMA_MODEL_NAME } from '@/providers/model-lookup'
 import { hiddenModelReason } from '@/providers/model-visibility'
 import {
   findProviderFromModel,
   getHostedModels,
-  isAutoModel,
   isCustomModelId,
   isEvaluationModel,
   isKnownModelId,
-  OLLAMA_MODEL_NAME,
   suggestModelIdsForUnknownModel,
 } from '@/providers/models'
 import { isPiByokOnlyMode } from '@/providers/pi-providers'

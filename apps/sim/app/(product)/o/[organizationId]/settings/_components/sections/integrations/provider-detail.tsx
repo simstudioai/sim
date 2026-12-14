@@ -22,6 +22,7 @@ import { CONNECTOR_META_REGISTRY } from '@/app/(product)/_lib/data/knowledge/con
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
+  allowlistDenies,
   getConnectorAccessAvailability,
   getSearchConnectionLabels,
   SEARCH_DEBOUNCE_MS,
@@ -88,6 +89,7 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
         : undefined
   const pending =
     overview.isPending || overview.isError || !availability.isIntegrationAvailabilityReady
+  const connectorAllowed = !allowlistDenies(viewer.allowedKnowledgeConnectors, connectorType)
   const startSource = () =>
     void setSetup({
       addConnector: searchSetupParam.parser.parse(connectorType),
@@ -122,6 +124,8 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
       scope={scope}
       backLabel={meta.name}
       canAdmin={viewer.isAdmin}
+      allowedConnectors={viewer.allowedKnowledgeConnectors}
+      canConnectAccount={viewer.canConnectPersonalCredentials}
       memberAccessAvailable={searchAccess.memberScoped}
       mirroredAccessAvailable={searchAccess.sourceMirrored}
     >
@@ -129,7 +133,9 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
         {header(
           <>
             {approved ? (
-              (needsSlackSetup || access.admin || (typeMeta.appInstallation && access.members)) && (
+              (needsSlackSetup ||
+                (connectorAllowed &&
+                  (access.admin || (typeMeta.appInstallation && access.members)))) && (
                 <Button
                   variant='primary'
                   size='sm'

@@ -122,7 +122,12 @@ describe('transaction-scoped session policies', () => {
     limit.mockResolvedValueOnce([{ settings: { maxSessionHours: 4 } }])
     const executor = {
       ...db,
-      select: vi.fn().mockReturnValue({ from: () => ({ where: () => ({ limit }) }) }),
+      select: vi.fn().mockReturnValue({
+        from: () => ({
+          innerJoin: () => ({ where: () => ({ limit }) }),
+          where: () => ({ limit }),
+        }),
+      }),
     }
 
     await expect(

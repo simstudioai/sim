@@ -10,6 +10,7 @@ import { LiveChatEvents } from '@/app/(product)/_lib/data/chat-events'
 import { OrganizationProvider } from '@/app/(product)/_lib/data/organization'
 import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
 import { type ShellNavigation, useShellData } from '@/app/(product)/_lib/data/shell'
+import { LiveSourceHistory } from '@/app/(product)/_lib/data/source-links'
 import { LiveShellContext } from '@/app/(product)/_lib/data/shell-context'
 import { getQueryClient } from '@/hooks/queries/utils/get-query-client'
 
@@ -50,7 +51,9 @@ export function LiveProviders({
               <FeatureFlagsProvider flags={organization.featureFlags}>
                 <LiveChatEvents />
                 <PasteGuard />
-                <LiveShellProvider navigation={navigation}>{children}</LiveShellProvider>
+                <LiveSourceHistory>
+                  <LiveShellProvider navigation={navigation}>{children}</LiveShellProvider>
+                </LiveSourceHistory>
               </FeatureFlagsProvider>
             </SessionProvider>
           </OrganizationProvider>

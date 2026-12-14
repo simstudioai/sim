@@ -20,17 +20,14 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-/** What the caller may open now: chat reads decide it from Build and Plan mode, stood in here. */
-const access = vi.hoisted(() => ({ canBuild: true, planEnabled: false }))
-vi.mock('@/lib/mothership/chat/organization-chats', async (importOriginal) => {
-  const { OrchestrationError } = await import('@/lib/core/orchestration/types')
-  return {
-    ...(await importOriginal<typeof import('@/lib/mothership/chat/organization-chats')>()),
-    requireOrganizationBuildPermission: async () => {
-      if (!access.canBuild) throw new OrchestrationError('forbidden', 'Build requires permission')
-    },
-  }
-})
+/** What the caller may open now: chat reads decide it from the chat deployment and Plan mode. */
+const access = vi.hoisted(() => ({ chatEnabled: true, planEnabled: false }))
+vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
+  get isChatEnabled() {
+    return access.chatEnabled
+  },
+}))
 vi.mock('@/lib/mothership/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/mothership/feature-flags')>()),
   isPlanModeEnabled: async () => access.planEnabled,
@@ -213,10 +210,10 @@ describe('list_my_chat_history', () => {
       ['fourth', 'search_mcp', '2026-11-04T08:00:00.000Z'],
     ])
     expect(questions[1]?.conversationUrl).toMatch(
-      new RegExp(`/o/${organizationId}/search/chat/${assistant}$`)
+      new RegExp(`/o/${organizationId}/chat/${assistant}$`)
     )
     expect(questions[3]?.conversationUrl).toMatch(
-      new RegExp(`/o/${organizationId}/search/chat/${searchMcp}$`)
+      new RegExp(`/o/${organizationId}/chat/${searchMcp}$`)
     )
     expect(nextCursor).toBeUndefined()
   })
@@ -288,10 +285,10 @@ describe('list_my_chat_history', () => {
       expect(await questions()).toEqual(['assistant', 'org agent', 'workspace agent'])
       access.planEnabled = true
       expect(await questions()).toEqual(['assistant', 'org agent', 'org plan', 'workspace agent'])
-      access.canBuild = false
+      access.chatEnabled = false
       expect(await questions()).toEqual(['assistant', 'workspace agent'])
     } finally {
-      access.canBuild = true
+      access.chatEnabled = true
       access.planEnabled = false
     }
   })

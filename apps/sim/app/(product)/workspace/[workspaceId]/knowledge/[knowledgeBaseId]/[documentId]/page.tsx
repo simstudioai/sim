@@ -18,7 +18,7 @@ export default async function Page({
   return (
     <AccessBoundary
       workspaceId={workspaceId}
-      gate='hideKnowledgeBaseTab'
+      configKey='hideKnowledgeBaseTab'
       current='knowledge'
       layout='fill'
     >

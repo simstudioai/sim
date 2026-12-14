@@ -29,17 +29,19 @@ export function ResponseActions({ turn }: ResponseActionsProps) {
     <>
       <div className={styles.responseActions}>
         <CopyButton label='Copy response' text={text} />
-        <Menu
-          icon={rating ? (rating === 'Good response' ? 'I017' : 'I008') : 'I069'}
-          label='Rate response'
-          triggerSize='sm'
-          actions={(['Good response', 'Bad response'] as const).map((label, i) => ({
-            id: label,
-            label,
-            icon: i ? 'I008' : 'I017',
-            onSelect: () => setFeedback(label),
-          }))}
-        />
+        {rate && (
+          <Menu
+            icon={rating ? (rating === 'Good response' ? 'I017' : 'I008') : 'I069'}
+            label='Rate response'
+            triggerSize='sm'
+            actions={(['Good response', 'Bad response'] as const).map((label, i) => ({
+              id: label,
+              label,
+              icon: i ? 'I008' : 'I017',
+              onSelect: () => setFeedback(label),
+            }))}
+          />
+        )}
         {fork && turn.forkable && (
           <Button
             size='sm'

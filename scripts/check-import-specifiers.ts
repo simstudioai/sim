@@ -10,9 +10,8 @@
  * Running real resolution rather than matching that one mistake covers the whole
  * "Module not found" class: bad extensions, typo'd paths, stale importers of moved files,
  * dead `@/` aliases, and `@sim/*` subpaths a package does not export. That last case is also how
- * a package keeps its internals private: `@sim/emcn` exports its barrel, `./icons`,
- * `./syntax-theme` and the code stylesheet, and no wildcard, so a deep component import fails
- * here (`.claude/rules/sim-styling.md`: never deep-import other component subpaths).
+ * a package keeps its internals private: `@sim/emcn` exports each public family by name and no
+ * wildcard, so an import of a component's internal file fails here.
  *
  * Skipped: bare npm specifiers (node_modules' business, and flaky on install state),
  * type-only imports (erased before resolution), and tests, `vitest.config.ts`, plus

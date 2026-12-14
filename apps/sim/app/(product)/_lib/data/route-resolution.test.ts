@@ -57,6 +57,9 @@ function organization({
       canUsePersonalApiKeys: false,
       canUseSearchMcp: false,
       canUseComputerUse: false,
+      canConnectPersonalCredentials: true,
+      allowedOAuthApps: null,
+      allowedKnowledgeConnectors: null,
     },
     mothershipAvailable,
     searchAccess: { sourceMirrored: memberScoped, memberScoped },
@@ -88,7 +91,6 @@ function organization({
         sessionPolicies: false,
         sso: false,
         usageMonitoring: false,
-        whitelabeling: false,
       },
     },
     navFlags: {

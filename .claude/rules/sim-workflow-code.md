@@ -17,7 +17,8 @@ paths:
   - "apps/sim/lib/workflows/api/source-*"
   - "apps/sim/lib/workspace-source/**"
   - "apps/sim/blocks/sdk-names/**"
-  - "apps/sim/app/workspace/**/panel/components/code/**"
+  - "apps/sim/app/(product)/workspace/**/workflows/_components/code-*/**"
+  - "apps/sim/app/(product)/_lib/data/workflows/*code*"
   - "apps/sim/app/api/workflows/*/source/**"
   - "apps/sim/app/api/v2/**/source/**"
   - "apps/sim/lib/api/contracts/workflow-source.ts"
@@ -46,7 +47,7 @@ workspace directory).
 | `apps/sim/lib/workflows/application/*source*` | Workflow source use cases: read, apply, create, catalog, resources; `source-pipeline/` holds the one plan → preview/commit flow an apply and a create share |
 | `apps/sim/lib/workspace-source/` | Workspace source use cases (`application/`), one adapter per kind (`application/kinds/<kind>/`), route policies (`api/`) |
 | `apps/sim/blocks/sdk-names/<type>.json` | Frozen SDK builder names, one file per block type |
-| `apps/sim/app/workspace/**/panel/components/code/` | The read-only Code tab |
+| `apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/code-tab/` | The read-only Code tab (`code-viewer/` renders the source; `app/(product)/_lib/data/workflows/` reads it) |
 
 Public docs live in `apps/docs/content/docs/workflows/code/`. The exit-code, diagnostic-code, limit
 and per-kind layout tables of `exit-codes.mdx`, `diagnostics.mdx`, `limits.mdx` and `directory.mdx` sit between
@@ -181,7 +182,7 @@ Add it to the declaration type and to the kind's field table (`DeclFields`,
 `declaration/field-table.ts`: `KNOWLEDGE_FIELDS`, `MCP_FIELDS`, `SECRET_FIELDS`, …). The table is
 typed over every field of the declaration, so tsc fails until the field has an entry, and that one
 entry is how the kind reads, prints and fingerprints it. Then the server's stored → declaration
-mapping and diff, and the SDK `.d.ts`. Custom tools (`TOOL_FIELDS`) and skills
+mapping and diff, and the SDK's declaration files (`packages/workflow-sdk/src/workspace/`). Custom tools (`TOOL_FIELDS`) and skills
 (`FRONTMATTER_FIELDS`) use the same tables; only a tool's `code` and a skill's `content` are read,
 printed and fingerprinted by hand. A field left out of the fingerprint
 makes an edit fingerprint as unchanged and silently drops it; the kind's test fixture must set the

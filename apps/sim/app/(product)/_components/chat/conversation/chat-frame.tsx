@@ -5,7 +5,8 @@ import styles from '@/app/(product)/_components/chat/conversation/conversation.m
 import { ChatPanelTrigger } from '@/app/(product)/_components/chat/panel/chat-panel-trigger'
 
 interface ChatFrameProps {
-  title: string
+  /** Absent where the page around the chat names it already, which leaves out the title row. */
+  title?: string
   /** The thread: a chat's turns, or a search's result rows. */
   children: ReactNode
   /** The composer docked beneath the thread. */
@@ -14,6 +15,8 @@ interface ChatFrameProps {
   overlay?: ReactNode
   /** Floats above the composer, such as Jump to latest. */
   dockOverlay?: ReactNode
+  /** Quick asks in the dock above the composer, such as a live meeting's Catch me up. */
+  prompts?: ReactNode
   containerRef?: Ref<HTMLDivElement>
   onKeyDown?: KeyboardEventHandler<HTMLDivElement>
   readingRef?: Ref<HTMLDivElement>
@@ -33,6 +36,7 @@ export function ChatFrame({
   composer,
   overlay,
   dockOverlay,
+  prompts,
   containerRef,
   onKeyDown,
   readingRef,
@@ -41,16 +45,18 @@ export function ChatFrame({
 }: ChatFrameProps) {
   return (
     <div className={styles.chat} ref={containerRef} onKeyDown={onKeyDown}>
-      <header className={styles.header} data-desktop-drag=''>
-        <PageColumn>
-          <h1 className={styles.title}>
-            <OverflowText text={title}>{title}</OverflowText>
-          </h1>
-        </PageColumn>
-        <span className={styles.panelToggle}>
-          <ChatPanelTrigger />
-        </span>
-      </header>
+      {title !== undefined && (
+        <header className={styles.header} data-desktop-drag=''>
+          <PageColumn>
+            <h1 className={styles.title}>
+              <OverflowText text={title}>{title}</OverflowText>
+            </h1>
+          </PageColumn>
+          <span className={styles.panelToggle}>
+            <ChatPanelTrigger />
+          </span>
+        </header>
+      )}
       {overlay}
       <div
         className={styles.reading}
@@ -68,7 +74,10 @@ export function ChatFrame({
       <div className={styles.dock}>
         {dockOverlay}
         <PageColumn>
-          <PageOverflow>{composer}</PageOverflow>
+          <PageOverflow>
+            {prompts && <div className={styles.prompts}>{prompts}</div>}
+            {composer}
+          </PageOverflow>
         </PageColumn>
       </div>
     </div>

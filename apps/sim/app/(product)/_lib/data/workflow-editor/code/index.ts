@@ -1,4 +1,4 @@
-export { isElseConditionTitle } from '@/lib/workflows/conditions'
+export { isElseConditionTitle } from '@sim/workflow-types/workflow'
 export { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
 export {
   type ConditionalBlock,

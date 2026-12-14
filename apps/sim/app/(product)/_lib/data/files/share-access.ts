@@ -1,6 +1,6 @@
 import type { IsCapabilityAllowed } from '@/lib/permission-groups/capabilities'
 import { FILE_SHARE_AUTH_TYPES } from '@/lib/permission-groups/fields'
-import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
+import type { WorkspaceFileRecord } from '@/app/(product)/_lib/data/files/types'
 import { useFileShare } from '@/hooks/queries/public-shares'
 
 function canPublishFile(isCapabilityAllowed: IsCapabilityAllowed) {

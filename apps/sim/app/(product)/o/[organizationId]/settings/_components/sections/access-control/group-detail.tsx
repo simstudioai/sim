@@ -201,6 +201,8 @@ interface GroupDetailProps {
   organizationId: string
   hosted: boolean
   projectsEnabled: boolean
+  /** Config keys of features this organization is not offered, which the editor leaves out. */
+  unavailableFeatures: readonly string[]
   onBack: () => void
 }
 
@@ -216,6 +218,7 @@ export function GroupDetail({
   organizationId,
   hosted,
   projectsEnabled,
+  unavailableFeatures,
   onBack,
 }: GroupDetailProps) {
   const updateGroup = useUpdatePermissionGroup()
@@ -396,9 +399,17 @@ export function GroupDetail({
         organizationId={organizationId}
         projectsEnabled={projectsEnabled}
         isDefaultGroup={group.isDefault}
+        unavailableFeatures={unavailableFeatures}
         model={model}
         controls={controls}
         deniedProjectIssues={draft.config.deniedPartialAccessProjectIssues}
+        oauthApps={{
+          value: draft.config.allowedOAuthApps,
+          savedValue: group.config.allowedOAuthApps,
+          personalApiKeysAllowed: !draft.config.disablePersonalApiKeys,
+          blocked: draft.config.disableOAuthAppAccess,
+          onChange: (allowedOAuthApps) => editConfig((config) => ({ ...config, allowedOAuthApps })),
+        }}
         search={params.search}
         deferredSearch={deferredSearch}
         status={params.status}

@@ -27,6 +27,14 @@ import { platformHref } from '@/app/(product)/_lib/navigation'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { workspaceLocation } from '@/app/(product)/_lib/workspace-navigation'
 
+/**
+ * The floating window Sim Desktop opens beside a call it records (`/meetings/<id>/live`): a page of
+ * its own, drawn without the sidebar, the desktop bar, the banner or the command menu.
+ */
+function isMeetingWindowPath(surfacePath: string): boolean {
+  return /^\/meetings\/[^/]+\/live$/.test(surfacePath)
+}
+
 interface PlatformShellProps {
   data: ShellData | null
   /** A row of its own below any native titlebar, where the window controls stay reachable. */
@@ -68,6 +76,8 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
   const home = surfacePath === '/home'
   const connect = surfacePath === '/connect' || surfacePath.startsWith('/connect/')
   const people = surfacePath === '/people' || surfacePath.startsWith('/people/')
+  const meetings = surfacePath === '/meetings' || surfacePath.startsWith('/meetings/')
+  const meetingWindow = isMeetingWindowPath(surfacePath)
   const workspace = data?.workspaces.find((item) => item.id === location?.id)
   const scrollingPage = home || connect || Boolean(location && !location.detail)
   const chats = orderSidebarItems(
@@ -94,7 +104,9 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
           ? 'Connect'
           : people
             ? 'People'
-            : 'Home'
+            : meetings
+              ? 'Meetings'
+              : 'Home'
   const drawerOpen = compact && drawer
 
   useEffect(() => {
@@ -155,6 +167,16 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
     />
   )
 
+  if (meetingWindow)
+    return (
+      <PageCommandsProvider>
+        <div className={styles.window}>
+          <Suspense fallback={null}>{children}</Suspense>
+        </div>
+        <NotificationTray history={data?.notifications ?? []} navigate={navigate} />
+      </PageCommandsProvider>
+    )
+
   const openControl = <Button label='Expand sidebar' iconLeft='I066' onClick={toggle} />
   const webOpener = !desktop && (compact || collapsed) && (
     <div className={styles.openControl}>{openControl}</div>
@@ -206,7 +228,9 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
         <div
           ref={scrollEdges}
           className={styles.content}
-          data-page-opener={(scrollingPage || people || location) && webOpener ? true : undefined}
+          data-page-opener={
+            (scrollingPage || people || meetings || location) && webOpener ? true : undefined
+          }
         >
           {/* Unkeyed, so a navigation keeps the current page until the next one is ready. */}
           <Suspense fallback={null}>

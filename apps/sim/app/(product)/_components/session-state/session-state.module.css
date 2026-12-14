@@ -8,13 +8,8 @@
   background: var(--color-destructive-hover);
 }
 
-.offer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--gap-form);
-  flex-wrap: wrap;
-  padding: var(--padding-control) var(--padding-dialog);
+/* An offer is good news, not a warning: the accent tint, as the accent button is. */
+.banner[data-tone="offer"] {
   background: var(--color-accent-hover);
 }
 

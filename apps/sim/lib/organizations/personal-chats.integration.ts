@@ -52,7 +52,7 @@ const { inheritedEnv, worker } = await vi.hoisted(async () => {
   return { inheritedEnv, worker: Object.assign(worker, { server }) }
 })
 
-import type { AdminApiKeyPrincipal } from '@sim/auth/principal'
+import type { AdminPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   copilotChats,
@@ -78,9 +78,10 @@ import {
   adminMemberOperationOutboxHandlers,
   startAdminMemberOperation,
 } from '@/lib/admin/member-operation'
+import { addAdminOrganizationMember } from '@/lib/admin/organizations/members'
 import { createOrganizationWithOwner } from '@/lib/billing/organizations/create-organization'
 import {
-  addUserToOrganization,
+  ensureUserInOrganization,
   removeUserFromOrganization,
 } from '@/lib/billing/organizations/membership'
 import { closeRedisConnection } from '@/lib/core/config/redis'
@@ -93,7 +94,6 @@ import {
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { CHAT_RESCOPE_EVENT, enqueueChatRescopeTx } from '@/lib/mothership/chat/rescope-event'
 import { chatRescopeOutboxHandlers } from '@/lib/mothership/chat/rescope-outbox'
-import { addAdminOrganizationMember } from '@/lib/organizations/application/admin-members'
 import { deletePersonalOrganizationOfRemovedUser } from '@/lib/organizations/deletion'
 import {
   createPersonalOrganization,
@@ -106,6 +106,11 @@ import { createWorkspaceInTransaction } from '@/lib/workspaces/create'
 import { copilotChatsSource } from '@/ee/data-drains/lib/sources/copilot-chats'
 
 const userIds: string[] = []
+const adminPrincipal: AdminPrincipal = {
+  kind: 'admin',
+  credential: { kind: 'environment' },
+  access: 'write',
+}
 const LONG_AGO = new Date('2026-01-01T00:00:00.000Z')
 
 async function createUser(): Promise<string> {
@@ -177,7 +182,7 @@ async function organizationChat(userId: string, organizationId: string): Promise
 }
 
 function join(userId: string, organizationId: string) {
-  return addUserToOrganization({
+  return ensureUserInOrganization({
     actor: { type: 'system', name: 'Test' },
     userId,
     organizationId,
@@ -560,8 +565,6 @@ describe('moving the worker’s copy of moved chats', () => {
  * to hold them, whose workspace the join creates, can still be added.
  */
 describe('a team join that sweeps the joiner’s workspaces', () => {
-  const adminPrincipal: AdminApiKeyPrincipal = { kind: 'admin_api_key' }
-
   async function workspaceOrganization(workspaceId: string) {
     const [row] = await db
       .select({ organizationId: workspace.organizationId })
@@ -610,7 +613,7 @@ describe('a team join that sweeps the joiner’s workspaces', () => {
       input: { organizationId: teamId, userId, role: 'member' },
     })
 
-    expect(added).toMatchObject({ action: 'created' })
+    expect(added.data).toMatchObject({ action: 'created' })
     const scope = await chatScope(chatId)
     expect(scope.organizationId).toBeNull()
     expect(await workspaceOrganization(scope.workspaceId ?? '')).toBeNull()
@@ -736,7 +739,7 @@ describe('the workspace holding moved personal chats, after its owner re-joins',
     await createPersonalOrganization(owner.userId)
 
     await addAdminOrganizationMember.execute({
-      principal: { kind: 'admin_api_key' },
+      principal: adminPrincipal,
       input: { organizationId: second.teamId, userId: owner.userId, role: 'member' },
     })
 
@@ -906,11 +909,11 @@ describe('a team join over a Project split with another owner', () => {
     const { teamId } = await team()
 
     const added = await addAdminOrganizationMember.execute({
-      principal: { kind: 'admin_api_key' },
+      principal: adminPrincipal,
       input: { organizationId: teamId, userId: joiner.joinerId, role: 'member' },
     })
 
-    expect(added).toMatchObject({ action: 'created' })
+    expect(added.data).toMatchObject({ action: 'created' })
     expect(await workspaceOrganizationId(joiner.movable)).toBe(teamId)
     expect(await workspaceOrganizationId(joiner.split)).toBeNull()
     expect(await workspaceOrganizationId(joiner.fork)).toBeNull()

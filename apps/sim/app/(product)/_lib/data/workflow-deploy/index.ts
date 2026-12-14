@@ -6,7 +6,6 @@
 
 export { useIdentifierValidation } from '@/components/workflow-editor/components/panel/components/deploy/components/deploy-modal/components/chat/hooks/use-identifier-validation'
 export {
-  getPasswordHelperText,
   hasExistingPassword,
   isPasswordRequired,
   isWhitespaceOnlyPassword,
@@ -34,10 +33,6 @@ export {
 export { useDraftWorkflowState } from '@/components/workflow-editor/components/panel/components/deploy/hooks/use-draft-workflow-state'
 export { diffOrderedRows } from '@/components/workflow-editor/workflow-diff/components/change-list/ordered-row-diff'
 export {
-  buildDiffRows,
-  type DiffLine,
-} from '@/components/workflow-editor/workflow-diff/components/change-list/text-diff-lines'
-export {
   getStructuredValuePresentation,
   mappingPresentation,
   type StructuredValuePresentation,
@@ -60,6 +55,7 @@ export type {
   DeploymentVersion,
 } from '@/lib/api/contracts/deployments'
 export { buildChatDeploymentUrl } from '@/lib/chat-deployments/urls'
+export { buildDiffRows, type DiffLine } from '@/lib/diff/lines'
 export {
   extractDescriptionOverrides,
   extractInputFormatFromBlocks,

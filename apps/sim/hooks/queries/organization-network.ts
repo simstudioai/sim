@@ -2,9 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import { getOrganizationNetworkContract } from '@/lib/api/contracts/organization-network'
 
-const ORGANIZATION_NETWORK_STALE_TIME = 30_000
+export const ORGANIZATION_NETWORK_STALE_TIME = 30_000
 
-const organizationNetworkKeys = {
+export const organizationNetworkKeys = {
   all: ['organization-network'] as const,
   details: () => [...organizationNetworkKeys.all, 'detail'] as const,
   detail: (organizationId: string) =>

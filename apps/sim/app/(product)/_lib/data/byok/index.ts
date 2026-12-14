@@ -23,6 +23,7 @@ export { QwenIcon } from '@/components/icons/qwen'
 export { type BYOKProviderId, MAX_BYOK_KEYS_PER_PROVIDER } from '@/lib/api/contracts/byok-keys'
 export { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 export { byokScopeParam, byokScopeUrlKeys } from '@/lib/settings/search-params'
+export { getAccessCatalogHref, useCanRequestMore } from '@/app/(product)/_lib/data/requests'
 export {
   useBYOKKeys,
   useDeleteBYOKKey,

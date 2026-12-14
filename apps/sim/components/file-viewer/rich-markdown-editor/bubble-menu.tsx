@@ -24,6 +24,7 @@ import {
   ToolbarDivider,
   ToolbarMenu,
 } from '@/components/file-viewer/rich-markdown-editor/toolbar'
+import toolbarStyles from '@/components/file-viewer/rich-markdown-editor/toolbar.module.css'
 
 /** The toolbar shows for an editable, non-code range that covers some text. */
 function hasFormattableSelection(editor: Editor, from: number, to: number): boolean {
@@ -308,6 +309,7 @@ export function EditorBubbleMenu({
   return (
     <BubbleMenu
       ref={menuRef}
+      className={toolbarStyles.floatingMenu}
       editor={editor}
       pluginKey={bubbleMenuKey}
       getReferencedVirtualElement={resolveAnchor}

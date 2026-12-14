@@ -30,7 +30,6 @@ import {
   useUpdateScopedCredential,
 } from '@/hooks/queries/scoped-credentials'
 import {
-  buildSlackCustomBotRequestUrl,
   buildSlackManifest,
   getSlackManagedUserAuthorizationManifestConfig,
   SLACK_CAPABILITIES,

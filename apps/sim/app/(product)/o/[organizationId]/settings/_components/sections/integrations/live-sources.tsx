@@ -213,6 +213,8 @@ export function LiveSources() {
       scope={{ kind: 'organization', organizationId: organization.id }}
       backLabel='Sources'
       canAdmin={viewer.isAdmin}
+      allowedConnectors={viewer.allowedKnowledgeConnectors}
+      canConnectAccount={viewer.canConnectPersonalCredentials}
       memberAccessAvailable={searchAccess.memberScoped}
       mirroredAccessAvailable={searchAccess.sourceMirrored}
     >

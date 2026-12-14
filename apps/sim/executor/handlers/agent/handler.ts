@@ -140,12 +140,8 @@ import {
   canUseProviderLargeFilePath,
   getInlineHydrationMaxBytes,
 } from '@/providers/file-attachments.server'
-import {
-  getModelSuccessor,
-  isAutoModel,
-  isEvaluationModel,
-  SIM_AUTO_MODEL_ID,
-} from '@/providers/models'
+import { isAutoModel, SIM_AUTO_MODEL_ID } from '@/providers/model-lookup'
+import { getModelSuccessor, isEvaluationModel } from '@/providers/models'
 import { isRunAbortError } from '@/providers/streaming-tool-loop-shared'
 import {
   type ProviderToolInputProvenance,

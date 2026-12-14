@@ -71,8 +71,8 @@ const SOURCE_TYPES: Readonly<Record<string, Partial<SourceTypeMeta>>> = {
     addConnection: 'Add repository',
   },
   gitlab: {
-    connections: 'Projects',
-    serviceScope: 'Projects and permissions',
+    connections: 'Connections',
+    serviceScope: 'Connections and permissions',
     serviceAccountOnly: true,
     addConnection: null,
   },

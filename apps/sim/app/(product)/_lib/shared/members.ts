@@ -37,6 +37,8 @@ export interface MemberRowModel {
   deactivated: boolean
   isSelf: boolean
   canEditRole: boolean
+  /** Why the role cannot change here, such as the directory owning it; null when it can. */
+  roleLockReason: string | null
   canRemove: boolean
   canManageCredits: boolean
   canTransfer: boolean
@@ -104,6 +106,7 @@ function toMemberRow(member: RosterMember, viewer: RosterViewer): MemberRowModel
     deactivated: Boolean(member.suspendedAt),
     isSelf,
     canEditRole: viewer.canManage && !isSelf && !isOwner && !isExternal,
+    roleLockReason: member.isRoleDirectoryManaged ? 'Managed by your directory' : null,
     canRemove: viewer.canManage && !isSelf && !isOwner,
     // The usage-limit API answers 404 outside hosted deployments.
     canManageCredits: viewer.canManage && !isOwner && viewer.hosted,
@@ -205,6 +208,8 @@ interface SeatsModel {
   used: number
   total: number
   pending: number
+  /** A self-serve Enterprise contract, whose members may outgrow its seats and true up. */
+  baseline: boolean
   overLimit: boolean
 }
 
@@ -214,7 +219,9 @@ export function toSeatsModel(
   const used = data.membersTotal
   const total = data.totalSeats
   const pending = Math.max(0, data.usedSeats - used)
-  if (!data.subscriptionPlan) return { kind: 'none', used, total, pending, overLimit: false }
+  const baseline = data.seatCapKind === 'baseline'
+  if (!data.subscriptionPlan)
+    return { kind: 'none', used, total, pending, baseline, overLimit: false }
   const enterprise = checkEnterprisePlan({
     plan: data.subscriptionPlan,
     status: data.subscriptionStatus ?? 'active',
@@ -226,7 +233,8 @@ export function toSeatsModel(
     used,
     total,
     pending,
-    overLimit: total > 0 && used > total,
+    baseline,
+    overLimit: !baseline && total > 0 && used > total,
   }
 }
 

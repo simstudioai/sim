@@ -65,7 +65,8 @@ export function truncateBreakdown(
   }
 }
 
-export function formatFailureRate(rate: number | null): string {
+/** A share, such as a failure rate or an adoption coverage, as a percent; a dash when there is none. */
+export function formatRate(rate: number | null): string {
   return rate === null
     ? '—'
     : new Intl.NumberFormat(undefined, {

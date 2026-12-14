@@ -130,7 +130,8 @@ export function memberRow(row: MemberRowModel, context: MemberRowHandlers): Memb
           triggerSize='default'
           options={ORGANIZATION_ROLE_OPTIONS}
           value={row.role}
-          disabled={actions.rolePending}
+          disabled={actions.rolePending || row.roleLockReason !== null}
+          disabledReason={row.roleLockReason ?? undefined}
           onValueChange={(next) => void actions.changeRole(row.userId, toOrganizationRole(next))}
         />
       </RoleCell>

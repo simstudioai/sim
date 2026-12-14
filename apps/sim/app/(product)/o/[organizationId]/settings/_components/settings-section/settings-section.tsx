@@ -55,12 +55,6 @@ const SECTIONS: Record<ClientSettingsSectionKey, ComponentType<SettingsSectionPr
     () =>
       import('@/app/(product)/o/[organizationId]/settings/_components/sections/usage/usage-section')
   ),
-  whitelabeling: dynamic(
-    () =>
-      import(
-        '@/app/(product)/o/[organizationId]/settings/_components/sections/whitelabeling/whitelabeling-section'
-      )
-  ),
   'audit-logs': dynamic(
     () =>
       import(

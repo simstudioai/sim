@@ -7,7 +7,7 @@ import {
   deliverRunStop,
   readStoppedRunWork,
 } from '@/lib/mothership/request/application/stop-delivery'
-import { fetchGo } from '@/lib/mothership/request/go/fetch'
+import { fetchWorker } from '@/lib/mothership/request/worker/fetch'
 import { mothershipRequestHeaders } from '@/lib/mothership/request/headers'
 import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
 
@@ -70,7 +70,7 @@ export const chatRescopeOutboxHandlers = {
       to: { workspaceId: payload.toWorkspaceId },
     }
     const baseURL = await getMothershipBaseURL({ userId: payload.userId })
-    const response = await fetchGo(`${baseURL}/api/chats/rescope`, {
+    const response = await fetchWorker(`${baseURL}/api/chats/rescope`, {
       method: 'POST',
       headers: mothershipRequestHeaders(),
       body: JSON.stringify(request),

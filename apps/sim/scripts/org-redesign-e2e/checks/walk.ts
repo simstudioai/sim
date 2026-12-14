@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import type { Page } from '@playwright/test'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { truncate } from '@sim/utils/string'
-import { mapWithConcurrency } from '@/lib/core/utils/concurrency'
 import { SETTINGS_FOR_ADMIN, SETTINGS_FOR_ALL } from '@/scripts/org-redesign-e2e/checks/settings'
 import {
   ADMIN,

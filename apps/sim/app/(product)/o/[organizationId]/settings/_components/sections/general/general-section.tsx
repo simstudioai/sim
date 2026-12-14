@@ -85,6 +85,7 @@ export default function GeneralSection({ organization, query, fixture }: Setting
       </SettingsSection>
       {!organization.navFlags.anonymous && (
         <AccountSettingsRows
+          organizationId={organization.organization.id}
           actionsUnavailable={fixture}
           authorizedAppsHref={generalHref(organization, query, 'authorized-apps')}
           organizationAccountsHref={generalHref(organization, query, 'organization-accounts')}

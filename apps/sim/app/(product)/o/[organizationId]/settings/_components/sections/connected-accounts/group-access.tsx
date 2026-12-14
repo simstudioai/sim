@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
@@ -32,9 +32,11 @@ import { LOCALE } from '@/app/(product)/_lib/shared/time'
 interface GroupAccessProps {
   data: CredentialGroupsData
   actions: CredentialGroupActions
+  /** Workflow connection requests, which only live data has. */
+  connectionRequests?: ReactNode
 }
 
-export function GroupAccess({ data, actions }: GroupAccessProps) {
+export function GroupAccess({ data, actions, connectionRequests }: GroupAccessProps) {
   const [search, setSearch] = useQueryState(
     'credential-group-workspace',
     parseAsString.withDefault('')
@@ -137,6 +139,7 @@ export function GroupAccess({ data, actions }: GroupAccessProps) {
           </SettingsRow>
         </SettingsSurface>
       )}
+      {connectionRequests}
       {editing && (
         <Dialog
           open

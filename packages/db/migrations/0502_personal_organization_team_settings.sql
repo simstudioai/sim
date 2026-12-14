@@ -1,7 +1,7 @@
 -- A personal organization bills nothing and has one member; team and Enterprise configuration
--- (SSO, SCIM, permission groups, custom blocks, data drains, whitelabeling, data retention,
--- session policy) never applies to it. Enforced here so every writer, including self-hosted
--- deployments without billing gates and the admin API, is refused.
+-- (SSO, SCIM, permission groups, custom blocks, data drains, data retention, session policy)
+-- never applies to it. Enforced here so every writer, including self-hosted deployments without
+-- billing gates and the admin API, is refused.
 CREATE OR REPLACE FUNCTION refuse_personal_organization_configuration() RETURNS trigger AS $$
 BEGIN
   IF EXISTS (
@@ -41,8 +41,7 @@ CREATE TRIGGER data_drains_team_only
 CREATE OR REPLACE FUNCTION refuse_personal_organization_settings() RETURNS trigger AS $$
 BEGIN
   IF NEW.kind = 'personal' AND (
-    NEW.whitelabel_settings IS NOT NULL
-    OR NEW.data_retention_settings IS NOT NULL
+    NEW.data_retention_settings IS NOT NULL
     OR NEW.session_policy_settings IS NOT NULL
     OR NEW.require_sso
   ) THEN

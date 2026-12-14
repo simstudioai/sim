@@ -3,8 +3,7 @@ import type { Page } from '@playwright/test'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
-import type { z } from 'zod'
-import type { listSlackSearchResponseSchema } from '@/lib/api/contracts/knowledge/slack'
+import type { SlackSearchList } from '@/lib/api/contracts/knowledge/slack'
 import type { OrganizationUsageEventPage } from '@/lib/api/contracts/organization-usage'
 import {
   ADMIN,
@@ -44,7 +43,6 @@ export const SETTINGS_FOR_ADMIN = [
   'billing',
   'connected-accounts',
   'usage',
-  'whitelabeling',
   'audit-logs',
   'access-control',
   'sso',
@@ -71,7 +69,6 @@ const ADMIN_SETTINGS = [
   'Members',
   'Credential groups',
   'Insights',
-  'White-labeling',
   'Recently deleted',
   'Requests',
   'Links',
@@ -85,8 +82,6 @@ const ADMIN_SETTINGS = [
   'Search MCP',
   'Sim Search in Slack',
 ]
-
-type SlackSearchListing = z.output<typeof listSlackSearchResponseSchema>
 
 const settingsUrl = (key: string) => url(org.settingsSection(key))
 /** The seeded standard permission group's detail, on a tab when one is named. */
@@ -105,7 +100,7 @@ const secretField = (page: Page, name: string) =>
 
 /** Saves a JSON settings column back to what it held, whatever the check did to it. */
 async function withOrganizationSettingsRestored(
-  column: 'whitelabel_settings' | 'session_policy_settings',
+  column: 'session_policy_settings',
   run: () => Promise<void>
 ) {
   const [before] =
@@ -211,7 +206,7 @@ async function organizationSectionChecks() {
   })
   await check('Sim Search in Slack: a connection can be disabled and removed', async () => {
     await withSession(ADMIN, async ({ page }) => {
-      const installation: SlackSearchListing['installations'][number] = {
+      const installation: SlackSearchList['installations'][number] = {
         id: 'installation-1',
         credentialId: 'slack-credential-1',
         appId: 'A123',
@@ -235,7 +230,7 @@ async function organizationSectionChecks() {
           removed.push(pathOf(request.url()))
           return route.fulfill({ json: { id: installation.id } })
         }
-        return fulfillContract<SlackSearchListing>(route, {
+        return fulfillContract<SlackSearchList>(route, {
           sharedAppAvailable: true,
           memberAppKind: 'shared',
           installations: [installation],
@@ -270,38 +265,6 @@ async function organizationSectionChecks() {
       assert.match(removed[0], new RegExp(`/${installation.id}\\?`))
     })
   })
-  await check(
-    'White-labeling: a bad color stays local, and a brand saves and survives reload',
-    () =>
-      withOrganizationSettingsRestored('whitelabel_settings', () =>
-        withSession(ADMIN, async ({ page }) => {
-          const writes: string[] = []
-          page.on('request', (request) => {
-            if (request.method() !== 'GET' && request.url().endsWith('/whitelabel'))
-              writes.push(request.url())
-          })
-          await page.goto(settingsUrl('whitelabeling'))
-          const brand = page.getByRole('textbox', { name: 'Brand name' })
-          const color = page.getByRole('textbox', { name: 'Primary color', exact: true })
-          const save = page.getByRole('button', { name: 'Save', exact: true })
-          await color.fill('zz')
-          await save.click()
-          await pageTurn(page)
-          assert.deepEqual(writes, [], 'An invalid color reached the server')
-          await color.fill('')
-          await brand.fill('Acceptance Brand')
-          const saved = page.waitForResponse(
-            (response) =>
-              response.request().method() !== 'GET' && response.url().endsWith('/whitelabel')
-          )
-          await save.click()
-          assert.ok((await saved).ok(), 'The brand did not save')
-          await expect(save).toBeDisabled()
-          await page.reload()
-          await expect(brand).toHaveValue('Acceptance Brand')
-        })
-      )
-  )
 }
 
 export async function settingsChecks() {
@@ -454,23 +417,24 @@ export async function settingsChecks() {
     'Settings leave guard: a dirty form asks, and its own rail row does nothing',
     async () => {
       await withSession(ADMIN, async ({ page }) => {
-        await page.goto(settingsUrl('whitelabeling'))
-        await page.getByRole('textbox', { name: 'Brand name' }).fill('Unsaved brand')
+        await page.goto(settingsUrl('security'))
+        const idle = page.getByRole('textbox', { name: 'Idle timeout' })
+        await idle.fill('45')
         const rail = settingsNav(page)
-        await rail.getByRole('link', { name: 'White-labeling', exact: true }).click()
-        await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toHaveCount(0)
         await rail.getByRole('link', { name: 'Security', exact: true }).click()
+        await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toHaveCount(0)
+        await rail.getByRole('link', { name: 'Single sign-on', exact: true }).click()
         const guard = page.getByRole('dialog', { name: 'Unsaved changes' })
         await expect(guard).toBeVisible()
         await guard.getByRole('button', { name: 'Cancel', exact: true }).click()
-        await expect(page).toHaveURL((address) => address.pathname.endsWith('/whitelabeling'))
-        await expect(page.getByRole('textbox', { name: 'Brand name' })).toHaveValue('Unsaved brand')
-        await rail.getByRole('link', { name: 'Security', exact: true }).click()
+        await expect(page).toHaveURL((address) => address.pathname.endsWith('/security'))
+        await expect(idle).toHaveValue('45')
+        await rail.getByRole('link', { name: 'Single sign-on', exact: true }).click()
         await page
           .getByRole('dialog', { name: 'Unsaved changes' })
           .getByRole('button', { name: 'Discard', exact: true })
           .click()
-        await expect(page).toHaveURL((address) => address.pathname.endsWith('/security'))
+        await expect(page).toHaveURL((address) => address.pathname.endsWith('/sso'))
       })
     }
   )

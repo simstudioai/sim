@@ -5,6 +5,7 @@ import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
 import { EmptyState } from '@sim/emcn/empty-state'
+import { CopyField } from '@sim/emcn/field/value-fields'
 import { Menu } from '@sim/emcn/menu'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -323,6 +324,7 @@ function SourceSettingsForm({
           />
         )}
         <FieldStack>
+          <CopyField label='Source ID' value={connector.id} />
           <ConnectorSettingsFields fields={form.fieldsProps} />
         </FieldStack>
       </SettingsSection>

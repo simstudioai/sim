@@ -27,7 +27,6 @@ group=${1:?usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actio
 # own below). `http-e2e.sh <group> --install-browsers` installs just these and exits, so CI can
 # install them while it waits for the production build rather than after it.
 case "$group" in
-  scim) group_browsers=(chromium) ;;
   assistant-actions|organization-search|workflow-code-ui) group_browsers=(--only-shell chromium) ;;
   browser-extension|browser-extension-*) group_browsers=(--no-shell chromium) ;;
   markdown-viewer) group_browsers=(--only-shell chromium webkit) ;;
@@ -271,10 +270,7 @@ case "$group" in
     export SIM_LINKS=true
     export PEOPLE=true
     export CRON_SECRET=people-directory-sync-local-e2e-secret
-    start_browser_install people "${group_browsers[@]}"
     start_app scim 3017 SCIM record-http-status
-    wait_for_browsers
-    export PEOPLE_E2E_SCREENSHOT_DIR="$report_dir/people-ui-report.json.artifacts"
     SCIM_E2E_BASE_URL="$local_app_url" \
     SCIM_E2E_DATABASE_URL="$DATABASE_URL" \
     SCIM_E2E_REDIS_URL="$REDIS_URL" \

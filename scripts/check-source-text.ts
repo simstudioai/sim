@@ -22,13 +22,16 @@
  * native `<script type='application/ld+json'>` whose payload escapes `<`
  * (`serializeJsonLd`), as Next's JSON-LD guide prescribes.
  *
- * No retired styling forms in `apps/sim` or `packages/emcn` (`.claude/rules/sim-styling.md`):
- * an arbitrary font weight (`font-[450]`) or a `--font-weight-*` variable, since weight is three
- * stock steps and values between them do not read as hierarchy; `var(--divider)`, a retired token
- * whose job `--border` now does; and a line hand-rolled as `shadow-[inset_0_-1px_0_…]`, which has
- * its own width and renders at double weight beside every `border-*` that follows
- * `--border-width`. React-email templates render without the app's CSS variables, so a file that
- * imports `@react-email/` may use an off-scale weight.
+ * No retired styling forms in legacy UI
+ * (`.agents/skills/implement-platform/references/legacy.md`): an arbitrary font weight
+ * (`font-[450]`) or a `--font-weight-*` variable, since weight is three stock steps and values
+ * between them do not read as hierarchy; `var(--divider)`, a retired token whose job `--border`
+ * now does; and a line hand-rolled as `shadow-[inset_0_-1px_0_…]`, which has its own width and
+ * renders at double weight beside every `border-*` that follows `--border-width`. React-email
+ * templates render without the app's CSS variables, so a file that imports `@react-email/` may use
+ * an off-scale weight. Legacy UI is `apps/sim`, `emcn-legacy` and the workflow renderer; the
+ * product routes, their browser checks and every CSS Module are built on modern EMCN, whose
+ * `--font-weight-*` tokens are its type scale, so they are not scanned.
  */
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
@@ -112,7 +115,7 @@ function findDataNextScripts(source: string): number[] {
 }
 
 /**
- * Forms `sim-styling.md` retires, each with the fix its message gives. `needle` is a literal every
+ * Forms legacy UI retires, each with the fix its message gives. `needle` is a literal every
  * match contains, so a file without it skips the regex.
  */
 /** `emailExempt`: React Email templates can't use the emcn weight classes, so arbitrary weights stay. */
@@ -145,9 +148,11 @@ const RETIRED_STYLES: Array<{
   },
 ]
 const STYLED_SOURCE =
-  /^(?:apps\/sim|packages\/emcn|packages\/workflow-renderer)\/.*\.(?:[jt]sx?|css|mdx)$/
+  /^(?:apps\/sim|packages\/emcn-legacy|packages\/workflow-renderer)\/.*\.(?:[jt]sx?|css|mdx)$/
+/** Modern EMCN code inside those roots: the product routes, their browser checks, CSS Modules. */
+const MODERN_SOURCE = /^apps\/sim\/(?:app\/\(product\)|scripts\/platform-e2e)\/|\.module\.css$/
 
-/** `file:line form → fix` for every retired styling form in one `apps/sim` or emcn source. */
+/** `file:line form → fix` for every retired styling form in one legacy UI source. */
 function findRetiredStyles(file: string, text: string): string[] {
   const present = RETIRED_STYLES.filter(({ needle }) => text.includes(needle))
   if (present.length === 0) return []
@@ -190,7 +195,8 @@ for (const file of files) {
   if (bytes.includes(0)) nulOffenders.push(file)
   let decodedText: string | undefined
   const decode = () => (decodedText ??= decoder.decode(bytes))
-  if (STYLED_SOURCE.test(file)) styleOffenders.push(...findRetiredStyles(file, decode()))
+  if (STYLED_SOURCE.test(file) && !MODERN_SOURCE.test(file))
+    styleOffenders.push(...findRetiredStyles(file, decode()))
   if (file.startsWith('apps/') && /\.(?:[jt]sx|mdx)$/.test(file)) {
     const decoded = decode()
     const text = file.endsWith('.mdx')
@@ -222,8 +228,9 @@ if (dataScriptOffenders.length > 0) {
 
 if (styleOffenders.length > 0) {
   console.error(
-    `Source-text audit failed: ${styleOffenders.length} retired styling form(s) in apps/sim or emcn\n` +
-      '(.claude/rules/sim-styling.md "Font Weight", "Color Tokens", "Line weight").\n\n' +
+    `Source-text audit failed: ${styleOffenders.length} retired styling form(s) in legacy UI\n` +
+      '(.agents/skills/implement-platform/references/legacy.md "Font Weight", "Color Tokens",\n' +
+      '"Line weight").\n\n' +
       styleOffenders.map((offender) => `  ${offender}`).join('\n') +
       '\n'
   )

@@ -372,6 +372,8 @@ async function startOfferIssue(
     workspaceIds,
     invitations: readOfferInvitations(row),
     membershipSnapshot: null,
+    /** The claim, not the issuing admin, is what converts the claimant's personal organization. */
+    organizationActor: { type: 'user' as const, userId: claimant.userId },
     ...requestedBy,
   }
   if (row.plan !== 'enterprise') {

@@ -342,9 +342,7 @@ export function productUsage(app: string, program: ts.Program): Usage {
           ts.isVariableDeclaration(decl) &&
           decl.initializer &&
           !component(decl) &&
-          [path.join(app, 'platform/'), productRoutes + path.sep].some((root) =>
-            decl.getSourceFile().fileName.startsWith(root)
-          ) &&
+          decl.getSourceFile().fileName.startsWith(productRoutes + path.sep) &&
           !visitedValues.has(decl)
         ) {
           visitedValues.add(decl)

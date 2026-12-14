@@ -97,11 +97,6 @@ const SETTINGS_SEARCH_INDEX: Readonly<Record<string, readonly IndexedEntry[]>> =
     { label: 'Workflow runs', terms: 'executions failures activity' },
     { label: 'Usage events', terms: 'ledger all events' },
   ],
-  whitelabeling: [
-    { label: 'Brand identity', row: 'Brand identity', terms: 'logo wordmark name custom branding' },
-    { label: 'Colors', row: 'Colors', terms: 'primary accent theme branding' },
-    { label: 'Links', row: 'Links', terms: 'documentation terms privacy policy support email' },
-  ],
   'recently-deleted': [{ label: 'Deleted chats', terms: 'restore trash undo' }],
   requests: [
     { label: 'My requests', terms: 'access pending withdraw', query: 'view=requests' },

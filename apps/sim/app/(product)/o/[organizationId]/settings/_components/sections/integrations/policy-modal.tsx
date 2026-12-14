@@ -137,11 +137,11 @@ export function PolicyModal({ organizationId, integration, onClose }: PolicyModa
       </FieldFrame>
       {accessMode === 'service_account' &&
         (provider === 'gitlab' || provider === 'github' ? (
-          <FieldFrame label={provider === 'github' ? 'Repositories' : 'Projects and permissions'}>
+          <FieldFrame label={provider === 'github' ? 'Repositories' : 'Connections and permissions'}>
             {integration.approved ? (
               <div>
                 <Button width='full' href={providerHref}>
-                  {provider === 'github' ? 'Manage GitHub repositories' : 'Manage GitLab projects'}
+                  {provider === 'github' ? 'Manage GitHub repositories' : 'Manage GitLab connections'}
                 </Button>
               </div>
             ) : null}

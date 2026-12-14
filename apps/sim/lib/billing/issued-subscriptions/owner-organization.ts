@@ -46,6 +46,20 @@ export async function readOwnerMembershipSnapshot(
   return snapshot ?? null
 }
 
+/**
+ * Who an admin's issue records as converting the owner's personal organization: the admin who
+ * issued it, or the Admin API when the request names no admin user. An offer's claim records the
+ * claimant instead, since their claim is what converts it.
+ */
+export function issuingAdminActor(input: {
+  requestedByUserId: string | null
+  requestedByName?: string
+}): PersonalOrganizationAuditActor {
+  return input.requestedByUserId
+    ? { type: 'user', userId: input.requestedByUserId }
+    : { type: 'system', name: input.requestedByName ?? 'Admin Panel' }
+}
+
 function issuedOrganizationSlug(name: string, organizationId: string): string {
   const slugBase = slugify(name).slice(0, 80)
   return `${slugBase || 'organization'}-${organizationId.slice(-8)}`

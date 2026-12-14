@@ -6,6 +6,7 @@ export type { SearchIntegrationStatus } from '@/lib/api/contracts/knowledge/sear
 export type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 export type { GenericSecretSource } from '@/lib/api/contracts/organization-secrets'
 export { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
+export { allowlistDenies } from '@/lib/permission-groups/capabilities'
 export type { ResourceScope } from '@/lib/core/resource-scope'
 export { saveFile } from '@/lib/core/utils/save-file'
 export { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-groups/limits'

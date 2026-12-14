@@ -9,20 +9,33 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { Menu } from '@sim/emcn/menu'
 import { LoadMoreFooter } from '@sim/emcn/scroll-area/load-more-footer'
 import { SearchField } from '@sim/emcn/search-field'
-import { FailureNotice } from '@sim/emcn/status'
+import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
-import { FieldStack, SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
+import {
+  ActionRow,
+  FieldStack,
+  SectionStack,
+} from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   SettingsRow,
   SettingsSurface,
 } from '@/app/(product)/_components/settings-parts/settings-section'
 import type { CredentialGroupActions } from '@/app/(product)/_lib/data/credential-group-actions'
 import { useCredentialGroupPeopleSearch } from '@/app/(product)/_lib/data/credential-group-people'
-import type {
-  CredentialGroupPeople,
-  CredentialGroupPerson,
+import {
+  CREDENTIAL_GROUP_PERSON_STATUSES,
+  type CredentialGroupPeople,
+  type CredentialGroupPerson,
 } from '@/app/(product)/_lib/data/models/connected-accounts'
+
+function personDetail(person: CredentialGroupPerson): string | undefined {
+  const parts = [
+    ...(person.requestedByWorkflow ? ['Requested by workflow'] : []),
+    ...person.accounts,
+  ]
+  return parts.length ? parts.join(', ') : undefined
+}
 
 interface GroupPeopleProps {
   /** The rows its source has paged in, already matching the search. */
@@ -77,35 +90,54 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
         )
       ) : (
         <SettingsSurface>
-          {people.rows.map((person) => (
-            <SettingsRow
-              key={person.id}
-              label={person.email}
-              leading={<Avatar name={person.email} size='inline' />}
-              description={person.revoked ? 'Revoked' : person.accounts.join(', ') || 'Invited'}
-            >
-              <Menu
-                icon='I108'
-                label={`${person.email} actions`}
-                actions={[
-                  {
-                    id: 'resend',
-                    label: 'Resend',
-                    disabled: person.revoked,
-                    onSelect: () => void actions.resend(person.id),
-                  },
-                  {
-                    id: 'revoke',
-                    label: 'Revoke',
-                    destructive: true,
-                    separatorBefore: true,
-                    disabled: person.revoked,
-                    onSelect: () => setRevoking(person),
-                  },
-                ]}
-              />
-            </SettingsRow>
-          ))}
+          {people.rows.map((person) => {
+            const status = CREDENTIAL_GROUP_PERSON_STATUSES[person.status]
+            const revoked = person.status === 'revoked'
+            return (
+              <SettingsRow
+                key={person.id}
+                label={person.email}
+                leading={<Avatar name={person.email} size='inline' />}
+                description={personDetail(person)}
+              >
+                <ActionRow>
+                  <StatusTag label={status.label} intent={status.intent} />
+                  <Menu
+                    icon='I108'
+                    label={`${person.email} actions`}
+                    actions={
+                      revoked
+                        ? [
+                            {
+                              id: 'reinvite',
+                              label: 'Re-invite',
+                              onSelect: () => void actions.invite([person.email.toLowerCase()]),
+                            },
+                          ]
+                        : [
+                            ...(person.remindable
+                              ? [
+                                  {
+                                    id: 'remind',
+                                    label: person.emailed ? 'Send reminder' : 'Send email',
+                                    onSelect: () => void actions.resend(person.id),
+                                  },
+                                ]
+                              : []),
+                            {
+                              id: 'revoke',
+                              label: 'Revoke',
+                              destructive: true,
+                              separatorBefore: person.remindable,
+                              onSelect: () => setRevoking(person),
+                            },
+                          ]
+                    }
+                  />
+                </ActionRow>
+              </SettingsRow>
+            )
+          })}
           {people.loadMore && <LoadMoreFooter state={people.loadMore} />}
           <SettingsRow
             label='Request account connections'

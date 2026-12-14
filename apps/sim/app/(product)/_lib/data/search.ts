@@ -12,6 +12,7 @@ import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { useWorkspaceKnowledgeSearch } from '@/hooks/queries/kb/knowledge'
 import { useRecordSearchHistory } from '@/hooks/queries/search-history'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
+import { useSearchHistoryActions } from '@/hooks/sim-search/source-history'
 
 const NO_FILTERS: WorkspaceSearchFilters = {}
 const RESULT_LIMIT = 20
@@ -19,7 +20,8 @@ const RESULT_LIMIT = 20
 /**
  * Sim Search for the command palette: Enter submits a query, which searches every source the viewer
  * can reach and is recorded in their search history, as Home's Searches widget counts. A link opened
- * from the results is recorded too. Null without member-scoped Search.
+ * from the results is recorded too, and counts toward the integration it came from. Null without
+ * member-scoped Search.
  */
 export function useLiveCommandSearch(): CommandSearch | null {
   const surface = useOrganization()
@@ -28,6 +30,7 @@ export function useLiveCommandSearch(): CommandSearch | null {
   const userId = session?.user?.id ?? ''
   const queryClient = useQueryClient()
   const record = useRecordSearchHistory(organizationId, userId)
+  const { recordOpen } = useSearchHistoryActions()
   const chat = useChatHandoff()
   const [query, setQuery] = useState('')
   const scope = useMemo<ResourceScope>(
@@ -74,6 +77,7 @@ export function useLiveCommandSearch(): CommandSearch | null {
       })
     },
     open: (row) => {
+      recordOpen(row.connectorType, 'search')
       record.mutate({
         kind: 'source',
         source: {

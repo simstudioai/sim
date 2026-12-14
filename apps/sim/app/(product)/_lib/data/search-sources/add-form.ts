@@ -54,6 +54,8 @@ export interface AddConnectorFormOptions {
   lockConnectorType?: boolean
   /** The entry point has already chosen how this source connects. */
   lockedAccessMode?: 'members' | 'admin'
+  /** Whether the viewer may connect a new account of their own; the organization's group decides. */
+  canConnectAccount?: boolean
   initialSyncIntervalMinutes?: number
   onCreated?: (connectorType: string, connector: ConnectorData) => void
   setupDraftKey?: string
@@ -71,6 +73,7 @@ export function useAddConnectorForm({
   initialAccessMode = 'workspace',
   lockConnectorType = false,
   lockedAccessMode,
+  canConnectAccount = true,
   initialSyncIntervalMinutes = 1440,
   onCreated,
   setupDraftKey,
@@ -245,6 +248,7 @@ export function useAddConnectorForm({
       isConnectorCredentialTypeAllowed(connectorConfig.auth, access.accessMode, credential.type)
   )
   const canConnectOAuth =
+    canConnectAccount &&
     connectorConfig?.auth.mode === 'oauth' &&
     isConnectorCredentialTypeAllowed(connectorConfig.auth, access.accessMode, 'oauth')
   const effectiveCredentialId =

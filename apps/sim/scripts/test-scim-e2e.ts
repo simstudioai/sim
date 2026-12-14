@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { writeFile } from 'node:fs/promises'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
@@ -10,7 +9,6 @@ import { isRecordLike } from '@sim/utils/object'
 import { makeSignature } from 'better-auth/crypto'
 import Redis from 'ioredis'
 import postgres from 'postgres'
-import { organizationRoutes } from '@/lib/navigation/paths'
 
 /**
  * Exercises a running local app and a disposable local PostgreSQL database.
@@ -422,40 +420,7 @@ async function run() {
       await pull(true, digest, 409)
       assert.equal(record((await request(focusPath, { fixture: primary })).body.person).title, null)
       await patch(token, `/Users/${aliceId}`, [{ op: 'replace', path: 'title', value: 'Engineer' }])
-      const screenshotDir = process.env.PEOPLE_E2E_SCREENSHOT_DIR
-      if (screenshotDir) {
-        const { chromium, expect: browserExpect } = await import('@playwright/test')
-        const expect = browserExpect.configure({ timeout: 60_000 })
-        const browser = await chromium.launch()
-        try {
-          const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-          page.setDefaultTimeout(60_000)
-          await page
-            .context()
-            .addCookies([
-              { name: 'better-auth.session_token', value: primary.cookie, url: baseUrl.origin },
-            ])
-          await page.goto(new URL(organizationRoutes(primary.orgId).people, baseUrl).href, {
-            waitUntil: 'domcontentloaded',
-            timeout: 180_000,
-          })
-          await page.getByRole('button', { name: /^Import( profiles)?$/ }).click()
-          const importDialog = page.getByRole('dialog', { name: 'Import profiles' })
-          await importDialog.getByRole('combobox', { name: 'Source' }).click()
-          await page.getByRole('option', { name: 'SCIM provisioning' }).click()
-          await importDialog.getByRole('button', { name: 'Preview import' }).click()
-          const modal = page.getByRole('dialog', { name: 'Review profile import' })
-          await expect(modal.getByText('To update', { exact: true })).toBeVisible()
-          await mkdir(screenshotDir, { recursive: true })
-          await page.screenshot({ path: join(screenshotDir, 'provisioned-import.png') })
-          await modal.getByRole('button', { name: 'Import 1 profile', exact: true }).click()
-          await expect(modal).toHaveCount(0)
-        } finally {
-          await browser.close()
-        }
-      } else {
-        assert.equal((await pull(true, digest)).body.updated, 1)
-      }
+      assert.equal((await pull(true, digest)).body.updated, 1)
       const focus = (await request(focusPath, { fixture: primary })).body
       assert.equal(record(focus.person).title, 'Engineer')
       assert.equal(record(focus.person).department, 'Engineering')
@@ -538,81 +503,12 @@ async function run() {
       assert.equal(record(looped.issueCounts).changed, 2)
       assert.equal((await chart()).manager, null)
       await patch(token, `/Users/${bobId}`, [{ op: 'remove', path: `${enterprise}:manager` }])
-      const screenshotDir = process.env.PEOPLE_E2E_SCREENSHOT_DIR
-      if (screenshotDir) {
-        const { chromium, expect: browserExpect } = await import('@playwright/test')
-        const expect = browserExpect.configure({ timeout: 60_000 })
-        const browser = await chromium.launch()
-        try {
-          const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-          page.setDefaultTimeout(60_000)
-          await page
-            .context()
-            .addCookies([
-              { name: 'better-auth.session_token', value: primary.cookie, url: baseUrl.origin },
-            ])
-          const statusUrl = new URL(syncPath, baseUrl).href
-          await page.route(statusUrl, (route) =>
-            route.fulfill({ status: 503, json: { error: 'Unavailable' } })
-          )
-          const focused = new URL(organizationRoutes(primary.orgId).people, baseUrl)
-          focused.searchParams.set('focus', aliceMemberId)
-          await page.goto(focused.href)
-          // A chart with no reporting lines repeats the header's action in its empty state.
-          const openSync = page.getByRole('button', { name: 'Directory sync', exact: true }).first()
-          await openSync.click()
-          const syncHeading = page.getByRole('heading', { name: 'Directory sync', level: 1 })
-          await syncHeading.waitFor()
-          const syncPage = page.getByRole('main').filter({ has: syncHeading })
-          await syncPage.getByRole('button', { name: 'Retry', exact: true }).waitFor()
-          await page.unroute(statusUrl)
-          await expect(syncPage.getByText('Other warnings in the CSV export')).toBeVisible({
-            timeout: 60_000,
-          })
-          await page.screenshot({ path: join(screenshotDir, 'sync-warnings.png') })
-          await syncPage.getByRole('button', { name: 'Sync now', exact: true }).click()
-          await expect(syncPage.getByText('Connected', { exact: true })).toBeVisible()
-          await expect(syncPage.getByText('Last successful sync')).toBeVisible()
-          await page.setViewportSize({ width: 390, height: 844 })
-          await page.screenshot({ path: join(screenshotDir, 'sync-recovered-mobile.png') })
-          assert(
-            await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
-          )
-          assert.equal(record((await chart()).manager).email, bobEmail)
-          await page.getByRole('button', { name: 'Back to people' }).click()
-          await expect(page.getByText('Principal Engineer', { exact: true })).toBeAttached()
-          await patch(token, `/Users/${aliceId}`, [
-            { op: 'replace', path: 'title', value: 'Staff Platform Engineer' },
-          ])
-          await tick()
-          await expect(page.getByText('Staff Platform Engineer', { exact: true })).toBeAttached({
-            timeout: 60_000,
-          })
-          await openSync.click()
-          await page.getByRole('button', { name: 'Disconnect SCIM provisioning' }).click()
-          await page
-            .getByRole('dialog', { name: 'Disconnect directory' })
-            .getByRole('button', { name: 'Disconnect', exact: true })
-            .click()
-          const connectScim = page.getByRole('button', { name: 'Connect SCIM provisioning' })
-          await expect(connectScim).toBeVisible()
-          await connectScim.click()
-          await page
-            .getByRole('dialog', { name: 'Connect SCIM provisioning' })
-            .getByRole('button', { name: 'Connect and sync' })
-            .click()
-          await expect(syncPage.getByText('Connected', { exact: true })).toBeVisible()
-        } finally {
-          await browser.close()
-        }
-      } else {
-        const recovered = record(
-          (await request(`${syncPath}/run`, { method: 'POST', fixture: primary })).body.sync
-        )
-        assert.equal(recovered.state, 'scheduled')
-        assert.equal(recovered.lastError, null)
-        assert.equal(record(recovered.issueCounts).changed, 0)
-      }
+      const recovered = record(
+        (await request(`${syncPath}/run`, { method: 'POST', fixture: primary })).body.sync
+      )
+      assert.equal(recovered.state, 'scheduled')
+      assert.equal(recovered.lastError, null)
+      assert.equal(record(recovered.issueCounts).changed, 0)
       assert.equal(record((await chart()).manager).email, bobEmail)
       await connection({ method: 'DELETE' })
       assert.equal((await connection()).body.sync, null)

@@ -59,6 +59,9 @@ const ORGANIZATION_A = {
     canUsePersonalApiKeys: false,
     canUseSearchMcp: false,
     canUseComputerUse: false,
+    canConnectPersonalCredentials: true,
+    allowedOAuthApps: null,
+    allowedKnowledgeConnectors: null,
   },
   mothershipAvailable: true,
   searchAccess: { sourceMirrored: false, memberScoped: false },
@@ -90,7 +93,6 @@ const ORGANIZATION_A = {
       sessionPolicies: false,
       sso: false,
       usageMonitoring: false,
-      whitelabeling: false,
     },
   },
   navFlags: {

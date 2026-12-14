@@ -6,6 +6,13 @@ export {
 } from '@/lib/permission-groups/features'
 export type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 export {
+  isOAuthAppId,
+  OAUTH_APP_IDS,
+  OAUTH_APPS,
+  type OAuthAppId,
+  toOAuthAppOrigin,
+} from '@/lib/permission-groups/oauth-apps'
+export {
   type PermissionGroup,
   useBulkAddPermissionGroupMembers,
   useCreatePermissionGroup,
@@ -44,5 +51,5 @@ export { useOrganizationRoster } from '@/hooks/queries/organization'
 export { useProjectList } from '@/hooks/queries/project-list'
 export { useProviderModelLists, useProviderModels } from '@/hooks/queries/providers'
 export { SIM_AUTO_MODEL_ID } from '@/providers/model-lookup'
-export type { EditorBlock, EditorModel } from './editor'
+export type { EditorBlock, EditorModel, ModelVendor } from './editor'
 export { useAccessControlParams, useGroupDetailParams, usePermissionEditorModel } from './editor'

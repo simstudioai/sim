@@ -45,7 +45,7 @@ async function createFixture() {
   await sql.unsafe(`SET search_path TO "${schema}"`)
   await sql.unsafe(`
     CREATE TABLE organization (
-      id text PRIMARY KEY, kind text NOT NULL DEFAULT 'team', whitelabel_settings json,
+      id text PRIMARY KEY, kind text NOT NULL DEFAULT 'team',
       data_retention_settings json, session_policy_settings json,
       require_sso boolean NOT NULL DEFAULT false
     );
@@ -107,9 +107,9 @@ describe('personal organization team-settings migration on PostgreSQL', () => {
         sql`UPDATE organization SET require_sso = true WHERE id = 'personal'`
       ).rejects.toMatchObject({ code: '23514' })
       await expect(
-        sql`UPDATE organization SET whitelabel_settings = '{}' WHERE id = 'personal'`
+        sql`UPDATE organization SET session_policy_settings = '{}' WHERE id = 'personal'`
       ).rejects.toMatchObject({ code: '23514' })
-      await sql`UPDATE organization SET require_sso = true, whitelabel_settings = '{}' WHERE id = 'team'`
+      await sql`UPDATE organization SET require_sso = true, session_policy_settings = '{}' WHERE id = 'team'`
       await sql`UPDATE organization SET kind = 'team', require_sso = true WHERE id = 'personal'`
     } finally {
       await fixture.cleanup()

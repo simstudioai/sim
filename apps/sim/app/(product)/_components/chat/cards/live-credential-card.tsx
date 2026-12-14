@@ -20,6 +20,7 @@ import {
   useOAuthChipConnection,
   useSearchConnectionRow,
   useSecretSaver,
+  useServiceAccountSetupOffered,
   useUsageLink,
 } from '@/app/(product)/_lib/data/chat-credentials'
 import type { SearchConnectionTarget } from '@/app/(product)/_lib/data/chat-types'
@@ -116,7 +117,7 @@ function FolderRow({ item }: { item: PlatformCredentialRequest }) {
         if (await access(item.name)) setGranted(true)
       }}
     >
-      {granted ? `Access granted — ${item.name ?? 'folder'}` : 'Grant folder access'}
+      {granted ? `Access granted to ${item.name ?? 'folder'}` : 'Grant folder access'}
     </Button>
   )
 }
@@ -136,6 +137,7 @@ export function LiveCredentialCard({
   const { workspaceId, canEdit } = useCredentialWorkspace(items)
   const saver = useSecretSaver(items)
   const integrationsHref = useIntegrationsHref()
+  const setupOffered = useServiceAccountSetupOffered()
   const [drafts, setDrafts] = useState<Record<number, string>>({})
   const [savedRows, setSavedRows] = useState<ReadonlySet<number>>(new Set())
   const [connected, setConnected] = useState<ReadonlySet<number>>(new Set())
@@ -145,7 +147,9 @@ export function LiveCredentialCard({
     item.type === 'secret_input' && item.name ? [{ index, name: item.name }] : []
   )
   const integrationRows = items.flatMap((item, index) =>
-    item.type === 'link' || item.type === 'service_account' ? [{ item, index }] : []
+    item.type === 'link' || (item.type === 'service_account' && setupOffered(item.provider))
+      ? [{ item, index }]
+      : []
   )
 
   if (submission || abandoned || submitted) {
@@ -231,7 +235,7 @@ export function LiveCredentialCard({
                 />
               )
             case 'service_account':
-              return canEdit ? (
+              return canEdit && setupOffered(item.provider) ? (
                 <Button key={controlId} href={integrationsHref} target='_blank' iconRight='I030'>
                   {`Connect ${serviceName(item)} in integrations`}
                 </Button>
@@ -268,7 +272,7 @@ export function LiveCredentialCard({
 
 /** Usage and plan refusals: admins get the billing route, everyone else who to ask. */
 export function LiveUsageNotice({ action, reason, message }: UsageNoticeProps) {
-  const { canManage, upgrade, href } = useUsageLink(action)
+  const { canManage, upgrade, planRequired, href } = useUsageLink(action, reason)
   const router = useRouter()
   const [requesting, setRequesting] = useState(false)
   const memberLimit = useMemberLimitRequest(
@@ -280,7 +284,7 @@ export function LiveUsageNotice({ action, reason, message }: UsageNoticeProps) {
     <>
       <InlineNotice
         intent='warning'
-        title={reason === 'chat_plan_required' ? 'Paid plan required' : 'Usage limit reached'}
+        title={planRequired ? 'Paid plan required' : 'Usage limit reached'}
         message={
           canManage
             ? message

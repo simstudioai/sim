@@ -65,6 +65,13 @@
   min-inline-size: 0;
   padding-block-end: var(--padding-control);
 }
+/* Quick asks sit `--gap-item` above the composer, on its edge. */
+.prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-item);
+  margin-block-end: var(--gap-item);
+}
 .jump {
   position: absolute;
   display: flex;

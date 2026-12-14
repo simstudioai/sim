@@ -82,6 +82,7 @@ import {
   IssuedSubscriptionError,
   type IssuedSubscriptionKind,
   isNonterminalSubscriptionStatus,
+  issuingAdminActor,
   MAX_ISSUANCE_WORKSPACE_SELECTION,
   metadataString,
   normalizeIssuanceSelection,
@@ -129,6 +130,7 @@ import {
   createWorkspaceInvitation,
   prepareWorkspaceInvitationContext,
 } from '@/lib/invitations/workspace-invitations'
+import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
 import { moveWorkspaceToOrganization } from '@/lib/workspaces/admin-move'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import { ownedAttachableWorkspacesWhere } from '@/lib/workspaces/organization-workspaces'
@@ -1175,7 +1177,11 @@ export interface EnterpriseProvisioningStart {
  */
 export async function startEnterpriseProvisioning(
   tx: DbTransaction,
-  input: IssueEnterpriseProvisioningInput & { membershipSnapshot: OwnerMembershipSnapshot | null }
+  input: IssueEnterpriseProvisioningInput & {
+    membershipSnapshot: OwnerMembershipSnapshot | null
+    /** Who converting the owner's personal organization is recorded as. */
+    organizationActor: PersonalOrganizationAuditActor
+  }
 ): Promise<EnterpriseProvisioningStart> {
   const invoiceAmountCents = Math.round(input.invoiceAmountUsd * 100)
   if (
@@ -1226,9 +1232,7 @@ export async function startEnterpriseProvisioning(
     ownerUserId: input.ownerUserId,
     organizationName: input.organizationName,
     membershipSnapshot: input.membershipSnapshot,
-    actor: input.requestedByUserId
-      ? { type: 'user', userId: input.requestedByUserId }
-      : { type: 'system', name: input.requestedByName ?? 'Admin Panel' },
+    actor: input.organizationActor,
   })
 
   // Existing organizations were locked before the billing-identity lock.
@@ -1449,7 +1453,11 @@ export async function issueEnterpriseProvisioning(
   // the canonical organization → user-billing-identity lock order.
   const membershipSnapshot = await readOwnerMembershipSnapshot(input.ownerUserId)
   const result = await db.transaction((tx) =>
-    startEnterpriseProvisioning(tx, { ...input, membershipSnapshot })
+    startEnterpriseProvisioning(tx, {
+      ...input,
+      membershipSnapshot,
+      organizationActor: issuingAdminActor(input),
+    })
   )
   return finishEnterpriseProvisioningIssue(input, result)
 }

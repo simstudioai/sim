@@ -19,10 +19,10 @@ export function platformDestinations(scope: SurfaceScope) {
 }
 
 /**
- * The sidebar's destinations, in the brief's order (docs/platform-brief.md L171, L355): Home,
- * Connect, Meetings and People. Sim Search is the command palette, not a destination (L489);
- * Settings lives in the account menu at the bottom (L199). Meetings and People keep their rollout
- * flags.
+ * The sidebar's destinations: Home, Connect and People in the brief's order (docs/platform-brief.md
+ * L171, L355), with Meetings, which the brief predates, before People as the legacy sidebar had it.
+ * Sim Search is the command palette, not a destination (L489); Settings lives in the account menu at
+ * the bottom (L199). Meetings and People keep their rollout flags.
  */
 export function resolveLiveDestinations(organization: PlatformOrganization): ShellDestination[] {
   const { mothershipAvailable, navFlags } = organization

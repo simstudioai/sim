@@ -36,15 +36,20 @@ import { isUsageLimitDraftDirty, resolveUsageLimitDraft } from '@/lib/billing/us
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { toast } from '@/lib/toast/sink'
 import {
+  enterpriseSeatRows,
+  useEnterprisePaymentMethod,
+} from '@/app/(product)/_lib/data/enterprise-billing'
+import {
   type PlatformOrganization,
   surfaceHref,
 } from '@/app/(product)/_lib/data/organization-model'
 import { useFixtureSettingsActions } from '@/app/(product)/_lib/data/settings-providers'
+import { useSponsorship } from '@/app/(product)/_lib/data/sponsorship'
 import { queryView } from '@/app/(product)/_lib/shared/query-view'
 import { formatCalendarDate, formatInstantDate } from '@/app/(product)/_lib/shared/time'
 import { useAwsMarketplaceBilling } from '@/hooks/queries/aws-marketplace'
 import { useOrganizationBillingSummary } from '@/hooks/queries/organization-billing-summary'
-import { useOpenBillingPortal } from '@/hooks/queries/subscription'
+import { useEndProTrial, useOpenBillingPortal } from '@/hooks/queries/subscription'
 import { useSettingsUnsavedGuard } from '@/hooks/use-settings-unsaved-guard'
 
 const logger = createLogger('PlatformBilling')
@@ -74,6 +79,7 @@ export function useBillingSection(organization: PlatformOrganization) {
   const summary = useOrganizationBillingSummary(organizationId)
   const { invoiceList, updateLimit, ...scope } = useBillingScope(organizationId, personal)
   const portal = useOpenBillingPortal()
+  const endTrial = useEndProTrial()
   const subscriptionClient = useSubscription()
   const fixture = useFixtureSettingsActions()
   const marketplace = useAwsMarketplaceBilling(organizationId)
@@ -109,6 +115,11 @@ export function useBillingSection(organization: PlatformOrganization) {
   )
   const canManage = permissions.canManageBilling
   const canEditLimit = permissions.canEditUsageLimit && !sponsored
+  const sponsorship = useSponsorship(organizationId, sponsored, billing?.userRole === 'owner')
+  const enterprisePayment = useEnterprisePaymentMethod(
+    organizationId,
+    permissions.canManageEnterprisePayment
+  )
 
   const included = billing?.minimumBillingAmount ?? 0
   const limit = billing?.totalUsageLimit ?? 0
@@ -162,20 +173,25 @@ export function useBillingSection(organization: PlatformOrganization) {
         ? 'AWS Marketplace setup in progress'
         : 'Billed through AWS Marketplace'
       : sponsored
-        ? 'Sponsored'
+        ? sponsorship.priceText
         : state === 'free'
-        ? personal
-          ? 'Free'
-          : 'No active organization subscription'
-        : state === 'lapsed'
-          ? 'Choose a new plan for this organization'
-          : enterprise
-            ? 'Custom pricing'
-            : `${formatMonthlyPlanPrice(getPlanTierDollars(plan), billing?.billingInterval === 'year')}${personal ? '' : ' per user'}/month, ${interval}`,
+          ? personal
+            ? 'Free'
+            : 'No active organization subscription'
+          : state === 'lapsed'
+            ? 'Choose a new plan for this organization'
+            : enterprise
+              ? 'Custom pricing'
+              : `${formatMonthlyPlanPrice(getPlanTierDollars(plan), billing?.billingInterval === 'year')}${personal ? '' : ' per user'}/month, ${interval}`,
+    sponsored,
+    sponsorship,
     /** An unresolved Marketplace lookup gates plan changes the same as Marketplace billing does. */
     showExplorePlans:
       !enterprise && marketplace.isResolved && !marketplace.billedThroughMarketplace,
-    explorePlansHref: permissions.showUpgradePlans ? upgradeHref : null,
+    explorePlansHref: permissions.showUpgradePlans && !sponsored ? upgradeHref : null,
+    explorePlansDisabledReason: sponsored
+      ? 'Plan changes are unavailable while the organization is sponsored'
+      : undefined,
     explorePlansLabel: personal ? 'Explore plans' : 'Explore organization plans',
     showUsageLimit: paid && hasEditableLimit,
     usageLimit: {
@@ -213,11 +229,27 @@ export function useBillingSection(organization: PlatformOrganization) {
       : trialing
         ? 'Free trial ends'
         : 'Next billing date',
-    periodEnd: billing?.billingPeriodEnd
-      ? formatCalendarDate(billing.billingPeriodEnd.slice(0, 10), 'full')
-      : null,
+    /** A sponsorship's own end date stands in for the billing period's. */
+    periodEnd:
+      billing?.billingPeriodEnd && !sponsored
+        ? formatCalendarDate(billing.billingPeriodEnd.slice(0, 10), 'full')
+        : null,
+    /** A personal trial's owner can end it early and start paying today. */
+    canStartPaidPlan: trialing && personal && canManage && billing?.cancelAtPeriodEnd !== true,
+    startPaidPlan: async () => {
+      await endTrial.mutateAsync()
+      toast.success('Your paid plan has started')
+    },
     weeklyRefresh: paid && weeklyRefresh > 0 ? `+${formatCreditCost(weeklyRefresh)}` : null,
     canManage,
+    /** Self-serve Enterprise pays by invoice or auto-pay, not through the Stripe portal. */
+    enterprisePayment: enterpriseSelfServe && !sponsored ? enterprisePayment : null,
+    seatRows: enterpriseSelfServe
+      ? enterpriseSeatRows(enterpriseSelfServe, billing?.billingInterval ?? 'year')
+      : null,
+    /** While sponsored, the sponsorship's rows say how it is paid. */
+    showPortal: !sponsored && !enterpriseSelfServe,
+    paymentProblem,
     paymentMethodLabel: !paymentProblem
       ? 'Payment method'
       : billing?.billingBlockedReason === 'dispute'

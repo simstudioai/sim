@@ -6,8 +6,8 @@ import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { Icon } from '@sim/emcn/icon'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { toast } from '@/lib/toast/sink'
-import { onExternalLinkClick } from '@/app/(product)/_lib/data/external-link'
 import type { LinkedSourceRow, SourceRowData } from '@/app/(product)/_lib/data/models/source-row'
+import { useSourceLinkClick } from '@/app/(product)/_lib/data/source-links'
 
 export interface SourceActionsProps {
   row: LinkedSourceRow
@@ -57,6 +57,11 @@ export function SourceRow({ row, onOpen, onSummarize, onLeave }: SourceRowProps)
   const { url } = row
   // An unavailable document, or one with no page to open, keeps the title without its link.
   const href = row.unavailable ? undefined : url
+  const follow = useSourceLinkClick({
+    url: href,
+    title: row.title,
+    connectorType: row.connectorType,
+  })
   const summarize: MenuAction[] = onSummarize
     ? [{ id: 'summarize', label: 'Summarize', onSelect: () => onSummarize(row) }]
     : []
@@ -101,7 +106,7 @@ export function SourceRow({ row, onOpen, onSummarize, onLeave }: SourceRowProps)
       href={href}
       onFollow={(event) => {
         onOpen?.({ ...row, url: href })
-        onExternalLinkClick(event, href)
+        follow?.(event)
       }}
     />
   )

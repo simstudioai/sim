@@ -813,7 +813,7 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
       {access.hidden ? (
         <AccessRequired
           workspaceId={workspaceId}
-          gate='hideKnowledgeBaseTab'
+          configKey='hideKnowledgeBaseTab'
           onRefresh={access.refresh}
         />
       ) : (

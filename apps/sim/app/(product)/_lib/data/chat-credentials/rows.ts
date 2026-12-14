@@ -1,10 +1,13 @@
 'use client'
 
+import { isServiceAccountSetupHidden } from '@/components/integrations/connect-service-account-modal/use-service-account-connect'
 import { CredentialWorkspaceContext } from '@/components/mothership-chat/message-content/components/special-tags/credential-workspace-context'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
+import { CHAT_PLAN_REQUIRED_REASON } from '@/lib/billing/chat-plan'
 import { buildHostedUpgradeUrl, HOSTED_BILLING_SETTINGS_URL } from '@/lib/billing/upgrade-reasons'
 import { getDesktopBridge } from '@/lib/desktop'
+import { resolveServiceAccountIntegration } from '@/lib/integrations/oauth-service'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import { formatCredentialSubmissionMessage } from '@/lib/mothership/chat/special-tags'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -12,6 +15,7 @@ import { toast } from '@/lib/toast/sink'
 import type { PlatformCredentialRequest } from '@/app/(product)/_lib/data/models/chat'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { getMyAccessRequestHref } from '@/ee/access-requests/lib/navigation'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 import {
@@ -45,6 +49,19 @@ export function useSearchConnectionRow(
   })
 }
 
+/**
+ * Whether Integrations offers a service-account setup for a provider: one with no setup, or whose
+ * block is hidden here (a kill switch or a custom block overlay), is not offered. The card re-reads
+ * when the overlay changes.
+ */
+export function useServiceAccountSetupOffered(): (provider: string | undefined) => boolean {
+  useCustomBlockOverlayVersion()
+  return (provider) => {
+    const match = provider ? resolveServiceAccountIntegration(provider) : null
+    return match !== null && !isServiceAccountSetupHidden(match.serviceAccountProviderId)
+  }
+}
+
 /** Mounts the shared directory on desktop; undefined outside that host. */
 export function useFolderAccess() {
   const bridge = getDesktopBridge()
@@ -52,10 +69,10 @@ export function useFolderAccess() {
   return async (name: string | undefined): Promise<boolean> => {
     try {
       await bridge.localFilesystem({ operation: 'mount_directory' })
-      toast.success(`Access granted — ${name ?? 'folder'}`)
+      toast.success(`Access granted to ${name ?? 'folder'}`)
       return true
     } catch {
-      toast.error('Could not open that folder.')
+      toast.error('Failed to open the folder picker. Try again.')
       return false
     }
   }
@@ -172,7 +189,7 @@ export function useSecretSaver(items: readonly PlatformCredentialRequest[]) {
         })
       )
       if (results.some((result) => result.status === 'rejected')) {
-        toast.error(`Couldn't save all secrets. Retry the remaining entries.`)
+        toast.error('Failed to save some secrets. Try the remaining ones again.')
         return { saved: next, message: null }
       }
       const integrations = items.flatMap((item, index) =>
@@ -201,13 +218,15 @@ export function useIntegrationsHref(): string {
 }
 
 /** Where a usage refusal sends this viewer, or who they need to ask. */
-export function useUsageLink(action: string) {
+export function useUsageLink(action: string, reason: string | undefined) {
   const organization = useOrganization()
   const { hosted } = organization.deployment
   const upgrade = action === 'upgrade_plan'
   return {
     canManage: !hosted || organization.viewer.isAdmin,
     upgrade,
+    /** The payer's plan does not include Chat, as opposed to a usage limit. */
+    planRequired: reason === CHAT_PLAN_REQUIRED_REASON,
     href: hosted
       ? upgrade
         ? surfaceHref(organization, '/settings/billing/plans?reason=credits')

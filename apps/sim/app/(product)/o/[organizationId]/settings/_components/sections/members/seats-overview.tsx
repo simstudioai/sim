@@ -17,8 +17,9 @@ interface SeatsOverviewProps {
 }
 
 /**
- * The organization's seats against its plan: one meter, which turns to warning past the limit, and a
- * note with the invites still holding seats and who changes the count.
+ * The organization's seats against its plan. Enterprise reads as one meter, which turns to warning
+ * past a fixed limit, with a note on pending invites and how the count changes; a Team plan's seats
+ * follow its members, so it reads as a count.
  */
 export function SeatsOverview({ seats }: SeatsOverviewProps) {
   const scope = useSurfaceScope()
@@ -47,12 +48,24 @@ export function SeatsOverview({ seats }: SeatsOverviewProps) {
         </SettingsRow>
       </SettingsSection>
     )
+  const pending = model.pending > 0 ? plural(model.pending, 'pending invite') : null
+  // A Team plan's seats follow its members, so a used-of-total meter would always read full.
+  if (model.kind === 'team')
+    return (
+      <SettingsSection title='Seats'>
+        <SettingsRow
+          label={plural(model.used, 'seat')}
+          description={pending ?? 'Each member who joins adds a seat to your plan'}
+        />
+      </SettingsSection>
+    )
   const note = [
-    model.pending > 0 && plural(model.pending, 'pending invite'),
-    model.kind === 'enterprise' &&
-      (model.overLimit
+    pending,
+    model.baseline
+      ? 'Members past your contracted seats are billed at the next seat true-up'
+      : model.overLimit
         ? 'You have more teammates than seats. Contact support to adjust your seat count'
-        : 'Contact support for seat changes'),
+        : 'Contact support for seat changes',
   ]
     .filter(Boolean)
     .join(' · ')
@@ -60,11 +73,9 @@ export function SeatsOverview({ seats }: SeatsOverviewProps) {
     <SettingsSection title='Seats'>
       <div className={styles.seats}>
         <Meter label='Used' value={model.used} max={model.total} />
-        {note && (
-          <p className={styles.note} data-type='T043'>
-            {note}
-          </p>
-        )}
+        <p className={styles.note} data-type='T043'>
+          {note}
+        </p>
       </div>
     </SettingsSection>
   )

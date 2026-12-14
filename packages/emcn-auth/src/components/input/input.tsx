@@ -121,15 +121,9 @@ export function PasswordInput({
 interface AuthReadonlyInputProps {
   value: string
   label?: string
-  /** Accessible name and tooltip of the copy button. */
-  copyLabel?: string
 }
 /** Provides a labeled pairing code with copy feedback and manual selection on clipboard failure. */
-export function AuthReadonlyInput({
-  value,
-  label = 'Pairing code',
-  copyLabel = 'Copy code',
-}: AuthReadonlyInputProps) {
+export function AuthReadonlyInput({ value, label = 'Pairing code' }: AuthReadonlyInputProps) {
   const ref = useRef<HTMLInputElement>(null)
   const clipboard = useClipboard()
   const [copyFailed, setCopyFailed] = useState(false)
@@ -170,8 +164,8 @@ export function AuthReadonlyInput({
           <button
             type='button'
             className={styles.quietAction}
-            aria-label={copyLabel}
-            title={copyLabel}
+            aria-label='Copy code'
+            title='Copy code'
             onClick={copy}
           >
             <Icon name={status === 'copied' ? 'I072' : 'I006'} />

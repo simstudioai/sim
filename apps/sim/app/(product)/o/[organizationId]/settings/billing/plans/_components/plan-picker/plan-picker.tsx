@@ -119,6 +119,11 @@ function Plans({ header, billingHref, host }: PlansProps) {
                   .join(' · ')}
               >
                 {plan.current && <StatusTag label='Your plan' />}
+                {plan.secondary && (
+                  <Button size='sm' onClick={plan.secondary.onClick}>
+                    {plan.secondary.label}
+                  </Button>
+                )}
                 <Button
                   size='sm'
                   variant={plan.cta.primary ? 'primary' : 'outline'}

@@ -11,6 +11,7 @@ import {
   resourceScopeKey,
 } from '@/lib/core/resource-scope'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { allowlistDenies } from '@/lib/permission-groups/capabilities'
 import { getConnectorAccessAvailability, SEARCH_SOURCE_TYPES } from '@/lib/sim-search/connectors'
 import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
 import {
@@ -27,6 +28,10 @@ import { useUpdateSearchIntegration } from '@/hooks/queries/search-integrations'
 export interface SearchSourceSetupOptions {
   scope: Extract<ResourceScope, { kind: 'organization' }>
   canAdmin: boolean
+  /** The organization policy's connector allowlist; `null` allows any connector. */
+  allowedConnectors: readonly string[] | null
+  /** Whether the viewer may connect a new account of their own. */
+  canConnectAccount: boolean
   memberAccessAvailable: boolean
   mirroredAccessAvailable: boolean
 }
@@ -35,6 +40,8 @@ export interface SearchSourceSetupOptions {
 export function useSearchSourceSetup({
   scope,
   canAdmin,
+  allowedConnectors,
+  canConnectAccount,
   memberAccessAvailable,
   mirroredAccessAvailable,
 }: SearchSourceSetupOptions) {
@@ -119,11 +126,13 @@ export function useSearchSourceSetup({
         isIntegrationAvailabilityReady,
       })
     : undefined
-  const selectedAvailable = selectedAvailability
-    ? selectedAccessMode === 'admin'
-      ? selectedAvailability.admin
-      : selectedAvailability.members
-    : false
+  // A connector the group withholds is never set up, even from a bookmarked setup URL.
+  const selectedAllowed = selectedType === null || !allowlistDenies(allowedConnectors, selectedType)
+  const selectedAvailable =
+    selectedAvailability && selectedAllowed
+        ? selectedAvailability.admin
+        : selectedAvailability.members
+      : false
   const canPrepareSelected =
     canAdmin &&
     open &&
@@ -192,6 +201,7 @@ export function useSearchSourceSetup({
   const normalizedSearch = search.trim().toLowerCase()
   const visibleTypes = SEARCH_SOURCE_TYPES.filter(
     ([type, meta]) =>
+      !allowlistDenies(allowedConnectors, type) &&
       (setup['source-access'] === 'members' ||
         meta.mirrorsSourceAcls ||
         type === 'slack' ||
@@ -231,6 +241,7 @@ export function useSearchSourceSetup({
   /** Setup is resolved once the index exists; only then does the connector form have a target. */
   const canShowForm =
     !failedQuery &&
+    selectedAllowed &&
     Boolean(knowledgeBaseId) &&
     (isIntegrationAvailabilityReady || integrationAvailability.size > 0)
   const hidden = !canAdmin || !open || redirectManagement || redirectPersonalSetup
@@ -242,6 +253,7 @@ export function useSearchSourceSetup({
     (!isIntegrationAvailabilityReady || selectedAvailable)
   return {
     availabilityOf,
+    canConnectAccount,
     canShowForm,
     close,
     failedQuery,

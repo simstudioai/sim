@@ -21,6 +21,7 @@ import { resolveMessageCitations } from '@/components/mothership-chat/message-co
 import { isToolDone } from '@/components/mothership-chat/message-content/tool-status'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import { searchConnectionTargetSchema } from '@/lib/knowledge/search/connection-target'
+import { describeAutomatedTurn } from '@/lib/mothership/chat/automated-turn'
 import { isChatContext } from '@/lib/mothership/chat/context'
 import { linkSiteName } from '@/lib/mothership/chat/source-link'
 import {
@@ -33,6 +34,7 @@ import {
   type SourceTagData,
 } from '@/lib/mothership/chat/special-tags'
 import type { ChatMessage, ChatMessageContext, ToolCallData } from '@/lib/mothership/chat/types'
+import type { TurnOrigin } from '@/lib/mothership/generated/protocol'
 import {
   Terminal as TerminalTool,
   Wait as WaitTool,
@@ -335,6 +337,7 @@ function citedSources(segments: readonly MessageSegment[]): ChatSource[] {
         url: source.url,
         title: source.title?.trim() || linkSiteName(source.url, source.siteName),
         meta: sourceMeta(source),
+        ...(source.connectorType ? { connectorType: source.connectorType } : {}),
       })
     }
   }
@@ -437,20 +440,10 @@ function toUserAttachments(message: ChatMessage): ChatAttachment[] {
   ]
 }
 
-function automatedTurn(message: ChatMessage): PlatformTurn {
-  const lines = message.content.split('\n').filter((line) => line.length > 0)
-  const task = message.origin === 'task'
-  return {
-    role: 'automated',
-    id: message.id,
-    label: task ? 'Background task' : 'Scheduled job',
-    summary: task
-      ? (lines.find((line) => line.startsWith('Task ')) ?? lines.at(-1) ?? '').replace(
-          /^Task [0-9a-f-]+ /,
-          ''
-        )
-      : (lines[0] ?? '').replace(/^Job: /, ''),
-  }
+/** A turn automation opened, labeled with what sent it, as the legacy transcript reads it. */
+function automatedTurn(id: string, origin: TurnOrigin, content: string): PlatformTurn {
+  const { label, text } = describeAutomatedTurn(origin, content)
+  return { role: 'automated', id, label, summary: text }
 }
 
 /**
@@ -584,7 +577,9 @@ export function toPlatformTurns(
       lastUserText = message.content
       if (hidden.has(index)) return
       if (message.origin) {
-        turns.push(keepIdentity(message, automatedTurn(message)))
+        turns.push(
+          keepIdentity(message, automatedTurn(message.id, message.origin, message.content))
+        )
         return
       }
       turns.push(

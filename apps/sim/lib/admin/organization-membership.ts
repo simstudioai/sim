@@ -85,6 +85,7 @@ export async function addOrganizationMemberAsAdmin({
         membership,
         attachedWorkspaceIds: [],
         usageLimitUserIds: [],
+        skippedSplitProjectWorkspaceIds: [],
         organizationHasFixedSeats,
       }
     }
@@ -110,6 +111,7 @@ export async function addOrganizationMemberAsAdmin({
         membership,
         attachedWorkspaceIds: [],
         usageLimitUserIds: [],
+        skippedSplitProjectWorkspaceIds: [],
         organizationHasFixedSeats,
       }
     }
@@ -128,6 +130,7 @@ export async function addOrganizationMemberAsAdmin({
       membership,
       attachedWorkspaceIds: attach.attachedWorkspaceIds,
       usageLimitUserIds: attach.usageLimitUserIds,
+      skippedSplitProjectWorkspaceIds: attach.skippedSplitProjectWorkspaceIds,
       organizationHasFixedSeats,
     }
   })

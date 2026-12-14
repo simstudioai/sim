@@ -1057,7 +1057,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
       table={!access.hidden}
     >
       {access.hidden ? (
-        <AccessRequired workspaceId={workspaceId} gate='hideFilesTab' onRefresh={access.refresh} />
+        <AccessRequired workspaceId={workspaceId} configKey='hideFilesTab' onRefresh={access.refresh} />
       ) : (
         <div
           className={styles.browser}

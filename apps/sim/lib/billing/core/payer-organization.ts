@@ -43,7 +43,7 @@ export async function resolvePayerOrganizationId(
 /**
  * Whether an organization is a team. A personal organization has one member, bills its owner and
  * is never entitled to team or Enterprise features (SSO, SCIM, permission groups, custom blocks,
- * data drains, whitelabeling, data retention, session policy), whatever the deployment enables.
+ * data drains, data retention, session policy), whatever the deployment enables.
  */
 export async function isTeamOrganization(
   organizationId: string,

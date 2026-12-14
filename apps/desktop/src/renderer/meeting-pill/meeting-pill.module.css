@@ -1,0 +1,51 @@
+/* Registry tokens (@sim/emcn/styles/system.css): the pill is one raised surface, dragged by anything
+ * but its buttons. */
+.pill {
+  display: grid;
+  gap: var(--gap-item);
+  inline-size: max-content;
+  max-inline-size: var(--size-popover);
+  padding: var(--padding-popup);
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-popup);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-popup);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.row,
+.state,
+.message {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-item);
+}
+.state {
+  gap: var(--gap-icon);
+  padding-inline: var(--padding-control);
+}
+.dot {
+  inline-size: var(--size-dot);
+  block-size: var(--size-dot);
+  border-radius: var(--radius-full);
+  background: var(--color-text-muted);
+}
+.dot[data-recording] {
+  background: var(--color-destructive);
+}
+.elapsed {
+  font-variant-numeric: tabular-nums;
+}
+.hide {
+  display: flex;
+  margin-inline-start: auto;
+}
+.message {
+  justify-content: space-between;
+  gap: var(--gap-icon);
+  padding-inline-start: var(--padding-control);
+  color: var(--color-text-muted);
+}
+.text {
+  min-inline-size: 0;
+}

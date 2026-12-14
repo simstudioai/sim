@@ -16,7 +16,6 @@ import type { PlatformOrganization } from '@/app/(product)/_lib/data/organizatio
 
 interface FixtureSettingsActions {
   referenceTime: number
-  uploadBrandImage: (file: File) => Promise<string>
   previewByokWorkspaces: readonly { id: string; name: string; keySource: string }[]
   generateSampleLicense: (env: MothershipEnv, draft: LicenseDraft) => string
   setSubscriptionCancellation: (cancelled: boolean) => void

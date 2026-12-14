@@ -119,7 +119,11 @@ export function CredentialDetail({
       <DirectorySubject
         leading={providerId ? <Icon providerId={providerId} /> : <Icon name='I137' />}
         title={credential.displayName}
-        detail={credential.accountLabel ?? integrationName}
+        detail={
+          credential.status === 'needs_reauth'
+            ? `${credential.accountLabel ?? integrationName} · Reconnect needed`
+            : (credential.accountLabel ?? integrationName)
+        }
         actions={
           manageable || canInvite ? (
             <>

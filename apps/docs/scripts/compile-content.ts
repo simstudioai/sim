@@ -19,10 +19,10 @@ import { buildSearchCatalog, buildSearchIndex } from '@/lib/search/build'
 
 const logger = createLogger('DocsContent')
 const DOCS_ROOT = path.resolve(import.meta.dirname, '..')
-/** The Shiki scope mapping docs highlight with; it lives in emcn, outside the docs tree. */
+/** The Shiki scope mapping docs highlight with; it lives in emcn-legacy, outside the docs tree. */
 const SYNTAX_THEME_FILE = path.resolve(
   DOCS_ROOT,
-  '../../packages/emcn/src/components/code/syntax-theme.ts'
+  '../../packages/emcn-legacy/src/components/code/syntax-theme.ts'
 )
 /**
  * Files whose change can alter every page's output: their content keys the compile cache, and

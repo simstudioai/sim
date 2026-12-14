@@ -7,6 +7,8 @@ export interface SourceRowData {
   snippet?: string
   /** The document no longer opens for this reader, as when it was deleted after it was cited. */
   unavailable?: boolean
+  /** The integration a live search found it in, so opening it counts toward that integration. */
+  connectorType?: string
 }
 
 /** A source row with a page to open. */

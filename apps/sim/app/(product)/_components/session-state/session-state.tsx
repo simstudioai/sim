@@ -25,11 +25,16 @@ function ImpersonationBanner() {
   )
 }
 
+/**
+ * A plan someone at Sim offered to the viewer's verified email, until they claim it. It sits in the
+ * shell's banner row, as impersonation does, because the offer is the viewer's on every page and
+ * waits on one action from them.
+ */
 function SubscriptionOfferBanner() {
   const offer = usePendingSubscriptionOffer()
   if (!offer) return null
   return (
-    <div className={styles.offer} role='status'>
+    <div className={styles.banner} data-tone='offer' role='status'>
       <span data-type='T043'>{offer.message}</span>
       <Button size='sm' href={offer.href}>
         Review offer

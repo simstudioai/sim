@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { useQueryState } from 'nuqs'
 import type { PermissionGroupEditorCatalog } from '@/lib/api/contracts/permission-groups'
 import type { ModelFacts } from '@/lib/permission-groups/model-gate'
+import { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
 import { usePermissionGroupEditorCatalog } from '@/ee/access-control/hooks/permission-groups'
 import { createEditorCatalog } from '@/ee/access-control/lib/editor'
 import {
@@ -27,6 +28,7 @@ import {
 } from '@/providers/model-lookup'
 
 export type EditorBlock = PermissionGroupEditorCatalog['blocks'][number]
+export type ModelVendor = (typeof MODEL_VENDORS)[number]
 
 /** What the provider registry states, rebuilt from the server's projection of it. */
 function catalogModelFacts(catalog: PermissionGroupEditorCatalog): ModelFacts {
@@ -75,18 +77,24 @@ function catalogModelFacts(catalog: PermissionGroupEditorCatalog): ModelFacts {
 
 /**
  * `blacklist` is null while the deployment's provider blacklist is unread or failed: no provider is
- * offered then, while blocks and the rest of the catalog stay editable.
+ * offered then, while blocks and the rest of the catalog stay editable. `modelVendors` are the
+ * vendors of non-chat models (embeddings, reranking, media) a group blocks by name; they have no
+ * model choices of their own.
  */
 function toEditorModel(catalog: PermissionGroupEditorCatalog, blacklist: readonly string[] | null) {
   const definitions = new Map(catalog.providers.map((provider) => [provider.id, provider]))
   const providerIds = blacklist
     ? catalog.providerIds.filter((id) => !blacklist.includes(id.toLowerCase()))
     : []
+  const modelVendors: readonly ModelVendor[] = blacklist
+    ? MODEL_VENDORS.filter(({ id }) => !blacklist.includes(id))
+    : []
   return {
     /** The whole allowlist universe. Only `visibleBlocks` is drawn. */
     blocks: catalog.blocks,
     visibleBlocks: catalog.blocks.filter((block) => !block.hidden),
     providerIds,
+    modelVendors,
     knowledgeConnectors: catalog.knowledgeConnectors,
     dynamicProviderIds: catalog.dynamicProviderIds,
     providerName: (id: string) => definitions.get(id)?.name ?? id,
@@ -98,15 +106,18 @@ function toEditorModel(catalog: PermissionGroupEditorCatalog, blacklist: readonl
         name: block.name,
         toolIds: block.tools.map((tool) => tool.id),
       })),
-      providers: providerIds.map((id) => ({
-        id,
-        label: definitions.get(id)?.name ?? id,
-        modelIds:
-          definitions
-            .get(id)
-            ?.models.filter((model) => model.inStaticCatalog && model.sunset !== 'deprecated')
-            .map((model) => model.id) ?? [],
-      })),
+      providers: [
+        ...providerIds.map((id) => ({
+          id,
+          label: definitions.get(id)?.name ?? id,
+          modelIds:
+            definitions
+              .get(id)
+              ?.models.filter((model) => model.inStaticCatalog && model.sunset !== 'deprecated')
+              .map((model) => model.id) ?? [],
+        })),
+        ...modelVendors.map(({ id, name }) => ({ id, label: name, modelIds: [] })),
+      ],
       knowledgeConnectors: catalog.knowledgeConnectors,
     }),
   }

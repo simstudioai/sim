@@ -16,8 +16,6 @@ interface AuthOTPProps
   children: ReactNode
   containerClassName?: string
   onComplete?: (value: string) => void
-  /** Rewrites pasted text before it fills the slots, e.g. to drop spaces from a copied code. */
-  pasteTransformer?: (pasted: string) => string
 }
 /** Adapts a controlled numeric code input; the host supplies its accessible name and feedback IDs. */
 export function AuthOTP({ className, containerClassName, ...props }: AuthOTPProps) {

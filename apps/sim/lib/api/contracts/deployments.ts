@@ -176,6 +176,7 @@ export const deploymentVersionSchema = z.object({
   deployedBy: z.string().nullable().optional(),
   latestOperationStatus: deploymentOperationStatusSchema.nullable().optional(),
 })
+export type DeploymentVersion = z.output<typeof deploymentVersionSchema>
 
 const deploymentVersionsResponseSchema = z.object({
   versions: z.array(deploymentVersionSchema),

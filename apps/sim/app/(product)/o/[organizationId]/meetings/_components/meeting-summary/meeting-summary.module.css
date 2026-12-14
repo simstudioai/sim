@@ -1,0 +1,101 @@
+/* Registry tokens (packages/emcn/src/styles/system.css): the summary reads as chat Markdown does. */
+.summary {
+  display: grid;
+  gap: var(--gap-section);
+  min-inline-size: 0;
+  padding-block-end: var(--padding-page-block);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+  overflow-wrap: anywhere;
+}
+.gist {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+}
+/* Streamdown's own root holds the blocks; they sit one heading gap apart. */
+.markdown > div {
+  display: grid;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+}
+.markdown :is(p, ul, ol, blockquote) {
+  margin: 0;
+}
+.markdown strong {
+  font-weight: var(--font-weight-medium);
+}
+.heading {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--leading-base);
+  font-weight: var(--font-weight-medium);
+}
+/* A heading after other blocks opens a new part, so it keeps a second heading gap above it. */
+.heading:not(:first-child) {
+  margin-block-start: var(--gap-icon);
+}
+/* List text starts where an icon row's text does, so bullets and numbers sit in the icon column. */
+.markdown :is(ul, ol) {
+  display: grid;
+  gap: var(--gap-item);
+  padding-inline-start: calc(var(--size-icon) + var(--gap-icon));
+}
+.markdown ul {
+  list-style: disc;
+}
+.markdown ol {
+  list-style: decimal;
+}
+.markdown li::marker {
+  color: var(--color-text-muted);
+}
+.markdown blockquote {
+  padding-inline-start: var(--padding-control);
+  border-inline-start: var(--stroke-border) solid var(--color-subtle);
+  color: var(--color-text-muted);
+}
+.markdown hr {
+  inline-size: 100%;
+  margin: 0;
+  border: 0;
+  border-block-start: var(--stroke-border) solid var(--color-subtle);
+}
+.link {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.code {
+  padding-inline: var(--gap-item);
+  border-radius: var(--radius-control);
+  background: var(--color-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.pre {
+  margin: 0;
+  overflow-x: auto;
+  padding: var(--padding-control);
+  border-radius: var(--radius-control);
+  background: var(--color-subtle);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-mono);
+}
+.pre .code {
+  padding: 0;
+  background: none;
+}
+.table {
+  border-collapse: separate;
+  border-spacing: 0 var(--gap-item);
+}
+.table :is(th, td) {
+  padding-inline: var(--padding-control);
+  text-align: start;
+}
+.table th {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+}

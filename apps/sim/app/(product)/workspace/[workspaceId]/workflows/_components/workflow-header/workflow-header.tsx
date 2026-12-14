@@ -19,11 +19,13 @@ import {
   canDuplicateAny,
   createCommand,
   createLogger,
+  downloadFile,
   generateWorkflowJson,
   getWorkflowLockToggleIds,
   getWorkflowWithValues,
   getWorkspaceUsageLimitAction,
   isWorkflowEffectivelyLocked,
+  sanitizePathSegment,
   useAutoLayout,
   useCollaborativeWorkflow,
   useDeleteWorkflowMutation,
@@ -42,6 +44,7 @@ import {
   useWorkspaceHostContextQuery,
   useWorkspaceUsageGate,
 } from '@/app/(product)/_lib/data/workflows'
+import { useDownloadWorkflowCode } from '@/app/(product)/_lib/data/workflows/code'
 import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
@@ -57,18 +60,6 @@ function listHref(workspaceId: string, folderId?: string) {
   return folderId ? `${path}?${FOLDER_PARAM}=${encodeURIComponent(folderId)}` : path
 }
 
-function downloadJson(content: string, filename: string) {
-  const blob = new Blob([content], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  document.body.appendChild(anchor)
-  anchor.click()
-  document.body.removeChild(anchor)
-  URL.revokeObjectURL(url)
-}
-
 interface WorkflowHeaderProps {
   workspaceId: string
   workflowId: string
@@ -76,7 +67,8 @@ interface WorkflowHeaderProps {
 
 /**
  * The legacy panel header's workflow commands, as Platform chrome: the workflow's own commands
- * (rename, duplicate, export, delete) on its crumb, beneath Workflows and its folders.
+ * (rename, duplicate, export, download as code, delete) on its crumb, beneath Workflows and its
+ * folders.
  */
 export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) {
   const router = useRouter()
@@ -92,6 +84,7 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
   const updateWorkflow = useUpdateWorkflow()
   const duplicateWorkflow = useDuplicateWorkflowMutation()
   const deleteWorkflow = useDeleteWorkflowMutation()
+  const { isDownloading, downloadWorkflowCode } = useDownloadWorkflowCode()
   const [renaming, setRenaming] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
@@ -112,7 +105,7 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
           value: variable.value,
         })),
       })
-      downloadJson(json, `${workflow.name.replace(/[^a-z0-9]/gi, '-')}.json`)
+      downloadFile(json, `${sanitizePathSegment(workflow.name)}.json`, 'application/json')
     } catch (error) {
       logger.error('Failed to export workflow as JSON', { error })
       toast.error('Failed to export workflow')
@@ -174,6 +167,15 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
       icon: 'I049',
       disabled: !userPermissions.canEdit || !workflow,
       onSelect: exportJson,
+    },
+    {
+      id: 'download-code',
+      label: 'Download as code',
+      icon: 'I075',
+      disabled: !workflow || isDownloading,
+      onSelect: () => {
+        if (workflow) void downloadWorkflowCode({ id: workflowId, name: workflow.name })
+      },
     },
     {
       id: 'delete',

@@ -190,7 +190,7 @@ export function useFixtureChatRuntime(
       const turn = turns.find((item) => `${item.id}:response` === turnId)
       if (turn) transition(turn, 'running')
     },
-    approvals: { outstanding: [], submitted: [] },
+    approvals: { outstanding: [], submitted: [], rememberable: true },
     registerApproval: () => () => {},
     decideTools: async () => 'ok',
   }
