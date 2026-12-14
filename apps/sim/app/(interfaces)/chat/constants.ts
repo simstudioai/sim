@@ -1,6 +1,7 @@
 /**
  * Combined size of one message's attachments. They are sent as base64, which adds a third, inside
- * a request body the server caps at 10 MB (`PROXY_CLIENT_MAX_BODY_BYTES`).
+ * a request body the server caps at 10 MB (`PROXY_CLIENT_MAX_BODY_BYTES`). Encoded, 7 MB leaves
+ * about 680 KB for the message text.
  */
 export const CHAT_MAX_ATTACHMENT_BYTES = 7 * 1024 * 1024
 

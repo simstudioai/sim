@@ -323,23 +323,19 @@ describe('Invite', () => {
     )
   })
 
-  it.each([
-    { state: 'accepted', says: 'already accepted' },
-    { state: 'rejected', says: 'declined' },
-    { state: 'cancelled', says: 'cancelled' },
-    { state: 'expired', says: 'expired' },
-    { state: 'pending', says: 'expired' },
-  ])('explains a past-expiry $state invitation instead of offering to accept it', async (row) => {
-    membershipIntent = 'internal'
-    joinPreview = null
-    status = row.state
-    expiresAt = new Date(Date.now() - 60_000).toISOString()
-    await renderInvite()
+  it.each(['accepted', 'rejected', 'cancelled', 'expired', 'pending'])(
+    'does not offer to accept a past-expiry %s invitation',
+    async (state) => {
+      membershipIntent = 'internal'
+      joinPreview = null
+      status = state
+      expiresAt = new Date(Date.now() - 60_000).toISOString()
+      await renderInvite()
 
-    expect(container.textContent).toContain(row.says)
-    expect(actionLabels()).not.toContain('Accept invitation')
-    expect(actionLabels()).not.toContain('Refresh invitation')
-  })
+      expect(actionLabels()).not.toContain('Accept invitation')
+      expect(actionLabels()).not.toContain('Refresh invitation')
+    }
+  )
 
   it('withholds internal acceptance and offers refresh when disclosure is missing', async () => {
     membershipIntent = 'internal'

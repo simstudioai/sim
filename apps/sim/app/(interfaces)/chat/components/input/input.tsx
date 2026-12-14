@@ -59,16 +59,7 @@ export const ChatInput: React.FC<{
     el.style.height = `${Math.min(el.scrollHeight, MAX_TEXTAREA_HEIGHT)}px`
   }, [inputValue])
 
-  const loadPreview = async ({ id, file }: AttachedFile) => {
-    try {
-      const dataUrl = await readFileAsDataUrl(file)
-      setAttachedFiles((prev) => prev.map((f) => (f.id === id ? { ...f, dataUrl } : f)))
-    } catch (error) {
-      logger.error('Error reading file:', error)
-    }
-  }
-
-  const handleFileSelect = (selectedFiles: FileList | null) => {
+  const handleFileSelect = async (selectedFiles: FileList | null) => {
     if (!selectedFiles) return
 
     const newFiles: AttachedFile[] = []
@@ -102,20 +93,27 @@ export const ChatInput: React.FC<{
       }
       totalSize += file.size
 
+      let dataUrl: string | undefined
+      if (file.type.startsWith('image/')) {
+        try {
+          dataUrl = await readFileAsDataUrl(file)
+        } catch (error) {
+          logger.error('Error reading file:', error)
+        }
+      }
+
       newFiles.push({
         id: generateId(),
         name: file.name,
         size: file.size,
         type: resolveFileType(file),
         file,
+        dataUrl,
       })
     }
 
     if (newFiles.length > 0) setAttachedFiles((prev) => [...prev, ...newFiles])
     setUploadErrors(errors)
-    for (const file of newFiles) {
-      if (file.type.startsWith('image/')) void loadPreview(file)
-    }
   }
 
   const handleRemoveFile = (fileId: string) => {
