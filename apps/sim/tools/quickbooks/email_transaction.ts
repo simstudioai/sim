@@ -66,6 +66,7 @@ export const quickbooksEmailTransactionTool: ToolConfig<
       type: 'boolean',
       required: true,
       visibility: 'user-only',
+      requiresHumanConfirmation: true,
       description: 'Explicit confirmation that an external email should be sent',
     },
   },

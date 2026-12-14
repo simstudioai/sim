@@ -179,7 +179,7 @@ export async function executeResumeWorkflow({
   requestHeaders,
 }: ExecuteResumeWorkflowOptions): Promise<ResumeWorkflowExecutionResult> {
   const requestId = generateRequestId()
-  const pausedExecution = await PauseResumeManager.getPausedExecutionDetail({
+  const pausedExecution = await PauseResumeManager.getPausedExecutionSnapshot({
     workflowId,
     executionId,
   })
@@ -263,6 +263,7 @@ export async function executeResumeWorkflow({
       userId,
       resumedBy,
       allowedPauseKinds: ['human'],
+      allowDueTimePause: true,
     })
     admittedResumeExecutionId = enqueueResult.resumeExecutionId
 
@@ -315,6 +316,7 @@ export async function executeResumeWorkflow({
             onStream,
             onBlockComplete: (blockId, data) =>
               onBlockComplete(blockId, data.output, data.outputBlockId),
+            callerReportsRefusal: true,
             abortSignal,
           }),
       })
@@ -325,7 +327,10 @@ export async function executeResumeWorkflow({
       let result: ExecutionResult
       let runFailure: unknown
       try {
-        result = await PauseResumeManager.startResumeExecution(resumeArgs)
+        result = await PauseResumeManager.startResumeExecution({
+          ...resumeArgs,
+          callerReportsRefusal: true,
+        })
       } catch (error) {
         /**
          * A run that started and then failed carries its partial result: that is the run's

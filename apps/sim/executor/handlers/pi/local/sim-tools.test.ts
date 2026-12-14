@@ -42,6 +42,28 @@ describe('buildSimToolSpecs', () => {
     encryptionMockFns.mockDecryptSecret.mockReset()
   })
 
+  it("drops a model's value for a param the tool keeps from the model", async () => {
+    mockTransformBlockTool.mockResolvedValue({
+      id: 'intune_wipe_device',
+      name: 'Wipe Device',
+      description: 'Factory reset a device',
+      params: { managedDeviceId: 'device-1' },
+      parameters: { type: 'object', properties: {} },
+      modelBlockedParams: ['confirmAction'],
+    })
+    mockExecuteTool.mockClear()
+    mockExecuteTool.mockResolvedValue({ success: true, output: {} })
+
+    const [spec] = await buildSimToolSpecs(executionContext(undefined), 'pi-1', [
+      { type: 'intune', operation: 'intune_wipe_device', usageControl: 'auto' },
+    ])
+    await spec.execute({ confirmAction: true })
+
+    const [, params] = mockExecuteTool.mock.calls[0]
+    expect(params).toMatchObject({ managedDeviceId: 'device-1' })
+    expect(params).not.toHaveProperty('confirmAction')
+  })
+
   it('aliases duplicate instances while executing each with its canonical id and bound params', async () => {
     mockTransformBlockTool
       .mockResolvedValueOnce({

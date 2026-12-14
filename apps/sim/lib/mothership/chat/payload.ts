@@ -51,6 +51,7 @@ import { requiresScopedRetrieval } from '@/lib/sim-search/live/policy-schema'
 import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/sim-search/live/policy-store'
 import { trackChatUpload } from '@/lib/uploads/contexts/workspace/file-manager'
 import { deriveHostedApiKeySupport } from '@/tools/hosted-api-key'
+import { humanConfirmationParams } from '@/tools/human-confirmation'
 import { getToolMetadata } from '@/tools/metadata'
 
 const logger = createLogger('CopilotChatPayload')
@@ -292,6 +293,8 @@ async function buildIntegrationToolSchemaVariant(
 
   for (const { toolId, config: toolConfig, service, operation } of getExposedIntegrationTools()) {
     await yieldWhenSliceExpires()
+    // Copilot cannot run a tool that needs a person's confirmation, so it is not offered one.
+    if (humanConfirmationParams(toolId).length > 0) continue
     const metadata = getToolMetadata(toolId)
     if (options.personalAccountsOnly && !isAssistantIntegrationTool(metadata)) continue
     const projectedTool = options.personalAccountsOnly

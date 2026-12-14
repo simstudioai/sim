@@ -19,6 +19,7 @@ export const setPasswordTool: ToolConfig<
   oauth: {
     required: true,
     provider: 'microsoft-ad',
+    requiredScopes: ['User-PasswordProfile.ReadWrite.All'],
   },
   params: {
     accessToken: {

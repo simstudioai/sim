@@ -8,6 +8,7 @@ import {
 import { describe, expect, it } from 'vitest'
 import { EMAIL_SETUP, STORAGE_SETUP } from './capability-config'
 import { buildCapabilitySetupTransition } from './capability-setup'
+import { collectSecrets } from './steps'
 
 function applyResult(
   initial: Record<string, string>,
@@ -91,4 +92,28 @@ describe('setup input validation', () => {
     expect(validate('ftp://storage.example.com')).toContain('http:// or https://')
     expect(validate('not-a-url')).toContain('http:// or https://')
   })
+})
+
+describe('collectSecrets', () => {
+  it.each([`\${MY_KEY}`, `\${A_REFERENCE_LONG_ENOUGH_TO_PASS_AS_A_SECRET}`])(
+    'never replaces or rewrites a secret written as %s',
+    (reference) => {
+      const vars = new Map([
+        ['BETTER_AUTH_SECRET', reference],
+        ['ENCRYPTION_KEY', 'short'],
+      ])
+
+      const secrets = collectSecrets({
+        target: 'root',
+        path: '.env',
+        exists: true,
+        content: '',
+        vars,
+        verbatim: vars,
+      })
+
+      expect(secrets).not.toHaveProperty('BETTER_AUTH_SECRET')
+      expect(secrets.ENCRYPTION_KEY).toHaveLength(64)
+    }
+  )
 })

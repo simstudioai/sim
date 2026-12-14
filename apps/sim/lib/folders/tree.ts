@@ -1,3 +1,4 @@
+import type { FolderExportData } from '@/lib/workflows/operations/import-export'
 import type { FolderTreeNode, WorkflowFolder } from '@/stores/folders/types'
 
 export function buildFolderTree(
@@ -102,7 +103,7 @@ export function getFolderPathNames(
   return names.length > 0 ? names : undefined
 }
 
-export interface CollectedWorkflow {
+interface CollectedWorkflow {
   id: string
   folderId: string | null
 }
@@ -132,4 +133,31 @@ export function collectWorkflowsInFolder(
   }
 
   return collectedWorkflows
+}
+
+/**
+ * The selected folders and everything under them, as a tree whose roots are the selected folders.
+ * One selected along with a folder above it stays where it is inside that folder.
+ */
+export function collectSelectedFolders(
+  selectedFolderIds: string[],
+  folders: Record<string, WorkflowFolder>
+): FolderExportData[] {
+  const selected = new Set(selectedFolderIds)
+  const collected: FolderExportData[] = []
+
+  function collect(folder: WorkflowFolder, parentId: string | null) {
+    collected.push({ id: folder.id, name: folder.name, parentId })
+    for (const child of getChildFolders(folders, folder.id)) collect(child, folder.id)
+  }
+
+  for (const folderId of selectedFolderIds) {
+    const folder = getFolderById(folders, folderId)
+    if (!folder) continue
+    const ancestors = folderAncestorChain(folder.parentId, (id) => folders[id])
+    if (ancestors.some((ancestor) => selected.has(ancestor.id))) continue
+    collect(folder, null)
+  }
+
+  return collected
 }

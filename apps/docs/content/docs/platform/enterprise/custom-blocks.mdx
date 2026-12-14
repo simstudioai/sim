@@ -19,6 +19,8 @@ Publishing and managing a block requires admin access to its source workspace. B
 
 Only one custom block can be published per source workflow. The source is fixed after publication; publishing another workflow requires a separate block.
 
+A source workflow with a Human block or an async Wait block can't run as a custom block yet: the block fails when the run reaches it. Keep approvals and async waits in the consumer's workflow.
+
 ### Name and icon
 
 | Field | Behavior |

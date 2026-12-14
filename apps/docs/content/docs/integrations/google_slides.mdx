@@ -480,7 +480,7 @@ Update the styling of text in a shape or table cell (bold, italic, font family, 
 | `linkUrl` | string | No | Convert the range to a hyperlink with this URL |
 | `baselineOffset` | string | No | Baseline offset: NONE, SUPERSCRIPT, or SUBSCRIPT |
 | `styleJson` | string | No | Advanced: raw TextStyle JSON merged with the simple fields above \(overrides them on conflict\) |
-| `fields` | string | No | Advanced: explicit FieldMask. If omitted, the mask is computed from the fields you provided \(or "*" when styleJson is used without explicit fields\). |
+| `fields` | string | No | Advanced: explicit FieldMask. If omitted, the mask covers only the fields you provided, or the keys of styleJson when it is the only input. "*" resets every style property you leave out. |
 
 #### Output
 

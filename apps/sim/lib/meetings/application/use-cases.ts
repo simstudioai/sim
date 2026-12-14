@@ -1,8 +1,10 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { CursorKey } from '@/lib/api/list-query'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
+import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
 import { loadMeetingReader } from '@/lib/meetings/access'
 import {
   type MeetingInput,
@@ -143,13 +145,32 @@ export const deleteMeeting = defineAuthorizedOrganizationUseCase({
   async execute({ input, context }: OrganizationUseCaseContext<MeetingInput>) {
     await repository.deleteMeeting(context, input.meetingId)
   },
+  /** Leaves out the title, as sharing does: admins read the audit log but cannot open meetings. */
+  projectAudit: ({ input }) => ({
+    action: AuditAction.MEETING_DELETED,
+    resourceType: AuditResourceType.MEETING,
+    resourceId: input.meetingId,
+    description: 'Deleted a meeting',
+  }),
 })
 
 export const restoreMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.restore,
   authorizeResource: requireEnabled,
-  async execute({ input, context }: OrganizationUseCaseContext<MeetingInput>) {
-    await repository.restoreMeeting(context, input.meetingId)
-    return repository.getMeeting(await loadMeetingReader(context), input.meetingId)
+  async execute({ input, context, principal, request }: OrganizationUseCaseContext<MeetingInput>) {
+    const { organizationId, meetingId } = input
+    await repository.restoreMeeting(context, meetingId, (tx) =>
+      recordUseCaseAuditTx(
+        tx,
+        { operation: meetingOperations.restore, organizationId, principal, request },
+        {
+          action: AuditAction.MEETING_RESTORED,
+          resourceType: AuditResourceType.MEETING,
+          resourceId: meetingId,
+          description: 'Restored a deleted meeting',
+        }
+      )
+    )
+    return repository.getMeeting(await loadMeetingReader(context), meetingId)
   },
 })

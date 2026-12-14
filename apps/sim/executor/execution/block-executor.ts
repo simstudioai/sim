@@ -38,6 +38,7 @@ import {
   isWorkflowBlockType,
 } from '@/executor/constants'
 import type { DAGNode } from '@/executor/dag/builder'
+import { isChildWorkflowPauseError } from '@/executor/errors/child-pause'
 import { ChildWorkflowError } from '@/executor/errors/child-workflow-error'
 import { isRetryableBlockError, resolveBlockRetryPolicy } from '@/executor/execution/block-retry'
 import type {
@@ -910,7 +911,9 @@ export class BlockExecutor {
       )
     }
 
-    const hasErrorPort = this.hasErrorPortEdge(node)
+    // A refused pause fails its own run, or the caller would carry on past the approval. Only the
+    // pausing block throws this type itself; a block that called the workflow keeps its error port.
+    const hasErrorPort = this.hasErrorPortEdge(node) && !isChildWorkflowPauseError(error)
     if (hasErrorPort) {
       if (blockLog) {
         blockLog.errorHandled = true
