@@ -1013,7 +1013,7 @@ export async function transformBlockTool(
 
   // The model is offered only the tool's own params. A block-only field it sends anyway (the basic
   // member of a pair whose advanced member is pinned) would steer the transform past a pinned value.
-  const blockOnlyFieldIds = (blockDef?.subBlocks ?? [])
+  const blockOnlyFieldIds = ((blockDef?.subBlocks ?? []) as SubBlockConfig[])
     .map(({ id }) => id)
     .filter((id) => !Object.hasOwn(toolConfig.params, id))
 

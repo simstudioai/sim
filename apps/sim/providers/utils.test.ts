@@ -2536,7 +2536,7 @@ describe('a value pinned on an agent tool', () => {
 })
 
 describe('an agent tool call whose mapper parses JSON', () => {
-  it('maps an array the model sends already parsed instead of failing the call', async () => {
+  async function appendTool() {
     const providerTool = await transformBlockTool(
       {
         type: GoogleSheetsBlock.type,
@@ -2551,11 +2551,20 @@ describe('an agent tool call whose mapper parses JSON', () => {
       }
     )
     if (!providerTool) throw new Error('google_sheets did not become an agent tool')
+    return (modelArgs: Record<string, unknown>) =>
+      prepareToolExecution(providerTool, modelArgs, {}, undefined).executionParams
+  }
 
-    expect(
-      prepareToolExecution(providerTool, { range: 'A1', values: [['a', 1]] }, {}, undefined)
-        .executionParams
-    ).toMatchObject({ values: [['a', 1]] })
+  it('maps an array the model sends already parsed instead of failing the call', async () => {
+    const call = await appendTool()
+
+    expect(call({ range: 'A1', values: [['a', 1]] })).toMatchObject({ values: [['a', 1]] })
+  })
+
+  it('fails the call when the model sends an object where rows belong', async () => {
+    const call = await appendTool()
+
+    expect(() => call({ range: 'A1', values: { a: 1 } })).toThrow(ToolCallParamsError)
   })
 })
 

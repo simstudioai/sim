@@ -1,3 +1,4 @@
+import { isRecordLike } from '@sim/utils/object'
 import { GoogleSheetsIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
@@ -483,6 +484,7 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
         const { oauthCredential, values, spreadsheetId, ...rest } = params
 
         const parsedValues = parseOptionalJsonInput(values, 'Values')
+        if (isRecordLike(parsedValues)) throw new Error('Values must be a JSON array')
 
         const effectiveSpreadsheetId = spreadsheetId ? String(spreadsheetId).trim() : ''
 
