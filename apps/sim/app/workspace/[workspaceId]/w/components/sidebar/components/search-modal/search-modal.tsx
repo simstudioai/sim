@@ -181,10 +181,10 @@ function SearchModalContent({
     isCapabilityAllowed,
     isInvitationsDisabled,
   } = usePermissionConfig()
-  const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess(
-    { kind: 'workspace', workspaceId },
-    canEdit && pageContext === 'knowledgeBase'
-  )
+  const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess({
+    scope: { kind: 'workspace', workspaceId },
+    enabled: canEdit && pageContext === 'knowledgeBase',
+  })
   const openFileId = typeof params.fileId === 'string' ? params.fileId : undefined
   const canShareOpenFile = useCanOpenFileShare(workspaceId, openFileId)
   const canUseChat = Boolean(deployment.chatEnabled) && isCapabilityAllowed('copilot.use')

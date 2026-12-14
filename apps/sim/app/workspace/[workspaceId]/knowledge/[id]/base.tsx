@@ -321,10 +321,10 @@ export function KnowledgeBase({
   useOAuthReturnForKBConnectors(id)
   const userPermissions = useUserPermissionsContext()
   const { isCapabilityAllowed } = usePermissionConfig()
-  const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess(
-    { kind: 'workspace', workspaceId },
-    userPermissions.canEdit
-  )
+  const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess({
+    scope: { kind: 'workspace', workspaceId },
+    enabled: userPermissions.canEdit,
+  })
   const canUploadDocuments = isCapabilityAllowed('knowledge.upload')
   const canExport = isCapabilityAllowed('knowledge.export')
 

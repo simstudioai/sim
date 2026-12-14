@@ -161,7 +161,10 @@ export function AddConnectorModal({
     setupDraftKey ? useConnectorSetupStore.getState().getDraft(setupDraftKey) : undefined
   )
   const [step, setStep] = useState<Step>(() => (initialType ? 'configure' : 'select-type'))
-  const connectorAccess = useKnowledgeConnectorAccess(scope, step === 'select-type')
+  const connectorAccess = useKnowledgeConnectorAccess({
+    scope,
+    enabled: step === 'select-type',
+  })
   const [selectedType, setSelectedType] = useState<string | null>(initialType)
   const [syncInterval, setSyncInterval] = useState(
     isSearchIndex ? SIM_SEARCH_SYNC_INTERVAL_MINUTES : initialSyncIntervalMinutes
