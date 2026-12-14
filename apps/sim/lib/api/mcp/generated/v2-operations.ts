@@ -204,8 +204,10 @@ import {
   v2CreateSearchSourceContract,
   v2DeleteSearchSourceContract,
   v2GetSearchSourceContract,
+  v2GetSearchSourceDiscoveryContract,
   v2ListSearchSourcesContract,
   v2PrepareSearchSourcesContract,
+  v2StartSearchSourceDiscoveryContract,
   v2UpdateSearchSourceContract,
 } from '@/lib/api/contracts/v2/search-sources'
 import {
@@ -1643,6 +1645,16 @@ export const V2_MCP_OPERATIONS = {
         (route) => route.GET
       ),
   },
+  getSearchSourceDiscovery: {
+    contract: v2GetSearchSourceDiscoveryContract,
+    summary: 'Get Search source discovery',
+    description:
+      'Check progress with the same administrator credential. A ready listing expires after ten minutes.\n\nOAuth scope: `api:read`.',
+    handler: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/search/sources/discoveries/[discoveryId]/route'
+      ).then((route) => route.GET),
+  },
   getSearchSourcePermissions: {
     contract: v2GetSearchSourcePermissionsContract,
     summary: 'Get Search source permission revision',
@@ -2940,6 +2952,16 @@ export const V2_MCP_OPERATIONS = {
       'Create or replace a workspace or caller-owned personal secret. New workspace secrets require workspace write access; existing ones require workspace Admin or secret Admin access. Omit `value` to update an existing workspace secret’s metadata; a missing secret returns `404`. Personal secrets always require `value`. This operation returns metadata only; List secrets can reveal permitted workspace values marked `unredacted`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () => import('@/app/api/v2/secrets/[name]/route').then((route) => route.PUT),
+  },
+  startSearchSourceDiscovery: {
+    contract: v2StartSearchSourceDiscoveryContract,
+    summary: 'Start Search source discovery',
+    description:
+      'List GitLab group projects in the background before saving settings or replacing permissions. Supply the source and pinned revision for uploads. Start again with the import ID after uploading all parts. Single projects return ready immediately. Requires organization Admin access.\n\nOAuth scope: `api:write`.',
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/sources/discoveries/route').then(
+        (route) => route.POST
+      ),
   },
   syncKnowledgeConnector: {
     contract: v2SyncKnowledgeConnectorContract,

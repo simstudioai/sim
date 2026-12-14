@@ -2,6 +2,8 @@ import { type ResourceScope, resourceScopeKey } from '@/lib/core/resource-scope'
 
 export const searchSourceKeys = {
   all: ['search-sources'] as const,
+  discovery: (organizationId: string, id: string) =>
+    [...searchSourceKeys.all, 'discovery', organizationId, id] as const,
   lists: () => [...searchSourceKeys.all, 'list'] as const,
   pages: (
     scope: string | ResourceScope | undefined,

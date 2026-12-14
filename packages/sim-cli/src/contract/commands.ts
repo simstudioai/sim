@@ -1457,6 +1457,14 @@ blocks you add from it.`,
     command: 'organizations search sources permissions get',
     pathFlags: ORGANIZATION_FLAG,
   },
+  startSearchSourceDiscovery: {
+    command: 'organizations search sources discoveries start',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  getSearchSourceDiscovery: {
+    command: 'organizations search sources discoveries get',
+    pathFlags: ORGANIZATION_FLAG,
+  },
   createSourcePermissionImport: {
     command: 'organizations search sources permissions imports create',
     pathFlags: ORGANIZATION_FLAG,

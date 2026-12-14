@@ -4,6 +4,7 @@ import type {
   ConnectorPermissionData,
   ConnectorPermissionSnapshot,
 } from '@/lib/knowledge/connectors/permission-store'
+import type { DiscoveryReference } from '@/connectors/gitlab/permission-config/discovery'
 import type {
   GitLabPermissionInput,
   GitLabPermissionSummary,
@@ -14,6 +15,7 @@ export type ConnectorPermissionConfig = { provider: 'gitlab' } & GitLabPermissio
 export type ConnectorPermissionSummary = { provider: 'gitlab' } & GitLabPermissionSummary
 
 export interface PrepareConnectorPermissionsInput {
+  discovery?: DiscoveryReference
   isSearchIndex?: boolean
   accessMode: string
   sourceConfig: Record<string, unknown>
@@ -43,7 +45,11 @@ export interface ConnectorPermissionConfigCapability {
       snapshot: Pick<ConnectorPermissionSnapshot, 'revision' | 'metadata'>,
       expectedRevision: number,
       permissions: ConnectorPermissionGrants,
-      source: { sourceConfig: unknown; encryptedApiKey: string | null }
+      source: {
+        discovery?: DiscoveryReference
+        sourceConfig: unknown
+        encryptedApiKey: string | null
+      }
     ): ConnectorPermissionData | Promise<ConnectorPermissionData>
   }
   prepare(

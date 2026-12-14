@@ -3,6 +3,7 @@
 import { Chip, ChipModalField, ChipModalTabs } from '@sim/emcn'
 import type { GitLabCsvKind } from '@/connectors/gitlab/permission-config/types'
 import type { GitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
+import { type DiscoveryWait, useDiscoveryProgress } from '@/hooks/queries/kb/connectors'
 
 const TABS = [
   { value: 'administrator', label: 'Administrator token' },
@@ -41,16 +42,41 @@ export function GitLabPermissionTabs({ form, disabled }: GitLabPermissionFieldsP
   )
 }
 
+interface DiscoveryProgressProps {
+  wait: DiscoveryWait
+}
+
+function DiscoveryProgress({ wait }: DiscoveryProgressProps) {
+  const progress = useDiscoveryProgress(wait)
+  return (
+    <div className='flex items-center gap-2 px-2'>
+      <p role='status' className='text-[var(--text-muted)] text-caption'>
+        Discovering GitLab projects… {progress?.projects.toLocaleString()}
+        {progress?.total !== undefined ? ` of ${progress.total.toLocaleString()}` : ''} listed. Keep
+        this page open to finish saving.
+      </p>
+      <Chip type='button' onClick={() => wait.controller.abort()}>
+        Stop waiting
+      </Chip>
+    </div>
+  )
+}
+
 export function GitLabPermissionUploads({ form, disabled }: GitLabPermissionFieldsProps) {
-  if (form.mode !== 'csv') return null
+  if (form.mode !== 'csv' && !form.discovery) return null
   return (
     <>
-      <p className='px-2 text-[var(--text-muted)] text-caption'>
-        Update these files when access changes. Confidential issues are excluded.
-      </p>
-      {(['userMapping', 'projectPermissions'] as const).map((kind) => (
-        <GitLabCsvFile key={kind} kind={kind} form={form} disabled={disabled} />
-      ))}
+      {form.discovery ? (
+        <DiscoveryProgress wait={form.discovery} />
+      ) : (
+        <p className='px-2 text-[var(--text-muted)] text-caption'>
+          Update these files when access changes. Confidential issues are excluded.
+        </p>
+      )}
+      {form.mode === 'csv' &&
+        (['userMapping', 'projectPermissions'] as const).map((kind) => (
+          <GitLabCsvFile key={kind} kind={kind} form={form} disabled={disabled} />
+        ))}
     </>
   )
 }

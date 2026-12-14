@@ -10,7 +10,7 @@ export const POST = defineV2JsonRoute({
   auth: v2ApiKeyAuth,
   rateLimit: v2RateLimits.publicApi,
   errorPolicy: v2OrganizationErrorPolicy,
-  mapInput: ({ params }) => params,
+  mapInput: ({ params, body }) => ({ ...params, ...body }),
   useCase: completeSearchSourcePermissionImport,
   present: (data) => ({ data }),
 })

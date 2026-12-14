@@ -311,6 +311,7 @@ const JOB_TYPE_TO_TASK_ID: Record<JobType, string> = {
   'cleanup-file-versions': 'cleanup-file-versions',
   'cleanup-dispatch': 'cleanup-dispatch',
   'run-data-drain': 'run-data-drain',
+  'gitlab-group-discovery': 'gitlab-group-discovery',
   'knowledge-connector-directory-sync': 'knowledge-connector-directory-sync',
 }
 

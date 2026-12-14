@@ -25,8 +25,10 @@ import {
   v2CreateSearchSourceContract,
   v2DeleteSearchSourceContract,
   v2GetSearchSourceContract,
+  v2GetSearchSourceDiscoveryContract,
   v2ListSearchSourcesContract,
   v2PrepareSearchSourcesContract,
+  v2StartSearchSourceDiscoveryContract,
   v2UpdateSearchSourceContract,
 } from '@/lib/api/contracts/v2/search-sources'
 import {
@@ -60,6 +62,69 @@ const searchSourcePermissionResponse = documentedSchema(
 )
 
 export const organizationOpenApiRoutes = [
+  defineOpenApiRoute(
+    v2GetSearchSourceDiscoveryContract,
+    {
+      applicationOperation: searchSourceOperations.readDiscovery,
+      operationId: 'getSearchSourceDiscovery',
+      summary: 'Get Search source discovery',
+      description:
+        'Check progress with the same administrator credential. A ready listing expires after ten minutes.',
+      tags: ['Organizations'],
+      errors: RESOURCE_CONFLICT_ERRORS,
+      success: { description: 'Current discovery status.', headers: RATE_LIMIT_HEADERS },
+    },
+    {
+      params: documentedSchema(
+        v2GetSearchSourceDiscoveryContract.params,
+        'GetSearchSourceDiscoveryParams',
+        'Get Search source discovery parameters',
+        'Organization and discovery identifiers.'
+      ),
+      query: v2GetSearchSourceDiscoveryContract.query,
+
+      response: documentedSchema(
+        v2GetSearchSourceDiscoveryContract.response.schema,
+        'GetSearchSourceDiscoveryResponse',
+        'Get Search source discovery response',
+        'Discovery progress without project names or credentials.'
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2StartSearchSourceDiscoveryContract,
+    {
+      applicationOperation: searchSourceOperations.startDiscovery,
+      operationId: 'startSearchSourceDiscovery',
+      summary: 'Start Search source discovery',
+      description:
+        'List GitLab group projects in the background before saving settings or replacing permissions. Supply the source and pinned revision for uploads. Start again with the import ID after uploading all parts. Single projects return ready immediately. Requires organization Admin access.',
+      tags: ['Organizations'],
+      errors: RESOURCE_CONFLICT_ERRORS,
+      success: { description: 'Current discovery status.', headers: RATE_LIMIT_HEADERS },
+    },
+    {
+      params: documentedSchema(
+        v2StartSearchSourceDiscoveryContract.params,
+        'StartSearchSourceDiscoveryParams',
+        'Start Search source discovery parameters',
+        'Organization and discovery identifiers.'
+      ),
+      query: v2StartSearchSourceDiscoveryContract.query,
+      body: documentedSchema(
+        v2StartSearchSourceDiscoveryContract.body,
+        'StartSearchSourceDiscoveryBody',
+        'Source discovery input',
+        'Settings or existing source and revision.'
+      ),
+      response: documentedSchema(
+        v2StartSearchSourceDiscoveryContract.response.schema,
+        'StartSearchSourceDiscoveryResponse',
+        'Start Search source discovery response',
+        'Discovery progress without project names or credentials.'
+      ),
+    }
+  ),
   defineOpenApiRoute(
     v2ListOrganizationsContract,
     {

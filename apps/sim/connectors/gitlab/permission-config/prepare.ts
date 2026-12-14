@@ -7,15 +7,21 @@ import {
   validatePermissionImportScope,
 } from '@/lib/knowledge/connectors/permission-import-store'
 import {
+  type DiscoveryReference,
+  requireSameGitLabHost,
+  resolveGitLabGroup,
+} from '@/connectors/gitlab/permission-config/discovery'
+import {
   loadGitLabPermissionSnapshot,
   type PreparedGitLabPermissions,
   prepareGitLabPermissions,
 } from '@/connectors/gitlab/permission-config/repository'
 import type { GitLabPermissionInput } from '@/connectors/gitlab/permission-config/types'
-import { discoverGitLabGroup, validateGitLabCsvToken } from '@/connectors/gitlab/permissions'
+import { validateGitLabCsvToken } from '@/connectors/gitlab/permissions'
 
 /** Prepares private writes after the application has authorized the canonical connector owner. */
 export async function prepareGitLabPermissionChange(input: {
+  discovery?: DiscoveryReference
   isSearchIndex?: boolean
   connectorType: string
   accessMode: string
@@ -69,6 +75,8 @@ export async function prepareGitLabPermissionChange(input: {
     expectedRevision: existing?.revision ?? 0,
   }
   const previousConfig = input.existing?.sourceConfig as Record<string, unknown> | undefined
+  if (input.existing?.encryptedApiKey && !input.apiKey)
+    requireSameGitLabHost(previousConfig, input.sourceConfig.host)
   const sameProject =
     existing &&
     previousConfig &&
@@ -85,7 +93,7 @@ export async function prepareGitLabPermissionChange(input: {
       ? { host: existing.host, projectId: existing.projectId, projectPath: existing.projectPath }
       : await (input.sourceConfig.scope === 'group'
           ? (token: string, config: Record<string, unknown>) =>
-              discoverGitLabGroup(token, config, permissions.mode)
+              resolveGitLabGroup(token, config, permissions.mode, input.discovery)
           : validateGitLabCsvToken)(
           input.apiKey ??
             (input.existing?.encryptedApiKey
