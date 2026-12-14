@@ -73,11 +73,9 @@ const { buildCanonicalIndex, isCanonicalPair } = await import(
 )
 const { omitConditionHiddenParams } = await import('@/lib/workflows/tool-input/hidden-params')
 const { resolveBlockToolId } = await import('@/lib/workflows/tool-input/identity')
-const { findSeededBlockFields, seededToolParamValues } = await import(
-  '@/lib/workflows/tool-input/seeds'
-)
 const { getAllBlocks } = await import('@/blocks/registry')
-const { buildBlockToolParamsTransform } = await import('@/providers/utils')
+const { buildBlockToolParamsTransform, findSeededBlockFields, seededToolParamValues } =
+  await import('@/providers/utils')
 const { isNonEmpty, mergeToolParameters } = await import('@/tools/merge-params')
 const { getTool } = await import('@/tools/utils')
 const { canonicalJson, isRecordLike } = await import('@sim/utils/object')
