@@ -12,9 +12,14 @@ import {
   bambooHRId,
   bambooHRIdOrNull,
   bambooHRUrl,
-  parseBambooHRNumber,
 } from '@/tools/bamboohr/utils'
 import type { ToolConfig } from '@/tools/types'
+
+/** A number BambooHR may send as a string, such as a balance of "8.00". */
+function parseBalance(value: unknown): number | null {
+  const parsed = typeof value === 'string' && value.trim() ? Number(value) : value
+  return typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : null
+}
 
 export const bamboohrGetTimeOffBalancesTool: ToolConfig<
   BambooHRGetTimeOffBalancesParams,
@@ -66,8 +71,8 @@ export const bamboohrGetTimeOffBalancesTool: ToolConfig<
           timeOffTypeId: bambooHRIdOrNull(balance.timeOffType),
           name: toStringOrNull(balance.name),
           units: toStringOrNull(balance.units),
-          balance: parseBambooHRNumber(balance.balance),
-          usedYearToDate: parseBambooHRNumber(balance.usedYearToDate),
+          balance: parseBalance(balance.balance),
+          usedYearToDate: parseBalance(balance.usedYearToDate),
           policyType: toStringOrNull(balance.policyType),
           asOf: toStringOrNull(balance.end),
         })),

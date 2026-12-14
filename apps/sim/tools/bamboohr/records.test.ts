@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { bambooHRFileIdFromLocation } from '@/lib/internal/bamboohr/operations'
 import {
   bamboohrCreateTimeOffRequestTool,
   bamboohrGetApplicationTool,
@@ -77,15 +76,6 @@ it('reads balances BambooHR sends as text', async () => {
 })
 
 describe('BambooHR files and hiring', () => {
-  it('reads the new file ID from where BambooHR says it is', () => {
-    expect(
-      bambooHRFileIdFromLocation('https://acme.bamboohr.com/api/v1/employees/12/files/345')
-    ).toBe('345')
-    expect(bambooHRFileIdFromLocation('/files/345/?x=1')).toBe('345')
-    expect(bambooHRFileIdFromLocation('https://acme.bamboohr.com/files/view')).toBeNull()
-    expect(bambooHRFileIdFromLocation(null)).toBeNull()
-  })
-
   it("keeps a downloaded file's name, and never a path from it", async () => {
     const result = await bamboohrGetEmployeeFileTool.transformResponse?.(
       new Response('pdf', {

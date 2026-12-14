@@ -1,18 +1,18 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
-import { isPayloadSizeLimitError, readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
+import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import type { BambooHRUploadEmployeeFileInput } from '@/lib/internal/bamboohr/schema'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
-import { bambooHRId, bambooHRUrl } from '@/tools/bamboohr/utils'
+import { bambooHRHeaders, bambooHRId, bambooHRUrl } from '@/tools/bamboohr/utils'
 
 const logger = createLogger('BambooHROperations')
 
 /** BambooHR refuses employee files of 20 MB or more. */
-const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024 - 1
 const REQUEST_TIMEOUT_MS = 60_000
 
 export interface BambooHROperationContext {
@@ -26,7 +26,7 @@ function failure(error: string, status: number): Response {
 }
 
 /** The new file's ID, the last path segment of the `Location` BambooHR returns. */
-export function bambooHRFileIdFromLocation(location: string | null): string | null {
+function bambooHRFileIdFromLocation(location: string | null): string | null {
   const id = location?.split('?')[0].replace(/\/+$/, '').split('/').pop()
   return id && /^\d+$/.test(id) ? id : null
 }
@@ -76,18 +76,14 @@ export async function executeBambooHRUploadEmployeeFile(
 
   const response = await outboundFetch(url, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${input.accessToken}`, Accept: 'application/json' },
+    headers: bambooHRHeaders(input),
     body: form,
     redirect: 'error',
     signal: context.signal
       ? AbortSignal.any([context.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
       : AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
-  await readResponseTextWithLimit(response, {
-    maxBytes: 64 * 1024,
-    label: 'BambooHR file upload response',
-    allowNoBodyFallback: true,
-  }).catch(() => '')
+  await response.body?.cancel().catch(() => {})
   if (!response.ok) {
     const reason = response.headers.get('x-bamboohr-error-message')
     return failure(

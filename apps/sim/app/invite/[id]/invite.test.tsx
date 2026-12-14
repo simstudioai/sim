@@ -302,6 +302,23 @@ describe('Invite', () => {
     )
   })
 
+  it('sends an invitee with an unverified email to verify it and back to this invitation', async () => {
+    await renderInvite()
+    mockRequestJson.mockRejectedValue(
+      new ApiClientError({
+        status: 403,
+        message: 'email-not-verified',
+        body: { error: 'email-not-verified' },
+      })
+    )
+    await clickAction('Accept invitation')
+    await clickAction('Verify email')
+
+    expect(mockPush).toHaveBeenCalledWith(
+      `/verify?sendCode=true&redirectAfter=${encodeURIComponent('/invite/invitation-1?token=token-1')}`
+    )
+  })
+
   it('withholds internal acceptance and offers refresh when disclosure is missing', async () => {
     membershipIntent = 'internal'
     joinPreview = null

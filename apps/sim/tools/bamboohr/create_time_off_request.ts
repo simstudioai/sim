@@ -6,13 +6,32 @@ import {
   BAMBOOHR_AUTH_PARAMS,
   BAMBOOHR_OAUTH,
   BAMBOOHR_TIME_OFF_REQUEST_OUTPUT,
+  bambooHRId,
   bambooHRJsonHeaders,
   bambooHRUrl,
-  buildBambooHRTimeOffRequestBody,
   mapBambooHRTimeOffRequest,
 } from '@/tools/bamboohr/utils'
 import { dryRunId } from '@/tools/dry-run'
 import type { ToolConfig } from '@/tools/types'
+
+/** Builds a new time off request, which takes exactly one of `amount` and `dailyAmounts`. */
+function buildRequestBody(params: BambooHRCreateTimeOffRequestParams): Record<string, unknown> {
+  let dailyAmounts: unknown = params.dailyAmounts
+  if (typeof dailyAmounts === 'string') {
+    dailyAmounts = dailyAmounts.trim() ? JSON.parse(dailyAmounts) : undefined
+  }
+  const hasDaily = Array.isArray(dailyAmounts) && dailyAmounts.length > 0
+  const hasAmount = params.amount !== undefined && params.amount !== null
+  if (hasDaily === hasAmount) throw new Error('Give exactly one of Amount and Daily Amounts')
+  return {
+    employeeId: Number(bambooHRId(params.employeeId, 'Employee ID')),
+    categoryId: Number(bambooHRId(params.categoryId, 'Category ID')),
+    startDate: params.startDate.trim(),
+    endDate: params.endDate.trim(),
+    ...(hasAmount ? { amount: params.amount } : { dailyAmounts }),
+    ...(params.employeeNote?.trim() ? { employeeNote: params.employeeNote.trim() } : {}),
+  }
+}
 
 export const bamboohrCreateTimeOffRequestTool: ToolConfig<
   BambooHRCreateTimeOffRequestParams,
@@ -78,11 +97,11 @@ export const bamboohrCreateTimeOffRequestTool: ToolConfig<
     url: (params) => bambooHRUrl(params, '/api/v1/time-off/requests'),
     method: 'POST',
     headers: bambooHRJsonHeaders,
-    body: (params) => buildBambooHRTimeOffRequestBody(params),
+    body: buildRequestBody,
   },
 
   dryRunOutput: (params) => {
-    const body = buildBambooHRTimeOffRequestBody(params)
+    const body = buildRequestBody(params)
     return {
       request: {
         id: dryRunId('time_off_request'),

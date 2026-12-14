@@ -41,6 +41,7 @@ export const POST = withRouteHandler(
         'already-processed': 400,
         expired: 400,
         'email-mismatch': 403,
+        'email-not-verified': 403,
         'already-in-organization': 409,
         'no-seats-available': 400,
         'upgrade-required': 402,

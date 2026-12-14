@@ -1,8 +1,8 @@
 import { getErrorMessage } from '@sim/utils/errors'
-import { getValidationErrorMessage } from '@/lib/api/server'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { executeBambooHRUploadEmployeeFile } from '@/lib/internal/bamboohr/operations'
 import { bambooHRUploadEmployeeFileInputSchema } from '@/lib/internal/bamboohr/schema'
+import { parseInternalOperationInput } from '@/lib/internal/tool-operations/parse-contract-input'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 
 export const executeBambooHRTool: InternalToolOperationHandler = async (request) => {
@@ -17,30 +17,14 @@ export const executeBambooHRTool: InternalToolOperationHandler = async (request)
       { status: 500 }
     )
   }
-  let serializedInput: string
+  const parsed = parseInternalOperationInput(
+    { body: bambooHRUploadEmployeeFileInputSchema },
+    request.input,
+    { maxInputBytes: DEFAULT_MAX_JSON_BODY_BYTES }
+  )
+  if (!parsed.success) return parsed.response
   try {
-    serializedInput = JSON.stringify(request.input) ?? ''
-  } catch {
-    return Response.json({ success: false, error: 'Invalid request data' }, { status: 400 })
-  }
-  if (Buffer.byteLength(serializedInput, 'utf8') > DEFAULT_MAX_JSON_BODY_BYTES) {
-    return Response.json(
-      {
-        success: false,
-        error: `Request body exceeds the maximum allowed size of ${DEFAULT_MAX_JSON_BODY_BYTES} bytes`,
-      },
-      { status: 413 }
-    )
-  }
-  const parsed = bambooHRUploadEmployeeFileInputSchema.safeParse(request.input)
-  if (!parsed.success) {
-    return Response.json(
-      { success: false, error: getValidationErrorMessage(parsed.error, 'Invalid request data') },
-      { status: 400 }
-    )
-  }
-  try {
-    return await executeBambooHRUploadEmployeeFile(parsed.data, {
+    return await executeBambooHRUploadEmployeeFile(parsed.data.body, {
       userId,
       requestId: request.requestId,
       signal: request.signal,

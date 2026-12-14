@@ -1,6 +1,7 @@
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
-import { toArray, toRecord } from '@sim/utils/object'
+import { omit, toArray, toRecord } from '@sim/utils/object'
 import type {
+  BambooHREmployee,
   BambooHRListEmployeesParams,
   BambooHRListEmployeesResponse,
 } from '@/tools/bamboohr/types'
@@ -9,12 +10,39 @@ import {
   BAMBOOHR_OAUTH,
   BAMBOOHR_READ_RETRY,
   bambooHRHeaders,
+  bambooHRIdOrNull,
   bambooHRUrl,
-  mapBambooHREmployee,
   parseBambooHRNames,
   parseBambooHRObject,
 } from '@/tools/bamboohr/utils'
 import type { ToolConfig } from '@/tools/types'
+
+/** `photoUrl` is left out: BambooHR always sends it, and it opens the photo without signing in. */
+const EMPLOYEE_DEFAULT_FIELDS = [
+  'employeeId',
+  'firstName',
+  'lastName',
+  'preferredName',
+  'photoUrl',
+  'jobTitleName',
+  'status',
+  '_restrictedFields',
+]
+
+/** Maps one List Employees record, keeping the fields the caller asked for apart. */
+function mapBambooHREmployee(value: unknown): BambooHREmployee {
+  const employee = toRecord(value)
+  return {
+    employeeId: bambooHRIdOrNull(employee.employeeId),
+    firstName: toStringOrNull(employee.firstName),
+    lastName: toStringOrNull(employee.lastName),
+    preferredName: toStringOrNull(employee.preferredName),
+    jobTitleName: toStringOrNull(employee.jobTitleName),
+    status: toStringOrNull(employee.status),
+    fields: omit(employee, EMPLOYEE_DEFAULT_FIELDS),
+    restrictedFields: toArray(employee._restrictedFields).map(String),
+  }
+}
 
 export const bamboohrListEmployeesTool: ToolConfig<
   BambooHRListEmployeesParams,

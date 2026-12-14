@@ -1,5 +1,5 @@
 import type {
-  BambooHRReviewTimeOffRequestParams,
+  BambooHRDenyTimeOffRequestParams,
   BambooHRTimeOffRequestResponse,
 } from '@/tools/bamboohr/types'
 import {
@@ -14,7 +14,7 @@ import {
 import type { ToolConfig } from '@/tools/types'
 
 export const bamboohrDenyTimeOffRequestTool: ToolConfig<
-  BambooHRReviewTimeOffRequestParams,
+  BambooHRDenyTimeOffRequestParams,
   BambooHRTimeOffRequestResponse
 > = {
   id: 'bamboohr_deny_time_off_request',

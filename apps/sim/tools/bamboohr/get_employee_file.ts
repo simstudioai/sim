@@ -6,11 +6,20 @@ import {
   BAMBOOHR_AUTH_PARAMS,
   BAMBOOHR_OAUTH,
   BAMBOOHR_READ_RETRY,
-  bambooHRFileName,
   bambooHRId,
   bambooHRUrl,
 } from '@/tools/bamboohr/utils'
 import type { ToolConfig } from '@/tools/types'
+
+/** The original name in a `Content-Disposition` header, without any path, or a generic one. */
+function fileNameFrom(contentDisposition: string | null): string {
+  const raw = contentDisposition?.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)/i)?.[1] ?? ''
+  let decoded = raw
+  try {
+    decoded = decodeURIComponent(raw)
+  } catch {}
+  return decoded.split(/[\\/]/).pop()?.trim() || 'file'
+}
 
 export const bamboohrGetEmployeeFileTool: ToolConfig<
   BambooHRGetEmployeeFileParams,
@@ -57,7 +66,7 @@ export const bamboohrGetEmployeeFileTool: ToolConfig<
       success: true,
       output: {
         file: {
-          name: bambooHRFileName(response.headers.get('content-disposition')),
+          name: fileNameFrom(response.headers.get('content-disposition')),
           mimeType: response.headers.get('content-type') || 'application/octet-stream',
           data: buffer,
           size: buffer.length,

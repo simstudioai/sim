@@ -37,7 +37,9 @@ for (const integration of INTEGRATION_METADATA) {
   const serviceId = integration.oauthServiceId.toLowerCase()
   const current = integrationTypesByOAuthServiceId.get(serviceId) ?? []
   const integrationType = integration.type.toLowerCase()
-  integrationTypesByOAuthServiceId.set(serviceId, [...current, integrationType])
+  if (!current.includes(integrationType)) {
+    integrationTypesByOAuthServiceId.set(serviceId, [...current, integrationType])
+  }
   if (integration.authType !== 'oauth') continue
 
   const serviceAccount = getServiceAccountMetadata(serviceId)

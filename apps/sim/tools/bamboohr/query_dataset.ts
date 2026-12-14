@@ -1,4 +1,3 @@
-import { toNumberOrNull } from '@sim/utils/coerce'
 import { toArray, toRecord } from '@sim/utils/object'
 import type {
   BambooHRQueryDatasetParams,
@@ -11,6 +10,7 @@ import {
   BAMBOOHR_READ_RETRY,
   bambooHRJsonHeaders,
   bambooHRUrl,
+  mapBambooHRPageMeta,
   parseBambooHRNames,
 } from '@/tools/bamboohr/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -89,7 +89,6 @@ export const bamboohrQueryDatasetTool: ToolConfig<
 
   transformResponse: async (response) => {
     const { data, meta } = toRecord(await response.json())
-    const { page, totalPages, totalItems } = toRecord(meta)
     return {
       success: true,
       output: {
@@ -99,11 +98,7 @@ export const bamboohrQueryDatasetTool: ToolConfig<
             fields: toRecord(row.fields),
             restrictedFields: toArray(row._restrictedFields).map(String),
           })),
-        pagination: {
-          page: toNumberOrNull(page),
-          totalPages: toNumberOrNull(totalPages),
-          totalItems: toNumberOrNull(totalItems),
-        },
+        pagination: mapBambooHRPageMeta(meta),
       },
     }
   },

@@ -88,7 +88,7 @@ export interface BambooHRRowsResponse extends ToolResponse {
   output: { rows: Record<string, unknown>[] }
 }
 
-export interface BambooHRCreateTableRowParams extends BambooHRGetTableRowsParams {
+export interface BambooHRCreateTableRowParams extends Omit<BambooHRGetTableRowsParams, 'fields'> {
   values: string | Record<string, unknown>
 }
 
@@ -275,14 +275,16 @@ export interface BambooHRTimeOffRequestResponse extends ToolResponse {
   output: { request: BambooHRTimeOffRequest }
 }
 
-export interface BambooHRReviewTimeOffRequestParams extends BambooHRAuthParams {
-  timeOffRequestId: string
-  managerNote?: string
-  bypass?: boolean
-}
-
 export interface BambooHRCancelTimeOffRequestParams extends BambooHRAuthParams {
   timeOffRequestId: string
+}
+
+export interface BambooHRDenyTimeOffRequestParams extends BambooHRCancelTimeOffRequestParams {
+  managerNote?: string
+}
+
+export interface BambooHRApproveTimeOffRequestParams extends BambooHRDenyTimeOffRequestParams {
+  bypass?: boolean
 }
 
 export interface BambooHRListWhosOutParams extends BambooHRPageParams {

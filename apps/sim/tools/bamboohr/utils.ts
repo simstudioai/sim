@@ -1,10 +1,9 @@
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
-import { isRecordLike, omit, toArray, toRecord } from '@sim/utils/object'
+import { isRecordLike, toArray, toRecord } from '@sim/utils/object'
 import { getBambooHROrigin } from '@/lib/oauth/bamboohr'
 import type {
   BambooHRApplication,
   BambooHRAuthParams,
-  BambooHREmployee,
   BambooHRPagination,
   BambooHRTimeOffRequest,
 } from '@/tools/bamboohr/types'
@@ -158,50 +157,6 @@ export function mapBambooHRPagination(value: unknown): BambooHRPagination {
   }
 }
 
-/** `photoUrl` is left out: BambooHR always sends it, and it opens the photo without signing in. */
-const EMPLOYEE_DEFAULT_FIELDS = [
-  'employeeId',
-  'firstName',
-  'lastName',
-  'preferredName',
-  'photoUrl',
-  'jobTitleName',
-  'status',
-  '_restrictedFields',
-]
-
-/** Maps one List Employees record, keeping the fields the caller asked for apart. */
-export function mapBambooHREmployee(value: unknown): BambooHREmployee {
-  const employee = toRecord(value)
-  return {
-    employeeId: bambooHRIdOrNull(employee.employeeId),
-    firstName: toStringOrNull(employee.firstName),
-    lastName: toStringOrNull(employee.lastName),
-    preferredName: toStringOrNull(employee.preferredName),
-    jobTitleName: toStringOrNull(employee.jobTitleName),
-    status: toStringOrNull(employee.status),
-    fields: omit(employee, EMPLOYEE_DEFAULT_FIELDS),
-    restrictedFields: toArray(employee._restrictedFields).map(String),
-  }
-}
-
-/**
- * Directory fields returned when none are named: identity and work contact details, which the
- * directory publishes to every employee it is shared with. BambooHR does not document its directory
- * field ids, so the missingFields output names any of these a company does not publish.
- */
-export const BAMBOOHR_DIRECTORY_DEFAULT_FIELDS = [
-  'displayName',
-  'firstName',
-  'lastName',
-  'jobTitle',
-  'department',
-  'division',
-  'location',
-  'workEmail',
-  'supervisor',
-]
-
 /**
  * Table columns returned when none are named. Other tables return only `date`, since their
  * columns can hold pay, identity documents, or health data.
@@ -303,40 +258,13 @@ export function mapBambooHRTimeOffRequest(
   }
 }
 
-/** The `pagination`-free `meta` of newer list endpoints. */
+/** The camelCase page `meta` of newer endpoints. */
 export function mapBambooHRPageMeta(value: unknown): BambooHRPagination {
   const meta = toRecord(value)
   return {
     page: toNumberOrNull(meta.page),
     totalPages: toNumberOrNull(meta.totalPages),
     totalItems: toNumberOrNull(meta.totalItems),
-  }
-}
-
-/** Builds a new time off request, which takes exactly one of `amount` and `dailyAmounts`. */
-export function buildBambooHRTimeOffRequestBody(params: {
-  employeeId: string | number
-  categoryId: string | number
-  startDate: string
-  endDate: string
-  amount?: number
-  dailyAmounts?: unknown
-  employeeNote?: string
-}): Record<string, unknown> {
-  let dailyAmounts: unknown = params.dailyAmounts
-  if (typeof dailyAmounts === 'string') {
-    dailyAmounts = dailyAmounts.trim() ? JSON.parse(dailyAmounts) : undefined
-  }
-  const hasDaily = Array.isArray(dailyAmounts) && dailyAmounts.length > 0
-  const hasAmount = params.amount !== undefined && params.amount !== null
-  if (hasDaily === hasAmount) throw new Error('Give exactly one of Amount and Daily Amounts')
-  return {
-    employeeId: Number(bambooHRId(params.employeeId, 'Employee ID')),
-    categoryId: Number(bambooHRId(params.categoryId, 'Category ID')),
-    startDate: params.startDate.trim(),
-    endDate: params.endDate.trim(),
-    ...(hasAmount ? { amount: params.amount } : { dailyAmounts }),
-    ...(params.employeeNote?.trim() ? { employeeNote: params.employeeNote.trim() } : {}),
   }
 }
 
@@ -360,20 +288,4 @@ export function mapBambooHRApplication(value: unknown): BambooHRApplication {
     email: toStringOrNull(applicant.email),
     source: toStringOrNull(applicant.source),
   }
-}
-
-/** The original name in a `Content-Disposition` header, without any path, or a generic one. */
-export function bambooHRFileName(contentDisposition: string | null): string {
-  const raw = contentDisposition?.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)/i)?.[1] ?? ''
-  let decoded = raw
-  try {
-    decoded = decodeURIComponent(raw)
-  } catch {}
-  return decoded.split(/[\\/]/).pop()?.trim() || 'file'
-}
-
-/** A number BambooHR may send as a string, such as a balance of "8.00". */
-export function parseBambooHRNumber(value: unknown): number | null {
-  const parsed = typeof value === 'string' && value.trim() ? Number(value) : value
-  return typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : null
 }
