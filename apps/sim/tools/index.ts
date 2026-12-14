@@ -2434,7 +2434,8 @@ async function executeToolImplementation(
             requestId
           )
         }
-        throw connectionMissesScopes ? await explainMissingScopes(error, tool) : error
+        if (connectionMissesScopes) await explainMissingScopes(error, tool)
+        throw error
       })
 
       let finalResult = result
@@ -2539,7 +2540,8 @@ async function executeToolImplementation(
               requestId
             )
           }
-          throw connectionMissesScopes ? await explainMissingScopes(error, tool) : error
+          if (connectionMissesScopes) await explainMissingScopes(error, tool)
+          throw error
         })
 
     let finalResult = result
@@ -3261,32 +3263,17 @@ async function explainExpiredServiceAccountToken(
 }
 
 /**
- * A 401 or 403 for a connection that lacks a scope the tool needs becomes an error that asks for a
- * reconnect, keeping the provider's status and body and the refusal's log attribution. Any other
- * failure is returned unchanged.
+ * Makes a 401 or 403 for a connection that lacks a scope the tool needs ask for a reconnect. The
+ * error is edited in place, so it keeps the provider's status and body and its log attribution.
+ * Any other failure is left unchanged.
  */
-async function explainMissingScopes(error: unknown, tool: ToolDefinition): Promise<unknown> {
-  if (!(error instanceof Error) || !('status' in error) || !tool.oauth) return error
-  if (error.status !== 401 && error.status !== 403) return error
-  const { getServiceConfigByProviderId, getServiceConfigByServiceId } = await import(
-    '@/lib/oauth/utils'
-  )
+async function explainMissingScopes(error: unknown, tool: ToolDefinition): Promise<void> {
+  if (!(error instanceof Error) || !('status' in error) || !tool.oauth) return
+  if (error.status !== 401 && error.status !== 403) return
+  const { getServiceConfigByProviderId } = await import('@/lib/oauth/utils')
   const { provider } = tool.oauth
-  const name =
-    (getServiceConfigByServiceId(provider) ?? getServiceConfigByProviderId(provider))?.name ??
-    provider
-  const explained = Object.assign(
-    new Error(
-      `This ${name} account was connected without a permission this action needs. Reconnect ${name} to grant it, or ask your admin if your organization blocks it. ${name} answered: ${error.message}`
-    ),
-    {
-      status: error.status,
-      statusText: 'statusText' in error ? error.statusText : undefined,
-      data: 'data' in error ? error.data : undefined,
-    }
-  )
-  if (externalHttpFailures.has(error)) externalHttpFailures.add(explained)
-  return inheritFailureMarks(explained, error)
+  const name = getServiceConfigByProviderId(provider)?.name ?? provider
+  error.message = `This ${name} account was connected without a permission this action needs. Reconnect ${name} to grant it, or ask your admin if your organization blocks it. ${name} answered: ${error.message}`
 }
 
 /**
