@@ -31,7 +31,6 @@ import {
   ownsTurnWait,
   type TurnLiveIndicators,
 } from '@/components/mothership-chat/message-content/components/agent-group/lane-activity'
-import type { CredentialSubmissionPayload } from '@/components/mothership-chat/message-content/components/special-tags'
 import { WatchActivity } from '@/components/mothership-chat/message-content/components/watch-activity/watch-activity'
 import { collectMessageSources } from '@/components/mothership-chat/message-content/message-sources'
 import {
@@ -44,16 +43,11 @@ import { indexSourcesByUrl } from '@/components/mothership-chat/message-content/
 import {
   deriveMessagePhase,
   type MessagePhase,
-} from '@/components/mothership-chat/message-content/utils'
+} from '@/components/mothership-chat/message-content/tool-status'
+import type { CredentialSubmissionPayload } from '@/lib/mothership/chat/special-tags'
 import type { ContentBlock } from '@/lib/mothership/chat/types'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { useToolResourceTitles } from '@/hooks/mothership-chat/use-tool-resource-titles'
-
-export {
-  getOrchestratorMessageText,
-  getOrchestratorMessageTextSegments,
-  parseBlocks,
-} from '@/components/mothership-chat/message-content/parse-blocks'
 
 /** Quiet period before the shimmer takes the slot back from streamed output. */
 const STREAM_IDLE_DELAY_MS = 1_500
@@ -462,7 +456,7 @@ function MessageContentInner({
         <>
           <div className='mt-[10px] flex items-center gap-[8px]'>
             <CircleStop className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-            <span className='text-[14px] text-[var(--text-body)]'>Stopped by user</span>
+            <span className='text-[var(--text-body)] text-sm'>Stopped by user</span>
           </div>
           {actions && <div className='mt-[10px]'>{actionsRow}</div>}
         </>

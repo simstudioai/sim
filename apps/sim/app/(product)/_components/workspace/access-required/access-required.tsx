@@ -11,7 +11,7 @@ import { useFeatureAccessPrompt } from '@/app/(product)/_lib/data/requests'
 interface AccessRequiredProps {
   workspaceId: string
   /** The permission-group config key that closes this tab. */
-  configKey: 'hideTablesTab' | 'hideFilesTab' | 'hideKnowledgeBaseTab'
+  configKey: 'hideTablesTab' | 'hideFilesTab' | 'hideKnowledgeBaseTab' | 'hideIntegrationsTab'
   onRefresh: () => void
 }
 

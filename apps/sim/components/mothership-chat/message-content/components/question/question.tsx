@@ -20,7 +20,7 @@ import {
   InteractionCardRecap,
 } from '@/components/mothership-chat/message-content/components/interaction-card'
 import { formatQuestionAnswerMessage } from '@/components/mothership-chat/message-content/components/question/answers'
-import type { QuestionItem } from '@/components/mothership-chat/message-content/components/special-tags'
+import type { QuestionItem } from '@/lib/mothership/chat/special-tags'
 
 /** Ghost icon-button chrome shared by the stepper chevrons and the dismiss X. */
 const ICON_BUTTON_CLASSES = 'relative size-[14px] shrink-0 p-0'
@@ -76,11 +76,6 @@ interface QuestionDisplayProps {
  * Answering the last question sends one combined user message and collapses
  * the div to a question/answer recap.
  */
-export {
-  formatQuestionAnswerMessage,
-  parseQuestionAnswerMessage,
-} from '@/components/mothership-chat/message-content/components/question/answers'
-
 export function QuestionDisplay({
   data,
   answers: transcriptAnswers,

@@ -8,7 +8,7 @@ import {
   stripNerEntities,
 } from '@/lib/guardrails/pii-entities'
 
-export interface PiiOverride {
+interface PiiOverride {
   id: string
   workspaceId: string
   stages: PiiStages
@@ -32,7 +32,7 @@ export const MIN_RETENTION_DAYS = 1
 export const MAX_RETENTION_DAYS = 1825
 
 /** Day count → hours. Throws rather than send a value the contract rejects. */
-export function toRetentionHours(days: string): number {
+function toRetentionHours(days: string): number {
   const parsed = Number(days)
   if (!Number.isFinite(parsed) || parsed < MIN_RETENTION_DAYS) {
     throw new Error(`Invalid retention period: ${JSON.stringify(days)}`)

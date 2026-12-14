@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react'
 type ResolvedTheme = 'light' | 'dark'
 
 /**
- * The theme the nearest EMCN surface is drawn in, for a renderer that paints outside CSS (Monaco,
- * Mermaid, a sandboxed page). A `system` surface follows the color-scheme preference.
+ * The theme the nearest EMCN surface is drawn in, for a renderer that paints outside CSS (the code
+ * editor, Mermaid, a sandboxed page). A `system` surface follows the color-scheme preference.
  */
 export function useResolvedTheme(): ResolvedTheme {
   const [theme, setTheme] = useState<ResolvedTheme>('light')

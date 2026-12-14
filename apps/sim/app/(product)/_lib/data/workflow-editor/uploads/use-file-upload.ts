@@ -273,6 +273,8 @@ function maxUploadBytes(maxSizeMb: number, model: unknown): number {
   const fallback = maxSizeMb * BYTES_PER_MEGABYTE
   if (typeof model !== 'string' || !model) return fallback
   // sim-auto has no provider until routed, and may route images to an inline-only model.
+  // Reads the ceiling from `providers/models`: `providers/attachments` wraps the same value but
+  // also pulls the providers' message conversion into the editor bundle.
   const provider = findConfiguredModelProvider(model)
   return provider ? Math.max(fallback, getProviderFileAttachment(provider).maxBytes) : fallback
 }

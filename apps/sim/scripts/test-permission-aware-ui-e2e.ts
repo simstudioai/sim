@@ -7,17 +7,17 @@ import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId, generateShortId } from '@sim/utils/id'
-import { escapeRegExp } from '@sim/utils/string'
 import { makeSignature } from 'better-auth/crypto'
 import postgres from 'postgres'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { getAccessRequestTargetKey } from '@/ee/access-requests/lib/targets'
+import { waitUntilHydrated } from '@/scripts/platform-e2e/test'
 
 /**
- * Proves that a page offers a member only what their permission group allows, in a real browser
- * against a running local app (with `NEXT_PUBLIC_FORCE_HOSTED=true`, since BYOK is hosted only)
- * and a disposable local PostgreSQL database. Two members share one workspace: one governed by a
- * restrictive group, one by none. Every check runs for both, so a control missing for everyone
+ * Proves that the Platform's workspace pages offer a member only what their permission group
+ * allows, in a real browser against a running local app (with `NEXT_PUBLIC_FORCE_HOSTED=true`,
+ * since BYOK is hosted only) and a disposable local PostgreSQL database. Two members share one
+ * workspace: one governed by a restrictive group, one by none. Every check runs for both, so a control missing for everyone
  * cannot pass as hidden.
  */
 const logger = createLogger('PermissionAwareUiE2E')
@@ -131,15 +131,46 @@ async function check(name: string, run: () => Promise<void>) {
   }
 }
 
+/**
+ * Loads a workspace page and waits until it has hydrated and read the viewer's permission group, so
+ * a control the group withholds has had its chance to leave before a check counts it.
+ */
 async function visit(page: Page, path: string) {
+  const permissions = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/permission-groups/user',
+    { timeout: 240_000 }
+  )
   await page.goto(new URL(`/workspace/${workspaceId}${path}`, baseUrl).href, {
     waitUntil: 'domcontentloaded',
     timeout: 240_000,
   })
+  await waitUntilHydrated(page, 240_000)
+  await permissions
 }
 
 async function capture(page: Page, name: string) {
   if (screenshotDir) await page.screenshot({ path: join(screenshotDir, `${name}.png`) })
+}
+
+/** The connector picker, the knowledge base's New connector dialog. */
+function sourcePicker(page: Page) {
+  return page.getByRole('dialog', { name: 'Add source' })
+}
+
+/** A source in the picker: set up in place, or, with `requestable`, one the group withholds. */
+function source(page: Page, name: string, requestable?: 'Request access' | 'Requested') {
+  const rows = sourcePicker(page)
+    .getByRole('list', { name: 'Sources' })
+    .getByRole('button')
+    .filter({ has: page.getByText(name, { exact: true }) })
+  return requestable
+    ? rows.filter({ hasText: requestable })
+    : rows.filter({ hasNotText: /Request access|Requested/ })
+}
+
+/** A provider row on the workspace's BYOK settings. */
+function providerRow(page: Page, name: string) {
+  return page.locator(`[data-setting-label=${JSON.stringify(name)}]`)
 }
 
 async function run() {
@@ -162,76 +193,71 @@ async function run() {
           .first()
           .click()
       )
+      const newConnector = page.getByRole('button', { name: 'New connector' })
 
       await check(`${viewer}: knowledge base uploads`, async () => {
         await visit(page, `/knowledge/${knowledgeBaseId}`)
         await expect(page.getByText('No documents yet')).toBeVisible({ timeout: 180_000 })
-        await expect(page.getByRole('button', { name: 'New connector' })).toBeVisible()
-        await expect(page.getByRole('button', { name: 'New documents' })).toHaveCount(offered * 2)
+        await expect(newConnector).toBeVisible()
+        await expect(page.getByRole('button', { name: 'New documents' })).toHaveCount(offered)
         await capture(page, `${viewer}-knowledge-base`)
       })
 
       await check(`${viewer}: connector choices`, async () => {
-        await page.getByRole('button', { name: 'New connector' }).click()
-        const dialog = page.getByRole('dialog')
-        await expect(dialog.getByText('Notion', { exact: true })).toBeVisible()
-        await expect(dialog.getByRole('button', { name: 'Discord', exact: true })).toHaveCount(
-          offered
-        )
+        await newConnector.click()
+        await expect(source(page, 'Notion')).toBeVisible()
+        await expect(source(page, 'Discord')).toHaveCount(offered)
         await capture(page, `${viewer}-connectors`)
       })
 
       await check(`${viewer}: a request in place of a blocked connector's form`, async () => {
-        const dialog = page
-          .getByRole('dialog')
-          .filter({ has: page.getByPlaceholder('Search sources...') })
-        const request = dialog.getByRole('button', { name: 'Request access to Discord' })
+        const request = source(page, 'Discord', 'Request access')
         await expect(request).toHaveCount(1 - offered)
-        await expect(dialog.getByRole('button', { name: 'Request access to Notion' })).toHaveCount(
-          0
-        )
+        await expect(source(page, 'Notion', 'Request access')).toHaveCount(0)
         if (viewer === 'open') return
         await request.click()
-        await page.getByRole('button', { name: 'Send request' }).click()
-        const pending = dialog.getByRole('link', { name: 'View request for Discord' })
-        await expect(pending).toBeVisible()
+        const asking = page.getByRole('dialog', { name: 'Request access' })
+        await asking.getByRole('button', { name: 'Send request' }).click()
+        const requested = source(page, 'Discord', 'Requested')
+        await expect(requested).toBeVisible()
         await expect(request).toHaveCount(0)
-        await dialog.getByPlaceholder('Search sources...').fill('discord')
-        await expect(pending).toBeVisible()
+        await sourcePicker(page).getByLabel('Search sources').fill('discord')
+        await expect(requested).toBeVisible()
+        await requested.click()
+        await expect(asking.getByRole('button', { name: 'View request' })).toBeVisible()
         await capture(page, `${viewer}-requested-connector`)
       })
 
       await check(`${viewer}: a link to one connector`, async () => {
         await visit(page, `/knowledge/${knowledgeBaseId}?addConnector=discord`)
-        const dialog = page.getByRole('dialog')
-        await expect(dialog).toBeVisible()
-        await expect(dialog.getByPlaceholder('Search sources...')).toHaveCount(1 - offered)
+        await expect(
+          page.getByRole('dialog', { name: viewer === 'open' ? 'Configure Discord' : 'Add source' })
+        ).toBeVisible({ timeout: 180_000 })
       })
 
       await check(`${viewer}: upload field when creating a base`, async () => {
         await visit(page, '/knowledge')
         await expect(page.getByText('Handbook')).toBeVisible({ timeout: 180_000 })
-        await page.getByRole('button', { name: 'New base' }).first().click()
-        const dialog = page.getByRole('dialog')
+        await page.getByRole('button', { name: 'New base' }).click()
+        const dialog = page.getByRole('dialog', { name: 'New knowledge base' })
         await expect(dialog.getByText('Chunking strategy')).toBeVisible()
         await expect(dialog.getByText('Upload documents')).toHaveCount(offered)
       })
 
       await check(`${viewer}: model providers on BYOK`, async () => {
         await visit(page, '/settings/byok')
-        /** Provider icons carry an SVG title with the same text as the row. */
-        const provider = (name: string) =>
-          page
-            .locator('span[data-overflow-text]')
-            .filter({ hasText: new RegExp(`^${escapeRegExp(name)}$`) })
-        await expect(provider('Anthropic')).toBeVisible({ timeout: 180_000 })
+        await expect(providerRow(page, 'Anthropic')).toBeVisible({ timeout: 180_000 })
         /** The open member blocks Fal.ai for the group below, before the restricted one arrives. */
         for (const name of ['OpenAI', 'Mistral', 'Fal.ai']) {
-          await expect(provider(name)).toHaveCount(offered)
+          await expect(providerRow(page, name)).toHaveCount(offered)
         }
-        await expect(provider('Cohere')).toBeVisible()
-        await expect(provider('Firecrawl')).toBeVisible()
-        await expect(page.getByRole('link', { name: 'Request access' })).toHaveCount(1 - offered)
+        await expect(providerRow(page, 'Cohere')).toBeVisible()
+        await expect(providerRow(page, 'Firecrawl')).toBeVisible()
+        await expect(
+          providerRow(page, 'Need another model provider?').getByRole('link', {
+            name: 'Request access',
+          })
+        ).toHaveCount(1 - offered)
         await capture(page, `${viewer}-byok`)
       })
 
@@ -244,13 +270,15 @@ async function run() {
             ).href,
             { waitUntil: 'domcontentloaded', timeout: 240_000 }
           )
-          const access = page.getByLabel(/^Fal\.ai: /)
+          await waitUntilHydrated(page, 240_000)
+          const access = page.getByRole('button', { name: /^Fal\.ai: / })
           await access.scrollIntoViewIfNeeded({ timeout: 180_000 })
           await expect(access).toHaveAccessibleName('Fal.ai: Allowed')
           await access.click()
-          await page.getByRole('menuitem', { name: 'Unavailable' }).click()
+          await page.getByRole('menuitemradio', { name: 'Unavailable' }).click()
+          await expect(access).toHaveAccessibleName('Fal.ai: Unavailable')
           await capture(page, 'admin-providers')
-          await page.getByRole('button', { name: 'Save' }).click()
+          await page.getByRole('button', { name: 'Save', exact: true }).click()
           await expect
             .poll(async () => {
               const [group] =
@@ -265,17 +293,19 @@ async function run() {
         await visit(page, '/tables')
         await expect(page.getByText('No tables yet')).toBeVisible({ timeout: 180_000 })
         await expect(page.getByRole('button', { name: 'New folder' })).toBeVisible()
-        await expect(page.getByRole('button', { name: 'New table' })).toHaveCount(offered * 2)
-        await expect(page.getByRole('button', { name: 'Import CSV' })).toHaveCount(offered)
+        await expect(page.getByRole('button', { name: 'New table' })).toHaveCount(offered)
       })
 
       await check(`${viewer}: log export and cost`, async () => {
         await visit(page, '/logs')
-        await expect(page.getByRole('button', { name: 'Dashboard' })).toBeVisible({
-          timeout: 180_000,
-        })
+        await expect(page.getByText('No runs yet')).toBeVisible({ timeout: 180_000 })
         await expect(page.getByRole('button', { name: 'Export' })).toHaveCount(offered)
-        await expect(page.getByText('Cost', { exact: true })).toHaveCount(offered)
+        await page.getByRole('button', { name: 'Sort runs' }).click()
+        await expect(page.getByText('Started newest first', { exact: true })).toBeVisible()
+        await expect(page.getByText('Compute Units highest first', { exact: true })).toHaveCount(
+          offered
+        )
+        await page.keyboard.press('Escape')
       })
 
       await check(`${viewer}: adding workspace files to a base`, async () => {
@@ -316,35 +346,34 @@ async function run() {
           await expect(page.getByText('No documents yet')).toBeVisible({ timeout: 180_000 })
           return discovered.json()
         }
-        const newConnector = page.getByRole('button', { name: 'New connector' })
-        const picker = page
-          .getByRole('dialog')
-          .filter({ has: page.getByPlaceholder('Search sources...') })
 
         await check('restricted: an approval while the list is open', async () => {
           await restrict({})
           await openBase()
           await newConnector.click()
-          const row = picker.getByText('Discord', { exact: true })
-          const setUp = picker.getByRole('button', { name: 'Discord', exact: true })
-          await expect(row).toHaveCount(1)
+          const listed = sourcePicker(page)
+            .getByRole('list', { name: 'Sources' })
+            .getByRole('button')
+            .filter({ has: page.getByText('Discord', { exact: true }) })
+          const setUp = source(page, 'Discord')
+          await expect(listed).toHaveCount(1)
           await expect(setUp).toHaveCount(0)
           await restrict({ allowedKnowledgeConnectors: ['notion', 'discord'] })
           const deadline = Date.now() + 90_000
           while ((await setUp.count()) === 0) {
-            assert.equal(await row.count(), 1, 'Discord left the list or was listed twice')
+            assert.equal(await listed.count(), 1, 'Discord left the list or was listed twice')
             assert(Date.now() < deadline, 'The approval never reached the open list')
             await page.waitForTimeout(100)
           }
           await setUp.click()
-          await expect(page.getByRole('heading', { name: 'Configure Discord' })).toBeVisible()
+          await expect(page.getByRole('dialog', { name: 'Configure Discord' })).toBeVisible()
         })
 
         await check('restricted: connectors to request when none are allowed', async () => {
           await restrict({ allowedKnowledgeConnectors: [] })
           await openBase()
           await newConnector.click()
-          await expect(picker.getByRole('button', { name: 'Request access to Gong' })).toBeVisible()
+          await expect(source(page, 'Gong', 'Request access')).toBeVisible()
         })
 
         await check('restricted: retrying when the choices fail to load', async () => {
@@ -354,7 +383,7 @@ async function run() {
           await visit(page, `/knowledge/${knowledgeBaseId}`)
           await expect(page.getByText('No documents yet')).toBeVisible({ timeout: 180_000 })
           await newConnector.click()
-          const retry = picker.getByRole('button', { name: 'Try again' })
+          const retry = sourcePicker(page).getByRole('button', { name: 'Retry' })
           await expect(retry).toBeVisible()
           await page.unroute(discovery)
           await page.route(discovery, async (route) => {
@@ -362,8 +391,10 @@ async function run() {
             await route.continue()
           })
           await retry.click()
-          await expect(picker.getByRole('button', { name: 'Retrying…' })).toBeVisible()
-          await expect(picker.getByRole('button', { name: 'Request access to Gong' })).toBeVisible()
+          await expect(
+            sourcePicker(page).getByRole('button', { name: 'Retrying…' })
+          ).toBeVisible()
+          await expect(source(page, 'Gong', 'Request access')).toBeVisible()
           await page.unroute(discovery)
         })
 
@@ -373,8 +404,10 @@ async function run() {
             on conflict (organization_id) do update set allow_requests = false`
           await openBase()
           await newConnector.click()
-          await expect(picker.getByRole('link', { name: 'View request for Discord' })).toBeVisible()
-          await expect(picker.getByRole('button', { name: /^Request access to / })).toHaveCount(0)
+          await expect(source(page, 'Discord', 'Requested')).toBeVisible()
+          await expect(
+            sourcePicker(page).getByRole('button').filter({ hasText: 'Request access' })
+          ).toHaveCount(0)
           await sql`delete from organization_access_request_settings
             where organization_id = ${organizationId}`
         })
@@ -393,9 +426,9 @@ async function run() {
           await restrict({ deniedAccessRequests })
           await openBase()
           await newConnector.click()
-          await expect(picker.getByText('Notion', { exact: true })).toBeVisible()
-          await picker.getByPlaceholder('Search sources...').fill('discord')
-          await expect(picker.getByText('No sources found')).toBeVisible()
+          await expect(source(page, 'Notion')).toBeVisible()
+          await sourcePicker(page).getByLabel('Search sources').fill('discord')
+          await expect(sourcePicker(page).getByText('No matching sources')).toBeVisible()
         })
       }
       await context.close()

@@ -3,8 +3,8 @@
 import { chipFilledFillTokens, chipHoverSurfaceClass, cn, OverflowText } from '@sim/emcn-legacy'
 import { SourceIcon } from '@/components/mothership-chat/message-content/components/source-chip/source-icon'
 import { SourcePreview } from '@/components/mothership-chat/message-content/components/source-preview'
-import type { SourceTagData } from '@/components/mothership-chat/message-content/components/special-tags'
 import { linkSiteName } from '@/lib/mothership/chat/source-link'
+import type { SourceTagData } from '@/lib/mothership/chat/special-tags'
 import { useSourceNavigation } from '@/hooks/sim-search/source-history'
 
 /** The source's site or provider, separate from its document title. */

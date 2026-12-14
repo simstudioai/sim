@@ -6,10 +6,10 @@ import { normalizeEmail } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
 import { resolveOrganizationPlan } from '@/lib/billing/core/subscription'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import {
-  acquireOrganizationMutationLock,
   acquireOrganizationUserMutationLocks,
-  getUserOrganization,
+  getUserTeamMembership,
 } from '@/lib/billing/organizations/membership'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
@@ -105,11 +105,11 @@ export async function createOrganizationInvitation({
     .from(user)
     .where(eq(foldedEmail(user.email), normalizedEmail))
     .limit(1)
-  const observedMembership = invitee ? await getUserOrganization(invitee.id) : null
-  if (observedMembership?.kind === 'team') {
+  const teamMembership = invitee ? await getUserTeamMembership(invitee.id) : null
+  if (teamMembership) {
     throw new WorkspaceInvitationError({
       message:
-        observedMembership.organizationId === organizationId
+        teamMembership.organizationId === organizationId
           ? `${normalizedEmail} is already a member of this organization.`
           : `${normalizedEmail} already belongs to another organization and must leave it before joining.`,
       status: 409,
@@ -151,7 +151,7 @@ export async function createOrganizationInvitation({
           status: 409,
         })
       }
-      if (invitee && (await getUserOrganization(invitee.id, tx))?.kind === 'team') {
+      if (invitee && (await getUserTeamMembership(invitee.id, tx))) {
         throw new WorkspaceInvitationError({
           message: 'The invitee joined an organization. Refresh and try again.',
           status: 409,

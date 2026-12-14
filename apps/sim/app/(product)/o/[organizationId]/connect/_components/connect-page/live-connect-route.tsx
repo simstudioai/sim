@@ -37,6 +37,7 @@ export async function LiveConnectRoute({ section, searchParams }: LiveConnectRou
           workspaces: resolved.workspaces,
           workspaceId: resolved.workspaceId,
           apps: resolved.apps,
+          integrationsAllowed: resolved.integrationsAllowed,
         }}
         workspaceDetail={resolved.detail}
         connectionRequest={

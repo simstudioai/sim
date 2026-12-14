@@ -62,17 +62,20 @@ async function readIntegrationsWorkspaces(
 
 /**
  * The apps the viewer may see in one workspace, each judged by the access policy the catalog's
- * workspace-apps use case resolves, projected from the generated catalog.
+ * workspace-apps use case resolves, projected from the generated catalog, and whether the viewer's
+ * permission group leaves the workspace's integrations open.
  */
-async function readWorkspaceApps(workspaceId: string): Promise<WorkspaceAppDetail[]> {
+async function readWorkspaceApps(
+  workspaceId: string
+): Promise<{ apps: WorkspaceAppDetail[]; integrationsAllowed: boolean }> {
   const { principal } = await requireSessionViewer()
   const { integrationCatalog } = await import('@/app/(product)/_lib/integrations/catalog.generated')
-  const { policy, oauthAvailability, personalCredentialsAllowed } =
+  const { policy, oauthAvailability, personalCredentialsAllowed, integrationsAllowed } =
     await listWorkspaceApps.execute({ principal, input: { workspaceId } })
   const oauth = new Map(
     oauthAvailability.map(({ providerId, available }) => [providerId.toLowerCase(), available])
   )
-  return integrationCatalog.flatMap((entry) => {
+  const apps = integrationCatalog.flatMap((entry) => {
     const app = projectWorkspaceApp(entry, {
       access: (blockType) => resolveIntegrationAccess(blockType, policy),
       oauthAvailable: (providerId) => oauth.get(providerId.toLowerCase()) === true,
@@ -82,6 +85,7 @@ async function readWorkspaceApps(workspaceId: string): Promise<WorkspaceAppDetai
       ? [{ ...app, example: entry.example, skills: entry.skills, templates: entry.templates }]
       : []
   })
+  return { apps, integrationsAllowed }
 }
 
 /** What an Integrations URL shows, decided once on the server for the page that renders it. */
@@ -97,6 +101,11 @@ export type IntegrationsSection =
       /** The workspace every tab lists within; absent when the viewer has none. */
       workspaceId: string | null
       apps: WorkspaceApp[]
+      /**
+       * Whether the viewer's permission group leaves that workspace's integrations open; closed,
+       * the page shows the access prompt in place of its apps and credentials.
+       */
+      integrationsAllowed: boolean
       /** The app the `[app]` segment names in that workspace's catalog. */
       detail?: WorkspaceAppDetail
       state?: DehydratedState
@@ -130,7 +139,9 @@ export async function resolveIntegrationsSection(
   const workspace =
     requested === undefined ? workspaces[0] : workspaces.find((item) => item.id === requested)
   if (requested !== undefined && !workspace) return { kind: 'notFound' }
-  const apps: WorkspaceAppDetail[] = workspace ? await readWorkspaceApps(workspace.id) : []
+  const { apps, integrationsAllowed }: Awaited<ReturnType<typeof readWorkspaceApps>> = workspace
+    ? await readWorkspaceApps(workspace.id)
+    : { apps: [], integrationsAllowed: true }
   // A legacy connected-credential link names only the credential: open it in its app's page.
   const legacyAccount = Array.isArray(searchParams.account)
     ? searchParams.account[0]
@@ -154,6 +165,7 @@ export async function resolveIntegrationsSection(
     workspaces,
     workspaceId: workspace?.id ?? null,
     apps: apps.map(({ example, skills, templates, ...app }) => app),
+    integrationsAllowed,
     detail,
     state,
   }

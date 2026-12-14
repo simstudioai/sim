@@ -32,6 +32,7 @@ import {
   type MeetingTab,
   resolveMeetingTab,
 } from '@/app/(product)/_lib/data/meetings-model'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { MeetingAsk } from '@/app/(product)/o/[organizationId]/meetings/_components/meeting-ask/meeting-ask'
 import styles from '@/app/(product)/o/[organizationId]/meetings/_components/meeting-page/meeting-page.module.css'
 import { MeetingSummary } from '@/app/(product)/o/[organizationId]/meetings/_components/meeting-summary/meeting-summary'
@@ -56,13 +57,13 @@ interface MeetingDetailsProps {
 
 function MeetingDetails({ organizationId, meeting }: MeetingDetailsProps) {
   const router = useRouter()
-  const paths = meetingPaths(organizationId, meeting.id)
+  const paths = meetingPaths(useSurfaceScope(), meeting.id)
   const [query, setQuery] = useQueryStates(MEETING_QUERY, { history: 'push' })
   const canAsk = useCanAskAboutMeetings()
   const opensOnTranscript = useOpensOnTranscript(organizationId, meeting)
   const tab = resolveMeetingTab(query.tab, query.line, canAsk, opensOnTranscript)
   const defaultTab = opensOnTranscript ? 'transcript' : 'summary'
-  const tabHref = (id: MeetingTab) => (id === defaultTab ? paths.meeting : `${paths.meeting}?tab=${id}`)
+  const tabHref = (id: MeetingTab) => (id === defaultTab ? paths.meeting : paths.tab(id))
   // Once opened it stays, so reading the transcript loses neither a draft nor an answer.
   const [askOpened, setAskOpened] = useState(tab === 'ask')
   if (tab === 'ask' && !askOpened) setAskOpened(true)
@@ -136,30 +137,30 @@ function MeetingDetails({ organizationId, meeting }: MeetingDetailsProps) {
           />
         </div>
       </PageColumn>
-      {tab === 'summary' && (
-        <div className={styles.panel}>
+      <div className={styles.panes} data-split={tab !== 'summary' || undefined}>
+        <div className={styles.panel} data-beside={tab !== 'summary' || undefined}>
           <ScrollArea label='Summary'>
             <PageColumn>
               <MeetingSummary organizationId={organizationId} meeting={meeting} />
             </PageColumn>
           </ScrollArea>
         </div>
-      )}
-      {tab === 'transcript' && (
-        <div className={styles.panel}>
-          <Transcript
-            organizationId={organizationId}
-            meeting={meeting}
-            line={query.line}
-            onLineChange={(line) => void setQuery({ line })}
-          />
-        </div>
-      )}
-      {askOpened && (
-        <div className={styles.panel} data-hidden={tab !== 'ask' || undefined}>
-          <MeetingAsk organizationId={organizationId} meeting={meeting} onLineSelect={showLine} />
-        </div>
-      )}
+        {tab === 'transcript' && (
+          <div className={styles.panel}>
+            <Transcript
+              organizationId={organizationId}
+              meeting={meeting}
+              line={query.line}
+              onLineChange={(line) => void setQuery({ line }, { history: 'replace' })}
+            />
+          </div>
+        )}
+        {askOpened && (
+          <div className={styles.panel} data-hidden={tab !== 'ask' || undefined}>
+            <MeetingAsk organizationId={organizationId} meeting={meeting} onLineSelect={showLine} />
+          </div>
+        )}
+      </div>
       <RenameDialog
         target={renaming ? { id: meeting.id, name: meeting.title } : null}
         noun='meeting'
@@ -198,17 +199,20 @@ interface MeetingPageProps {
 
 /**
  * A meeting's page: Back to Meetings, the meeting with its owner's actions, then Summary, Transcript
- * and, where chat is on, Ask, the viewer's own chat about it. A link to one of its lines opens the
- * transcript there. Losing access while it is open takes the meeting away.
+ * and, where chat is on, Ask, the viewer's own chat about it. On a wide pane the transcript and Ask
+ * open beside the summary, so a point and the line it cites read together. A link to one of its
+ * lines opens the transcript there. Losing access while it is open takes the meeting away.
  */
 export function MeetingPage({ organizationId, meetingId }: MeetingPageProps) {
+  const scope = useSurfaceScope()
   const record = useMeetingRecord(organizationId, meetingId)
-  if (record.meeting) return <MeetingDetails organizationId={organizationId} meeting={record.meeting} />
+  if (record.meeting)
+    return <MeetingDetails organizationId={organizationId} meeting={record.meeting} />
   return (
     <main className={styles.record}>
       <PageColumn>
         <div className={styles.head}>
-          <DirectoryBack href={meetingPaths(organizationId).list} />
+          <DirectoryBack href={meetingPaths(scope, meetingId).list} />
           {record.refused && (
             <EmptyState
               title={

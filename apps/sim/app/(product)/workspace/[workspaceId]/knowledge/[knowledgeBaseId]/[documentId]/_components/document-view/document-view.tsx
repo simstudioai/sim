@@ -812,11 +812,9 @@ export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: Docum
         onClose={() => setDeletingDocument(false)}
         title='Delete document'
         description={(target) =>
-          `Delete ${target.filename}? The document and its ${chunks(target.chunkCount)} are deleted permanently. ${
-            target.connectorId
-              ? 'It is synced from a connector, so deleting it excludes it from future syncs. To hide it from search for now, disable it instead.'
-              : "This can't be undone."
-          }`
+          target.connectorId
+            ? `Delete ${target.filename}? It is synced from a connector, so deleting it excludes it from future syncs. To hide it from search for now, disable it instead.`
+            : `Delete ${target.filename}? The document and its ${chunks(target.chunkCount)} are deleted permanently. This can't be undone.`
         }
         confirmLabel='Delete document'
         pendingLabel='Deleting…'

@@ -47,13 +47,8 @@ import {
   sourceLabel,
 } from '@/components/mothership-chat/message-content/components/source-chip'
 import {
-  type ContentSegment,
-  type CredentialSubmissionPayload,
-  parseSpecialTags,
-  type SourceTagData,
   SpecialTags,
   WorkspaceResourceDisplay,
-  type WorkspaceResourceTagData,
 } from '@/components/mothership-chat/message-content/components/special-tags'
 import { indexSourcesByUrl } from '@/components/mothership-chat/message-content/sources-by-url'
 import { extractTextContent } from '@/lib/core/utils/react-node-text'
@@ -63,7 +58,14 @@ import {
   isInlineFileReference,
 } from '@/lib/mothership/chat/inline-image-reference'
 import { PROSE_LINK_CLASS } from '@/lib/mothership/chat/source-link'
-import type { WorkspaceResourceRef } from '@/lib/mothership/chat/types'
+import {
+  type ContentSegment,
+  type CredentialSubmissionPayload,
+  parseSpecialTags,
+  type SourceTagData,
+  type WorkspaceResourceTagData,
+} from '@/lib/mothership/chat/special-tags'
+import type { WorkspaceResourceRef } from '@/lib/mothership/resources/types'
 import { useSmoothText } from '@/hooks/use-smooth-text'
 
 const LANG_ALIASES: Record<string, string> = {

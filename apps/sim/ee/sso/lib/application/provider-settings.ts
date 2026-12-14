@@ -18,7 +18,7 @@ import {
   textKey,
 } from '@/lib/api/list-query'
 import { invalidateSsoPolicyCache } from '@/lib/auth/sso-policy'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'

@@ -2,7 +2,9 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it } from 'vitest'
-import { getActivityHeaderTool } from '@/components/mothership-chat/message-content/components/agent-group/tool-activity-group'
+import {
+  getActivityHeaderTool,
+} from '@/components/mothership-chat/message-content/components/agent-group/tool-activity-labels'
 import type { ToolCallData } from '@/lib/mothership/chat/types'
 
 describe('in-progress activity header', () => {

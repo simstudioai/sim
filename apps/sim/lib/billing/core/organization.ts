@@ -14,7 +14,7 @@ import {
 } from '@/lib/billing/core/usage-log'
 import { formatCredits } from '@/lib/billing/credits/conversion'
 import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refresh'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { isEnterprise, isPaid } from '@/lib/billing/plan-helpers'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {

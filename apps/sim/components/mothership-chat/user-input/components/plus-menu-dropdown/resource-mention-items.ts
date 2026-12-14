@@ -5,7 +5,7 @@ import {
   isServerMatchFor,
 } from '@/components/mothership-chat/mothership-view/components/add-resource-dropdown/resource-folder-tree'
 import { browserTabTitle } from '@/lib/browser-agent/tab-label'
-import type { MothershipResourceType } from '@/lib/mothership/chat/types'
+import type { MothershipResourceType } from '@/lib/mothership/resources/types'
 import { terminalResourceId } from '@/lib/terminal/resource-id'
 import { terminalTabTitle } from '@/lib/terminal/tab-label'
 

@@ -5,7 +5,7 @@ import { Button } from '@sim/emcn/button'
 import { Dialog } from '@sim/emcn/dialog'
 import { TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { InlineNotice, StatusText } from '@sim/emcn/status'
+import { StatusText } from '@sim/emcn/status'
 import { ExecutionSteps } from '@sim/emcn-platform/execution-steps'
 import { useSubBlockValue, useWebhookManagement } from '@/app/(product)/_lib/data/workflow-editor'
 import {
@@ -203,12 +203,6 @@ function WizardModal({
                   </Button>
                 )}
               </div>
-              {!canCreate && !isLoading && (
-                <InlineNotice
-                  intent='warning'
-                  message='Failed to load the webhook URL. Reload the workflow and try again.'
-                />
-              )}
               <ExecutionSteps title='In Slack' steps={CREATE_STEPS} />
             </>
           ),

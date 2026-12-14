@@ -19,13 +19,11 @@ import {
   canDuplicateAny,
   createCommand,
   createLogger,
-  downloadFile,
-  generateWorkflowJson,
   getWorkflowLockToggleIds,
   getWorkflowWithValues,
   getWorkspaceUsageLimitAction,
   isWorkflowEffectivelyLocked,
-  sanitizePathSegment,
+  loadImportExport,
   useAutoLayout,
   useCollaborativeWorkflow,
   useDeleteWorkflowMutation,
@@ -88,9 +86,10 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
   const [renaming, setRenaming] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
-  const exportJson = useCallback(() => {
+  const exportJson = useCallback(async () => {
     if (!workflow) return
     try {
+      const { downloadFile, generateWorkflowJson, sanitizePathSegment } = await loadImportExport()
       const withValues = getWorkflowWithValues(workflowId, workspaceId)
       if (!withValues?.state) throw new Error('No workflow state found')
       const variables = useVariablesStore.getState().getVariablesByWorkflowId(workflowId)
@@ -166,7 +165,7 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
       label: 'Export workflow',
       icon: 'I049',
       disabled: !userPermissions.canEdit || !workflow,
-      onSelect: exportJson,
+      onSelect: () => void exportJson(),
     },
     {
       id: 'download-code',

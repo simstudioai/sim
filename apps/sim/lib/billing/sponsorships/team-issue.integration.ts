@@ -63,6 +63,7 @@ import { type BetterAuthOptions, betterAuth } from 'better-auth'
 import { and, eq, getTableColumns, gte, inArray, or, sql } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { env } from '@/lib/core/config/env'
 
 const { restoreEnvironment } = vi.hoisted(() => {
@@ -148,10 +149,7 @@ import {
   ensureOrganizationForTeamSubscriptionTx,
   syncSubscriptionUsageLimits,
 } from '@/lib/billing/organization'
-import {
-  acquireOrganizationMutationLock,
-  transferUserBetweenOrganizations,
-} from '@/lib/billing/organizations/membership'
+import { transferUserBetweenOrganizations } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { getPlanWeeklyRefreshDollars, isEnterprise } from '@/lib/billing/plan-helpers'
 import { getPlans } from '@/lib/billing/plans'

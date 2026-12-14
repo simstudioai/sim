@@ -1,12 +1,12 @@
 import type { ClipboardContent } from '@sim/emcn-legacy'
 import { sanitizeChatDisplayContent } from '@/components/mothership-chat/message-content/components/chat-content/chat-sanitize'
+import { resolveWorkspaceResourceRef } from '@/components/mothership-chat/resolve-resource-ref'
+import { serializePortableChipLink } from '@/components/mothership-chat/user-input/components/chip-clipboard-codec'
 import {
   type ContentSegment,
   parseSpecialTags,
   type WorkspaceResourceTagData,
-} from '@/components/mothership-chat/message-content/components/special-tags'
-import { resolveWorkspaceResourceRef } from '@/components/mothership-chat/resolve-resource-ref'
-import { serializePortableChipLink } from '@/components/mothership-chat/user-input/components/chip-clipboard-codec'
+} from '@/lib/mothership/chat/special-tags'
 import type { MothershipResource, WorkspaceResourceRef } from '@/lib/mothership/resources/types'
 
 interface CopyableMarkdownResult {

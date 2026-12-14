@@ -326,17 +326,33 @@ export async function calculateSubscriptionOverage(
   return toNumber(totalOverageDecimal)
 }
 
+interface PersonalBillingSummaryOptions {
+  /**
+   * `throw` surfaces a failed read, for a caller that must not mistake it for a free plan. The
+   * default reports the free summary.
+   */
+  onError?: 'return-default' | 'throw'
+}
+
 /**
  * Returns billing data for the exact personal payer only. Organization
  * memberships never participate in subscription, usage, credit, or blocked
  * status resolution.
  */
-export async function getPersonalBillingSummary(userId: string, executor: DbClient = db) {
+export async function getPersonalBillingSummary(
+  userId: string,
+  executor: DbClient = db,
+  options: PersonalBillingSummaryOptions = {}
+) {
+  const { onError = 'return-default' } = options
   try {
     await ensureUserStatsExists(userId)
 
     const [personalSubscription, statsRows] = await Promise.all([
-      getHighestPriorityPersonalSubscription(userId, { executor }),
+      getHighestPriorityPersonalSubscription(userId, {
+        executor,
+        onError: onError === 'throw' ? 'throw' : 'return-null',
+      }),
       db
         .select({
           currentUsageLimit: userStats.currentUsageLimit,
@@ -452,6 +468,7 @@ export async function getPersonalBillingSummary(userId: string, executor: DbClie
     }
   } catch (error) {
     logger.error('Failed to get personal billing summary', { userId, error })
+    if (onError === 'throw') throw error
     return {
       ...getDefaultBillingSummary('individual'),
       cancelAtPeriodEnd: false,

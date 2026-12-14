@@ -11,9 +11,9 @@ import { isRecordLike } from '@sim/utils/object'
 import { useQueryClient } from '@tanstack/react-query'
 import { invalidateResourceQueries } from '@/components/mothership-chat/mothership-view/components/resource-registry/resource-invalidation'
 import { resolveFileResourceSelectionId } from '@/components/mothership-chat/resource-view-policy'
-import type { MothershipResource } from '@/lib/mothership/chat/types'
 import type { SyntheticFilePreviewPayload } from '@/lib/mothership/request/session'
 import type { FilePreviewSession } from '@/lib/mothership/request/session/file-preview-session-contract'
+import type { MothershipResource } from '@/lib/mothership/resources/types'
 import {
   deriveFilePreviewSession,
   previewHoldsFinalContent,

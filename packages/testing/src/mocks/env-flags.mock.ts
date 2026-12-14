@@ -53,7 +53,6 @@ interface EnvFlagsMockState {
   isBedrockDeploymentCredentialsEnabled: boolean
   isPiCloudEnabled: boolean
   isInvitationsDisabled: boolean
-  isInvitationUiDisabled: boolean
   isPublicApiDisabled: boolean
   isGoogleAuthDisabled: boolean
   isGithubAuthDisabled: boolean
@@ -107,7 +106,6 @@ const defaultEnvFlagsState: EnvFlagsMockState = {
   isBedrockDeploymentCredentialsEnabled: false,
   isPiCloudEnabled: false,
   isInvitationsDisabled: false,
-  isInvitationUiDisabled: false,
   isPublicApiDisabled: false,
   isGoogleAuthDisabled: false,
   isGithubAuthDisabled: false,

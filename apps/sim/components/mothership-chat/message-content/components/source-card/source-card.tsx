@@ -24,8 +24,8 @@ import {
   sourceLabel,
   sourceSiteName,
 } from '@/components/mothership-chat/message-content/components/source-chip'
-import type { SourceTagData } from '@/components/mothership-chat/message-content/components/special-tags'
 import { findTermMatches, queryTerms } from '@/lib/knowledge/search/snippet'
+import type { SourceTagData } from '@/lib/mothership/chat/special-tags'
 import { useSourceNavigation } from '@/hooks/sim-search/source-history'
 
 const SOURCE_ROW_CLASSES = cn(

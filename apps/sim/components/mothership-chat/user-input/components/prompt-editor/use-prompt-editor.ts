@@ -40,7 +40,8 @@ import {
   attachSelectionContextToClipboard,
   readSelectionContextFromClipboard,
 } from '@/lib/mothership/chat/selection-clipboard'
-import type { ChatMessageContext, MothershipResource } from '@/lib/mothership/chat/types'
+import type { ChatMessageContext } from '@/lib/mothership/chat/types'
+import type { MothershipResource } from '@/lib/mothership/resources/types'
 import { isBuiltinSkillId } from '@/lib/workflows/skills/builtin-skills'
 import { getIntegrationMatcher } from '@/blocks/integration-matcher'
 import { type McpServer, useMcpToolServers } from '@/hooks/queries/mcp'

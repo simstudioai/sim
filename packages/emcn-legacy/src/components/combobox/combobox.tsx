@@ -88,11 +88,8 @@ interface OptionDetailProps extends HTMLAttributes<HTMLSpanElement> {
   detail: string
 }
 
-/**
- * Muted secondary text rendered after an option's label, such as the host serving a model.
- * Exported for editable fields that draw their own `overlayContent`.
- */
-export function OptionDetail({ detail, className, ...props }: OptionDetailProps) {
+/** Muted secondary text rendered after an option's label, such as the host serving a model. */
+function OptionDetail({ detail, className, ...props }: OptionDetailProps) {
   return (
     <span className={cn('shrink-0 text-[var(--text-muted)] text-caption', className)} {...props}>
       {detail}

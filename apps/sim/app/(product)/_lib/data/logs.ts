@@ -13,16 +13,17 @@ import {
   type WorkflowLogSummary,
 } from '@/lib/api/contracts/logs'
 import { BASE_EXECUTION_CHARGE } from '@/lib/billing/constants'
-import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import {
   apportionCredits,
   dollarsToCredits,
   formatCreditCost,
 } from '@/lib/billing/credits/conversion'
+import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import { filterHiddenOutputKeys } from '@/lib/logs/execution/trace-spans/trace-spans'
 import { getEndDateFromTimeRange, getStartDateFromTimeRange } from '@/lib/logs/time-range'
 import { useTraceVisibility, useTroubleshootRun } from '@/app/(product)/_lib/data/tables/execution'
 import { useWorkspaceUserPermissions } from '@/app/(product)/_lib/data/tables/permissions'
+import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 import { CORE_TRIGGER_LABELS, triggerLabel } from '@/app/(product)/_lib/shared/trigger-labels'
 import {
@@ -53,7 +54,6 @@ import {
   useRetryExecution,
 } from '@/hooks/queries/logs'
 import { getWorkflowListQueryOptions } from '@/hooks/queries/utils/workflow-list-query'
-import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { CORE_TRIGGER_TYPES, type TimeRange } from '@/stores/logs/filters/types'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 import { normalizeToolId } from '@/tools/normalize'
@@ -837,7 +837,7 @@ export function useLogResourceExecution(
  */
 export function useRunCommands(workspaceId: string) {
   const { canEdit } = useWorkspaceUserPermissions(workspaceId)
-  const { isCapabilityAllowed } = usePermissionConfig()
+  const { isCapabilityAllowed } = useWorkspaceCapabilities(workspaceId)
   const cancel = useCancelExecution(workspaceId)
   const retry = useRetryExecution()
   const troubleshoot = useTroubleshootRun()

@@ -256,7 +256,7 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
  * A personal organization's billing is its owner's own, exactly as their personal workspaces have
  * always been billed: their personal subscription, usage limit, credits and blocked state, read
  * through the same summary the account billing page uses. Only the owner ever reads it, since a
- * personal organization has no other member.
+ * personal organization has no other member. A failed read throws, so it is never shown as Free.
  */
 async function getPersonalOrganizationBillingSummary(
   organizationId: string,
@@ -264,7 +264,7 @@ async function getPersonalOrganizationBillingSummary(
   userRole: 'admin' | 'owner'
 ): Promise<OrganizationBillingSummaryResult> {
   const [personal, upgradeWorkspaceId] = await Promise.all([
-    getPersonalBillingSummary(ownerId, dbReplica),
+    getPersonalBillingSummary(ownerId, dbReplica, { onError: 'throw' }),
     getUpgradeWorkspaceId({ type: 'user', id: ownerId }, db),
   ])
   const paid = personal.isPaid

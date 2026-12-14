@@ -1,6 +1,6 @@
-import type { SourceTagData } from '@/components/mothership-chat/message-content/components/special-tags'
 import { indexSourcesByUrl } from '@/components/mothership-chat/message-content/sources-by-url'
 import { collectRetrievalCitationEvidence } from '@/lib/mothership/chat/citation-evidence'
+import type { SourceTagData } from '@/lib/mothership/chat/special-tags'
 import type { ToolCallData } from '@/lib/mothership/chat/types'
 
 /** Only searches with safe sources have displayable details, for connected sources and the web alike. */

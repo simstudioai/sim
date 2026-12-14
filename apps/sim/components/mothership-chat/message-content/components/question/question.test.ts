@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   formatQuestionAnswerMessage,
   parseQuestionAnswerMessage,
-} from '@/components/mothership-chat/message-content/components/question/question'
-import type { QuestionItem } from '@/components/mothership-chat/message-content/components/special-tags/special-tags'
+} from '@/components/mothership-chat/message-content/components/question/answers'
+import type { QuestionItem } from '@/lib/mothership/chat/special-tags'
 
 const QUESTIONS: QuestionItem[] = [
   {

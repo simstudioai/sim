@@ -1,8 +1,6 @@
-export type {
-  CustomBlock,
-  CustomBlockInputPlaceholder,
-} from '@/lib/api/contracts/custom-blocks'
+export type { CustomBlock } from '@/lib/api/contracts/custom-blocks'
 export { customBlockIdParam } from '@/lib/settings/search-params'
+export type { CustomBlockInputPlaceholder } from '@/lib/workflows/custom-blocks/settings-input'
 export { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
 export {
   type CustomBlockInput,

@@ -59,7 +59,7 @@ import { and, asc, count, eq, gt } from 'drizzle-orm'
 import {
   acquireOrganizationMutationLock,
   acquireUserBillingIdentityLock,
-} from '@/lib/billing/organizations/membership'
+} from '@/lib/billing/organizations/identity-lock'
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'

@@ -7,6 +7,7 @@ import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { getErrorMessage } from '@sim/utils/errors'
+import dynamic from 'next/dynamic'
 import { notFound, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
@@ -40,10 +41,8 @@ import {
   tableDetailParsers,
   tableDetailUrlKeys,
 } from '@/app/(product)/_components/workspace/tables/table-route/url-state'
-import {
-  type WorkflowConfig,
-  WorkflowPanel,
-} from '@/app/(product)/_components/workspace/tables/workflow-panel/workflow-panel'
+import { loadWorkflowPanel } from '@/app/(product)/_components/workspace/tables/workflow-panel/lazy'
+import type { WorkflowConfig } from '@/app/(product)/_components/workspace/tables/workflow-panel/workflow-panel'
 import {
   LiveWorkspacePage,
   useEmbeddedWorkspacePage,
@@ -79,7 +78,6 @@ import {
   useDeleteTable,
   useDeleteTableRowsAsync,
   useExportTable,
-  usePermissionConfig,
   useRenameTable,
   useRunColumn,
   useTableEventStream,
@@ -91,10 +89,13 @@ import {
   type WorkflowGroup,
   withCellValueFilter,
 } from '@/app/(product)/_lib/data/tables'
+import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
+
+const WorkflowPanel = dynamic(() => loadWorkflowPanel().then((module) => module.WorkflowPanel))
 
 /** Blocked-action notices carry a button, so they linger past the default. */
 const BLOCKED_TOAST_MS = 8000
@@ -186,7 +187,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
   const permissions = useWorkspaceUserPermissions(workspaceId)
   const canEdit = permissions.canEdit
   const canAdmin = permissions.canAdmin
-  const canExport = usePermissionConfig().isCapabilityAllowed('tables.export')
+  const canExport = useWorkspaceCapabilities(workspaceId).isCapabilityAllowed('tables.export')
 
   useTableEventStream({
     tableId,

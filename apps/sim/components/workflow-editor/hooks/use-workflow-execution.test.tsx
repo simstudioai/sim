@@ -7,6 +7,7 @@ import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
+import { blocksMock } from '@sim/testing/mocks/blocks.mock'
 import { emcnMock } from '@sim/testing/mocks/emcn.mock'
 import { nextNavigationMock, nextNavigationMockFns } from '@sim/testing/mocks/next-navigation.mock'
 import { terminalConsoleMockFns } from '@sim/testing/mocks/terminal-console.mock'
@@ -181,9 +182,7 @@ vi.mock('@/components/workflow-editor/utils/workflow-execution', () => ({
   handleExecutionErrorConsole: mockHandleExecutionErrorConsole,
 }))
 
-vi.mock('@/blocks', () => ({
-  getBlock: vi.fn(),
-}))
+vi.mock('@/blocks', () => blocksMock)
 
 vi.mock('@/executor/utils/errors', () => ({
   hasExecutionResult: () => false,

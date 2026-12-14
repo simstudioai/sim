@@ -39,7 +39,7 @@ export const CREDENTIAL_GROUP_PERSON_STATUSES = {
   invited: { label: 'Invited', intent: 'info' },
 } as const
 
-export type CredentialGroupPersonStatus = keyof typeof CREDENTIAL_GROUP_PERSON_STATUSES
+type CredentialGroupPersonStatus = keyof typeof CREDENTIAL_GROUP_PERSON_STATUSES
 
 export interface CredentialGroupPerson {
   id: string
@@ -144,6 +144,11 @@ export interface CredentialGroupsData {
   workspaces: { id: string; name: string }[]
   grants: WorkspaceGrant[]
   credentialTypes: { value: string; label: string }[]
+  /**
+   * The stable connect link of each active OAuth integration, by catalog key, which an admin copies
+   * to send to people. It carries no secret. Absent on the example, which has no connect page.
+   */
+  connectLinks?: Record<string, string>
 }
 
 /** The example's data, which also holds its whole People roster. */

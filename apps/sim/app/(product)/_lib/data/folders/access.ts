@@ -1,10 +1,7 @@
 'use client'
 
-import { useMemo } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
-import { createCapabilityGate } from '@/lib/permission-groups/capabilities'
-import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
-import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
+import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { useWorkspacePermissionsQuery } from '@/hooks/queries/workspace'
 import { useUserPermissions } from '@/hooks/use-user-permissions'
 
@@ -23,9 +20,7 @@ export function useResourceListAccess(workspaceId: string, gate: ResourceTabGate
     permissions.isLoading,
     permissions.error ? getErrorMessage(permissions.error) : null
   )
-  const policy = useUserPermissionConfig(workspaceId)
-  const config = policy.data?.config ?? DEFAULT_PERMISSION_GROUP_CONFIG
-  const isCapabilityAllowed = useMemo(() => createCapabilityGate(config), [config])
+  const { policy, config, isCapabilityAllowed } = useWorkspaceCapabilities(workspaceId)
   return {
     canEdit: viewer.canEdit,
     canAdmin: viewer.canAdmin,

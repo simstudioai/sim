@@ -2,8 +2,9 @@ import type { MutableRefObject } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import { vi } from 'vitest'
 import type { PersistedMessage } from '@/lib/mothership/chat/persisted-message'
-import type { ContentBlock, MothershipResource } from '@/lib/mothership/chat/types'
+import type { ContentBlock } from '@/lib/mothership/chat/types'
 import type { FilePreviewSession } from '@/lib/mothership/request/session/file-preview-session-contract'
+import type { MothershipResource } from '@/lib/mothership/resources/types'
 import type { ActiveTurn, StreamLoopDeps } from '@/hooks/mothership-chat/stream/context'
 
 /** Minimal {@link MutableRefObject} factory for stream-loop unit fixtures. */

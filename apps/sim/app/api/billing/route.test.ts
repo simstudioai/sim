@@ -5,6 +5,7 @@ import {
   billingOrganizationMockFns,
 } from '@sim/testing/mocks/billing-organization.mock'
 import { billingSubscriptionMock } from '@sim/testing/mocks/billing-subscription.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockGetCreditBalanceForEntity, mockIsProTrialEligible, mockHasPrepaidTrialRefusal } =
@@ -24,6 +25,8 @@ vi.mock('@/lib/billing/core/billing', () => billingCoreMock)
 vi.mock('@/lib/billing/core/organization', () => billingOrganizationMock)
 
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
+
+vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 
 vi.mock('@/lib/billing/credits/balance', () => ({
   getCreditBalanceForEntity: mockGetCreditBalanceForEntity,

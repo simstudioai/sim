@@ -3,6 +3,7 @@ import { createDeferred } from '@sim/testing/helpers/deferred'
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { resourceScopeKey } from '@/lib/core/resource-scope'
+import type { MothershipResource } from '@/lib/mothership/resources/types'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 
 const mocks = vi.hoisted(() => ({
@@ -26,7 +27,6 @@ vi.mock('@/hooks/queries/utils/workflow-cache', () => ({
   removeWorkflowFromActiveCache: mocks.removeWorkflowFromActiveCache,
 }))
 
-import type { MothershipResource } from '@/lib/mothership/chat/types'
 import type { PersistedStreamEventEnvelope } from '@/lib/mothership/request/session/contract'
 import {
   createStreamLoopContext,

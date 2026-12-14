@@ -17,7 +17,7 @@ import {
 import {
   getOrchestratorMessageText,
   parseBlocks,
-} from '@/components/mothership-chat/message-content/message-content'
+} from '@/components/mothership-chat/message-content/parse-blocks'
 import { toDisplayMessage } from '@/lib/mothership/chat/display-message'
 import { normalizeMessage, stripToolResultOutput } from '@/lib/mothership/chat/persisted-message'
 import type { ContentBlock } from '@/lib/mothership/chat/types'

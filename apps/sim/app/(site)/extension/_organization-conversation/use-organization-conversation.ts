@@ -13,11 +13,8 @@ import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { getWorkspaceHostContextContract } from '@/lib/api/contracts/workspaces'
 import { useFeatureFlag } from '@/lib/core/config/feature-flags-context'
-import type {
-  ChatRequestMode,
-  FileAttachmentForApi,
-  WorkspaceResourceRef,
-} from '@/lib/mothership/chat/types'
+import type { ChatRequestMode, FileAttachmentForApi } from '@/lib/mothership/chat/types'
+import type { WorkspaceResourceRef } from '@/lib/mothership/resources/types'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { organizationDraftKey } from '@/lib/organizations/draft-key'
 import { useOrganization } from '@/lib/organizations/provider'

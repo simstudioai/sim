@@ -1,4 +1,4 @@
-import type { StoredTool } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/tool-input/types'
+import type { StoredTool } from '@/lib/workflows/tool-input/types'
 import { isCoreAgentToolBlock } from '@/blocks/agent-tools'
 import type { BlockConfig } from '@/blocks/types'
 import { resolveModelProviderId } from '@/blocks/utils'

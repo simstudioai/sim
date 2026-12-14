@@ -7,25 +7,27 @@ import {
 } from '@sim/testing'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import {
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
+import {
   organizationMemberLimitsMock,
   organizationMemberLimitsMockFns,
 } from '@sim/testing/mocks/organization-member-limits.mock'
-import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@sim/audit', () => auditMock)
 
 vi.mock('@/lib/billing/organizations/member-limits', () => organizationMemberLimitsMock)
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 
 import { updateDashboardExternalCollaboratorUsageLimit } from '@/lib/admin/external-collaborators'
 
 const mocks = {
   setLimit: organizationMemberLimitsMockFns.mockSetOrgMemberUsageLimit,
-  acquireLock: organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
+  acquireLock: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
   recordAudit: auditMockFns.mockRecordAudit,
 }
 

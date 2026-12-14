@@ -108,10 +108,7 @@ function Pill({ api, initialView }: PillProps) {
         <div role='status' className={styles.message}>
           <span className={styles.text}>{message.text}</span>
           {message.action && (
-            <Button
-              size='sm'
-              onClick={() => message.action && api.send(message.action.command)}
-            >
+            <Button size='sm' onClick={() => message.action && api.send(message.action.command)}>
               {message.action.label}
             </Button>
           )}

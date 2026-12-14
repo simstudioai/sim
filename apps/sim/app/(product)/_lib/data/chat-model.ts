@@ -21,7 +21,6 @@ import { resolveMessageCitations } from '@/components/mothership-chat/message-co
 import { isToolDone } from '@/components/mothership-chat/message-content/tool-status'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import { searchConnectionTargetSchema } from '@/lib/knowledge/search/connection-target'
-import { describeAutomatedTurn } from '@/lib/mothership/chat/automated-turn'
 import { isChatContext } from '@/lib/mothership/chat/context'
 import { linkSiteName } from '@/lib/mothership/chat/source-link'
 import {
@@ -40,6 +39,7 @@ import {
   Wait as WaitTool,
 } from '@/lib/mothership/generated/tool-catalog-v1'
 import { readCallActivity } from '@/lib/mothership/tools/activity'
+import { describeAutomatedTurn } from '@/lib/mothership/tools/client/automated-turn-label'
 import {
   getToolInProgressTitle,
   getToolStatusDisplayTitle,
@@ -414,8 +414,19 @@ function toParts(
   return parts
 }
 
-/** A saved context restores only with its resource identity, which prompt recall sends again. */
+/**
+ * A saved context restores only with its resource identity, which prompt recall sends again. A quote
+ * the extension or quick chat sent is no resource: it shows as pasted text holding its excerpt.
+ */
 function contextReference(context: ChatMessageContext, index: number): ChatAttachment {
+  if (context.kind === 'chat_quote')
+    return {
+      id: `context:${index}`,
+      kind: 'text',
+      name: 'Quote',
+      metadata: context.sourceRole === 'assistant' ? 'From Sim’s reply' : 'From your message',
+      content: context.text,
+    }
   return {
     id: `context:${index}`,
     kind: 'reference',
@@ -441,8 +452,13 @@ function toUserAttachments(message: ChatMessage): ChatAttachment[] {
 }
 
 /** A turn automation opened, labeled with what sent it, as the legacy transcript reads it. */
-function automatedTurn(id: string, origin: TurnOrigin, content: string): PlatformTurn {
-  const { label, text } = describeAutomatedTurn(origin, content)
+function automatedTurn(
+  id: string,
+  origin: TurnOrigin,
+  content: string,
+  workspaceId: string | undefined
+): PlatformTurn {
+  const { label, text } = describeAutomatedTurn(origin, content, workspaceId)
   return { role: 'automated', id, label, summary: text }
 }
 
@@ -512,6 +528,8 @@ interface ProjectionOptions {
   /** Current instant, so a running `wait` counts down. */
   now: number
   isPersisted: (messageId: string) => boolean
+  /** The chat's workspace, naming a workflow run whose notification does not. */
+  workspaceId?: string
 }
 
 /** The last turn built for each message, so one that did not change keeps its identity. */
@@ -566,7 +584,7 @@ export function isRunningWait(messages: readonly ChatMessage[]): boolean {
  */
 export function toPlatformTurns(
   messages: readonly ChatMessage[],
-  { streaming, sentAt, now, isPersisted }: ProjectionOptions
+  { streaming, sentAt, now, isPersisted, workspaceId }: ProjectionOptions
 ): PlatformTurn[] {
   const { byIndex, hidden } = pairInteractions(messages)
   const liveIndex = liveResponseIndex(messages)
@@ -578,7 +596,10 @@ export function toPlatformTurns(
       if (hidden.has(index)) return
       if (message.origin) {
         turns.push(
-          keepIdentity(message, automatedTurn(message.id, message.origin, message.content))
+          keepIdentity(
+            message,
+            automatedTurn(message.id, message.origin, message.content, workspaceId)
+          )
         )
         return
       }

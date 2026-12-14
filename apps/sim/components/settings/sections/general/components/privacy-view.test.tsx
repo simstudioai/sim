@@ -3,12 +3,12 @@
  */
 import { act, type ReactNode } from 'react'
 import { deploymentShapeMock } from '@sim/testing/mocks/deployment-shape.mock'
+import { emcnMock, emcnMockFns } from '@sim/testing/mocks/emcn.mock'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mutate, toastError, settings } = vi.hoisted(() => ({
+const { mutate, settings } = vi.hoisted(() => ({
   mutate: vi.fn(),
-  toastError: vi.fn(),
   settings: { telemetryEnabled: true },
 }))
 
@@ -18,6 +18,7 @@ vi.mock('@/hooks/queries/general-settings', () => ({
 }))
 vi.mock('@/lib/core/config/deployment-shape', () => deploymentShapeMock)
 vi.mock('@sim/emcn-legacy', () => ({
+  ...emcnMock,
   ArrowLeft: () => null,
   Label: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   Switch: ({
@@ -36,12 +37,11 @@ vi.mock('@sim/emcn-legacy', () => ({
       onChange={(event) => onCheckedChange(event.target.checked)}
     />
   ),
-  toast: { error: toastError },
 }))
 vi.mock('@/components/settings/sections/general/components/cookie-preferences', () => ({
   CookiePreferences: () => null,
 }))
-vi.mock('@/components/settings/primitives/settings-panel', () => ({
+vi.mock('@/components/settings/settings-panel', () => ({
   SettingsPanel: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
 vi.mock('@/components/settings/primitives/settings-section/settings-section', () => ({
@@ -95,6 +95,6 @@ describe('PrivacyView telemetry preference', () => {
     expect(getBrowserTelemetryPreference()).toBe(false)
     await act(async () => pending.reject(new Error('Unable to save')))
     expect(getBrowserTelemetryPreference()).toBe(true)
-    expect(toastError).toHaveBeenCalledWith('Unable to save')
+    expect(emcnMockFns.mockToast.error).toHaveBeenCalledWith('Unable to save')
   })
 })

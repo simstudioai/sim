@@ -23,7 +23,8 @@ export interface ListWorkspaceAppsInput {
  * workflow editor's pickers apply: the workspace's permission group, the deployment's allowlist and
  * configuration, and the catalog gate's block visibility. `resolveIntegrationAccess` reads each
  * app's verdict from it. Also which OAuth providers this deployment can complete a sign-in for,
- * and whether the permission group lets the viewer connect a personal account or token.
+ * whether the permission group lets the viewer connect a personal account or token, and whether it
+ * leaves the workspace's integrations open at all, which every credential use case refuses without.
  */
 export const listWorkspaceApps = defineAuthorizedWorkspaceUseCase({
   operation: catalogOperations.listWorkspaceApps,
@@ -54,6 +55,7 @@ export const listWorkspaceApps = defineAuthorizedWorkspaceUseCase({
       policy,
       oauthAvailability: getOAuthServiceAvailability(getAllOAuthServices()),
       personalCredentialsAllowed: !capabilityDeniedBy('credentials.personal', groupConfig),
+      integrationsAllowed: !capabilityDeniedBy('integrations.manage', groupConfig),
     }
   },
 })

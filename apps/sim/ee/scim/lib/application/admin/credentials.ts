@@ -3,7 +3,7 @@ import { db } from '@sim/db'
 import { SCIM_SCOPES, scimConnection, scimCredential } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, count, eq, isNull, sql } from 'drizzle-orm'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   requireConnection,

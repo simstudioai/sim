@@ -13,11 +13,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import searchDocs from '../apps/docs/content/docs/search/meta.json'
 import type { IntegrationCatalogEntry } from '../apps/sim/app/(product)/_lib/integrations/catalog-model'
 import { GmailV2Block } from '../apps/sim/blocks/blocks/gmail'
-import {
-  getBlock,
-  getSuggestedSkillsForBlock,
-  getTemplatesForBlock,
-} from '../apps/sim/blocks/registry'
+import { getBlock } from '../apps/sim/blocks/registry'
+import { getSuggestedSkillsForBlock } from '../apps/sim/blocks/skills'
+import { getTemplatesForBlock } from '../apps/sim/blocks/templates'
 import { formatIntegrationType } from '../apps/sim/blocks/types'
 import { getManagedOAuthConnectorPolicy } from '../apps/sim/lib/auth/connectors/managed-oauth'
 import { getOrganizationCredentialTypeCatalog } from '../apps/sim/lib/credential-groups/credential-type-catalog'

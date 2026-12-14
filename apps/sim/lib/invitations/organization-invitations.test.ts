@@ -9,6 +9,10 @@ import {
   setEnvFlags,
 } from '@sim/testing'
 import {
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
+import {
   billingOrganizationMock,
   billingOrganizationMockFns,
 } from '@sim/testing/mocks/billing-organization.mock'
@@ -38,6 +42,7 @@ vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/billing/core/organization', () => billingOrganizationMock)
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 vi.mock('@/lib/billing/validation/seat-management', () => ({
   validateSeatAvailability: hoisted.seats,
 }))
@@ -59,7 +64,7 @@ const mocks = {
   plan: billingSubscriptionMockFns.mockResolveOrganizationPlan,
   policy: permissionCheckMockFns.mockValidateInvitationsAllowed,
   membership: organizationMembershipMockFns.mockGetUserOrganization,
-  lockOrg: organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
+  lockOrg: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
   lockUser: organizationMembershipMockFns.mockAcquireOrganizationUserMutationLocks,
 }
 

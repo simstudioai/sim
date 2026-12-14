@@ -1,4 +1,5 @@
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
+import { billingIdentityLockMock } from '@sim/testing/mocks/billing-identity-lock.mock'
 import { billingPlanMock, billingPlanMockFns } from '@sim/testing/mocks/billing-plan.mock'
 import {
   mothershipAgentUrlMock,
@@ -15,6 +16,7 @@ import { workspacesUtilsMock } from '@sim/testing/mocks/workspaces-utils.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 vi.mock('@/lib/billing/core/plan', () => billingPlanMock)
 vi.mock('@/lib/uploads', () => uploadsMock)
 vi.mock('@/lib/workspaces/utils', () => workspacesUtilsMock)

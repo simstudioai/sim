@@ -1,7 +1,5 @@
 import { isOAuthAppOrigin, isOAuthRedirectAllowed } from '@/lib/permission-groups/oauth-apps'
 
-export { getSearchMcpUrl } from '@/lib/knowledge/mcp/urls'
-
 /** How a member connects one app to Sim Search: a URL, a terminal command, or a settings file. */
 export interface SearchMcpClient {
   value: string
@@ -41,7 +39,7 @@ function commandLineApp(
  * The apps Search MCP explains how to connect, in the order the picker lists them. Databricks and
  * Other have no fixed callback; see {@link allowedSearchMcpClients}.
  */
-export const SEARCH_MCP_CLIENTS: readonly SearchMcpClient[] = [
+const SEARCH_MCP_CLIENTS: readonly SearchMcpClient[] = [
   {
     value: 'claude',
     label: 'Claude',

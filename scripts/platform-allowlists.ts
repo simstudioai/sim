@@ -136,15 +136,15 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
   ...granted(
     'Per-app setup steps the Search MCP docs defer to ("Use the instructions displayed in Sim")',
     [
-      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#antigravity`,
-      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#chatgpt`,
-      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#claude`,
-      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#cursor`,
-      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#databricks`,
-      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#devin`,
-      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#other`,
-      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#vscode`,
-      `${PRODUCT_ROUTES}_lib/data/search-mcp.ts#\`In \${label}, add a custom MCP connector with this URL, then sign in to Sim\``,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp/clients.ts#antigravity`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp/clients.ts#chatgpt`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp/clients.ts#claude`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp/clients.ts#cursor`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp/clients.ts#databricks`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp/clients.ts#devin`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp/clients.ts#other`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp/clients.ts#vscode`,
+      `${PRODUCT_ROUTES}_lib/data/search-mcp/clients.ts#\`In \${label}, add a custom MCP connector with this URL, then sign in to Sim\``,
     ]
   ),
   [`${PRODUCT_ROUTES}_components/invite-modal/invite-modal.tsx#Email addresses`]:
@@ -985,7 +985,7 @@ const seamHelpers: ReasonedAllowlist = {
     ]
   ),
   ...granted(
-    "The deploy surfaces' logic, re-exported by `lib/data/workflow-deploy` for the deploy views.",
+    "The deploy surfaces' logic, for the deploy views and the Code tab's draft refresh.",
     [
       'components/workflow-editor/components/panel/components/deploy/components/deploy-modal/components/chat/hooks/use-identifier-validation',
       'components/workflow-editor/components/panel/components/deploy/components/deploy-modal/components/chat/utils',

@@ -1,12 +1,13 @@
 import { billingCoreMock, billingCoreMockFns } from '@sim/testing/mocks/billing-core.mock'
+import {
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
 import { billingOutboxHandlersMock } from '@sim/testing/mocks/billing-outbox-handlers.mock'
 import { billingPlanMock, billingPlanMockFns } from '@sim/testing/mocks/billing-plan.mock'
 import { billingSubscriptionSyncMock } from '@sim/testing/mocks/billing-subscription-sync.mock'
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing/mocks/database.mock'
-import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import { outboxServiceMock } from '@sim/testing/mocks/outbox-service.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -35,6 +36,7 @@ vi.mock('@/lib/billing/enterprise-outbox', () => ({
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 
 vi.mock('@/lib/billing/plans', () => ({
   getPlanByName: mockGetPlanByName,
@@ -48,7 +50,7 @@ vi.mock('@/lib/billing/webhooks/outbox-handlers', () => billingOutboxHandlersMoc
 
 import { ensureTeamOrganizationForAcceptance } from '@/lib/billing/organizations/provision-seat'
 
-const { mockAcquireOrganizationMutationLock } = organizationMembershipMockFns
+const { mockAcquireOrganizationMutationLock } = billingIdentityLockMockFns
 const mockGetOrganizationSubscription = billingCoreMockFns.mockGetOrganizationSubscription
 const mockGetHighestPriorityPersonalSubscription =
   billingPlanMockFns.mockGetHighestPriorityPersonalSubscription

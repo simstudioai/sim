@@ -55,6 +55,7 @@ const IN_WORKSPACE: ConnectWorkspaceScope = {
   workspaces: [WORKSPACE],
   workspaceId: WORKSPACE.id,
   apps: [GMAIL],
+  integrationsAllowed: true,
 }
 
 const GMAIL_CREDENTIAL = {
@@ -231,7 +232,7 @@ it('shows the sections’ empty lines until the workspace’s credentials load, 
 })
 
 it('offers no Skills or MCPs tab without a workspace', async () => {
-  await render('', { workspaces: [], workspaceId: null, apps: [] })
+  await render('', { workspaces: [], workspaceId: null, apps: [], integrationsAllowed: true })
   expect(offeredTabs()).not.toContain('skills')
   expect(offeredTabs()).not.toContain('mcps')
 })

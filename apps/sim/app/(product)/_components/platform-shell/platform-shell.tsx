@@ -27,12 +27,45 @@ import { platformHref } from '@/app/(product)/_lib/navigation'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { workspaceLocation } from '@/app/(product)/_lib/workspace-navigation'
 
+/** The path under the organization's prefix, `/meetings/<id>`, or the whole path outside one. */
+function useSurfacePath(): { pathname: string; surfacePath: string } {
+  const pathname = usePathname()
+  const { routePrefix } = useSurfaceScope()
+  const surfacePath =
+    pathname === routePrefix || pathname.startsWith(`${routePrefix}/`)
+      ? pathname.slice(routePrefix.length)
+      : pathname
+  return { pathname, surfacePath }
+}
+
 /**
  * The floating window Sim Desktop opens beside a call it records (`/meetings/<id>/live`): a page of
  * its own, drawn without the sidebar, the desktop bar, the banner or the command menu.
  */
 function isMeetingWindowPath(surfacePath: string): boolean {
   return /^\/meetings\/[^/]+\/live$/.test(surfacePath)
+}
+
+/** The floating window keeps its recording in view, so Sim's pages open in another window. */
+function openOutside(path: string) {
+  window.open(path, '_blank')
+}
+
+interface MeetingWindowFrameProps {
+  data: ShellData | null
+  children: ReactNode
+}
+
+/** The floating meeting window: its page alone, with none of the shell's chrome or shortcuts. */
+function MeetingWindowFrame({ data, children }: MeetingWindowFrameProps) {
+  return (
+    <PageCommandsProvider>
+      <div className={styles.window}>
+        <Suspense fallback={null}>{children}</Suspense>
+      </div>
+      <NotificationTray history={data?.notifications ?? []} navigate={openOutside} />
+    </PageCommandsProvider>
+  )
 }
 
 interface PlatformShellProps {
@@ -43,17 +76,19 @@ interface PlatformShellProps {
 }
 
 export function PlatformShell({ data, banner, children }: PlatformShellProps) {
+  const { surfacePath } = useSurfacePath()
+  if (isMeetingWindowPath(surfacePath))
+    return <MeetingWindowFrame data={data}>{children}</MeetingWindowFrame>
+  return <ProductShell data={data} banner={banner}>{children}</ProductShell>
+}
+
+function ProductShell({ data, banner, children }: PlatformShellProps) {
   const shellRef = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const scrollEdges = useScrollEdges<HTMLDivElement>('vertical', { viewport: content })
-  const pathname = usePathname()
+  const { pathname, surfacePath } = useSurfacePath()
   const search = useSearchParams()
   const router = useRouter()
-  const { routePrefix } = useSurfaceScope()
-  const surfacePath =
-    pathname === routePrefix || pathname.startsWith(`${routePrefix}/`)
-      ? pathname.slice(routePrefix.length)
-      : pathname
   const { collapsed, setCollapsed, chatOrder, workspaceOrder } = useSidebarLayout()
   const [drawer, setDrawer] = useState(false)
   const [command, setCommand] = useState(false)
@@ -77,7 +112,6 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
   const connect = surfacePath === '/connect' || surfacePath.startsWith('/connect/')
   const people = surfacePath === '/people' || surfacePath.startsWith('/people/')
   const meetings = surfacePath === '/meetings' || surfacePath.startsWith('/meetings/')
-  const meetingWindow = isMeetingWindowPath(surfacePath)
   const workspace = data?.workspaces.find((item) => item.id === location?.id)
   const scrollingPage = home || connect || Boolean(location && !location.detail)
   const chats = orderSidebarItems(
@@ -166,16 +200,6 @@ export function PlatformShell({ data, banner, children }: PlatformShellProps) {
       onNavigate={() => setDrawer(false)}
     />
   )
-
-  if (meetingWindow)
-    return (
-      <PageCommandsProvider>
-        <div className={styles.window}>
-          <Suspense fallback={null}>{children}</Suspense>
-        </div>
-        <NotificationTray history={data?.notifications ?? []} navigate={navigate} />
-      </PageCommandsProvider>
-    )
 
   const openControl = <Button label='Expand sidebar' iconLeft='I066' onClick={toggle} />
   const webOpener = !desktop && (compact || collapsed) && (

@@ -8,7 +8,7 @@ import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import styles from '@/components/file-viewer/rich-markdown-editor/diff-embed.module.css'
-import { pairWords, type WordPart } from '@/lib/diff/lines'
+import { pairChangedLines, type WordPart } from '@/lib/diff/lines'
 import {
   type DiffHunk,
   type DiffLine,
@@ -45,28 +45,19 @@ interface CardHeading {
   href?: string
 }
 
-/** Pairs removed and added lines in each change block and marks the words that differ. */
+const LINE_SIDE = { add: 'added', del: 'removed', context: 'context' } as const
+
+/** The differing words of each removed and added line pair, keyed by line. */
 function wordSegments(lines: DiffLine[]): Map<DiffLine, WordPart[]> {
   const segments = new Map<DiffLine, WordPart[]>()
-  for (let index = 0; index < lines.length; ) {
-    if (lines[index].type === 'context') {
-      index++
-      continue
+  pairChangedLines(
+    lines,
+    (line) => LINE_SIDE[line.type],
+    (removed, added, words) => {
+      segments.set(removed, words.removed)
+      segments.set(added, words.added)
     }
-    const dels: DiffLine[] = []
-    const adds: DiffLine[] = []
-    while (index < lines.length && lines[index].type !== 'context') {
-      const line = lines[index++]
-      if (line.type === 'del') dels.push(line)
-      else adds.push(line)
-    }
-    for (let pair = 0; pair < Math.min(dels.length, adds.length); pair++) {
-      const words = pairWords(dels[pair].text, adds[pair].text)
-      if (!words) continue
-      segments.set(dels[pair], words.removed)
-      segments.set(adds[pair], words.added)
-    }
-  }
+  )
   return segments
 }
 

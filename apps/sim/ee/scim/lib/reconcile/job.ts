@@ -3,7 +3,7 @@ import { type ScimConnectionSettings, scimConnection } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
 import {
   autoMapPermissionGroupByName,

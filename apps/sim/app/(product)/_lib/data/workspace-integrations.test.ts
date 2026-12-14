@@ -39,7 +39,12 @@ vi.mock('@/lib/workspaces/application/workspace-shell', () => ({
 }))
 vi.mock('@/lib/catalog/application/list-workspace-apps', () => ({
   listWorkspaceApps: {
-    execute: async () => ({ policy: {}, oauthAvailability: [], personalCredentialsAllowed: true }),
+    execute: async () => ({
+      policy: {},
+      oauthAvailability: [],
+      personalCredentialsAllowed: true,
+      integrationsAllowed: true,
+    }),
   },
 }))
 vi.mock('@/lib/integrations/access', () => ({ resolveIntegrationAccess: () => 'available' }))

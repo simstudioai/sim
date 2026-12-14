@@ -167,7 +167,14 @@ export function BillingView({
               {weeklyRefresh}
             </>
           )}
-          {billing.enterprisePayment && (
+          {billing.enterprisePayment?.failed && (
+            <FailureNotice
+              message='Couldn’t load how this contract pays.'
+              retrying={billing.enterprisePayment.retrying}
+              onRetry={billing.enterprisePayment.retry}
+            />
+          )}
+          {billing.enterprisePayment && !billing.enterprisePayment.failed && (
             <SettingsRow label='Payment method' description={billing.enterprisePayment.description}>
               {billing.enterprisePayment.canManage && (
                 <Button
@@ -237,10 +244,12 @@ export function BillingView({
           ))}
         </SettingsSection>
       )}
-      <AwsMarketplaceSubscription
-        organizationId={organization.organization.id}
-        title='AWS Marketplace subscription'
-      />
+      {!billing.personal && (
+        <AwsMarketplaceSubscription
+          organizationId={organization.organization.id}
+          title='AWS Marketplace subscription'
+        />
+      )}
       <AwsMarketplaceSubscription
         organizationId={null}
         title='AWS Marketplace subscription on your account'

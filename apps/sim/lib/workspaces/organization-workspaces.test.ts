@@ -2,6 +2,10 @@ import { db } from '@sim/db'
 import { dbChainMockFns, queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
 import { auditMock } from '@sim/testing/mocks/audit.mock'
 import {
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
+import {
   billingPayerTransferMock,
   billingPayerTransferMockFns,
 } from '@sim/testing/mocks/billing-payer-transfer.mock'
@@ -20,6 +24,7 @@ const { mockAcquireInvitationMutationLocks } = vi.hoisted(() => ({
 const { mockChangeProjectAndWorkspaceStoragePayersInTx } = billingPayerTransferMockFns
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 
 vi.mock('@/lib/billing/storage/payer-transfer', () => billingPayerTransferMock)
 
@@ -41,11 +46,9 @@ import {
   WorkspaceOrganizationMembershipConflictError,
 } from '@/lib/workspaces/organization-workspaces'
 
-const {
-  mockEnsureUserInOrganizationTx,
-  mockReapplyPaidOrgJoinBillingForExistingMemberTx,
-  mockAcquireOrganizationMutationLock,
-} = organizationMembershipMockFns
+const { mockEnsureUserInOrganizationTx, mockReapplyPaidOrgJoinBillingForExistingMemberTx } =
+  organizationMembershipMockFns
+const { mockAcquireOrganizationMutationLock } = billingIdentityLockMockFns
 const { mockSyncUsageLimitsFromSubscription } = billingUsageMockFns
 
 idMockFns.mockGenerateId.mockReturnValue('generated-id')

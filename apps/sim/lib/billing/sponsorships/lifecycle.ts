@@ -14,7 +14,7 @@ import {
   IssuedSubscriptionError,
   isNonterminalSubscriptionStatus,
 } from '@/lib/billing/issued-subscriptions'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { getPlanByName } from '@/lib/billing/plans'
 import {
   SPONSORSHIP_END_EVENT_TYPE,

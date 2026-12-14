@@ -230,7 +230,7 @@ export function CreateBaseModal({
             /** Nothing to keep: clear the way for this form to be submitted again. */
             await deleteBase
               .mutateAsync({ knowledgeBaseId: base.id })
-              .catch(() => toast.error(`${base.name} was created, but its upload failed`))
+              .catch(() => toast.error(`Created "${base.name}", but its upload failed`))
             throw error
           }
           /** Some files landed, so submitting again would create a second base; the dialog closes. */

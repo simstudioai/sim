@@ -18,13 +18,6 @@ import {
   useStartTwoFactorSetup,
 } from '@/hooks/queries/two-factor'
 
-export {
-  BACKUP_CODES_HINT,
-  normalizeTotpCode,
-  TOTP_CODE_LENGTH,
-  type TwoFactorEnrollment,
-} from '@/components/two-factor'
-
 export type StepUpAction = 'regenerate' | 'replace' | 'disable'
 
 /** What a step-up change leaves to show: nothing, new backup codes, or a secret to prove. */

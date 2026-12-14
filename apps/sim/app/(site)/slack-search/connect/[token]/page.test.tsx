@@ -1,10 +1,12 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { authMockFns } from '@sim/testing'
 import { createRouteContext } from '@sim/testing/helpers/http'
+import { emcnMock } from '@sim/testing/mocks/emcn.mock'
 import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@sim/emcn-legacy', () => ({
+  ...emcnMock,
   ChipLink: ({ children, href }: ComponentProps<'a'>) => <a href={href}>{children}</a>,
 }))
 vi.mock('@/app/(auth)/components', () => ({

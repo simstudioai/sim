@@ -1,4 +1,4 @@
-import type { SourceTagData } from '@/components/mothership-chat/message-content/components/special-tags'
+import type { SourceTagData } from '@/lib/mothership/chat/special-tags'
 
 /**
  * Sources keyed by URL across the given lists, in order, where the first source

@@ -69,7 +69,7 @@ export function InviteModal({ open, onOpenChange }: InviteModalProps) {
         onRecipientsChange={setRecipients}
         validate={(address) => invite.addressProblem(address) === null}
         error={problem ?? undefined}
-        hint={invite.seatWarning(recipients.length)}
+        hint={invite.seatHint(recipients.length)}
         disabled={!invite.canInvite}
       />
       <SelectField

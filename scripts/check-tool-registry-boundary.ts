@@ -34,11 +34,12 @@
  * still read "✓ 41 entry graphs within their module-count baseline". Whatever
  * the summary counts is what is actually enforced.
  *
- * A second rule guards initial JavaScript rather than the whole graph: no workspace page
- * other than the workflow editor may reach the block registry (`blocks/registry-maps`)
- * through edges that load with the page — static imports and `require`, from its
- * `'use client'` modules. Lazy `import()` edges are how surfaces load it on demand, so
- * they are allowed there; see {@link INITIAL_JS_FORBIDDEN}.
+ * A second rule guards initial JavaScript rather than the whole graph: no root layout, and
+ * no product page outside the Workflows tab, may reach the block registry
+ * (`blocks/registry-maps`) through edges that load with the page — static imports and
+ * `require`, from its `'use client'` modules. Lazy `import()` edges inside client modules
+ * are how surfaces load it on demand, so they are allowed there; see
+ * {@link INITIAL_JS_FORBIDDEN}.
  *
  * Usage:
  *   bun run scripts/check-tool-registry-boundary.ts            # registry gates only
@@ -59,18 +60,37 @@ const APP = join(ROOT, 'apps/sim')
 const FORBIDDEN = join(APP, 'tools/registry.ts')
 
 /**
- * Module no workspace page outside the workflow editor may load with the page. The block
+ * Module no page outside the Workflows tab may load with the page. The block
  * registry is ~2.8 MB gzip; pages read block names, icons and visibility from
  * `@/blocks/display`, and surfaces that need full configs (the search index, import and
  * export, the canvas stores) load it with `import()` when used.
  */
 const INITIAL_JS_FORBIDDEN = join(APP, 'blocks/registry-maps.ts')
 
-/** The workflow editor routes, which render the canvas and need the registry up front. */
-const EDITOR_ENTRY_PREFIX = 'app/workspace/[workspaceId]/w/'
+/**
+ * The Workflows tab, whose layout and pages render the canvas (the editor and a run's frozen
+ * workflow) and need the registry up front.
+ */
+const EDITOR_ENTRY_PREFIX = `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/`
 
-/** The root layout, which every workspace page loads with it but no workspace entry walks. */
-const ROOT_LAYOUT_ENTRY = 'app/layout.tsx'
+/**
+ * The root layouts, one per top-level route group (and `app/layout.tsx` if one returns). Every
+ * page loads its root's initial JavaScript, so each is held to the initial-JS rule. Discovered,
+ * not listed, so a new route group is covered the day it lands.
+ */
+function discoverRootLayouts(): string[] {
+  const appDir = join(APP, 'app')
+  const candidates = [
+    'layout.tsx',
+    ...readdirSync(appDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && /^\(.+\)$/.test(entry.name))
+      .map((entry) => join(entry.name, 'layout.tsx')),
+  ]
+  return candidates
+    .filter((candidate) => existsSync(join(appDir, candidate)))
+    .map((candidate) => join('app', candidate))
+    .sort()
+}
 
 interface EntrySource {
   /** Directory under `apps/sim` the entries are discovered in. */
@@ -347,9 +367,10 @@ const USE_CLIENT_RE =
 
 /**
  * The page's initial client JavaScript: the `'use client'` modules its server graph
- * renders (found through static edges, stopping at each one), and everything they load
- * statically. Server modules are walked only to find those boundaries — a server page
- * reading the registry ships nothing to the browser.
+ * renders, and everything they load statically. Server modules are walked only to find
+ * those boundaries — a server page reading the registry ships nothing to the browser — and
+ * through every edge, `import()` included: a page that awaits `import()` of its client view
+ * still renders it, so the view's JavaScript loads with the page.
  */
 function walkInitialClientJs(entry: string): Walk {
   const clientRoots: string[] = []
@@ -365,7 +386,7 @@ function walkInitialClientJs(entry: string): Walk {
       clientRoots.push(file)
       continue
     }
-    for (const dep of staticDepsOf(file)) {
+    for (const dep of depsOf(file)) {
       if (seen.has(dep)) continue
       seen.add(dep)
       queue.push(dep)
@@ -723,9 +744,10 @@ function main() {
     }
   }
 
-  if (!existsSync(join(APP, ROOT_LAYOUT_ENTRY))) {
+  const rootLayouts = discoverRootLayouts()
+  if (rootLayouts.length === 0) {
     console.error(
-      `❌ ${ROOT_LAYOUT_ENTRY} no longer exists — it is the initial-JS root every page loads. Update ROOT_LAYOUT_ENTRY.`
+      '❌ No root layout found under app/ — they are the initial-JS roots every page loads. Update discoverRootLayouts.'
     )
     process.exit(1)
   }
@@ -733,9 +755,9 @@ function main() {
   const initialJsEntries = entries.filter((entry) => {
     // Entries are OS-relative paths; compare them in POSIX form so the rule holds on Windows.
     const route = entry.split(/[/\\]/).join('/')
-    return route.startsWith('app/workspace/') && !route.startsWith(EDITOR_ENTRY_PREFIX)
+    return route.startsWith(PRODUCT_ROUTES) && !route.startsWith(EDITOR_ENTRY_PREFIX)
   })
-  for (const entry of [ROOT_LAYOUT_ENTRY, ...initialJsEntries]) {
+  for (const entry of new Set([...rootLayouts, ...initialJsEntries])) {
     const result = walkInitialClientJs(join(APP, entry))
     if (!result.reachable.has(INITIAL_JS_FORBIDDEN)) continue
     initialJsFailures.push(entry)
@@ -746,7 +768,7 @@ function main() {
   }
   if (initialJsFailures.length > 0) {
     console.error(
-      `\n${initialJsFailures.length} workspace page(s) ship the block registry (~2.8 MB gzip) in their initial JavaScript.`
+      `\n${initialJsFailures.length} layout(s) or page(s) ship the block registry (~2.8 MB gzip) in their initial JavaScript.`
     )
     console.error(
       'Read block names, icons and visibility from `@/blocks/display`, or load what needs full'
@@ -851,7 +873,7 @@ function main() {
 
   console.log(`✓ tool registry stays out of ${entries.length} guarded entry graphs`)
   console.log(
-    '✓ block registry stays out of the initial JavaScript of every non-editor workspace page'
+    `✓ block registry stays out of the initial JavaScript of ${rootLayouts.length} root layouts and every product page outside the Workflows tab`
   )
   if (check) console.log(`✓ ${ratchetedEntries} entry graphs within their module-count baseline`)
 }

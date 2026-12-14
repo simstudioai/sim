@@ -1,4 +1,3 @@
-export { Avatar, AvatarFallback, AvatarImage } from './avatar/avatar'
 export { Badge } from './badge/badge'
 export { Button } from './button/button'
 export { Checkbox, checkboxIconVariants, checkboxVariants } from './checkbox/checkbox'
@@ -25,7 +24,6 @@ export {
 } from './chip-button-group/chip-button-group'
 export { ChipCombobox } from './chip-combobox/chip-combobox'
 export { ChipCopyInput } from './chip-copy-input/chip-copy-input'
-export { ChipDatePicker } from './chip-date-picker/chip-date-picker'
 export { ChipDropdown, type ChipDropdownOption } from './chip-dropdown/chip-dropdown'
 export { ChipInput } from './chip-input/chip-input'
 export {
@@ -44,15 +42,10 @@ export { ChipSelect } from './chip-select/chip-select'
 export { ChipSwitch } from './chip-switch/chip-switch'
 export { ChipTag, chipTagVariants } from './chip-tag/chip-tag'
 export { ChipTextarea } from './chip-textarea/chip-textarea'
-/** @public The documented time sibling of `ChipDatePicker`; consumers import it from the barrel. */
-export { ChipTimePicker } from './chip-time-picker/chip-time-picker'
 export { Code } from './code/code'
 export { CopyCodeButton } from './code/copy-code-button'
 export { highlight, languages } from './code/prism'
-export {
-  Combobox,
-  type ComboboxOption,
-} from './combobox/combobox'
+export type { ComboboxOption } from './combobox/combobox'
 export { ComposerActionButton } from './composer-action-button/composer-action-button'
 export {
   DropdownMenu,
@@ -79,7 +72,6 @@ export {
   Modal,
   ModalClose,
   ModalContent,
-  ModalDescription,
   ModalTrigger,
   useNativeSurfaceOcclusionReady,
 } from './modal/modal'
@@ -89,10 +81,6 @@ export {
   Popover,
   PopoverAnchor,
   PopoverContent,
-  PopoverFolder,
-  PopoverItem,
-  PopoverScrollArea,
-  PopoverSection,
   PopoverTrigger,
 } from './popover/popover'
 export { RowActions, rowActionsGroupClass } from './row-actions/row-actions'
@@ -116,9 +104,6 @@ export {
   TableHeader,
   TableRow,
 } from './table/table'
-export { TagInput } from './tag-input/tag-input'
-export { Textarea } from './textarea/textarea'
-export { TimePicker } from './time-picker/time-picker'
 export { ToastProvider, toast, useToast } from './toast/toast'
 export {
   isTextClipped,

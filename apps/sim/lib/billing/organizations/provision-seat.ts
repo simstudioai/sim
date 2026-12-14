@@ -6,7 +6,7 @@ import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
 import { assertNoUnresolvedEnterpriseIssuance } from '@/lib/billing/enterprise-outbox'
 import { ensureOrganizationForTeamSubscriptionTx } from '@/lib/billing/organization'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { buildPlanName, getPlanTierCredits, isPro, isTeam } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
 import {

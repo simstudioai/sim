@@ -70,7 +70,7 @@ function distributedPasteRanges(
   return ranges.length === selectionCount ? ranges : null
 }
 
-/** Applies the workspace-file content contract to every selection in a projected Monaco paste. */
+/** Applies the workspace-file content contract to every selection in a projected editor paste. */
 export function assessTextEditorPaste(
   input: TextEditorPasteInput,
   maxBytes = PASTE_LIMITS.TEXT_EDITOR_BYTES

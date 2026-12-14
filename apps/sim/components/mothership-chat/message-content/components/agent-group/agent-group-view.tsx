@@ -23,14 +23,15 @@ import {
   getInProgressActivityLabel,
   isAwaitingTitle,
   THINKING_LABEL,
-} from '@/components/mothership-chat/message-content/components/agent-group/tool-activity-group'
+} from '@/components/mothership-chat/message-content/components/agent-group/tool-activity-labels'
 import type { ToolCallItemProps } from '@/components/mothership-chat/message-content/components/agent-group/tool-call-item'
 import { useToolCallTitle } from '@/components/mothership-chat/message-content/components/agent-group/tool-call-title'
 import {
   getActivityAttentionKey,
   needsToolInput,
 } from '@/components/mothership-chat/message-content/components/agent-group/tool-interactions'
-import { getAgentIcon, isToolDone } from '@/components/mothership-chat/message-content/utils'
+import { isToolDone } from '@/components/mothership-chat/message-content/tool-status'
+import { getAgentIcon } from '@/components/mothership-chat/message-content/utils'
 import { ActivityTextColumn } from '@/components/ui/activity-status'
 import { ThinkingLoader } from '@/components/ui/thinking-loader'
 import { isBrowserAgentAvailable } from '@/lib/browser-agent/transport'

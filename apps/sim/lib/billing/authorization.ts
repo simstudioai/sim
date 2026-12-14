@@ -19,7 +19,7 @@ import {
   assertNoUnresolvedEnterpriseIssuance,
   EnterpriseIssuanceInProgressError,
 } from '@/lib/billing/enterprise-outbox'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { isEnterprise, isOrgPlan, isPro } from '@/lib/billing/plan-helpers'
 import type { BillingPolicy } from '@/lib/billing/subscriptions/policy'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'

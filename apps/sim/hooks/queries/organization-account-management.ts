@@ -22,6 +22,7 @@ import {
   removeOrganizationAccountMcpProviderContract,
   resendOrganizationAccountInvitationContract,
   revokeOrganizationAccountEnrollmentContract,
+  searchOrganizationAccountWorkspacesContract,
   updateOrganizationAccountWorkspaceAccessContract,
 } from '@/lib/api/contracts/organization-accounts'
 import { invalidateOrganizationAccounts } from '@/hooks/queries/organization-accounts'
@@ -59,6 +60,29 @@ export function useConfigureOrganizationMcp() {
       requestJson(configureOrganizationMcpContract, { params: { id: organizationId }, body }),
     onSuccess: (_, { organizationId }) =>
       invalidateOrganizationAccounts(queryClient, organizationId),
+  })
+}
+
+/**
+ * Active workspaces without access whose name matches `search`, for the Add workspace picker.
+ * Pass `enabled: false` while the picker is closed so it searches only once opened.
+ */
+export function useOrganizationAccountWorkspaceSearch(
+  organizationId: string,
+  search: string,
+  { enabled }: { enabled: boolean }
+) {
+  return useQuery({
+    queryKey: organizationAccountsKeys.accessWorkspaceSearch(organizationId, search),
+    enabled: Boolean(organizationId) && enabled,
+    staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) =>
+      requestJson(searchOrganizationAccountWorkspacesContract, {
+        params: { id: organizationId },
+        query: { search },
+        signal,
+      }),
   })
 }
 

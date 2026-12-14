@@ -213,7 +213,7 @@ export function useLiveChatRuntime({ opened, requestMode, embeddedAt }: LiveChat
         return `${pathFor(id)}${resource ? `?resource=${encodeURIComponent(resource)}` : ''}`
       },
       ...(embeddedAt
-        ? { notificationRoute: embeddedAt }
+        ? { notificationRoute: () => embeddedAt }
         : {
             onResourceEvent: controller.onResourceEvent,
             activeResourceState: controller.activeResourceState,
@@ -226,10 +226,11 @@ export function useLiveChatRuntime({ opened, requestMode, embeddedAt }: LiveChat
   const clock = useMessageClock(chat.resolvedChatId)
   const now = useWaitClock(chat.messages, streaming)
   const { sentAt, isPersisted } = clock
+  const workspaceId = opened?.workspaceId
   const turns = useAvailableSources(
     useMemo(
-      () => toPlatformTurns(chat.messages, { streaming, sentAt, now, isPersisted }),
-      [chat.messages, streaming, sentAt, now, isPersisted]
+      () => toPlatformTurns(chat.messages, { streaming, sentAt, now, isPersisted, workspaceId }),
+      [chat.messages, streaming, sentAt, now, isPersisted, workspaceId]
     )
   )
 

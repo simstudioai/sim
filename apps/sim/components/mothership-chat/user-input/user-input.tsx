@@ -32,13 +32,10 @@ import { handleMothershipAddContextEvent } from '@/components/mothership-chat/us
 import { useFileAttachments } from '@/components/workflow-editor/components/panel/components/copilot/components/user-input/hooks'
 import type { AttachedFile } from '@/components/workflow-editor/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 import { getMothershipAttachmentPreviewUrl } from '@/lib/mothership/chat/attachment-preview'
-import type {
-  ChatMessage,
-  FileAttachmentForApi,
-  MothershipResource,
-} from '@/lib/mothership/chat/types'
+import type { ChatMessage, FileAttachmentForApi } from '@/lib/mothership/chat/types'
 import { MOTHERSHIP_ADD_CONTEXT_EVENT } from '@/lib/mothership/events'
 import { SIM_RESOURCE_DRAG_TYPE, SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
+import type { MothershipResource } from '@/lib/mothership/resources/types'
 import { MOTHERSHIP_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
 import { inter } from '@/app/_styles/fonts/inter/inter'
 import { mentionifyIntegrations } from '@/blocks/integration-matcher'

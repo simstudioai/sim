@@ -1254,11 +1254,10 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'clientId',
         label: 'Client ID',
-        placeholder: 'Enter the application client ID',
+        placeholder: 'Enter the client ID of a Developer Console backend service',
         secret: false,
         optional: true,
         requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.clientCredentials],
-        hint: 'In Developer Console, create a backend service that uses application permissions. Its service user starts with no access, so grant it what your workflows need.',
       },
       {
         id: 'clientSecret',
@@ -1271,11 +1270,10 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'apiToken',
         label: 'Personal token',
-        placeholder: 'Enter your Foundry token',
+        placeholder: 'Enter a token from Account > Settings > Tokens',
         secret: true,
         optional: true,
         requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.userToken],
-        hint: 'Create one in Foundry under Account > Settings > Tokens. Every call acts as you, with all of your access, until the token expires. Palantir advises against personal tokens in production.',
       },
     ],
     defaultAuthMethod: FOUNDRY_AUTH_METHODS.clientCredentials,
@@ -1293,14 +1291,12 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         secret: false,
         hintPattern: /^https:\/\//i,
         hintMessage: 'Expected the HTTPS URL of your P6 EPPM web services.',
-        hint: 'The address your P6 web services are deployed at, usually ending in /p6ws. It must be reachable from Sim over https.',
       },
       {
         id: 'clientId',
         label: 'Database name',
         placeholder: 'PMDB',
         secret: false,
-        hint: 'The P6 database to sign in to, as listed on the P6 sign-in page or by your P6 administrator.',
       },
       {
         id: 'username',

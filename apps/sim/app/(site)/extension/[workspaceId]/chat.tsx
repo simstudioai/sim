@@ -52,6 +52,7 @@ export function ExtensionChat({ workspaceId, organizationId, workspaceName }: Ex
     apiPath: '/api/mothership/chat',
     stopPath: '/api/mothership/chat/stop',
     projectsDesktopTabs: false,
+    notificationRoute: (chatId) => organizationRoutes(organizationId).chat(chatId),
     onChatIdResolved: (chatId) => {
       setCaptureChatId(chatId)
       void setSelectedChatId(chatId)

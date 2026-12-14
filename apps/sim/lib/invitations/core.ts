@@ -8,7 +8,6 @@ import {
   invitation,
   invitationWorkspaceGrant,
   member,
-  type OrganizationKind,
   organization,
   permissions,
   user,
@@ -24,11 +23,12 @@ import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import {
-  acquireOrganizationMutationLock,
   acquireOrgMembershipLock,
   ensureUserInOrganizationTx,
   getUserOrganization,
+  getUserTeamMembership,
 } from '@/lib/billing/organizations/membership'
 import {
   type AcceptancePlanConversion,
@@ -47,11 +47,12 @@ import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
-import { findPersonalChatDestinationWorkspaceId } from '@/lib/organizations/personal-chats'
+import { acquirePersonalOrganizationWorkspaceLocksTx } from '@/lib/organizations/personal'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
   attachOwnedWorkspacesToOrganizationTx,
   joinAttachableWorkspaceIds,
+  joinAttachableWorkspacesWhere,
   joinAttachSetUnchangedTx,
   ownedAttachableWorkspacesWhere,
 } from '@/lib/workspaces/organization-workspaces'
@@ -290,14 +291,6 @@ export function isInvitationExpired(inv: Pick<InvitationWithGrants, 'expiresAt'>
 }
 
 /**
- * A personal organization is no obstacle to joining: it is retired as the invitee joins, so every
- * join and externality decision treats its member as belonging nowhere, as before it existed.
- */
-function teamMembershipOnly<T extends { kind: OrganizationKind }>(membership: T | null): T | null {
-  return membership?.kind === 'team' ? membership : null
-}
-
-/**
  * The organization acceptance will land the invitee's membership in, before the
  * gates that can downgrade the join to external.
  *
@@ -481,7 +474,7 @@ export async function getInvitationJoinPreview(
    * Already in the target organization (nothing changes) or in a different
    * one (acceptance downgrades to external or rejects).
    */
-  const existingMembership = teamMembershipOnly(await getUserOrganization(inviteeUserId))
+  const existingMembership = await getUserTeamMembership(inviteeUserId)
   const inDifferentOrganization =
     !!existingMembership &&
     (workspaceOrganizationId ? existingMembership.organizationId !== workspaceOrganizationId : true)
@@ -550,14 +543,11 @@ export async function getInvitationJoinPreview(
     }
   }
 
-  const attachable = await db
+  const ownedWorkspaces = await db
     .select({ id: workspace.id, name: workspace.name })
     .from(workspace)
-    .where(ownedAttachableWorkspacesWhere({ userId: inviteeUserId, includeArchived: true }))
+    .where(await joinAttachableWorkspacesWhere(db, inviteeUserId))
     .orderBy(asc(workspace.name))
-  /** The workspace that will hold their moved personal-organization chats stays theirs. */
-  const chatWorkspaceId = await findPersonalChatDestinationWorkspaceId(db, inviteeUserId)
-  const ownedWorkspaces = attachable.filter((row) => row.id !== chatWorkspaceId)
 
   let targetOrganizationName: string | null = null
   if (workspaceOrganizationId) {
@@ -879,6 +869,13 @@ export async function acceptInvitation(
       const identityFailure = await findInviteeIdentityFailure(tx, input, inv.email)
       if (identityFailure) return { success: false, kind: identityFailure }
 
+      /**
+       * A join retires the invitee's personal organization, so its workspace locks (the chat
+       * destination the plan leaves out included) come first, the order every join takes.
+       */
+      if (inv.membershipIntent !== 'external') {
+        await acquirePersonalOrganizationWorkspaceLocksTx(tx, input.userId)
+      }
       const lockPlan = await getInvitationAcceptanceWorkspaceLockIds(tx, inv, input.userId)
       await acquireInvitationMutationLocks(tx, {
         invitationIds: [],
@@ -997,7 +994,7 @@ async function acceptLockedInvitation(
     shouldJoinOrganization = false
   }
 
-  const existingMembership = teamMembershipOnly(await getUserOrganization(input.userId, tx))
+  const existingMembership = await getUserTeamMembership(input.userId, tx)
   const inviteeAlreadyInDifferentOrg =
     !!existingMembership &&
     (workspaceOrganizationId ? existingMembership.organizationId !== workspaceOrganizationId : true)

@@ -25,6 +25,8 @@ interface GroupHeaderProps {
   canRun: boolean
   onSelectGroup: (startColIndex: number, size: number) => void
   onOpenConfig: (groupId: string) => void
+  /** Starts loading the settings panel `onOpenConfig` opens, on hover. */
+  onPrefetchConfig?: () => void
   /** Opens the group's run menu at a viewport point, under its Run action. */
   onOpenRunMenu: (groupId: string, x: number, y: number) => void
   /** Opens the group's column menu at a right-click. */
@@ -53,6 +55,7 @@ export function GroupHeader({
   canRun,
   onSelectGroup,
   onOpenConfig,
+  onPrefetchConfig,
   onOpenRunMenu,
   onOpenGroupMenu,
   onDragStart,
@@ -94,6 +97,7 @@ export function GroupHeader({
       className={styles.groupCell}
       ref={inlineStyle('left', stickyLeft !== undefined ? `${stickyLeft}px` : null)}
       onClick={handleClick}
+      onPointerEnter={onPrefetchConfig}
       onContextMenu={handleContextMenu}
       draggable={isDraggable}
       onDragStart={

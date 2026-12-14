@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from 'react'
 import {
   type DesktopMeetingActionResult,
   type DesktopMeetingRecording,
@@ -12,13 +12,13 @@ import type { Meeting } from '@/lib/api/contracts/meetings'
 import { explainNoRecorder, getMeetingRecorder, getMeetingWindow } from '@/lib/desktop/meetings'
 import { MEETING_SHARE_BATCH_MAX, MEETING_TITLE_MAX_LENGTH } from '@/lib/meetings/constants'
 import { formatOffset } from '@/lib/meetings/offset'
-import { organizationRoutes } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { useLiveChatRuntime } from '@/app/(product)/_lib/data/chat'
 import { useLiveComposer } from '@/app/(product)/_lib/data/chat-composer'
 import {
   hear,
   type LiveTranscript,
+  type MeetingTab,
   matchingRows,
   microphoneName,
   NO_RECORDER,
@@ -30,6 +30,7 @@ import {
 } from '@/app/(product)/_lib/data/meetings-model'
 import type { ChatRuntime } from '@/app/(product)/_lib/data/models/chat'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
+import { type SurfaceScope, surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { loadMoreOf, queryView } from '@/app/(product)/_lib/shared/query-view'
 import { useMeetingChat } from '@/hooks/queries/meeting-chat'
 import { useRecordingPolicy } from '@/hooks/queries/meeting-recording'
@@ -56,10 +57,15 @@ import { useOrganizationRoster } from '@/hooks/queries/organization'
 const SECOND_MS = 1_000
 const CATCH_ME_UP = 'Catch me up on the last 2 minutes.'
 
-/** Where a meeting's page is, and its list. */
-export function meetingPaths(organizationId: string, meetingId?: string) {
-  const routes = organizationRoutes(organizationId)
-  return { list: routes.meetings, meeting: meetingId ? routes.meeting(meetingId) : routes.meetings }
+/** Where the meetings list is, and a meeting's page, one of its tabs, and one of its lines. */
+export function meetingPaths(scope: SurfaceScope, meetingId: string) {
+  const meeting = surfaceHref(scope, `/meetings/${encodeURIComponent(meetingId)}`)
+  return {
+    list: surfaceHref(scope, '/meetings'),
+    meeting,
+    tab: (tab: MeetingTab) => `${meeting}?tab=${tab}`,
+    line: (line: number) => `${meeting}?line=${line}`,
+  }
 }
 
 /** Whether the viewer may ask Sim about a meeting: chat on, and Sim Search scoped to them. */
@@ -70,7 +76,8 @@ export function useCanAskAboutMeetings(): boolean {
 
 /**
  * The meetings in one of the list's views, a page at a time. A refusal (meeting notes turned off
- * for the viewer) takes away what was listed; any other failed refresh keeps it.
+ * for the viewer) takes away what was listed and is never retried; any other failed refresh keeps
+ * what was listed.
  */
 export function useMeetingsList(organizationId: string, view: MeetingView) {
   const query = useMeetings(organizationId, view)
@@ -80,7 +87,8 @@ export function useMeetingsList(organizationId: string, view: MeetingView) {
   const meetings = useMemo(() => pages?.flatMap((page) => page.meetings) ?? [], [pages])
   return {
     meetings,
-    status: refused ? ('error' as const) : status,
+    refused,
+    status,
     retry,
     retrying: query.isRefetching,
     loadMore: loadMoreOf(query, 'More meetings could not be loaded.'),
@@ -469,7 +477,6 @@ export function useMeetingChatId(organizationId: string, meetingId: string) {
 }
 
 interface MeetingAskOptions {
-  organizationId: string
   meeting: Meeting
   chatId: string
   /** An answer is complete. */
@@ -480,36 +487,45 @@ interface MeetingAskOptions {
  * The product chat over a meeting's own chat. While the meeting is being recorded on this Mac, a
  * question waits until what is being said right now is stored, so the answer covers it too.
  */
-export function useMeetingAsk({ organizationId, meeting, chatId, onAnswer }: MeetingAskOptions) {
-  const meetingPath = meetingPaths(organizationId, meeting.id).meeting
+export function useMeetingAsk({ meeting, chatId, onAnswer }: MeetingAskOptions) {
+  const paths = meetingPaths(useOrganization(), meeting.id)
   const { runtime } = useLiveChatRuntime({
     opened: { id: chatId },
     requestMode: 'assistant',
-    embeddedAt: `${meetingPath}?tab=ask`,
+    embeddedAt: paths.tab('ask'),
   })
   const composer = useLiveComposer({ draftKey: chatId, requestMode: 'assistant', chatId })
   const live = isRecording(meeting.status)
-  const running = runtime.status === 'sending' || runtime.status === 'reconnecting'
+  const answering = runtime.status === 'sending' || runtime.status === 'reconnecting'
+  /** What is being said right now is being stored, before the question goes. */
+  const [flushing, setFlushing] = useState(false)
 
-  const onAnswerRef = useRef(onAnswer)
-  onAnswerRef.current = onAnswer
-  const wasRunning = useRef(false)
+  const answered = useEffectEvent(() => onAnswer?.())
+  const wasAnswering = useRef(false)
   useEffect(() => {
-    if (wasRunning.current && !running) onAnswerRef.current?.()
-    wasRunning.current = running
-  }, [running])
+    if (wasAnswering.current && !answering) answered()
+    wasAnswering.current = answering
+  }, [answering])
 
-  const flush = async () => {
-    if (live) await getMeetingRecorder()?.flush().catch(() => undefined)
+  const flushThen = async (ask: () => void) => {
+    setFlushing(true)
+    await getMeetingRecorder()?.flush().catch(() => undefined)
+    setFlushing(false)
+    ask()
   }
 
+  /**
+   * The checks run before the flush, as the runtime's do: `send` answers at once whether the
+   * draft went, and a draft cleared for a send that then fails would be lost.
+   */
   const asking: ChatRuntime = {
     ...runtime,
     send: (draft) => {
       if (!live) return runtime.send(draft)
+      if (flushing) return false
       if (draft.attachments.some((attachment) => attachment.uploading)) return false
       if (!draft.text && !draft.attachments.length) return false
-      void flush().then(() => runtime.send(draft))
+      void flushThen(() => runtime.send(draft))
       return undefined
     },
   }
@@ -517,10 +533,10 @@ export function useMeetingAsk({ organizationId, meeting, chatId, onAnswer }: Mee
   return {
     runtime: asking,
     composer,
-    meetingPath,
+    meetingPath: paths.meeting,
     /** A live meeting offers a summary of what was just said. */
-    catchUp: live ? () => void flush().then(() => runtime.sendText(CATCH_ME_UP)) : undefined,
-    running,
+    catchUp: live ? () => void flushThen(() => runtime.sendText(CATCH_ME_UP)) : undefined,
+    running: answering || flushing,
   }
 }
 

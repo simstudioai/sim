@@ -13,20 +13,21 @@ import {
   WorkspaceSetChangedDuringAddError,
 } from '@/lib/admin/organization-membership'
 import { adminOrganizationOperations } from '@/lib/admin/organizations/operations'
-import { asPersonalOrganizationRefusal } from '@/lib/admin/organizations/personal'
+import {
+  asPersonalOrganizationRefusal,
+  requireAdminTeamOrganization,
+} from '@/lib/admin/organizations/personal'
 import { toAdminMemberDetail } from '@/lib/admin/organizations/views'
 import { type AdminPageInput, adminPagination } from '@/lib/admin/pagination'
 import { requireAdminOrganization, requireAdminUser } from '@/lib/admin/records'
 import { getOrganizationMemberUsageSnapshot } from '@/lib/billing/core/organization'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
-import {
-  removeUserFromOrganization,
-  WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR,
-} from '@/lib/billing/organizations/membership'
+import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR } from '@/lib/workspaces/utils'
 
 const logger = createLogger('AdminOrganizationMembers')
 
@@ -84,7 +85,8 @@ export const addAdminOrganizationMember = defineAdminUseCase(
     request,
   }: AdminUseCaseArgs<{ organizationId: string; userId: string; role: AssignableRole }>) => {
     const { organizationId, userId, role } = input
-    await requireAdminOrganization(organizationId)
+    /** A personal organization takes no member but its owner: a 409 before any lock is taken. */
+    await requireAdminTeamOrganization(organizationId)
 
     const userData = await requireAdminUser(userId, {
       id: user.id,

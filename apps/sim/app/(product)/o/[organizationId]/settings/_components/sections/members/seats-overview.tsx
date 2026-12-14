@@ -12,14 +12,16 @@ import { plural } from '@/app/(product)/_lib/shared/plural'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/members/members.module.css'
 
+const PAST_BASELINE_NOTE = 'members past them are billed at the next seat true-up'
+
 interface SeatsOverviewProps {
   seats: ReturnType<typeof useMembers>['seats']
 }
 
 /**
- * The organization's seats against its plan. Enterprise reads as one meter, which turns to warning
- * past a fixed limit, with a note on pending invites and how the count changes; a Team plan's seats
- * follow its members, so it reads as a count.
+ * The organization's seats against its plan. A fixed cap reads as one meter, which turns to warning
+ * past the cap; on-demand seats follow members and a contract's baseline bills members past it, so
+ * both read as a count, since a used-of-total meter would say full or over when nothing is wrong.
  */
 export function SeatsOverview({ seats }: SeatsOverviewProps) {
   const scope = useSurfaceScope()
@@ -49,8 +51,7 @@ export function SeatsOverview({ seats }: SeatsOverviewProps) {
       </SettingsSection>
     )
   const pending = model.pending > 0 ? plural(model.pending, 'pending invite') : null
-  // A Team plan's seats follow its members, so a used-of-total meter would always read full.
-  if (model.kind === 'team')
+  if (model.kind === 'on-demand')
     return (
       <SettingsSection title='Seats'>
         <SettingsRow
@@ -59,13 +60,22 @@ export function SeatsOverview({ seats }: SeatsOverviewProps) {
         />
       </SettingsSection>
     )
+  if (model.kind === 'baseline') {
+    const contracted = `${plural(model.total, 'contracted seat')}, ${PAST_BASELINE_NOTE}`
+    return (
+      <SettingsSection title='Seats'>
+        <SettingsRow
+          label={plural(model.used, 'member')}
+          description={pending ? `${pending} · ${contracted}` : contracted}
+        />
+      </SettingsSection>
+    )
+  }
   const note = [
     pending,
-    model.baseline
-      ? 'Members past your contracted seats are billed at the next seat true-up'
-      : model.overLimit
-        ? 'You have more teammates than seats. Contact support to adjust your seat count'
-        : 'Contact support for seat changes',
+    model.overLimit
+      ? 'You have more teammates than seats. Contact support to adjust your seat count'
+      : 'Contact support for seat changes',
   ]
     .filter(Boolean)
     .join(' · ')

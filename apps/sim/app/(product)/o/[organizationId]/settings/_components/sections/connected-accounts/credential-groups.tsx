@@ -10,7 +10,10 @@ import {
   SettingsRow,
   SettingsSection,
 } from '@/app/(product)/_components/settings-parts/settings-section'
-import type { CredentialGroupActions } from '@/app/(product)/_lib/data/credential-group-actions'
+import type {
+  CredentialGroupActions,
+  WorkspaceGrantSearch,
+} from '@/app/(product)/_lib/data/credential-group-actions'
 import { credentialGroupTabParser } from '@/app/(product)/_lib/data/credential-group-people'
 import type {
   CredentialGroupPeople,
@@ -31,6 +34,7 @@ interface CredentialGroupsProps {
   data: CredentialGroupsData
   people: CredentialGroupPeople
   actions: CredentialGroupActions
+  workspaceSearch: WorkspaceGrantSearch
   /** URL changes stay on the client, where the data is already whole; otherwise the server reads them. */
   shallow: boolean
   renderSlackSetup: (provider: CredentialProvider, onClose: () => void) => ReactNode
@@ -42,6 +46,7 @@ export function CredentialGroups({
   data,
   people,
   actions,
+  workspaceSearch,
   shallow,
   renderSlackSetup,
   connectionRequests,
@@ -82,7 +87,12 @@ export function CredentialGroups({
       )}
       {tab === 'people' && <GroupPeople people={people} actions={actions} />}
       {tab === 'workspace-access' && (
-        <GroupAccess data={data} actions={actions} connectionRequests={connectionRequests} />
+        <GroupAccess
+          data={data}
+          actions={actions}
+          workspaceSearch={workspaceSearch}
+          connectionRequests={connectionRequests}
+        />
       )}
     </SectionStack>
   )

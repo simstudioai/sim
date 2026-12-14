@@ -36,7 +36,7 @@ import {
   enqueueIssuanceSetup,
   getIssuanceSeatRequirement,
 } from '@/lib/billing/issued-subscriptions'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { toWholeSecond } from '@/lib/billing/sponsorships/dates'
 import { insertSponsorship } from '@/lib/billing/sponsorships/records'
 import { requireStripeClient } from '@/lib/billing/stripe-client'

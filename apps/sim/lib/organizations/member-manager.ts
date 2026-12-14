@@ -6,7 +6,6 @@ import {
   acquireOrganizationUserMutationLocks,
   removeExternalUserFromOrganizationWorkspaces,
   removeUserFromOrganization,
-  WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR,
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -14,6 +13,7 @@ import { deliverRunStops } from '@/lib/mothership/request/application/stop-deliv
 import { requireMemberManagementAuthority } from '@/lib/organizations/members/authority'
 import { changeMemberRoleTx } from '@/lib/organizations/members/lifecycle'
 import { findOrganizationMemberRecord } from '@/lib/organizations/queries'
+import { WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR } from '@/lib/workspaces/utils'
 import { assertMembershipNotScimManaged } from '@/ee/scim/lib/managed-membership'
 
 const logger = createLogger('OrganizationMemberManager')

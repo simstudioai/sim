@@ -58,6 +58,9 @@ export function toAppSession(session: unknown): AppSession {
       ...((typeof user.name === 'string' || user.name === null) && { name: user.name }),
       ...((typeof user.image === 'string' || user.image === null) && { image: user.image }),
       ...(typeof user.role === 'string' && { role: user.role }),
+      ...((typeof user.twoFactorEnabled === 'boolean' || user.twoFactorEnabled === null) && {
+        twoFactorEnabled: user.twoFactorEnabled,
+      }),
       ...(user.createdAt instanceof Date && { createdAt: user.createdAt }),
       ...(user.updatedAt instanceof Date && { updatedAt: user.updatedAt }),
     },

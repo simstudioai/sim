@@ -18,6 +18,7 @@ import {
   useConnectorScope,
 } from '@/app/(product)/_lib/data/knowledge/connectors/scope'
 import { connectorServiceAccount } from '@/app/(product)/_lib/data/knowledge/connectors/service-account'
+import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 import {
   getConnectorApiKeyConfig,
   isConnectorCredentialTypeAllowed,
@@ -33,7 +34,6 @@ import { useCreateConnector } from '@/hooks/queries/kb/connectors'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 import { useSourceAccounts } from '@/hooks/queries/source-accounts'
 import { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-triggers'
-import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useOAuthReturnForKBConnectors } from '@/hooks/use-oauth-return'
 import { useConnectorSetupStore } from '@/stores/connector-setup/store'
 
@@ -74,9 +74,12 @@ export function useAddConnectorForm({
   onClose,
 }: AddConnectorFormOptions) {
   const setupDraftKey = `knowledge-base:${knowledgeBaseId}`
+  const { isCapabilityAllowed } = useWorkspaceCapabilities(workspaceId)
+  /** A link to one connector opens its form only when the viewer's group allows it. */
   const initialType =
     initialConnectorType &&
     CONNECTOR_META_REGISTRY[initialConnectorType] &&
+    isCapabilityAllowed('knowledge.connectors', initialConnectorType) &&
     (!isSearchIndex || CONNECTOR_META_REGISTRY[initialConnectorType]?.search)
       ? initialConnectorType
       : null
@@ -90,7 +93,6 @@ export function useAddConnectorForm({
   const [step, setStep] = useState<'select-type' | 'configure'>(() =>
     initialType ? 'configure' : 'select-type'
   )
-  const { isCapabilityAllowed } = usePermissionConfig()
   const connectorAccess = useKnowledgeConnectorAccess({
     scope,
     enabled: step === 'select-type',

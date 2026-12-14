@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { SecretField } from '@sim/emcn/field/value-fields'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
-import { useRouter } from 'next/navigation'
 import styles from '@/app/(product)/_components/chat/cards/cards.module.css'
 import type {
   CredentialCardProps,
@@ -23,6 +22,7 @@ import {
   useServiceAccountSetupOffered,
   useUsageLink,
 } from '@/app/(product)/_lib/data/chat-credentials'
+import { useChatNavigate } from '@/app/(product)/_lib/data/chat-navigation'
 import type { SearchConnectionTarget } from '@/app/(product)/_lib/data/chat-types'
 import type { PlatformCredentialRequest } from '@/app/(product)/_lib/data/models/chat'
 
@@ -273,7 +273,7 @@ export function LiveCredentialCard({
 /** Usage and plan refusals: admins get the billing route, everyone else who to ask. */
 export function LiveUsageNotice({ action, reason, message }: UsageNoticeProps) {
   const { canManage, upgrade, planRequired, href } = useUsageLink(action, reason)
-  const router = useRouter()
+  const navigate = useChatNavigate()
   const [requesting, setRequesting] = useState(false)
   const memberLimit = useMemberLimitRequest(
     !canManage && reason === 'usage_limit' && action === 'increase_limit'
@@ -307,7 +307,7 @@ export function LiveUsageNotice({ action, reason, message }: UsageNoticeProps) {
           scope={memberLimit.scope}
           target={memberLimit.target}
           label={memberLimit.label}
-          onViewRequest={(requestId) => router.push(memberLimit.requestHref(requestId))}
+          onViewRequest={(requestId) => navigate(memberLimit.requestHref(requestId))}
           onClose={() => setRequesting(false)}
         />
       )}

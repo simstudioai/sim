@@ -55,7 +55,7 @@ import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { revokeWorkspaceCredentialMembershipsTx } from '@/lib/credentials/access'
-import { acquireAdvisoryXactLock, acquireAdvisoryXactLocks } from '@/lib/db/advisory-locks'
+import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import { isRetryableTransactionError } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
@@ -85,35 +85,9 @@ import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
 import { endDirectoryMembershipTx } from '@/ee/scim/lib/identity/end-directory-membership'
 import { assertSelfLeaveNotScimManaged } from '@/ee/scim/lib/managed-membership'
 
-export {
-  acquireOrganizationMutationLock,
-  acquireUserBillingIdentityLock,
-} from '@/lib/billing/organizations/identity-lock'
-export { WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR } from '@/lib/workspaces/utils'
-
 const logger = createLogger('OrganizationMembership')
 
 const ORG_MEMBERSHIP_LOCK_TIMEOUT_MS = 5_000
-
-const organizationMutationKey = (organizationId: string) =>
-  `organization-mutation:${organizationId}`
-
-/**
- * Holds off everything {@link acquireOrganizationMutationLock} serializes, without holding off
- * others that take this. For a transaction that locks several memberships, which would otherwise
- * deadlock with one that changes them.
- */
-export async function acquireSharedOrganizationMutationLock(
-  tx: DbTransaction,
-  organizationId: string
-): Promise<void> {
-  await tx.execute(
-    sql`select set_config('lock_timeout', ${`${ORG_MEMBERSHIP_LOCK_TIMEOUT_MS}ms`}, true)`
-  )
-  await acquireAdvisoryXactLocks(tx, 'organization_mutation', [
-    { key: organizationMutationKey(organizationId), shared: true },
-  ])
-}
 
 /**
  * Serialize concurrent membership changes for a `(user, org)` pair via a
@@ -594,6 +568,7 @@ export interface RemoveExternalWorkspaceAccessResult {
 type MembershipAdditionFailureCode =
   | 'user-not-found'
   | 'organization-not-found'
+  | 'personal-organization'
   | 'already-member'
   | 'already-in-other-organization'
   | 'no-seats-available'
@@ -765,7 +740,7 @@ export async function ensureUserInOrganizationTx(
     return {
       success: false,
       alreadyMember: false,
-      failureCode: 'organization-not-found',
+      failureCode: 'personal-organization',
       error: 'A personal organization cannot take members',
       billingActions: emptyBillingActions,
     }
@@ -2185,6 +2160,19 @@ export async function getUserOrganization(
     .limit(1)
 
   return memberRecord || null
+}
+
+/**
+ * The user's team membership, or null when they belong to none. A personal organization is no
+ * obstacle to joining a team (the join retires it), so join, claim and externality decisions read
+ * this rather than {@link getUserOrganization}.
+ */
+export async function getUserTeamMembership(
+  userId: string,
+  executor: DbOrTx = db
+): Promise<Awaited<ReturnType<typeof getUserOrganization>>> {
+  const membership = await getUserOrganization(userId, executor)
+  return membership?.kind === 'team' ? membership : null
 }
 
 export async function ensureUserInOrganization(

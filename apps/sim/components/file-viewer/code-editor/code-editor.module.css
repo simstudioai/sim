@@ -1,0 +1,43 @@
+/*
+ * Pierre draws inside a shadow root and reads these properties through it: `--diffs-*-override`
+ * for its chrome, and `--diffs-foreground`, `--diffs-background` and `--diffs-token-*` for the
+ * syntax theme `code-editor.tsx` registers. The syntax roles match the workflow code viewer's.
+ */
+.root {
+  --diffs-font-family: var(--font-mono);
+  --diffs-font-size: var(--text-control);
+  --diffs-line-height: var(--leading-22);
+  --diffs-bg-context-override: var(--ui-reading);
+  --diffs-bg-context-gutter-override: var(--ui-reading);
+  --diffs-bg-separator-override: var(--ui-divider);
+  --diffs-bg-buffer-override: var(--ui-divider);
+  --diffs-fg-number-override: var(--ui-secondary);
+  --diffs-bg-caret-override: var(--ui-ink);
+  --diffs-foreground: var(--ui-ink);
+  --diffs-background: var(--ui-reading);
+  --diffs-token-comment: var(--ui-secondary);
+  --diffs-token-punctuation: var(--ui-ink);
+  --diffs-token-parameter: var(--ui-ink);
+  --diffs-token-keyword: var(--status-info);
+  --diffs-token-link: var(--status-info);
+  --diffs-token-constant: var(--status-success);
+  --diffs-token-inserted: var(--status-success);
+  --diffs-token-string: var(--status-warning);
+  --diffs-token-string-expression: var(--status-warning);
+  --diffs-token-function: var(--status-warning);
+  --diffs-token-deleted: var(--control-danger);
+  block-size: 100%;
+  min-block-size: 0;
+  background: var(--ui-reading);
+}
+
+/* A read-only document has no caret worth drawing. */
+.root[data-read-only] {
+  --diffs-bg-caret-override: transparent;
+}
+
+/* Pierre's virtualizing scroller sets no size of its own. */
+.scroller {
+  block-size: 100%;
+  overflow: auto;
+}

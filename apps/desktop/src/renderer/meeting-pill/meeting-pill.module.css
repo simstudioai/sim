@@ -1,5 +1,5 @@
-/* Registry tokens (@sim/emcn/styles/system.css): the pill is one raised surface, dragged by anything
- * but its buttons. */
+/* Registry tokens (@sim/emcn/styles/system.css): the pill is one bordered surface, dragged by
+ * anything but its buttons. Its window is cut to its size, so it casts no shadow. */
 .pill {
   display: grid;
   gap: var(--gap-item);
@@ -9,7 +9,6 @@
   border: var(--stroke-border) solid var(--color-subtle);
   border-radius: var(--radius-popup);
   background: var(--color-surface);
-  box-shadow: var(--shadow-popup);
   color: var(--color-text);
   font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
 }

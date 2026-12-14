@@ -2,6 +2,7 @@
 
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { columnTypeOptionsForTable } from '@/app/(product)/_components/workspace/tables/column-types/column-types'
+import { prefetchWorkflowPanel } from '@/app/(product)/_components/workspace/tables/workflow-panel/lazy'
 import { type ColumnDefinition, LOCK_TOOLTIPS } from '@/app/(product)/_lib/data/tables'
 
 interface ColumnDropdownProps {
@@ -51,6 +52,9 @@ export function ColumnDropdown({
       disabled={disabled || blocked}
       disabledReason={blocked ? LOCK_TOOLTIPS.schema : undefined}
       actions={actions}
+      onOpenChange={(open) => {
+        if (open) prefetchWorkflowPanel()
+      }}
     />
   )
 }

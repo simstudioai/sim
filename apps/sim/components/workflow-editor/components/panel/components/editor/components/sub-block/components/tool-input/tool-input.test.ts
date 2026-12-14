@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { StoredTool } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/tool-input/types'
 import {
   isAgentToolBlock,
   isCustomToolAlreadySelected,
 } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/tool-input/utils'
+import type { StoredTool } from '@/lib/workflows/tool-input/types'
 
 describe('isAgentToolBlock', () => {
   it('excludes hidden blocks such as the legacy File block', () => {

@@ -55,10 +55,9 @@ interface ChipDropdownBaseProps extends Omit<VariantProps<typeof chipVariants>, 
    * Trigger chrome. `filled` (default) is the bordered field chip; `ghost` is
    * the bare toolbar pill — no border, hover-only surface, label and chevron
    * both `--text-icon` — for visual parity with neighboring icon-toolbar
-   * buttons (mirrors {@link ChipDatePicker}'s `ghost`).
-   * Unlike the date picker's, a ghost dropdown keeps the owned chevron: its
-   * label changes with the selected value, so the chevron is the one stable
-   * cue that this is a picker. Other `chipVariants` values pass through
+   * buttons. A ghost dropdown keeps the owned chevron: its label changes with
+   * the selected value, so the chevron is the one stable cue that this is a
+   * picker. Other `chipVariants` values pass through
    * (e.g. `primary` for an inverse call-to-action trigger).
    */
   variant?: VariantProps<typeof chipVariants>['variant'] | 'ghost'

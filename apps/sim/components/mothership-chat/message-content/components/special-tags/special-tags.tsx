@@ -34,7 +34,7 @@ import { useParams } from 'next/navigation'
 // ConnectServiceAccountModal, and that edge would pull the modal into this
 // chunk and defeat the lazy() split below.
 import {
-  isServiceAccountSetupHidden,
+  isServiceAccountSetupOffered,
   useServiceAccountConnectTarget,
 } from '@/components/integrations/connect-service-account-modal/use-service-account-connect'
 import { useChatSurface } from '@/components/mothership-chat/chat-surface-context'
@@ -53,8 +53,10 @@ import {
 import { ResourceMention } from '@/components/mothership-chat/message-content/components/resource-mention'
 import {
   CredentialWorkspaceHost,
-  useCredentialWorkspaceId,
 } from '@/components/mothership-chat/message-content/components/special-tags/credential-workspace'
+import {
+  useCredentialWorkspaceId,
+} from '@/components/mothership-chat/message-content/components/special-tags/credential-workspace-context'
 import {
   OrganizationSecretInputHost,
   useOrganizationSecretInput,
@@ -99,11 +101,8 @@ import {
   type WorkspaceResourceTagData,
   type WorkspaceResourceTagType,
 } from '@/lib/mothership/chat/special-tags'
-import type {
-  ChatMessageContext,
-  MothershipResource,
-  WorkspaceResourceRef,
-} from '@/lib/mothership/chat/types'
+import type { ChatMessageContext } from '@/lib/mothership/chat/types'
+import type { MothershipResource, WorkspaceResourceRef } from '@/lib/mothership/resources/types'
 import { rememberSettingsReturnUrl } from '@/lib/navigation/settings-return'
 import { OAUTH_PROVIDERS } from '@/lib/oauth/oauth'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
@@ -128,33 +127,6 @@ import { useWorkflows } from '@/hooks/queries/workflows'
 import { useWorkspaceFileAtPath, useWorkspaceFileLookup } from '@/hooks/queries/workspace-files'
 import { useWorkspaceUsageGate } from '@/hooks/queries/workspace-usage'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
-
-export {
-  type ContentSegment,
-  type CredentialItemData,
-  type CredentialSubmissionPayload,
-  type CredentialTagData,
-  type CredentialTagType,
-  formatCredentialSubmissionMessage,
-  type IndexOfCache,
-  type MothershipErrorTagData,
-  memoizedIndexOf,
-  type OptionsTagData,
-  parseCredentialSubmissionMessage,
-  parseCredentialSubmissionProgress,
-  parseCredentialTagBody,
-  parseLastCredentialTag,
-  parseLastQuestionTag,
-  parseQuestionTagBody,
-  parseSpecialTags,
-  type QuestionItem,
-  type SecretInputScope,
-  type SourceTagData,
-  SPECIAL_TAG_NAMES,
-  type UsageUpgradeTagData,
-  type WorkspaceResourceTagData,
-  type WorkspaceResourceTagType,
-} from '@/lib/mothership/chat/special-tags'
 
 /**
  * Kept out of the chat's initial chunk — it pulls in three provider-specific
@@ -1191,8 +1163,7 @@ function isCredentialCardItemVisible(
   // the block overlay changes.
   if (item.type === 'service_account') {
     if (!canEdit || !item.provider) return false
-    const match = resolveServiceAccountIntegration(item.provider)
-    return match !== null && !isServiceAccountSetupHidden(match.serviceAccountProviderId)
+    return isServiceAccountSetupOffered(item.provider)
   }
   return canEdit
 }

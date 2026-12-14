@@ -15,8 +15,10 @@ import {
   createOrganizationWithOwnerTx,
   OrganizationOwnerAlreadyInTeamError,
 } from '@/lib/billing/organizations/create-organization'
-import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import {
+  acquireOrganizationMutationLock,
+  acquireUserBillingIdentityLock,
+} from '@/lib/billing/organizations/identity-lock'
 import { TEAM_PLAN_WORKSPACE_ATTACH_EVENT } from '@/lib/billing/organizations/team-plan-attach-event'
 import { isEnterprise, isOrgPlan, isPaid } from '@/lib/billing/plan-helpers'
 import { selectSponsorship } from '@/lib/billing/sponsorships/records'

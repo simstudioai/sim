@@ -44,11 +44,8 @@ import {
   requestSettingsLeave,
   useSettingsUnsavedGuard,
 } from '@/app/(product)/_lib/data/settings-guard'
-import {
-  flattenWorkflowOutputs,
-  useDeployedWorkflowState,
-  useWorkflows,
-} from '@/app/(product)/_lib/data/workflows/records'
+import { flattenWorkflowOutputs } from '@/app/(product)/_lib/data/workflows/outputs'
+import { useDeployedWorkflowState, useWorkflows } from '@/app/(product)/_lib/data/workflows/records'
 import { plural } from '@/app/(product)/_lib/shared/plural'
 
 const OUTPUT_SEP = '::'

@@ -10,6 +10,7 @@ import {
   getServiceAccountFamilyIcon,
   getServiceAccountFamilyName,
 } from '@/lib/integrations/credential-display'
+import { resolveServiceAccountIntegration } from '@/lib/integrations/oauth-service'
 import { SLACK_CUSTOM_BOT_PROVIDER_ID } from '@/lib/oauth/types'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { getBlockDisplay } from '@/blocks/display'
@@ -57,6 +58,16 @@ export function isServiceAccountSetupHidden(providerId: string | undefined): boo
   if (!gatingBlockType) return false
   const gatingBlock = getBlockDisplay(gatingBlockType)
   return !gatingBlock || isHiddenUnder(overlayVisibility(), gatingBlock)
+}
+
+/**
+ * Whether Integrations offers a service-account setup for a provider: one with no setup, or whose
+ * setup is hidden (a kill switch or a custom block overlay), is not offered. Reads the overlay as
+ * {@link isServiceAccountSetupHidden} does.
+ */
+export function isServiceAccountSetupOffered(provider: string): boolean {
+  const match = resolveServiceAccountIntegration(provider)
+  return match !== null && !isServiceAccountSetupHidden(match.serviceAccountProviderId)
 }
 
 /**

@@ -35,7 +35,6 @@ import {
   isValidationError,
   type UpdateWorkflowGroupBodyInput,
   useAddWorkflowGroup,
-  useUpdateColumn,
   useUpdateWorkflowGroup,
   type WorkflowGroup,
   type WorkflowGroupDependencies,
@@ -136,7 +135,6 @@ function WorkflowPanelForm({
   onColumnRename,
   onBack,
 }: WorkflowPanelProps) {
-  const updateColumn = useUpdateColumn({ workspaceId, tableId })
   const addWorkflowGroup = useAddWorkflowGroup({ workspaceId, tableId })
   const updateWorkflowGroup = useUpdateWorkflowGroup({ workspaceId, tableId })
 
@@ -177,13 +175,18 @@ function WorkflowPanelForm({
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>(
     () => existingGroup?.workflowId ?? (config.mode === 'create' ? (config.workflowId ?? '') : '')
   )
-  const [inputMappings, setInputMappings] = useState<Record<string, string>>(() => {
+  // The group's persisted input mappings belong to its own workflow; any other starts empty.
+  const seedInputMappings = (workflowId: string): Record<string, string> => {
     const seed: Record<string, string> = {}
-    for (const mapping of existingGroup?.inputMappings ?? []) {
+    if (existingGroup?.workflowId !== workflowId) return seed
+    for (const mapping of existingGroup.inputMappings ?? []) {
       seed[mapping.inputName] = mapping.columnName
     }
     return seed
-  })
+  }
+  const [inputMappings, setInputMappings] = useState<Record<string, string>>(() =>
+    seedInputMappings(selectedWorkflowId)
+  )
   const [inputMappingsHydrated, setInputMappingsHydrated] = useState(false)
   // Additional fields open by themselves only when the group already maps some inputs.
   const [showAdvanced, setShowAdvanced] = useState(
@@ -221,7 +224,12 @@ function WorkflowPanelForm({
 
   // Once the blocks load, select the group's persisted outputs that still exist. A stale one (its
   // block or path removed) drops out, and the user picks again before saving.
-  if (!outputsHydrated && existingGroup?.outputs.length && outputGroups.length > 0) {
+  if (
+    !outputsHydrated &&
+    existingGroup?.workflowId === selectedWorkflowId &&
+    existingGroup.outputs.length &&
+    outputGroups.length > 0
+  ) {
     const persisted =
       config.mode === 'edit-output' && existingColumn
         ? existingGroup.outputs.filter(
@@ -261,8 +269,10 @@ function WorkflowPanelForm({
   function selectWorkflow(workflowId: string) {
     if (workflowId === selectedWorkflowId) return
     setSelectedWorkflowId(workflowId)
-    // Outputs and input fields belong to the workflow they were read from.
+    // Output and input picks belong to the workflow they were read from; the new one re-hydrates.
     setSelectedOutputs([])
+    setOutputsHydrated(false)
+    setInputMappings(seedInputMappings(workflowId))
     setInputMappingsHydrated(false)
   }
 
@@ -289,26 +299,24 @@ function WorkflowPanelForm({
         const newPick = orderedOutputs[0]
         if (!newPick) throw new Error('Pick an output')
         const renamed = trimmedName !== existingColumn.name
-        if (renamed) {
-          await updateColumn.mutateAsync({
-            columnName: existingColumn.name,
-            updates: { name: trimmedName },
-          })
-          onColumnRename?.(existingColumn.name, trimmedName)
-        }
-        // The server swaps the mapping and clears the column, so the next run fills it from the new
-        // source.
-        const targetColumnName = renamed ? trimmedName : existingColumn.name
+        // One write: the server renames the column and swaps its mapping in one transaction, then
+        // clears the column so the next run fills it from the new source.
         await updateWorkflowGroup.mutateAsync({
           groupId: existingGroup.id,
           workflowId: selectedWorkflowId,
           name: existingGroup.name,
           dependencies,
           mappingUpdates: [
-            { columnName: targetColumnName, blockId: newPick.blockId, path: newPick.path },
+            {
+              columnName: getColumnId(existingColumn),
+              blockId: newPick.blockId,
+              path: newPick.path,
+              newName: renamed ? trimmedName : undefined,
+            },
           ],
         })
-        toast.success(`Saved "${targetColumnName}"`)
+        if (renamed) onColumnRename?.(existingColumn.name, trimmedName)
+        toast.success(`Saved "${trimmedName}"`)
       } else if (existingGroup) {
         const taken = new Set(allColumns.map((column) => column.name))
         const fullOutputs: WorkflowGroupOutput[] = []
@@ -382,7 +390,7 @@ function WorkflowPanelForm({
       // Other failures are already raised by the mutation's own notice.
       if (!isValidationError(error)) return
       const nameIssue =
-        findValidationIssue(error, ['updates', 'name']) ??
+        findValidationIssue(error, ['newName']) ??
         findValidationIssue(error, ['name']) ??
         findValidationIssue(error, ['columnName'])
       if (nameIssue) setNameError(nameIssue.message)
@@ -390,8 +398,7 @@ function WorkflowPanelForm({
     }
   }
 
-  const pending =
-    addWorkflowGroup.isPending || updateWorkflowGroup.isPending || updateColumn.isPending
+  const pending = addWorkflowGroup.isPending || updateWorkflowGroup.isPending
   // Auto-run fires only once a dependency fills, so it needs at least one.
   const depsValid = !autoRun || deps.length > 0
   const title =

@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import { meeting, meetingShare, user } from '@sim/db/schema'
 import { and, asc, eq, isNull } from 'drizzle-orm'
-import { acquireSharedOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireSharedOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {

@@ -26,7 +26,7 @@ import {
   PROVIDER_SECTIONS,
   PROVIDERS,
 } from '@/app/(product)/_components/workspace/settings/sections/byok/providers'
-import { type BYOKProviderId, MAX_BYOK_KEYS_PER_PROVIDER } from '@/app/(product)/_lib/data/byok'
+import { type BYOKProviderId, maxByokKeysForProvider } from '@/app/(product)/_lib/data/byok'
 import { plural } from '@/app/(product)/_lib/shared/plural'
 
 /** A stored key, in rotation order within its provider. */
@@ -58,8 +58,8 @@ interface SaveKeyParams {
 export interface ByokKeyActions {
   keysByProvider: ReadonlyMap<string, readonly ByokManagerKey[]>
   capabilities: ByokManagerCapabilities
-  /** Usage copy that replaces the key dialog's default. */
-  keyUsageDescription?: string
+  /** Usage copy that replaces the key dialog's default for a provider. */
+  keyUsageDescription?: (providerId: BYOKProviderId) => string
   /** The consequence of deleting a provider's last key. */
   lastKeyDeleteMessage: string
   isDeleting: boolean
@@ -73,6 +73,16 @@ const NO_KEYS: readonly ByokManagerKey[] = []
 
 function providerName(providerId: BYOKProviderId): string {
   return PROVIDERS.find((provider) => provider.id === providerId)?.name ?? 'provider'
+}
+
+/** A provider whose entry is a server the workspace runs: a base URL and an optional key. */
+function isEndpoint(provider: ByokProvider): boolean {
+  return provider.baseUrlPlaceholder !== undefined
+}
+
+/** What a stored entry shows: an endpoint's server beside its key. */
+function keyDescription(key: ByokManagerKey): string {
+  return key.baseUrl ? `${key.baseUrl} · ${key.maskedKey || 'No API key'}` : key.maskedKey
 }
 
 interface KeyDialogProps {
@@ -89,16 +99,19 @@ function KeyDialog({ provider, existing, description, onSave, onClose }: KeyDial
   const [apiKey, setApiKey] = useState('')
   const [baseUrl, setBaseUrl] = useState(existing?.baseUrl ?? '')
   const [name, setName] = useState(existing?.name ?? '')
-  const endpoint = provider.baseUrlPlaceholder !== undefined
+  const endpoint = isEndpoint(provider)
   return (
     <Dialog
       open
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
-      title={`${existing ? 'Update' : 'Add'} ${provider.name} API key`}
+      title={`${existing ? 'Update' : 'Add'} ${provider.name} ${endpoint ? 'endpoint' : 'API key'}`}
       description={
-        description ?? `Requests round-robin across every ${provider.name} key, stored encrypted`
+        description ??
+        (endpoint
+          ? `${provider.name} requests go to this server; its key is stored encrypted`
+          : `Requests round-robin across every ${provider.name} key, stored encrypted`)
       }
       confirmLabel='Save'
       confirmDisabled={endpoint ? !baseUrl.trim() : !apiKey.trim()}
@@ -129,7 +142,9 @@ function KeyDialog({ provider, existing, description, onSave, onClose }: KeyDial
           required={!endpoint}
           optional={endpoint}
           name='byok_api_key'
-          placeholder={provider.placeholder}
+          placeholder={
+            endpoint && existing ? 'Leave blank to keep the current key' : provider.placeholder
+          }
           value={apiKey}
           onChange={setApiKey}
         />
@@ -174,7 +189,7 @@ function useKeyDialogs({
         <KeyDialog
           provider={editing.provider}
           existing={editing.key}
-          description={keyUsageDescription}
+          description={keyUsageDescription?.(editing.provider.id)}
           onSave={onSaveKey}
           onClose={() => setEditing(null)}
         />
@@ -276,7 +291,7 @@ export function ByokProviderList({
                       {keys.length === 0 ? (
                         capabilities.add && (
                           <Button size='sm' onClick={() => edit(provider)}>
-                            Add key
+                            {isEndpoint(provider) ? 'Add endpoint' : 'Add key'}
                           </Button>
                         )
                       ) : (
@@ -325,15 +340,17 @@ export function ByokProviderKeys({ providerId, onBack, actions }: ByokProviderKe
   const provider = PROVIDERS.find((candidate) => candidate.id === providerId)
   if (!provider) return null
   const keys = providerKeys(provider.id)
+  const endpoint = isEndpoint(provider)
+  const maxKeys = maxByokKeysForProvider(provider.id)
   const addKey = capabilities.add ? (
     <Button
       size='sm'
       iconLeft='I074'
-      disabled={keys.length >= MAX_BYOK_KEYS_PER_PROVIDER}
-      disabledReason='Key limit reached'
+      disabled={keys.length >= maxKeys}
+      disabledReason={endpoint ? 'Update the endpoint instead' : 'Key limit reached'}
       onClick={() => edit(provider)}
     >
-      Add key
+      {endpoint ? 'Add endpoint' : 'Add key'}
     </Button>
   ) : undefined
 
@@ -343,14 +360,26 @@ export function ByokProviderKeys({ providerId, onBack, actions }: ByokProviderKe
         backLabel='BYOK'
         onBack={onBack}
         title={provider.name}
-        description='Requests round-robin across these keys, stored encrypted'
+        description={
+          endpoint
+            ? 'Requests go to this server; its key is stored encrypted'
+            : 'Requests round-robin across these keys, stored encrypted'
+        }
       />
       <SettingsList
-        title='Keys'
-        empty={keys.length === 0 ? { title: 'No keys yet', action: addKey } : undefined}
+        title={endpoint ? 'Endpoint' : 'Keys'}
+        empty={
+          keys.length === 0
+            ? { title: endpoint ? 'No endpoint yet' : 'No keys yet', action: addKey }
+            : undefined
+        }
       >
         {keys.map((key) => (
-          <SettingsRow key={key.id} label={key.name ?? 'Unnamed key'} description={key.maskedKey}>
+          <SettingsRow
+            key={key.id}
+            label={key.name ?? (endpoint ? 'Unnamed endpoint' : 'Unnamed key')}
+            description={keyDescription(key)}
+          >
             {(capabilities.update || capabilities.delete) && (
               <>
                 {capabilities.update && (
@@ -373,8 +402,12 @@ export function ByokProviderKeys({ providerId, onBack, actions }: ByokProviderKe
         ))}
         {addKey && (
           <SettingsRow
-            label='New key'
-            description={`Up to ${plural(MAX_BYOK_KEYS_PER_PROVIDER, 'key')} per provider`}
+            label={endpoint ? 'New endpoint' : 'New key'}
+            description={
+              endpoint
+                ? 'One endpoint for this provider'
+                : `Up to ${plural(maxKeys, 'key')} per provider`
+            }
           >
             {addKey}
           </SettingsRow>

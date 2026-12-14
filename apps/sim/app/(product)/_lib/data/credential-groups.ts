@@ -9,6 +9,8 @@ import {
 import { getOrganizationAccountWorkspaceAccess } from '@/lib/credential-groups/application/organization-access'
 import { listOrganizationAccountPeople } from '@/lib/credential-groups/application/organization-account-management'
 import { getOrganizationAccountsSettings } from '@/lib/credential-groups/application/organization-accounts'
+import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
+import { getCredentialGroupProviderId } from '@/lib/credential-groups/providers'
 import type { CredentialGroupManagement } from '@/app/(product)/_lib/data/credential-group-actions'
 import type { CredentialGroupsData } from '@/app/(product)/_lib/data/models/connected-accounts'
 import { asRouteResponse, requireSessionViewer } from '@/app/(product)/_lib/data/server-read'
@@ -116,6 +118,19 @@ export async function readCredentialGroups(
         workspaceId: grant.workspaceId,
         types: grant.access.mode === 'all' ? 'all' : grant.access.credentialTypes,
       })) ?? [],
+    connectLinks: group
+      ? Object.fromEntries(
+          group.options
+            .filter((option) => option.status === 'active')
+            .map((option) => [
+              `oauth:${option.provider}`,
+              buildCredentialGroupConnectUrl({
+                publicId: group.publicId,
+                provider: getCredentialGroupProviderId(option.provider),
+              }),
+            ])
+        )
+      : undefined,
   }
   return { data, management, state: dehydrate(queryClient) }
 }

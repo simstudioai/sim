@@ -1,6 +1,5 @@
 export type { WorkspacePermission, WorkspaceTeammate } from '@/lib/api/contracts/workspaces'
 export { useSession } from '@/lib/auth/client'
-export { isEnterprise } from '@/lib/billing/plan-helpers'
 export { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 export { buildInviteFailureMessage } from '@/lib/invitations/error-messages'
 export { quickValidateEmail } from '@/lib/messaging/email/validation'

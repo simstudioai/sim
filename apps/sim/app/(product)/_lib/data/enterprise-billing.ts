@@ -35,15 +35,13 @@ export function useEnterprisePaymentMethod(organizationId: string, canManage: bo
   const autoPay = method.data?.collectionMethod === 'charge_automatically'
   const description = !canManage
     ? 'Managed by organization admins'
-    : method.isError
-      ? 'Couldn’t load how this contract pays'
-      : method.isPending
-        ? undefined
-        : autoPay
-          ? `Auto-pay · ${method.data?.paymentMethod?.label ?? 'payment method on file'}`
-          : method.isConfirmingAutoPay
-            ? 'Confirming payment method…'
-            : 'Paid by invoice. Add a card or US bank account to pay renewals, seats and overage automatically'
+    : method.isPending
+      ? undefined
+      : autoPay
+        ? `Auto-pay · ${method.data?.paymentMethod?.label ?? 'payment method on file'}`
+        : method.isConfirmingAutoPay
+          ? 'Confirming payment method…'
+          : 'Paid by invoice. Add a card or US bank account to pay renewals, seats and overage automatically'
   return {
     canManage,
     description,
@@ -51,7 +49,9 @@ export function useEnterprisePaymentMethod(organizationId: string, canManage: bo
     promptAutoPay: canManage && method.isSuccess && !autoPay,
     actionLabel: autoPay ? 'Update' : 'Set up auto-pay',
     actionDisabled: !method.isSuccess || start.isPending,
+    /** A failed read replaces the row with a notice the admin can retry. */
     failed: canManage && method.isError,
+    retrying: method.isFetching,
     retry: () => void method.refetch(),
     setUp: () => {
       const returnUrl = new URL(window.location.href)

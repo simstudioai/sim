@@ -18,12 +18,7 @@ import {
   collectSelectedFolders,
   collectWorkflowsInFolder,
   createLogger,
-  downloadFile,
-  exportFolderToZip,
-  extractWorkflowsFromFiles,
-  extractWorkflowsFromZip,
   type FailedItem,
-  fetchWorkflowsForExport,
   folderKeys,
   generateCreativeWorkflowName,
   generateFolderName,
@@ -32,8 +27,7 @@ import {
   getFolderMap,
   getWorkflows,
   invalidateWorkflowLists,
-  persistImportedWorkflow,
-  sanitizePathSegment,
+  loadImportExport,
   toastFailedItems,
   useCreateWorkflow,
   useDuplicateWorkflowMutation,
@@ -300,6 +294,8 @@ export function useWorkflowListOperations(workspaceId: string) {
           getChildFolders(folders, folderId).map((child) => child.id),
           folders
         )
+        const { downloadFile, exportFolderToZip, fetchWorkflowsForExport, sanitizePathSegment } =
+          await loadImportExport()
         const { exported, failed } = await fetchWorkflowsForExport(workflowsToExport)
         const zipBlob = await exportFolderToZip(folder.name, exported, subfolders, (failure) =>
           failed.push(failure)
@@ -324,6 +320,7 @@ export function useWorkflowListOperations(workspaceId: string) {
 
   const importSingleWorkflow = useCallback(
     async (content: string, filename: string, folderId?: string, sortOrder?: number) => {
+      const { persistImportedWorkflow } = await loadImportExport()
       const result = await persistImportedWorkflow({
         content,
         filename,
@@ -360,6 +357,8 @@ export function useWorkflowListOperations(workspaceId: string) {
       input.value = ''
       setIsImporting(true)
       try {
+        const { extractWorkflowsFromFiles, extractWorkflowsFromZip, sanitizePathSegment } =
+          await loadImportExport()
         const hasZip = fileArray.some((file) => file.name.toLowerCase().endsWith('.zip'))
         const jsonFiles = fileArray.filter((file) => file.name.toLowerCase().endsWith('.json'))
         const importedWorkflowIds: string[] = []

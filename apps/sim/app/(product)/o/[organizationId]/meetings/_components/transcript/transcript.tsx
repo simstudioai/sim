@@ -13,15 +13,16 @@ import { PageColumn } from '@sim/emcn-platform/page-column'
 import { escapeRegExp } from '@sim/utils/string'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
+import { VirtualSpacer } from '@/app/(product)/_components/workspace/resource-table/virtual-rows'
 import { type TranscriptView, useTranscriptView } from '@/app/(product)/_lib/data/meetings'
 import {
   dividerText,
   type LiveTranscript,
   lineKey,
+  type Meeting,
   speakerName,
   TRANSCRIPT_UNAVAILABLE,
   type TranscriptRow,
-  type Meeting,
 } from '@/app/(product)/_lib/data/meetings-model'
 import styles from '@/app/(product)/o/[organizationId]/meetings/_components/transcript/transcript.module.css'
 
@@ -92,11 +93,14 @@ interface TranscriptListProps {
   /** The line to bring into view and mark. */
   line: number | null
   onLineSelect: (seq: number) => void
-  /** Keeps to the latest line, until the reader scrolls up to read another. */
+  /** Keeps to the latest line, until the reader scrolls up or picks a line to read another. */
   follow: boolean
 }
 
-/** The transcript's rows, windowed in their own scroller, with what is being said after them. */
+/**
+ * The transcript's rows, windowed in their own scroller, with what is being said after them. While
+ * it follows, it stays on the latest line as lines arrive and as the room around it changes.
+ */
 function TranscriptList({ view, search, line, onLineSelect, follow }: TranscriptListProps) {
   const { rows, saying, microphone } = view
   const scroller = useRef<HTMLDivElement>(null)
@@ -115,54 +119,71 @@ function TranscriptList({ view, search, line, onLineSelect, follow }: Transcript
     () => rows.findIndex(({ key }) => key === selectedKey),
     [rows, selectedKey]
   )
+  /** The picked line the reader went back to the latest from; any other picked line holds. */
+  const [releasedKey, setReleasedKey] = useState<string | null>(null)
+  const held = selectedIndex >= 0 && releasedKey !== selectedKey
+  const following = follow && atLatest && !held
 
   useEffect(() => {
-    if (selectedIndex >= 0) virtualizer.scrollToIndex(selectedIndex, { align: 'center' })
-  }, [selectedIndex, virtualizer])
+    if (held) virtualizer.scrollToIndex(selectedIndex, { align: 'center' })
+  }, [held, selectedIndex, virtualizer])
 
-  const following = follow && atLatest && selectedIndex < 0
+  // New lines, and anything taking room from the scroller, would push the latest out of view.
   useLayoutEffect(() => {
     const element = scroller.current
-    if (following && element) element.scrollTop = element.scrollHeight
-  }, [following, rows.length, saying])
+    if (!following || !element) return
+    const pin = () => {
+      element.scrollTop = element.scrollHeight
+    }
+    pin()
+    const observer = new ResizeObserver(pin)
+    observer.observe(element)
+    if (element.firstElementChild) observer.observe(element.firstElementChild)
+    return () => observer.disconnect()
+  }, [following])
 
-  const jumpToLatest = () => {
-    const element = scroller.current
-    if (element) element.scrollTop = element.scrollHeight
+  /** The button goes once it is used, so a keyboard reader carries on from the list. */
+  const jumpToLatest = (fromKeyboard: boolean) => {
+    setReleasedKey(selectedKey)
     setAtLatest(true)
+    if (fromKeyboard) scroller.current?.focus()
   }
 
   /** Choosing the line already chosen changes nothing to scroll for, so it is centered here. */
   const selectLine = (seq: number) => {
+    setReleasedKey(null)
     if (seq === line && selectedIndex >= 0)
       virtualizer.scrollToIndex(selectedIndex, { align: 'center' })
     onLineSelect(seq)
   }
 
+  const items = virtualizer.getVirtualItems()
+  const spaceBefore = items[0]?.start ?? 0
+  const spaceAfter = virtualizer.getTotalSize() - (items.at(-1)?.end ?? 0)
+
   return (
     <div className={styles.frame}>
       <div
         ref={edges}
+        tabIndex={-1}
         className={styles.scroller}
         onScroll={(event) => {
-          const element = event.currentTarget
-          setAtLatest(element.scrollHeight - element.clientHeight - element.scrollTop < FOLLOW_SLACK)
+          const { scrollHeight, clientHeight, scrollTop } = event.currentTarget
+          setAtLatest(scrollHeight - clientHeight - scrollTop < FOLLOW_SLACK)
         }}
       >
         <PageColumn>
-          <div role='list' className={styles.rows} style={{ blockSize: virtualizer.getTotalSize() }}>
-            {virtualizer.getVirtualItems().map((item) => {
+          <ol className={styles.rows}>
+            <VirtualSpacer blockSize={spaceBefore} />
+            {items.map((item) => {
               const row = rows[item.index]
               if (!row) return null
               return (
-                <div
+                <li
                   key={item.key}
                   ref={virtualizer.measureElement}
                   data-index={item.index}
-                  role='listitem'
                   aria-current={item.index === selectedIndex || undefined}
-                  className={styles.row}
-                  style={{ transform: `translateY(${item.start}px)` }}
                 >
                   <TranscriptRowView
                     row={row}
@@ -170,10 +191,11 @@ function TranscriptList({ view, search, line, onLineSelect, follow }: Transcript
                     selected={item.index === selectedIndex}
                     onSelect={selectLine}
                   />
-                </div>
+                </li>
               )
             })}
-          </div>
+            <VirtualSpacer blockSize={spaceAfter} />
+          </ol>
           {saying.map(({ track, text }) => (
             <div key={track} className={styles.line} data-first='' data-saying=''>
               <span className={styles.time} />
@@ -188,9 +210,13 @@ function TranscriptList({ view, search, line, onLineSelect, follow }: Transcript
           <LoadMoreFooter state={view.loadMore} />
         </PageColumn>
       </div>
-      {follow && !atLatest && (
+      {follow && !following && (
         <div className={styles.jump}>
-          <Button variant='outline' iconLeft='I102' onClick={jumpToLatest}>
+          <Button
+            variant='outline'
+            iconLeft='I102'
+            onClick={(event) => jumpToLatest(event.detail === 0)}
+          >
             Jump to latest
           </Button>
         </div>
@@ -214,7 +240,13 @@ interface TranscriptProps {
  * line's time as its link. A meeting this Mac is recording follows the latest line as it is heard.
  * Copy reads in the whole transcript first.
  */
-export function Transcript({ organizationId, meeting, line, onLineChange, heard }: TranscriptProps) {
+export function Transcript({
+  organizationId,
+  meeting,
+  line,
+  onLineChange,
+  heard,
+}: TranscriptProps) {
   const [search, setSearch] = useState('')
   const query = search.trim()
   const view = useTranscriptView(organizationId, meeting, { heard, search, line })
@@ -227,7 +259,9 @@ export function Transcript({ organizationId, meeting, line, onLineChange, heard 
   if (!view.hasLines && !view.saying.length) {
     if (view.status === 'pending') return null
     if (view.status === 'error')
-      return <FailureNotice message='The transcript could not be loaded.' onRetry={view.readMissing} />
+      return (
+        <FailureNotice message='The transcript could not be loaded.' onRetry={view.readMissing} />
+      )
     return (
       <EmptyState
         title={view.inProgress ? 'Nothing transcribed yet' : 'Nothing was transcribed'}

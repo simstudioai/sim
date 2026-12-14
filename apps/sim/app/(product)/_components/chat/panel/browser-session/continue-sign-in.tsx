@@ -55,14 +55,13 @@ export function continueSignInActions(
 /**
  * What the notice says about a handoff. A failed or empty bring-back explains
  * itself first; once something came back, the reloaded page shows whether the
- * sign-in took, so the notice only offers to bring it back again.
+ * sign-in took, so the notice only offers to bring it back again. A bring-back
+ * in flight adds no copy: its button is disabled until it settles.
  */
 function pendingMessage(
   { site, browserLabel, broughtBack }: BrowserPendingSignIn,
-  importing: boolean,
   outcome: BrowserBringBackResult | null
 ): string {
-  if (importing) return `Checking ${browserLabel} for your ${site} sign-in...`
   if (outcome?.error === 'keychain-unavailable') {
     return `Failed to read ${browserLabel}’s sign-ins. Try again and choose Always Allow when macOS asks.`
   }
@@ -84,11 +83,9 @@ function pendingMessage(
 
 /** After a failed or empty bring-back the next one is a retry. */
 function bringBackLabel(
-  { browserLabel, broughtBack }: BrowserPendingSignIn,
-  importing: boolean,
+  { broughtBack }: BrowserPendingSignIn,
   outcome: BrowserBringBackResult | null
 ): string {
-  if (importing) return `Checking ${browserLabel}...`
   if (outcome && (outcome.error || outcome.cookiesImported === 0)) return 'Try again'
   return broughtBack ? 'Bring back again' : 'Bring sign-in back'
 }
@@ -103,11 +100,11 @@ export function ContinueSignInNotice({ signIn }: ContinueSignInNoticeProps) {
   if (pending)
     return (
       <InlineNotice
-        message={pendingMessage(pending, importing, bringBackOutcome)}
+        message={pendingMessage(pending, bringBackOutcome)}
         action={
           <>
             <Button size='sm' disabled={importing} onClick={() => void signIn.bringBack()}>
-              {bringBackLabel(pending, importing, bringBackOutcome)}
+              {bringBackLabel(pending, bringBackOutcome)}
             </Button>
             <Button size='sm' onClick={signIn.cancel}>
               {pending.broughtBack ? 'Done' : 'Cancel'}

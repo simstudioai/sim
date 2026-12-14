@@ -964,14 +964,13 @@ async function askScenarios(): Promise<void> {
     const chatId = await openChat(organization, owner, meeting.id)
     const ordinary = await organization.chat(owner)
     await ask({ organization, person: owner, chatId: ordinary, rounds: [{ text: 'Ordinary.' }] })
-    for (const path of [
-      `/api/mothership/chats?organizationId=${organization.id}`,
-      '/api/copilot/chats',
-    ]) {
-      const list = JSON.stringify(await ok(owner, 'GET', path))
-      assert(list.includes(ordinary), `${path} does not list an ordinary chat`)
-      assert(!list.includes(chatId), `${path} lists a chat about a meeting`)
-    }
+    const path = `/api/mothership/chats?organizationId=${organization.id}`
+    const list = JSON.stringify(await ok(owner, 'GET', path))
+    assert(list.includes(ordinary), `${path} does not list an ordinary chat`)
+    assert(!list.includes(chatId), `${path} lists a chat about a meeting`)
+    /** Older desktop trays list only chats with a workspace, so an organization chat is absent. */
+    const tray = JSON.stringify(await ok(owner, 'GET', '/api/copilot/chats'))
+    assert(!tray.includes(chatId), 'The tray of older desktop shells lists a chat about a meeting')
     const agentChat = await organization.chat(owner, 'agent')
     const recall = await asWorker(
       '/api/mothership/chats/recall',
@@ -1169,9 +1168,8 @@ async function oldSimScenarios(): Promise<void> {
       assert.equal(modelRequests, asked, 'It reached the model')
       const list = await ok(owner, 'GET', `/api/mothership/chats?organizationId=${organization.id}`)
       assert(!JSON.stringify(list).includes(chatId), 'It is listed')
-      /** This list never looked at what a chat is; it shows its owner their own chat's title. */
       const tray = JSON.stringify(await ok(owner, 'GET', '/api/copilot/chats'))
-      observations.trayOfOldSimShowsTitle = tray.includes(title)
+      assert(!tray.includes(title), 'The tray of older desktop shells lists it')
     }
   )
   await ordinaryConversation()

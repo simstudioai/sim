@@ -12,6 +12,7 @@ import { Icon } from '@sim/emcn/icon'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
 import { parseAsString, useQueryState } from 'nuqs'
+import { toast } from '@/lib/toast/sink'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import {
   ActionRow,
@@ -32,6 +33,20 @@ import {
   credentialProviderIconId,
   type DatabricksConfiguration,
 } from '@/app/(product)/_lib/data/models/connected-accounts'
+
+/**
+ * Copies an integration's stable connect link. It carries no secret: whoever opens it signs in and
+ * reaches only their own enrollment.
+ */
+function copyConnectLink(url: string) {
+  void navigator.clipboard.writeText(url).then(
+    () =>
+      toast.success('Link copied', {
+        description: 'Works for organization members and people you’ve asked to connect.',
+      }),
+    () => toast.error('Could not copy the link')
+  )
+}
 
 interface GroupProvidersProps {
   data: CredentialGroupsData
@@ -122,6 +137,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
   const [choice, setChoice] = useState<string | null>(null)
   const [configuration, setConfiguration] = useState<CredentialProvider>()
   const [removing, setRemoving] = useState<CredentialProvider>()
+  const [reapplying, setReapplying] = useState(false)
   const configured = data.catalog.filter((item) => data.configured.includes(item.key))
   const available = data.catalog.filter((item) => !data.configured.includes(item.key))
   const visible = configured.filter((item) =>
@@ -177,39 +193,51 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
         )
       ) : (
         <SettingsSurface>
-          {visible.map((item) => (
-            <SettingsRow
-              key={item.key}
-              leading={<Icon providerId={credentialProviderIconId(item)} />}
-              label={item.name}
-            >
-              <ActionRow>
-                {(item.provider === 'slack' || item.provider === 'databricks') && (
-                  <Button size='sm' onClick={() => setConfiguration(item)}>
-                    Configure
-                  </Button>
-                )}
-                <Menu
-                  icon='I108'
-                  label={`${item.name} actions`}
-                  actions={[
-                    {
-                      id: 'remove',
-                      label: 'Remove',
-                      destructive: true,
-                      onSelect: () => setRemoving(item),
-                    },
-                  ]}
-                />
-              </ActionRow>
-            </SettingsRow>
-          ))}
+          {visible.map((item) => {
+            const connectLink = data.connectLinks?.[item.key]
+            return (
+              <SettingsRow
+                key={item.key}
+                leading={<Icon providerId={credentialProviderIconId(item)} />}
+                label={item.name}
+              >
+                <ActionRow>
+                  {(item.provider === 'slack' || item.provider === 'databricks') && (
+                    <Button size='sm' onClick={() => setConfiguration(item)}>
+                      Configure
+                    </Button>
+                  )}
+                  <Menu
+                    icon='I108'
+                    label={`${item.name} actions`}
+                    actions={[
+                      ...(connectLink
+                        ? [
+                            {
+                              id: 'copy-link',
+                              label: 'Copy connect link',
+                              onSelect: () => copyConnectLink(connectLink),
+                            },
+                          ]
+                        : []),
+                      {
+                        id: 'remove',
+                        label: 'Remove',
+                        destructive: true,
+                        onSelect: () => setRemoving(item),
+                      },
+                    ]}
+                  />
+                </ActionRow>
+              </SettingsRow>
+            )
+          })}
           {configured.some((item) => item.method === 'oauth') && (
             <SettingsRow
               label='App configurations'
               description='Apply this deployment’s current app settings; accounts whose app changed reconnect'
             >
-              <Button size='sm' onClick={() => void actions.updateConfigurations()}>
+              <Button size='sm' onClick={() => setReapplying(true)}>
                 Update configurations
               </Button>
             </SettingsRow>
@@ -248,6 +276,16 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
           onSave={actions.saveDatabricks}
         />
       )}
+      <AlertDialog
+        target={reapplying}
+        onClose={() => setReapplying(false)}
+        title='Update configurations'
+        description='This updates every integration. Some accounts may need to reconnect.'
+        confirmLabel='Update'
+        pendingLabel='Updating…'
+        safe
+        onConfirm={() => actions.updateConfigurations()}
+      />
       <AlertDialog
         target={removing}
         onClose={() => setRemoving(undefined)}

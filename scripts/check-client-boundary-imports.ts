@@ -120,11 +120,7 @@ const DEPLOYMENT_SHAPE_MODULE = path.join(APP_DIR, 'lib/core/config/deployment-s
  * of `app/`, as `file:flag`. Shrink-only: move one to `useDeploymentShape()` and delete its entry;
  * an entry that no longer matches fails, so the list cannot hide a new read.
  */
-const DEPLOYMENT_SHAPE_BASELINE: ReadonlySet<string> = new Set([
-  'app/(auth)/components/sso-login-button.tsx:isSsoEnabled',
-  'app/(auth)/login/login-form.tsx:isSsoEnabled',
-  'app/(auth)/signup/signup-form.tsx:isSsoEnabled',
-])
+const DEPLOYMENT_SHAPE_BASELINE: ReadonlySet<string> = new Set<string>()
 
 /** Splits found `file:flag` reads into those the baseline does not hold and its stale entries. */
 export function ratchetDeploymentShape(found: readonly string[], baseline: ReadonlySet<string>) {

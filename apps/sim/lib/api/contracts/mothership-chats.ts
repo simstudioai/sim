@@ -350,6 +350,32 @@ export const listMothershipChatsContract = defineRouteContract({
   },
 })
 
+const desktopTrayChatSchema = z.object({
+  id: z.string(),
+  title: z.string().nullable(),
+  workspaceId: z.string(),
+  activeStreamId: z.string().nullable(),
+  lastSeenAt: dateStringSchema.nullable(),
+  updatedAt: dateStringSchema,
+})
+export type DesktopTrayChat = z.output<typeof desktopTrayChatSchema>
+
+/**
+ * The Recent chats of desktop shells older than the organization-surface tray, in the shape those
+ * shells parse: each chat opens at `/workspace/<workspaceId>/chat/<id>`.
+ */
+export const listDesktopTrayChatsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/copilot/chats',
+  response: {
+    mode: 'json',
+    schema: z.object({
+      success: z.literal(true),
+      chats: z.array(desktopTrayChatSchema),
+    }),
+  },
+})
+
 export const updateMothershipChatContract = defineRouteContract({
   method: 'PATCH',
   path: '/api/mothership/chats/[chatId]',

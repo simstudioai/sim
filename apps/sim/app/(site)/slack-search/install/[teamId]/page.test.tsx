@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { authMockFns } from '@sim/testing'
 import { createRouteContext } from '@sim/testing/helpers/http'
+import { emcnMock } from '@sim/testing/mocks/emcn.mock'
 import { setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -8,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({ app: vi.fn() }))
 vi.mock('@sim/emcn-legacy', () => ({
+  ...emcnMock,
   ChipLink: ({ children, href }: ComponentProps<'a'>) => <a href={href}>{children}</a>,
 }))
 vi.mock('@/app/(auth)/components', () => ({

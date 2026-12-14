@@ -1,10 +1,11 @@
 import { scimConnection } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
-import { idMock, idMockFns } from '@sim/testing/mocks/id.mock'
 import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
+import { idMock, idMockFns } from '@sim/testing/mocks/id.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoistedMocks = vi.hoisted(() => ({
@@ -18,6 +19,7 @@ const hoistedMocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 vi.mock('@sim/utils/id', () => idMock)
 vi.mock('@/ee/scim/lib/projection/auto-map', () => ({
   autoMapPermissionGroupByName: hoistedMocks.autoMap,
@@ -46,7 +48,7 @@ idMockFns.mockGenerateId.mockReturnValue('run-1')
 
 const mocks = {
   ...hoistedMocks,
-  acquireLock: organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
+  acquireLock: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
 }
 
 const NOW = new Date('2026-03-01T12:00:00.000Z')

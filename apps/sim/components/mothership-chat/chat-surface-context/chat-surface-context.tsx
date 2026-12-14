@@ -13,11 +13,8 @@ import {
 import { noop } from '@sim/utils/helpers'
 import type { SearchIntegrationConnectionProps } from '@/components/mothership-chat/message-content/components/special-tags/search-integration-connection'
 import type { ShareDialogProps } from '@/components/share-modal'
-import type {
-  MessageActionsModel,
-  PageContextDialogProps,
-  WorkspaceResourceRef,
-} from '@/lib/mothership/chat/types'
+import type { MessageActionsModel, PageContextDialogProps } from '@/lib/mothership/chat/types'
+import type { WorkspaceResourceRef } from '@/lib/mothership/resources/types'
 import { inter } from '@/app/_styles/fonts/inter/inter'
 
 /**

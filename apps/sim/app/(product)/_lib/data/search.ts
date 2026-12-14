@@ -10,7 +10,6 @@ import { useChatHandoff } from '@/app/(product)/_lib/data/chat-handoff'
 import type { CommandSearch, CommandSearchRow } from '@/app/(product)/_lib/data/models/search'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { useWorkspaceKnowledgeSearch } from '@/hooks/queries/kb/knowledge'
-import { useRecordSearchHistory } from '@/hooks/queries/search-history'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { useSearchHistoryActions } from '@/hooks/sim-search/source-history'
 
@@ -29,8 +28,7 @@ export function useLiveCommandSearch(): CommandSearch | null {
   const { data: session } = useSession()
   const userId = session?.user?.id ?? ''
   const queryClient = useQueryClient()
-  const record = useRecordSearchHistory(organizationId, userId)
-  const { recordOpen } = useSearchHistoryActions()
+  const { recordQuery, recordSource, recordOpen } = useSearchHistoryActions()
   const chat = useChatHandoff()
   const [query, setQuery] = useState('')
   const scope = useMemo<ResourceScope>(
@@ -70,7 +68,7 @@ export function useLiveCommandSearch(): CommandSearch | null {
     submit: (next) => {
       const value = next.trim()
       if (!value) return
-      record.mutate({ kind: 'query', query: value })
+      recordQuery(value)
       if (value !== query) return setQuery(value)
       void queryClient.invalidateQueries({
         queryKey: knowledgeKeys.searchQuery(resourceScopeKey(scope), value, userId),
@@ -78,14 +76,7 @@ export function useLiveCommandSearch(): CommandSearch | null {
     },
     open: (row) => {
       recordOpen(row.connectorType, 'search')
-      record.mutate({
-        kind: 'source',
-        source: {
-          url: row.url,
-          title: row.title,
-          ...(row.connectorType ? { connectorType: row.connectorType } : {}),
-        },
-      })
+      recordSource({ url: row.url, title: row.title, connectorType: row.connectorType })
       window.open(row.url, '_blank', 'noopener,noreferrer')
     },
     summarize: chat.available

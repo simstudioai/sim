@@ -10,13 +10,16 @@ import { describe, expect, it, vi } from 'vitest'
  */
 vi.mock('@/lib/auth/client', () => authClientMock)
 
+import {
+  credentialTagHasVisibleCard,
+} from '@/components/mothership-chat/message-content/components/special-tags/special-tags'
+import { formatUsageUpgradeTag } from '@/lib/billing/usage-upgrade'
 import type {
   ContentSegment,
   CredentialItemData,
   CredentialTagData,
-} from '@/components/mothership-chat/message-content/components/special-tags/special-tags'
+} from '@/lib/mothership/chat/special-tags'
 import {
-  credentialTagHasVisibleCard,
   formatCredentialSubmissionMessage,
   parseCredentialSubmissionMessage,
   parseCredentialSubmissionProgress,
@@ -24,8 +27,7 @@ import {
   parseQuestionTagBody,
   parseSpecialTags,
   SPECIAL_TAG_NAMES,
-} from '@/components/mothership-chat/message-content/components/special-tags/special-tags'
-import { formatUsageUpgradeTag } from '@/lib/billing/usage-upgrade'
+} from '@/lib/mothership/chat/special-tags'
 import { hydrateBlockVisibility } from '@/blocks/visibility/client'
 
 /**

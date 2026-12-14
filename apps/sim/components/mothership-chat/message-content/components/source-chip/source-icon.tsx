@@ -5,9 +5,9 @@ import { FileText } from '@sim/emcn-legacy/icons'
 import { stripVersionSuffix } from '@sim/utils/string'
 import { Favicon } from '@/components/favicon/favicon'
 import { GoogleDocsIcon, GoogleSheetsIcon, GoogleSlidesIcon } from '@/components/icons'
-import type { SourceTagData } from '@/components/mothership-chat/message-content/components/special-tags'
 import { siteHost } from '@/lib/favicon/url'
 import { blockTypeToIconMap } from '@/lib/integrations/icon-mapping'
+import type { SourceTagData } from '@/lib/mothership/chat/special-tags'
 import { BrandIcon, type StyleableIcon } from '@/blocks/brand-icon'
 
 /**

@@ -107,8 +107,6 @@ const NOT_PAGES = [
 const NO_PAGE_READS: Readonly<Record<string, string>> = {
   'workspace.create': 'the server sends the creation policy the create buttons read',
   'inbox.use': 'the Platform has no inbox page; every inbox route refuses on the server',
-  'integrations.manage':
-    "the server resolves the integration access the Connect pages and the organization surface's canConnectSearchIntegrations read",
   'organization.member_directory': 'the server leaves other members out of the rosters it returns',
   'cli.use': 'the CLI sign-in page exists only to approve, and shows the refusal in place',
   'oauth_apps.use': 'refused at OAuth consent; pages read the organization context instead',

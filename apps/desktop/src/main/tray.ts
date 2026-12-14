@@ -3,7 +3,7 @@ import { createLogger } from '@sim/logger'
 import { truncate } from '@sim/utils/string'
 import type { MenuItemConstructorOptions, NativeImage } from 'electron'
 import { app, Menu, nativeImage, session, Tray } from 'electron'
-import { newChatRoute } from '@/main/app-routes'
+import { newChatRoute, organizationIdFromRoute } from '@/main/app-routes'
 import { channelForOrigin } from '@/main/config'
 import { CHANNEL_IDENTITIES, type DesktopChannel } from '@/shared/channel-identity'
 
@@ -208,7 +208,10 @@ function addTrayEnvironmentSubscript(
     scaleFactor: TRAY_ICON_SCALE_FACTOR,
   })
 }
-/** The viewer's organization surface; with no organization named, the one they land in. */
+/**
+ * The viewer's organization surface: the organization the last route names, as New Chat opens, or
+ * with none named, the one they land in.
+ */
 const SURFACE_API_PATH = '/api/organizations/surface'
 /** The organization's chats, most recent first, as the web app's sidebar lists them. */
 const CHATS_API_PATH = '/api/mothership/chats'
@@ -262,7 +265,7 @@ function parseOrganizationId(payload: unknown): string | null {
 /**
  * Extracts tray-usable chats from the organization's chat list
  * (`GET /api/mothership/chats?organizationId=`), already sorted by recency server-side. Each opens
- * at its page in the organization: Search for an assistant chat, Chat otherwise.
+ * at its chat page in the organization.
  */
 export function parseRecentChats(
   payload: unknown,
@@ -492,7 +495,12 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
     // previous user's chat titles in the menu until someone signed back in.
     const signedOut = (response: { status: number }) =>
       response.status === 401 || response.status === 403
-    const surface = await read(SURFACE_API_PATH)
+    const lastOrganizationId = organizationIdFromRoute(deps.lastRoute())
+    const surface = await read(
+      lastOrganizationId
+        ? `${SURFACE_API_PATH}?${new URLSearchParams({ organizationId: lastOrganizationId })}`
+        : SURFACE_API_PATH
+    )
     if (signedOut(surface)) {
       return []
     }

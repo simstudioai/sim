@@ -6,13 +6,13 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/components/settings/primitives/settings-empty-state'
-import { SettingsPanel } from '@/components/settings/primitives/settings-panel'
 import {
   RESOURCE_LIST_STACK,
   SettingsResourceRow,
 } from '@/components/settings/primitives/settings-resource-row'
 import { SettingsSection } from '@/components/settings/primitives/settings-section/settings-section'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { AccessRequestReview } from '@/ee/access-requests/components/access-request-review'
 import {

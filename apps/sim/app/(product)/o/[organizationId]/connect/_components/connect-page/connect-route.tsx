@@ -4,9 +4,10 @@ import { type ReactNode, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { FailureNotice } from '@sim/emcn/status'
-import { usePathname, useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { SavedAccountModal } from '@/app/(product)/_components/service-account-modal/saved-account-modal'
+import { AccessRequired } from '@/app/(product)/_components/workspace/access-required/access-required'
 import {
   defaultIntegrationPaths,
   useIntegrationActions,
@@ -84,6 +85,7 @@ export function ConnectRoute({
 }: ConnectRouteProps) {
   const params = useSearchParams()
   const pathname = usePathname()
+  const router = useRouter()
   const hrefFor = usePlatformHref()
   const [pageView, setPageView] = useQueryStates(connectPageParams, {
     history: 'replace',
@@ -111,6 +113,14 @@ export function ConnectRoute({
   const accountHref = (id: string) => (credentialId: string) =>
     serialize(directory.appHref(id), { account: credentialId })
   const memberSettled = !member || Boolean(inventory.data || inventory.error)
+  /** The access prompt where the viewer's permission group hides the workspace's Integrations. */
+  const integrationsPrompt = directory.integrationsWithheld && workspace && (
+    <AccessRequired
+      workspaceId={workspace.id}
+      configKey='hideIntegrationsTab'
+      onRefresh={router.refresh}
+    />
+  )
   const memberPending = member && (inventory.isPending || policies.isPending)
 
   const failures = (
@@ -155,7 +165,7 @@ export function ConnectRoute({
   // A skill the URL opens waits for the permission group, so the index never shows first.
   if (!section && tab === 'skills' && resource && !restrictions.settled) return null
 
-  if (!section && tab === 'credentials' && account && workspace)
+  if (!section && tab === 'credentials' && account && workspace && !directory.integrationsWithheld)
     return (
       <ConnectPage back={{ href: indexHref }}>
         {failures}
@@ -238,6 +248,7 @@ export function ConnectRoute({
         <ConnectHeading handoff={handoff} />
         {connectionRequest}
         {failures}
+        {tab !== 'skills' && tab !== 'mcps' && integrationsPrompt}
         <IntegrationList
           integrations={integrations}
           workspaceApps={directory.summaries}
@@ -311,9 +322,18 @@ export function ConnectRoute({
       </ConnectPage>
     )
 
+  if (memberSettled && !integration && integrationsPrompt)
+    return (
+      <ConnectPage back={back}>
+        {failures}
+        {integrationsPrompt}
+      </ConnectPage>
+    )
+
   const workspaceApp =
     workspace &&
     workspaceDetail &&
+    !directory.integrationsWithheld &&
     workspaceDetail.access !== 'restricted' &&
     !connections.credentials.error
       ? {

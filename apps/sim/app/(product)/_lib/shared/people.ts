@@ -11,7 +11,6 @@ import type {
   PeopleImportBody,
   PersonBody,
 } from '@/lib/api/contracts/people'
-import { CHART_REPORTS_PAGE_SIZE } from '@/lib/api/contracts/people'
 import {
   type PeopleSyncConfig,
   type PeopleSyncStatus,
@@ -242,42 +241,23 @@ export function usePeoplePicker(
 
 const CHART_MAX_PAGE = 1_000_000
 
-/** How many chart pages `total` reports span, each server page split into whole chart pages. */
-function chartPageCount(total: number, size: number) {
-  const perRequest = Math.ceil(CHART_REPORTS_PAGE_SIZE / size)
-  const rest = total % CHART_REPORTS_PAGE_SIZE
-  return Math.max(
-    1,
-    Math.floor(total / CHART_REPORTS_PAGE_SIZE) * perRequest + Math.ceil(rest / size)
-  )
-}
-
 /**
  * The branch around the person in focus, with a page of their reports: four on a wide screen, one
- * on a phone. The server answers fifty reports at a time, so the chart reads the server page that
- * holds its page and shows that slice; a page past the end shows the last one.
+ * on a phone. A page past the end shows the last one, as the server answers it.
  */
 export function useOrgChart(organizationId: string) {
   const [origin, setView] = usePeopleUrl()
   const { focus, page } = origin
   const compact = useIsMobile()
   const size = compact ? 1 : 4
-  const perRequest = Math.ceil(CHART_REPORTS_PAGE_SIZE / size)
-  const wanted = Math.max(1, Math.min(page, CHART_MAX_PAGE))
-  const chart = usePeopleChart(organizationId, focus, Math.ceil(wanted / perRequest))
-  const loaded = isRefusal(chart.error) ? undefined : chart.data
-  const pageCount = loaded ? chartPageCount(loaded.totalReports, size) : 1
-  const shown = Math.min(wanted, pageCount)
-  const offset = ((shown - 1) % perRequest) * size
-  const branch = useMemo(
-    () =>
-      loaded && {
-        ...loaded,
-        page: shown,
-        reports: loaded.reports.slice(offset, offset + size),
-      },
-    [loaded, shown, offset, size]
+  const chart = usePeopleChart(
+    organizationId,
+    focus,
+    Math.max(1, Math.min(page, CHART_MAX_PAGE)),
+    size
   )
+  const branch = isRefusal(chart.error) ? undefined : chart.data
+  const pageCount = branch ? Math.max(1, Math.ceil(branch.totalReports / size)) : 1
   return {
     setView,
     focus,

@@ -1,6 +1,6 @@
 'use client'
 
-import type { ComponentType } from 'react'
+import { type ComponentType, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
 import { Select } from '@sim/emcn/select'
@@ -61,6 +61,13 @@ function ModelMark({ icon: Mark }: ModelMarkProps) {
   )
 }
 
+/** Whether a model's label, id or search terms (its lab and host) contain the lowercased text. */
+function modelMatches(option: FallbackModelOption, text: string): boolean {
+  return [option.label, option.value, ...(option.searchTerms ?? [])].some((term) =>
+    term.toLowerCase().includes(text)
+  )
+}
+
 /**
  * One fallback model, tried in order after the block's own model fails: the model, the secret
  * holding its key when it runs on another provider, and any tuning its model needs that the
@@ -85,8 +92,13 @@ export function FallbackRow({
   onCreateSecret,
 }: FallbackRowProps) {
   const ordinal = ordinalChoiceLabel(index)
+  const [modelQuery, setModelQuery] = useState('')
+  const modelText = modelQuery.trim().toLowerCase()
   const selectedModel = modelOptions.find((option) => option.value === row.model)
-  const options = modelOptions.map((option) => ({
+  const matchingModels = modelText
+    ? modelOptions.filter((option) => modelMatches(option, modelText))
+    : modelOptions
+  const options = matchingModels.map((option) => ({
     value: option.value,
     label: option.label,
     leading: option.icon ? <ModelMark icon={option.icon} /> : undefined,
@@ -141,6 +153,11 @@ export function FallbackRow({
         selectedLeading={selectedModel?.icon ? <ModelMark icon={selectedModel.icon} /> : undefined}
         placeholder='Select a model'
         searchLabel='Search models'
+        search={{
+          query: modelQuery,
+          onQueryChange: setModelQuery,
+          emptyMessage: 'No matching models',
+        }}
         onValueChange={(next) => {
           if (next !== null) onChangeModel(row.id, next)
         }}

@@ -44,6 +44,7 @@ import {
 import { RemoteSelections } from '@/app/(product)/_components/workspace/tables/table-grid/remote-selections'
 import styles from '@/app/(product)/_components/workspace/tables/table-grid/table-grid.module.css'
 import { useTable } from '@/app/(product)/_components/workspace/tables/table-grid/use-table'
+import { prefetchWorkflowPanel } from '@/app/(product)/_components/workspace/tables/workflow-panel/lazy'
 import type { WorkflowConfig } from '@/app/(product)/_components/workspace/tables/workflow-panel/workflow-panel'
 import {
   attachSelectionContextToClipboard,
@@ -4878,6 +4879,7 @@ export function TableGrid({
                                 canRun={userPermissions.canEdit}
                                 onSelectGroup={handleGroupSelect}
                                 onOpenConfig={handleConfigureWorkflowGroup}
+                                onPrefetchConfig={isEnrichment ? undefined : prefetchWorkflowPanel}
                                 onOpenRunMenu={handleOpenRunMenu}
                                 onOpenGroupMenu={
                                   userPermissions.canEdit ? handleOpenGroupMenu : undefined

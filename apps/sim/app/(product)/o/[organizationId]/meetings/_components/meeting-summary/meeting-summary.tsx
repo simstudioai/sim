@@ -12,6 +12,7 @@ import {
   useMissingSummaryReason,
 } from '@/app/(product)/_lib/data/meetings'
 import { linkedLine, type Meeting } from '@/app/(product)/_lib/data/meetings-model'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import styles from '@/app/(product)/o/[organizationId]/meetings/_components/meeting-summary/meeting-summary.module.css'
 
 /** Meeting text is untrusted, so the plugin that turns raw HTML into elements is left out. */
@@ -47,19 +48,16 @@ const COMPONENTS = {
 
 interface SummaryLinkProps {
   href: string | undefined
-  meetingPath: string
+  meetingId: string
   children?: ReactNode
 }
 
 /** Opens a transcript line in place and a web or email address in a new tab; nothing else links. */
-function SummaryLink({ href, meetingPath, children }: SummaryLinkProps) {
-  const line = href ? linkedLine(href, meetingPath) : null
+function SummaryLink({ href, meetingId, children }: SummaryLinkProps) {
+  const paths = meetingPaths(useSurfaceScope(), meetingId)
+  const line = href ? linkedLine(href, paths.meeting) : null
   if (line !== null)
-    return (
-      <Link href={`${meetingPath}?line=${line}`} scroll={false} className={styles.link}>
-        {children}
-      </Link>
-    )
+    return <Link href={paths.line(line)} scroll={false} className={styles.link}>{children}</Link>
   const url = href && URL.canParse(href) ? new URL(href) : null
   if (!url || !['http:', 'https:', 'mailto:'].includes(url.protocol)) return <>{children}</>
   return (
@@ -71,21 +69,21 @@ function SummaryLink({ href, meetingPath, children }: SummaryLinkProps) {
 
 interface SummaryMarkdownProps {
   body: string
-  meetingPath: string
+  meetingId: string
 }
 
 /** A summary as its Markdown reads, with nothing in it able to act. */
-function SummaryMarkdown({ body, meetingPath }: SummaryMarkdownProps) {
+function SummaryMarkdown({ body, meetingId }: SummaryMarkdownProps) {
   const components = useMemo(
     () => ({
       ...COMPONENTS,
       a: ({ href, children }: ComponentProps<'a'>) => (
-        <SummaryLink href={href} meetingPath={meetingPath}>
+        <SummaryLink href={href} meetingId={meetingId}>
           {children}
         </SummaryLink>
       ),
     }),
-    [meetingPath]
+    [meetingId]
   )
   return (
     <div className={styles.markdown}>
@@ -137,13 +135,13 @@ function NoSummary({ organizationId, meeting }: MeetingSummaryProps) {
 }
 
 /** What stands in for a summary that is not there yet. */
-function MissingSummary(props: MeetingSummaryProps) {
-  switch (props.meeting.status) {
+function MissingSummary({ organizationId, meeting }: MeetingSummaryProps) {
+  switch (meeting.status) {
     case 'recording':
     case 'paused':
       return (
         <EmptyState
-          title={props.meeting.status === 'recording' ? 'Recording' : 'Recording paused'}
+          title={meeting.status === 'recording' ? 'Recording' : 'Recording paused'}
           description='The summary is written when the recording stops'
         />
       )
@@ -151,10 +149,13 @@ function MissingSummary(props: MeetingSummaryProps) {
       return <EmptyState graphic={<Spinner />} title='Writing the summary' />
     case 'failed':
       return (
-        <EmptyState title='The summary couldn’t be written' action={<RetrySummary {...props} />} />
+        <EmptyState
+          title='The summary couldn’t be written'
+          action={<RetrySummary organizationId={organizationId} meeting={meeting} />}
+        />
       )
     case 'ready':
-      return <NoSummary {...props} />
+      return <NoSummary organizationId={organizationId} meeting={meeting} />
   }
 }
 
@@ -162,9 +163,9 @@ function MissingSummary(props: MeetingSummaryProps) {
  * A meeting's summary: its gist, then the body, whose links to transcript lines open them in the
  * Transcript tab. While a new one is written, or after one failed, the last one stays under a notice.
  */
-export function MeetingSummary(props: MeetingSummaryProps) {
-  const { organizationId, meeting } = props
-  if (!meeting.summary) return <MissingSummary {...props} />
+export function MeetingSummary({ organizationId, meeting }: MeetingSummaryProps) {
+  if (!meeting.summary)
+    return <MissingSummary organizationId={organizationId} meeting={meeting} />
   return (
     <article className={styles.summary}>
       {meeting.status === 'processing' && (
@@ -174,14 +175,11 @@ export function MeetingSummary(props: MeetingSummaryProps) {
         <InlineNotice
           intent='warning'
           message='The summary couldn’t be updated'
-          action={<RetrySummary {...props} />}
+          action={<RetrySummary organizationId={organizationId} meeting={meeting} />}
         />
       )}
       <p className={styles.gist}>{meeting.summary.gist}</p>
-      <SummaryMarkdown
-        body={meeting.summary.body}
-        meetingPath={meetingPaths(organizationId, meeting.id).meeting}
-      />
+      <SummaryMarkdown body={meeting.summary.body} meetingId={meeting.id} />
     </article>
   )
 }

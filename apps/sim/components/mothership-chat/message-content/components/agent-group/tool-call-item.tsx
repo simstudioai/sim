@@ -7,10 +7,8 @@ import {
   BrowserTakeoverQuestion,
   CredentialDisplay,
 } from '@/components/mothership-chat/message-content/components/special-tags'
-import {
-  getToolIcon,
-  resolveToolDisplayState,
-} from '@/components/mothership-chat/message-content/utils'
+import { resolveToolDisplayState } from '@/components/mothership-chat/message-content/tool-status'
+import { getToolIcon } from '@/components/mothership-chat/message-content/utils'
 import { ActivityStatus, type ActivityStatusProps } from '@/components/ui/activity-status'
 import type { ToolCallData, ToolCallStatus } from '@/lib/mothership/chat/types'
 import {

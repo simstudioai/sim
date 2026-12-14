@@ -1,4 +1,4 @@
-import { member, subscription } from '@sim/db/schema'
+import { subscription } from '@sim/db/schema'
 import {
   auditMock,
   authMockFns,
@@ -11,6 +11,10 @@ import {
   billingPlanHelpersMockFns,
 } from '@sim/testing/mocks/billing-plan-helpers.mock'
 import { billingSubscriptionUtilsMock } from '@sim/testing/mocks/billing-subscription-utils.mock'
+import {
+  organizationMembershipMock,
+  organizationMembershipMockFns,
+} from '@sim/testing/mocks/organization-membership.mock'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -35,6 +39,8 @@ vi.mock('@/lib/auth/active-organization', () => ({
 vi.mock('@/lib/billing/organization', () => ({
   ensureOrganizationForTeamSubscription: mockEnsureOrganizationForTeamSubscription,
 }))
+
+vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 
 vi.mock('@/lib/billing/organizations/create-organization', () => ({
   OrganizationOwnerAlreadyInTeamError: class OrganizationOwnerAlreadyInTeamError extends Error {},
@@ -77,7 +83,11 @@ describe('POST /api/organizations', () => {
       }),
       session: { id: 'session-1' },
     })
-    queueTableRows(member, [{ organizationId: 'legacy-org-id', role: 'owner' }])
+    organizationMembershipMockFns.mockGetUserOrganization.mockResolvedValueOnce({
+      organizationId: 'legacy-org-id',
+      role: 'owner',
+      kind: 'team',
+    })
     queueTableRows(subscription, [
       { id: 'sub-1', plan: 'team', referenceId: 'legacy-org-id', status: 'active', seats: 5 },
     ])
@@ -116,7 +126,11 @@ describe('POST /api/organizations', () => {
       }),
       session: { id: 'session-1' },
     })
-    queueTableRows(member, [{ organizationId: 'org-1', role: 'member' }])
+    organizationMembershipMockFns.mockGetUserOrganization.mockResolvedValueOnce({
+      organizationId: 'org-1',
+      role: 'member',
+      kind: 'team',
+    })
 
     const response = await POST(
       new NextRequest('http://localhost/api/organizations', {
@@ -144,7 +158,11 @@ describe('POST /api/organizations', () => {
       }),
       session: { id: 'session-1' },
     })
-    queueTableRows(member, [{ organizationId: 'legacy-org-id', role: 'owner' }])
+    organizationMembershipMockFns.mockGetUserOrganization.mockResolvedValueOnce({
+      organizationId: 'legacy-org-id',
+      role: 'owner',
+      kind: 'team',
+    })
     queueTableRows(subscription, [
       { id: 'sub-1', plan: 'team', referenceId: 'legacy-org-id', status: 'active', seats: 5 },
     ])

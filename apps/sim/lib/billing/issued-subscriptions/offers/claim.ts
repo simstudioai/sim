@@ -1,13 +1,6 @@
 import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
-import {
-  foldedEmail,
-  issuedSubscriptionOffer,
-  member,
-  organization,
-  user,
-  workspace,
-} from '@sim/db/schema'
+import { foldedEmail, issuedSubscriptionOffer, user, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { safeCompare } from '@sim/security/compare'
 import { sha256Hex } from '@sim/security/hash'
@@ -48,6 +41,7 @@ import {
   acquireOrganizationMutationLock,
   acquireUserBillingIdentityLock,
 } from '@/lib/billing/organizations/identity-lock'
+import { getUserTeamMembership } from '@/lib/billing/organizations/membership'
 import { isSponsorshipIssueEnabled } from '@/lib/billing/sponsorships/stripe-terms'
 import {
   recordSponsoredTeamIssued,
@@ -211,13 +205,7 @@ async function reviewAcceptance(
       requiredSeats: null,
     }
   }
-  const [membership] = await db
-    .select({ organizationId: member.organizationId })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(and(eq(member.userId, userId), eq(organization.kind, 'team')))
-    .limit(1)
-  if (membership) {
+  if (await getUserTeamMembership(userId)) {
     return {
       canAccept: false,
       reason:
@@ -485,13 +473,9 @@ export async function acceptSubscriptionOffer(
       const personalOrganizationId = await getPersonalOrganizationId(claimant.userId, tx)
       if (personalOrganizationId) await acquireOrganizationMutationLock(tx, personalOrganizationId)
       await acquireUserBillingIdentityLock(tx, claimant.userId)
-      const [membership] = await tx
-        .select({ organizationId: member.organizationId })
-        .from(member)
-        .innerJoin(organization, eq(organization.id, member.organizationId))
-        .where(and(eq(member.userId, claimant.userId), eq(organization.kind, 'team')))
-        .limit(1)
-      if (membership) return failure('already-in-organization')
+      if (await getUserTeamMembership(claimant.userId, tx)) {
+        return failure('already-in-organization')
+      }
 
       if (workspaceIds.length > MAX_ISSUANCE_WORKSPACE_SELECTION) {
         return failure(

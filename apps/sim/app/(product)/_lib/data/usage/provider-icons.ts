@@ -19,6 +19,7 @@ import {
   OpenAIIcon,
   OpenRouterIcon,
   SakanaIcon,
+  SimAutoIcon,
   TogetherIcon,
   TypeSafeIcon,
   VercelIcon,
@@ -64,6 +65,8 @@ export const MODEL_PROVIDER_ICONS: Readonly<Record<string, ComponentType<{ class
     openai: OpenAIIcon,
     openrouter: OpenRouterIcon,
     sakana: SakanaIcon,
+    /** Not a provider: the hosted Auto model, which the breakdown keeps as its own row. */
+    'sim-auto': SimAutoIcon,
     thinkingmachines: ThinkingMachinesIcon,
     together: TogetherIcon,
     typesafe: TypeSafeIcon,

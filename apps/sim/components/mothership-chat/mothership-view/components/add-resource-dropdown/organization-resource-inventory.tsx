@@ -3,7 +3,7 @@ import {
   type AvailableResources,
   useAvailableResources,
 } from '@/components/mothership-chat/mothership-view/components/add-resource-dropdown/available-resources'
-import type { MothershipResourceType } from '@/lib/mothership/chat/types'
+import type { MothershipResourceType } from '@/lib/mothership/resources/types'
 
 /** Reuses each workspace's canonical inventory without introducing another picker. */
 export function OrganizationResourceInventory({

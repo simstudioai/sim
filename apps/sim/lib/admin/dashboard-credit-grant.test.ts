@@ -63,7 +63,7 @@ import { grantDashboardUserBalance } from '@/lib/admin/dashboard'
 const mocks = Object.assign(hoistedMocks, {
   acquireUserLock: billingIdentityLockMockFns.mockAcquireUserBillingIdentityLock,
   recordAudit: auditMockFns.mockRecordAudit,
-  acquireLock: organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
+  acquireLock: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
   ensureMembership: organizationMembershipMockFns.mockEnsureUserInOrganizationTx,
   transferMembership: organizationMembershipMockFns.mockTransferUserBetweenOrganizations,
 })

@@ -36,15 +36,8 @@ interface WorkspacePermissionsForViewer {
   }
 }
 
-/**
- * Builds the workspace-permissions payload after the caller has already
- * authorized the viewer against the same workspace resource.
- *
- * This avoids repeating the effective-permission read in server-render prefetch
- * paths. Callers must pass the permission returned by `checkWorkspaceAccess`; API
- * boundaries should use {@link getWorkspacePermissionsForViewer} instead.
- */
-export async function getWorkspacePermissionsForAuthorizedViewer(
+/** The workspace-permissions payload for a viewer already authorized with `permission`. */
+async function getWorkspacePermissionsForAuthorizedViewer(
   workspaceId: string,
   userId: string,
   permission: PermissionType,

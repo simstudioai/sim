@@ -29,10 +29,8 @@ import type {
 import { payerOrganizationIdSql } from '@/lib/billing/core/payer-organization'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
 import { invalidateReportingUsagePrefixes } from '@/lib/billing/core/reporting-usage-epoch'
-import {
-  acquireOrganizationMutationLock,
-  isSoleOwnerOfPaidOrganization,
-} from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
+import { isSoleOwnerOfPaidOrganization } from '@/lib/billing/organizations/membership'
 import {
   findOrganizationSharedResourceSuccessor,
   handoffLeftoverSimLinksTx,

@@ -1599,7 +1599,7 @@ async function seed() {
  */
 async function warmUp() {
   assert(context)
-  for (const path of [STEER_PATH, '/api/mothership/chat/stop', '/api/copilot/chat/abort']) {
+  for (const path of [STEER_PATH, '/api/mothership/chat/stop', '/api/mothership/chat/abort']) {
     await context.request.post(`${baseUrl.origin}${path}`, { data: {}, timeout: 300_000 })
   }
   const surface = await openSurface()

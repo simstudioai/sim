@@ -16,7 +16,7 @@ import {
 import { BookOpen } from '@sim/emcn-legacy/icons'
 import { useChatChrome } from '@/components/mothership-chat/chat-surface-context'
 import { SourceCard } from '@/components/mothership-chat/message-content/components/source-card'
-import type { SourceTagData } from '@/components/mothership-chat/message-content/components/special-tags'
+import type { SourceTagData } from '@/lib/mothership/chat/special-tags'
 
 /** The action-row button, matching the copy and vote buttons beside it with room for a count. */
 const BUTTON_CLASSES =

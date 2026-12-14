@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 const databaseUrl = readTestDatabaseUrl()
 
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { detachOrganizationWorkspacesTx } from '@/lib/workspaces/organization-workspaces'
 import { getWorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'

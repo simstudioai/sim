@@ -18,9 +18,9 @@ import {
 import { getErrorMessage } from '@sim/utils/errors'
 import { RowActionsMenu } from '@/components/settings/primitives/row-actions-menu'
 import { SettingsEmptyState } from '@/components/settings/primitives/settings-empty-state'
-import { SettingsPanel } from '@/components/settings/primitives/settings-panel'
 import { SettingsSection } from '@/components/settings/primitives/settings-section/settings-section'
 import { AddUserModal } from '@/components/settings/sections/admin/add-user-modal'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { MothershipEnvironment } from '@/lib/api/contracts'
 import {
   ADMIN_PAGE_SIZE,

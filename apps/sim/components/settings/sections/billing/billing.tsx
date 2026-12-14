@@ -1,8 +1,10 @@
 'use client'
+import { useState } from 'react'
 import {
   ArrowRight,
   Badge,
   Chip,
+  ChipConfirmModal,
   ChipLink,
   Credit,
   chipVariants,
@@ -18,12 +20,12 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { SettingsQueryErrorState } from '@/components/settings/primitives/settings-empty-state'
-import { SettingsPanel } from '@/components/settings/primitives/settings-panel'
 import { RESOURCE_ROW_ARROW_CLASSES } from '@/components/settings/primitives/settings-resource-row'
 import { SettingsSection } from '@/components/settings/primitives/settings-section/settings-section'
 import { AwsMarketplaceSubscriptionSection } from '@/components/settings/sections/billing/components/aws-marketplace-subscription-section/aws-marketplace-subscription-section'
 import { CreditUsageSection } from '@/components/settings/sections/billing/components/credit-usage-section/credit-usage-section'
 import { UsageLimitField } from '@/components/settings/sections/billing/components/usage-limit-field/usage-limit-field'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSession, useSubscription } from '@/lib/auth/client'
 import { ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
@@ -98,6 +100,7 @@ export function Billing() {
   const betterAuthSubscription = useSubscription()
   const openBillingPortal = useOpenBillingPortal()
   const endProTrial = useEndProTrial()
+  const [confirmingPaidPlan, setConfirmingPaidPlan] = useState(false)
 
   const upgradeWorkspaceId = subscriptionData?.data?.upgradeWorkspaceId
   const upgradeHref = upgradeWorkspaceId ? buildUpgradeHref() : null
@@ -433,18 +436,7 @@ export function Billing() {
                 <span className='text-[var(--text-body)] text-small'>
                   End the trial and start paying today
                 </span>
-                <Chip
-                  disabled={endProTrial.isPending}
-                  onClick={() =>
-                    endProTrial.mutate(undefined, {
-                      onSuccess: () => toast.success('Your paid plan has started'),
-                      onError: (error) =>
-                        toast.error("Couldn't start your paid plan", {
-                          description: getErrorMessage(error, 'Please try again.'),
-                        }),
-                    })
-                  }
-                >
+                <Chip disabled={endProTrial.isPending} onClick={() => setConfirmingPaidPlan(true)}>
                   Start paid plan
                 </Chip>
               </div>
@@ -560,6 +552,32 @@ export function Billing() {
       )}
 
       {!subscription.isEnterprise && <CreditUsageSection />}
+
+      <ChipConfirmModal
+        open={confirmingPaidPlan}
+        onOpenChange={(open) => {
+          if (!open && !endProTrial.isPending) setConfirmingPaidPlan(false)
+        }}
+        title='Start paid plan'
+        text='Your free trial ends now and your card is charged for the plan today'
+        confirm={{
+          label: 'Start paid plan',
+          variant: 'primary',
+          pending: endProTrial.isPending,
+          pendingLabel: 'Starting…',
+          onClick: () =>
+            endProTrial.mutate(undefined, {
+              onSuccess: () => {
+                setConfirmingPaidPlan(false)
+                toast.success('Your paid plan has started')
+              },
+              onError: (error) =>
+                toast.error("Couldn't start your paid plan", {
+                  description: getErrorMessage(error, 'Please try again.'),
+                }),
+            }),
+        }}
+      />
     </SettingsPanel>
   )
 }

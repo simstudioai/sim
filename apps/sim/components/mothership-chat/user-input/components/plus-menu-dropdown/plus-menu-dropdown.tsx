@@ -41,7 +41,7 @@ import {
   withFolderMentions,
   withTerminalTabMentions,
 } from '@/components/mothership-chat/user-input/components/plus-menu-dropdown/resource-mention-items'
-import type { MothershipResource, MothershipResourceType } from '@/lib/mothership/chat/types'
+import type { MothershipResource, MothershipResourceType } from '@/lib/mothership/resources/types'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import { useOrderedWorkspacesQuery, type Workspace } from '@/hooks/queries/workspace'
 import { useSettledTerminalCommands } from '@/hooks/use-settled-terminal-commands'

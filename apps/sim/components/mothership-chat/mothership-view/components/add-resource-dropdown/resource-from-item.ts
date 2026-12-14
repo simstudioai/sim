@@ -1,5 +1,5 @@
 import type { AvailableItem } from '@/components/mothership-chat/mothership-view/components/add-resource-dropdown/resource-folder-tree'
-import type { MothershipResource, MothershipResourceType } from '@/lib/mothership/chat/types'
+import type { MothershipResource, MothershipResourceType } from '@/lib/mothership/resources/types'
 
 /**
  * Builds the resource a picker row stands for.

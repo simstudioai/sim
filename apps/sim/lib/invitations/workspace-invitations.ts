@@ -11,10 +11,11 @@ import { isOrgAdminRole, permissionSatisfies } from '@sim/platform-authz/workspa
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import {
-  acquireOrganizationMutationLock,
   acquireOrganizationUserMutationLocks,
   getUserOrganization,
+  getUserTeamMembership,
 } from '@/lib/billing/organizations/membership'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
@@ -477,9 +478,8 @@ async function validateLockedWorkspaceInvitationContext({
   }
 
   if (existingUserId) {
-    const currentInviteeMembership = await getUserOrganization(existingUserId, tx)
     const currentInviteeTeamId =
-      currentInviteeMembership?.kind === 'team' ? currentInviteeMembership.organizationId : null
+      (await getUserTeamMembership(existingUserId, tx))?.organizationId ?? null
     if (currentInviteeTeamId !== observedInviteeOrganizationId) {
       throw new WorkspaceInvitationError({
         message: 'The invitee changed organizations. Review the invitation and try again.',
@@ -572,9 +572,8 @@ export async function createWorkspaceInvitation({
     .where(eq(foldedEmail(user.email), normalizedEmail))
     .then((rows) => rows[0])
 
-  const observedMembership = existingUser ? await getUserOrganization(existingUser.id) : null
   /** A personal organization is retired on joining, so its member counts as belonging nowhere. */
-  const existingMembership = observedMembership?.kind === 'team' ? observedMembership : null
+  const existingMembership = existingUser ? await getUserTeamMembership(existingUser.id) : null
   const isExistingMember =
     organizationId !== null && existingMembership?.organizationId === organizationId
 

@@ -38,7 +38,17 @@ interface SourceHistoryProviderProps {
   children: ReactNode
 }
 
-/** Navigation is never delayed by history persistence; rendering and previews perform no writes. */
+/** A trimmed label within the history contract's `max`, or undefined when blank. */
+function boundedLabel(value: string | undefined, max: number): string | undefined {
+  const trimmed = value?.trim()
+  return trimmed ? truncateAtCodePoint(trimmed, max, '') : undefined
+}
+
+/**
+ * Navigation is never delayed by history persistence; rendering and previews perform no writes.
+ * Every source write passes here, which keeps a knowledge document and fits its labels to the
+ * history contract.
+ */
 export function SourceHistoryProvider({
   organizationId,
   userId,
@@ -47,15 +57,17 @@ export function SourceHistoryProvider({
   const { mutate } = useRecordSearchHistory(organizationId, userId)
   const { mutate: countOpen } = useRecordSearchOpen()
   const recordSource = useCallback(
-    (source: ViewedSearchSource) => {
-      if (
-        organizationId &&
-        userId &&
-        source.url.length <= 4096 &&
-        isKnowledgeSourceUrl(source.url)
-      ) {
-        mutate({ kind: 'source', source })
-      }
+    ({ url, title, siteName, connectorType }: ViewedSearchSource) => {
+      if (!organizationId || !userId || url.length > 4096 || !isKnowledgeSourceUrl(url)) return
+      mutate({
+        kind: 'source',
+        source: {
+          url,
+          title: boundedLabel(title, 512),
+          siteName: boundedLabel(siteName, 128),
+          connectorType: boundedLabel(connectorType, 64),
+        },
+      })
     },
     [organizationId, userId, mutate]
   )
@@ -108,13 +120,9 @@ export function useSourceNavigation(source: SourceTagData) {
       recordOpen(source.connectorType, surface)
       recordSource({
         url: source.url,
-        title: source.title?.trim() ? truncateAtCodePoint(source.title.trim(), 512, '') : undefined,
-        siteName: source.siteName?.trim()
-          ? truncateAtCodePoint(source.siteName.trim(), 128, '')
-          : undefined,
-        connectorType: source.connectorType?.trim()
-          ? truncateAtCodePoint(source.connectorType.trim(), 64, '')
-          : undefined,
+        title: source.title,
+        siteName: source.siteName,
+        connectorType: source.connectorType,
       })
       handleExternalLinkClick(event, source.url)
     },

@@ -222,19 +222,8 @@ export {
   requestNoteImage,
   requestNoteRename,
 } from '@/lib/workflows/notes/canvas-requests'
-export {
-  downloadFile,
-  exportFolderToZip,
-  extractWorkflowsFromFiles,
-  extractWorkflowsFromZip,
-  type FailedItem,
-  type FolderExportData,
-  fetchWorkflowsForExport,
-  generateWorkflowJson,
-  persistImportedWorkflow,
-  sanitizePathSegment,
-  type WorkflowExportData,
-} from '@/lib/workflows/operations/import-export'
+export type { FailedItem } from '@/lib/workflows/operations/import-export'
+export { loadImportExport } from '@/lib/workflows/operations/load-import-export'
 export { indexWorkflowSearchMatches } from '@/lib/workflows/search-replace/indexer'
 export { buildWorkflowSearchReplacePlan } from '@/lib/workflows/search-replace/replacements'
 export {

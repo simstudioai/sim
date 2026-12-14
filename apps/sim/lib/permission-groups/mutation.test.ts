@@ -1,8 +1,9 @@
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
 import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import {
   permissionGroupLocksMock,
   permissionGroupLocksMockFns,
@@ -14,6 +15,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 vi.mock('@/lib/permission-groups/locks', () => permissionGroupLocksMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 
@@ -21,7 +23,7 @@ import { withPermissionGroupMutation } from '@/lib/permission-groups/mutation'
 
 const mocks = {
   groupLock: permissionGroupLocksMockFns.mockAcquirePermissionGroupOrgLock,
-  organizationLock: organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
+  organizationLock: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
   regime: permissionGroupsResolveMockFns.mockIsOrganizationPermissionRegimeActive,
 }
 

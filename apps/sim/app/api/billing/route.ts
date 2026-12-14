@@ -19,6 +19,7 @@ import {
   getUpgradeWorkspaceId,
 } from '@/lib/billing/core/payer-context'
 import { getCreditBalanceForEntity } from '@/lib/billing/credits/balance'
+import { getUserTeamMembership } from '@/lib/billing/organizations/membership'
 import { isPaid } from '@/lib/billing/plan-helpers'
 import { resolveBillingInterval } from '@/lib/billing/subscriptions/utils'
 import { hasPrepaidTrialRefusal, isProTrialEligible } from '@/lib/billing/trial'
@@ -71,15 +72,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
 
       if (includeOrg) {
         /** A personal organization bills its owner personally; only a team is billing context. */
-        const [userMembership] = await db
-          .select({
-            organizationId: member.organizationId,
-            role: member.role,
-          })
-          .from(member)
-          .innerJoin(organizationTable, eq(organizationTable.id, member.organizationId))
-          .where(and(eq(member.userId, session.user.id), eq(organizationTable.kind, 'team')))
-          .limit(1)
+        const userMembership = await getUserTeamMembership(session.user.id)
 
         if (userMembership) {
           organizationMembership = {

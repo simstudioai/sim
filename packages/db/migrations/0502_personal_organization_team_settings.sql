@@ -1,6 +1,6 @@
 -- A personal organization bills nothing and has one member; team and Enterprise configuration
--- (SSO, SCIM, permission groups, custom blocks, data drains, data retention, session policy)
--- never applies to it. Enforced here so every writer, including self-hosted deployments without
+-- (SSO, SCIM, permission groups, custom blocks, data drains, data retention, session policy,
+-- required two-factor) never applies to it. Enforced here so every writer, including self-hosted deployments without
 -- billing gates and the admin API, is refused.
 CREATE OR REPLACE FUNCTION refuse_personal_organization_configuration() RETURNS trigger AS $$
 BEGIN
@@ -44,6 +44,7 @@ BEGIN
     NEW.data_retention_settings IS NOT NULL
     OR NEW.session_policy_settings IS NOT NULL
     OR NEW.require_sso
+    OR NEW.require_two_factor
   ) THEN
     RAISE EXCEPTION 'Personal organizations cannot hold team settings'
       USING ERRCODE = 'check_violation';

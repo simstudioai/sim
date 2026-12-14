@@ -12,8 +12,10 @@ import { eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createOrganizationWithOwner } from '@/lib/billing/organizations/create-organization'
-import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import {
+  acquireOrganizationMutationLock,
+  acquireUserBillingIdentityLock,
+} from '@/lib/billing/organizations/identity-lock'
 import type { DbTransaction } from '@/lib/db/types'
 import { DELETE as deleteOrganization } from '@/app/api/v1/admin/organizations/[id]/route'
 import { POST as createOrganization } from '@/app/api/v1/admin/organizations/route'

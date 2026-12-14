@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { organization } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 
 /**
  * Sets an organization's usage limit for an Admin, or clears it with null. Refuses a sponsored

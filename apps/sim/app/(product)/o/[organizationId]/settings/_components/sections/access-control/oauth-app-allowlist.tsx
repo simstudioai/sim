@@ -112,7 +112,14 @@ export function OAuthAppAllowlist({
           {OAUTH_APP_IDS.map((id) => {
             const { label, description, requires } = OAUTH_APPS[id]
             const checked = value.includes(id)
-            const last = checked && value.length === 1
+            // Unchecking an app also drops the apps that require it, so it is the last entry
+            // whenever every other entry needs it.
+            const last =
+              checked &&
+              value.every(
+                (entry) =>
+                  entry === id || (isOAuthAppId(entry) && OAUTH_APPS[entry].requires === id)
+              )
             return (
               <Checkbox
                 key={id}

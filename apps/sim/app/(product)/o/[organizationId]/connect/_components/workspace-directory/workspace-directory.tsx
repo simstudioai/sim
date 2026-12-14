@@ -28,6 +28,8 @@ export interface ConnectWorkspaceScope {
   /** The workspace the server judged the apps for; absent when the viewer has none. */
   workspaceId: string | null
   apps: readonly WorkspaceApp[]
+  /** Whether the viewer's permission group leaves the workspace's integrations open. */
+  integrationsAllowed: boolean
 }
 
 /**
@@ -35,13 +37,15 @@ export interface ConnectWorkspaceScope {
  * its credentials and secrets, skills and MCP servers, the workspace every tab lists within, and the
  * app whose access request is open. What the viewer's permission group withholds (skills, MCP
  * servers, the workspace's secrets) is neither offered nor listed, and each list is read only for
- * the view that shows it: `tab` is the index tab the URL asks for, `null` on an app's page. A secret
- * that holds an app's API key opens on that app's page; any other opens on the Credentials tab.
+ * the view that shows it: `tab` is the index tab the URL asks for, `null` on an app's page. A group
+ * that hides Integrations withholds the workspace's apps and credentials, which are then not read.
+ * A secret that holds an app's API key opens on that app's page; any other opens on the Credentials
+ * tab.
  * Data and actions; the route renders them.
  */
 export function useWorkspaceDirectory(
   indexPath: string,
-  { workspaces, workspaceId, apps }: ConnectWorkspaceScope,
+  { workspaces, workspaceId, apps, integrationsAllowed }: ConnectWorkspaceScope,
   tab: ConnectTab | null
 ) {
   const params = useSearchParams()
@@ -55,7 +59,8 @@ export function useWorkspaceDirectory(
   // The directory shows Apps in place of a tab it does not offer.
   const shown =
     (tab === 'skills' && !offersSkills) || (tab === 'mcps' && !offersMcps) ? 'apps' : tab
-  const readsCredentials = shown !== 'skills' && shown !== 'mcps'
+  const integrationsWithheld = Boolean(workspace) && !integrationsAllowed
+  const readsCredentials = !integrationsWithheld && shown !== 'skills' && shown !== 'mcps'
   const connections = useWorkspaceConnections(workspace?.id, readsCredentials)
   const skills = useLiveSkills(offersSkills ? workspace?.id : undefined)
   const mcps = useWorkspaceMcpServers(workspace?.id, offersMcps && shown === 'mcps')
@@ -70,7 +75,7 @@ export function useWorkspaceDirectory(
     keep(connectHref(`${indexPath}/${encodeURIComponent(id)}`, params))
   const credentialsHref = keep(connectHref(indexPath, params))
 
-  const summaries: AppSummary[] = apps.map((app) => {
+  const summaries: AppSummary[] = (integrationsWithheld ? [] : apps).map((app) => {
     if (app.access === 'restricted')
       return {
         id: app.id,
@@ -154,6 +159,8 @@ export function useWorkspaceDirectory(
     connections,
     credentials,
     restrictions,
+    /** Whether the viewer's permission group hides the workspace's apps and credentials. */
+    integrationsWithheld,
     /** The workspace's skills, absent where the Skills tab is not offered. */
     skills: offersSkills ? skills : undefined,
     /** The workspace's MCP servers, absent where the MCPs tab is not offered. */

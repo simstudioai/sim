@@ -91,8 +91,8 @@ import {
   resolveOwnerOrganizationTx,
   resolveOwnerStripeCustomer,
 } from '@/lib/billing/issued-subscriptions'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import {
-  acquireOrganizationMutationLock,
   reapplyPaidOrgJoinBillingForExistingMemberTx,
 } from '@/lib/billing/organizations/membership'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'

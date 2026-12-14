@@ -15,20 +15,11 @@ import {
 } from '@/components/mothership-chat/message-content/components/agent-group/tool-activity-labels'
 import type { ToolCallItemProps } from '@/components/mothership-chat/message-content/components/agent-group/tool-call-item'
 import { getActivityAttentionKey } from '@/components/mothership-chat/message-content/components/agent-group/tool-interactions'
-import { isToolDone } from '@/components/mothership-chat/message-content/utils'
+import { isToolDone } from '@/components/mothership-chat/message-content/tool-status'
 import { ActivityStatus } from '@/components/ui/activity-status'
 import type { ToolCallData } from '@/lib/mothership/chat/types'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 import { readCallActivity } from '@/lib/mothership/tools/activity'
-
-export {
-  getActivityHeaderTool,
-  getActivityStatusTool,
-  getCompletedActivityLabel,
-  getInProgressActivityLabel,
-  isAwaitingTitle,
-  THINKING_LABEL,
-} from '@/components/mothership-chat/message-content/components/agent-group/tool-activity-labels'
 
 interface ToolActivityGroupProps {
   activity?: ToolActivity

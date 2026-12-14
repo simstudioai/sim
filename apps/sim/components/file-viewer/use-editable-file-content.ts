@@ -154,8 +154,8 @@ function useFileContentState(options: SyncTextEditorContentStateOptions) {
 }
 
 /**
- * The editing engine shared by every text-editable file surface (Monaco code
- * editor, rich markdown editor). It owns content loading, the fetched/streamed/edited
+ * The editing engine shared by every text-editable file surface (the code
+ * editor, the rich markdown editor). It owns content loading, the fetched/streamed/edited
  * reconciliation, debounced autosave, and the dirty/save-status/`saveRef` prop bridge —
  * leaving each surface responsible only for rendering and capturing edits.
  */

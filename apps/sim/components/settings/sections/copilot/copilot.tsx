@@ -16,12 +16,12 @@ import { createLogger } from '@sim/logger'
 import { formatDate } from '@sim/utils/formatting'
 import { RowActionsMenu } from '@/components/settings/primitives/row-actions-menu'
 import { SettingsEmptyState } from '@/components/settings/primitives/settings-empty-state'
-import type { SettingsAction } from '@/components/settings/primitives/settings-header/settings-header'
-import { SettingsPanel } from '@/components/settings/primitives/settings-panel'
 import {
   RESOURCE_LIST_STACK,
   SettingsResourceRow,
 } from '@/components/settings/primitives/settings-resource-row'
+import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import {
   type CopilotKey,
   useCopilotKeys,

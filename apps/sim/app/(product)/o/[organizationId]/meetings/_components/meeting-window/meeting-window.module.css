@@ -32,6 +32,11 @@
 .controls {
   padding-inline-start: var(--padding-control);
 }
+.elapsed {
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
 .actions {
   display: flex;
   align-items: center;
@@ -48,7 +53,7 @@
   flex: 1;
   min-block-size: 0;
 }
-/* Ask stays mounted once opened, so the transcript keeps its draft and a running answer. */
+/* Ask stays mounted once opened, so reading the transcript keeps its draft and a running answer. */
 .panel[data-hidden] {
   display: none;
 }

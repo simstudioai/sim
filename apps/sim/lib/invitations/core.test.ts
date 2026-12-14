@@ -6,6 +6,7 @@ import {
   resetEnvFlagsMock,
   setEnvFlags,
 } from '@sim/testing'
+import { billingIdentityLockMock } from '@sim/testing/mocks/billing-identity-lock.mock'
 import {
   billingSubscriptionMock,
   billingSubscriptionMockFns,
@@ -41,6 +42,7 @@ const {
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 
 vi.mock('@/lib/billing/organizations/provision-seat', () => ({
   ensureTeamOrganizationForAcceptance: mockEnsureTeamOrganizationForAcceptance,
@@ -71,6 +73,7 @@ async function queuedWorkspaceIds(executor: {
 vi.mock('@/lib/workspaces/organization-workspaces', () => ({
   attachOwnedWorkspacesToOrganizationTx: mockAttachOwnedWorkspacesToOrganizationTx,
   ownedAttachableWorkspacesWhere: vi.fn(),
+  joinAttachableWorkspacesWhere: vi.fn(),
   joinAttachableWorkspaceIds: queuedWorkspaceIds,
   joinAttachSetUnchangedTx: async (
     tx: Parameters<typeof queuedWorkspaceIds>[0],
@@ -78,8 +81,8 @@ vi.mock('@/lib/workspaces/organization-workspaces', () => ({
   ) => (await queuedWorkspaceIds(tx)).join() === [...plannedWorkspaceIds].sort().join(),
 }))
 
-vi.mock('@/lib/organizations/personal-chats', () => ({
-  findPersonalChatDestinationWorkspaceId: vi.fn().mockResolvedValue(null),
+vi.mock('@/lib/organizations/personal', () => ({
+  acquirePersonalOrganizationWorkspaceLocksTx: vi.fn(),
 }))
 
 vi.mock('@/lib/workspaces/policy', () => workspacesPolicyMock)

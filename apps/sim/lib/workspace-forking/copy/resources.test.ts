@@ -9,6 +9,7 @@ import {
   storageServiceMock,
   storageServiceMockFns,
 } from '@sim/testing'
+import { flushMacrotask } from '@sim/testing/helpers/async'
 import { billingStorageMock, billingStorageMockFns } from '@sim/testing/mocks/billing-storage.mock'
 import {
   uploadsMetadataMock,
@@ -18,7 +19,6 @@ import {
   workspaceForkingMappingStoreMock,
   workspaceForkingMappingStoreMockFns,
 } from '@sim/testing/mocks/workspace-forking-mapping-store.mock'
-import { sleep } from '@sim/utils/helpers'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createKnowledgeDocumentSourceValue } from '@/lib/knowledge/secret-provenance'
 
@@ -680,7 +680,7 @@ describe('copyForkResourceContent', () => {
       }
     )
     await interrupted
-    await sleep(1)
+    await flushMacrotask()
     try {
       expect(settled).toBe(false)
       expect(mockDecrementStorageUsageInTx).not.toHaveBeenCalled()

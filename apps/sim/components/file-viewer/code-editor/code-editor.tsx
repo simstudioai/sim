@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  type CSSProperties,
   type Ref,
   useCallback,
   useEffect,
@@ -11,7 +10,12 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { CodeViewFileItem, SupportedLanguages } from '@pierre/diffs'
+import {
+  type CodeViewFileItem,
+  canUseWASM,
+  registerCustomCSSVariableTheme,
+  type SupportedLanguages,
+} from '@pierre/diffs'
 import {
   type EditCompletionDecision,
   type Editor,
@@ -25,10 +29,26 @@ import {
   resolveEditorCommandFromKeyboardEvent,
 } from '@pierre/diffs/edit'
 import { CodeView, type CodeViewHandle, EditProvider } from '@pierre/diffs/react'
-import { cn } from '@sim/emcn-legacy'
-import { EDITOR_SURFACE, usePierreThemeType } from '@/components/code-editor/pierre-theme'
+import styles from '@/components/file-viewer/code-editor/code-editor.module.css'
+import { useResolvedTheme } from '@/components/file-viewer/use-resolved-theme'
 
 const ITEM_ID = 'document'
+
+/**
+ * One syntax theme for both highlighter backends, its colors read from the `--diffs-foreground`,
+ * `--diffs-background` and `--diffs-token-*` properties the root declares in EMCN roles, so it
+ * follows light and dark with the surface it sits on.
+ */
+const THEME_NAME = 'sim-code-editor'
+registerCustomCSSVariableTheme(THEME_NAME, {})
+
+/**
+ * Highlights tokenizes in slices around what is on screen, so a 30,000-line file never blocks
+ * the main thread the way a whole-file Shiki pass does; Shiki remains for browsers without
+ * WebAssembly SIMD.
+ */
+const PREFERRED_HIGHLIGHTER =
+  typeof window !== 'undefined' && !canUseWASM() ? 'shiki-js' : 'highlights'
 
 const createEditor: EditorFactory<undefined, undefined> = (type, options, editStateKey) =>
   new PierreEditor(type, options, editStateKey)
@@ -71,22 +91,21 @@ const MUTATING_EVENTS = [
 ]
 
 /**
- * The editor's chrome in the app's own roles rather than Pierre's VS Code-like defaults:
- * selections and the current search match take the app-wide `::selection` tint, other matches
- * the app's find highlight (as chat's find does), a matched bracket a quiet fill with no
- * underline, and the caret's line a full-width `--surface-hover` band with its number in body
- * text instead of an outlined row.
+ * The editor's chrome in EMCN roles rather than Pierre's VS Code-like defaults: selections and
+ * the current search match take the selection tint, other matches the find tint the rich
+ * editor uses, a matched bracket a quiet fill with no underline, and the caret's line a
+ * full-width hover band with its number in ink instead of an outlined row.
  *
  * Pierre declares these unlayered inside its shadow root and layers `unsafeCSS` beneath them,
  * so every declaration here is important; nothing else outranks them from outside.
  */
 const EDITOR_CHROME_CSS = `
   :host {
-    --diffs-editor-selection-bg: var(--selection-muted) !important;
-    --diffs-editor-match-bg: var(--selection-muted) !important;
-    --diffs-editor-match-highlight-bg: var(--highlight-match-bg) !important;
+    --diffs-editor-selection-bg: var(--ui-selected) !important;
+    --diffs-editor-match-bg: var(--ui-selected) !important;
+    --diffs-editor-match-highlight-bg: var(--status-warning-soft) !important;
     --diffs-editor-bracket-match-border: transparent !important;
-    --diffs-editor-bracket-match-bg: var(--surface-active) !important;
+    --diffs-editor-bracket-match-bg: var(--ui-hover) !important;
     --diffs-editor-line-highlight-border: transparent !important;
   }
 `
@@ -94,26 +113,15 @@ const EDITOR_CHROME_CSS = `
 const EDITOR_CSS = `${EDITOR_CHROME_CSS}
   [data-line][data-editor-active-line],
   [data-column-number][data-editor-active-line] {
-    --diffs-computed-editor-active-line-bg: var(--surface-hover) !important;
+    --diffs-computed-editor-active-line-bg: var(--ui-hover) !important;
   }
-  [data-column-number][data-editor-active-line] { color: var(--text-primary) !important; }
+  [data-column-number][data-editor-active-line] { color: var(--ui-ink) !important; }
 `
 
 /** Read-only marks no caret line, and search keeps its find half without the replace half. */
 const READ_ONLY_CSS = `${EDITOR_CHROME_CSS}
   [data-replace-toggle] { display: none !important; }
 `
-
-/** The caret in the body text color; a read-only document has no caret worth drawing. */
-const EDITOR_TOKENS = {
-  ...EDITOR_SURFACE.tokens,
-  '--diffs-bg-caret-override': 'var(--text-primary)',
-} as CSSProperties
-
-const READ_ONLY_TOKENS = {
-  ...EDITOR_SURFACE.tokens,
-  '--diffs-bg-caret-override': 'transparent',
-} as CSSProperties
 
 /** The selected text and the 1-based lines it spans. */
 interface CodeEditorSelection {
@@ -149,7 +157,6 @@ interface CodeEditorProps {
   autoFocus?: boolean
   /** While the document grows, keep its end in view unless the reader has scrolled away. */
   followOutput?: boolean
-  className?: string
   ref?: Ref<CodeEditorHandle>
 }
 
@@ -211,9 +218,9 @@ function isFromField(event: Event): boolean {
 }
 
 /**
- * A code editor on Pierre: syntax highlighted in Sim's palette, virtualized, with search,
- * undo, multiple selections and bracket matching. Light enough for the panel and the file
- * viewer alike; there is no completion or type checking.
+ * The file viewer's code editor, on Pierre: syntax highlighted in EMCN roles, virtualized, with
+ * search (its own find bar, on the usual shortcut), undo, multiple selections and bracket
+ * matching. There is no completion or type checking.
  */
 export function CodeEditor({
   value,
@@ -223,10 +230,9 @@ export function CodeEditor({
   onChange,
   autoFocus = false,
   followOutput = false,
-  className,
   ref,
 }: CodeEditorProps) {
-  const themeType = usePierreThemeType()
+  const themeType = useResolvedTheme()
   const containerRef = useRef<HTMLDivElement>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<CodeViewHandle<undefined, undefined>>(null)
@@ -366,7 +372,7 @@ export function CodeEditor({
     }
     const refuseEditingKeys = (event: KeyboardEvent) => {
       if (!readOnlyRef.current || isFromField(event)) return
-      /* Tab leaves a read-only document, as it does any other read-only field, instead of indenting. */
+      /* Tab leaves a read-only document, as it does any read-only field, rather than indenting. */
       if (event.key === 'Tab') {
         event.stopPropagation()
         return
@@ -389,7 +395,7 @@ export function CodeEditor({
         editorRef.current?.focus({ preventScroll: true })
       })
     }
-    /* The editor moves its caret on any press; a right-click keeps the selection for a context menu. */
+    /* The editor moves its caret on any press; a right-click keeps the selection for the menu. */
     const keepSelectionOnSecondaryPress = (event: PointerEvent) => {
       if (event.button === 2) event.stopPropagation()
     }
@@ -413,7 +419,8 @@ export function CodeEditor({
   /* CodeView rebuilds on any new option or callback identity, so each one is stable. */
   const options = useMemo(
     () => ({
-      ...EDITOR_SURFACE.options,
+      theme: { light: THEME_NAME, dark: THEME_NAME },
+      preferredHighlighter: PREFERRED_HIGHLIGHTER,
       themeType,
       disableFileHeader: true,
       overflow: 'wrap' as const,
@@ -457,14 +464,13 @@ export function CodeEditor({
       ref={containerRef}
       data-code-editor=''
       data-read-only={readOnly || undefined}
-      className={cn('h-full min-h-0 bg-[var(--bg)]', className)}
-      style={readOnly ? READ_ONLY_TOKENS : EDITOR_TOKENS}
+      className={styles.root}
     >
       <EditProvider createEditor={createEditor}>
         <CodeView
           ref={viewRef}
           items={items}
-          className='h-full overflow-auto'
+          className={styles.scroller}
           editorOptions={editorOptions}
           options={options}
           containerRef={scrollerRef}

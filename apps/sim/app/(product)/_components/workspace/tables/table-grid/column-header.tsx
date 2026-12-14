@@ -17,6 +17,7 @@ import { columnTypeGlyph } from '@/app/(product)/_components/workspace/tables/co
 import { inlineStyle } from '@/app/(product)/_components/workspace/tables/table-grid/inline-style'
 import styles from '@/app/(product)/_components/workspace/tables/table-grid/table-grid.module.css'
 import type { ColumnSourceInfo } from '@/app/(product)/_components/workspace/tables/table-grid/use-table'
+import { prefetchWorkflowPanel } from '@/app/(product)/_components/workspace/tables/workflow-panel/lazy'
 import type { DisplayColumn } from '@/app/(product)/_lib/data/tables'
 
 /** The default column width, also the fallback for a column not yet measured. */
@@ -56,7 +57,10 @@ interface ColumnHeaderProps {
   isRenaming: boolean
   isColumnSelected: boolean
   renameValue: string
-  /** A workflow output column of a workflow (not enrichment) group, which shows its block's mark. */
+  /**
+   * A workflow output column of a workflow (not enrichment) group, which shows its block's mark
+   * and opens the workflow panel.
+   */
   isWorkflowOutput: boolean
   sourceInfo?: ColumnSourceInfo
   onRenameValueChange: (value: string) => void
@@ -272,6 +276,8 @@ export const ColumnHeader = memo(function ColumnHeader({
             type='button'
             className={styles.headerButton}
             onClick={handleHeaderClick}
+            onPointerEnter={isWorkflowOutput ? prefetchWorkflowPanel : undefined}
+            onFocus={isWorkflowOutput ? prefetchWorkflowPanel : undefined}
             draggable={false}
           >
             {glyph}

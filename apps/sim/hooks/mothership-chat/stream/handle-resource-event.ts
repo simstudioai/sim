@@ -1,7 +1,6 @@
 import { invalidateResourceQueries } from '@/components/mothership-chat/mothership-view/components/resource-registry/resource-invalidation'
 import { workspaceKnowledgeSearchDataSchema } from '@/lib/api/contracts/knowledge/search'
 import { resourceScopeKey } from '@/lib/core/resource-scope'
-import type { MothershipResource, MothershipResourceType } from '@/lib/mothership/chat/types'
 import {
   type MothershipStreamV1EventType,
   MothershipStreamV1ResourceOp,
@@ -15,6 +14,7 @@ import {
   isFileResourceType,
   mergeChatResource,
 } from '@/lib/mothership/resources/types'
+import type { MothershipResource, MothershipResourceType } from '@/lib/mothership/resources/types'
 import { notifyWorkflowExternalUpdate } from '@/lib/workflows/external-update'
 import {
   hasRenderableFilePreviewContent,

@@ -7,7 +7,10 @@ import { Dialog } from '@sim/emcn/dialog'
 import { toast } from '@/lib/toast/sink'
 import { FieldStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
-import type { CredentialGroupActions } from '@/app/(product)/_lib/data/credential-group-actions'
+import {
+  type CredentialGroupActions,
+  useFixtureWorkspaceGrantSearch,
+} from '@/app/(product)/_lib/data/credential-group-actions'
 import { useFixtureCredentialGroupPeople } from '@/app/(product)/_lib/data/credential-group-people'
 import type { CredentialGroupsFixture } from '@/app/(product)/_lib/data/models/connected-accounts'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
@@ -80,6 +83,7 @@ function FixtureSlackSetup({ slackTeams, configured, onAdd, onClose }: FixtureSl
 export function FixtureCredentialGroups({ data }: { data: CredentialGroupsFixture }) {
   const { data: groups, update } = useSettingsFixtureDraft('connected-accounts', data)
   const people = useFixtureCredentialGroupPeople(groups.people)
+  const workspaceSearch = useFixtureWorkspaceGrantSearch(groups.workspaces, groups.grants)
   const actions: CredentialGroupActions = {
     setUp: async () => update((current) => ({ ...current, setup: true })),
     addProvider: async (item) =>
@@ -148,6 +152,7 @@ export function FixtureCredentialGroups({ data }: { data: CredentialGroupsFixtur
       data={groups}
       people={people}
       actions={actions}
+      workspaceSearch={workspaceSearch}
       shallow
       renderSlackSetup={(provider, onClose) => (
         <FixtureSlackSetup

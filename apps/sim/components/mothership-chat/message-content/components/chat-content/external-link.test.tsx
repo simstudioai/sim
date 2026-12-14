@@ -15,7 +15,7 @@ import {
   ExternalLink,
   LinkSourcesContext,
 } from '@/components/mothership-chat/message-content/components/chat-content/external-link'
-import type { SourceTagData } from '@/components/mothership-chat/message-content/components/special-tags'
+import type { SourceTagData } from '@/lib/mothership/chat/special-tags'
 
 const HREF = 'https://docs.example.com/guide'
 const SOURCE: SourceTagData = {

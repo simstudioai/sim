@@ -38,7 +38,7 @@ export type MeetingRemedy =
   | { type: 'sign-in' }
   | { type: 'retry'; track: DesktopMeetingTrack }
 
-export interface MeetingMessage {
+interface MeetingMessage {
   text: string
   remedy?: MeetingRemedy
 }

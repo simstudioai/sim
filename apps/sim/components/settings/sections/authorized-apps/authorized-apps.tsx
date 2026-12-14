@@ -10,11 +10,11 @@ import {
   SettingsEmptyState,
   SettingsQueryErrorState,
 } from '@/components/settings/primitives/settings-empty-state'
-import { SettingsPanel } from '@/components/settings/primitives/settings-panel'
 import {
   RESOURCE_LIST_STACK,
   SettingsResourceRow,
 } from '@/components/settings/primitives/settings-resource-row'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import { summarizeOAuthAccess } from '@/lib/auth/oauth-provider'
 import { useAuthorizedApps, useRevokeAuthorizedApp } from '@/hooks/queries/oauth-provider'
 import { useSettingsSearch } from '@/hooks/use-settings-search'

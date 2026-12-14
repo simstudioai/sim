@@ -1,9 +1,6 @@
-import {
-  parseSpecialTags,
-  type SourceTagData,
-} from '@/components/mothership-chat/message-content/components/special-tags'
 import { resolveMessageCitations } from '@/components/mothership-chat/message-content/resolve-citations'
 import { indexSourcesByUrl } from '@/components/mothership-chat/message-content/sources-by-url'
+import { parseSpecialTags, type SourceTagData } from '@/lib/mothership/chat/special-tags'
 import type { ContentBlock } from '@/lib/mothership/chat/types'
 
 /**

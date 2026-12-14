@@ -130,6 +130,7 @@ export function useSearchSourceSetup({
   const selectedAllowed = selectedType === null || !allowlistDenies(allowedConnectors, selectedType)
   const selectedAvailable =
     selectedAvailability && selectedAllowed
+      ? selectedAccessMode === 'admin'
         ? selectedAvailability.admin
         : selectedAvailability.members
       : false

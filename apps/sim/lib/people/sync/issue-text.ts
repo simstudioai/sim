@@ -9,7 +9,7 @@ import { OKTA_DOMAIN_PATTERN } from '@/lib/core/security/input-validation'
 type DirectorySource = PeopleSyncStatus['source']
 
 /** How the issue list names a source in running text. */
-export const DIRECTORY_SOURCE_TEXT: Record<DirectorySource, string> = {
+const DIRECTORY_SOURCE_TEXT: Record<DirectorySource, string> = {
   okta: 'Okta',
   entra: 'Microsoft Entra ID',
   scim: 'your identity provider',
@@ -32,7 +32,7 @@ const FIELD_LABELS: Record<DirectoryIssueField, string> = {
 const listFormat = new Intl.ListFormat('en', { type: 'conjunction' })
 
 /** Why the sync could not publish an account by its email. */
-export function emailProblem(
+function emailProblem(
   issue: Pick<PeopleSyncIssue, 'kind' | 'email'>,
   sourceText: string
 ): string {

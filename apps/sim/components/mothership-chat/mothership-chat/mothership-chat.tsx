@@ -47,11 +47,7 @@ import {
 } from '@/components/mothership-chat/message-content'
 import { parseQuestionAnswerMessage } from '@/components/mothership-chat/message-content/components/question'
 import {
-  type CredentialSubmissionPayload,
   credentialTagHasVisibleCard,
-  parseCredentialSubmissionProgress,
-  parseLastCredentialTag,
-  parseLastQuestionTag,
 } from '@/components/mothership-chat/message-content/components/special-tags'
 import type { SearchIntegrationConnectionProps } from '@/components/mothership-chat/message-content/components/special-tags/search-integration-connection'
 import {
@@ -76,17 +72,23 @@ import type { ModelSelectorOptions } from '@/components/mothership-chat/user-inp
 import { UserMessageContent } from '@/components/mothership-chat/user-message-content'
 import { useOptionalWorkspacePermissionsContext } from '@/components/workspace-providers/workspace-permissions-provider'
 import { SMOOTH_CHASE_RATE } from '@/lib/core/utils/smooth-bottom-chase'
-import { describeAutomatedTurn } from '@/lib/mothership/chat/automated-turn'
 import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
+import {
+  type CredentialSubmissionPayload,
+  parseCredentialSubmissionProgress,
+  parseLastCredentialTag,
+  parseLastQuestionTag,
+} from '@/lib/mothership/chat/special-tags'
 import type {
   ChatMessage,
   ChatMessageAttachment,
   ChatMessageContext,
   ContentBlock,
   FileAttachmentForApi,
-  WorkspaceResourceRef,
 } from '@/lib/mothership/chat/types'
 import type { TurnOrigin } from '@/lib/mothership/generated/protocol'
+import type { WorkspaceResourceRef } from '@/lib/mothership/resources/types'
+import { describeAutomatedTurn } from '@/lib/mothership/tools/client/automated-turn-label'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import {
   findLastConversationIndex,

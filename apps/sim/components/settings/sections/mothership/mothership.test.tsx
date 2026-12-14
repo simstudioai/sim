@@ -74,7 +74,7 @@ vi.mock('@sim/emcn-legacy', () => ({
   Skeleton: () => <div />,
 }))
 
-vi.mock('@/components/settings/primitives/settings-panel', () => ({
+vi.mock('@/components/settings/settings-panel', () => ({
   SettingsPanel: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }))
 

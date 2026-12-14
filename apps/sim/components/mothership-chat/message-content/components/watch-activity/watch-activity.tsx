@@ -1,7 +1,7 @@
 import { useParams } from 'next/navigation'
 import { ActivityStatus } from '@/components/ui/activity-status'
-import { watchLabel } from '@/lib/mothership/chat/automated-turn'
 import type { TaskBlockInfo } from '@/lib/mothership/request/types'
+import { watchLabel } from '@/lib/mothership/tools/client/automated-turn-label'
 import { useMothershipTaskStatus } from '@/hooks/queries/mothership-tasks'
 
 interface WatchActivityProps {

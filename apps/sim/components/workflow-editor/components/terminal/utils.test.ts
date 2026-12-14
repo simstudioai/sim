@@ -1,8 +1,7 @@
+import { blocksMock } from '@sim/testing/mocks/blocks.mock'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/blocks', () => ({
-  getBlock: vi.fn().mockReturnValue(null),
-}))
+vi.mock('@/blocks', () => blocksMock)
 
 vi.mock('@/executor/constants', () => ({
   isSubExecutionBlockType: vi.fn((blockType: string | undefined) => {

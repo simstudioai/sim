@@ -563,6 +563,9 @@ export const ComboBox = memo(function ComboBox({
                       workflowSearchHighlight,
                     })}
                   </span>
+                  {selected?.detail && inputValue === selected.label && (
+                    <span className={styles.detail}>{selected.detail}</span>
+                  )}
                 </div>
                 {!fieldDisabled && (
                   <span

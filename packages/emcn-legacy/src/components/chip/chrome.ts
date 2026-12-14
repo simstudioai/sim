@@ -3,8 +3,8 @@ export const chipFilledFillTokens = 'bg-[var(--surface-5)] dark:bg-[var(--surfac
 /**
  * The filled surface WITH a `--border-1` border, for chip FIELDS ({@link ChipInput},
  * {@link ChipTextarea}). The `filled` chip variant itself is borderless
- * ({@link chipFilledFillTokens}); pill triggers (`ChipDropdown`/`ChipSelect`/
- * `ChipDatePicker`) opt into the border via `TRIGGER_BORDER_CLASS`.
+ * ({@link chipFilledFillTokens}); pill triggers (`ChipDropdown`/`ChipSelect`)
+ * opt into the border via `TRIGGER_BORDER_CLASS`.
  */
 const chipFilledSurfaceTokens = `border border-[var(--border-1)] ${chipFilledFillTokens}`
 /**
@@ -36,7 +36,7 @@ export const chipBorderShadowRing =
  * `letter-spacing: normal`. Without it a chip field's text tracks differently from
  * the labels around it, and any transparent-field-over-mirror overlay diverges from
  * its mirror by the inherited tracking on every character — so the caret drifts
- * further from the visible text the longer the value. Matches `Input`/`Textarea`.
+ * further from the visible text the longer the value. Matches `Input`.
  */
 export const chipFieldTextClass =
   'text-[var(--text-body)] text-sm [letter-spacing:inherit] outline-hidden placeholder:text-[var(--text-muted)] max-md:pointer-coarse:text-md'

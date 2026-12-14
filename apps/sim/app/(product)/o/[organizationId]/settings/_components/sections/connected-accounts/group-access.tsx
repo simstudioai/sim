@@ -22,6 +22,7 @@ import {
 import type {
   CredentialGroupActions,
   WorkspaceGrant,
+  WorkspaceGrantSearch,
 } from '@/app/(product)/_lib/data/credential-group-actions'
 import {
   type CredentialGroupsData,
@@ -29,23 +30,34 @@ import {
 } from '@/app/(product)/_lib/data/models/connected-accounts'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
+const LIMIT_REASON = `Access is limited to ${MAX_WORKSPACE_GRANTS.toLocaleString(LOCALE)} workspaces`
+
+/** What a typed edit to the search reports, as opposed to the picker restoring its text. */
+const EDIT_REASONS = new Set(['input-change', 'input-clear', 'input-paste'])
+
 interface GroupAccessProps {
   data: CredentialGroupsData
   actions: CredentialGroupActions
+  /** The Add workspace picker's search over the workspaces without access. */
+  workspaceSearch: WorkspaceGrantSearch
   /** Workflow connection requests, which only live data has. */
   connectionRequests?: ReactNode
 }
 
-export function GroupAccess({ data, actions, connectionRequests }: GroupAccessProps) {
+export function GroupAccess({
+  data,
+  actions,
+  workspaceSearch,
+  connectionRequests,
+}: GroupAccessProps) {
   const [search, setSearch] = useQueryState(
     'credential-group-workspace',
     parseAsString.withDefault('')
   )
   const [editing, setEditing] = useState<WorkspaceGrant>()
+  /** The workspace chosen to add, named even once a later search no longer lists it. */
+  const [picked, setPicked] = useState<{ id: string; name: string }>()
   const [removing, setRemoving] = useState<{ workspaceId: string; name: string }>()
-  const available = data.workspaces.filter(
-    (workspace) => !data.grants.some((grant) => grant.workspaceId === workspace.id)
-  )
   const visible = data.workspaces.filter(
     (workspace) =>
       workspace.name.toLowerCase().includes(search.trim().toLowerCase()) &&
@@ -57,13 +69,13 @@ export function GroupAccess({ data, actions, connectionRequests }: GroupAccessPr
   const addWorkspace = (
     <Button
       size='sm'
-      disabled={!available.length || atLimit}
-      disabledReason={
-        atLimit
-          ? `Access is limited to ${MAX_WORKSPACE_GRANTS.toLocaleString(LOCALE)} workspaces`
-          : 'Every workspace already has access'
-      }
-      onClick={() => setEditing({ workspaceId: '', types: [] })}
+      disabled={atLimit}
+      disabledReason={atLimit ? LIMIT_REASON : undefined}
+      onClick={() => {
+        workspaceSearch.setQuery('')
+        setPicked(undefined)
+        setEditing({ workspaceId: '', types: [] })
+      }}
     >
       Add workspace
     </Button>
@@ -169,9 +181,31 @@ export function GroupAccess({ data, actions, connectionRequests }: GroupAccessPr
                 label='Workspace'
                 searchLabel='Search workspaces'
                 placeholder='Select workspace'
-                options={available.map((item) => ({ value: item.id, label: item.name }))}
+                options={workspaceSearch.matches.map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                }))}
                 value={editing.workspaceId || null}
-                onValueChange={(value) => setEditing({ ...editing, workspaceId: value ?? '' })}
+                selectedLabel={picked?.name}
+                search={{
+                  query: workspaceSearch.query,
+                  onQueryChange: (query, { reason }) => {
+                    if (EDIT_REASONS.has(reason)) workspaceSearch.setQuery(query)
+                  },
+                  loading: workspaceSearch.loading,
+                  error: workspaceSearch.error,
+                  onRetry: workspaceSearch.retry,
+                  emptyMessage: workspaceSearch.query.trim()
+                    ? 'No workspaces found'
+                    : data.grants.length
+                      ? 'Every workspace already has access'
+                      : 'This organization has no workspaces',
+                }}
+                onOpenChange={workspaceSearch.setOpen}
+                onValueChange={(value) => {
+                  setPicked(workspaceSearch.matches.find((item) => item.id === value))
+                  setEditing({ ...editing, workspaceId: value ?? '' })
+                }}
               />
             )}
             <Combobox

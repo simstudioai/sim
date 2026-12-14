@@ -101,7 +101,6 @@ const organizationAdoptionMembersSchema = z.object({
   rows: z.array(organizationAdoptionMemberSchema).max(ADOPTION_PAGE_SIZE),
   hasMore: z.boolean(),
 })
-export type OrganizationAdoptionMembers = z.output<typeof organizationAdoptionMembersSchema>
 
 const organizationAdoptionBreakdownQuerySchema = adoptionWindowQuerySchema.extend({
   dimension: z.enum(ADOPTION_BREAKDOWN_DIMENSIONS).default('department'),

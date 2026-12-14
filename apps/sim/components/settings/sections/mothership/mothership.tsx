@@ -15,7 +15,7 @@ import {
 import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
 import { SettingsEmptyState } from '@/components/settings/primitives/settings-empty-state'
-import { SettingsPanel } from '@/components/settings/primitives/settings-panel'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import {
   defaultTimeRange,
   ENV_OPTIONS,

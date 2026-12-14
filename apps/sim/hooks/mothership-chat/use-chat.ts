@@ -66,7 +66,6 @@ import type {
   ChatRequestMode,
   ContentBlock,
   FileAttachmentForApi,
-  MothershipResource,
   SendPayload,
   ToolCallInfo,
 } from '@/lib/mothership/chat/types'
@@ -96,6 +95,7 @@ import {
   reorderStoredChatResources,
   sanitizeChatResources,
 } from '@/lib/mothership/resources/types'
+import type { MothershipResource } from '@/lib/mothership/resources/types'
 import { executeBrowserToolOnClient } from '@/lib/mothership/tools/client/browser-tool-execution'
 import { executeComputerToolOnClient } from '@/lib/mothership/tools/client/computer-tool-execution'
 import {
@@ -637,8 +637,11 @@ export interface UseChatOptions {
   requestMode?: ChatRequestMode
   /** Build the admitted conversation URL from the owning surface's current view state. */
   getChatUrl?: (chatId: string) => string
-  /** The in-app page the desktop app opens from a finished turn's notification. Default: the chat's. */
-  notificationRoute?: string
+  /**
+   * The in-app page the desktop app opens from the notification of the chat whose turn finished.
+   * Default: the chat's page in its organization; a workspace-scoped caller must supply it.
+   */
+  notificationRoute?: (chatId: string) => string
   onResourceEvent?: ResourceEventHandler
   apiPath?: string
   stopPath?: string
@@ -3559,7 +3562,7 @@ export function useChat(
           title: 'Task complete',
           body: 'Sim finished responding.',
           route:
-            notificationRouteRef.current ??
+            notificationRouteRef.current?.(completedChatId) ??
             (organizationId ? organizationRoutes(organizationId).chat(completedChatId) : undefined),
         })
       }

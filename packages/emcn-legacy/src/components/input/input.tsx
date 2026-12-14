@@ -26,7 +26,7 @@ import { cn } from '../../lib/cn'
  * differently from every label beside it, and a transparent-input-over-mirror
  * overlay (the sub-block editors) diverges from its mirror by the inherited
  * tracking on every character — so the caret drifts further from the text the
- * longer the value. Keep this in step with `Textarea`.
+ * longer the value.
  */
 const INPUT_CLASS =
   'flex w-full touch-manipulation rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] px-2 py-1.5 font-sans text-sm text-[var(--text-primary)] [letter-spacing:inherit] transition-colors placeholder:text-[var(--text-muted)] outline-hidden disabled:cursor-not-allowed disabled:opacity-50 scroll-pr-1 max-md:pointer-coarse:text-md'

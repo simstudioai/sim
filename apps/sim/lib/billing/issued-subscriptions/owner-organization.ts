@@ -3,8 +3,10 @@ import { member, organization, user } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { slugify } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
-import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import {
+  acquireOrganizationMutationLock,
+  acquireUserBillingIdentityLock,
+} from '@/lib/billing/organizations/identity-lock'
 import type { DbTransaction } from '@/lib/db/types'
 import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
 import {

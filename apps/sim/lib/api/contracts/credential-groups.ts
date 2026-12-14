@@ -102,8 +102,6 @@ export const credentialGroupSchema = z.object({
   updatedAt: z.string(),
 })
 
-export type CredentialGroup = z.output<typeof credentialGroupSchema>
-
 export const credentialGroupEnrollmentSchema = z.object({
   id: z.string(),
   credentialGroupId: z.string(),

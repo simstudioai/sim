@@ -1,11 +1,23 @@
 import { vi } from 'vitest'
 
+const mockGetUserOrganization = vi.fn()
+
+/**
+ * Mirrors the real helper, a team-only read of `getUserOrganization`, so a test sets one membership
+ * through `mockGetUserOrganization` for both.
+ */
+const mockGetUserTeamMembership = vi.fn(async (...args: unknown[]) => {
+  const membership: { kind?: string } | null | undefined = await mockGetUserOrganization(...args)
+  return membership?.kind === 'team' ? membership : null
+})
+
 /**
  * Controllable mock functions for `@/lib/billing/organizations/membership`.
  *
- * Every function is a bare `vi.fn()` (resolves `undefined`). The lock acquirers therefore behave
- * as instant no-op locks, which is what nearly every consumer wants; set return values for the
- * lookups (`getUserOrganization`, `isSoleOwnerOfPaidOrganization`, …) per test.
+ * Every function but `mockGetUserTeamMembership` is a bare `vi.fn()` (resolves `undefined`). The
+ * lock acquirers therefore behave as instant no-op locks, which is what nearly every consumer
+ * wants; set return values for the lookups (`getUserOrganization`, `isSoleOwnerOfPaidOrganization`,
+ * …) per test.
  *
  * @example
  * ```ts
@@ -17,8 +29,6 @@ import { vi } from 'vitest'
  * ```
  */
 export const organizationMembershipMockFns = {
-  mockAcquireUserBillingIdentityLock: vi.fn(),
-  mockAcquireOrganizationMutationLock: vi.fn(),
   mockAcquireOrgMembershipLock: vi.fn(),
   mockAcquireOrganizationUserMutationLocks: vi.fn(),
   mockGetOrgMemberIds: vi.fn(),
@@ -35,14 +45,14 @@ export const organizationMembershipMockFns = {
   mockRemoveExternalUserFromOrganizationWorkspaces: vi.fn(),
   mockTransferOrganizationOwnership: vi.fn(),
   mockIsSoleOwnerOfPaidOrganization: vi.fn(),
-  mockGetUserOrganization: vi.fn(),
+  mockGetUserOrganization,
+  mockGetUserTeamMembership,
   mockEnsureUserInOrganization: vi.fn(),
   mockAddUserToOrganization: vi.fn(),
 }
 
 /**
- * Static mock module for `@/lib/billing/organizations/membership`, including its re-exported
- * `WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR` constant with its real value.
+ * Static mock module for `@/lib/billing/organizations/membership`.
  *
  * @example
  * ```ts
@@ -50,11 +60,6 @@ export const organizationMembershipMockFns = {
  * ```
  */
 export const organizationMembershipMock = {
-  WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR:
-    'Cannot remove the workspace billing account. Please reassign billing first.',
-  acquireUserBillingIdentityLock: organizationMembershipMockFns.mockAcquireUserBillingIdentityLock,
-  acquireOrganizationMutationLock:
-    organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
   acquireOrgMembershipLock: organizationMembershipMockFns.mockAcquireOrgMembershipLock,
   acquireOrganizationUserMutationLocks:
     organizationMembershipMockFns.mockAcquireOrganizationUserMutationLocks,
@@ -79,6 +84,7 @@ export const organizationMembershipMock = {
   transferOrganizationOwnership: organizationMembershipMockFns.mockTransferOrganizationOwnership,
   isSoleOwnerOfPaidOrganization: organizationMembershipMockFns.mockIsSoleOwnerOfPaidOrganization,
   getUserOrganization: organizationMembershipMockFns.mockGetUserOrganization,
+  getUserTeamMembership: organizationMembershipMockFns.mockGetUserTeamMembership,
   ensureUserInOrganization: organizationMembershipMockFns.mockEnsureUserInOrganization,
   addUserToOrganization: organizationMembershipMockFns.mockAddUserToOrganization,
 }

@@ -51,11 +51,11 @@ export function invalidateMembershipCache(userId: string): void {
 }
 
 /**
- * Resolves the team org a user belongs to (users belong to at most one team org;
- * a personal org holds no security policy), served from a short TTL cache. Org security policies govern MEMBERS, not
- * just sessions that happen to carry an `activeOrganizationId` — a session
- * created before the user joined an org has none, and without this fallback
- * such sessions would dodge the org's policies.
+ * Resolves the team org a user belongs to, served from a short TTL cache. A user belongs to at
+ * most one organization; a personal one holds no security policy, so it reads as none. Org
+ * security policies govern MEMBERS, not just sessions that happen to carry an
+ * `activeOrganizationId` — a session created before the user joined an org has none, and without
+ * this fallback such sessions would dodge the org's policies.
  */
 export async function getMemberOrganizationId(
   userId: string | null | undefined,

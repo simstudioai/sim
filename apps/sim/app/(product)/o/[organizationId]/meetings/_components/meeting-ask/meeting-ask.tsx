@@ -20,28 +20,54 @@ interface MeetingAskProps {
   onLineSelect: (seq: number) => void
   /** An answer is complete. */
   onAnswer?: () => void
+  /**
+   * Opens Sim's own links in a window of their own, for a frame too small to leave: the floating
+   * window keeps its recording in view.
+   */
+  linksOpenOutside?: boolean
 }
 
-interface AskConversationProps extends MeetingAskProps {
+interface AskConversationProps extends Omit<MeetingAskProps, 'organizationId'> {
   chatId: string
 }
 
-function AskConversation({ chatId, onLineSelect, ...props }: AskConversationProps) {
-  const ask = useMeetingAsk({ ...props, chatId })
+function AskConversation({
+  meeting,
+  chatId,
+  onLineSelect,
+  onAnswer,
+  linksOpenOutside,
+}: AskConversationProps) {
+  const ask = useMeetingAsk({ meeting, chatId, onAnswer })
 
-  /** A cited line opens in the transcript beside it, rather than in another tab. */
-  const openCitedLine = (event: MouseEvent) => {
-    const href = event.target instanceof Element && event.target.closest('a')?.href
-    const line = href ? linkedLine(href, ask.meetingPath) : null
-    if (line === null) return
+  /**
+   * A cited line opens in the transcript beside it, rather than in another tab; any other link to
+   * a page of Sim's leaves a frame too small for it.
+   */
+  const openLink = (event: MouseEvent) => {
+    const link = event.target instanceof Element ? event.target.closest('a') : null
+    if (!link?.href) return
+    const line = linkedLine(link.href, ask.meetingPath)
+    if (line !== null) {
+      event.preventDefault()
+      event.stopPropagation()
+      onLineSelect(line)
+      return
+    }
+    const leaves =
+      linksOpenOutside &&
+      link.target !== '_blank' &&
+      !link.hasAttribute('download') &&
+      link.origin === window.location.origin
+    if (!leaves) return
     event.preventDefault()
     event.stopPropagation()
-    onLineSelect(line)
+    window.open(link.href, '_blank')
   }
 
   return (
-    <div className={styles.ask} onClickCapture={openCitedLine}>
-      <LiveChatSurface destination='assistant'>
+    <div className={styles.ask} onClickCapture={openLink}>
+      <LiveChatSurface destination='assistant' linksOpenOutside={linksOpenOutside}>
         <Conversation
           runtime={ask.runtime}
           composer={ask.composer}
@@ -64,12 +90,26 @@ function AskConversation({ chatId, onLineSelect, ...props }: AskConversationProp
  * Its answers cite transcript lines, which open in the transcript; on a meeting being recorded,
  * Catch me up asks about what was just said.
  */
-export function MeetingAsk(props: MeetingAskProps) {
-  const { organizationId, meeting } = props
+export function MeetingAsk({
+  organizationId,
+  meeting,
+  onLineSelect,
+  onAnswer,
+  linksOpenOutside,
+}: MeetingAskProps) {
   const viewerId = useViewerId()
   const chat = useMeetingChatId(organizationId, meeting.id)
   if (chat.status === 'error')
     return <FailureNotice message='This chat could not be opened.' onRetry={chat.retry} />
   if (!chat.chatId || !viewerId) return null
-  return <AskConversation key={`${viewerId}:${chat.chatId}`} {...props} chatId={chat.chatId} />
+  return (
+    <AskConversation
+      key={`${viewerId}:${chat.chatId}`}
+      meeting={meeting}
+      chatId={chat.chatId}
+      onLineSelect={onLineSelect}
+      onAnswer={onAnswer}
+      linksOpenOutside={linksOpenOutside}
+    />
+  )
 }

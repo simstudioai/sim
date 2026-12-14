@@ -12,7 +12,7 @@ import { formatOffset } from '@/lib/meetings/offset'
 import { formatElapsed, formatInstantDate } from '@/app/(product)/_lib/shared/time'
 import type { MeetingView } from '@/hooks/queries/meetings'
 
-export type { Meeting }
+export type { Meeting, MeetingView }
 /** A meeting this Mac is recording, or last recorded, as Sim Desktop reports it. */
 export type MeetingRecording = DesktopMeetingRecording
 /** What the floating meeting window Sim Desktop opens can call. */
@@ -40,7 +40,7 @@ export const MEETING_STATUS: Record<
 }
 
 /** How long a meeting ran, `32m 10s`; null while it is still going. */
-export function meetingLength({
+function meetingLength({
   startedAt,
   endedAt,
 }: Pick<MeetingListItem, 'startedAt' | 'endedAt'>): string | null {
@@ -53,7 +53,8 @@ export function meetingRowValues(meeting: MeetingListItem) {
     title: meeting.title,
     summary: meeting.gist,
     owner: meeting.owner.name,
-    status: MEETING_STATUS[meeting.status].label,
+    /** Only a meeting with something to wait for, or that went wrong, says so. */
+    status: meeting.status === 'ready' ? null : MEETING_STATUS[meeting.status].label,
     date: formatInstantDate(meeting.startedAt),
     length: meetingLength(meeting),
     deleted: meeting.deletedAt && formatInstantDate(meeting.deletedAt),

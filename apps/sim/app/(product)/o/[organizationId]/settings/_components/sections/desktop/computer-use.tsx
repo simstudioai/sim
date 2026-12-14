@@ -32,6 +32,8 @@ const ACTION_LABELS: Record<string, string> = {
   drag: 'Dragging',
   set_value: 'Editing',
   perform_action: 'Interacting',
+  app_command: 'Working with app data',
+  batch: 'Running steps',
 }
 
 const PERMISSIONS = [
@@ -44,6 +46,21 @@ const PERMISSIONS = [
     key: 'screenCapture',
     label: 'Screen Recording',
     description: 'Lets Chat see the apps you approve; return here to refresh the status',
+  },
+  {
+    key: 'reminders',
+    label: 'Reminders',
+    description: 'Lets Chat read your reminder lists and add reminders you confirm',
+  },
+  {
+    key: 'calendars',
+    label: 'Calendar',
+    description: 'Lets Chat read your calendars and add events you confirm',
+  },
+  {
+    key: 'contacts',
+    label: 'Contacts',
+    description: 'Lets Chat read your contact groups and add contacts you confirm',
   },
 ] as const
 
@@ -126,6 +143,8 @@ export function ComputerUseSettings({ allowed, computerUse }: ComputerUseSetting
   if (!bridge || !shown) return null
   const approved = askForApps === false ? [] : (apps.data ?? [])
   const setAskForApps = bridge.setAskForApps
+  // Shells without app commands report no app-data permissions, so their rows stay hidden.
+  const permissions = PERMISSIONS.filter(({ key }) => status?.permissions[key] !== undefined)
   return (
     <>
       <SettingsSection title='Computer use'>
@@ -145,7 +164,7 @@ export function ComputerUseSettings({ allowed, computerUse }: ComputerUseSetting
           />
         )}
         {status?.enabled &&
-          PERMISSIONS.map((permission) => (
+          permissions.map((permission) => (
             <SettingsRow
               key={permission.key}
               label={permission.label}

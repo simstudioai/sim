@@ -2,9 +2,9 @@
 
 import { ArrowLeft, Label, Switch, toast } from '@sim/emcn-legacy'
 import { getErrorMessage } from '@sim/utils/errors'
-import { SettingsPanel } from '@/components/settings/primitives/settings-panel'
 import { SettingsSection } from '@/components/settings/primitives/settings-section/settings-section'
 import { CookiePreferences } from '@/components/settings/sections/general/components/cookie-preferences'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
   getBrowserTelemetryPreference,

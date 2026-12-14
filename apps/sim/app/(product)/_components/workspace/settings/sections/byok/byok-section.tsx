@@ -25,14 +25,15 @@ import {
   type BYOKProviderId,
   byokScopeParam,
   byokScopeUrlKeys,
+  getAccessCatalogHref,
+  isPiSupportedProvider,
   useBYOKKeys,
+  useCanRequestMore,
   useDeleteBYOKKey,
   useDeleteOrganizationBYOKKey,
   useDeploymentShape,
   useInheritedBYOKStatus,
   useOrganizationBYOKKeys,
-  getAccessCatalogHref,
-  useCanRequestMore,
   usePermissionConfig,
   useSettingsSearch,
   useUpsertBYOKKey,
@@ -126,7 +127,10 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
     keysByProvider,
     capabilities,
     keyUsageDescription: isOrganizationScope
-      ? 'Every workspace in this organization uses this key unless it adds its own'
+      ? (providerId) =>
+          isPiSupportedProvider(providerId)
+            ? 'Every workspace in this organization uses this key unless it adds its own. Pi coding agents can read this key in workspaces without their own'
+            : 'Every workspace in this organization uses this key unless it adds its own'
       : undefined,
     lastKeyDeleteMessage: isOrganizationScope
       ? 'Workspaces without their own key will use their next available configured key source.'

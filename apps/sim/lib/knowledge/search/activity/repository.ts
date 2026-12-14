@@ -34,6 +34,10 @@ type SearchDayRow = Record<string, unknown> & { day: string; searches: string | 
  * searches (Home's Search composer opens one), whose history keeps only the latest distinct
  * queries; and MCP calls made with a workspace API key, which name no person. Knowledge base search
  * (`/api/v2/knowledge/search`, workflow blocks) is a separate product and not Sim Search.
+ *
+ * The organization member-activity rollup (`organization_member_activity_daily`) also counts
+ * searches, but as totals per UTC day, which cannot be regrouped into the viewer's calendar days;
+ * so this reads the per-event records instead of it.
  */
 export async function readSearchesByDay(
   owner: SearchActivityOwner,

@@ -139,7 +139,7 @@ export function usePlanPicker({
     if (cta.intent === 'manage') {
       if (state.wantsIntervalSwitch)
         return {
-          label: `Switch to ${state.isAnnual ? 'Annual' : 'Monthly'}`,
+          label: `Switch to ${state.isAnnual ? 'annual' : 'monthly'}`,
           primary,
           disabled: false,
           onClick: () =>

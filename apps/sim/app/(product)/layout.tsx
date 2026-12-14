@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
 import '@/app/(product)/_styles/bootstrap.css'
 import '@sim/emcn-platform/styles/platform.css'
+import { DEPLOYMENT_SHAPE_ATTRIBUTE } from '@/lib/core/config/deployment-projection'
 import { PUBLIC_ENV_ATTRIBUTE } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'
 import {
@@ -31,7 +32,7 @@ export default function ProductRootLayout({ children }: { children: ReactNode })
       lang='en'
       suppressHydrationWarning
       data-public-env={publicEnvHtmlAttributes()[PUBLIC_ENV_ATTRIBUTE]}
-      {...deploymentShapeHtmlAttributes()}
+      data-deployment-shape={deploymentShapeHtmlAttributes()[DEPLOYMENT_SHAPE_ATTRIBUTE]}
     >
       <head>
         <AppHead />

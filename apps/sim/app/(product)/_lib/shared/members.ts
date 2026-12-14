@@ -5,11 +5,12 @@ import type {
   RosterPendingInvitation,
   RosterWorkspaceAccess,
 } from '@/lib/api/contracts/organization'
-import { checkEnterprisePlan } from '@/lib/billing/subscriptions/utils'
 import { workspaceRoleLockReason } from '@/lib/workspaces/permissions/role-lock'
 import type { useOrganizationPlanSeats } from '@/hooks/queries/organization-plan-seats'
+import { plural } from '@/app/(product)/_lib/shared/plural'
 
 type OrganizationRole = RosterMember['role']
+type PlanSeats = NonNullable<ReturnType<typeof useOrganizationPlanSeats>['data']>['data']
 export type WorkspacePermission = RosterWorkspaceAccess['permission']
 
 /** Assignable roles, the default first. */
@@ -204,38 +205,49 @@ export function toRosterModel(roster: OrganizationRoster, viewer: RosterViewer):
 }
 
 interface SeatsModel {
-  kind: 'none' | 'team' | 'enterprise'
+  /**
+   * How the plan's seats bound membership: `on-demand` seats follow members, a `fixed` cap refuses
+   * members past it, and a `baseline` contract bills members past it at the next true-up.
+   */
+  kind: 'none' | 'on-demand' | 'fixed' | 'baseline'
   used: number
   total: number
   pending: number
-  /** A self-serve Enterprise contract, whose members may outgrow its seats and true up. */
-  baseline: boolean
   overLimit: boolean
 }
 
-export function toSeatsModel(
-  data: NonNullable<ReturnType<typeof useOrganizationPlanSeats>['data']>['data']
-): SeatsModel | null {
+export function toSeatsModel(data: PlanSeats): SeatsModel | null {
   const used = data.membersTotal
   const total = data.totalSeats
   const pending = Math.max(0, data.usedSeats - used)
-  const baseline = data.seatCapKind === 'baseline'
-  if (!data.subscriptionPlan)
-    return { kind: 'none', used, total, pending, baseline, overLimit: false }
-  const enterprise = checkEnterprisePlan({
-    plan: data.subscriptionPlan,
-    status: data.subscriptionStatus ?? 'active',
-  })
-  // A Team plan with no seat count yet has nothing true to say.
-  if (!enterprise && total === 0) return null
-  return {
-    kind: enterprise ? 'enterprise' : 'team',
-    used,
-    total,
-    pending,
-    baseline,
-    overLimit: !baseline && total > 0 && used > total,
-  }
+  if (!data.subscriptionPlan || data.seatCapKind === null)
+    return { kind: 'none', used, total, pending, overLimit: false }
+  const kind = data.seatCapKind
+  // On-demand seats with no count yet have nothing true to say.
+  if (kind === 'on-demand' && total === 0) return null
+  return { kind, used, total, pending, overLimit: kind === 'fixed' && used > total }
+}
+
+/**
+ * The invite field's seat hint, from how the plan's seats bound membership. Advisory: the server
+ * decides per address, and an existing member or an invitee forced external takes no seat. A fixed
+ * cap warns when the invites outnumber its open seats; otherwise the hint says what accepting
+ * costs, since the seat is charged then rather than now.
+ */
+export function inviteSeatHint(
+  seatCapKind: PlanSeats['seatCapKind'] | undefined,
+  seats: Pick<PlanSeats, 'totalSeats' | 'usedSeats'> | undefined,
+  invites: number
+): string | undefined {
+  if (seatCapKind === 'baseline')
+    return 'New members past your contracted seats are billed at the next seat true-up.'
+  if (seatCapKind === 'on-demand')
+    return "Each new member who accepts adds a paid seat, prorated for this period. Existing members don't add one."
+  if (seatCapKind !== 'fixed' || !seats || seats.totalSeats === 0) return undefined
+  const available = Math.max(0, seats.totalSeats - seats.usedSeats)
+  return invites > available
+    ? `Only ${plural(available, 'seat')} available — invites beyond that may fail.`
+    : undefined
 }
 
 function matches(row: { name: string; email: string }, query: string): boolean {

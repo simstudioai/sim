@@ -5,6 +5,7 @@ import {
   type CredentialGroupManagement,
   useDatabricksConfiguration,
   useLiveCredentialGroupActions,
+  useLiveWorkspaceGrantSearch,
 } from '@/app/(product)/_lib/data/credential-group-actions'
 import {
   credentialGroupTabParser,
@@ -29,6 +30,7 @@ export function LiveCredentialGroups({
 }: LiveCredentialGroupsProps) {
   const actions = useLiveCredentialGroupActions(organizationId, management)
   const databricks = useDatabricksConfiguration(organizationId, management.databricksConfigured)
+  const workspaceSearch = useLiveWorkspaceGrantSearch(organizationId)
   const { groupId } = management
   const [tab] = useQueryState('tab', credentialGroupTabParser)
   const people = useLiveCredentialGroupPeople(
@@ -41,6 +43,7 @@ export function LiveCredentialGroups({
       data={{ ...data, databricks }}
       people={people}
       actions={actions}
+      workspaceSearch={workspaceSearch}
       shallow={false}
       connectionRequests={<ConnectionRequests organizationId={organizationId} />}
       renderSlackSetup={(_provider, onClose) =>

@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 import { act, type ReactNode } from 'react'
+import { emcnMock } from '@sim/testing/mocks/emcn.mock'
 import { emcnIconsMock } from '@sim/testing/mocks/emcn-icons.mock'
 import { nextNavigationMock, nextNavigationMockFns } from '@sim/testing/mocks/next-navigation.mock'
 import { createRoot, type Root } from 'react-dom/client'
@@ -15,7 +16,7 @@ const { policy, discovery, protectedMount } = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@sim/emcn-legacy', () => ({
-  cn: (...values: string[]) => values.join(' '),
+  ...emcnMock,
   Chip: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
     <button type='button' onClick={onClick}>
       {children}

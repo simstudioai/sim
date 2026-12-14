@@ -6,7 +6,7 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import {
   acquireOrganizationMutationLock,
   acquireUserBillingIdentityLock,
-} from '@/lib/billing/organizations/membership'
+} from '@/lib/billing/organizations/identity-lock'
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import type { DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'

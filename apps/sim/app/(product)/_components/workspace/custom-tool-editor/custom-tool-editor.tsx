@@ -7,7 +7,7 @@ import { SCHEMA_PLACEHOLDER } from '@/app/(product)/_lib/data/workflow-editor/cu
 
 /** What deleting a custom tool costs, asked by every surface that edits one. */
 export const CUSTOM_TOOL_DELETE_DESCRIPTION =
-  'This will permanently delete the tool and remove it from any workflows that are using it. This action cannot be undone.'
+  "This permanently deletes the tool. Workflows that use it will no longer be able to run it. This can't be undone."
 
 interface CustomToolSchemaFieldProps {
   value: string

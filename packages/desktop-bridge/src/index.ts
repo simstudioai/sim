@@ -91,7 +91,7 @@ export class ComputerUseError extends Error {
 }
 
 /** The macOS privacy permissions Computer Use can ask for. */
-export const COMPUTER_USE_PERMISSIONS = [
+const COMPUTER_USE_PERMISSIONS = [
   'accessibility',
   'screenCapture',
   'reminders',
@@ -1122,7 +1122,7 @@ export function isQuickChatShortcut(value: unknown): value is QuickChatShortcut 
   return (QUICK_CHAT_SHORTCUTS as readonly unknown[]).includes(value)
 }
 
-export const DESKTOP_ZOOM_PERCENTS = [67, 75, 80, 90, 100, 110, 125, 150, 175, 200] as const
+const DESKTOP_ZOOM_PERCENTS = [67, 75, 80, 90, 100, 110, 125, 150, 175, 200] as const
 
 export type DesktopZoomPercent = (typeof DESKTOP_ZOOM_PERCENTS)[number]
 
@@ -1588,7 +1588,6 @@ export {
 export {
   describeRecording,
   MEETING_REFUSALS,
-  type MeetingMessage,
   type MeetingRemedy,
 } from './meetings'
 export { DESKTOP_TITLE_BAR_ATTRIBUTE, observeDesktopTitleBar } from './title-bar'

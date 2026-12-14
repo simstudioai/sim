@@ -106,7 +106,6 @@ vi.mock('@/lib/browser-agent/transport', () => ({
 }))
 
 import { toast } from '@sim/emcn-legacy'
-import type { CredentialItemData } from '@/components/mothership-chat/message-content/components/special-tags/special-tags'
 import { SpecialTags } from '@/components/mothership-chat/message-content/components/special-tags/special-tags'
 import type { GenericSecretSource } from '@/lib/api/contracts/organization-secrets'
 import {
@@ -115,6 +114,7 @@ import {
   redactSensitiveContent,
   restoreRevealedSimKeysForMessage,
 } from '@/lib/mothership/chat/sim-key-redaction'
+import type { CredentialItemData } from '@/lib/mothership/chat/special-tags'
 import { organizationSecretKeys } from '@/hooks/queries/utils/organization-secret-keys'
 
 const mockOrganizationContext = organizationProviderMockFns.mockUseOptionalOrganization

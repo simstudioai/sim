@@ -12,6 +12,10 @@ import {
   setEnvFlags,
 } from '@sim/testing'
 import {
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
+import {
   billingOrganizationMock,
   billingOrganizationMockFns,
 } from '@sim/testing/mocks/billing-organization.mock'
@@ -55,6 +59,7 @@ vi.mock('@/lib/invitations/locks', () => ({
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 
 vi.mock('@/lib/billing/validation/seat-management', () => ({
   validateSeatAvailability: mockValidateSeatAvailability,
@@ -87,11 +92,9 @@ import { hasWorkspaceAdminAccess } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy } from '@/lib/workspaces/policy'
 import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
 
-const {
-  mockAcquireOrganizationMutationLock,
-  mockAcquireOrganizationUserMutationLocks,
-  mockGetUserOrganization,
-} = organizationMembershipMockFns
+const { mockAcquireOrganizationUserMutationLocks, mockGetUserOrganization } =
+  organizationMembershipMockFns
+const { mockAcquireOrganizationMutationLock } = billingIdentityLockMockFns
 const { mockGetEffectiveWorkspacePermission, mockGetWorkspaceWithOwner } = permissionsMockFns
 const mockCaptureServerEvent = posthogServerMockFns.mockCaptureServerEvent
 const {

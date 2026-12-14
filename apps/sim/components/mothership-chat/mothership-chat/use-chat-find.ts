@@ -16,9 +16,9 @@ import { LRUCache } from 'lru-cache'
 import { useFindShortcut } from '@/components/find-bar/use-find-shortcut'
 import { getOrchestratorMessageTextSegments } from '@/components/mothership-chat/message-content'
 import { sanitizeChatDisplayContent } from '@/components/mothership-chat/message-content/components/chat-content/chat-sanitize'
-import { parseSpecialTags } from '@/components/mothership-chat/message-content/components/special-tags'
 import { getChatFindText } from '@/components/mothership-chat/mothership-chat/chat-find-text'
 import { getUserMessageText } from '@/components/mothership-chat/user-message-content/utils'
+import { parseSpecialTags } from '@/lib/mothership/chat/special-tags'
 import type { ChatMessage } from '@/lib/mothership/chat/types'
 
 /**

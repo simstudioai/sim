@@ -40,8 +40,8 @@ export const peopleKeys = {
       department,
       departmentKey,
     ] as const,
-  chart: (organizationId: string, memberId: string, page: number) =>
-    [...peopleKeys.organization(organizationId), 'chart', memberId, page] as const,
+  chart: (organizationId: string, memberId: string, page: number, size: number) =>
+    [...peopleKeys.organization(organizationId), 'chart', memberId, page, size] as const,
   departments: (organizationId: string, search: string) =>
     [...peopleKeys.organization(organizationId), 'departments', search] as const,
   person: (organizationId: string, memberId: string) =>
@@ -101,13 +101,19 @@ export function usePeople(
   })
 }
 
-export function usePeopleChart(organizationId: string, memberId: string, page: number) {
+/** A page of `size` reports around the person in focus; a page past the end reads the last. */
+export function usePeopleChart(
+  organizationId: string,
+  memberId: string,
+  page: number,
+  size: number
+) {
   return useQuery({
-    queryKey: peopleKeys.chart(organizationId, memberId, page),
+    queryKey: peopleKeys.chart(organizationId, memberId, page, size),
     queryFn: ({ signal }) =>
       requestJson(getPeopleChartContract, {
         params: { id: organizationId },
-        query: { memberId: memberId || undefined, page },
+        query: { memberId: memberId || undefined, page, size },
         signal,
       }),
     refetchInterval: VISIBLE_PROFILE_REFRESH_MS,

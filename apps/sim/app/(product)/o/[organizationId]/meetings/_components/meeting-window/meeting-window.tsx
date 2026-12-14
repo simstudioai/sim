@@ -26,6 +26,7 @@ import {
   NOTHING_HEARD,
   recordingMessage,
 } from '@/app/(product)/_lib/data/meetings-model'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { MeetingAsk } from '@/app/(product)/o/[organizationId]/meetings/_components/meeting-ask/meeting-ask'
 import styles from '@/app/(product)/o/[organizationId]/meetings/_components/meeting-window/meeting-window.module.css'
 import { Transcript } from '@/app/(product)/o/[organizationId]/meetings/_components/transcript/transcript'
@@ -44,7 +45,10 @@ interface RecordingControlsProps {
   pageHref: string
 }
 
-/** How the recording is going, and what can be done about it. */
+/**
+ * How the recording is going, and what can be done about it. Only its phase is announced: the time
+ * beside it changes every second.
+ */
 function RecordingControls({ recording, meetings, pageHref }: RecordingControlsProps) {
   const elapsed = useElapsed(recording)
   const { phase } = recording
@@ -56,8 +60,9 @@ function RecordingControls({ recording, meetings, pageHref }: RecordingControlsP
         <StatusTag
           live
           intent={phase === 'recording' ? 'danger' : 'warning'}
-          label={`${phase === 'recording' ? 'Recording' : 'Paused'} ${elapsed}`}
+          label={phase === 'recording' ? 'Recording' : 'Paused'}
         />
+        <span className={styles.elapsed}>{elapsed}</span>
         <span className={styles.actions}>
           {phase === 'recording' ? (
             <Button onClick={() => void meetings.pause()}>Pause</Button>
@@ -72,10 +77,8 @@ function RecordingControls({ recording, meetings, pageHref }: RecordingControlsP
     )
   return (
     <div className={styles.controls}>
-      <StatusTag
-        live
-        label={phase === 'saving' ? 'Saving transcript' : `Stopped ${elapsed}`}
-      />
+      <StatusTag live label={phase === 'saving' ? 'Saving transcript' : 'Stopped'} />
+      {phase === 'stopped' && <span className={styles.elapsed}>{elapsed}</span>}
       <span className={styles.actions}>
         {recording.resumableUntil && <Button onClick={() => void resume()}>Resume</Button>}
         <Button variant='primary' href={pageHref} target='_blank'>
@@ -189,7 +192,13 @@ const LiveMeeting = memo(function LiveMeeting({
     <>
       {canAsk && (
         <div className={styles.views}>
-          <ToggleGroup label='View' options={VIEWS} value={view} onSelect={showView} holdOnReselect />
+          <ToggleGroup
+            label='View'
+            options={VIEWS}
+            value={view}
+            onSelect={showView}
+            holdOnReselect
+          />
         </div>
       )}
       <div className={styles.panel} data-hidden={view !== 'transcript' || undefined}>
@@ -213,6 +222,7 @@ const LiveMeeting = memo(function LiveMeeting({
               setView('transcript')
             }}
             onAnswer={() => bridge.answerArrived()}
+            linksOpenOutside
           />
         </div>
       )}
@@ -257,7 +267,7 @@ export function MeetingWindow({ organizationId, meetingId }: MeetingWindowProps)
   const recording = latest?.meetingId === meetingId ? latest : null
   const record = useMeetingRecord(organizationId, meetingId)
   const { meeting } = record
-  const pageHref = meetingPaths(organizationId, meetingId).meeting
+  const pageHref = meetingPaths(useSurfaceScope(), meetingId).meeting
 
   useEffect(() => {
     if (bridge === null) router.replace(pageHref)

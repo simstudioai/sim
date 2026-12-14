@@ -66,45 +66,6 @@ function parseDateValue(value: string | Date | undefined): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed
 }
 
-/**
- * Human-readable label for a date value (e.g. `May 8, 2026`). Returns an empty
- * string when there is no parseable date — callers fall back to a placeholder.
- */
-export function formatDateLabel(value: string | Date | undefined): string {
-  const date = parseDateValue(value)
-  if (!date) return ''
-  return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
-}
-
-/**
- * Compact label for a date range (e.g. `May 8 - May 12, 2026`). Mirrors
- * {@link formatDateLabel} for the empty/partial cases so triggers can fall back
- * to a placeholder.
- */
-export function formatDateRangeLabel(
-  start: string | Date | undefined,
-  end: string | Date | undefined
-): string {
-  const startDate = parseDateValue(start)
-  const endDate = parseDateValue(end)
-  if (!startDate && !endDate) return ''
-  if (startDate && !endDate) return formatDateLabel(startDate)
-  if (!startDate && endDate) return formatDateLabel(endDate)
-  if (!startDate || !endDate) return ''
-  const sameYear = startDate.getFullYear() === endDate.getFullYear()
-  const startLabel = startDate.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  })
-  const endLabel = endDate.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
-  return `${startLabel} - ${endLabel}`
-}
-
 function isSameDay(a: Date, b: Date): boolean {
   return (
     a.getFullYear() === b.getFullYear() &&
@@ -260,8 +221,7 @@ export type CalendarProps = CalendarSingleProps | CalendarRangeProps
 /**
  * Date grid composed from the chip family — icon-only `Chip` chevrons for month
  * navigation and day cells built on `chipVariants` (`primary` fill when
- * selected, the `border` shadow-ring on today). Pair it with
- * {@link ChipDatePicker} for a chip trigger, or embed it directly.
+ * selected, the `border` shadow-ring on today).
  *
  * `mode='single'` (default) commits on day click via `onChange`. `mode='range'`
  * stages a start/end selection behind Clear/Cancel/Apply actions (with optional

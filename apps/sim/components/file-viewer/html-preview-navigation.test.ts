@@ -7,7 +7,6 @@ import { expect, it, vi } from 'vitest'
 import { buildHtmlPreviewDocument, PreviewPanel } from '@/components/file-viewer/preview-panel'
 
 vi.mock('next/navigation', () => nextNavigationMock)
-vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
 vi.mock('@/hooks/queries/workspace-files', () => ({
   useWorkspaceFileBinary: () => ({ data: undefined }),
 }))

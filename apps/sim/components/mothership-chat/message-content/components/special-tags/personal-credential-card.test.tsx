@@ -9,7 +9,6 @@ import { libDesktopMock, libDesktopMockFns } from '@sim/testing/mocks/lib-deskto
 import { nextNavigationMock, nextNavigationMockFns } from '@sim/testing/mocks/next-navigation.mock'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CredentialItemData } from '@/components/mothership-chat/message-content/components/special-tags/special-tags'
 import type { PersonalCredential } from '@/lib/api/contracts/credentials'
 
 const mocks = vi.hoisted(() => ({
@@ -95,6 +94,7 @@ vi.mock('@/components/integrations/connect-personal-token-modal', () => ({
 }))
 
 import { SpecialTags } from '@/components/mothership-chat/message-content/components/special-tags/special-tags'
+import type { CredentialItemData } from '@/lib/mothership/chat/special-tags'
 
 libDesktopMockFns.mockGetDesktopBridge.mockImplementation(() =>
   mocks.desktop ? { openExternal: mocks.openExternal } : undefined

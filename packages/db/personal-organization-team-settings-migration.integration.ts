@@ -47,7 +47,8 @@ async function createFixture() {
     CREATE TABLE organization (
       id text PRIMARY KEY, kind text NOT NULL DEFAULT 'team',
       data_retention_settings json, session_policy_settings json,
-      require_sso boolean NOT NULL DEFAULT false
+      require_sso boolean NOT NULL DEFAULT false,
+      require_two_factor boolean NOT NULL DEFAULT false
     );
     CREATE TABLE sso_provider (id text PRIMARY KEY, organization_id text);
     CREATE TABLE sso_domain (id text PRIMARY KEY, organization_id text NOT NULL);
@@ -109,7 +110,11 @@ describe('personal organization team-settings migration on PostgreSQL', () => {
       await expect(
         sql`UPDATE organization SET session_policy_settings = '{}' WHERE id = 'personal'`
       ).rejects.toMatchObject({ code: '23514' })
+      await expect(
+        sql`UPDATE organization SET require_two_factor = true WHERE id = 'personal'`
+      ).rejects.toMatchObject({ code: '23514' })
       await sql`UPDATE organization SET require_sso = true, session_policy_settings = '{}' WHERE id = 'team'`
+      await sql`UPDATE organization SET require_two_factor = true WHERE id = 'team'`
       await sql`UPDATE organization SET kind = 'team', require_sso = true WHERE id = 'personal'`
     } finally {
       await fixture.cleanup()

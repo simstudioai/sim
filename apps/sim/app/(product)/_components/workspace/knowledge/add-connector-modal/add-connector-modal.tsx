@@ -5,6 +5,7 @@ import { ActivityRow } from '@sim/emcn/activity-row'
 import { Checkbox } from '@sim/emcn/checkbox'
 import { Collapsible } from '@sim/emcn/collapsible'
 import { Dialog } from '@sim/emcn/dialog'
+import { EmptyState } from '@sim/emcn/empty-state'
 import { SelectField } from '@sim/emcn/field'
 import { DetailsField } from '@sim/emcn/field/details-field'
 import { Icon } from '@sim/emcn/icon'
@@ -134,14 +135,10 @@ export function AddConnectorModal({
               ))}
             </ul>
           </PageOverflow>
-        ) : (
-          <p className={styles.empty} data-type='T043'>
-            {form.connectorAccess.discovery.isLoading
-              ? 'Loading…'
-              : form.searchTerm.trim()
-                ? 'No matching sources'
-                : 'No connectors are available.'}
-          </p>
+        ) : form.connectorAccess.discovery.isLoading ? null : (
+          <EmptyState
+            title={form.searchTerm.trim() ? 'No matching sources' : 'No sources available'}
+          />
         )}
       </Dialog>
     )

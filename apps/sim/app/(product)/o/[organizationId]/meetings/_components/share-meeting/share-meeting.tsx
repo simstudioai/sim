@@ -10,6 +10,10 @@ import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { Section } from '@sim/emcn/section'
 import { meetingPaths, useMeetingSharing } from '@/app/(product)/_lib/data/meetings'
 import type { Meeting } from '@/app/(product)/_lib/data/meetings-model'
+import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
+
+const PRIVATE_NOTES_WARNING =
+  'People you add can read the summary, which may include points from your private notes'
 
 interface ShareMeetingProps {
   organizationId: string
@@ -25,8 +29,11 @@ interface ShareMeetingProps {
  */
 export function ShareMeeting({ organizationId, meeting, open, onOpenChange }: ShareMeetingProps) {
   const sharing = useMeetingSharing(organizationId, meeting, open)
+  const meetingHref = meetingPaths(useSurfaceScope(), meeting.id).meeting
   const [selected, setSelected] = useState<string[]>([])
   const link = useClipboard()
+  /** Whose row the link was last copied from, so only that row says Copied. */
+  const [copiedFor, setCopiedFor] = useState<string | null>(null)
   const tooMany = selected.length > sharing.batchMax
 
   const close = () => {
@@ -34,8 +41,10 @@ export function ShareMeeting({ organizationId, meeting, open, onOpenChange }: Sh
     onOpenChange(false)
   }
 
-  const copyLink = () =>
-    void link.copy(`${window.location.origin}${meetingPaths(organizationId, meeting.id).meeting}`)
+  const copyLink = (userId: string) => {
+    setCopiedFor(userId)
+    void link.copy(`${window.location.origin}${meetingHref}`)
+  }
 
   return (
     <Dialog
@@ -44,7 +53,7 @@ export function ShareMeeting({ organizationId, meeting, open, onOpenChange }: Sh
         if (!next) close()
       }}
       title='Share meeting'
-      description='People you add can read the summary, which may include points from your private notes'
+      description={PRIVATE_NOTES_WARNING}
       confirmLabel='Share'
       confirmDisabled={selected.length === 0 || tooMany}
       onConfirm={async () => {
@@ -93,8 +102,8 @@ export function ShareMeeting({ organizationId, meeting, open, onOpenChange }: Sh
                   </Button>
                   {emailFailed && (
                     <>
-                      <Button size='sm' onClick={copyLink}>
-                        {link.copied ? 'Copied' : 'Copy link'}
+                      <Button size='sm' onClick={() => copyLink(person.userId)}>
+                        {link.copied && copiedFor === person.userId ? 'Copied' : 'Copy link'}
                       </Button>
                       <Button
                         size='sm'

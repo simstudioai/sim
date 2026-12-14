@@ -30,7 +30,7 @@ import {
   byResourceMenuOrder,
   getResourceConfig,
 } from '@/components/mothership-chat/mothership-view/components/resource-registry'
-import type { MothershipResource, MothershipResourceType } from '@/lib/mothership/chat/types'
+import type { MothershipResource, MothershipResourceType } from '@/lib/mothership/resources/types'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import type { Workspace } from '@/hooks/queries/workspace'
 

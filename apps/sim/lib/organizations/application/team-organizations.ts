@@ -10,6 +10,7 @@ import {
   OrganizationSlugInvalidError,
   OrganizationSlugTakenError,
 } from '@/lib/billing/organizations/create-organization'
+import { getUserTeamMembership } from '@/lib/billing/organizations/membership'
 import { isOrgPlan } from '@/lib/billing/plan-helpers'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
@@ -69,14 +70,9 @@ export const listAdministeredTeamOrganizations: OperationUseCase<
       )
 
     /** A personal organization is no team membership: its owner may still start or join one. */
-    const anyMembership = await db
-      .select({ id: member.id })
-      .from(member)
-      .innerJoin(organization, eq(member.organizationId, organization.id))
-      .where(and(eq(member.userId, principal.userId), eq(organization.kind, 'team')))
-      .limit(1)
+    const teamMembership = await getUserTeamMembership(principal.userId)
 
-    return { organizations, isMemberOfAnyOrg: anyMembership.length > 0 }
+    return { organizations, isMemberOfAnyOrg: teamMembership !== null }
   },
 }
 
@@ -108,12 +104,7 @@ export const createTeamOrganization: OperationUseCase<
     assertOperationPrincipal(principal, teamOrganizationOperations.create)
     const { userId } = principal
 
-    const [existingMembership] = await db
-      .select({ organizationId: member.organizationId, role: member.role })
-      .from(member)
-      .innerJoin(organization, eq(member.organizationId, organization.id))
-      .where(and(eq(member.userId, userId), eq(organization.kind, 'team')))
-      .limit(1)
+    const existingMembership = await getUserTeamMembership(userId)
     if (existingMembership && !isOrgAdminRole(existingMembership.role)) {
       throw new OrchestrationError(
         'conflict',

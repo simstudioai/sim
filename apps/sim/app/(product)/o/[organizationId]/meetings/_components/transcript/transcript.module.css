@@ -19,12 +19,9 @@
   outline: none;
 }
 .rows {
-  position: relative;
-}
-.row {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-start: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 /* A line: its time in a fixed lane on the text edge, the speaker over the words beside it. */
 .line {

@@ -19,5 +19,3 @@ export function WorkspaceRealtime({ children }: { children: ReactNode }) {
   )
   return <SocketProvider user={user}>{children}</SocketProvider>
 }
-
-export { useSocket } from '@/components/workspace-providers/socket-provider'

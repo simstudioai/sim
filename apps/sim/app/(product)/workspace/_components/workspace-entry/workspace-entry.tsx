@@ -35,8 +35,8 @@ export function WorkspaceEntry({
     )
   return (
     <ShellGate
-      title='Failed to load your workspaces'
-      description='Try again, or sign out and back in.'
+      title='Something went wrong'
+      description='Sim could not load your workspaces. Try again, or sign out and back in.'
     >
       <Button variant='primary' onClick={() => router.refresh()}>
         Try again

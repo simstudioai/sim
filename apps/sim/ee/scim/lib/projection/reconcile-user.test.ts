@@ -9,6 +9,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
+import { billingIdentityLockMock } from '@sim/testing/mocks/billing-identity-lock.mock'
 import {
   organizationMembershipMock,
   organizationMembershipMockFns,
@@ -27,6 +28,7 @@ const hoistedMocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 vi.mock('@/lib/organizations/members/lifecycle', () => ({
   changeMemberRoleTx: hoistedMocks.changeMemberRole,
 }))

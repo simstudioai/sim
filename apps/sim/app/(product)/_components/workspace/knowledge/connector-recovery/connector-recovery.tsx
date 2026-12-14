@@ -17,10 +17,10 @@ import {
   useConnectorScope,
   useCredentialRefreshTriggers,
   useOAuthCredentials,
-  usePermissionConfig,
   useStartConnectorMemberEnrollment,
   type ViewerConnectorMembership,
 } from '@/app/(product)/_lib/data/knowledge/connectors'
+import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 
 interface NoticeProps {
   title: string
@@ -119,7 +119,7 @@ export function ConnectorRecovery({
 }: ConnectorRecoveryProps) {
   const [reconnecting, setReconnecting] = useState(false)
   const { scope } = useConnectorScope(workspaceId)
-  const { isCapabilityAllowed } = usePermissionConfig()
+  const { isCapabilityAllowed } = useWorkspaceCapabilities(workspaceId)
   /** Without a credential to reauthorize, reconnecting connects a new personal account. */
   const mayReconnect =
     Boolean(connector.credentialId) || isCapabilityAllowed('credentials.personal')

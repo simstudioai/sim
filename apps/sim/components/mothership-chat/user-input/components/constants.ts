@@ -1,5 +1,5 @@
 import { cn } from '@sim/emcn-legacy'
-import type { MothershipResource, MothershipResourceType } from '@/lib/mothership/chat/types'
+import type { MothershipResource, MothershipResourceType } from '@/lib/mothership/resources/types'
 import { terminalIdFromResourceId } from '@/lib/terminal/resource-id'
 import type { ChatContext } from '@/stores/panel'
 

@@ -3,16 +3,12 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { PersistedMessage } from '@/lib/mothership/chat/persisted-message'
 import type { RevealedSimKeysByMessage } from '@/lib/mothership/chat/sim-key-redaction'
 import { captureRevealedSimKeys } from '@/lib/mothership/chat/sim-key-redaction'
-import type {
-  ChatMessage,
-  ChatRequestMode,
-  ContentBlock,
-  MothershipResource,
-} from '@/lib/mothership/chat/types'
+import type { ChatMessage, ChatRequestMode, ContentBlock } from '@/lib/mothership/chat/types'
 import type { SyntheticFilePreviewPayload } from '@/lib/mothership/request/session'
 import type { FilePreviewSession } from '@/lib/mothership/request/session/file-preview-session-contract'
 import type {
   ChatResourceAddress,
+  MothershipResource,
   MothershipResourceUpdate,
 } from '@/lib/mothership/resources/types'
 import { createTurnModel, type TurnModel } from '@/hooks/mothership-chat/stream/turn-model'

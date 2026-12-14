@@ -1,13 +1,12 @@
 'use client'
 
-import { isServiceAccountSetupHidden } from '@/components/integrations/connect-service-account-modal/use-service-account-connect'
+import { isServiceAccountSetupOffered } from '@/components/integrations/connect-service-account-modal/use-service-account-connect'
 import { CredentialWorkspaceContext } from '@/components/mothership-chat/message-content/components/special-tags/credential-workspace-context'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { CHAT_PLAN_REQUIRED_REASON } from '@/lib/billing/chat-plan'
 import { buildHostedUpgradeUrl, HOSTED_BILLING_SETTINGS_URL } from '@/lib/billing/upgrade-reasons'
 import { getDesktopBridge } from '@/lib/desktop'
-import { resolveServiceAccountIntegration } from '@/lib/integrations/oauth-service'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import { formatCredentialSubmissionMessage } from '@/lib/mothership/chat/special-tags'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -50,16 +49,12 @@ export function useSearchConnectionRow(
 }
 
 /**
- * Whether Integrations offers a service-account setup for a provider: one with no setup, or whose
- * block is hidden here (a kill switch or a custom block overlay), is not offered. The card re-reads
- * when the overlay changes.
+ * Whether Integrations offers a service-account setup for a provider
+ * ({@link isServiceAccountSetupOffered}). The card re-reads when the block overlay changes.
  */
 export function useServiceAccountSetupOffered(): (provider: string | undefined) => boolean {
   useCustomBlockOverlayVersion()
-  return (provider) => {
-    const match = provider ? resolveServiceAccountIntegration(provider) : null
-    return match !== null && !isServiceAccountSetupHidden(match.serviceAccountProviderId)
-  }
+  return (provider) => Boolean(provider && isServiceAccountSetupOffered(provider))
 }
 
 /** Mounts the shared directory on desktop; undefined outside that host. */

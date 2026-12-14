@@ -7,7 +7,6 @@ import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import { toast } from '@/lib/toast/sink'
 import {
   buildInviteFailureMessage,
-  isEnterprise,
   quickValidateEmail,
   useDeploymentShape,
   useOrganizationPlanSeats,
@@ -15,6 +14,7 @@ import {
   useSession,
   type WorkspacePermission,
 } from '@/app/(product)/_lib/data/teammates'
+import { inviteSeatHint } from '@/app/(product)/_lib/shared/members'
 import { plural } from '@/app/(product)/_lib/shared/plural'
 
 const ROLES = [
@@ -42,7 +42,7 @@ interface InviteTeammatesModalProps {
 
 /**
  * Invite (docs/platform-brief.md L629): email addresses and the role they get in this workspace.
- * Failed addresses stay with their reasons so a retry resends only those; the seat warning never
+ * Failed addresses stay with their reasons so a retry resends only those; the seat hint never
  * blocks, because the server decides per address.
  */
 export function InviteTeammatesModal({
@@ -63,15 +63,12 @@ export function InviteTeammatesModal({
   const seats = useOrganizationPlanSeats(organizationId ?? '', {
     enabled: billingEnabled && canSeeSeats,
   })
-  const seatData = seats.data?.data
-  const availableSeats = seatData ? Math.max(0, seatData.totalSeats - seatData.usedSeats) : 0
-  /** Only Enterprise has a fixed seat cap; Team seats are provisioned as invitees accept. */
-  const seatCapped = Boolean(
-    canSeeSeats && seatData && isEnterprise(seatData.subscriptionPlan) && seatData.totalSeats > 0
-  )
-  const seatWarning =
-    seatCapped && recipients.length > availableSeats
-      ? `Only ${plural(availableSeats, 'seat')} available — invites beyond that may fail.`
+  const seatData = billingEnabled && canSeeSeats ? seats.data?.data : undefined
+  /** A personal workspace's invitee always joins as a new seat. */
+  const seatHint = isOrganizationInvite
+    ? inviteSeatHint(seatData?.seatCapKind, seatData, recipients.length)
+    : billingEnabled
+      ? inviteSeatHint('on-demand', undefined, recipients.length)
       : undefined
 
   const viewerEmail = session?.user?.email?.toLowerCase()
@@ -124,7 +121,7 @@ export function InviteTeammatesModal({
         onRecipientsChange={setRecipients}
         validate={(address) => addressProblem(address) === null}
         error={problem ?? undefined}
-        hint={inviteDisabledReason ?? seatWarning}
+        hint={inviteDisabledReason ?? seatHint}
         disabled={blocked}
       />
       <SelectField

@@ -1,9 +1,7 @@
 import { db } from '@sim/db'
 import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
-import {
-  acquireOrganizationMutationLock,
-  ensureUserInOrganizationTx,
-} from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
+import { ensureUserInOrganizationTx } from '@/lib/billing/organizations/membership'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { acquirePersonalOrganizationWorkspaceLocksTx } from '@/lib/organizations/personal'

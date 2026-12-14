@@ -1,9 +1,11 @@
 /**
  * @vitest-environment jsdom
  */
+import { emcnMock } from '@sim/testing/mocks/emcn.mock'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@sim/emcn-legacy', () => ({
+  ...emcnMock,
   Button: ({ children, ...props }: { children?: React.ReactNode; [key: string]: unknown }) => (
     <button type='button' {...props}>
       {children}
@@ -16,7 +18,6 @@ vi.mock('@sim/emcn-legacy', () => ({
     Trigger: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
     Content: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
   },
-  cn: (...args: unknown[]) => args.filter(Boolean).join(' '),
 }))
 
 vi.mock('@/app/(interfaces)/chat/components/message/components/file-download', () => ({

@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { ADMIN_INVITATION_OPERATION_EVENT_TYPE } from '@/lib/admin/invitation-operation-event'
 import { enterpriseInvitePeoplePayloadSchema } from '@/lib/billing/enterprise-outbox'
 import { ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import {
   deferOutboxHandler,
   enqueueOutboxEvent,

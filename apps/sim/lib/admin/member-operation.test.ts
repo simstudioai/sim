@@ -1,7 +1,10 @@
 import { member, organization, outboxEvent, user } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
-import { billingIdentityLockMock } from '@sim/testing/mocks/billing-identity-lock.mock'
+import {
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
 import { billingUsageMock, billingUsageMockFns } from '@sim/testing/mocks/billing-usage.mock'
 import { organizationMemberLimitsMock } from '@sim/testing/mocks/organization-member-limits.mock'
 import {
@@ -46,7 +49,7 @@ const mocks = {
   reconcileSeats: organizationSeatsMockFns.mockReconcileOrganizationSeats,
   syncUsageLimits: billingUsageMockFns.mockSyncUsageLimitsFromSubscription,
   enqueue: outboxServiceMockFns.mockEnqueueOutboxEvent,
-  acquireOrganizationLock: organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
+  acquireOrganizationLock: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
   ensureMembership: organizationMembershipMockFns.mockEnsureUserInOrganizationTx,
   transferMembership: organizationMembershipMockFns.mockTransferUserBetweenOrganizations,
   recordAuditOnce: auditMockFns.mockRecordAuditOnce,

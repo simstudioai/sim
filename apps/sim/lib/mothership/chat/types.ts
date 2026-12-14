@@ -7,12 +7,6 @@ import type { ToolActivity, TurnOrigin } from '@/lib/mothership/generated/protoc
 import type { ChatContext } from '@/stores/panel'
 import type { BrowserTextSelection, TerminalTextSelection } from '@/stores/panel/types'
 
-export type {
-  MothershipResource,
-  MothershipResourceType,
-  WorkspaceResourceRef,
-} from '@/lib/mothership/resources/types'
-
 /** Union of all valid context kind strings, derived from {@link ChatContext}. */
 export type ChatContextKind = ChatContext['kind']
 

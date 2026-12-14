@@ -1,5 +1,5 @@
 /**
- * EMCN tokens as sRGB hex, for renderers that take colors in JavaScript (Monaco, Mermaid, ECharts):
+ * EMCN tokens as sRGB hex, for renderers that take colors in JavaScript (Mermaid, ECharts):
  * one probe element per token inside `host`, measured through a canvas so any CSS color form
  * (oklch, color-mix) arrives as hex.
  */

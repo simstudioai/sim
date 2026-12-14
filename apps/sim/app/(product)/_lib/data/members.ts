@@ -21,6 +21,7 @@ import { openAcrossOrganizations } from '@/app/(product)/_lib/data/session'
 import { useFixtureSettings } from '@/app/(product)/_lib/data/settings-providers'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import {
+  inviteSeatHint,
   toRosterModel,
   toSeatsModel,
   type WorkspacePermission,
@@ -260,10 +261,8 @@ export function useMemberCredits(userId: string) {
   }
 }
 
-const SEAT_WARNING = 'invites beyond that may fail.'
-
 /**
- * Sending invitations from any entry on this surface. The seat warning is advisory by design: the
+ * Sending invitations from any entry on this surface. The seat hint is advisory by design: the
  * server decides per email, and an existing member or an invitee forced external takes no seat.
  */
 export function useInviteMembers(open: boolean) {
@@ -277,20 +276,8 @@ export function useInviteMembers(open: boolean) {
   })
   const send = useSendWorkspaceInvitations()
   const viewerEmail = session?.user?.email?.toLowerCase()
-  const seatData = seats.data?.data
-  const available = seatData ? Math.max(0, seatData.totalSeats - seatData.usedSeats) : 0
-  const seatCapped = Boolean(
-    isAdmin && seatData?.seatCapKind === 'fixed' && seatData.totalSeats > 0
-  )
-  /** What accepting costs, since the seat is charged then rather than now. */
-  const seatCharge =
-    billingEnabled && isAdmin
-      ? seatData?.seatCapKind === 'baseline'
-        ? 'New members past your contracted seats are billed at the next seat true-up.'
-        : seatData?.seatCapKind === 'on-demand'
-          ? "Each new member who accepts adds a paid seat, prorated for this period. Existing members don't add one."
-          : undefined
-      : undefined
+  /** Only billing admins can read the seat model. */
+  const seatData = billingEnabled && isAdmin ? seats.data?.data : undefined
   return {
     canInvite: canInviteMembers && isAdmin,
     addressProblem: (address: string): string | null => {
@@ -298,10 +285,8 @@ export function useInviteMembers(open: boolean) {
       if (!format.isValid) return format.reason ?? 'Invalid email'
       return address.toLowerCase() === viewerEmail ? 'You cannot invite yourself' : null
     },
-    seatWarning: (count: number): string | undefined =>
-      seatCapped && count > available
-        ? `Only ${plural(available, 'seat')} available — ${SEAT_WARNING}`
-        : seatCharge,
+    seatHint: (count: number): string | undefined =>
+      inviteSeatHint(seatData?.seatCapKind, seatData, count),
     /** Resolves with the addresses to keep, and the reasons when any of them failed. */
     submit: async (emails: string[], membership: 'member' | 'admin') => {
       const result = await send.mutateAsync({

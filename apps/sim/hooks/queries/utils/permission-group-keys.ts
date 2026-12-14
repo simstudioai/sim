@@ -19,6 +19,4 @@ export const permissionGroupKeys = {
     [...permissionGroupKeys.editorCatalogs(), organizationId ?? ''] as const,
   orgWorkspaces: (organizationId?: string) =>
     [...permissionGroupKeys.all, 'orgWorkspaces', organizationId ?? ''] as const,
-  computerUseAvailability: (scope: 'workspace' | 'organization', id?: string) =>
-    [...permissionGroupKeys.all, 'computerUseAvailability', scope, id ?? ''] as const,
 }

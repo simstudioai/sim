@@ -9,10 +9,6 @@
   overflow-y: auto;
   list-style: none;
 }
-.empty {
-  margin: 0;
-  color: var(--color-text-muted);
-}
 .more {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

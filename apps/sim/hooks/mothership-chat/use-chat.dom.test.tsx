@@ -20,7 +20,12 @@
  */
 
 import { type ReactNode, act as reactAct, StrictMode, useEffect, useState } from 'react'
+import { flushMacrotask } from '@sim/testing/helpers/async'
 import { createDeferred } from '@sim/testing/helpers/deferred'
+import {
+  apiClientRequestMock,
+  apiClientRequestMockFns,
+} from '@sim/testing/mocks/api-client-request.mock'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
 import { featureFlagsProviderMock } from '@sim/testing/mocks/feature-flags-provider.mock'
 import { libDesktopMock, libDesktopMockFns } from '@sim/testing/mocks/lib-desktop.mock'
@@ -82,20 +87,7 @@ vi.mock('@/components/workflow-editor/utils/workflow-execution', () => ({
   executeWorkflowWithFullLogging: mockExecuteWorkflow,
 }))
 
-vi.mock('@/lib/api/client/request', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/api/client/request')>()
-  return {
-    ...actual,
-    requestJson<C extends AnyApiRouteContract>(contract: C, input: ApiClientRequest<C>) {
-      return contract.path === '/api/mothership/chat/abort' ||
-        contract.path === '/api/copilot/chat/steer' ||
-        contract.path === '/api/copilot/chat/steer/dismiss' ||
-        contract.path === '/api/copilot/chat/steer/disposition'
-        ? actual.requestJson(contract, input)
-        : mockRequestJson(contract, input)
-    },
-  }
-})
+vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
 import { ToastProvider } from '@sim/emcn-legacy'
 import { ChatSurfaceProvider } from '@/components/mothership-chat/chat-surface-context'
@@ -628,9 +620,9 @@ function userMessages(result: ReturnType<typeof useChat>): string[] {
   return result.messages.filter((message) => message.role === 'user').map((m) => m.content)
 }
 
-/** Lets `ms` pass, on the fake clock when a test runs one. */
+/** Lets `ms` pass on the fake clock when a test runs one; on the real clock, lets one task run. */
 function elapse(ms: number): Promise<unknown> {
-  return vi.isFakeTimers() ? vi.advanceTimersByTimeAsync(ms) : sleep(ms)
+  return vi.isFakeTimers() ? vi.advanceTimersByTimeAsync(ms) : flushMacrotask()
 }
 
 /** Far under one read per fake millisecond, and room for the odd unrelated read. */
@@ -664,9 +656,26 @@ async function waitFor(predicate: () => boolean, budgetMs = 2000): Promise<void>
   }
 }
 
+/** Paths the fetch stub answers; every other request answers from `mockRequestJson`. */
+const FETCHED_PATHS = new Set([
+  '/api/mothership/chat/abort',
+  '/api/copilot/chat/steer',
+  '/api/copilot/chat/steer/dismiss',
+  '/api/copilot/chat/steer/disposition',
+])
+
+const actualRequest =
+  await vi.importActual<typeof import('@/lib/api/client/request')>('@/lib/api/client/request')
+
 describe('useChat remount send recovery', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchStub)
+    apiClientRequestMockFns.mockRequestJson.mockImplementation(
+      <C extends AnyApiRouteContract>(contract: C, input: ApiClientRequest<C>) =>
+        FETCHED_PATHS.has(contract.path)
+          ? actualRequest.requestJson(contract, input)
+          : mockRequestJson(contract, input)
+    )
     mockUsePathname.mockReturnValue('/workspace/ws-1/home')
     state.postBehavior = 'hang'
     state.postBodies = []
@@ -1635,7 +1644,7 @@ describe('useChat remount send recovery', () => {
     })
     await act(async () => {
       window.dispatchEvent(new Event('pageshow'))
-      await sleep(100)
+      await settle()
     })
     expect(getResult().isSending).toBe(true)
 
@@ -1679,7 +1688,7 @@ describe('useChat remount send recovery', () => {
 
     await act(async () => {
       window.dispatchEvent(new Event('online'))
-      await sleep(200)
+      await settle()
     })
 
     expect(postSignal?.aborted).toBe(false)
@@ -1933,7 +1942,7 @@ describe('useChat remount send recovery', () => {
       try {
         await waitFor(() => persistenceStarted && abortAttempts === 1)
         await act(async () => {
-          await sleep(20)
+          await settle()
         })
         expect(stopOutcome).toBe('pending')
       } finally {
@@ -2067,7 +2076,7 @@ describe('useChat remount send recovery', () => {
 
     unmount()
     await act(async () => {
-      await sleep(50)
+      await settle()
     })
 
     expect(MothershipHandoffStorage.consume('ws-1')).toBeNull()
@@ -2339,7 +2348,7 @@ describe('useChat remount send recovery', () => {
 
         await act(async () => {
           failFirstPost?.()
-          await sleep(100)
+          await settle()
         })
 
         expect(userMessages(getResult())).toEqual([
@@ -2711,7 +2720,7 @@ describe('useChat remount send recovery', () => {
       await waitFor(() => state.postBodies.length === 2)
       await act(async () => {
         finishCheck?.()
-        await sleep(100)
+        await settle()
       })
       await act(async () => {
         await getResult().stopGeneration()
@@ -2996,7 +3005,7 @@ describe('useChat remount send recovery', () => {
 
     await waitFor(() => !getResult().isSending && detailRequests.length > 0)
     await act(async () => {
-      await sleep(50)
+      await settle()
     })
     expect(detailRequests).toHaveLength(1)
     expect(

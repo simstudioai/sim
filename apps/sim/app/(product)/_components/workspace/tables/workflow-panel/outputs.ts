@@ -4,8 +4,8 @@ import {
   getBlockExecutionOrder,
   isAnnotationOnlyBlock,
   TriggerUtils,
-  type WorkflowState,
-} from '@/app/(product)/_lib/data/workflows/records'
+} from '@/app/(product)/_lib/data/workflows/outputs'
+import type { WorkflowState } from '@/app/(product)/_lib/data/workflows/records'
 
 const OUTPUT_VALUE_SEPARATOR = '::'
 

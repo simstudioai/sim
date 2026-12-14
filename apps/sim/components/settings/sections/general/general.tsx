@@ -25,8 +25,6 @@ import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
-import type { SettingsAction } from '@/components/settings/primitives/settings-header/settings-header'
-import { SettingsPanel } from '@/components/settings/primitives/settings-panel'
 import { SettingsSection } from '@/components/settings/primitives/settings-section/settings-section'
 import { DeleteAccountModal } from '@/components/settings/sections/general/components/delete-account-modal'
 import { PrivacyView } from '@/components/settings/sections/general/components/privacy-view'
@@ -35,6 +33,8 @@ import {
   generalViewParam,
   generalViewUrlKeys,
 } from '@/components/settings/sections/general/search-params'
+import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'

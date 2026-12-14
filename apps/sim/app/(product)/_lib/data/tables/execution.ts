@@ -1,7 +1,7 @@
 'use client'
 
 import { useChatHandoff } from '@/app/(product)/_lib/data/chat-handoff'
-import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
+import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 import type { ChatContext } from '@/stores/panel'
 
 /**
@@ -10,9 +10,9 @@ import type { ChatContext } from '@/stores/panel'
  * a failed read shows them, as the legacy default does.
  */
 export function useTraceVisibility(workspaceId: string): 'pending' | 'shown' | 'hidden' {
-  const policy = useUserPermissionConfig(workspaceId)
+  const { policy, isCapabilityAllowed } = useWorkspaceCapabilities(workspaceId)
   if (policy.isPending) return 'pending'
-  return policy.data?.config?.hideTraceSpans ? 'hidden' : 'shown'
+  return isCapabilityAllowed('logs.trace_spans') ? 'shown' : 'hidden'
 }
 
 interface TroubleshootTarget {

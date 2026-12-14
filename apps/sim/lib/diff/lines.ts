@@ -51,16 +51,19 @@ export type DiffRow =
   | { type: 'tail'; lines: DiffLine[] }
   | { type: 'oversized'; oldLines: number; newLines: number }
 
+/** The word parts of a removed line and the added line it pairs with. */
+interface WordPairParts {
+  removed: WordPart[]
+  added: WordPart[]
+}
+
 /**
  * The words that differ between a removed line and the added line it pairs with, each side as its
  * own parts. Whitespace counts as a word so an indentation-only edit still shows. Null when the
  * pair is too long to diff cheaply, needs more edits than a few words, or changes so much of the
  * line that it reads as a rewrite: word marks would only add noise there.
  */
-export function pairWords(
-  removed: string,
-  added: string
-): { removed: WordPart[]; added: WordPart[] } | null {
+function pairWords(removed: string, added: string): WordPairParts | null {
   const total = removed.length + added.length
   if (total === 0 || total > MAX_WORD_DIFF_CHARS) return null
   const words = diffWordsWithSpace(removed, added, { maxEditLength: MAX_WORD_EDITS })
@@ -80,34 +83,54 @@ export function pairWords(
 }
 
 /**
- * Pairs each run of removed lines with the run of added lines that follows it, line by line, and
- * marks the words that differ within each pair. A one-word edit inside a long sentence then reads
- * as that word, not as the whole line leaving and coming back.
+ * Pairs the removed and added lines of each change block (the lines between two unchanged ones) in
+ * order, and hands `mark` the differing words of every pair worth marking. Line models differ by
+ * surface, so `kindOf` reads each line's side.
  */
-export function markWordChanges(lines: DiffLine[]): DiffLine[] {
-  const out = [...lines]
+export function pairChangedLines<T extends { text: string }>(
+  lines: readonly T[],
+  kindOf: (line: T) => 'removed' | 'added' | 'context',
+  mark: (removed: T, added: T, words: WordPairParts) => void
+): void {
   let index = 0
-  while (index < out.length) {
-    if (out[index].kind !== 'removed') {
+  while (index < lines.length) {
+    if (kindOf(lines[index]) === 'context') {
       index += 1
       continue
     }
-    let removedEnd = index
-    while (removedEnd < out.length && out[removedEnd].kind === 'removed') removedEnd += 1
-    let addedEnd = removedEnd
-    while (addedEnd < out.length && out[addedEnd].kind === 'added') addedEnd += 1
-    const pairs = Math.min(removedEnd - index, addedEnd - removedEnd)
-    for (let offset = 0; offset < pairs; offset += 1) {
-      const removed = out[index + offset]
-      const added = out[removedEnd + offset]
-      const words = pairWords(removed.text, added.text)
-      if (!words) continue
-      out[index + offset] = { ...removed, parts: words.removed }
-      out[removedEnd + offset] = { ...added, parts: words.added }
+    const removed: T[] = []
+    const added: T[] = []
+    while (index < lines.length && kindOf(lines[index]) !== 'context') {
+      const line = lines[index]
+      if (kindOf(line) === 'removed') removed.push(line)
+      else added.push(line)
+      index += 1
     }
-    index = addedEnd
+    for (let pair = 0; pair < Math.min(removed.length, added.length); pair += 1) {
+      const words = pairWords(removed[pair].text, added[pair].text)
+      if (words) mark(removed[pair], added[pair], words)
+    }
   }
-  return out
+}
+
+/**
+ * Marks the words that differ within each removed and added line pair. A one-word edit inside a
+ * long sentence then reads as that word, not as the whole line leaving and coming back.
+ */
+export function markWordChanges(lines: DiffLine[]): DiffLine[] {
+  const parts = new Map<DiffLine, WordPart[]>()
+  pairChangedLines(
+    lines,
+    (line) => line.kind,
+    (removed, added, words) => {
+      parts.set(removed, words.removed)
+      parts.set(added, words.added)
+    }
+  )
+  return lines.map((line) => {
+    const lineParts = parts.get(line)
+    return lineParts ? { ...line, parts: lineParts } : line
+  })
 }
 
 function normalizeLineEndings(value: string): string {

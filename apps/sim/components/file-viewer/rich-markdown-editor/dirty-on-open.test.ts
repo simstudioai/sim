@@ -12,9 +12,8 @@
  *    mount-time update remains clean.
  */
 
-import { sleep } from '@sim/utils/helpers'
 import { Editor } from '@tiptap/core'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createMarkdownEditorExtensions } from '@/components/file-viewer/rich-markdown-editor/editor-extensions'
 import {
   applyFrontmatter,
@@ -38,6 +37,7 @@ beforeAll(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   editor?.destroy()
   editor = null
   host?.remove()
@@ -69,6 +69,7 @@ describe('baseline neutralizes mount-time dirty signals', () => {
     const canonical = normalizeMarkdownContent(raw)
     host = document.createElement('div')
     document.body.appendChild(host)
+    vi.useFakeTimers()
 
     let dirtyUpdate: string | null = null
     editor = new Editor({
@@ -84,7 +85,7 @@ describe('baseline neutralizes mount-time dirty signals', () => {
       },
     })
 
-    await sleep(30)
+    await vi.advanceTimersByTimeAsync(30)
 
     expect(dirtyUpdate).toBeNull()
   })

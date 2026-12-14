@@ -57,8 +57,8 @@ interface ChipTimePickerProps {
 }
 
 /**
- * Minute-granular time field on the chip text-field chrome — the time sibling
- * of {@link ChipDatePicker} for footer/toolbar clusters. A plain inline input:
+ * Minute-granular time field on the chip text-field chrome, used by the
+ * calendar's time-of-day inputs. A plain inline input:
  * type anything time-shaped (`9:47`, `947`, `2:05pm`, `14:30`) and it commits
  * on Enter or blur, re-rendering as the canonical `9:47 AM` label; input that
  * doesn't parse reverts to the last committed time.

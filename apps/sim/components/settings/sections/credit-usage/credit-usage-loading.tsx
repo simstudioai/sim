@@ -2,7 +2,7 @@
 
 import { ArrowLeft } from '@sim/emcn-legacy/icons'
 import { useRouter } from 'next/navigation'
-import { SettingsPanel } from '@/components/settings/primitives/settings-panel'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 
 interface CreditUsageLoadingProps {
   backHref: string

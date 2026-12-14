@@ -808,7 +808,9 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
         onClose={() => setBulkDeleting(false)}
         title={(count) => (count === 1 ? 'Delete document' : 'Delete documents')}
         description={(count) =>
-          `Delete ${documents(count)}? The selected ${count === 1 ? 'document is' : 'documents are'} deleted permanently. This can't be undone.`
+          allSelected || selected.some((document) => document.connectorId)
+            ? `Delete ${documents(count)}? Synced documents are excluded from future syncs. Other documents can't be recovered.`
+            : `Delete ${documents(count)}? The selected ${count === 1 ? 'document is' : 'documents are'} deleted permanently. This can't be undone.`
         }
         confirmLabel={`Delete ${documents(selectedCount)}`}
         pendingLabel='Deleting…'

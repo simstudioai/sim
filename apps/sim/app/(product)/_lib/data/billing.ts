@@ -61,13 +61,6 @@ function reportFailure(title: string, error: unknown) {
   toast.error(title, { description: getErrorMessage(error, 'Please try again in a moment.') })
 }
 
-const INVOICE_INTENTS = {
-  green: 'success',
-  amber: 'warning',
-  red: 'danger',
-  gray: 'neutral',
-} as const
-
 /**
  * The organization's subscription, with the legacy panel's rules. A failed read is an error, never
  * a plan: nothing here reports over-limit or blocked from a summary that did not load, so usage that
@@ -82,7 +75,8 @@ export function useBillingSection(organization: PlatformOrganization) {
   const endTrial = useEndProTrial()
   const subscriptionClient = useSubscription()
   const fixture = useFixtureSettingsActions()
-  const marketplace = useAwsMarketplaceBilling(organizationId)
+  /** A personal plan bought on AWS Marketplace is licensed to the owner's account. */
+  const marketplace = useAwsMarketplaceBilling(personal ? null : organizationId)
 
   const billing = summary.data?.data
   const plan = billing?.subscriptionPlan ?? 'free'
@@ -183,6 +177,7 @@ export function useBillingSection(organization: PlatformOrganization) {
             : enterprise
               ? 'Custom pricing'
               : `${formatMonthlyPlanPrice(getPlanTierDollars(plan), billing?.billingInterval === 'year')}${personal ? '' : ' per user'}/month, ${interval}`,
+    personal,
     sponsored,
     sponsorship,
     /** An unresolved Marketplace lookup gates plan changes the same as Marketplace billing does. */
@@ -238,6 +233,7 @@ export function useBillingSection(organization: PlatformOrganization) {
     canStartPaidPlan: trialing && personal && canManage && billing?.cancelAtPeriodEnd !== true,
     startPaidPlan: async () => {
       await endTrial.mutateAsync()
+      await summary.refetch()
       toast.success('Your paid plan has started')
     },
     weeklyRefresh: paid && weeklyRefresh > 0 ? `+${formatCreditCost(weeklyRefresh)}` : null,
@@ -304,11 +300,9 @@ export function useBillingSection(organization: PlatformOrganization) {
             amount: formatInvoiceAmount(invoice.total, invoice.currency),
             description: invoice.description,
             statusLabel: badge.label,
-            statusIntent: INVOICE_INTENTS[badge.variant],
             url: fixture ? null : (invoice.hostedInvoiceUrl ?? invoice.invoicePdf),
           }
         }),
-    hasMoreInvoices: Boolean(invoiceList.data?.hasMore),
     invoicesFailed: !free && invoiceList.isError && !invoiceList.data,
     retryInvoices: () => void invoiceList.refetch(),
   }

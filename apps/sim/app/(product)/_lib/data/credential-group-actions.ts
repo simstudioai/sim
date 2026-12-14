@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import type { UpdateCredentialGroupBody } from '@/lib/api/contracts/credential-groups'
@@ -13,10 +14,12 @@ import {
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
 import { toast } from '@/lib/toast/sink'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   useAddOrganizationAccountMcpProvider,
   useConfigureOrganizationMcp,
   useInviteOrganizationAccountPeople,
+  useOrganizationAccountWorkspaceSearch,
   useOrganizationDatabricksSetup,
   useRemoveOrganizationAccountMcpProvider,
   useResendOrganizationAccountInvitation,
@@ -27,6 +30,7 @@ import {
   useEnsureOrganizationAccounts,
   useUpdateOrganizationAccounts,
 } from '@/hooks/queries/organization-accounts'
+import { useDebounce } from '@/hooks/use-debounce'
 
 interface CredentialProviderChoice {
   key: string
@@ -78,6 +82,62 @@ export interface CredentialGroupManagement {
   options: ProviderOptions
   accessRevision: number
   databricksConfigured: boolean
+}
+
+/**
+ * The Add workspace picker's search: the workspaces that do not have access yet whose name matches
+ * what the admin typed.
+ */
+export interface WorkspaceGrantSearch {
+  query: string
+  setQuery: (query: string) => void
+  /** The picker searches only while it is open. */
+  setOpen: (open: boolean) => void
+  matches: readonly { id: string; name: string }[]
+  loading: boolean
+  error?: string
+  retry?: () => void
+}
+
+/**
+ * Searches the organization's workspaces without access on the server, however many it has. A
+ * match list shows only once it answers the query as typed, never a previous query's.
+ */
+export function useLiveWorkspaceGrantSearch(organizationId: string): WorkspaceGrantSearch {
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+  const term = useDebounce(query.trim(), SEARCH_DEBOUNCE_MS)
+  const search = useOrganizationAccountWorkspaceSearch(organizationId, term, { enabled: open })
+  const waiting = query.trim() !== term || search.isPlaceholderData
+  return {
+    query,
+    setQuery,
+    setOpen,
+    matches: waiting || search.isError ? [] : (search.data?.workspaces ?? []),
+    loading: waiting || search.isPending,
+    error: search.error?.message,
+    retry: () => void search.refetch(),
+  }
+}
+
+/** The example's search: its workspaces without access, filtered in place. */
+export function useFixtureWorkspaceGrantSearch(
+  workspaces: readonly { id: string; name: string }[],
+  grants: readonly WorkspaceGrant[]
+): WorkspaceGrantSearch {
+  const [query, setQuery] = useState('')
+  const term = query.trim().toLowerCase()
+  return {
+    query,
+    setQuery,
+    setOpen: () => {},
+    matches: workspaces.filter(
+      (workspace) =>
+        !grants.some((grant) => grant.workspaceId === workspace.id) &&
+        workspace.name.toLowerCase().includes(term)
+    ),
+    loading: false,
+  }
 }
 
 export function useDatabricksConfiguration(organizationId: string, configured: boolean) {

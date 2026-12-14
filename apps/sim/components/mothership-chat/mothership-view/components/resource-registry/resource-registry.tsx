@@ -21,7 +21,7 @@ import { getDocumentIcon } from '@/components/icons/document-icons'
 import { getDisplayStatus, STATUS_CONFIG } from '@/components/logs/utils'
 import { BrowserTabIcon } from '@/components/mothership-chat/mothership-view/components/resource-registry/browser-tab-icon'
 import { TerminalTabIcon } from '@/components/mothership-chat/mothership-view/components/resource-registry/terminal-tab-icon'
-import type { MothershipResource, MothershipResourceType } from '@/lib/mothership/chat/types'
+import type { MothershipResource, MothershipResourceType } from '@/lib/mothership/resources/types'
 import { terminalIdFromResourceId } from '@/lib/terminal/resource-id'
 import { BrandIcon, type StyleableIcon } from '@/blocks/brand-icon'
 

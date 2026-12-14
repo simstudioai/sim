@@ -54,4 +54,3 @@ export {
 export { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 export { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-triggers'
 export { useOAuthReturnForKBConnectors } from '@/hooks/use-oauth-return'
-export { usePermissionConfig } from '@/hooks/use-permission-config'
