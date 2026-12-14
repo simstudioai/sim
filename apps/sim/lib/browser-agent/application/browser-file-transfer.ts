@@ -1,6 +1,7 @@
 import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { BROWSER_FILE_TRANSFER_MAX_BYTES } from '@sim/browser-protocol'
 import { toRecord } from '@sim/utils/object'
+import type { OperationUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import { ASYNC_TOOL_STATUS, DESKTOP_TOOL_CLAIM_OWNER } from '@/lib/mothership/async-runs/lifecycle'
@@ -9,10 +10,10 @@ import {
   getAsyncToolCall,
   getRunSegment,
 } from '@/lib/mothership/async-runs/repository'
+import { readChatAttachment } from '@/lib/mothership/chat/application/read-attachment'
 import {
   fetchWorkspaceFileBuffer,
   loadActiveWorkspaceContext,
-  type WorkspaceFileRecord,
 } from '@/lib/uploads/contexts/workspace'
 import { resolveEffectiveMimeType } from '@/lib/uploads/utils/file'
 import { defineAuthorizedWorkspaceFileUseCase } from '@/lib/workspace-files/application/authorized-workspace-file-use-case'
@@ -25,10 +26,11 @@ import { resolveReferencedWorkspaceFileContext } from '@/lib/workspace-files/app
 
 /** Local-folder paths are staged by the desktop itself and never read through the app. */
 const USER_LOCAL_PREFIX = 'user-local/'
+const CHAT_UPLOAD_PREFIX = 'uploads/'
 
-interface BrowserFileTransferBinding {
-  workspaceId: string
-  chatId: string
+interface BrowserFileTransferCall {
+  toolCall: NonNullable<Awaited<ReturnType<typeof getAsyncToolCall>>>
+  run: NonNullable<Awaited<ReturnType<typeof getRunSegment>>> & { chatId: string }
   args: Record<string, unknown>
 }
 
@@ -36,15 +38,12 @@ interface BrowserFileTransferBinding {
  * The claimed browser tool call a transfer belongs to. Only the desktop that claimed the call, acting
  * as the run's own user, may move its bytes, and only while the call is still executing — the
  * workspace, chat, and file references all come from the server-persisted row, never the request.
- * A workspace chat's files live in its own workspace. An organization chat has none, so its call
- * names one: the worker lifts the model's `workspaceId` off the arguments into the row's target
- * workspace, authorized as a target of that chat like every organization-mode tool.
  */
-async function loadBrowserFileTransferBinding(
+async function loadBrowserFileTransferCall(
   principal: Principal,
   toolCallId: string,
   toolName: 'browser_upload_file' | 'browser_save_download'
-): Promise<BrowserFileTransferBinding> {
+): Promise<BrowserFileTransferCall> {
   const toolCall = await getAsyncToolCall(toolCallId)
   if (
     !toolCall ||
@@ -62,10 +61,20 @@ async function loadBrowserFileTransferBinding(
   ) {
     throw new OrchestrationError('not_found', 'Browser file transfer not found')
   }
-  const args = toRecord(toolCall.args)
-  if (run.workspaceId && !toolCall.targetWorkspaceId) {
-    return { workspaceId: run.workspaceId, chatId: run.chatId, args }
-  }
+  return { toolCall, run: { ...run, chatId: run.chatId }, args: toRecord(toolCall.args) }
+}
+
+/**
+ * The workspace a transfer's workspace files live in. A workspace chat's are in its own workspace.
+ * An organization chat has none, so its call names one: the worker lifts the model's `workspaceId`
+ * off the arguments into the row's target workspace, authorized as a target of that chat like
+ * every organization-mode tool.
+ */
+async function resolveBrowserFileTransferWorkspaceId({
+  toolCall,
+  run,
+}: BrowserFileTransferCall): Promise<string> {
+  if (run.workspaceId && !toolCall.targetWorkspaceId) return run.workspaceId
   if (!toolCall.targetWorkspaceId) {
     throw new OrchestrationError(
       'validation',
@@ -81,7 +90,7 @@ async function loadBrowserFileTransferBinding(
     },
     toolCall.targetWorkspaceId
   )
-  return { workspaceId: target.workspaceId, chatId: run.chatId, args }
+  return target.workspaceId
 }
 
 export interface ReadBrowserUploadFileInput {
@@ -90,45 +99,80 @@ export interface ReadBrowserUploadFileInput {
 }
 
 export interface ReadBrowserUploadFileResult {
-  file: WorkspaceFileRecord
+  name: string
   content: Buffer
 }
 
-/** Reads one workspace or chat-upload file a claimed `browser_upload_file` call attaches to a page. */
-export const readBrowserUploadFile = defineAuthorizedWorkspaceFileUseCase({
+/** A workspace file, or a workspace chat's own upload, that a claimed upload call names. */
+const readBrowserUploadWorkspaceFile = defineAuthorizedWorkspaceFileUseCase({
   operation: fileOperations.readContent,
   async resolveContext({
     principal,
     input,
   }: {
     principal: Principal
-    input: ReadBrowserUploadFileInput
+    input: { call: BrowserFileTransferCall; reference: string }
   }) {
-    const binding = await loadBrowserFileTransferBinding(
-      principal,
-      input.toolCallId,
-      'browser_upload_file'
-    )
-    const paths = Array.isArray(binding.args.paths) ? binding.args.paths : []
-    const reference = paths[input.index]
-    if (typeof reference !== 'string' || reference.startsWith(USER_LOCAL_PREFIX)) {
-      throw new OrchestrationError('not_found', 'File not found')
-    }
     return resolveReferencedWorkspaceFileContext(
       principal,
-      { workspaceId: binding.workspaceId, reference, chatId: binding.chatId },
+      {
+        workspaceId: await resolveBrowserFileTransferWorkspaceId(input.call),
+        reference: input.reference,
+        chatId: input.call.run.chatId,
+      },
       { includeChatUploads: true }
     )
   },
   async execute({ context }): Promise<ReadBrowserUploadFileResult> {
     return {
-      file: context.file,
+      name: context.file.name,
       content: await fetchWorkspaceFileBuffer(context.file, {
         maxBytes: BROWSER_FILE_TRANSFER_MAX_BYTES,
       }),
     }
   },
 })
+
+/**
+ * Reads one file a claimed `browser_upload_file` call attaches to a page. An organization chat's
+ * `uploads/…` are private attachments of that chat, not workspace files, so they are read through
+ * the chat that owns them — the rule `files read uploads/…` follows — and need no workspace.
+ */
+export const readBrowserUploadFile: OperationUseCase<
+  typeof fileOperations.readContent,
+  ReadBrowserUploadFileInput,
+  ReadBrowserUploadFileResult
+> = {
+  operation: fileOperations.readContent,
+  async execute({ principal, input, request }) {
+    const call = await loadBrowserFileTransferCall(
+      principal,
+      input.toolCallId,
+      'browser_upload_file'
+    )
+    const paths = Array.isArray(call.args.paths) ? call.args.paths : []
+    const reference = paths[input.index]
+    if (typeof reference !== 'string' || reference.startsWith(USER_LOCAL_PREFIX)) {
+      throw new OrchestrationError('not_found', 'File not found')
+    }
+    if (!call.run.workspaceId && reference.startsWith(CHAT_UPLOAD_PREFIX)) {
+      const attachment = await readChatAttachment.execute({
+        principal,
+        input: {
+          chatId: call.run.chatId,
+          reference,
+          maxBytes: BROWSER_FILE_TRANSFER_MAX_BYTES,
+        },
+      })
+      return { name: attachment.name, content: attachment.buffer }
+    }
+    return readBrowserUploadWorkspaceFile.execute({
+      principal,
+      input: { call, reference },
+      request,
+    })
+  },
+}
 
 export interface AdmitBrowserDownloadSaveInput {
   toolCallId: string
@@ -147,14 +191,16 @@ async function resolveBrowserDownloadSaveContext({
   principal: Principal
   input: AdmitBrowserDownloadSaveInput
 }) {
-  const binding = await loadBrowserFileTransferBinding(
+  const call = await loadBrowserFileTransferCall(
     principal,
     input.toolCallId,
     'browser_save_download'
   )
-  const workspace = await loadActiveWorkspaceContext(binding.workspaceId)
+  const workspace = await loadActiveWorkspaceContext(
+    await resolveBrowserFileTransferWorkspaceId(call)
+  )
   if (!workspace) throw new OrchestrationError('not_found', 'Workspace not found')
-  const requestedName = binding.args.name
+  const requestedName = call.args.name
   return {
     ...workspace,
     name:

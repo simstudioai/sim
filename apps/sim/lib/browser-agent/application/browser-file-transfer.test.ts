@@ -19,7 +19,10 @@ import {
 } from '@sim/testing/mocks/workspace-uploads.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { createFile } = vi.hoisted(() => ({ createFile: vi.fn() }))
+const { createFile, readAttachment } = vi.hoisted(() => ({
+  createFile: vi.fn(),
+  readAttachment: vi.fn(),
+}))
 
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@sim/audit', () => auditMock)
@@ -30,6 +33,9 @@ vi.mock(
   () => workspaceFileReferenceMock
 )
 vi.mock('@/lib/uploads/contexts/workspace', () => workspaceUploadsMock)
+vi.mock('@/lib/mothership/chat/application/read-attachment', () => ({
+  readChatAttachment: { execute: readAttachment },
+}))
 vi.mock('@/lib/workspace-files/application/create-workspace-file', () => ({
   createAuthorizedWorkspaceFile: createFile,
   projectCreateWorkspaceFileAudit: (result: { file: { id: string; name: string } }) => ({
@@ -53,6 +59,7 @@ const mocks = {
   resolveReference: workspaceFileReferenceMockFns.mockResolveReferencedWorkspaceFileContext,
   resolveTarget: mothershipWorkspaceTargetMockFns.mockResolveInvocationWorkspace,
   createFile,
+  readAttachment,
 }
 const resolvePermission = workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission
 const recordAudit = auditMockFns.mockRecordAudit
@@ -107,7 +114,7 @@ describe('browser file transfer use cases', () => {
 
     await expect(
       readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 1 } })
-    ).resolves.toEqual({ file, content: Buffer.from('pdf') })
+    ).resolves.toEqual({ name: file.name, content: Buffer.from('pdf') })
 
     expect(mocks.resolveReference).toHaveBeenCalledWith(
       principal,
@@ -310,7 +317,7 @@ describe('browser file transfer use cases', () => {
 
       await expect(
         readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
-      ).resolves.toEqual({ file, content: Buffer.from('pdf') })
+      ).resolves.toEqual({ name: file.name, content: Buffer.from('pdf') })
 
       expect(mocks.resolveTarget).toHaveBeenCalledWith(
         { userId: 'user-1', chatId: 'chat-1', workspaceId: undefined, organizationId: 'org-1' },
@@ -370,6 +377,38 @@ describe('browser file transfer use cases', () => {
       expect(mocks.createFile).not.toHaveBeenCalled()
     })
 
+    it("reads the chat's own upload through the chat, with no workspace named", async () => {
+      mocks.getAsyncToolCall.mockResolvedValue(
+        claimedCall('browser_upload_file', { paths: ['uploads/shot.png'] })
+      )
+      mocks.readAttachment.mockResolvedValue({ name: 'shot.png', buffer: Buffer.from('png') })
+
+      await expect(
+        readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
+      ).resolves.toEqual({ name: 'shot.png', content: Buffer.from('png') })
+
+      expect(mocks.readAttachment).toHaveBeenCalledWith({
+        principal,
+        input: { chatId: 'chat-1', reference: 'uploads/shot.png', maxBytes: 100 * 1024 * 1024 },
+      })
+      expect(mocks.resolveTarget).not.toHaveBeenCalled()
+      expect(mocks.resolveReference).not.toHaveBeenCalled()
+    })
+
+    it("refuses an upload the chat's attachment rules refuse", async () => {
+      mocks.getAsyncToolCall.mockResolvedValue(
+        claimedCall('browser_upload_file', { paths: ['uploads/shot.png'] }, 'workspace-2')
+      )
+      mocks.readAttachment.mockRejectedValue(
+        Object.assign(new Error('Chat attachment not found'), { code: 'not_found' })
+      )
+
+      await expect(
+        readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
+      ).rejects.toMatchObject({ code: 'not_found' })
+      expect(mocks.resolveReference).not.toHaveBeenCalled()
+    })
+
     it('conceals a run with neither a workspace nor an organization', async () => {
       mocks.getRunSegment.mockResolvedValue({ ...organizationRun, organizationId: null })
       mocks.getAsyncToolCall.mockResolvedValue(
@@ -381,6 +420,21 @@ describe('browser file transfer use cases', () => {
       ).rejects.toMatchObject({ code: 'not_found' })
       expect(mocks.resolveTarget).not.toHaveBeenCalled()
     })
+  })
+
+  it("reads a workspace chat's upload as a chat upload in its workspace", async () => {
+    mocks.getAsyncToolCall.mockResolvedValue(
+      claimedCall('browser_upload_file', { paths: ['uploads/shot.png'] })
+    )
+
+    await readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
+
+    expect(mocks.readAttachment).not.toHaveBeenCalled()
+    expect(mocks.resolveReference).toHaveBeenCalledWith(
+      principal,
+      { workspaceId: 'workspace-1', reference: 'uploads/shot.png', chatId: 'chat-1' },
+      { includeChatUploads: true }
+    )
   })
 
   it('keeps a workspace chat in its own workspace whatever its arguments say', async () => {
