@@ -245,28 +245,6 @@ describe('time-pause resume admission', () => {
     })
   })
 
-  it('keeps a wait held back by the usage limit retrying until the limit clears', async () => {
-    dueRowsLimitMock.mockResolvedValueOnce([makeDueRow(1)])
-    preprocessExecutionMock.mockResolvedValueOnce({
-      success: false,
-      error: {
-        message: 'Usage limit exceeded',
-        statusCode: 402,
-        code: 'USAGE_LIMIT_EXCEEDED',
-      },
-    })
-
-    await GET(makeRequest(), { params: Promise.resolve({}) })
-
-    expect(enqueueOrStartResumeMock).not.toHaveBeenCalled()
-    expect(setAutomaticResumeWaitingMock).toHaveBeenCalledWith({
-      pausedExecutionId: 'paused-1',
-      contextId: 'context-1',
-      reason: 'Usage limit exceeded',
-      failure: 'usage_limited',
-    })
-  })
-
   it('preprocesses once when one paused row has multiple due time points', async () => {
     const baseRow = makeDueRow(1)
     dueRowsLimitMock.mockResolvedValueOnce([

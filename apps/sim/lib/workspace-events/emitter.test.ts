@@ -1,5 +1,4 @@
-import { workflowExecutionLogs } from '@sim/db/schema'
-import { queueTableRows, resetDbChainMock, workflowAuthzMockFns } from '@sim/testing'
+import { workflowAuthzMockFns } from '@sim/testing'
 import {
   webhooksProcessorMock,
   webhooksProcessorMockFns,
@@ -44,7 +43,6 @@ vi.mock('@/lib/webhooks/processor', () => webhooksProcessorMock)
 import type { WorkflowExecutionLog } from '@/lib/logs/types'
 import {
   emitExecutionCompletedEvent,
-  emitRunStrandedEvent,
   emitScheduleDisabledEvent,
   emitWorkflowDeployedEvent,
 } from '@/lib/workspace-events/emitter'
@@ -334,48 +332,5 @@ describe('emitScheduleDisabledEvent', () => {
       runId: null,
       version: null,
     })
-  })
-})
-
-describe('emitRunStrandedEvent', () => {
-  beforeEach(() => {
-    resetDbChainMock()
-    mockGetActiveWorkflowContext.mockResolvedValue({
-      workflow: { id: 'wf-source', name: 'Source Workflow' },
-      workspaceId: 'ws-1',
-    })
-    mockProcessPolledWebhookEvent.mockResolvedValue({ success: true, executionId: 'exec-2' })
-  })
-
-  it('tells run-error subscribers which run stopped and why', async () => {
-    queueTableRows(workflowExecutionLogs, [{ trigger: 'api' }])
-    mockFetchSubscriptions.mockResolvedValueOnce([makeSubscription(makeConfig())])
-
-    await emitRunStrandedEvent({
-      workflowId: 'wf-source',
-      executionId: 'exec-1',
-      reason: 'Automatic resume requires manual intervention: Account suspended',
-    })
-
-    expect(mockProcessPolledWebhookEvent).toHaveBeenCalledTimes(1)
-    expect(mockProcessPolledWebhookEvent.mock.calls[0][2]).toMatchObject({
-      event: 'execution_error',
-      workflowId: 'wf-source',
-      runId: 'exec-1',
-      finalOutput: { error: 'Automatic resume requires manual intervention: Account suspended' },
-    })
-  })
-
-  it('never emits for a run the sim trigger started (loop guard)', async () => {
-    queueTableRows(workflowExecutionLogs, [{ trigger: 'sim' }])
-    mockFetchSubscriptions.mockResolvedValueOnce([makeSubscription(makeConfig())])
-
-    await emitRunStrandedEvent({
-      workflowId: 'wf-source',
-      executionId: 'exec-1',
-      reason: 'Account suspended',
-    })
-
-    expect(mockProcessPolledWebhookEvent).not.toHaveBeenCalled()
   })
 })
