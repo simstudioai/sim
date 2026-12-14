@@ -57,6 +57,7 @@ vi.mock('./context', async (importOriginal) => {
 })
 
 import { type CheckContext, loadCheckContext, runChecks } from './checks'
+import { runDoctor } from './doctor'
 import { type EnvFile, type EnvTarget, parseEnv } from './env-files'
 
 function envFile(target: EnvTarget, values: Record<string, string> = {}): EnvFile {
@@ -795,5 +796,81 @@ describe('doctor --fix on env files', () => {
     expect(findings.find((finding) => finding.message.includes('packages/db/.env'))?.fix).toBe(
       'run doctor --fix to seed it from packages/db/.env.example + apps/sim/.env'
     )
+  })
+})
+
+describe('doctor live probes of values written as references', () => {
+  it('skips Redis and the database instead of probing the reference text', async () => {
+    mockPgProbe.mockClear()
+    mockRedisPing.mockClear()
+
+    const findings = await runChecks(
+      {
+        ...rootContext({
+          REDIS_URL: 'redis://${REDIS_HOST}:6379',
+          DATABASE_URL: 'postgresql://sim:${DB_PASSWORD}@db/sim',
+        }),
+        live: true,
+      },
+      ['live']
+    )
+
+    const probed = findings.filter(
+      (finding) => finding.message.startsWith('redis') || finding.message.startsWith('database')
+    )
+    expect(probed.every((finding) => finding.status === 'skip')).toBe(true)
+    expect(mockRedisPing).not.toHaveBeenCalled()
+    expect(mockPgProbe).not.toHaveBeenCalled()
+  })
+})
+
+describe('doctor checking an optional encryption key', () => {
+  it('fails a set API_ENCRYPTION_KEY that is not 64 hex characters', async () => {
+    const findings = await runChecks(rootContext({ API_ENCRYPTION_KEY: 'abc123' }), ['schema'])
+
+    expect(
+      findings.some(
+        (finding) => finding.status === 'fail' && finding.message.includes('API_ENCRYPTION_KEY')
+      )
+    ).toBe(true)
+  })
+
+  it('leaves an unset API_ENCRYPTION_KEY alone', async () => {
+    const findings = await runChecks(rootContext({}), ['schema'])
+
+    expect(findings.some((finding) => finding.message.includes('API_ENCRYPTION_KEY'))).toBe(false)
+  })
+})
+
+describe('doctor --fix on copied .env.example files', () => {
+  const simFile = path.join(fakeRoot, 'apps/sim/.env')
+  const realtimeFile = path.join(fakeRoot, 'apps/realtime/.env')
+
+  beforeEach(() => rmSync(fakeRoot, { recursive: true, force: true }))
+
+  it('gives realtime the same new shared secrets as the app, never a placeholder', async () => {
+    for (const [file, content] of [
+      [
+        simFile,
+        'BETTER_AUTH_SECRET=your_secret_key\nINTERNAL_API_SECRET=your_internal_api_secret\n',
+      ],
+      [
+        realtimeFile,
+        'BETTER_AUTH_SECRET=your_better_auth_secret_min_32_chars\nINTERNAL_API_SECRET=your_internal_api_secret_min_32_chars\n',
+      ],
+    ] as const) {
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, content)
+    }
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await runDoctor({ fix: true, json: true })
+
+    const sim = parseEnv(readFileSync(simFile, 'utf8'))
+    const realtime = parseEnv(readFileSync(realtimeFile, 'utf8'))
+    for (const key of ['BETTER_AUTH_SECRET', 'INTERNAL_API_SECRET']) {
+      expect(sim.get(key)).toMatch(/^[0-9a-f]{64}$/)
+      expect(realtime.get(key)).toBe(sim.get(key))
+    }
   })
 })

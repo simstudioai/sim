@@ -34,10 +34,12 @@ import {
   type EnvTarget,
   envValueRefusal,
   generateSecret,
+  HEX_SECRET_KEYS,
   holdsReference,
   isPlaceholder,
   isSecretKey,
   isShortSecret,
+  isUsableSecret,
   ROOT,
   readEnvFile,
   SHARED_KEYS,
@@ -253,6 +255,28 @@ function autofixForMissing(
   return undefined
 }
 
+/**
+ * An optional encryption key such as `API_ENCRYPTION_KEY` is still rejected by the app when it is
+ * set but malformed, so a set value gets the same check as a required one. Nothing can have been
+ * encrypted with a key the app rejects, so generating a replacement is safe.
+ */
+function checkOptionalHexKeys(file: EnvFile, required: readonly string[]): Finding[] {
+  const findings: Finding[] = []
+  for (const key of HEX_SECRET_KEYS) {
+    const value = file.vars.get(key)
+    if (required.includes(key) || !value || holdsReference(file, key)) continue
+    if (isUsableSecret(key, value)) continue
+    findings.push({
+      group: 'schema',
+      status: 'fail',
+      message: `${rel(file)}: ${key} ${secretRequirement(key)}`,
+      fix: 'doctor --fix generates a new one',
+      autofix: () => writeEnvValues(file.target, { [key]: generateSecret() }),
+    })
+  }
+  return findings
+}
+
 function checkSchema(ctx: CheckContext): Finding[] {
   const findings: Finding[] = []
   const production = process.env.NODE_ENV === 'production'
@@ -326,6 +350,7 @@ function checkSchema(ctx: CheckContext): Finding[] {
         })
       }
     }
+    findings.push(...checkOptionalHexKeys(file, requiredKeys(ctx, target)))
     if (target === 'root') findings.push(...checkPostgresPassword(ctx))
     if (missing.length === 0 && findings.every((f) => !f.message.startsWith(rel(file)))) {
       findings.push({
@@ -404,7 +429,10 @@ function checkConsistency(ctx: CheckContext): Finding[] {
     for (const key of SHARED_KEYS) {
       const simValue = sim.vars.get(key)
       const realtimeValue = realtime.vars.get(key)
-      if (!simValue || !realtimeValue) continue
+      // The schema check reports and fixes placeholders; mirroring one would copy it.
+      if (!simValue || !realtimeValue || isPlaceholder(simValue) || isPlaceholder(realtimeValue)) {
+        continue
+      }
       if (!sameEnvValue(sim, realtime, key)) {
         const blocker = mirrorBlocker(sim, key, simValue)
         findings.push({
@@ -699,6 +727,15 @@ async function checkDatabase(
   if (!dsn && sim.target === 'root') {
     return [{ group: 'live', status: 'skip', message: 'database: DATABASE_URL is set by Compose' }]
   }
+  if (holdsReference(sim, 'DATABASE_URL')) {
+    return [
+      {
+        group: 'live',
+        status: 'skip',
+        message: 'database: DATABASE_URL is written as a reference; not probed',
+      },
+    ]
+  }
   const dsnPassword = (() => {
     try {
       return dsn ? new URL(dsn).password : null
@@ -780,6 +817,15 @@ async function checkRedis(sim: EnvFile): Promise<Finding[]> {
   // A Compose install's REDIS_URL comes from the service definition, not the root .env.
   if (!redisUrl && sim.target === 'root') {
     return [{ group: 'live', status: 'skip', message: 'redis: REDIS_URL is set by Compose' }]
+  }
+  if (holdsReference(sim, 'REDIS_URL')) {
+    return [
+      {
+        group: 'live',
+        status: 'skip',
+        message: 'redis: REDIS_URL is written as a reference; not probed',
+      },
+    ]
   }
   if (!redisUrl || getRedisConfigurationError(sim.vars)) {
     return [
