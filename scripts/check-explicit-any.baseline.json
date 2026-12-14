@@ -250,7 +250,7 @@
     "apps/sim/lib/workflows/executor/execute-workflow.ts": 1,
     "apps/sim/lib/workflows/executor/execution-core.test.ts": 82,
     "apps/sim/lib/workflows/executor/execution-events.ts": 5,
-    "apps/sim/lib/workflows/executor/human-in-the-loop-manager.ts": 11,
+    "apps/sim/lib/workflows/executor/human-in-the-loop-manager.ts": 10,
     "apps/sim/lib/workflows/operations/deployment-utils.ts": 2,
     "apps/sim/lib/workflows/operations/import-export-roundtrip.test.ts": 11,
     "apps/sim/lib/workflows/operations/import-export.ts": 10,

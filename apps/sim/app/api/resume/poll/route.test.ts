@@ -4,6 +4,7 @@ import {
   resetDbChainMock,
   resetRedisConfigMock,
 } from '@sim/testing'
+import { createRouteContext } from '@sim/testing/helpers/http'
 import { authInternalMock } from '@sim/testing/mocks/auth-internal.mock'
 import { billingAttributionMock } from '@sim/testing/mocks/billing-attribution.mock'
 import {
@@ -379,7 +380,7 @@ describe('time-pause resume admission', () => {
     dueRowsLimitMock.mockResolvedValueOnce([makeDueRow(1)])
     preprocessExecutionMock.mockRejectedValueOnce(new Error('Failed query with resolved-value'))
 
-    await GET(makeRequest())
+    await GET(makeRequest(), createRouteContext({}))
 
     expect(setAutomaticResumeWaitingMock).toHaveBeenCalledWith(
       expect.objectContaining({
