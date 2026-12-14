@@ -583,6 +583,19 @@ export function buildBlockToolParamsTransform(config: {
               pinnedParams.has(memberId) &&
               isNonEmptyValue(decodedMembers[memberId])
           )
+          const sourceIds = [group.basicId, ...group.advancedIds].filter(Boolean) as string[]
+          // Members left at their seeds yield to the model's own value for the canonical param.
+          const modelNamesIt =
+            !explicitMode &&
+            !storedIdSet.has(group.canonicalId) &&
+            isNonEmptyValue(params[group.canonicalId]) &&
+            sourceIds.every(
+              (memberId) => !isNonEmptyValue(decodedMembers[memberId]) || seededFields.has(memberId)
+            )
+          if (modelNamesIt) {
+            result = { ...omit(result, sourceIds), [group.canonicalId]: params[group.canonicalId] }
+            continue
+          }
           const mode = resolveCanonicalMode(
             group,
             pinsAMember ? pinnedMembers : decodedMembers,
@@ -591,7 +604,6 @@ export function buildBlockToolParamsTransform(config: {
           const { basicValue, advancedValue } = getCanonicalValues(group, result)
           const chosen = mode === 'advanced' ? advancedValue : basicValue
 
-          const sourceIds = [group.basicId, ...group.advancedIds].filter(Boolean) as string[]
           result = omit(result, sourceIds)
 
           if (chosen !== undefined) {
@@ -628,7 +640,8 @@ export function buildBlockToolParamsTransform(config: {
           const modelArgIds = Object.keys(params).filter((paramId) => !storedIdSet.has(paramId))
           const seedsReached =
             modelArgIds.length > 0 && [...seededFields].some((id) => Object.hasOwn(result, id))
-          const inputs = result
+          // The mapper may write to its input, so the later runs start from a copy.
+          const inputs = { ...result }
           result = mapWith(result)
           // A model argument loses only to a value the person chose. Where a seeded field decided
           // the mapped value and no chosen field did, the model's argument wins instead.

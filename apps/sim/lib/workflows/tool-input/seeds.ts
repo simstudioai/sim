@@ -29,7 +29,7 @@ export function seededToolParamValues(
     try {
       const options =
         typeof subBlock.options === 'function' ? subBlock.options({ values }) : subBlock.options
-      add(options?.[0]?.id)
+      add(options?.find((option) => !option.hidden)?.id)
     } catch {}
   }
   if (subBlock.type === 'switch' && subBlock.defaultValue === undefined) add(false)
@@ -48,13 +48,18 @@ export function findSeededBlockFields(
 ): Set<string> {
   const values = { ...storedParams, ...(operation ? { operation } : {}) }
   const seeded = new Set<string>()
+  const operationField = subBlocks.find((subBlock) => subBlock.id === 'operation')
   for (const subBlock of subBlocks) {
     if (subBlock.id === 'operation' || toolParamIds.has(subBlock.id)) continue
     const stored = encodeToolParamValue(storedParams[subBlock.id])
     if (stored === '') continue
     // Only the definition the operation shows: a duplicate id elsewhere seeds other values.
     const shown = Object.hasOwn(
-      omitConditionHiddenParams([subBlock], storedParams, operation),
+      omitConditionHiddenParams(
+        operationField ? [operationField, subBlock] : [subBlock],
+        storedParams,
+        operation
+      ),
       subBlock.id
     )
     if (shown && seededToolParamValues(subBlock, values).has(stored)) seeded.add(subBlock.id)

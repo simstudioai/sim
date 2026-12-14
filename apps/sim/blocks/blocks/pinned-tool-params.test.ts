@@ -4,6 +4,7 @@ import { AshbyBlock } from '@/blocks/blocks/ashby'
 import { ClerkBlock } from '@/blocks/blocks/clerk'
 import { ConfluenceBlock, ConfluenceV2Block } from '@/blocks/blocks/confluence'
 import { DagsterBlock } from '@/blocks/blocks/dagster'
+import { DevinBlock } from '@/blocks/blocks/devin'
 import { DiscordV2Block } from '@/blocks/blocks/discord'
 import { DocuSignBlock } from '@/blocks/blocks/docusign'
 import { DynamoDBBlock } from '@/blocks/blocks/dynamodb'
@@ -14,6 +15,7 @@ import { KetchBlock } from '@/blocks/blocks/ketch'
 import { MicrosoftDataverseBlock } from '@/blocks/blocks/microsoft_dataverse'
 import { MicrosoftExcelV2Block } from '@/blocks/blocks/microsoft_excel'
 import { OktaBlock } from '@/blocks/blocks/okta'
+import { OtterBlock } from '@/blocks/blocks/otter'
 import { PolymarketBlock } from '@/blocks/blocks/polymarket'
 import { RB2BBlock } from '@/blocks/blocks/rb2b'
 import { ShopifyBlock } from '@/blocks/blocks/shopify'
@@ -128,6 +130,13 @@ const SEEDED_CASES: ReadonlyArray<
     { status: 'completed' },
   ],
   [DocuSignBlock, 'send_envelope', { envelopeStatus: 'sent' }, { status: 'created' }],
+  [
+    DevinBlock,
+    'terminate_session',
+    { sessionId: 's-1', terminateArchive: 'false' },
+    { archive: true },
+  ],
+  [OtterBlock, 'get_conversation', { includeSelection: 'all' }, { include: 'transcript' }],
 ]
 
 describe('a block-only field left at its seeded value on an agent tool', () => {
