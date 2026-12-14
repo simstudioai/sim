@@ -246,7 +246,7 @@ describe('QuickBooks block agent tool calls', () => {
     const report = toolCallParams({
       operation: 'quickbooks_run_financial_report',
       reportType: 'profit_and_loss',
-      reportDateMacro: '',
+      reportDateMacro: 'default',
       dateMacro: 'this_fiscal_year',
       customerId: '58',
     })

@@ -1,12 +1,7 @@
 import { GitLabIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta, BlockToolParamsContext } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import {
-  blockFlagOrToolArg,
-  mapperOperation,
-  toolCallArg,
-  withSavedCredential,
-} from '@/blocks/utils'
+import { mapperOperation, toolCallArg, withSavedCredential } from '@/blocks/utils'
 import {
   coerceGitLabAccessLevel,
   GITLAB_ACCESS_LEVEL_OPTIONS,
@@ -2372,20 +2367,13 @@ Return ONLY the JSON array - no explanations, no extra text.`,
               ...baseParams,
               owned: params.owned || undefined,
               search: optionalText(params.searchQuery) || toolCallArg(context, params.search),
-              topLevelOnly: blockFlagOrToolArg(
-                context,
-                params.groupsTopLevelOnly,
-                params.topLevelOnly
-              ),
+              topLevelOnly:
+                params.groupsTopLevelOnly || toolCallArg(context, params.topLevelOnly) || undefined,
               visibility: params.visibility || undefined,
               minAccessLevel: params.groupMinAccessLevel
                 ? Number(params.groupMinAccessLevel)
                 : toolCallArg(context, params.minAccessLevel),
-              allAvailable: blockFlagOrToolArg(
-                context,
-                params.groupAllAvailable,
-                params.allAvailable
-              ),
+              allAvailable: params.groupAllAvailable || toolCallArg(context, params.allAvailable),
               orderBy: params.groupOrderBy || toolCallArg(context, params.orderBy) || undefined,
               sort,
               ...pagination,
@@ -2420,11 +2408,9 @@ Return ONLY the JSON array - no explanations, no extra text.`,
             return {
               ...baseParams,
               projectId,
-              state: params.issueState
-                ? params.issueState === 'all'
-                  ? undefined
-                  : params.issueState
-                : toolCallArg(context, params.state),
+              state:
+                (params.issueState !== 'all' ? params.issueState : undefined) ||
+                toolCallArg(context, params.state),
               labels: optionalText(params.labels),
               search: optionalText(params.searchQuery) || toolCallArg(context, params.search),
               assigneeId: (() => {
@@ -2509,7 +2495,7 @@ Return ONLY the JSON array - no explanations, no extra text.`,
               projectId,
               issueIid: Number(params.issueIid),
               body,
-              internal: blockFlagOrToolArg(context, params.internalNote, params.internal),
+              internal: params.internalNote || toolCallArg(context, params.internal) || undefined,
             }
           }
 
@@ -2520,11 +2506,9 @@ Return ONLY the JSON array - no explanations, no extra text.`,
             return {
               ...baseParams,
               projectId,
-              state: params.mrState
-                ? params.mrState === 'all'
-                  ? undefined
-                  : params.mrState
-                : toolCallArg(context, params.state),
+              state:
+                (params.mrState !== 'all' ? params.mrState : undefined) ||
+                toolCallArg(context, params.state),
               labels: optionalText(params.labels),
               sourceBranch:
                 textOrToolArg(params.sourceBranchFilter, params.sourceBranch) || undefined,
@@ -2606,11 +2590,8 @@ Return ONLY the JSON array - no explanations, no extra text.`,
               mergeCommitMessage: optionalText(params.mergeCommitMessage),
               squashCommitMessage: optionalText(params.squashCommitMessage),
               squash: switchInput(params.squash, context),
-              shouldRemoveSourceBranch: blockFlagOrToolArg(
-                context,
-                params.removeSourceBranch,
-                params.shouldRemoveSourceBranch
-              ),
+              shouldRemoveSourceBranch:
+                params.removeSourceBranch || toolCallArg(context, params.shouldRemoveSourceBranch),
               mergeWhenPipelineSucceeds: switchInput(params.mergeWhenPipelineSucceeds, context),
               sha: textOrToolArg(params.mergeSha, params.sha) || undefined,
             }
@@ -2625,7 +2606,7 @@ Return ONLY the JSON array - no explanations, no extra text.`,
               projectId,
               mergeRequestIid: Number(params.mergeRequestIid),
               body,
-              internal: blockFlagOrToolArg(context, params.internalNote, params.internal),
+              internal: params.internalNote || toolCallArg(context, params.internal) || undefined,
             }
           }
 
@@ -2901,7 +2882,8 @@ Return ONLY the JSON array - no explanations, no extra text.`,
               ...baseParams,
               resourceType: params.resourceType || 'project',
               resourceId,
-              directOnly: blockFlagOrToolArg(context, params.directMembersOnly, params.directOnly),
+              directOnly:
+                params.directMembersOnly || toolCallArg(context, params.directOnly) || undefined,
               query: optionalText(params.query),
               userIds: textOrToolArg(params.memberUserIds, params.userIds) || undefined,
               state: params.memberState || toolCallArg(context, params.state) || undefined,

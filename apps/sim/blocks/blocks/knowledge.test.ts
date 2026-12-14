@@ -17,13 +17,13 @@ describe('Knowledge mapper on tool calls (operation only in context)', () => {
     expect(mapped.enabled).toBe(false)
   })
 
-  it('keeps the status filter the tool row stores over the model', () => {
+  it('keeps the model status filter when the stored row holds the default "all"', () => {
     const mapped = mapToolCall(
       { knowledgeBaseId: 'kb-1', documentId: 'doc-1', chunkEnabledFilter: 'all', enabled: 'true' },
       'list_chunks'
     )
 
-    expect(mapped.enabled).toBe('all')
+    expect(mapped.enabled).toBe('true')
   })
 
   it('sends the stored upsert document id as documentId', () => {

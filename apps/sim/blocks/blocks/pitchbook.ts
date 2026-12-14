@@ -3,7 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { PitchBookIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { isToolCall, mapperOperation, toolCallArg } from '@/blocks/utils'
+import { mapperOperation, toolCallArg } from '@/blocks/utils'
 
 /**
  * Search subblock ids are prefixed per entity family because subblock ids must
@@ -1949,13 +1949,11 @@ export const PitchBookBlock: BlockConfig = {
 
         // PitchBook's activeContract is tri-state: true is active-only, false is
         // past-only, and omitting it returns every contract. A switch cannot express
-        // that third state, so the subblock is a dropdown and 'all' omits the param,
-        // even when a tool call's model argument sets it.
+        // that third state, so the subblock is a dropdown and 'all' omits the param.
         const contractFilter = mapped.contractFilter
         mapped.contractFilter = undefined
         if (contractFilter === 'active') mapped.activeContract = true
         else if (contractFilter === 'past') mapped.activeContract = false
-        else if (contractFilter && isToolCall(context)) mapped.activeContract = undefined
 
         // Assign every numeric key unconditionally: a cleared field is '' rather
         // than null, and leaving the key off would let that '' reach the wire.

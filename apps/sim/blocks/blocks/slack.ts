@@ -2284,8 +2284,6 @@ Return ONLY the integer Unix timestamp - no explanations, no quotes, no extra te
             baseParams.users = inviteUsers ?? toolCallArg(context, params.users)
             if (inviteForce === 'true') {
               baseParams.force = true
-            } else if (inviteForce === 'false' && isToolCall(context)) {
-              baseParams.force = undefined
             }
             break
 
@@ -3168,8 +3166,6 @@ function mapSlackListParams(
       result.description = optional('listDescription') ?? modelArg('description')
       if (params.listUpdateTodoMode && params.listUpdateTodoMode !== 'unchanged') {
         result.todoMode = boolean('listUpdateTodoMode')
-      } else if (params.listUpdateTodoMode === 'unchanged' && isToolCall(context)) {
-        result.todoMode = undefined
       }
       break
     case 'share_list':

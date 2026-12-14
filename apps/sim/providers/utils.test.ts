@@ -282,12 +282,7 @@ describe('integration filters through agent execution', () => {
       const params = { ...executionParams, accessToken: 'fixture-token' } as GaugeUpdatePromptParams
       expect(tool.request.body?.(params)).toEqual({
         topicId: undefined,
-        trackingType:
-          source === 'unchanged'
-            ? undefined
-            : source === 'configured'
-              ? 'visibility'
-              : 'branded_own',
+        trackingType: source === 'configured' ? 'visibility' : 'branded_own',
       })
     }
   )
@@ -331,7 +326,7 @@ describe('integration filters through agent execution', () => {
       const url =
         typeof tool.request.url === 'function' ? tool.request.url(params) : tool.request.url
       expect(new URL(url).searchParams.get('dataset')).toBe(
-        source === 'all' ? null : source === 'configured' ? 'citations' : 'aiTraffic'
+        source === 'configured' ? 'citations' : 'aiTraffic'
       )
     }
   )

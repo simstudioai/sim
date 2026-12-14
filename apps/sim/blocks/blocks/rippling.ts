@@ -1325,8 +1325,6 @@ Return ONLY the sort expression - no explanations, no extra text.`,
           }
         }
         setFlag('required', params.fieldRequired)
-        // A pinned "No" also keeps a tool call's model argument from setting the flag.
-        if (params.fieldRequired === 'false' && isToolCall(context)) mapped.required = undefined
         setBoolean('isUnique', params.isUnique)
         setBoolean('enableHistory', params.enableHistory)
         if (params.rqlDefinition != null && params.rqlDefinition !== '') {

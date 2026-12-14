@@ -1,5 +1,5 @@
 import { createLogger, type Logger } from '@sim/logger'
-import { omit } from '@sim/utils/object'
+import { canonicalJson, omit } from '@sim/utils/object'
 import {
   buildCanonicalIndex,
   type CanonicalGroup,
@@ -25,6 +25,7 @@ import { isFileFieldType, type WorkflowInputField } from '@/lib/workflows/input-
 import { resolveActiveCanonicalValue } from '@/lib/workflows/subblocks/visibility'
 import { omitConditionHiddenParams } from '@/lib/workflows/tool-input/hidden-params'
 import { resolveBlockToolId } from '@/lib/workflows/tool-input/identity'
+import { findSeededBlockFields } from '@/lib/workflows/tool-input/seeds'
 import { assembleCustomBlockInputMapping, isCustomBlockType } from '@/blocks/custom/build-config'
 import type { BlockToolParamsContext, SubBlockConfig } from '@/blocks/types'
 import { isCustomTool } from '@/executor/constants'
@@ -529,10 +530,20 @@ export function buildBlockToolParamsTransform(config: {
     scopedCanonicalModes,
     storedParams,
   } = config
-  const pinnedParams = new Set(
-    Object.entries(storedParams ?? {})
-      .filter(([, value]) => isNonEmpty(value))
-      .map(([paramId]) => paramId)
+  const storedIds = Object.entries(storedParams ?? {})
+    .filter(([, value]) => isNonEmpty(value))
+    .map(([paramId]) => paramId)
+  // A block-only field still at its seeded value was never chosen, so it does not pin.
+  const seededFields = findSeededBlockFields(
+    blockSubBlocks ?? [],
+    storedParams ?? {},
+    new Set(Object.keys(toolParams ?? {})),
+    operation
+  )
+  const pinnedParams = new Set(storedIds.filter((paramId) => !seededFields.has(paramId)))
+  const toolParamIds = new Set(Object.keys(toolParams ?? {}))
+  const chosenBlockFields = [...pinnedParams].filter(
+    (paramId) => paramId !== 'operation' && !toolParamIds.has(paramId)
   )
 
   /**
@@ -601,8 +612,41 @@ export function buildBlockToolParamsTransform(config: {
         }
 
         if (blockParamsFn) {
-          const transformed = blockParamsFn(result, { operation, pinnedParams })
-          result = { ...result, ...transformed }
+          const context = { operation, pinnedParams }
+          const mapWith = (input: typeof result): typeof result => ({
+            ...input,
+            ...blockParamsFn(input, context),
+          })
+          const modelArgIds = Object.keys(params).filter((paramId) => !storedIds.includes(paramId))
+          const withoutSeeds =
+            seededFields.size > 0 && modelArgIds.length > 0 ? omit(result, [...seededFields]) : null
+          const chosenInputs = withoutSeeds ? { ...result } : null
+          result = mapWith(result)
+          // A model argument loses only to a value the person chose. Where a seeded field decided
+          // the mapped value and no chosen field did, the model's argument wins instead.
+          if (withoutSeeds && chosenInputs) {
+            const tryMap = (input: typeof result) => {
+              try {
+                return mapWith(input)
+              } catch {
+                return undefined
+              }
+            }
+            const unseeded = tryMap(withoutSeeds)
+            const withoutEachChoice = chosenBlockFields
+              .filter((fieldId) => Object.hasOwn(chosenInputs, fieldId))
+              .map((fieldId) => tryMap(omit(chosenInputs, [fieldId])))
+              .filter((mapped) => mapped !== undefined)
+            for (const paramId of modelArgIds) {
+              const mapped = canonicalJson(result[paramId])
+              if (!unseeded || canonicalJson(unseeded[paramId]) === mapped) continue
+              // A value a chosen field feeds stays, such as a pinned filter under a seeded mode.
+              const followsAChoice = withoutEachChoice.some(
+                (output) => canonicalJson(output[paramId]) !== mapped
+              )
+              if (!followsAChoice) result[paramId] = unseeded[paramId]
+            }
+          }
         }
 
         if (blockInputDefs) {

@@ -39,9 +39,6 @@ class FixedDate extends Date {
 }
 Object.defineProperty(globalThis, 'Date', { value: FixedDate })
 
-const GITLAB_CLEAR_EXPIRY =
-  "The Clear switch only removes an expiry; off means don't clear, and the date is the model's when the row leaves Expires At blank."
-
 const LINEAR_TIER_DISPLAY_NAME =
   'The display name only defaults to the pinned tier name while the row leaves Display Name blank.'
 
@@ -57,16 +54,12 @@ const ALLOWED: Record<string, string> = {
     'The pinned field is the source folder; the model names the destination and falls back to the root under the same name.',
   'file_v5/file_update_folder/destinationPath<-manualFolderPath':
     'The pinned field is the source folder; the model names the destination and falls back to the root under the same name.',
-  'gitlab/gitlab_update_member/expiresAt<-clearExpiresAt': GITLAB_CLEAR_EXPIRY,
-  'gitlab_v2/gitlab_update_member/expiresAt<-clearExpiresAt': GITLAB_CLEAR_EXPIRY,
   'linear/linear_create_customer_tier/displayName<-tierName': LINEAR_TIER_DISPLAY_NAME,
   'linear_v2/linear_create_customer_tier/displayName<-tierName': LINEAR_TIER_DISPLAY_NAME,
   'logs_v2/query/startDate<-timeRange':
     'Explicit dates override the Time Range preset, as the block documents; the preset only fills a missing start.',
   'microsoft_dynamics_365/list_records/entitySetName<-recordType':
     'Record Type is not a tool param, so an agent tool row never shows it; the model names the entity set and the tool validates it.',
-  'shopify/shopify_cancel_order/refundMethod<-refundOriginalPayment':
-    "Off only declines a refund to the original payment; another refund method stays the model's to choose.",
   'slack/ephemeral/text<-messageFormat': SLACK_BLOCKS_TEXT,
   'slack/send/text<-messageFormat': SLACK_BLOCKS_TEXT,
   'slack/update/text<-messageFormat': SLACK_BLOCKS_TEXT,
@@ -80,6 +73,7 @@ const { buildCanonicalIndex, isCanonicalPair } = await import(
 )
 const { omitConditionHiddenParams } = await import('@/lib/workflows/tool-input/hidden-params')
 const { resolveBlockToolId } = await import('@/lib/workflows/tool-input/identity')
+const { seededToolParamValues } = await import('@/lib/workflows/tool-input/seeds')
 const { getAllBlocks } = await import('@/blocks/registry')
 const { buildBlockToolParamsTransform } = await import('@/providers/utils')
 const { isNonEmpty, mergeToolParameters } = await import('@/tools/merge-params')
@@ -134,25 +128,26 @@ function seededValue(subBlock: SubBlock, values: Params): string | undefined {
 }
 
 /**
- * Each value to pin the field with (its seed and, for a choice, every option), paired with a
- * different value that tells which tool params follow the field.
+ * Each value that pins the field (every value it can hold other than a seed, which a person never
+ * chose and so does not pin), paired with a different value that tells which tool params follow
+ * the field.
  */
 function pinValues(subBlock: SubBlock, values: Params): Array<[string, string]> {
   if (SKIPPED_FIELD_TYPES.has(subBlock.type)) return []
-  const seeded = seededValue(subBlock, values)
-  if (subBlock.type === 'switch') {
-    return [
-      ['true', 'false'],
-      ['false', 'true'],
-    ]
+  const seeds = seededToolParamValues(subBlock, values)
+  const choices =
+    subBlock.type === 'switch'
+      ? ['true', 'false']
+      : subBlock.type === 'dropdown' || subBlock.type === 'combobox'
+        ? optionIds(subBlock, values).filter((id) => id !== '')
+        : undefined
+  if (!choices) {
+    const pinned = `pinned-${subBlock.id}`
+    return [[pinned, `${pinned}-other`]]
   }
-  if (subBlock.type === 'dropdown' || subBlock.type === 'combobox') {
-    const ids = optionIds(subBlock, values).filter((id) => id !== '')
-    const pins = [...new Set([...(seeded === undefined ? [] : [seeded]), ...ids])]
-    return pins.map((pinned) => [pinned, pins.find((id) => id !== pinned) ?? `${pinned}-other`])
-  }
-  const pinned = seeded ?? `pinned-${subBlock.id}`
-  return [[pinned, `${pinned}-other`]]
+  return choices
+    .filter((pinned) => !seeds.has(pinned))
+    .map((pinned) => [pinned, choices.find((id) => id !== pinned) ?? `${pinned}-other`])
 }
 
 /**

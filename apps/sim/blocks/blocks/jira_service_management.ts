@@ -2,12 +2,7 @@ import { JiraServiceManagementIcon } from '@/components/icons'
 import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import {
-  blockFlagOrToolArg,
-  mapperOperation,
-  parseOptionalBooleanInput,
-  toolCallArg,
-} from '@/blocks/utils'
+import { mapperOperation, parseOptionalBooleanInput, toolCallArg } from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
 
 /** Operations that accept Atlassian's `start`/`limit` pagination query params. */
@@ -1307,17 +1302,11 @@ Return ONLY the comment text - no explanations.`,
               isPublic:
                 params.includePublicComments === 'false'
                   ? false
-                  : toolCallArg(
-                      context,
-                      blockFlagOrToolArg(context, params.includePublicComments, params.isPublic)
-                    ),
+                  : toolCallArg(context, params.isPublic),
               internal:
                 params.includeInternalComments === 'false'
                   ? false
-                  : toolCallArg(
-                      context,
-                      blockFlagOrToolArg(context, params.includeInternalComments, params.internal)
-                    ),
+                  : toolCallArg(context, params.internal),
               expand: params.expand,
               ...pagination,
             }
@@ -1642,19 +1631,17 @@ Return ONLY the comment text - no explanations.`,
                   })()
                 : undefined,
             }
-          case 'list_object_schemas': {
+          case 'list_object_schemas':
             return {
               ...assetBaseParams,
               startAt: toOptionalInt(params.assetStartAt) ?? toolCallArg(context, params.startAt),
               maxResults:
                 toOptionalInt(params.assetMaxResults) ?? toolCallArg(context, params.maxResults),
-              includeCounts: blockFlagOrToolArg(
-                context,
-                params.assetIncludeCounts,
-                params.includeCounts
-              ),
+              includeCounts:
+                params.assetIncludeCounts === 'true'
+                  ? true
+                  : toolCallArg(context, params.includeCounts),
             }
-          }
           case 'get_object_schema': {
             const schemaId = params.assetSchemaId ?? toolCallArg(context, params.schemaId)
             if (!schemaId) {
@@ -1673,14 +1660,7 @@ Return ONLY the comment text - no explanations.`,
               excludeAbstract:
                 params.assetExcludeAbstract === 'true'
                   ? true
-                  : toolCallArg(
-                      context,
-                      blockFlagOrToolArg(
-                        context,
-                        params.assetExcludeAbstract,
-                        params.excludeAbstract
-                      )
-                    ),
+                  : toolCallArg(context, params.excludeAbstract),
             }
           }
           case 'get_object_type_attributes': {
@@ -1695,14 +1675,7 @@ Return ONLY the comment text - no explanations.`,
               onlyValueEditable:
                 params.assetOnlyValueEditable === 'true'
                   ? true
-                  : toolCallArg(
-                      context,
-                      blockFlagOrToolArg(
-                        context,
-                        params.assetOnlyValueEditable,
-                        params.onlyValueEditable
-                      )
-                    ),
+                  : toolCallArg(context, params.onlyValueEditable),
               query: params.assetAttributeQuery || toolCallArg(context, params.query),
             }
           }
@@ -1721,14 +1694,7 @@ Return ONLY the comment text - no explanations.`,
               includeAttributes:
                 params.assetIncludeAttributes === 'false'
                   ? false
-                  : toolCallArg(
-                      context,
-                      blockFlagOrToolArg(
-                        context,
-                        params.assetIncludeAttributes,
-                        params.includeAttributes
-                      )
-                    ),
+                  : toolCallArg(context, params.includeAttributes),
               objectTypeId: params.assetObjectTypeId || toolCallArg(context, params.objectTypeId),
               objectSchemaId:
                 params.assetObjectSchemaId || toolCallArg(context, params.objectSchemaId),

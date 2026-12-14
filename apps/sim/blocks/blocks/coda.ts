@@ -1,6 +1,6 @@
 import { CodaIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
-import { blockFieldOrToolArg, mapperOperation, toolCallArg } from '@/blocks/utils'
+import { mapperOperation, toolCallArg } from '@/blocks/utils'
 
 const DOC_FIELD = ['docSelector', 'manualDocId']
 const PAGE_FIELD = ['pageSelector', 'manualPageId']
@@ -112,12 +112,11 @@ const PAGE_TOKEN_OPERATIONS = [...LIMIT_OPERATIONS, 'list_workspace_members']
 const LIST_SORT_OPERATIONS = ['list_tables', 'list_formulas', 'list_controls']
 
 /**
- * Tool params the mapper resolves itself, a tool call's own value included; the tool-call
- * fallback must not restore a value it dropped (the `'all'` table-type sentinel, the `'any'`
- * starred filter, an off switch).
+ * Tool params the mapper reads from the same-named field, so a tool call's own value was
+ * already coerced; the tool-call fallback must not restore a value the coercion rejected
+ * (the `'all'` table-type sentinel, an off switch).
  */
 const SELF_MAPPED_PARAMS = new Set([
-  'isStarred',
   'tableTypes',
   'limit',
   'discoverable',
@@ -135,21 +134,6 @@ const SELF_MAPPED_PARAMS = new Set([
   'suppressEmail',
   'degradeGracefully',
 ])
-
-/**
- * The block field each mapped tool param comes from, where the mapping can leave it unset on
- * purpose (a default, "unchanged", an off switch). The tool-call fallback restores the model's
- * arg only while that field is blank, so a value the person set stands.
- */
-const MAPPED_FROM_FIELD: Record<string, string> = {
-  mode: 'publishMode',
-  isHidden: 'pageVisibility',
-  deleteAll: 'deleteAllContent',
-  sortBy: 'listSortBy',
-  scale: 'analyticsScale',
-  orderBy: 'analyticsOrderBy',
-  direction: 'analyticsDirection',
-}
 
 /** Switches only send `true`; an off switch leaves the Coda filter unset. */
 function trueOrUndefined(value: unknown): true | undefined {
@@ -1620,7 +1604,7 @@ Return ONLY the JSON object.`,
           allowEditorsToChangePermissions: triState(params.allowEditorsToChangePermissions),
           allowCopying: triState(params.allowCopying),
           allowViewersToRequestEditing: triState(params.allowViewersToRequestEditing),
-          isStarred: triState(blockFieldOrToolArg(context, params.starred, params.isStarred)),
+          isStarred: triState(params.starred),
           scale: unlessDefault(params.analyticsScale, 'daily'),
           orderBy: unlessDefault(params.analyticsOrderBy, 'default'),
           direction: unlessDefault(params.analyticsDirection, 'default'),
@@ -1639,13 +1623,7 @@ Return ONLY the JSON object.`,
         /* A tool call keeps each model arg this mapping leaves unset instead of wiping it;
            {@link SELF_MAPPED_PARAMS} lists the keys whose drop must stand. */
         for (const [key, value] of Object.entries(mapped)) {
-          const sourceField = MAPPED_FROM_FIELD[key]
-          const fieldIsSet =
-            sourceField !== undefined &&
-            params[sourceField] !== undefined &&
-            params[sourceField] !== null &&
-            params[sourceField] !== ''
-          if (value === undefined && !SELF_MAPPED_PARAMS.has(key) && !fieldIsSet) {
+          if (value === undefined && !SELF_MAPPED_PARAMS.has(key)) {
             mapped[key] = toolCallArg(context, params[key])
           }
         }

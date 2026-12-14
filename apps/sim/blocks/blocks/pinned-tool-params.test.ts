@@ -1,33 +1,22 @@
 import { buildCanonicalIndex, isCanonicalPair } from '@sim/workflow-code/catalog/canonical-index'
 import { describe, expect, it } from 'vitest'
 import { AshbyBlock } from '@/blocks/blocks/ashby'
-import { AttioBlock } from '@/blocks/blocks/attio'
 import { ClerkBlock } from '@/blocks/blocks/clerk'
-import { ClickUpBlock } from '@/blocks/blocks/clickup'
-import { CodaBlock } from '@/blocks/blocks/coda'
 import { ConfluenceBlock, ConfluenceV2Block } from '@/blocks/blocks/confluence'
 import { DagsterBlock } from '@/blocks/blocks/dagster'
 import { DiscordV2Block } from '@/blocks/blocks/discord'
 import { DocuSignBlock } from '@/blocks/blocks/docusign'
-import { DubBlock } from '@/blocks/blocks/dub'
 import { DynamoDBBlock } from '@/blocks/blocks/dynamodb'
-import { GitLabBlock } from '@/blocks/blocks/gitlab'
 import { GoogleDriveBlock } from '@/blocks/blocks/google_drive'
 import { HubSpotBlock } from '@/blocks/blocks/hubspot'
 import { IncidentioBlock } from '@/blocks/blocks/incidentio'
-import { JiraServiceManagementBlock } from '@/blocks/blocks/jira_service_management'
 import { KetchBlock } from '@/blocks/blocks/ketch'
-import { KnowledgeBlock } from '@/blocks/blocks/knowledge'
 import { MicrosoftDataverseBlock } from '@/blocks/blocks/microsoft_dataverse'
 import { MicrosoftExcelV2Block } from '@/blocks/blocks/microsoft_excel'
 import { OktaBlock } from '@/blocks/blocks/okta'
-import { PitchBookBlock } from '@/blocks/blocks/pitchbook'
 import { PolymarketBlock } from '@/blocks/blocks/polymarket'
-import { QuiverBlock } from '@/blocks/blocks/quiver'
 import { RB2BBlock } from '@/blocks/blocks/rb2b'
-import { RipplingBlock } from '@/blocks/blocks/rippling'
 import { ShopifyBlock } from '@/blocks/blocks/shopify'
-import { SlackBlock } from '@/blocks/blocks/slack'
 import { WealthboxBlock } from '@/blocks/blocks/wealthbox'
 import { XBlock } from '@/blocks/blocks/x'
 import type { BlockConfig } from '@/blocks/types'
@@ -70,10 +59,7 @@ const CASES: ReadonlyArray<
     { changeSourceId: 'src-pinned' },
     { unsetSource: true },
   ],
-  [AttioBlock, 'list_tasks', { taskFilterCompleted: 'all' }, { isCompleted: true }],
   [ClerkBlock, 'clerk_create_organization', { orgName: 'Pinned Org' }, { name: 'Model Org' }],
-  [ClickUpBlock, 'update_task', { archiveAction: 'none' }, { archived: true }],
-  [CodaBlock, 'list_docs', { starred: 'any' }, { isStarred: true }],
   [
     ConfluenceBlock,
     'upload_attachment',
@@ -84,20 +70,18 @@ const CASES: ReadonlyArray<
   [
     DagsterBlock,
     'report_asset_materialization',
-    { reportEventType: 'ASSET_MATERIALIZATION' },
-    { eventType: 'ASSET_OBSERVATION' },
+    { reportEventType: 'ASSET_OBSERVATION' },
+    { eventType: 'ASSET_MATERIALIZATION' },
   ],
   [DiscordV2Block, 'discord_create_thread', { threadVisibility: 'private' }, { isPublic: true }],
   [
     DiscordV2Block,
     'discord_create_channel',
-    { botToken: 'bot', serverId: '1', name: 'vc', channelType: '0' },
-    { type: 2 },
+    { botToken: 'bot', serverId: '1', name: 'vc', channelType: '2' },
+    { type: 4 },
   ],
-  [DocuSignBlock, 'send_envelope', { envelopeStatus: 'sent' }, { status: 'created' }],
-  [DubBlock, 'update_link', { linkArchived: 'false' }, { archived: true }],
-  [DynamoDBBlock, 'update', { updateReturnValues: 'ALL_NEW' }, { returnValues: 'NONE' }],
-  [GitLabBlock, 'gitlab_list_issues', { projectId: '1', issueState: 'all' }, { state: 'closed' }],
+  [DocuSignBlock, 'send_envelope', { envelopeStatus: 'created' }, { status: 'sent' }],
+  [DynamoDBBlock, 'update', { updateReturnValues: 'NONE' }, { returnValues: 'ALL_OLD' }],
   [GoogleDriveBlock, 'list', { listDriveId: 'drive-pinned' }, { driveId: 'drive-model' }],
   [
     GoogleDriveBlock,
@@ -109,45 +93,61 @@ const CASES: ReadonlyArray<
   [
     IncidentioBlock,
     'incidentio_actions_update',
-    { item_status: 'outstanding' },
-    { status: 'completed' },
-  ],
-  [
-    JiraServiceManagementBlock,
-    'list_object_schemas',
-    { assetIncludeCounts: 'false' },
-    { includeCounts: true },
-  ],
-  [
-    KnowledgeBlock,
-    'list_chunks',
-    { knowledgeBaseId: 'kb-1', documentId: 'doc-1', chunkEnabledFilter: 'all' },
-    { enabled: 'true' },
+    { item_status: 'completed' },
+    { status: 'not_doing' },
   ],
   [KetchBlock, 'get_consent', { jurisdictionCodeOptional: 'gdpr' }, { jurisdictionCode: 'ccpa' }],
   [MicrosoftDataverseBlock, 'search', { searchEntities: 'account' }, { entities: 'contact' }],
-  [MicrosoftExcelV2Block, 'insert_range', { insertShift: 'Down' }, { shift: 'Right' }],
+  [MicrosoftExcelV2Block, 'insert_range', { insertShift: 'Right' }, { shift: 'Down' }],
   [OktaBlock, 'okta_create_group', { groupName: 'Pinned Group' }, { name: 'Model Group' }],
-  [PitchBookBlock, 'contracts_history', { contractFilter: 'all' }, { activeContract: true }],
   [PolymarketBlock, 'get_market', { marketSlug: 'pinned-market' }, { slug: 'model-market' }],
-  [QuiverBlock, 'image_to_svg', { autoCrop: 'false' }, { auto_crop: true }],
   [
     RB2BBlock,
     'email_to_activity',
     { emailAddress: 'pinned@example.com' },
     { email: 'model@example.com' },
   ],
-  [RipplingBlock, 'create_custom_object_field', { fieldRequired: 'false' }, { required: true }],
   [
     ShopifyBlock,
     'shopify_cancel_order',
     { orderId: '1', reason: 'OTHER', refundOriginalPayment: 'true' },
-    { refundMethod: { originalPaymentMethodsRefund: true } },
+    { refundMethod: { storeCreditRefund: {} } },
   ],
-  [SlackBlock, 'invite_to_conversation', { inviteForce: 'false' }, { force: true }],
   [WealthboxBlock, 'write_task', { content: 'Pinned task' }, { description: 'Model task' }],
-  [XBlock, 'x_manage_block', { blockAction: 'block' }, { action: 'unblock' }],
+  [XBlock, 'x_manage_block', { blockAction: 'unblock' }, { action: 'block' }],
 ]
+
+/** A tool row still holding a field's seeded value, where the model's argument must win. */
+const SEEDED_CASES: ReadonlyArray<
+  readonly [BlockConfig, string, Record<string, unknown>, Record<string, unknown>]
+> = [
+  [
+    IncidentioBlock,
+    'incidentio_follow_ups_update',
+    { item_status: 'outstanding' },
+    { status: 'completed' },
+  ],
+  [DocuSignBlock, 'send_envelope', { envelopeStatus: 'sent' }, { status: 'created' }],
+]
+
+describe('a block-only field left at its seeded value on an agent tool', () => {
+  for (const [block, operation, stored, modelArgs] of SEEDED_CASES) {
+    it(`${block.type} ${operation} sends the model's argument`, () => {
+      expect(runToolCall(block, operation, stored, modelArgs)).toMatchObject(modelArgs)
+    })
+  }
+
+  it('still sends the seeded value when the model sends none', () => {
+    expect(
+      runToolCall(
+        IncidentioBlock,
+        'incidentio_follow_ups_update',
+        { item_status: 'outstanding' },
+        {}
+      )
+    ).toMatchObject({ status: 'outstanding' })
+  })
+})
 
 describe('a value pinned under a block-only field on an agent tool', () => {
   for (const [block, operation, stored, modelArgs] of CASES) {
