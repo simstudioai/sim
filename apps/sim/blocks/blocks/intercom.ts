@@ -6,6 +6,7 @@ import {
   createVersionedToolSelector,
   mapperOperation,
   NO_CHANGE_OPTION,
+  noChangeOptionsUnless,
   toolCallArg,
   withSavedCredential,
 } from '@/blocks/utils'
@@ -352,20 +353,13 @@ export const IntercomBlock: BlockConfig = {
       title: 'Role',
       type: 'dropdown',
       dependsOn: ['operation'],
-      /**
-       * Every context except a known Create Contact leads with "No change" so an update does not
-       * resend a role; that includes agent tool rows, whose values carry no operation. `dependsOn`
-       * clears the value on an operation switch so it reseeds. Without block values (Copilot
-       * validation, catalogs) every option is listed, with "No change" last so the default stays Lead.
-       */
-      options: (params) => [
-        ...(params && params.values.operation !== 'create_contact'
-          ? [{ label: 'No change', id: '' }]
-          : []),
-        { label: 'Lead', id: 'lead' },
-        { label: 'User', id: 'user' },
-        ...(params ? [] : [{ label: 'No change', id: '' }]),
-      ],
+      options: noChangeOptionsUnless(
+        ['create_contact'],
+        [
+          { label: 'Lead', id: 'lead' },
+          { label: 'User', id: 'user' },
+        ]
+      ),
       condition: {
         field: 'operation',
         value: ['create_contact', 'update_contact'],

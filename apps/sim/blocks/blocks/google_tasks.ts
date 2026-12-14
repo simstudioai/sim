@@ -417,10 +417,6 @@ Return ONLY the timestamp - no explanations, no extra text.`,
           ...rest,
         }
 
-        if (processedParams.status === '') {
-          processedParams.status = undefined
-        }
-
         if (maxResults && typeof maxResults === 'string') {
           processedParams.maxResults = Number.parseInt(maxResults, 10)
         }

@@ -2,19 +2,18 @@ import { WordpressIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, normalizeFileInput, toolCallArg } from '@/blocks/utils'
+import {
+  mapperOperation,
+  noChangeOptionsUnless,
+  normalizeFileInput,
+  toolCallArg,
+} from '@/blocks/utils'
 
 /** The media file to upload, whichever mode the user is in. */
 const MEDIA_FILE_FIELD = ['fileUpload', 'file'] as const
 
-const CREATE_STATUS_OPERATIONS = new Set<unknown>([
-  'wordpress_create_post',
-  'wordpress_create_page',
-])
-const UPDATE_STATUS_OPERATIONS = new Set<unknown>([
-  'wordpress_update_post',
-  'wordpress_update_page',
-])
+const CREATE_STATUS_OPERATIONS = ['wordpress_create_post', 'wordpress_create_page']
+const UPDATE_STATUS_OPERATIONS = ['wordpress_update_post', 'wordpress_update_page']
 
 /** `orderby` values the comments endpoint accepts; the shared Order By field also offers post-only ones. */
 const COMMENT_ORDER_BY_FIELDS = new Set<unknown>([
@@ -292,26 +291,19 @@ export const WordPressBlock: BlockConfig = {
       type: 'dropdown',
       dependsOn: ['operation'],
       /**
-       * Canvas and builder create contexts default to Publish. Every other context leads with
-       * "No change" so the existing or model-supplied status is kept, including Agent tool rows,
-       * whose options see the host Agent block's values (no `operation`), so create rows there
-       * keep the model's status or WordPress's own `draft` default.
-       * Without block values (Copilot validation, catalogs) every option is listed, "No change" last.
+       * A create defaults to Publish on the canvas and in the builder. An Agent tool row keeps the
+       * model's status or WordPress's own `draft` default.
        */
-      options: (params) => [
-        ...(params && !CREATE_STATUS_OPERATIONS.has(params.values.operation)
-          ? [{ label: 'No change', id: '' }]
-          : []),
+      options: noChangeOptionsUnless(CREATE_STATUS_OPERATIONS, [
         { label: 'Publish', id: 'publish' },
         { label: 'Draft', id: 'draft' },
         { label: 'Pending', id: 'pending' },
         { label: 'Private', id: 'private' },
-        ...(params ? [] : [{ label: 'No change', id: '' }]),
-      ],
+      ]),
       value: (params) =>
-        CREATE_STATUS_OPERATIONS.has(params?.operation)
+        CREATE_STATUS_OPERATIONS.includes(params?.operation)
           ? 'publish'
-          : UPDATE_STATUS_OPERATIONS.has(params?.operation)
+          : UPDATE_STATUS_OPERATIONS.includes(params?.operation)
             ? ''
             : undefined,
       condition: {
