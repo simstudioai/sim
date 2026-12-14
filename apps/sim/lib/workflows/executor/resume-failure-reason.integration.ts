@@ -252,17 +252,23 @@ afterAll(async () => {
 
 describe('reads of a run whose resume failed', () => {
   it.each([
-    { stored: 'the thrown text', error: `Request to ${SECRET} failed` },
-    { stored: 'no error', error: null },
+    {
+      job: 'failed, with the thrown text',
+      status: 'failed',
+      error: `Request to ${SECRET} failed`,
+      returned: RESUME_FAILED_REASON,
+    },
+    { job: 'failed, with no error', status: 'failed', error: null, returned: RESUME_FAILED_REASON },
+    { job: 'cancelled', status: 'cancelled', error: 'Cancelled', returned: 'Cancelled' },
   ])(
-    'returns a fixed error from a background resume job that stored $stored',
-    async ({ error }) => {
+    'returns a fixed error from a background resume job: $job',
+    async ({ status, error, returned }) => {
       const jobId = generateId()
       await db.insert(asyncJobs).values({
         id: jobId,
         type: 'resume-execution',
         payload: {},
-        status: 'failed',
+        status,
         error,
         metadata: { workflowId, workspaceId, userId: ownerId },
       })
@@ -273,7 +279,7 @@ describe('reads of a run whose resume failed', () => {
         createRouteContext({ jobId })
       )
 
-      expect(await response.json()).toMatchObject({ status: 'failed', error: RESUME_FAILED_REASON })
+      expect(await response.json()).toMatchObject({ status, error: returned })
       await db.delete(asyncJobs).where(eq(asyncJobs.id, jobId))
     }
   )

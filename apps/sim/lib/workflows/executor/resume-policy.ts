@@ -135,9 +135,13 @@ export function readableResumeReason(
     : RESUME_FAILED_REASON
 }
 
-/** A background job's error as a reader may see it. A resume job rejects with whatever its run threw. */
+/**
+ * A background job's error as a reader may see it. A resume job rejects with whatever its run
+ * threw, so its stored text is never returned, whatever status the job has.
+ */
 export function readableJobError(job: Pick<Job, 'type' | 'status' | 'error'>): string | undefined {
   if (job.type !== 'resume-execution') return job.error
+  if (job.status === 'cancelled') return 'Cancelled'
   return job.status === 'failed' || job.error ? RESUME_FAILED_REASON : undefined
 }
 
