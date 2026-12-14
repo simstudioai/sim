@@ -57,7 +57,7 @@ Sim seals the OAuth access and refresh tokens of connected accounts at rest with
 - **Opt out** with `ENCRYPT_ACCOUNT_TOKENS=false` on the app, background workers, and migrations container. New writes are then stored in plain text; sealed tokens stay readable.
 
 <Callout type="error">
-  Once tokens are sealed, do not roll back to a release older than v0.9.33: it cannot read them, so every connected account would have to be reconnected. Opting out does not unseal stored tokens.
+  Once tokens are sealed, do not roll back to a release older than v0.9.33: it cannot read them, so every connected account would have to be reconnected. Once v0.9.81 or later has sealed tokens, do not roll back to a release older than v0.9.80: it cannot save refreshed tokens, so some connected accounts would have to be reconnected. Opting out does not unseal stored tokens.
 </Callout>
 
 ## Verify the chart [#verify-the-chart]
