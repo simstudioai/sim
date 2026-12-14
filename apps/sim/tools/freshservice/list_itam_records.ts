@@ -7,10 +7,11 @@ import {
   FRESHSERVICE_AUTH_PARAMS,
   FRESHSERVICE_ERROR_EXTRACTOR,
   FRESHSERVICE_OAUTH,
+  FRESHSERVICE_PAGE_PARAMS,
   FRESHSERVICE_READ,
   freshserviceItamKind,
   freshserviceList,
-  freshserviceNextPageFromMeta,
+  freshserviceNextPageOf,
   freshservicePage,
   freshserviceUrl,
 } from '@/tools/freshservice/utils'
@@ -42,18 +43,7 @@ export const freshserviceListItamRecordsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Comma-separated properties to return, such as name,serial_no',
     },
-    page: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Page number, starting at 1. Pass nextPage from the previous call to continue',
-    },
-    perPage: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Results per page, from 1 to 100 (default 30)',
-    },
+    ...FRESHSERVICE_PAGE_PARAMS,
   },
   request: {
     ...FRESHSERVICE_READ,
@@ -71,15 +61,7 @@ export const freshserviceListItamRecordsTool: ToolConfig<
       output: {
         records: toArray(data[freshserviceItamKind(params?.recordType)]).map(toRecord),
         total: typeof meta.total_count === 'number' ? meta.total_count : null,
-        nextPage: freshserviceNextPageFromMeta({
-          current_page: meta.page,
-          total_pages:
-            typeof meta.total_count === 'number' &&
-            typeof meta.per_page === 'number' &&
-            meta.per_page > 0
-              ? Math.ceil(meta.total_count / meta.per_page)
-              : undefined,
-        }),
+        nextPage: freshserviceNextPageOf(meta.total_count, meta.page, meta.per_page),
       },
     }
   },

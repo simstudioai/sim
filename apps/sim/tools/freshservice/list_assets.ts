@@ -8,21 +8,17 @@ import {
   FRESHSERVICE_AUTH_PARAMS,
   FRESHSERVICE_ERROR_EXTRACTOR,
   FRESHSERVICE_OAUTH,
+  FRESHSERVICE_PAGE_PARAMS,
   FRESHSERVICE_READ,
+  freshserviceFilter,
+  freshserviceFilteredNextPage,
   freshserviceNextPage,
-  freshserviceNextPageByCount,
   freshserviceNumber,
-  freshserviceQuery,
-  freshserviceQueryPage,
+  freshservicePage,
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
 import type { ToolConfig } from '@/tools/types'
-
-/** Freshservice cannot sort searched or filtered assets. */
-function sortable(params: FreshserviceListAssetsParams): boolean {
-  return !params.search?.trim() && !params.filter?.trim()
-}
 
 export const freshserviceListAssetsTool: ToolConfig<
   FreshserviceListAssetsParams,
@@ -81,32 +77,27 @@ export const freshserviceListAssetsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Workspace ID; the primary workspace when omitted, or 0 for every workspace',
     },
-    page: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Page number, starting at 1. Pass nextPage from the previous call to continue',
-    },
-    perPage: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Results per page, from 1 to 100 (default 30)',
-    },
+    ...FRESHSERVICE_PAGE_PARAMS,
   },
   request: {
     ...FRESHSERVICE_READ,
-    url: (params) =>
-      freshserviceUrl(params.domain, '/assets', {
-        search: params.search?.trim() ? freshserviceQuery(params.search) : undefined,
-        filter: params.filter?.trim() ? freshserviceQuery(params.filter) : undefined,
+    url: (params) => {
+      const search = freshserviceFilter(params.search)
+      const filter = freshserviceFilter(params.filter)
+      // Searched and filtered assets come in a fixed order and page size.
+      const listing: Partial<FreshserviceListAssetsParams> =
+        search || filter ? { page: params.page } : params
+      return freshserviceUrl(params.domain, '/assets', {
+        search,
+        filter,
         include: params.includeTypeFields ? 'type_fields' : undefined,
         trashed: params.trashed || undefined,
-        order_by: sortable(params) ? params.orderBy : undefined,
-        order_type: sortable(params) ? params.orderType : undefined,
+        order_by: listing.orderBy,
+        order_type: listing.orderType,
         workspace_id: freshserviceNumber(params.workspaceId, 'workspaceId'),
-        ...freshserviceQueryPage(params, Boolean(params.search?.trim() || params.filter?.trim())),
-      }),
+        ...freshservicePage(listing),
+      })
+    },
   },
   transformResponse: async (response, params) => {
     const data = toRecord(await response.json())
@@ -116,10 +107,13 @@ export const freshserviceListAssetsTool: ToolConfig<
       output: {
         assets: entries.map((entry) => mapFreshservice(entry, FRESHSERVICE_ASSET_PROPERTIES)),
         nextPage:
-          freshserviceNextPage(response) ??
-          (params?.search?.trim() || params?.filter?.trim()
-            ? freshserviceNextPageByCount(entries.length, params?.page)
-            : null),
+          params?.search?.trim() || params?.filter?.trim()
+            ? freshserviceFilteredNextPage(response, {
+                count: entries.length,
+                page: params.page,
+                lastPage: params.filter?.trim() ? 40 : undefined,
+              })
+            : freshserviceNextPage(response),
       },
     }
   },

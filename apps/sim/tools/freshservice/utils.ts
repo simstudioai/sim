@@ -1,10 +1,9 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
-import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { FreshserviceAuthParams, FreshserviceTicketFields } from '@/tools/freshservice/types'
 import type { OutputProperty, ToolConfig, ToolRetryConfig } from '@/tools/types'
 
-export const FRESHSERVICE_ERROR_EXTRACTOR = ErrorExtractorId.FRESHSERVICE_ERRORS
+export const FRESHSERVICE_ERROR_EXTRACTOR = 'freshservice-errors'
 
 /** Freshservice tools authenticate with a saved API key bound to one account domain. */
 export const FRESHSERVICE_OAUTH = {
@@ -157,12 +156,36 @@ export function freshserviceNextPage(response: Response): number | null {
   return Number.isInteger(page) && page > 0 ? page : null
 }
 
-const SEARCH_PAGE_SIZE = 30
+/** The page size Freshservice uses when none is asked for. */
+const DEFAULT_PAGE_SIZE = 30
 
-/** The next page of a search, which reports a total and always returns 30 results per page. */
-export function freshserviceNextPageOf(total: unknown, page = 1): number | null {
+/** The next page of a result that reports how many records match in total. */
+export function freshserviceNextPageOf(
+  total: unknown,
+  page: unknown,
+  perPage?: unknown
+): number | null {
   const current = Number(page) || 1
-  return typeof total === 'number' && total > current * SEARCH_PAGE_SIZE ? current + 1 : null
+  const size = Number(perPage) || DEFAULT_PAGE_SIZE
+  return typeof total === 'number' && total > current * size ? current + 1 : null
+}
+
+/**
+ * The next page of a filtered list. Freshservice does not say how it marks one: the `link` header
+ * wins, then a total, and without either a full page means there may be more, up to `lastPage`.
+ */
+export function freshserviceFilteredNextPage(
+  response: Response,
+  result: { count: number; page?: number; perPage?: number; total?: unknown; lastPage?: number }
+): number | null {
+  const linked = freshserviceNextPage(response)
+  if (linked !== null) return linked
+  if (typeof result.total === 'number') {
+    return freshserviceNextPageOf(result.total, result.page, result.perPage)
+  }
+  const current = Number(result.page) || 1
+  const isFull = result.count >= (Number(result.perPage) || DEFAULT_PAGE_SIZE)
+  return isFull && current < (result.lastPage ?? Number.POSITIVE_INFINITY) ? current + 1 : null
 }
 
 const MAX_QUERY_LENGTH = 512
@@ -175,6 +198,11 @@ export function freshserviceQuery(value: string): string {
     throw new Error(`query must be at most ${MAX_QUERY_LENGTH} characters`)
   }
   return `"${query}"`
+}
+
+/** An optional filter query, in the form {@link freshserviceQuery} gives. */
+export function freshserviceFilter(value: string | undefined): string | undefined {
+  return value?.trim() ? freshserviceQuery(value) : undefined
 }
 
 function parseJson(value: unknown, name: string): unknown {
@@ -275,37 +303,58 @@ export function freshserviceNewTicketBody(
   })
 }
 
-const TASK_PATHS = {
-  ticket: 'tickets',
-  problem: 'problems',
-  change: 'changes',
-  release: 'releases',
-} as const
-
-const APPROVAL_PATHS = { ticket: 'tickets', change: 'changes' } as const
-
-function recordPath(
-  paths: Record<string, string>,
-  params: { recordType?: string; recordId: string }
-): string {
-  const type = params.recordType?.trim() || 'ticket'
-  if (!Object.hasOwn(paths, type)) {
-    throw new Error(`recordType must be one of: ${Object.keys(paths).join(', ')}`)
-  }
-  return `/${paths[type]}/${freshserviceId(params.recordId, 'recordId')}`
+/** `value` as one of `allowed`, or `fallback` when blank; anything else is refused by name. */
+function oneOf<T extends string>(
+  value: unknown,
+  name: string,
+  allowed: readonly T[],
+  fallback?: T
+): T {
+  const text = String(value ?? '').trim()
+  const match = text ? allowed.find((option) => option === text) : fallback
+  if (!match) throw new Error(`${name} must be one of: ${allowed.join(', ')}`)
+  return match
 }
 
-/** Path of a record that holds tasks: a ticket, problem, change or release. */
-export function freshserviceTaskPath(params: { recordType?: string; recordId: string }): string {
-  return `${recordPath(TASK_PATHS, params)}/tasks`
-}
-
-/** Path of a record that can be sent for approval: a ticket or a change. */
-export function freshserviceApprovalPath(params: {
+interface RecordParams {
   recordType?: string
   recordId: string
-}): string {
-  return recordPath(APPROVAL_PATHS, params)
+}
+
+/** Path of the tasks on a ticket (the default), problem, change or release. */
+export function freshserviceTaskPath({ recordType, recordId }: RecordParams): string {
+  const kinds = ['ticket', 'problem', 'change', 'release'] as const
+  const kind = oneOf(recordType, 'recordType', kinds, 'ticket')
+  return `/${kind}s/${freshserviceId(recordId, 'recordId')}/tasks`
+}
+
+/** Path of a record that can be sent for approval: a ticket (the default) or a change. */
+export function freshserviceApprovalPath({ recordType, recordId }: RecordParams): string {
+  const kind = oneOf(recordType, 'recordType', ['ticket', 'change'], 'ticket')
+  return `/${kind}s/${freshserviceId(recordId, 'recordId')}`
+}
+
+/** A problem, change or release: the record types that share fields and notes. */
+export function freshserviceRecordKind(value: unknown) {
+  return oneOf(value, 'recordType', ['problem', 'change', 'release'])
+}
+
+export function freshserviceRecordPath({ recordType, recordId }: RecordParams): string {
+  return `/${freshserviceRecordKind(recordType)}s/${freshserviceId(recordId, 'recordId')}`
+}
+
+/** An IT Asset Management collection, assets by default. */
+export function freshserviceItamKind(value: unknown) {
+  return oneOf(value, 'recordType', ['assets', 'devices'], 'assets')
+}
+
+/** Which employee request to work with, onboarding by default. */
+export function freshserviceLifecycleKind(value: unknown) {
+  return oneOf(value, 'requestType', ['onboarding', 'offboarding'], 'onboarding')
+}
+
+export function freshserviceLifecyclePath(value: unknown): string {
+  return `/${freshserviceLifecycleKind(value)}_requests`
 }
 
 /**
@@ -324,364 +373,4 @@ export function mapFreshservice(
     mapped[name] = field ?? (property.type === 'array' ? [] : null)
   }
   return mapped
-}
-
-const ATTACHMENTS_OUTPUT = {
-  type: 'array',
-  description: 'Attached files',
-  optional: true,
-  items: {
-    type: 'object',
-    properties: {
-      id: { type: 'number', description: 'Attachment ID, for Download Attachment' },
-      name: { type: 'string', description: 'File name' },
-      content_type: { type: 'string', description: 'MIME type' },
-      size: { type: 'number', description: 'Size in bytes' },
-      attachment_url: { type: 'string', description: 'Link to the file' },
-      created_at: { type: 'string', description: 'When the file was attached' },
-    },
-  },
-} as const satisfies OutputProperty
-
-const STRING_LIST = { type: 'string' } as const
-
-export const FRESHSERVICE_TICKET_PROPERTIES = {
-  id: { type: 'number', description: 'Ticket ID' },
-  subject: { type: 'string', description: 'Subject' },
-  description: { type: 'string', description: 'Description as HTML', optional: true },
-  descriptionText: { type: 'string', description: 'Description as plain text', optional: true },
-  type: { type: 'string', description: 'Incident, Service Request or Major Incident' },
-  status: {
-    type: 'number',
-    description: '2 open, 3 pending, 4 resolved, 5 closed, or a custom status',
-  },
-  priority: { type: 'number', description: '1 low, 2 medium, 3 high, 4 urgent' },
-  urgency: { type: 'number', description: 'Urgency', optional: true },
-  impact: { type: 'number', description: 'Impact', optional: true },
-  source: { type: 'number', description: 'Channel the ticket came from' },
-  requesterId: { type: 'number', description: 'User ID of the requester' },
-  requestedForId: {
-    type: 'number',
-    description: 'User ID of the person it was raised for',
-    optional: true,
-  },
-  responderId: { type: 'number', description: 'User ID of the assigned agent', nullable: true },
-  groupId: { type: 'number', description: 'ID of the assigned group', nullable: true },
-  departmentId: { type: 'number', description: 'Department ID', nullable: true },
-  category: { type: 'string', description: 'Category', nullable: true },
-  subCategory: { type: 'string', description: 'Sub-category', nullable: true },
-  itemCategory: { type: 'string', description: 'Item category', nullable: true },
-  workspaceId: { type: 'number', description: 'Workspace ID', optional: true },
-  dueBy: { type: 'string', description: 'When the ticket is due', nullable: true },
-  frDueBy: { type: 'string', description: 'When the first response is due', nullable: true },
-  isEscalated: { type: 'boolean', description: 'Whether the ticket was escalated' },
-  frEscalated: { type: 'boolean', description: 'Whether the first response was late' },
-  spam: { type: 'boolean', description: 'Whether the ticket is marked as spam' },
-  deleted: { type: 'boolean', description: 'Whether the ticket is in the trash', optional: true },
-  ccEmails: { type: 'array', description: 'Copied email addresses', items: STRING_LIST },
-  toEmails: { type: 'array', description: 'Addresses the ticket was sent to', items: STRING_LIST },
-  tags: { type: 'array', description: 'Tags', items: STRING_LIST, optional: true },
-  customFields: { type: 'json', description: 'Custom field values by field name' },
-  attachments: ATTACHMENTS_OUTPUT,
-  approvalStatusName: {
-    type: 'string',
-    description: 'Approval status of a service request',
-    optional: true,
-  },
-  resolutionNotes: { type: 'string', description: 'Resolution note', optional: true },
-  createdAt: { type: 'string', description: 'When the ticket was created' },
-  updatedAt: { type: 'string', description: 'When the ticket was last updated' },
-  requester: { type: 'json', description: 'Requester, when included', optional: true },
-  requestedFor: {
-    type: 'json',
-    description: 'Person it was raised for, when included',
-    optional: true,
-  },
-  stats: {
-    type: 'json',
-    description: 'Response and resolution times, when included',
-    optional: true,
-  },
-  department: { type: 'json', description: 'Department, when included', optional: true },
-  conversations: {
-    type: 'json',
-    description: 'First ten conversations, when included',
-    optional: true,
-  },
-  relatedTickets: {
-    type: 'json',
-    description: 'Parent or child tickets, when included',
-    optional: true,
-  },
-  assets: { type: 'json', description: 'Linked assets, when included', optional: true },
-  problem: { type: 'json', description: 'Linked problem, when included', optional: true },
-  change: { type: 'json', description: 'Linked change, when included', optional: true },
-  changes: { type: 'json', description: 'Linked changes, when included', optional: true },
-  feedback: { type: 'json', description: 'Survey response, when included', optional: true },
-  onboardingContext: {
-    type: 'json',
-    description: 'Onboarding details, when included',
-    optional: true,
-  },
-  offboardingContext: {
-    type: 'json',
-    description: 'Offboarding details, when included',
-    optional: true,
-  },
-} as const satisfies Record<string, OutputProperty>
-
-export const FRESHSERVICE_TICKET_FIELD_PROPERTIES = {
-  id: { type: 'number', description: 'Field ID' },
-  name: { type: 'string', description: 'Field name to use in customFields and queries' },
-  label: { type: 'string', description: 'Label agents see' },
-  description: { type: 'string', description: 'Description', nullable: true },
-  fieldType: { type: 'string', description: 'Field type' },
-  workspaceId: { type: 'number', description: 'Workspace ID, or null when global', nullable: true },
-  defaultField: { type: 'boolean', description: 'False for a custom field' },
-  requiredForAgents: { type: 'boolean', description: 'Whether agents must fill it' },
-  requiredForClosure: { type: 'boolean', description: 'Whether it must be filled to close' },
-  choices: { type: 'json', description: 'Allowed values' },
-  nestedFields: { type: 'json', description: 'Dependent fields' },
-} as const satisfies Record<string, OutputProperty>
-
-export const FRESHSERVICE_ACTIVITY_PROPERTIES = {
-  actor: {
-    type: 'object',
-    description: 'Who acted',
-    properties: {
-      id: { type: 'number', description: 'User ID, or 0 for a workflow' },
-      name: { type: 'string', description: 'Name' },
-    },
-  },
-  content: { type: 'string', description: 'What happened' },
-  subContents: { type: 'array', description: 'Further details', items: STRING_LIST },
-  createdAt: { type: 'string', description: 'When it happened' },
-} as const satisfies Record<string, OutputProperty>
-
-export const FRESHSERVICE_CONVERSATION_PROPERTIES = {
-  id: { type: 'number', description: 'Conversation ID' },
-  ticketId: { type: 'number', description: 'Ticket ID' },
-  userId: { type: 'number', description: 'User ID of the author' },
-  body: { type: 'string', description: 'Content as HTML' },
-  bodyText: { type: 'string', description: 'Content as plain text' },
-  incoming: { type: 'boolean', description: 'Whether it came from the requester', optional: true },
-  private: { type: 'boolean', description: 'Whether only agents can see it', optional: true },
-  source: {
-    type: 'number',
-    description: '0 email, 1 form, 2 note, 3 status, 4 meta, 5 feedback, 6 forwarded email',
-    optional: true,
-  },
-  fromEmail: { type: 'string', description: 'Sender address', optional: true, nullable: true },
-  toEmails: { type: 'array', description: 'Recipient addresses', items: STRING_LIST },
-  ccEmails: { type: 'array', description: 'Copied addresses', items: STRING_LIST, optional: true },
-  bccEmails: {
-    type: 'array',
-    description: 'Blind-copied addresses',
-    items: STRING_LIST,
-    optional: true,
-  },
-  attachments: ATTACHMENTS_OUTPUT,
-  createdAt: { type: 'string', description: 'When it was added' },
-  updatedAt: { type: 'string', description: 'When it was last updated' },
-} as const satisfies Record<string, OutputProperty>
-
-export const FRESHSERVICE_TASK_PROPERTIES = {
-  id: { type: 'number', description: 'Task ID' },
-  title: { type: 'string', description: 'Title' },
-  description: { type: 'string', description: 'Description', nullable: true },
-  status: { type: 'number', description: '1 open, 2 in progress, 3 completed' },
-  agentId: { type: 'number', description: 'User ID of the assigned agent', nullable: true },
-  groupId: { type: 'number', description: 'ID of the assigned group', nullable: true },
-  dueDate: { type: 'string', description: 'When it is due', nullable: true },
-  notifyBefore: { type: 'number', description: 'Seconds before the due date to send a reminder' },
-  workspaceId: { type: 'number', description: 'Workspace ID', optional: true },
-  closedAt: { type: 'string', description: 'When it was completed', nullable: true },
-  createdAt: { type: 'string', description: 'When it was created' },
-  updatedAt: { type: 'string', description: 'When it was last updated' },
-} as const satisfies Record<string, OutputProperty>
-
-export const FRESHSERVICE_SERVICE_ITEM_PROPERTIES = {
-  id: { type: 'number', description: 'Internal ID' },
-  displayId: { type: 'number', description: 'Item ID to use in other operations' },
-  name: { type: 'string', description: 'Name' },
-  shortDescription: { type: 'string', description: 'Short description', optional: true },
-  description: { type: 'string', description: 'Description', optional: true },
-  categoryId: { type: 'number', description: 'Category ID', nullable: true },
-  workspaceId: { type: 'number', description: 'Workspace ID', optional: true },
-  visibility: { type: 'number', description: '1 draft, 2 published' },
-  itemType: { type: 'number', description: '1 normal, 2 loaner' },
-  deliveryTime: { type: 'number', description: 'Estimated delivery hours', nullable: true },
-  cost: { type: 'string', description: 'Cost', optional: true, nullable: true },
-  allowQuantity: { type: 'boolean', description: 'Whether more than one can be requested' },
-  isBundle: { type: 'boolean', description: 'Whether it contains child items' },
-  deleted: { type: 'boolean', description: 'Whether it is deleted' },
-  customFields: {
-    type: 'json',
-    description: 'Fields of the request form',
-    optional: true,
-  },
-  childItems: { type: 'json', description: 'Items in the bundle', optional: true },
-  createdAt: { type: 'string', description: 'When it was created' },
-  updatedAt: { type: 'string', description: 'When it was last updated' },
-} as const satisfies Record<string, OutputProperty>
-
-export const FRESHSERVICE_SERVICE_CATEGORY_PROPERTIES = {
-  id: { type: 'number', description: 'Category ID' },
-  name: { type: 'string', description: 'Name' },
-  description: { type: 'string', description: 'Description', nullable: true },
-  position: { type: 'number', description: 'Position in the catalog' },
-  parentId: { type: 'number', description: 'Parent category ID', nullable: true },
-  workspaceId: { type: 'number', description: 'Workspace ID', optional: true },
-} as const satisfies Record<string, OutputProperty>
-
-/** The list endpoint gives a stage number and a service item ID; the write endpoints give objects. */
-export const FRESHSERVICE_REQUESTED_ITEM_PROPERTIES = {
-  id: { type: 'number', description: 'Requested item ID' },
-  quantity: { type: 'number', description: 'Quantity' },
-  stage: {
-    type: 'json',
-    description:
-      'Stage: 1 requested, 2 delivered, 3 cancelled, 4 fulfilled, 5 partially fulfilled. A number when listed, an object with id and name after a change',
-  },
-  serviceItemId: { type: 'number', description: 'Service item ID, when listed', optional: true },
-  itemId: { type: 'number', description: 'Service item ID, after a change', optional: true },
-  item: { type: 'json', description: 'Service item, after a change', optional: true },
-  loaned: { type: 'boolean', description: 'Whether it is a loaner', optional: true },
-  isParent: { type: 'boolean', description: 'Whether it is the main item', optional: true },
-  remarks: { type: 'string', description: 'Remarks', optional: true, nullable: true },
-  customFields: { type: 'json', description: 'Request form values', optional: true },
-  attachments: ATTACHMENTS_OUTPUT,
-} as const satisfies Record<string, OutputProperty>
-
-const ID_AND_NAME = {
-  id: { type: 'number', description: 'ID' },
-  name: { type: 'string', description: 'Name' },
-} as const
-
-export const FRESHSERVICE_APPROVAL_PROPERTIES = {
-  id: { type: 'number', description: 'Approval ID' },
-  parent: { type: 'string', description: 'ticket or change', optional: true },
-  parentId: { type: 'number', description: 'ID of the ticket or change', optional: true },
-  approverId: { type: 'number', description: 'User ID of the approver' },
-  approverName: { type: 'string', description: 'Name of the approver' },
-  approvalStatus: {
-    type: 'object',
-    description: '0 requested, 1 approved, 2 rejected, 3 cancelled',
-    properties: ID_AND_NAME,
-  },
-  approvalType: {
-    type: 'number',
-    description: 'Who must approve: 1 everyone, 2 anyone, 3 majority, 4 first responder',
-    optional: true,
-  },
-  approvalGroup: {
-    type: 'object',
-    description: 'Approval group',
-    optional: true,
-    properties: ID_AND_NAME,
-  },
-  level: { type: 'number', description: 'Approval level', optional: true },
-  delegatee: {
-    type: 'object',
-    description: 'Person approving on their behalf',
-    optional: true,
-    properties: ID_AND_NAME,
-  },
-  latestRemark: { type: 'string', description: 'Latest remark', optional: true, nullable: true },
-  userId: { type: 'number', description: 'User ID of the person who asked' },
-  userName: { type: 'string', description: 'Name of the person who asked' },
-  createdAt: { type: 'string', description: 'When it was requested' },
-  updatedAt: { type: 'string', description: 'When it last changed' },
-} as const satisfies Record<string, OutputProperty>
-
-export const FRESHSERVICE_APPROVAL_GROUP_PROPERTIES = {
-  id: { type: 'number', description: 'Approval group ID' },
-  name: { type: 'string', description: 'Name' },
-  approvalStatus: {
-    type: 'object',
-    description: '0 requested, 1 approved, 2 rejected, 3 cancelled',
-    properties: ID_AND_NAME,
-  },
-  approvalType: {
-    type: 'number',
-    description: 'Who must approve: 1 everyone, 2 anyone, 3 majority, 4 first responder',
-  },
-  level: { type: 'number', description: 'Approval level' },
-  approvals: { type: 'json', description: 'Approvals in the group', optional: true },
-} as const satisfies Record<string, OutputProperty>
-
-/** Queries, searches and filters return a fixed 30 per page and stop at page 40. */
-const QUERY_PAGE_SIZE = 30
-const QUERY_LAST_PAGE = 40
-
-/**
- * The next page of a query result, from how many entries came back. Freshservice documents a full
- * page of 30 but no `link` header for these, so a full page means there may be more.
- */
-export function freshserviceNextPageByCount(count: number, page: unknown): number | null {
-  const current = Number(page) || 1
-  return count >= QUERY_PAGE_SIZE && current < QUERY_LAST_PAGE ? current + 1 : null
-}
-
-/** Paging for a list that may be filtered: a filtered list takes no page size. */
-export function freshserviceQueryPage(
-  params: { page?: number; perPage?: number },
-  filtered: boolean
-): { page?: number; per_page?: number } {
-  return filtered ? { page: freshservicePage(params).page } : freshservicePage(params)
-}
-
-/** The next page from a `{current_page, total_pages}` summary. */
-export function freshserviceNextPageFromMeta(meta: unknown): number | null {
-  const { current_page: current, total_pages: total } = toRecord(meta)
-  return typeof current === 'number' && typeof total === 'number' && current < total
-    ? current + 1
-    : null
-}
-
-const RECORD_KINDS = { problem: 'problems', change: 'changes', release: 'releases' } as const
-
-/** A problem, change or release: the record types that share fields and notes. */
-export function freshserviceRecordKind(value: unknown): keyof typeof RECORD_KINDS {
-  const kind = String(value ?? '').trim()
-  if (!Object.hasOwn(RECORD_KINDS, kind)) {
-    throw new Error('recordType must be one of: problem, change, release')
-  }
-  return kind as keyof typeof RECORD_KINDS
-}
-
-/** Path of a problem, change or release. */
-export function freshserviceRecordPath(params: { recordType: string; recordId: string }): string {
-  return `/${RECORD_KINDS[freshserviceRecordKind(params.recordType)]}/${freshserviceId(params.recordId, 'recordId')}`
-}
-
-/** The IT Asset Management collection: assets (default) or devices. */
-export function freshserviceItamKind(value: unknown): 'assets' | 'devices' {
-  const kind = String(value ?? '').trim() || 'assets'
-  if (kind !== 'assets' && kind !== 'devices') {
-    throw new Error('recordType must be assets or devices')
-  }
-  return kind
-}
-
-/** Onboarding (default) or offboarding. */
-export function freshserviceLifecycleKind(value: unknown): 'onboarding' | 'offboarding' {
-  const kind = String(value ?? '').trim() || 'onboarding'
-  if (kind !== 'onboarding' && kind !== 'offboarding') {
-    throw new Error('requestType must be onboarding or offboarding')
-  }
-  return kind
-}
-
-export function freshserviceLifecyclePath(value: unknown): string {
-  return `/${freshserviceLifecycleKind(value)}_requests`
-}
-
-const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-/** Background job IDs are UUIDs; nothing else reaches the path. */
-export function freshserviceJobId(value: unknown): string {
-  const id = String(value ?? '').trim()
-  if (!JOB_ID.test(id)) throw new Error('jobId must be the job ID from Create Relationships')
-  return id
 }

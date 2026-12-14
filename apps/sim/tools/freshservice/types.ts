@@ -1088,13 +1088,6 @@ export interface FreshserviceNotesPageResponse extends ToolResponse {
   }
 }
 
-export interface FreshserviceLifecycleRequestsPageResponse extends ToolResponse {
-  output: {
-    requests: FreshserviceRecord[]
-    nextPage: number | null
-  }
-}
-
 export interface FreshserviceWorkspacesPageResponse extends ToolResponse {
   output: {
     workspaces: FreshserviceRecord[]

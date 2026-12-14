@@ -8,6 +8,7 @@ import {
   FRESHSERVICE_AUTH_PARAMS,
   FRESHSERVICE_ERROR_EXTRACTOR,
   FRESHSERVICE_OAUTH,
+  FRESHSERVICE_PAGE_PARAMS,
   FRESHSERVICE_READ,
   freshserviceNextPage,
   freshserviceNumber,
@@ -36,18 +37,7 @@ export const freshserviceListDepartmentsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Workspace ID; for MSP accounts, the client',
     },
-    page: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Page number, starting at 1. Pass nextPage from the previous call to continue',
-    },
-    perPage: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Results per page, from 1 to 100 (default 30)',
-    },
+    ...FRESHSERVICE_PAGE_PARAMS,
   },
   request: {
     ...FRESHSERVICE_READ,

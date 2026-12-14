@@ -8,13 +8,13 @@ import {
   FRESHSERVICE_AUTH_PARAMS,
   FRESHSERVICE_ERROR_EXTRACTOR,
   FRESHSERVICE_OAUTH,
+  FRESHSERVICE_PAGE_PARAMS,
   FRESHSERVICE_READ,
+  freshserviceFilter,
+  freshserviceFilteredNextPage,
   freshserviceNextPage,
-  freshserviceNextPageByCount,
-  freshserviceNextPageOf,
   freshserviceNumber,
-  freshserviceQuery,
-  freshserviceQueryPage,
+  freshservicePage,
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
@@ -69,46 +69,36 @@ export const freshserviceListChangesTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Workspace ID; the primary workspace when omitted, or 0 for every workspace',
     },
-    page: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Page number, starting at 1. Pass nextPage from the previous call to continue',
-    },
-    perPage: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Results per page, from 1 to 100 (default 30)',
-    },
+    ...FRESHSERVICE_PAGE_PARAMS,
   },
   request: {
     ...FRESHSERVICE_READ,
     url: (params) =>
       freshserviceUrl(params.domain, '/changes', {
-        query: params.query?.trim() ? freshserviceQuery(params.query) : undefined,
+        query: freshserviceFilter(params.query),
         view: params.view?.trim(),
         updated_since: params.updatedSince?.trim(),
         order_by: params.orderBy,
         order_type: params.orderType,
         workspace_id: freshserviceNumber(params.workspaceId, 'workspaceId'),
-        ...freshserviceQueryPage(params, Boolean(params.query?.trim())),
+        ...freshservicePage(params),
       }),
   },
   transformResponse: async (response, params) => {
     const data = toRecord(await response.json())
+    const entries = toArray(data.changes)
     return {
       success: true,
       output: {
-        changes: toArray(data.changes).map((entry) =>
-          mapFreshservice(entry, FRESHSERVICE_CHANGE_PROPERTIES)
-        ),
-        nextPage:
-          freshserviceNextPage(response) ??
-          (params?.query?.trim()
-            ? (freshserviceNextPageOf(data.total, params.page) ??
-              freshserviceNextPageByCount(toArray(data.changes).length, params.page))
-            : null),
+        changes: entries.map((entry) => mapFreshservice(entry, FRESHSERVICE_CHANGE_PROPERTIES)),
+        nextPage: params?.query?.trim()
+          ? freshserviceFilteredNextPage(response, {
+              count: entries.length,
+              page: params.page,
+              perPage: params.perPage,
+              total: data.total,
+            })
+          : freshserviceNextPage(response),
       },
     }
   },

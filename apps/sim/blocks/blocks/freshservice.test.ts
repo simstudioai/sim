@@ -30,89 +30,87 @@ function mapped(values: Record<string, unknown>): Record<string, unknown> {
   return FreshserviceBlock.tools.config?.params?.(values) ?? values
 }
 
+type Params = Record<string, unknown>
+
 describe('Freshservice updates from an untouched form', () => {
-  it('changes only the ticket fields the user filled in', () => {
-    const params = mapped({ ...untouchedValues('update_ticket'), ticketId: '12', subject: 'New' })
-    const body = freshserviceUpdateTicketTool.request?.body?.({
-      ...AUTH,
-      ticketId: '12',
-      ...params,
-    })
-    expect(body).toEqual({ subject: 'New' })
-  })
-
-  it('does not reopen a task', () => {
-    const params = mapped({
-      ...untouchedValues('update_task'),
-      recordId: '1',
-      taskId: '2',
-      title: 'New',
-    })
-    const body = freshserviceUpdateTaskTool.request?.body?.({
-      ...AUTH,
-      recordId: '1',
-      taskId: '2',
-      ...params,
-    })
-    expect(body).toEqual({ title: 'New' })
-  })
-
-  it('does not reset the stage of a requested item', () => {
-    const params = mapped({ ...untouchedValues('update_requested_item'), quantity: '2' })
-    const body = freshserviceUpdateRequestedItemTool.request?.body?.({
-      ...AUTH,
-      ticketId: '1',
-      requestedItemId: '2',
-      ...params,
-    })
-    expect(body).toEqual({ quantity: 2 })
-  })
-})
-
-describe('Freshservice record updates from an untouched form', () => {
   it.each([
-    [
-      'update_problem',
-      freshserviceUpdateProblemTool,
-      { problemId: '1' },
-      'subject',
-      { subject: 'New' },
-    ],
-    [
-      'update_change',
-      freshserviceUpdateChangeTool,
-      { changeId: '1' },
-      'subject',
-      { subject: 'New' },
-    ],
-    [
-      'update_release',
-      freshserviceUpdateReleaseTool,
-      { releaseId: '1' },
-      'subject',
-      { subject: 'New' },
-    ],
-    ['update_asset', freshserviceUpdateAssetTool, { assetId: '1' }, 'name', { name: 'New' }],
-    [
-      'update_requester',
-      freshserviceUpdateRequesterTool,
-      { personId: '1' },
-      'jobTitle',
-      { job_title: 'New' },
-    ],
-    [
-      'update_article',
-      freshserviceUpdateArticleTool,
-      { articleId: '1' },
-      'articleTitle',
-      { title: 'New' },
-    ],
-  ] as const)(
-    '%s sends only the field the user filled in',
-    (operation, tool, ids, field, expected) => {
-      const params = mapped({ ...untouchedValues(operation), ...ids, [field]: 'New' })
-      const body = tool.request?.body?.({ ...AUTH, ...params } as never)
-      expect(body).toEqual(expected)
+    {
+      operation: 'update_ticket',
+      filled: { subject: 'New' },
+      expected: { subject: 'New' },
+      body: (params: Params) =>
+        freshserviceUpdateTicketTool.request.body?.({ ...AUTH, ticketId: '12', ...params }),
+    },
+    {
+      operation: 'update_task',
+      filled: { title: 'New' },
+      expected: { title: 'New' },
+      body: (params: Params) =>
+        freshserviceUpdateTaskTool.request.body?.({
+          ...AUTH,
+          recordId: '1',
+          taskId: '2',
+          ...params,
+        }),
+    },
+    {
+      operation: 'update_requested_item',
+      filled: { quantity: '2' },
+      expected: { quantity: 2 },
+      body: (params: Params) =>
+        freshserviceUpdateRequestedItemTool.request.body?.({
+          ...AUTH,
+          ticketId: '1',
+          requestedItemId: '2',
+          ...params,
+        }),
+    },
+    {
+      operation: 'update_problem',
+      filled: { subject: 'New' },
+      expected: { subject: 'New' },
+      body: (params: Params) =>
+        freshserviceUpdateProblemTool.request.body?.({ ...AUTH, problemId: '1', ...params }),
+    },
+    {
+      operation: 'update_change',
+      filled: { subject: 'New' },
+      expected: { subject: 'New' },
+      body: (params: Params) =>
+        freshserviceUpdateChangeTool.request.body?.({ ...AUTH, changeId: '1', ...params }),
+    },
+    {
+      operation: 'update_release',
+      filled: { subject: 'New' },
+      expected: { subject: 'New' },
+      body: (params: Params) =>
+        freshserviceUpdateReleaseTool.request.body?.({ ...AUTH, releaseId: '1', ...params }),
+    },
+    {
+      operation: 'update_asset',
+      filled: { name: 'New' },
+      expected: { name: 'New' },
+      body: (params: Params) =>
+        freshserviceUpdateAssetTool.request.body?.({ ...AUTH, assetId: '1', ...params }),
+    },
+    {
+      operation: 'update_requester',
+      filled: { jobTitle: 'New' },
+      expected: { job_title: 'New' },
+      body: (params: Params) =>
+        freshserviceUpdateRequesterTool.request.body?.({ ...AUTH, ...params, requesterId: '1' }),
+    },
+    {
+      operation: 'update_article',
+      filled: { articleTitle: 'New' },
+      expected: { title: 'New' },
+      body: (params: Params) =>
+        freshserviceUpdateArticleTool.request.body?.({ ...AUTH, articleId: '1', ...params }),
+    },
+  ])(
+    '$operation sends only the field the user filled in',
+    ({ operation, filled, expected, body }) => {
+      expect(body(mapped({ ...untouchedValues(operation), ...filled }))).toEqual(expected)
     }
   )
 })
@@ -131,7 +129,10 @@ describe('Freshservice tool calls', () => {
 })
 
 describe('Freshservice attachments', () => {
-  it('passes a file ID on instead of sending without the file', () => {
-    expect(mapped({ operation: 'reply_to_ticket', files: 'file_123' }).files).toBe('file_123')
-  })
+  it.each(['file_123', '[{ "name": "cut off'])(
+    'passes %s on instead of sending without the file',
+    (files) => {
+      expect(mapped({ operation: 'reply_to_ticket', files }).files).toBe(files)
+    }
+  )
 })

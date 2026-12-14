@@ -42,6 +42,16 @@ const NUMBER_FIELDS = [
   'perPage',
 ] as const
 
+const BOOLEAN_FIELDS = [
+  'private',
+  'bypassMandatory',
+  'knownError',
+  'includeTypeFields',
+  'trashed',
+  'includeAgents',
+  'active',
+] as const
+
 /** Block fields that share a tool param's name with another operation, under the tool's name. */
 function operationFields(
   operation: string,
@@ -69,18 +79,12 @@ function operationFields(
       return { status: pick('approvalStatus', 'status') }
     case 'move_ticket':
       return { workspaceId: pick('targetWorkspaceId', 'workspaceId') }
-    case 'list_tickets':
-      return {
-        filter: params.filter === 'all' ? undefined : params.filter,
-        ticketType: params.ticketType === 'all' ? undefined : params.ticketType,
-      }
     case 'create_problem':
     case 'update_problem':
       return {
         status: pick('problemStatus', 'status'),
         impact: pick('recordImpact', 'impact'),
         dueBy: pick('problemDueBy', 'dueBy'),
-        knownError: parseOptionalBooleanInput(pick('knownError', 'knownError')),
       }
     case 'create_change':
     case 'update_change':
@@ -95,14 +99,7 @@ function operationFields(
     case 'list_record_notes':
       return { recordType: pick('recordKind', 'recordType') }
     case 'list_assets':
-      return {
-        search: pick('assetSearch', 'search'),
-        filter: pick('assetFilter', 'filter'),
-        includeTypeFields: parseOptionalBooleanInput(params.includeTypeFields),
-        trashed: parseOptionalBooleanInput(params.trashed),
-      }
-    case 'get_asset':
-      return { includeTypeFields: parseOptionalBooleanInput(params.includeTypeFields) }
+      return { search: pick('assetSearch', 'search'), filter: pick('assetFilter', 'filter') }
     case 'create_asset':
     case 'update_asset':
       return { impact: pick('assetImpact', 'impact'), userId: pick('assetUserId', 'userId') }
@@ -110,15 +107,11 @@ function operationFields(
     case 'get_itam_record':
       return { recordType: pick('itamRecordType', 'recordType') }
     case 'list_requesters':
-      return {
-        query: pick('peopleQuery', 'query'),
-        includeAgents: parseOptionalBooleanInput(params.includeAgents),
-      }
+      return { query: pick('peopleQuery', 'query') }
     case 'list_agents':
       return {
         query: pick('peopleQuery', 'query'),
         email: pick('agentEmail', 'email'),
-        active: parseOptionalBooleanInput(params.active),
       }
     case 'update_requester':
     case 'add_requester_to_group':
@@ -136,12 +129,15 @@ function operationFields(
   }
 }
 
-/** Picked files, or a single file ID for the executor to resolve rather than drop. */
+/**
+ * Picked files. Text that is not a list of files goes through for the executor to resolve as a
+ * file ID or refuse, so a reply is never sent without the file someone named.
+ */
 function attachments(value: unknown): unknown {
   const files = normalizeFileInput(value)
   if (files || typeof value !== 'string') return files
   const text = value.trim()
-  return text && !text.startsWith('[') ? text : undefined
+  return text && text !== '[]' ? text : undefined
 }
 
 export const FreshserviceBlock: BlockConfig = {
@@ -1355,13 +1351,13 @@ Return ONLY the query.`,
       title: 'Filter',
       type: 'dropdown',
       options: [
-        { label: 'All', id: 'all' },
+        { label: 'All', id: '' },
         { label: 'New and My Open', id: 'new_and_my_open' },
         { label: 'Watching', id: 'watching' },
         { label: 'Spam', id: 'spam' },
         { label: 'Deleted', id: 'deleted' },
       ],
-      value: () => 'all',
+      value: () => '',
       condition: { field: 'operation', value: ['list_tickets'] },
     },
     {
@@ -1383,11 +1379,11 @@ Return ONLY the query.`,
       title: 'Ticket Type',
       type: 'dropdown',
       options: [
-        { label: 'All', id: 'all' },
+        { label: 'All', id: '' },
         { label: 'Incident', id: 'Incident' },
         { label: 'Service Request', id: 'Service Request' },
       ],
-      value: () => 'all',
+      value: () => '',
       condition: { field: 'operation', value: ['list_tickets'] },
     },
     {
@@ -2451,9 +2447,8 @@ Return ONLY the query.`,
           ...params,
           ...operationFields(mapperOperation(params, context), params, context),
           files: attachments(params.files),
-          private: parseOptionalBooleanInput(params.private),
-          bypassMandatory: parseOptionalBooleanInput(params.bypassMandatory),
         }
+        for (const name of BOOLEAN_FIELDS) fields[name] = parseOptionalBooleanInput(params[name])
         for (const name of NUMBER_FIELDS) {
           const value = fields[name]
           if (typeof value === 'string' && /^\d+$/.test(value.trim())) fields[name] = Number(value)

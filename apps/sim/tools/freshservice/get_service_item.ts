@@ -1,4 +1,5 @@
 import { toRecord } from '@sim/utils/object'
+import { FRESHSERVICE_SERVICE_ITEM_PROPERTIES } from '@/tools/freshservice/outputs'
 import type {
   FreshserviceGetServiceItemParams,
   FreshserviceServiceItemResponse,
@@ -8,7 +9,6 @@ import {
   FRESHSERVICE_ERROR_EXTRACTOR,
   FRESHSERVICE_OAUTH,
   FRESHSERVICE_READ,
-  FRESHSERVICE_SERVICE_ITEM_PROPERTIES,
   freshserviceId,
   freshserviceUrl,
   mapFreshservice,

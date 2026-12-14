@@ -16,7 +16,7 @@ const SETUP_INSTRUCTIONS = [
   .join('')
 
 /**
- * Freshservice has no API for registering webhooks, and the body and event of each call are
+ * Freshservice documents no API for registering webhooks, and the body and event of each call are
  * written by the user in Freshservice, so one trigger receives them all.
  */
 export const freshserviceWebhookTrigger: TriggerConfig = {

@@ -1,4 +1,5 @@
 import { toArray, toRecord } from '@sim/utils/object'
+import { FRESHSERVICE_TASK_PROPERTIES } from '@/tools/freshservice/outputs'
 import type {
   FreshserviceListTasksParams,
   FreshserviceTasksResponse,
@@ -9,7 +10,6 @@ import {
   FRESHSERVICE_OAUTH,
   FRESHSERVICE_PAGE_PARAMS,
   FRESHSERVICE_READ,
-  FRESHSERVICE_TASK_PROPERTIES,
   freshserviceNextPage,
   freshservicePage,
   freshserviceTaskPath,

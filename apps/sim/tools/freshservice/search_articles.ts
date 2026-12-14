@@ -8,8 +8,9 @@ import {
   FRESHSERVICE_AUTH_PARAMS,
   FRESHSERVICE_ERROR_EXTRACTOR,
   FRESHSERVICE_OAUTH,
+  FRESHSERVICE_PAGE_PARAMS,
   FRESHSERVICE_READ,
-  freshserviceNextPageFromMeta,
+  freshserviceNextPageOf,
   freshservicePage,
   freshserviceUrl,
   mapFreshservice,
@@ -41,18 +42,7 @@ export const freshserviceSearchArticlesTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Search as this user; the API key must be allowed to act for them',
     },
-    page: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Page number, starting at 1. Pass nextPage from the previous call to continue',
-    },
-    perPage: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Results per page, from 1 to 100 (default 30)',
-    },
+    ...FRESHSERVICE_PAGE_PARAMS,
   },
   request: {
     ...FRESHSERVICE_READ,
@@ -63,7 +53,7 @@ export const freshserviceSearchArticlesTool: ToolConfig<
         ...freshservicePage(params),
       }),
   },
-  transformResponse: async (response) => {
+  transformResponse: async (response, params) => {
     const data = toRecord(await response.json())
     return {
       success: true,
@@ -71,7 +61,11 @@ export const freshserviceSearchArticlesTool: ToolConfig<
         articles: toArray(data.articles).map((entry) =>
           mapFreshservice(entry, FRESHSERVICE_ARTICLE_PROPERTIES)
         ),
-        nextPage: freshserviceNextPageFromMeta(data.meta),
+        nextPage: freshserviceNextPageOf(
+          toRecord(data.meta).total_items,
+          params?.page,
+          params?.perPage
+        ),
       },
     }
   },

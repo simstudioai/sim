@@ -1,3 +1,4 @@
+import { isValidUuid } from '@sim/utils/id'
 import { toArray, toRecord } from '@sim/utils/object'
 import type { FreshserviceGetJobParams, FreshserviceJobResponse } from '@/tools/freshservice/types'
 import {
@@ -5,10 +6,15 @@ import {
   FRESHSERVICE_ERROR_EXTRACTOR,
   FRESHSERVICE_OAUTH,
   FRESHSERVICE_READ,
-  freshserviceJobId,
   freshserviceUrl,
 } from '@/tools/freshservice/utils'
 import type { ToolConfig } from '@/tools/types'
+
+function jobPath(jobId: string): string {
+  const id = jobId.trim()
+  if (!isValidUuid(id)) throw new Error('jobId must be the job ID from Create Relationships')
+  return `/jobs/${id}`
+}
 
 export const freshserviceGetJobTool: ToolConfig<FreshserviceGetJobParams, FreshserviceJobResponse> =
   {
@@ -30,7 +36,7 @@ export const freshserviceGetJobTool: ToolConfig<FreshserviceGetJobParams, Freshs
     },
     request: {
       ...FRESHSERVICE_READ,
-      url: (params) => freshserviceUrl(params.domain, `/jobs/${freshserviceJobId(params.jobId)}`),
+      url: (params) => freshserviceUrl(params.domain, jobPath(params.jobId)),
     },
     transformResponse: async (response) => {
       const data = toRecord(await response.json())

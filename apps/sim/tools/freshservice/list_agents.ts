@@ -8,11 +8,12 @@ import {
   FRESHSERVICE_AUTH_PARAMS,
   FRESHSERVICE_ERROR_EXTRACTOR,
   FRESHSERVICE_OAUTH,
+  FRESHSERVICE_PAGE_PARAMS,
   FRESHSERVICE_READ,
+  freshserviceFilter,
+  freshserviceFilteredNextPage,
   freshserviceNextPage,
-  freshserviceNextPageByCount,
-  freshserviceQuery,
-  freshserviceQueryPage,
+  freshservicePage,
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
@@ -56,18 +57,7 @@ export const freshserviceListAgentsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: "Filter query, such as email:'a@acme.com' or ~[name]:'ann' for starts-with",
     },
-    page: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Page number, starting at 1. Pass nextPage from the previous call to continue',
-    },
-    perPage: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Results per page, from 1 to 100 (default 30)',
-    },
+    ...FRESHSERVICE_PAGE_PARAMS,
   },
   request: {
     ...FRESHSERVICE_READ,
@@ -76,8 +66,8 @@ export const freshserviceListAgentsTool: ToolConfig<
         email: params.email?.trim(),
         active: params.active,
         state: params.state,
-        query: params.query?.trim() ? freshserviceQuery(params.query) : undefined,
-        ...freshserviceQueryPage(params, Boolean(params.query?.trim())),
+        query: freshserviceFilter(params.query),
+        ...freshservicePage(params.query?.trim() ? { page: params.page } : params),
       }),
   },
   transformResponse: async (response, params) => {
@@ -87,11 +77,13 @@ export const freshserviceListAgentsTool: ToolConfig<
       success: true,
       output: {
         agents: entries.map((entry) => mapFreshservice(entry, FRESHSERVICE_AGENT_PROPERTIES)),
-        nextPage:
-          freshserviceNextPage(response) ??
-          (params?.query?.trim()
-            ? freshserviceNextPageByCount(entries.length, params?.page)
-            : null),
+        nextPage: params?.query?.trim()
+          ? freshserviceFilteredNextPage(response, {
+              count: entries.length,
+              page: params.page,
+              lastPage: 40,
+            })
+          : freshserviceNextPage(response),
       },
     }
   },

@@ -1,4 +1,5 @@
 import { toRecord } from '@sim/utils/object'
+import { FRESHSERVICE_TICKET_PROPERTIES } from '@/tools/freshservice/outputs'
 import type {
   FreshserviceCreateChildTicketParams,
   FreshserviceTicketResponse,
@@ -7,7 +8,6 @@ import {
   FRESHSERVICE_AUTH_PARAMS,
   FRESHSERVICE_ERROR_EXTRACTOR,
   FRESHSERVICE_OAUTH,
-  FRESHSERVICE_TICKET_PROPERTIES,
   FRESHSERVICE_WRITE,
   freshserviceId,
   freshserviceNewTicketBody,

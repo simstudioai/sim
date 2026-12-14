@@ -1,8 +1,8 @@
 import { toArray, toRecord } from '@sim/utils/object'
 import { FRESHSERVICE_LIFECYCLE_REQUEST_PROPERTIES } from '@/tools/freshservice/outputs'
 import type {
-  FreshserviceLifecycleRequestsPageResponse,
   FreshserviceListLifecycleRequestsParams,
+  FreshserviceRequestsPageResponse,
 } from '@/tools/freshservice/types'
 import {
   FRESHSERVICE_AUTH_PARAMS,
@@ -21,7 +21,7 @@ import type { ToolConfig } from '@/tools/types'
 
 export const freshserviceListLifecycleRequestsTool: ToolConfig<
   FreshserviceListLifecycleRequestsParams,
-  FreshserviceLifecycleRequestsPageResponse
+  FreshserviceRequestsPageResponse
 > = {
   id: 'freshservice_list_lifecycle_requests',
   name: 'Freshservice List Lifecycle Requests',
