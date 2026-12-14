@@ -725,7 +725,7 @@ Return ONLY the comment text - no explanations.`,
       title: 'Request Ownership',
       type: 'dropdown',
       options: [
-        { label: 'Mine, Participated, and My Organizations', id: 'ALL_REQUESTS' },
+        { label: 'Mine, Participated, My Organizations, and Approver', id: 'ALL_REQUESTS' },
         { label: 'My Requests', id: 'OWNED_REQUESTS' },
         { label: 'Participated', id: 'PARTICIPATED_REQUESTS' },
         { label: 'Approver', id: 'APPROVER' },

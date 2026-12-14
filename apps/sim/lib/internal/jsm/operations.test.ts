@@ -158,7 +158,7 @@ describe('JSM operations', () => {
     }
   )
 
-  it('omits the deprecated ALL_REQUESTS ownership that the block still stores', async () => {
+  it('lists every ownership explicitly for a stored ALL_REQUESTS, which Atlassian deprecated', async () => {
     mocks.client.json.mockResolvedValueOnce({ values: [], size: 0, isLastPage: true })
     await executeJsmGetRequests({
       ...BASE,
@@ -166,7 +166,7 @@ describe('JSM operations', () => {
       requestStatus: 'OPEN_REQUESTS',
     })
     expect(mocks.client.json.mock.calls.at(-1)?.[0]).toBe(
-      'service:/request?requestStatus=OPEN_REQUESTS'
+      'service:/request?requestOwnership=OWNED_REQUESTS&requestOwnership=PARTICIPATED_REQUESTS&requestOwnership=ALL_ORGANIZATIONS&requestOwnership=APPROVER&requestStatus=OPEN_REQUESTS'
     )
   })
 

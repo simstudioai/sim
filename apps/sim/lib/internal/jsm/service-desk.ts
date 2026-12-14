@@ -170,6 +170,16 @@ const REQUEST_OWNERSHIP = [
   'ORGANIZATION',
   'ALL_ORGANIZATIONS',
 ] as const
+/**
+ * What a stored `ALL_REQUESTS` sends. Atlassian deprecated that value and asks callers to list the
+ * filters they want; omitting the parameter instead would leave out `APPROVER`.
+ */
+const ALL_REQUESTS_OWNERSHIP = [
+  'OWNED_REQUESTS',
+  'PARTICIPATED_REQUESTS',
+  'ALL_ORGANIZATIONS',
+  'APPROVER',
+] as const
 const REQUEST_STATUS = ['OPEN_REQUESTS', 'CLOSED_REQUESTS', 'ALL_REQUESTS'] as const
 const APPROVAL_STATUS = ['MY_PENDING_APPROVAL', 'MY_HISTORY_APPROVAL'] as const
 
@@ -210,10 +220,9 @@ export async function executeJsmGetRequests(input: JsmRequestsBody, signal?: Abo
   const client = await createJsmClient(input, signal)
   const query = new URLSearchParams()
   append(query, 'serviceDeskId', input.serviceDeskId)
-  // Atlassian deprecated ALL_REQUESTS; the block still stores it to mean "Atlassian's default".
-  if (input.requestOwnership !== 'ALL_REQUESTS') {
-    append(query, 'requestOwnership', input.requestOwnership)
-  }
+  const ownership =
+    input.requestOwnership === 'ALL_REQUESTS' ? ALL_REQUESTS_OWNERSHIP : [input.requestOwnership]
+  for (const value of ownership) append(query, 'requestOwnership', value)
   append(query, 'requestStatus', input.requestStatus)
   append(query, 'approvalStatus', input.approvalStatus)
   append(query, 'organizationId', input.organizationId)
