@@ -37,7 +37,8 @@ interface BrowserFileTransferBinding {
  * as the run's own user, may move its bytes, and only while the call is still executing — the
  * workspace, chat, and file references all come from the server-persisted row, never the request.
  * A workspace chat's files live in its own workspace. An organization chat has none, so its call
- * names one (`workspaceId`), authorized as a target of that chat like every organization-mode tool.
+ * names one: the worker lifts the model's `workspaceId` off the arguments into the row's target
+ * workspace, authorized as a target of that chat like every organization-mode tool.
  */
 async function loadBrowserFileTransferBinding(
   principal: Principal,
@@ -62,11 +63,10 @@ async function loadBrowserFileTransferBinding(
     throw new OrchestrationError('not_found', 'Browser file transfer not found')
   }
   const args = toRecord(toolCall.args)
-  const requestedWorkspaceId = typeof args.workspaceId === 'string' ? args.workspaceId : undefined
-  if (run.workspaceId && requestedWorkspaceId === undefined) {
+  if (run.workspaceId && !toolCall.targetWorkspaceId) {
     return { workspaceId: run.workspaceId, chatId: run.chatId, args }
   }
-  if (requestedWorkspaceId === undefined) {
+  if (!toolCall.targetWorkspaceId) {
     throw new OrchestrationError(
       'validation',
       'This organization chat has no workspace of its own, so the call must name one with workspaceId.'
@@ -79,7 +79,7 @@ async function loadBrowserFileTransferBinding(
       workspaceId: run.workspaceId ?? undefined,
       organizationId: run.organizationId ?? undefined,
     },
-    requestedWorkspaceId
+    toolCall.targetWorkspaceId
   )
   return { workspaceId: target.workspaceId, chatId: run.chatId, args }
 }

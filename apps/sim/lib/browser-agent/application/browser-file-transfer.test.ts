@@ -68,13 +68,18 @@ const workspace = {
 }
 const file = { id: 'file-1', name: 'resume.pdf', folderPath: null, vfsNamespace: 'files' }
 
-function claimedCall(toolName: string, args: Record<string, unknown>) {
+function claimedCall(
+  toolName: string,
+  args: Record<string, unknown>,
+  targetWorkspaceId: string | null = null
+) {
   return {
     toolCallId: 'call-1',
     runId: 'run-1',
     toolName,
     status: 'running',
     claimedBy: 'desktop-browser',
+    targetWorkspaceId,
     args,
   }
 }
@@ -300,10 +305,7 @@ describe('browser file transfer use cases', () => {
 
     it('reads from the workspace the call names, once authorized as a target of the chat', async () => {
       mocks.getAsyncToolCall.mockResolvedValue(
-        claimedCall('browser_upload_file', {
-          paths: ['files/resume.pdf'],
-          workspaceId: 'workspace-2',
-        })
+        claimedCall('browser_upload_file', { paths: ['files/resume.pdf'] }, 'workspace-2')
       )
 
       await expect(
@@ -323,7 +325,7 @@ describe('browser file transfer use cases', () => {
 
     it('saves a download into the workspace the call names', async () => {
       mocks.getAsyncToolCall.mockResolvedValue(
-        claimedCall('browser_save_download', { downloadId: 'd1', workspaceId: 'workspace-2' })
+        claimedCall('browser_save_download', { downloadId: 'd1' }, 'workspace-2')
       )
 
       await saveBrowserDownload.execute({
@@ -352,7 +354,7 @@ describe('browser file transfer use cases', () => {
 
     it('moves nothing when the named workspace is not a target of the chat', async () => {
       mocks.getAsyncToolCall.mockResolvedValue(
-        claimedCall('browser_save_download', { downloadId: 'd1', workspaceId: 'workspace-9' })
+        claimedCall('browser_save_download', { downloadId: 'd1' }, 'workspace-9')
       )
       mocks.resolveTarget.mockRejectedValue(
         Object.assign(new Error('Workspace not found'), { code: 'not_found' })
@@ -371,10 +373,7 @@ describe('browser file transfer use cases', () => {
     it('conceals a run with neither a workspace nor an organization', async () => {
       mocks.getRunSegment.mockResolvedValue({ ...organizationRun, organizationId: null })
       mocks.getAsyncToolCall.mockResolvedValue(
-        claimedCall('browser_upload_file', {
-          paths: ['files/resume.pdf'],
-          workspaceId: 'workspace-2',
-        })
+        claimedCall('browser_upload_file', { paths: ['files/resume.pdf'] }, 'workspace-2')
       )
 
       await expect(
@@ -384,9 +383,24 @@ describe('browser file transfer use cases', () => {
     })
   })
 
-  it('checks a workspace chat call that names a workspace against the chat', async () => {
+  it('keeps a workspace chat in its own workspace whatever its arguments say', async () => {
     mocks.getAsyncToolCall.mockResolvedValue(
       claimedCall('browser_upload_file', { paths: ['files/resume.pdf'], workspaceId: 'other' })
+    )
+
+    await readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
+
+    expect(mocks.resolveTarget).not.toHaveBeenCalled()
+    expect(mocks.resolveReference).toHaveBeenCalledWith(
+      principal,
+      { workspaceId: 'workspace-1', reference: 'files/resume.pdf', chatId: 'chat-1' },
+      { includeChatUploads: true }
+    )
+  })
+
+  it('checks a workspace chat call that names a workspace against the chat', async () => {
+    mocks.getAsyncToolCall.mockResolvedValue(
+      claimedCall('browser_upload_file', { paths: ['files/resume.pdf'] }, 'other')
     )
     mocks.resolveTarget.mockRejectedValue(
       Object.assign(new Error('Workspace not found in this conversation'), { code: 'not_found' })
