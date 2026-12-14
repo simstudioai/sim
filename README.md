@@ -4,13 +4,12 @@
   </a>
 </p>
 
-<p align="center">
+<p>
   <a href="https://sim.ai"><img src="https://img.shields.io/badge/Sim-sim.ai-3B3B3B?labelColor=1A1A1A" alt="sim.ai"></a>
   <a href="https://docs.sim.ai"><img src="https://img.shields.io/badge/Docs-docs.sim.ai-3B3B3B?labelColor=1A1A1A" alt="Docs"></a>
-  <a href="https://join.slack.com/t/sim-ott9864/shared_invite/zt-43lp8tc5v-0qrrqHGBKUsvQlpoouH~TA"><img src="https://img.shields.io/badge/Slack-Join-3B3B3B?labelColor=1A1A1A" alt="Slack"></a>
   <a href="https://x.com/simdotai"><img src="https://img.shields.io/badge/X-%40simdotai-3B3B3B?labelColor=1A1A1A" alt="X"></a>
   <a href="https://deepwiki.com/simstudioai/sim"><img src="https://img.shields.io/badge/DeepWiki-Ask-3B3B3B?labelColor=1A1A1A" alt="Ask DeepWiki"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-3B3B3B?labelColor=1A1A1A" alt="Apache 2.0"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/License-Apache%202.0-3B3B3B?labelColor=1A1A1A" alt="Apache 2.0"></a>
 </p>
 
 ## Knowledge graph
@@ -116,7 +115,7 @@ In Claude, add `https://mcp.sim.ai/mcp` as a custom connector under **Customize 
 - [Single sign-on](https://docs.sim.ai/platform/enterprise/sso) with SAML 2.0 or OIDC, and [SCIM provisioning](https://docs.sim.ai/platform/enterprise/scim) from Microsoft Entra ID or Okta.
 - [Audit logs](https://docs.sim.ai/platform/enterprise/audit-logs) and [permission groups](https://docs.sim.ai/platform/enterprise/access-control) that restrict models, blocks and tools by workspace and member.
 
-These controls are part of the Enterprise plan on Sim Cloud. See the [enterprise docs](https://docs.sim.ai/platform/enterprise) for self-hosted setup.
+These controls are part of the Enterprise plan. Self-hosted, they need an Enterprise license: see the [enterprise docs](https://docs.sim.ai/platform/enterprise) and [License](#license).
 
 ## Self-hosting
 
@@ -126,27 +125,6 @@ These controls are part of the Enterprise plan on Sim Cloud. See the [enterprise
 
 Read the [contributing guide](.github/CONTRIBUTING.md), then open a pull request against `staging`. [Ask DeepWiki](https://deepwiki.com/simstudioai/sim) about the codebase, and find the team on [Slack](https://join.slack.com/t/sim-ott9864/shared_invite/zt-43lp8tc5v-0qrrqHGBKUsvQlpoouH~TA) and [X](https://x.com/simdotai).
 
-<details>
-<summary>Tech stack</summary>
-
-- **Framework**: [Next.js](https://nextjs.org/) (App Router)
-- **Runtime**: [Bun](https://bun.sh/)
-- **Database**: PostgreSQL with [Drizzle ORM](https://orm.drizzle.team)
-- **Authentication**: [Better Auth](https://better-auth.com)
-- **Schema Validation**: [Zod](https://zod.dev)
-- **UI**: [Shadcn](https://ui.shadcn.com/), [Tailwind CSS](https://tailwindcss.com)
-- **Streaming Markdown**: [Streamdown](https://github.com/vercel/streamdown)
-- **State Management**: [Zustand](https://zustand-demo.pmnd.rs/), [TanStack Query](https://tanstack.com/query)
-- **Flow Editor**: [ReactFlow](https://reactflow.dev/)
-- **Docs**: [Fumadocs](https://fumadocs.vercel.app/)
-- **Monorepo**: [Turborepo](https://turborepo.org/)
-- **Realtime**: [Socket.io](https://socket.io/)
-- **Background Jobs**: [Trigger.dev](https://trigger.dev/)
-- **Remote Code Execution**: [E2B](https://www.e2b.dev/)
-- **Isolated Code Execution**: [isolated-vm](https://github.com/laverdet/isolated-vm)
-
-</details>
-
 ## License
 
-[Apache License 2.0](LICENSE).
+Sim is open source under the [Apache License 2.0](LICENSE), except for the enterprise features in [`apps/sim/ee`](apps/sim/ee). Those are under the [Sim Enterprise License](apps/sim/ee/LICENSE): free to develop and test with, and production use needs an Enterprise license from [sales@sim.ai](mailto:sales@sim.ai).
