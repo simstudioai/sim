@@ -30,13 +30,19 @@ export const intuneListDevicesTool: ToolConfig<IntuneListDevicesParams, IntuneLi
       },
     },
     request: {
-      url: (params) => buildIntuneCollectionUrl('managedDevices', params),
+      url: (params) =>
+        buildIntuneCollectionUrl('deviceManagement/managedDevices', params, params.filter),
       method: 'GET',
       headers: intuneHeaders,
       redirectPolicy: () => ({ mode: 'standard', sendCredentialsOnCrossOriginRedirect: false }),
     },
     transformResponse: async (response, _params, context) => {
-      const page = await readIntunePage(response, 'managedDevices', mapIntuneManagedDevice, context)
+      const page = await readIntunePage(
+        response,
+        'deviceManagement/managedDevices',
+        mapIntuneManagedDevice,
+        context
+      )
       return { success: true, output: { devices: page.items, nextLink: page.nextLink } }
     },
     outputs: {

@@ -148,6 +148,7 @@ export {
   MockCumulativeUsageContextMismatchError,
   MockCumulativeUsageInFlightError,
   MockCumulativeUsagePeriodClosedError,
+  MockCumulativeUsagePeriodLimitError,
   MockUnknownUsageCursorError,
 } from './billing-usage-log.mock'
 export {

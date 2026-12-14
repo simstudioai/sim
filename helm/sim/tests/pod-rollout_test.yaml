@@ -84,3 +84,16 @@ tests:
     asserts:
       - isNull:
           path: spec.template.spec.topologySpreadConstraints
+
+  - it: postgres pod template hashes its config, so a config change rolls the pod
+    template: statefulset-postgresql.yaml
+    documentSelector:
+      path: kind
+      value: StatefulSet
+    set:
+      <<: *defaults
+    asserts:
+      - isKind:
+          of: StatefulSet
+      - exists:
+          path: spec.template.metadata.annotations["checksum/config"]

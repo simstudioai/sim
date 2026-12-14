@@ -1643,11 +1643,10 @@ const MAX_V2_BULK_KNOWLEDGE_DOCUMENTS = 100
 /**
  * Bulk document body.
  *
- * `enable` and `disable` only. A bulk `delete` is deliberately absent: the
- * underlying bulk operation records no semantic audit, so a public bulk delete
- * would remove a knowledge base's documents leaving no `DOCUMENT_DELETED`
- * entries, while `DELETE /api/v2/knowledge/{knowledgeBaseId}/documents/{documentId}` audits
- * every single deletion. Delete documents one request at a time.
+ * `enable` and `disable` only. A bulk `delete` is deliberately absent: it is
+ * audited as a single count, while
+ * `DELETE /api/v2/knowledge/{knowledgeBaseId}/documents/{documentId}` audits
+ * every deletion by name. Delete documents one request at a time.
  */
 const v2BulkKnowledgeDocumentsBodySchema = z
   .object({

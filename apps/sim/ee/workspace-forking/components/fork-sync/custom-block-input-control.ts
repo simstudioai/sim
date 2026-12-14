@@ -74,7 +74,7 @@ export function customBlockBooleanOptions(required: boolean) {
  * sync does rather than what the modal can't: the target's uploaded files are carried across
  * untouched (see `replaceCustomBlockInputs`), so the field is safe to leave alone.
  */
-export const CUSTOM_BLOCK_UNSUPPORTED_HINT = 'Uploaded in the workflow — kept as configured there'
+export const CUSTOM_BLOCK_UNSUPPORTED_HINT = 'Files stay as set in the workflow'
 
 /**
  * Whether the sync modal can actually put a value in this field.

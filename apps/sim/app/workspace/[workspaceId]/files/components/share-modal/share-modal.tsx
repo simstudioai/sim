@@ -73,7 +73,7 @@ export function ShareModal({
     isError: isShareError,
     isFetchedAfterMount,
   } = useFileShare(workspaceId, fileId, { enabled: open })
-  const { config: permissionConfig } = usePermissionConfig()
+  const { isCapabilityAllowed } = usePermissionConfig()
   const upsertShare = useUpsertFileShare()
   const { copied, copy } = useCopyToClipboard({ resetMs: 1500 })
   const { features } = useDeploymentShape()
@@ -89,9 +89,8 @@ export function ShareModal({
   const effectiveMode = draftMode ?? savedAccessMode
   const effectiveEmails = draftEmails ?? saved?.allowedEmails ?? EMPTY_EMAILS
 
-  const allowedAuthTypes = permissionConfig.allowedFileShareAuthTypes
   const isAuthTypeAllowed = (mode: ShareAuthType) =>
-    allowedAuthTypes === null || allowedAuthTypes.includes(mode)
+    isCapabilityAllowed('file_share.auth_mode', mode)
 
   const ssoEnabled = features.sso || savedAccessMode === 'sso'
   const candidateAuthTypes: ShareAuthType[] = [
@@ -105,8 +104,7 @@ export function ShareModal({
   )
 
   const modeDisallowed = !isAuthTypeAllowed(effectiveMode)
-  const enableBlockedByPolicy =
-    (permissionConfig.disablePublicFileSharing && !saved?.isActive) || modeDisallowed
+  const enableBlockedByPolicy = !isCapabilityAllowed('file_share.publish') || modeDisallowed
 
   const passwordMissing =
     effectiveMode === 'password' && !saved?.hasPassword && draftPassword.trim().length === 0
@@ -178,10 +176,9 @@ export function ShareModal({
   }
 
   const accessHint = (() => {
-    if (isShareError) return 'Unable to load the current sharing settings. Close and try again.'
-    if (modeDisallowed) return 'This sharing method is disabled by an administrator.'
-    if (enableBlockedByPolicy)
-      return 'Public sharing is disabled for this workspace by an administrator.'
+    if (isShareError) return 'Failed to load sharing settings. Close and try again.'
+    if (modeDisallowed) return 'This sharing method is disabled by an admin.'
+    if (enableBlockedByPolicy) return 'Public sharing is disabled for this workspace by an admin.'
     if (effectiveMode === 'password')
       return 'Anyone with the link and the password can view and download this file.'
     if (effectiveMode === 'email')
@@ -261,7 +258,7 @@ export function ShareModal({
                   {
                     custom: (
                       <Chip leftIcon={copied ? Check : Link} onClick={() => copy(saved.url)}>
-                        {copied ? 'Copied!' : 'Copy link'}
+                        {copied ? 'Copied' : 'Copy link'}
                       </Chip>
                     ),
                   },
@@ -288,7 +285,7 @@ export function ShareModal({
         open={open && unshareConfirmOpen}
         onOpenChange={setUnshareConfirmOpen}
         title='Unshare file?'
-        text='Are you sure you want to unshare this file? Anyone with the link will lose access.'
+        text='Anyone with the link will lose access.'
         confirm={{
           label: 'Unshare',
           onClick: submitPrimaryAction,

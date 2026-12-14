@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09",
+  "updatedAt": "2026-12-11",
   "integrations": [
     {
       "type": "onepassword",
@@ -3038,7 +3038,7 @@
       "slug": "azure-ad",
       "name": "Azure AD",
       "description": "Manage identities, licenses, roles, and access in Azure AD (Microsoft Entra ID)",
-      "longDescription": "Create, update, and delete users and groups, manage group memberships, assign and remove licenses, reset passwords, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, and read registered devices and conditional access policies. Device writes are not supported.",
+      "longDescription": "Create, update, delete, and restore users and groups, invite guests, manage managers, group members, and group owners, assign licenses to users and groups, reset passwords and issue Temporary Access Passes, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, act on risky users, and read registered devices and conditional access policies. Can also trigger a workflow when a user or group changes. Device writes are not supported.",
       "bgColor": "#0078D4",
       "iconName": "AzureIcon",
       "docsUrl": "https://docs.sim.ai/integrations/microsoft_ad",
@@ -3061,7 +3061,7 @@
         },
         {
           "name": "Delete User",
-          "description": "Delete a user from Azure AD (Microsoft Entra ID). The user is moved to a temporary container and can be restored within 30 days."
+          "description": "Delete a user from Azure AD (Microsoft Entra ID). The user is moved to deleted items and can be restored within 30 days. The signed-in user needs User Administrator or Privileged Authentication Administrator. Deleting a user who holds an administrator role needs a higher administrator role and the Directory.AccessAsUser.All permission, which Sim does not request."
         },
         {
           "name": "List Groups",
@@ -3105,7 +3105,7 @@
         },
         {
           "name": "List User Licenses",
-          "description": "List the subscription licenses assigned to a user in Microsoft Entra ID"
+          "description": "List the subscription licenses assigned to a user in Microsoft Entra ID. Needs a connected Microsoft account, not an app credential. The signed-in user needs a role that can read license details, such as Directory Readers, License Administrator or User Administrator."
         },
         {
           "name": "List Subscribed SKUs",
@@ -3117,11 +3117,11 @@
         },
         {
           "name": "Set Password",
-          "description": "Set a specific password on a user by updating their password profile. Cannot be used for federated users. Requires an administrator role in Microsoft Entra ID."
+          "description": "Set a specific password on a user by updating their password profile. Cannot be used for federated users. Microsoft Graph requires the User-PasswordProfile.ReadWrite.All permission, so a Microsoft account connected before Sim requested it must be reconnected. The signed-in user (or the app) needs User Administrator for non-admin users, or Privileged Authentication Administrator for administrators."
         },
         {
           "name": "Reset Password",
-          "description": "Reset another user's password through their password authentication method. Leave the new password empty to have Microsoft generate one and return it. The user is prompted to change the password at their next sign-in. Cannot be run against your own account."
+          "description": "Reset another user's password through their password authentication method. Leave the new password empty to have Microsoft generate one and return it. The user is prompted to change the password at their next sign-in. Cannot be run against your own account. Needs a connected Microsoft account, not an app credential; the signed-in user needs Authentication Administrator or Privileged Authentication Administrator (User, Helpdesk or Password Administrator can reset non-admin users)."
         },
         {
           "name": "List Authentication Methods",
@@ -3129,7 +3129,7 @@
         },
         {
           "name": "List Sign-Ins",
-          "description": "List sign-in events from the Microsoft Entra ID sign-in logs, newest first. Requires a Microsoft Entra ID P1 or P2 license. Apply a date filter to keep large queries from timing out."
+          "description": "List sign-in events from the Microsoft Entra ID sign-in logs, newest first. Requires a Microsoft Entra ID P1 or P2 license, and the signed-in user needs Reports Reader, Security Reader, Security Operator, Security Administrator or Global Reader. Apply a date filter to keep large queries from timing out."
         },
         {
           "name": "List Directory Audits",
@@ -3157,7 +3157,7 @@
         },
         {
           "name": "List Directory Roles",
-          "description": "List the administrator roles that are activated in the tenant, such as Global Administrator and User Administrator. Roles that have never been activated are not returned."
+          "description": "List the administrator roles that are activated in the tenant, such as Global Administrator and User Administrator. Roles that have never been activated are not returned; use List Role Definitions for every built-in and custom role."
         },
         {
           "name": "List Directory Role Members",
@@ -3165,11 +3165,11 @@
         },
         {
           "name": "Add Directory Role Member",
-          "description": "Grant a user an administrator role in Microsoft Entra ID. This is a privileged change that expands what the user can do across the tenant."
+          "description": "Grant a user an administrator role in Microsoft Entra ID. This is a privileged change that expands what the user can do across the tenant. Works only for activated roles; use Create Role Assignment for any role. The signed-in user needs Privileged Role Administrator."
         },
         {
           "name": "Remove Directory Role Member",
-          "description": "Revoke an administrator role from a user in Microsoft Entra ID. Removes only the role membership; the user account itself is not deleted."
+          "description": "Revoke an administrator role from a user in Microsoft Entra ID. Removes only the role membership; the user account itself is not deleted. The signed-in user needs Privileged Role Administrator."
         },
         {
           "name": "List Devices",
@@ -3181,7 +3181,7 @@
         },
         {
           "name": "List User Devices",
-          "description": "List the devices a user has registered or owns. Devices the caller cannot read are returned with only their ID and the remaining fields null."
+          "description": "List the devices a user has registered or owns. Needs a connected Microsoft account, not an app credential. Devices the caller cannot read are returned with only their ID and the remaining fields null."
         },
         {
           "name": "List Conditional Access Policies",
@@ -3190,17 +3190,99 @@
         {
           "name": "Get Conditional Access Policy",
           "description": "Get a single conditional access policy by ID, including the conditions it matches and the controls it enforces. Read-only."
+        },
+        {
+          "name": "List Direct Reports",
+          "description": "List the users and contacts who report directly to a user in Azure AD (Microsoft Entra ID)"
+        },
+        {
+          "name": "Set Manager",
+          "description": "Set or replace a user's manager in Azure AD (Microsoft Entra ID). The manager can be another user or an organizational contact."
+        },
+        {
+          "name": "Remove Manager",
+          "description": "Remove a user's manager in Azure AD (Microsoft Entra ID)"
+        },
+        {
+          "name": "Invite Guest",
+          "description": "Invite an external user to the tenant as a guest (B2B collaboration). Creates the guest account and, optionally, emails the invitation. The signed-in user needs Guest Inviter, Directory Writers or User Administrator, unless the tenant lets members invite guests."
+        },
+        {
+          "name": "List Deleted Users or Groups",
+          "description": "List users or groups deleted in the last 30 days, which can still be restored in Azure AD (Microsoft Entra ID)"
+        },
+        {
+          "name": "Restore Deleted User or Group",
+          "description": "Restore a user or group deleted in the last 30 days in Azure AD (Microsoft Entra ID). Restoring a user needs the User.DeleteRestore.All permission, so a Microsoft account connected before Sim requested it must be reconnected; the signed-in user needs User Administrator, Authentication Administrator or Privileged Authentication Administrator. Restoring a group needs Groups Administrator or User Administrator (Privileged Role Administrator for role-assignable groups)."
+        },
+        {
+          "name": "List Group Owners",
+          "description": "List the owners of a group in Azure AD (Microsoft Entra ID)"
+        },
+        {
+          "name": "Add Group Owner",
+          "description": "Add a user or service principal as an owner of a group in Azure AD (Microsoft Entra ID). The signed-in user needs to own the group or hold Groups Administrator; User Administrator and Directory Writers can add user owners only."
+        },
+        {
+          "name": "Remove Group Owner",
+          "description": "Remove an owner from a group in Azure AD (Microsoft Entra ID). A group's last user owner cannot be removed. Needs the same roles as Add Group Owner."
+        },
+        {
+          "name": "Create Temporary Access Pass",
+          "description": "Create a Temporary Access Pass, a time-limited passcode a user signs in with to register passwordless methods or recover access. It replaces the user's existing pass. The tenant's Temporary Access Pass policy must be enabled, and the signed-in user needs Authentication Administrator or Privileged Authentication Administrator."
+        },
+        {
+          "name": "List Role Definitions",
+          "description": "List every built-in and custom administrator role in Microsoft Entra ID, whether or not it has been activated. Use the returned ID as the role definition ID when creating a role assignment."
+        },
+        {
+          "name": "List Role Assignments",
+          "description": "List administrator role assignments in Microsoft Entra ID, for any role whether or not it has been activated. Filter by principal or role to see who holds what."
+        },
+        {
+          "name": "Create Role Assignment",
+          "description": "Assign an administrator role to a user, group or service principal in Microsoft Entra ID, tenant-wide or scoped to an administrative unit. Works for any role, including ones never activated. This is a privileged change; the signed-in user needs Privileged Role Administrator."
+        },
+        {
+          "name": "Delete Role Assignment",
+          "description": "Remove an administrator role assignment in Microsoft Entra ID. The principal itself is not deleted. The signed-in user needs Privileged Role Administrator."
+        },
+        {
+          "name": "Assign Group License",
+          "description": "Add or remove licenses on a group so every member inherits them (group-based licensing). Microsoft applies the change to members in the background. The signed-in user needs License Administrator, Groups Administrator, User Administrator or Directory Writers."
+        },
+        {
+          "name": "Reprocess License Assignment",
+          "description": "Re-apply a user's group-based licenses, for example after fixing a license error or a missing usage location. The signed-in user needs License Administrator, User Administrator or Directory Writers."
+        },
+        {
+          "name": "List Risky Users",
+          "description": "List the users Microsoft Entra ID Protection considers at risk. Requires a Microsoft Entra ID P2 license. A Microsoft account connected before Sim requested risky user permissions must be reconnected, and the signed-in user needs Security Reader, Security Operator, Security Administrator or Global Reader."
+        },
+        {
+          "name": "Dismiss User Risk",
+          "description": "Dismiss the risk of one or more users in Microsoft Entra ID Protection, setting their risk level to none. Requires a Microsoft Entra ID P2 license. A Microsoft account connected before Sim requested risky user permissions must be reconnected, and the signed-in user needs Security Administrator."
+        },
+        {
+          "name": "Confirm User Compromised",
+          "description": "Confirm that one or more users are compromised in Microsoft Entra ID Protection, setting their risk level to high. Risk-based policies can then block them. Requires a Microsoft Entra ID P2 license. A Microsoft account connected before Sim requested risky user permissions must be reconnected, and the signed-in user needs Security Administrator."
         }
       ],
-      "operationCount": 37,
-      "triggers": [],
-      "triggerCount": 0,
+      "operationCount": 56,
+      "triggers": [
+        {
+          "id": "microsoft_ad_poller",
+          "name": "Azure AD Change Trigger",
+          "description": "Triggers when users or groups are created, updated, or deleted in Azure AD (Microsoft Entra ID)"
+        }
+      ],
+      "triggerCount": 1,
       "authType": "oauth",
       "oauthServiceId": "microsoft-ad",
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "microsoft-365"],
-      "updatedAt": "2026-11-12"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "azure_data_explorer_v2",
@@ -9051,7 +9133,7 @@
       "slug": "embeddings",
       "name": "Embeddings",
       "description": "Generate embeddings",
-      "longDescription": "Turn text into embedding vectors for semantic search, clustering, and similarity. Supports OpenAI, OpenRouter, Google Gemini, Cohere, and Mistral embedding models, plus embedding models on a self-hosted Ollama.",
+      "longDescription": "Turn text into embedding vectors for semantic search, clustering, and similarity. Supports OpenAI, OpenRouter, Google Gemini, Cohere, Mistral, and AWS Bedrock embedding models, plus embedding models on a self-hosted Ollama.",
       "bgColor": "#7B4DFF",
       "iconName": "EmbeddingsIcon",
       "docsUrl": "https://docs.sim.ai/integrations/embeddings",
@@ -9079,16 +9161,20 @@
         {
           "name": "Ollama Embeddings",
           "description": "Generate embeddings on a self-hosted Ollama server"
+        },
+        {
+          "name": "AWS Bedrock Embeddings",
+          "description": "Generate embeddings with Amazon Titan Text Embeddings V2 on AWS Bedrock"
         }
       ],
-      "operationCount": 6,
+      "operationCount": 7,
       "triggers": [],
       "triggerCount": 0,
       "authType": "api-key",
       "category": "tools",
       "integrationType": "ai",
       "tags": ["llm", "vector-search"],
-      "updatedAt": "2026-10-02"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "enrich_v2",
@@ -11063,9 +11149,89 @@
         {
           "name": "Remove Label",
           "description": "Remove label(s) from a Gmail message"
+        },
+        {
+          "name": "List Labels",
+          "description": "List all labels in a Gmail account"
+        },
+        {
+          "name": "Create Label",
+          "description": "Create a new label in Gmail"
+        },
+        {
+          "name": "Update Label",
+          "description": "Update a Gmail label in place (rename or change visibility) without recreating it"
+        },
+        {
+          "name": "Delete Label",
+          "description": "Delete a label from Gmail"
+        },
+        {
+          "name": "List Drafts",
+          "description": "List all drafts in a Gmail account"
+        },
+        {
+          "name": "Get Draft",
+          "description": "Get a specific draft from Gmail by its ID"
+        },
+        {
+          "name": "Delete Draft",
+          "description": "Delete a specific draft from Gmail"
+        },
+        {
+          "name": "List Threads",
+          "description": "List email threads in a Gmail account"
+        },
+        {
+          "name": "Get Thread",
+          "description": "Get a specific email thread from Gmail, including all messages in the thread"
+        },
+        {
+          "name": "Trash Thread",
+          "description": "Move an email thread to trash in Gmail"
+        },
+        {
+          "name": "Untrash Thread",
+          "description": "Remove an email thread from trash in Gmail"
+        },
+        {
+          "name": "Modify Thread Labels",
+          "description": "Add or remove labels on every message in a Gmail thread"
+        },
+        {
+          "name": "Batch Modify Labels",
+          "description": "Add or remove labels on up to 1000 Gmail messages in one request (e.g., archive by removing INBOX, mark read by removing UNREAD)"
+        },
+        {
+          "name": "Get Attachment",
+          "description": "Download a single attachment from a Gmail message by its attachment ID and return it as a file"
+        },
+        {
+          "name": "Send Draft",
+          "description": "Send an existing Gmail draft to the recipients already on it"
+        },
+        {
+          "name": "List History",
+          "description": "List changes to the mailbox (messages added or deleted, labels added or removed) since a history ID, for incremental sync"
+        },
+        {
+          "name": "Get Profile",
+          "description": "Get the connected Gmail account's email address, message and thread totals, and current history ID"
+        },
+        {
+          "name": "List Filters",
+          "description": "List the message filters configured on the Gmail account"
+        },
+        {
+          "name": "Get Vacation Settings",
+          "description": "Get the Gmail account's vacation auto-reply settings"
+        },
+        {
+          "name": "List Send-As Aliases",
+          "description": "List the addresses the Gmail account can send from (primary address and send-as aliases)"
         }
       ],
-      "operationCount": 13,
+      "operationCount": 33,
       "triggers": [
         {
           "id": "gmail_poller",
@@ -11079,7 +11245,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["google-workspace", "messaging"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "gong_v2",
@@ -11488,9 +11654,25 @@
         {
           "name": "Remove Sharing",
           "description": "Revoke an access control rule (sharing) from a calendar"
+        },
+        {
+          "name": "Get Colors",
+          "description": "Get the color IDs available for calendars and events, with their hex values."
+        },
+        {
+          "name": "List Settings",
+          "description": "List the user's Calendar settings, such as timezone, locale, weekStart, format24HourTime, and defaultEventLength."
+        },
+        {
+          "name": "Add Calendar to List",
+          "description": "Subscribe to an existing calendar by adding it to the user's calendar list, optionally with a color and display name."
+        },
+        {
+          "name": "Import Event",
+          "description": "Import a private copy of an existing event (identified by its iCalendar UID) into a calendar, without sending invitations. Only default events can be imported."
         }
       ],
-      "operationCount": 19,
+      "operationCount": 23,
       "triggers": [
         {
           "id": "google_calendar_poller",
@@ -11504,7 +11686,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["calendar", "scheduling", "google-workspace"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-10"
     },
     {
       "type": "google_contacts",
@@ -11556,7 +11738,7 @@
       "slug": "google-docs",
       "name": "Google Docs",
       "description": "Read, write, create, and edit documents",
-      "longDescription": "Read, write, and create documents, insert text, tables, images, and page breaks, find and replace text, and apply text styling.",
+      "longDescription": "Read, write, create, copy, and export documents; insert text, tables, images, and page breaks; find and replace text; apply text styling; grow or shrink tables; add headers, footers, and tabs; and target any tab of a multi-tab document.",
       "bgColor": "#FFFFFF",
       "iconName": "GoogleDocsIcon",
       "docsUrl": "https://docs.sim.ai/integrations/google_docs",
@@ -11620,9 +11802,61 @@
         {
           "name": "Delete Named Range",
           "description": "Delete one or more named ranges from a Google Docs document by their ID or by name. Provide exactly one of namedRangeId or name; deleting by name removes all ranges sharing that name. The content itself is not removed."
+        },
+        {
+          "name": "Replace Named Range Content",
+          "description": "Replace the content of a named range in a Google Docs document with new text, keeping the named range. If the named range spans several pieces of content, only the first is replaced and the rest are deleted."
+        },
+        {
+          "name": "Copy Document",
+          "description": "Copy a Google Docs document, such as a template, into a new document. Fill the copy in with Find & Replace Text, then export it."
+        },
+        {
+          "name": "Export Document",
+          "description": "Export a Google Docs document as PDF, DOCX, ODT, RTF, plain text, Markdown, HTML, or EPUB and return it as a file. Google limits exports to 10 MB."
+        },
+        {
+          "name": "Insert Table Row",
+          "description": "Insert an empty row into a table in a Google Docs document, above or below the row of a reference cell."
+        },
+        {
+          "name": "Insert Table Column",
+          "description": "Insert an empty column into a table in a Google Docs document, left or right of the column of a reference cell."
+        },
+        {
+          "name": "Delete Table Row",
+          "description": "Delete the row of a reference cell from a table in a Google Docs document. Deleting the last row deletes the whole table."
+        },
+        {
+          "name": "Delete Table Column",
+          "description": "Delete the column of a reference cell from a table in a Google Docs document. Deleting the last column deletes the whole table."
+        },
+        {
+          "name": "Replace Image",
+          "description": "Replace an existing image in a Google Docs document with a new image from a public URL. The new image is scaled and centered to fill the original bounds, cropping where needed."
+        },
+        {
+          "name": "Create Header",
+          "description": "Add an empty default header to a Google Docs document and return its ID. Write into it with Insert Text, passing the headerId as the segment ID. Fails if the document already has a default header."
+        },
+        {
+          "name": "Create Footer",
+          "description": "Add an empty default footer to a Google Docs document and return its ID. Write into it with Insert Text, passing the footerId as the segment ID. Fails if the document already has a default footer."
+        },
+        {
+          "name": "Add Tab",
+          "description": "Add a new tab to a Google Docs document, optionally nested under another tab, and return its ID."
+        },
+        {
+          "name": "Rename Tab",
+          "description": "Rename a tab in a Google Docs document."
+        },
+        {
+          "name": "Delete Tab",
+          "description": "Delete a tab and all its content from a Google Docs document. Its child tabs are deleted too."
         }
       ],
-      "operationCount": 15,
+      "operationCount": 28,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -11630,7 +11864,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["google-workspace", "document-processing", "content-management"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-10"
     },
     {
       "type": "google_drive",
@@ -11711,6 +11945,18 @@
           "description": "List all permissions (who has access) for a file in Google Drive"
         },
         {
+          "name": "Update Permission",
+          "description": "Change a permission's role or expiration on a file in Google Drive"
+        },
+        {
+          "name": "List Access Requests",
+          "description": "List pending requests for access to a file in Google Drive. Only users who can approve requests may list them"
+        },
+        {
+          "name": "Resolve Access Request",
+          "description": "Approve or deny a pending request for access to a file in Google Drive"
+        },
+        {
           "name": "Export File",
           "description": "Export a Google Workspace file (Docs, Sheets, Slides, Drawings) to a chosen format such as PDF, DOCX, XLSX, or CSV"
         },
@@ -11735,11 +11981,35 @@
           "description": "Delete a comment from a file in Google Drive"
         },
         {
+          "name": "Reply to Comment",
+          "description": "Reply to a comment on a file in Google Drive"
+        },
+        {
+          "name": "Resolve Comment",
+          "description": "Resolve a comment on a file in Google Drive, optionally with a closing reply"
+        },
+        {
+          "name": "List File Labels",
+          "description": "List the labels applied to a file in Google Drive, with their field values"
+        },
+        {
+          "name": "Modify File Labels",
+          "description": "Apply, update, or remove labels and their field values on a file in Google Drive, all at once"
+        },
+        {
+          "name": "List Shared Drives",
+          "description": "List the shared drives the user is a member of, or the domain's shared drives"
+        },
+        {
+          "name": "Create Shared Drive",
+          "description": "Create a new shared drive"
+        },
+        {
           "name": "Get Drive Info",
           "description": "Get information about the user and their Google Drive (storage quota, capabilities)"
         }
       ],
-      "operationCount": 24,
+      "operationCount": 33,
       "triggers": [
         {
           "id": "google_drive_poller",
@@ -11753,7 +12023,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["cloud", "google-workspace", "document-processing"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-10"
     },
     {
       "type": "google_forms",
@@ -12085,7 +12355,7 @@
       "slug": "google-sheets",
       "name": "Google Sheets",
       "description": "Read, write, and update data with sheet selection",
-      "longDescription": "Select a sheet to read, write, append, update, or clear cell values. Create spreadsheets, inspect their metadata, copy sheets, and run batch range operations.",
+      "longDescription": "Select a sheet to read, write, append, update, or clear cell values. Create spreadsheets, inspect their metadata, add, rename, copy and delete sheets, insert or delete rows and columns, find and replace, sort, format cells, remove duplicates, trim whitespace, add dropdowns, and run batch range operations.",
       "bgColor": "#FFFFFF",
       "iconName": "GoogleSheetsIcon",
       "docsUrl": "https://docs.sim.ai/integrations/google_sheets",
@@ -12145,9 +12415,49 @@
         {
           "name": "Delete Spreadsheet",
           "description": "Permanently delete a Google Sheets spreadsheet using the Google Drive API"
+        },
+        {
+          "name": "Add Sheet",
+          "description": "Add a new sheet (tab) to a Google Sheets spreadsheet"
+        },
+        {
+          "name": "Update Sheet Properties",
+          "description": "Rename a sheet (tab), move it, freeze rows or columns, set its tab color, or hide it. Only the properties you set are changed."
+        },
+        {
+          "name": "Insert Rows or Columns",
+          "description": "Insert empty rows or columns into a sheet, shifting existing cells down or to the right"
+        },
+        {
+          "name": "Delete Columns",
+          "description": "Delete columns from a sheet, shifting the columns to their right to the left"
+        },
+        {
+          "name": "Find and Replace",
+          "description": "Find and replace text across a spreadsheet, one sheet, or a range. Returns how many cells and occurrences changed."
+        },
+        {
+          "name": "Sort Range",
+          "description": "Sort the rows of a range by one column. Start the range below a header row so the header stays put."
+        },
+        {
+          "name": "Format Cells",
+          "description": "Format a range of cells: bold, italic, font, text and background color, alignment, wrapping, and number format. Only the formatting you set is changed."
+        },
+        {
+          "name": "Remove Duplicates",
+          "description": "Remove duplicate rows from a range, keeping the first occurrence. Start the range below a header row so the header is never compared."
+        },
+        {
+          "name": "Trim Whitespace",
+          "description": "Trim leading and trailing whitespace in every cell of a range and collapse runs of inner whitespace to one space"
+        },
+        {
+          "name": "Set Data Validation",
+          "description": "Add a dropdown list or checkboxes to a range of cells, or clear the validation from it"
         }
       ],
-      "operationCount": 14,
+      "operationCount": 24,
       "triggers": [
         {
           "id": "google_sheets_poller",
@@ -12161,7 +12471,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["spreadsheet", "google-workspace", "data-analytics"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-10"
     },
     {
       "type": "google_slides_v2",
@@ -18270,23 +18580,67 @@
           "description": "Delete Table Row in a Microsoft Excel workbook."
         },
         {
+          "name": "List Table Columns",
+          "description": "List the columns of a table in a Microsoft Excel workbook, with their values."
+        },
+        {
+          "name": "Add Table Column",
+          "description": "Add a column to a table in a Microsoft Excel workbook."
+        },
+        {
+          "name": "Filter Table Column",
+          "description": "Filter a table column in a Microsoft Excel workbook, replacing any filter already on that column."
+        },
+        {
+          "name": "Clear Table Filter",
+          "description": "Clear the filter on a table column in a Microsoft Excel workbook."
+        },
+        {
+          "name": "Convert Table to Range",
+          "description": "Convert a table in a Microsoft Excel workbook into a plain cell range, keeping its data and removing the table."
+        },
+        {
+          "name": "List Named Items",
+          "description": "List the workbook-scoped names (named ranges and constants) defined in a Microsoft Excel workbook."
+        },
+        {
+          "name": "Read Named Range",
+          "description": "Read the cells a workbook name refers to in a Microsoft Excel workbook. Fails when the name is not a range."
+        },
+        {
+          "name": "Insert Cells",
+          "description": "Insert blank cells into a worksheet in a Microsoft Excel workbook, shifting existing cells down or right."
+        },
+        {
+          "name": "Delete Cells",
+          "description": "Delete cells from a worksheet in a Microsoft Excel workbook, shifting the remaining cells up or left."
+        },
+        {
+          "name": "Add Chart",
+          "description": "Add a chart over a cell range to a worksheet in a Microsoft Excel workbook."
+        },
+        {
+          "name": "Get Chart Image",
+          "description": "Render a chart in a Microsoft Excel workbook as a PNG image file. Requires a work or school account. Graph returns the image as base64 inside a JSON response, which is limited to 10 MiB (a PNG of about 7.5 MiB); set a smaller width and height for a larger chart."
+        },
+        {
           "name": "Create Session",
-          "description": "Create Session in a Microsoft Excel workbook."
+          "description": "Create a workbook session in a Microsoft Excel workbook. A session expires after about 5 minutes without requests (about 7 minutes when changes are not saved); after that, requests using it fail and you need a new session."
         },
         {
           "name": "Refresh Session",
-          "description": "Refresh Session in a Microsoft Excel workbook."
+          "description": "Keep a Microsoft Excel workbook session alive. Refresh before it has been idle about 5 minutes (about 7 minutes when changes are not saved); an expired session cannot be refreshed, so create a new one."
         },
         {
           "name": "Close Session",
-          "description": "Close Session in a Microsoft Excel workbook."
+          "description": "Close a Microsoft Excel workbook session. An idle session also expires on its own after about 5 minutes (about 7 minutes when changes are not saved)."
         },
         {
           "name": "Calculate Workbook",
           "description": "Calculate in a Microsoft Excel workbook."
         }
       ],
-      "operationCount": 24,
+      "operationCount": 35,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -18294,14 +18648,14 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["spreadsheet", "microsoft-365"],
-      "updatedAt": "2026-10-18"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "intune",
       "slug": "microsoft-intune",
       "name": "Microsoft Intune",
       "description": "Manage devices, application inventory, and compliance with Microsoft Intune",
-      "longDescription": "Read managed device and detected application inventories, inspect compliance policy status and device configuration metadata, and request device sync, restart, remote lock, or retirement. Uses Microsoft Graph v1.0 with a work or school account, or a Microsoft app credential with application permissions, and an active Intune tenant license. Remote actions depend on device platform and on the connected administrator’s Intune permissions or the app’s application permissions.",
+      "longDescription": "Read managed device, detected application, and managed app inventories, inspect compliance policy status and device configuration metadata, and request device sync, restart, remote lock, retirement, or a factory reset wipe. Uses Microsoft Graph v1.0 with a work or school account, or a Microsoft app credential with application permissions, and an active Intune tenant license. Remote actions depend on device platform and on the connected administrator’s Intune permissions or the app’s application permissions.",
       "bgColor": "#FFFFFF",
       "iconName": "IntuneIcon",
       "docsUrl": "https://docs.sim.ai/integrations/intune",
@@ -18325,6 +18679,10 @@
         {
           "name": "List App Devices",
           "description": "Read one page of managed devices that have a detected application installed"
+        },
+        {
+          "name": "List Managed Apps",
+          "description": "Read one page of the apps an organization manages and deploys through Microsoft Intune"
         },
         {
           "name": "List Compliance Policies",
@@ -18361,9 +18719,13 @@
         {
           "name": "Retire Device",
           "description": "Retire a device after explicit confirmation, removing company data and management"
+        },
+        {
+          "name": "Wipe Device",
+          "description": "Factory reset a device after explicit confirmation, erasing its data and settings. This cannot be undone"
         }
       ],
-      "operationCount": 14,
+      "operationCount": 16,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -18371,7 +18733,64 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["microsoft-365", "monitoring", "automation"],
-      "updatedAt": "2026-11-11"
+      "updatedAt": "2026-12-10"
+    },
+    {
+      "type": "microsoft_onenote",
+      "slug": "microsoft-onenote",
+      "name": "Microsoft OneNote",
+      "description": "Read and write OneNote notebooks, sections, and pages",
+      "longDescription": "Work with the signed-in user's OneNote: list and create notebooks and sections, create pages from HTML or text, read page content, append or replace content on a page, and delete pages.",
+      "bgColor": "#FFFFFF",
+      "iconName": "MicrosoftOneNoteIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/microsoft_onenote",
+      "operations": [
+        {
+          "name": "Create Page",
+          "description": "Create a page in a OneNote section from HTML or plain text"
+        },
+        {
+          "name": "Get Page Content",
+          "description": "Read the HTML content of a OneNote page"
+        },
+        {
+          "name": "Update Page",
+          "description": "Append, insert, or replace content on a OneNote page"
+        },
+        {
+          "name": "Delete Page",
+          "description": "Delete a OneNote page"
+        },
+        {
+          "name": "List Pages",
+          "description": "List the pages in a OneNote section, most recently changed first"
+        },
+        {
+          "name": "List Notebooks",
+          "description": "List the signed-in user's OneNote notebooks, sorted by name"
+        },
+        {
+          "name": "Create Notebook",
+          "description": "Create a notebook in the signed-in user's OneNote"
+        },
+        {
+          "name": "List Sections",
+          "description": "List the sections in a OneNote notebook, sorted by name"
+        },
+        {
+          "name": "Create Section",
+          "description": "Create a section in a OneNote notebook"
+        }
+      ],
+      "operationCount": 9,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "microsoft-onenote",
+      "category": "tools",
+      "integrationType": "documents",
+      "tags": ["microsoft-365", "note-taking", "meeting"],
+      "updatedAt": "2026-12-10"
     },
     {
       "type": "microsoft_planner",
@@ -18385,7 +18804,7 @@
       "operations": [
         {
           "name": "Read Task",
-          "description": "Read tasks from Microsoft Planner - get all user tasks or all tasks from a specific plan"
+          "description": "Read tasks from Microsoft Planner - get a single task, all tasks in a bucket, all tasks in a plan, or all tasks assigned to the current user"
         },
         {
           "name": "Create Task",
@@ -18393,7 +18812,7 @@
         },
         {
           "name": "Update Task",
-          "description": "Update a task in Microsoft Planner"
+          "description": "Update a task in Microsoft Planner, including assigning a user and unassigning users"
         },
         {
           "name": "Delete Task",
@@ -18401,7 +18820,7 @@
         },
         {
           "name": "List Plans",
-          "description": "List all plans shared with the current user"
+          "description": "List all plans shared with the current user, or the plans owned by a Microsoft 365 group the current user is a member of"
         },
         {
           "name": "Read Plan",
@@ -18453,7 +18872,7 @@
         },
         {
           "name": "Update Task Details",
-          "description": "Update task details including description, checklist items, and references in Microsoft Planner"
+          "description": "Update task details in Microsoft Planner: description, checklist items (add, check, uncheck, or remove), references, and preview type"
         }
       ],
       "operationCount": 18,
@@ -18464,7 +18883,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "microsoft-365"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "mssql_v2",
@@ -18515,8 +18934,8 @@
       "type": "microsoft_teams",
       "slug": "microsoft-teams",
       "name": "Microsoft Teams",
-      "description": "Manage messages, reactions, and members in Teams",
-      "longDescription": "Read, write, update, and delete chat and channel messages. Reply to messages, add reactions, and list teams, chats, channels, and their members. Use trigger mode for message notifications in a selected chat, or an @mention of the outgoing webhook in a channel. Chat subscriptions request creation and update notifications, but Sim deduplicates them by subscription and message ID within a seven-day window. Later edits may not start a separate run. To mention users in messages, wrap their name in `<at>` tags: `<at>userName</at>`",
+      "description": "Manage messages, chats, channels, reactions, and members in Teams",
+      "longDescription": "Read, write, update, and delete chat and channel messages. Reply to messages, list a thread's replies, add reactions, and list teams, chats, channels, and their members. Create chats and channels, add people to group chats, and rename channels. Sending files needs a Teams connection made with OneDrive upload permission; reconnect Microsoft Teams if file messages fail. Use trigger mode for message notifications in a selected chat, or an @mention of the outgoing webhook in a channel. Chat subscriptions request creation and update notifications, but Sim deduplicates them by subscription and message ID within a seven-day window. Later edits may not start a separate run. To mention users in messages, wrap their name in `<at>` tags: `<at>userName</at>`",
       "bgColor": "#FFFFFF",
       "iconName": "MicrosoftTeamsIcon",
       "docsUrl": "https://docs.sim.ai/integrations/microsoft_teams",
@@ -18592,9 +19011,29 @@
         {
           "name": "List Channels",
           "description": "List all channels in a Microsoft Teams team"
+        },
+        {
+          "name": "Create Chat",
+          "description": "Create a one-on-one or group chat with other users. Returns the existing chat when a one-on-one chat with that user already exists."
+        },
+        {
+          "name": "Add Chat Member",
+          "description": "Add a user to a group chat. One-on-one chats have a fixed roster, so create a group chat instead."
+        },
+        {
+          "name": "Create Channel",
+          "description": "Create a standard or private channel in a team. You become the owner of a private channel."
+        },
+        {
+          "name": "Update Channel",
+          "description": "Rename a channel or change its description. A channel's type can't be changed."
+        },
+        {
+          "name": "List Message Replies",
+          "description": "List the replies in a channel message thread"
         }
       ],
-      "operationCount": 18,
+      "operationCount": 23,
       "triggers": [
         {
           "id": "microsoftteams_webhook",
@@ -18613,14 +19052,14 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "microsoft-365"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "microsoft_word",
       "slug": "microsoft-word",
       "name": "Microsoft Word",
-      "description": "Create, fill, read, edit, and export Word documents",
-      "longDescription": "Create .docx documents from text, fill a formatted template by substituting its placeholders, read a document back as text, replace or append content, find and replace text across the body plus headers and footers, list and search documents in OneDrive or SharePoint, and export a document as PDF.",
+      "description": "Create, fill, read, edit, export, and download Word documents",
+      "longDescription": "Create .docx documents from text, fill a formatted template by substituting its placeholders, read a document back as text, replace or append content, find and replace text across the body plus headers and footers, list and search documents in OneDrive or SharePoint, export a document as PDF (Microsoft documents a 2 MB conversion limit), and download the original .docx as a file.",
       "bgColor": "#FFFFFF",
       "iconName": "MicrosoftWordIcon",
       "docsUrl": "https://docs.sim.ai/integrations/microsoft_word",
@@ -18655,10 +19094,14 @@
         },
         {
           "name": "Export as PDF",
-          "description": "Convert a Microsoft Word (.docx) document to PDF using Microsoft Graph and return it as a file."
+          "description": "Convert a Microsoft Word (.docx) document to PDF using Microsoft Graph and return it as a file. Microsoft documents a 2 MB limit for this conversion; larger documents may fail."
+        },
+        {
+          "name": "Download Document",
+          "description": "Download a Microsoft Word (.docx) document from OneDrive or SharePoint and return the original file, for example to attach it to an email."
         }
       ],
-      "operationCount": 8,
+      "operationCount": 9,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -18666,7 +19109,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["microsoft-365", "document-processing", "cloud"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "millionverifier",
@@ -19909,8 +20352,8 @@
       "type": "onedrive",
       "slug": "onedrive",
       "name": "OneDrive",
-      "description": "Create, upload, download, search, move, copy, share, and delete files",
-      "longDescription": "Create text and Excel files, upload files, download files, list and search files, move or rename files, copy files, create sharing links, and delete files or folders.",
+      "description": "Create, upload, download, search, move, copy, share, version, and track changes to files",
+      "longDescription": "Create text and Excel files, upload files (including files over 250 MB), download files, list and search files, track changes, move or rename files, copy files and check copy progress, create sharing links, share with people and manage access, list and restore versions, check files out and in, and delete files or folders. Works on your own OneDrive, or on a shared drive or SharePoint library by drive ID.",
       "bgColor": "#FFFFFF",
       "iconName": "MicrosoftOneDriveIcon",
       "docsUrl": "https://docs.sim.ai/integrations/onedrive",
@@ -19921,11 +20364,11 @@
         },
         {
           "name": "Create File",
-          "description": "Upload a file to OneDrive"
+          "description": "Upload a file to OneDrive. Stored files over 250 MB are sent in fragments through an upload session (generated documents and pages stay limited to 250 MB)"
         },
         {
           "name": "Upload File",
-          "description": "Upload a file to OneDrive"
+          "description": "Upload a file to OneDrive. Stored files over 250 MB are sent in fragments through an upload session (generated documents and pages stay limited to 250 MB)"
         },
         {
           "name": "Download File",
@@ -19962,9 +20405,45 @@
         {
           "name": "Delete File",
           "description": "Delete a file or folder from OneDrive"
+        },
+        {
+          "name": "List Changes",
+          "description": "List files and folders created, changed, or deleted in OneDrive since a previous run (delta)"
+        },
+        {
+          "name": "Get Copy Status",
+          "description": "Check the progress of a OneDrive copy started with Copy File"
+        },
+        {
+          "name": "List Versions",
+          "description": "List the previous versions of a OneDrive file, newest first"
+        },
+        {
+          "name": "Restore Version",
+          "description": "Restore a previous version of a OneDrive file as the current version (existing versions are kept)"
+        },
+        {
+          "name": "List Permissions",
+          "description": "List who has access to a OneDrive file or folder, including sharing links"
+        },
+        {
+          "name": "Share with People",
+          "description": "Give specific people read or write access to a OneDrive file or folder, optionally emailing them an invitation"
+        },
+        {
+          "name": "Remove Permission",
+          "description": "Remove a sharing link or a person’s access from a OneDrive file or folder (inherited permissions cannot be removed)"
+        },
+        {
+          "name": "Check Out File",
+          "description": "Check out a file so others cannot edit it until it is checked in (OneDrive for work or school and SharePoint)"
+        },
+        {
+          "name": "Check In File",
+          "description": "Check in a checked-out file so others can see your changes and edit it (OneDrive for work or school and SharePoint)"
         }
       ],
-      "operationCount": 12,
+      "operationCount": 21,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -19972,7 +20451,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["microsoft-365", "cloud", "document-processing"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-10"
     },
     {
       "type": "oracledb",
@@ -20436,7 +20915,7 @@
       "slug": "outlook",
       "name": "Outlook",
       "description": "Send, read, search, reply, organize, and manage Outlook email and calendar",
-      "longDescription": "Send, draft, read, search, reply, forward, move, copy, and delete email; manage mail folders and attachments; and set categories and flags on messages. Can also list, create, update, delete, and respond to calendar events. Can be used in trigger mode to trigger a workflow when a new email is received.",
+      "longDescription": "Send, draft, read, search, reply, forward, move, copy, and delete email; send drafts and create reply drafts; manage mail folders and attachments; and set categories and flags on messages. Manage automatic replies, inbox rules, categories, and contacts. Can also list calendars and list, create, update, delete, and respond to calendar events. Can be used in trigger mode to trigger a workflow when a new email is received.",
       "bgColor": "#FFFFFF",
       "iconName": "OutlookIcon",
       "docsUrl": "https://docs.sim.ai/integrations/outlook",
@@ -20494,6 +20973,14 @@
           "description": "Delete an Outlook message (move to Deleted Items)"
         },
         {
+          "name": "Send Draft",
+          "description": "Send an existing draft (a new message, reply, reply-all, or forward draft); it is saved to Sent Items"
+        },
+        {
+          "name": "Create Reply Draft",
+          "description": "Create a reply (or reply-all) draft to a message without sending it, for review or a later Send Draft"
+        },
+        {
           "name": "List Folders",
           "description": "List mail folders in the root of the Outlook mailbox"
         },
@@ -20508,6 +20995,50 @@
         {
           "name": "Get Attachment",
           "description": "Get a single attachment on an Outlook message, including its file contents"
+        },
+        {
+          "name": "Get Automatic Replies",
+          "description": "Get the automatic reply (out-of-office) settings of the Outlook mailbox"
+        },
+        {
+          "name": "Set Automatic Replies",
+          "description": "Turn automatic replies (out-of-office) on, off, or on a schedule, and set the reply messages"
+        },
+        {
+          "name": "List Inbox Rules",
+          "description": "List the inbox rules of the Outlook mailbox, in the order they run"
+        },
+        {
+          "name": "Create Inbox Rule",
+          "description": "Create an inbox rule that runs actions (move, forward, categorize, ...) on incoming messages matching its conditions"
+        },
+        {
+          "name": "Update Inbox Rule",
+          "description": "Change an inbox rule; only the fields you provide are updated"
+        },
+        {
+          "name": "Delete Inbox Rule",
+          "description": "Delete an inbox rule"
+        },
+        {
+          "name": "List Categories",
+          "description": "List the categories defined in the user's Outlook master category list"
+        },
+        {
+          "name": "Create Category",
+          "description": "Add a category to the user's Outlook master category list"
+        },
+        {
+          "name": "List Contacts",
+          "description": "List contacts in the user's default Outlook contacts folder"
+        },
+        {
+          "name": "Create Contact",
+          "description": "Create a contact in the user's default Outlook contacts folder"
+        },
+        {
+          "name": "List Calendars",
+          "description": "List the signed-in user's Outlook calendars"
         },
         {
           "name": "List Calendar Events",
@@ -20534,7 +21065,7 @@
           "description": "Accept, tentatively accept, or decline an Outlook calendar event invitation"
         }
       ],
-      "operationCount": 23,
+      "operationCount": 36,
       "triggers": [
         {
           "id": "outlook_poller",
@@ -20548,7 +21079,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["microsoft-365", "messaging", "automation"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "pagerduty_v2",
@@ -22566,7 +23097,7 @@
       "slug": "power-bi",
       "name": "Power BI",
       "description": "Query semantic models and manage reports and refreshes",
-      "longDescription": "Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces, inspect reports and semantic models, execute DAX queries, request standard refreshes, and read refresh history. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Self-hosted installations use the shared Microsoft app registration and register /api/auth/oauth2/callback/microsoft-powerbi as a Web redirect URI. Workspace listing supports a result limit, offset, and OData filter; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: provider JSON reads are limited to 20 MiB, and workflow tool responses have a stricter 10 MiB inline budget. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, enhanced refresh, report exports, dashboards, and triggers are outside this version.",
+      "longDescription": "Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces, inspect reports and semantic models, execute DAX queries, request standard refreshes, read refresh history, and export reports to files. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Self-hosted installations use the shared Microsoft app registration and register /api/auth/oauth2/callback/microsoft-powerbi as a Web redirect URI. Workspace listing supports a result limit, offset, and OData filter; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: provider JSON reads are limited to 20 MiB, and workflow tool responses have a stricter 10 MiB inline budget. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, enhanced refresh, dashboards, and triggers are outside this version. Export Report needs a workspace on Premium, Embedded, or Fabric capacity (not shared capacity; Premium Per User supports only paginated reports, once per five minutes), waits up to its timeout, and returns the file (up to 100 MB). Paginated report parameters and identities are not supported.",
       "bgColor": "#FFFFFF",
       "iconName": "PowerBIIcon",
       "docsUrl": "https://docs.sim.ai/integrations/powerbi",
@@ -22582,6 +23113,10 @@
         {
           "name": "Get Report",
           "description": "Get report metadata from a Power BI workspace."
+        },
+        {
+          "name": "Export Report",
+          "description": ""
         },
         {
           "name": "List Semantic Models",
@@ -22604,7 +23139,7 @@
           "description": "Get recent semantic model refresh history; requires Write permission on the model. Unknown can mean a refresh is in progress or its completion state is unknown."
         }
       ],
-      "operationCount": 8,
+      "operationCount": 9,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -22612,7 +23147,7 @@
       "category": "tools",
       "integrationType": "analytics",
       "tags": ["data-analytics", "microsoft-365", "automation"],
-      "updatedAt": "2026-11-12"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "profound_v2",
@@ -26777,9 +27312,77 @@
         {
           "name": "Delete File",
           "description": "Delete a file (or folder) from a SharePoint document library"
+        },
+        {
+          "name": "List Document Libraries",
+          "description": "List the document libraries (drives) of a SharePoint site"
+        },
+        {
+          "name": "List Folder",
+          "description": "List the files and folders in a SharePoint document library folder (the library root by default)"
+        },
+        {
+          "name": "Search Library",
+          "description": "Search one SharePoint document library for files and folders by name, metadata and content"
+        },
+        {
+          "name": "Search SharePoint",
+          "description": "Search across every SharePoint site the account can access for files, list items, lists, sites or libraries"
+        },
+        {
+          "name": "Get Library Changes",
+          "description": "List files and folders added, changed or deleted in a SharePoint document library since a previous run"
+        },
+        {
+          "name": "Get List Changes",
+          "description": "List items added, changed or deleted in a SharePoint list since a previous run"
+        },
+        {
+          "name": "Create Sharing Link",
+          "description": "Create a view or edit sharing link for a file or folder in a SharePoint library"
+        },
+        {
+          "name": "Grant Access",
+          "description": "Give people read or write access to a file or folder in a SharePoint library"
+        },
+        {
+          "name": "List Permissions",
+          "description": "List who has access to a file or folder in a SharePoint library. Non-owners see only the permissions that apply to them"
+        },
+        {
+          "name": "Remove Permission",
+          "description": "Remove a sharing permission or link from a file or folder. Inherited permissions cannot be removed"
+        },
+        {
+          "name": "Check Out File",
+          "description": "Check out a file in a SharePoint library so others cannot edit it until it is checked in"
+        },
+        {
+          "name": "Check In File",
+          "description": "Check in a checked-out file in a SharePoint library so others can see and edit it"
+        },
+        {
+          "name": "List File Versions",
+          "description": "List the previous versions of a file in a SharePoint library"
+        },
+        {
+          "name": "Restore File Version",
+          "description": "Restore a previous version of a file in a SharePoint library as the current version"
+        },
+        {
+          "name": "Copy File or Folder",
+          "description": "Copy a file or folder to a folder in the same or another SharePoint document library. The copy finishes in the background"
+        },
+        {
+          "name": "Move or Rename",
+          "description": "Move a file or folder to another folder in the same SharePoint document library, rename it, or both"
+        },
+        {
+          "name": "Add List Column",
+          "description": "Add a column to a SharePoint list"
         }
       ],
-      "operationCount": 16,
+      "operationCount": 33,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -26787,7 +27390,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["microsoft-365", "content-management", "document-processing"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-10"
     },
     {
       "type": "shopify",

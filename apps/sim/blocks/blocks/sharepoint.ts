@@ -18,6 +18,7 @@ const LIST_FIELD = ['listSelector', 'listId'] as const
 const FILES_FIELD = ['uploadFiles', 'files'] as const
 const V2_LIST_FIELD = ['listSelector', 'manualListId'] as const
 const V2_FILES_FIELD = ['uploadFiles', 'fileRefs'] as const
+const V2_DRIVE_FIELD = ['driveSelector', 'driveId'] as const
 /* Reading a page accepts either identifier; neither is a canonical pair. */
 const PAGE_REF_FIELD = ['pageName', 'pageId'] as const
 
@@ -880,17 +881,59 @@ const SHAREPOINT_V2_TOOL_IDS = [
   'sharepoint_download_file',
   'sharepoint_get_drive_item',
   'sharepoint_delete_file',
+  'sharepoint_list_drives',
+  'sharepoint_list_folder',
+  'sharepoint_search_files',
+  'sharepoint_search',
+  'sharepoint_get_drive_changes',
+  'sharepoint_get_list_changes',
+  'sharepoint_create_sharing_link',
+  'sharepoint_grant_access',
+  'sharepoint_list_permissions',
+  'sharepoint_remove_permission',
+  'sharepoint_check_out_file',
+  'sharepoint_check_in_file',
+  'sharepoint_list_versions',
+  'sharepoint_restore_version',
+  'sharepoint_copy_item',
+  'sharepoint_move_item',
+  'sharepoint_create_column',
 ] as const
 
-const SHAREPOINT_V2_DRIVE_ONLY_OPERATIONS = [
+/** Operations on one file or folder: a library plus an item ID. */
+const SHAREPOINT_V2_DRIVE_ITEM_OPERATIONS = [
   'sharepoint_download_file',
   'sharepoint_delete_file',
   'sharepoint_get_drive_item',
+  'sharepoint_create_sharing_link',
+  'sharepoint_grant_access',
+  'sharepoint_list_permissions',
+  'sharepoint_remove_permission',
+  'sharepoint_check_out_file',
+  'sharepoint_check_in_file',
+  'sharepoint_list_versions',
+  'sharepoint_restore_version',
+  'sharepoint_copy_item',
+  'sharepoint_move_item',
 ] as const
 
+/** Operations that require a library. */
+const SHAREPOINT_V2_DRIVE_OPERATIONS = [
+  ...SHAREPOINT_V2_DRIVE_ITEM_OPERATIONS,
+  'sharepoint_list_folder',
+  'sharepoint_search_files',
+  'sharepoint_get_drive_changes',
+] as const
+
+/** Searching every site needs no site; every other operation shows the site picker. */
 const SHAREPOINT_V2_SITE_OPERATIONS = SHAREPOINT_V2_TOOL_IDS.filter(
-  (id) => !(SHAREPOINT_V2_DRIVE_ONLY_OPERATIONS as readonly string[]).includes(id)
+  (id) => id !== 'sharepoint_search'
 )
+
+const SHAREPOINT_V2_CHANGES_OPERATIONS = [
+  'sharepoint_get_drive_changes',
+  'sharepoint_get_list_changes',
+] as const
 
 const SHAREPOINT_V2_LIST_ITEM_OPERATIONS = [
   'sharepoint_update_list',
@@ -975,15 +1018,68 @@ export const SharepointV2Block: BlockConfig = {
         ],
         sharepoint_download_file: [
           { text: 'Download file', field: 'driveItemId', core: true },
-          { text: 'from library', field: 'driveId' },
+          { text: 'from library', field: V2_DRIVE_FIELD },
         ],
         sharepoint_get_drive_item: [
           { text: 'Read metadata for file', field: 'driveItemId', core: true },
-          { text: 'in library', field: 'driveId' },
+          { text: 'in library', field: V2_DRIVE_FIELD },
         ],
         sharepoint_delete_file: [
           { text: 'Delete file', field: 'driveItemId', core: true },
-          { text: 'from library', field: 'driveId' },
+          { text: 'from library', field: V2_DRIVE_FIELD },
+        ],
+        sharepoint_list_drives: ['List document libraries', { text: 'in', field: SITE_FIELD }],
+        sharepoint_list_folder: [
+          { text: 'List folder', field: 'folderId' },
+          { text: 'in library', field: V2_DRIVE_FIELD, core: true },
+        ],
+        sharepoint_search_files: [
+          { text: 'Search for', field: 'searchText', core: true },
+          { text: 'in library', field: V2_DRIVE_FIELD, core: true },
+        ],
+        sharepoint_search: [{ text: 'Search SharePoint for', field: 'searchText', core: true }],
+        sharepoint_get_drive_changes: [
+          { text: 'Get changes in library', field: V2_DRIVE_FIELD, core: true },
+        ],
+        sharepoint_get_list_changes: [
+          { text: 'Get changes in list', field: V2_LIST_FIELD, core: true },
+        ],
+        sharepoint_create_sharing_link: [
+          { text: 'Create a sharing link for', field: 'driveItemId', core: true },
+          { text: ', scope', field: 'linkScope' },
+        ],
+        sharepoint_grant_access: [
+          { text: 'Share', field: 'driveItemId', core: true },
+          { text: 'with', field: 'recipients', core: true },
+        ],
+        sharepoint_list_permissions: [
+          { text: 'List permissions on', field: 'driveItemId', core: true },
+        ],
+        sharepoint_remove_permission: [
+          { text: 'Remove permission', field: 'permissionId', core: true },
+          { text: 'from', field: 'driveItemId', core: true },
+        ],
+        sharepoint_check_out_file: [{ text: 'Check out', field: 'driveItemId', core: true }],
+        sharepoint_check_in_file: [
+          { text: 'Check in', field: 'driveItemId', core: true },
+          { text: ', with comment', field: 'comment' },
+        ],
+        sharepoint_list_versions: [{ text: 'List versions of', field: 'driveItemId', core: true }],
+        sharepoint_restore_version: [
+          { text: 'Restore version', field: 'versionId', core: true },
+          { text: 'of', field: 'driveItemId', core: true },
+        ],
+        sharepoint_copy_item: [
+          { text: 'Copy', field: 'driveItemId', core: true },
+          { text: 'to folder', field: 'destinationFolderId', core: true },
+        ],
+        sharepoint_move_item: [
+          { text: 'Move', field: 'driveItemId', core: true },
+          { text: 'to folder', field: 'destinationFolderId' },
+          { text: ', renaming to', field: 'newName' },
+        ],
+        sharepoint_create_column: [
+          { text: 'Add a column to list', field: V2_LIST_FIELD, core: true },
         ],
       },
     },
@@ -1010,6 +1106,23 @@ export const SharepointV2Block: BlockConfig = {
         { label: 'Download File', id: 'sharepoint_download_file' },
         { label: 'Get Drive Item', id: 'sharepoint_get_drive_item' },
         { label: 'Delete File', id: 'sharepoint_delete_file' },
+        { label: 'List Document Libraries', id: 'sharepoint_list_drives' },
+        { label: 'List Folder', id: 'sharepoint_list_folder' },
+        { label: 'Search Library', id: 'sharepoint_search_files' },
+        { label: 'Search SharePoint', id: 'sharepoint_search' },
+        { label: 'Get Library Changes', id: 'sharepoint_get_drive_changes' },
+        { label: 'Get List Changes', id: 'sharepoint_get_list_changes' },
+        { label: 'Create Sharing Link', id: 'sharepoint_create_sharing_link' },
+        { label: 'Grant Access', id: 'sharepoint_grant_access' },
+        { label: 'List Permissions', id: 'sharepoint_list_permissions' },
+        { label: 'Remove Permission', id: 'sharepoint_remove_permission' },
+        { label: 'Check Out File', id: 'sharepoint_check_out_file' },
+        { label: 'Check In File', id: 'sharepoint_check_in_file' },
+        { label: 'List File Versions', id: 'sharepoint_list_versions' },
+        { label: 'Restore File Version', id: 'sharepoint_restore_version' },
+        { label: 'Copy File or Folder', id: 'sharepoint_copy_item' },
+        { label: 'Move or Rename', id: 'sharepoint_move_item' },
+        { label: 'Add List Column', id: 'sharepoint_create_column' },
       ],
       value: () => 'sharepoint_create_page',
     },
@@ -1139,6 +1252,8 @@ export const SharepointV2Block: BlockConfig = {
           'sharepoint_get_list',
           ...SHAREPOINT_V2_LIST_ITEM_OPERATIONS,
           ...SHAREPOINT_V2_LIST_ITEM_LOOKUP_OPERATIONS,
+          'sharepoint_get_list_changes',
+          'sharepoint_create_column',
         ],
       },
       required: {
@@ -1146,6 +1261,8 @@ export const SharepointV2Block: BlockConfig = {
         value: [
           ...SHAREPOINT_V2_LIST_ITEM_OPERATIONS,
           ...SHAREPOINT_V2_LIST_ITEM_LOOKUP_OPERATIONS,
+          'sharepoint_get_list_changes',
+          'sharepoint_create_column',
         ],
       },
     },
@@ -1162,6 +1279,8 @@ export const SharepointV2Block: BlockConfig = {
           'sharepoint_get_list',
           ...SHAREPOINT_V2_LIST_ITEM_OPERATIONS,
           ...SHAREPOINT_V2_LIST_ITEM_LOOKUP_OPERATIONS,
+          'sharepoint_get_list_changes',
+          'sharepoint_create_column',
         ],
       },
       required: {
@@ -1169,6 +1288,8 @@ export const SharepointV2Block: BlockConfig = {
         value: [
           ...SHAREPOINT_V2_LIST_ITEM_OPERATIONS,
           ...SHAREPOINT_V2_LIST_ITEM_LOOKUP_OPERATIONS,
+          'sharepoint_get_list_changes',
+          'sharepoint_create_column',
         ],
       },
     },
@@ -1351,24 +1472,298 @@ Return ONLY the JSON object - no explanations, no markdown, no extra text.`,
       },
     },
     {
+      id: 'driveSelector',
+      title: 'Document Library',
+      type: 'file-selector',
+      canonicalParamId: 'driveId',
+      serviceId: 'sharepoint',
+      selectorKey: 'sharepoint.drives',
+      placeholder: 'Select a document library',
+      dependsOn: ['credential', 'siteSelector'],
+      mode: 'basic',
+      condition: {
+        field: 'operation',
+        value: [...SHAREPOINT_V2_DRIVE_OPERATIONS, 'sharepoint_upload_file'],
+      },
+      required: { field: 'operation', value: [...SHAREPOINT_V2_DRIVE_OPERATIONS] },
+    },
+    {
       id: 'driveId',
       title: 'Document Library ID',
       type: 'short-input',
+      canonicalParamId: 'driveId',
       placeholder: 'Enter document library (drive) ID',
       condition: {
         field: 'operation',
-        value: [...SHAREPOINT_V2_DRIVE_ONLY_OPERATIONS, 'sharepoint_upload_file'],
+        value: [...SHAREPOINT_V2_DRIVE_OPERATIONS, 'sharepoint_upload_file'],
       },
-      required: { field: 'operation', value: [...SHAREPOINT_V2_DRIVE_ONLY_OPERATIONS] },
+      required: { field: 'operation', value: [...SHAREPOINT_V2_DRIVE_OPERATIONS] },
       mode: 'advanced',
     },
     {
       id: 'driveItemId',
-      title: 'File ID',
+      title: 'File or Folder ID',
       type: 'short-input',
-      placeholder: 'Enter the file (drive item) ID',
-      condition: { field: 'operation', value: [...SHAREPOINT_V2_DRIVE_ONLY_OPERATIONS] },
-      required: { field: 'operation', value: [...SHAREPOINT_V2_DRIVE_ONLY_OPERATIONS] },
+      placeholder: 'Enter the file or folder (drive item) ID',
+      condition: { field: 'operation', value: [...SHAREPOINT_V2_DRIVE_ITEM_OPERATIONS] },
+      required: { field: 'operation', value: [...SHAREPOINT_V2_DRIVE_ITEM_OPERATIONS] },
+    },
+    {
+      id: 'folderId',
+      title: 'Folder ID',
+      type: 'short-input',
+      placeholder: 'Leave empty for the top of the library',
+      condition: { field: 'operation', value: 'sharepoint_list_folder' },
+    },
+    {
+      id: 'searchText',
+      title: 'Search Query',
+      type: 'short-input',
+      placeholder: 'Words to search for (e.g., quarterly report)',
+      condition: {
+        field: 'operation',
+        value: ['sharepoint_search', 'sharepoint_search_files'],
+      },
+      required: {
+        field: 'operation',
+        value: ['sharepoint_search', 'sharepoint_search_files'],
+      },
+    },
+    {
+      id: 'entityTypes',
+      title: 'Search For',
+      type: 'dropdown',
+      options: [
+        { label: 'Files and folders', id: 'driveItem' },
+        { label: 'List items', id: 'listItem' },
+        { label: 'Lists', id: 'list' },
+        { label: 'Sites', id: 'site' },
+        { label: 'Document libraries', id: 'drive' },
+      ],
+      value: () => 'driveItem',
+      condition: { field: 'operation', value: 'sharepoint_search' },
+    },
+    {
+      id: 'from',
+      title: 'Offset',
+      type: 'short-input',
+      placeholder: 'Index of the first result (default 0)',
+      condition: { field: 'operation', value: 'sharepoint_search' },
+      mode: 'advanced',
+    },
+    {
+      id: 'size',
+      title: 'Results',
+      type: 'short-input',
+      placeholder: 'Number of results, up to 500 (default 25)',
+      condition: { field: 'operation', value: 'sharepoint_search' },
+      mode: 'advanced',
+    },
+    {
+      id: 'region',
+      title: 'Region',
+      type: 'short-input',
+      placeholder: 'Required for app-only connections (e.g., NAM, EUR)',
+      condition: { field: 'operation', value: 'sharepoint_search' },
+      mode: 'advanced',
+    },
+    {
+      id: 'deltaLink',
+      title: 'Delta Link',
+      type: 'short-input',
+      placeholder: 'deltaLink or nextPageUrl from the previous run (empty to start)',
+      condition: { field: 'operation', value: [...SHAREPOINT_V2_CHANGES_OPERATIONS] },
+    },
+    {
+      id: 'startFromLatest',
+      title: 'Start From Now',
+      type: 'dropdown',
+      options: [
+        { label: 'No, return existing items first', id: 'false' },
+        { label: 'Yes, only track new changes', id: 'true' },
+      ],
+      value: () => 'false',
+      condition: { field: 'operation', value: [...SHAREPOINT_V2_CHANGES_OPERATIONS] },
+      mode: 'advanced',
+    },
+    {
+      id: 'linkType',
+      title: 'Link Type',
+      type: 'dropdown',
+      options: [
+        { label: 'View', id: 'view' },
+        { label: 'Edit', id: 'edit' },
+      ],
+      value: () => 'view',
+      condition: { field: 'operation', value: 'sharepoint_create_sharing_link' },
+    },
+    {
+      id: 'linkScope',
+      title: 'Who Can Use It',
+      type: 'dropdown',
+      options: [
+        { label: 'Organization default', id: 'default' },
+        { label: 'People in the organization', id: 'organization' },
+        { label: 'Only people given access', id: 'users' },
+        { label: 'Anyone with the link', id: 'anonymous' },
+      ],
+      value: () => 'default',
+      condition: { field: 'operation', value: 'sharepoint_create_sharing_link' },
+    },
+    {
+      id: 'expirationDateTime',
+      title: 'Expires',
+      type: 'short-input',
+      placeholder: 'ISO 8601 date and time (e.g., 2026-12-31T23:59:59Z)',
+      condition: { field: 'operation', value: 'sharepoint_create_sharing_link' },
+      mode: 'advanced',
+    },
+    {
+      id: 'recipients',
+      title: 'Recipients',
+      type: 'short-input',
+      placeholder: 'Comma-separated email addresses',
+      condition: { field: 'operation', value: 'sharepoint_grant_access' },
+      required: { field: 'operation', value: 'sharepoint_grant_access' },
+    },
+    {
+      id: 'roles',
+      title: 'Access',
+      type: 'dropdown',
+      options: [
+        { label: 'Read', id: 'read' },
+        { label: 'Write', id: 'write' },
+      ],
+      value: () => 'read',
+      condition: { field: 'operation', value: 'sharepoint_grant_access' },
+    },
+    {
+      id: 'message',
+      title: 'Invitation Message',
+      type: 'long-input',
+      placeholder: 'Optional message for the invitation email',
+      condition: { field: 'operation', value: 'sharepoint_grant_access' },
+      mode: 'advanced',
+    },
+    {
+      id: 'sendInvitation',
+      title: 'Send Invitation Email',
+      type: 'dropdown',
+      options: [
+        { label: 'Yes', id: 'true' },
+        { label: 'No', id: 'false' },
+      ],
+      value: () => 'true',
+      condition: { field: 'operation', value: 'sharepoint_grant_access' },
+      mode: 'advanced',
+    },
+    {
+      id: 'requireSignIn',
+      title: 'Require Sign-In',
+      type: 'dropdown',
+      options: [
+        { label: 'Yes', id: 'true' },
+        { label: 'No', id: 'false' },
+      ],
+      value: () => 'true',
+      condition: { field: 'operation', value: 'sharepoint_grant_access' },
+      mode: 'advanced',
+    },
+    {
+      id: 'permissionId',
+      title: 'Permission ID',
+      type: 'short-input',
+      placeholder: 'Permission ID from List Permissions',
+      condition: { field: 'operation', value: 'sharepoint_remove_permission' },
+      required: { field: 'operation', value: 'sharepoint_remove_permission' },
+    },
+    {
+      id: 'comment',
+      title: 'Check-In Comment',
+      type: 'short-input',
+      placeholder: 'Optional comment saved with the version',
+      condition: { field: 'operation', value: 'sharepoint_check_in_file' },
+    },
+    {
+      id: 'publish',
+      title: 'Publish Major Version',
+      type: 'dropdown',
+      options: [
+        { label: 'No', id: 'false' },
+        { label: 'Yes', id: 'true' },
+      ],
+      value: () => 'false',
+      condition: { field: 'operation', value: 'sharepoint_check_in_file' },
+      mode: 'advanced',
+    },
+    {
+      id: 'versionId',
+      title: 'Version ID',
+      type: 'short-input',
+      placeholder: 'Version ID from List File Versions (e.g., 2.0)',
+      condition: { field: 'operation', value: 'sharepoint_restore_version' },
+      required: { field: 'operation', value: 'sharepoint_restore_version' },
+    },
+    {
+      id: 'destinationDriveId',
+      title: 'Destination Library ID',
+      type: 'short-input',
+      placeholder: 'Leave empty to copy within the same library',
+      condition: { field: 'operation', value: 'sharepoint_copy_item' },
+      mode: 'advanced',
+    },
+    {
+      id: 'destinationFolderId',
+      title: 'Destination Folder ID',
+      type: 'short-input',
+      placeholder: 'ID of the folder to copy or move into',
+      condition: {
+        field: 'operation',
+        value: ['sharepoint_copy_item', 'sharepoint_move_item'],
+      },
+      required: { field: 'operation', value: 'sharepoint_copy_item' },
+    },
+    {
+      id: 'newName',
+      title: 'New Name',
+      type: 'short-input',
+      placeholder: 'Optional new name (e.g., final-report.docx)',
+      condition: {
+        field: 'operation',
+        value: ['sharepoint_copy_item', 'sharepoint_move_item'],
+      },
+    },
+    {
+      id: 'conflictBehavior',
+      title: 'If the Name Is Taken',
+      type: 'dropdown',
+      options: [
+        { label: 'Fail', id: 'fail' },
+        { label: 'Replace (files only)', id: 'replace' },
+        { label: 'Rename', id: 'rename' },
+      ],
+      value: () => 'fail',
+      condition: { field: 'operation', value: 'sharepoint_copy_item' },
+      mode: 'advanced',
+    },
+    {
+      id: 'columnDefinition',
+      title: 'Column Definition',
+      type: 'code',
+      language: 'json',
+      placeholder: '{"name": "Status", "text": {}}',
+      condition: { field: 'operation', value: 'sharepoint_create_column' },
+      required: { field: 'operation', value: 'sharepoint_create_column' },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a Microsoft Graph SharePoint columnDefinition JSON object from the user's description.
+
+It must include "name" and exactly one type facet, for example {"name": "Status", "choice": {"choices": ["Open", "Closed"]}}, {"name": "Amount", "number": {}}, {"name": "Due", "dateTime": {}} or {"name": "Notes", "text": {"allowMultipleLines": true}}.
+
+Return ONLY the JSON object - no explanations, no markdown, no extra text.`,
+        placeholder: 'Describe the column you want to add...',
+        generationType: 'json-object',
+      },
     },
     {
       id: 'folderPath',
@@ -1419,7 +1814,16 @@ Return ONLY the JSON object - no explanations, no markdown, no extra text.`,
       placeholder: 'Paste the @odata.nextLink URL from a previous result',
       condition: {
         field: 'operation',
-        value: ['sharepoint_read_page', 'sharepoint_list_sites', 'sharepoint_get_list'],
+        value: [
+          'sharepoint_read_page',
+          'sharepoint_list_sites',
+          'sharepoint_get_list',
+          'sharepoint_list_drives',
+          'sharepoint_list_folder',
+          'sharepoint_search_files',
+          'sharepoint_list_permissions',
+          'sharepoint_list_versions',
+        ],
       },
       mode: 'advanced',
     },
@@ -1499,6 +1903,7 @@ Return ONLY the JSON object - no explanations, no markdown, no extra text.`,
             toolCallArg(context, cleanString(result.selectFields))
         }
         result.itemSelectFields = undefined
+        if (result.linkScope === 'default') result.linkScope = undefined
 
         if (columnDefinitions && operation === 'sharepoint_create_list') {
           result.pageContent = columnDefinitions
@@ -1547,6 +1952,31 @@ Return ONLY the JSON object - no explanations, no markdown, no extra text.`,
     folderPath: { type: 'string', description: 'Folder path for file upload' },
     fileName: { type: 'string', description: 'File name override' },
     files: { type: 'json', description: 'Files to upload' },
+    folderId: { type: 'string', description: 'Folder (drive item) ID to list' },
+    searchText: { type: 'string', description: 'Search query text' },
+    entityTypes: { type: 'string', description: 'Types to search (driveItem, listItem, ...)' },
+    from: { type: 'number', description: 'Search result offset' },
+    size: { type: 'number', description: 'Number of search results' },
+    region: { type: 'string', description: 'Search region for app-only connections' },
+    deltaLink: { type: 'string', description: 'deltaLink or nextPageUrl from a previous run' },
+    startFromLatest: { type: 'boolean', description: 'Track only changes from now on' },
+    linkType: { type: 'string', description: 'Sharing link type (view or edit)' },
+    linkScope: { type: 'string', description: 'Sharing link scope' },
+    expirationDateTime: { type: 'string', description: 'Sharing link expiration' },
+    recipients: { type: 'string', description: 'Comma-separated recipient emails' },
+    roles: { type: 'string', description: 'Access to grant (read or write)' },
+    message: { type: 'string', description: 'Invitation message' },
+    sendInvitation: { type: 'boolean', description: 'Whether to send an invitation email' },
+    requireSignIn: { type: 'boolean', description: 'Whether recipients must sign in' },
+    permissionId: { type: 'string', description: 'Permission ID' },
+    comment: { type: 'string', description: 'Check-in comment' },
+    publish: { type: 'boolean', description: 'Check in as a published version' },
+    versionId: { type: 'string', description: 'File version ID' },
+    destinationDriveId: { type: 'string', description: 'Destination library ID' },
+    destinationFolderId: { type: 'string', description: 'Destination folder ID' },
+    newName: { type: 'string', description: 'New name for a copied or moved item' },
+    conflictBehavior: { type: 'string', description: 'Name conflict behavior for copies' },
+    columnDefinition: { type: 'json', description: 'Microsoft Graph columnDefinition' },
   },
   outputs: {
     site: {
@@ -1588,7 +2018,46 @@ Return ONLY the JSON object - no explanations, no markdown, no extra text.`,
     items: {
       type: 'json',
       description:
-        'Array of SharePoint list items (id, fields, webUrl, createdDateTime, lastModifiedDateTime, createdBy, lastModifiedBy)',
+        'Array of SharePoint list items, files or folders, or changed items (for Get Changes)',
+    },
+    drives: {
+      type: 'json',
+      description: 'Array of document libraries (id, name, description, driveType, webUrl)',
+    },
+    hits: {
+      type: 'json',
+      description: 'Array of search results (hitId, rank, summary, resource)',
+    },
+    total: { type: 'number', description: 'Estimated total number of search matches' },
+    moreResultsAvailable: {
+      type: 'boolean',
+      description: 'Whether more search results exist past this page',
+    },
+    deltaLink: {
+      type: 'string',
+      description: 'Save and pass to the next Get Changes run to read only newer changes',
+    },
+    permission: {
+      type: 'json',
+      description: 'Sharing permission (id, roles, link.webUrl, grantedToV2, expirationDateTime)',
+    },
+    permissions: {
+      type: 'json',
+      description: 'Array of permissions (id, roles, link, grantedToV2, inheritedFrom)',
+    },
+    permissionId: { type: 'string', description: 'ID of the removed permission' },
+    checkedOut: { type: 'boolean', description: 'Whether the file is checked out' },
+    versions: {
+      type: 'json',
+      description: 'Array of file versions (id, lastModifiedDateTime, size, lastModifiedBy)',
+    },
+    restored: { type: 'boolean', description: 'Whether the version was restored' },
+    versionId: { type: 'string', description: 'ID of the restored version' },
+    sourceItemId: { type: 'string', description: 'ID of the item being copied' },
+    monitorUrl: { type: 'string', description: 'URL reporting the progress of a copy' },
+    column: {
+      type: 'json',
+      description: 'Created list column (id, name, displayName, type facet)',
     },
     deleted: { type: 'boolean', description: 'Whether the item/page/file was deleted' },
     driveItem: {

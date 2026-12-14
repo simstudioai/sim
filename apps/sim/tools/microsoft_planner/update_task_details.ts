@@ -1,14 +1,71 @@
 import { createLogger } from '@sim/logger'
+import { generateId } from '@sim/utils/id'
+import { isRecordLike } from '@sim/utils/object'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   MicrosoftPlannerToolParams,
   MicrosoftPlannerUpdateTaskDetailsResponse,
   PlannerTaskDetails,
 } from '@/tools/microsoft_planner/types'
+import { parsePlannerIdList, parsePlannerTitleList } from '@/tools/microsoft_planner/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('MicrosoftPlannerUpdateTaskDetails')
+
+const CHECKLIST_ITEM_TYPE = 'microsoft.graph.plannerChecklistItem'
+
+function parseRawChecklist(value: unknown): Record<string, unknown> {
+  let parsed: unknown = value
+  if (typeof value === 'string') {
+    try {
+      parsed = JSON.parse(value)
+    } catch {
+      throw new Error('Checklist must be valid JSON')
+    }
+  }
+  if (!isRecordLike(parsed)) {
+    throw new Error('Checklist must be a JSON object keyed by checklist item ID')
+  }
+  return parsed
+}
+
+/**
+ * Builds the checklist PATCH value from the raw `checklist` JSON plus the typed add, check,
+ * uncheck, and remove lists. Returns undefined when none were given. An item ID may appear in only
+ * one of them, so a request never both edits and deletes the same item.
+ */
+function buildChecklist(params: MicrosoftPlannerToolParams): Record<string, unknown> | undefined {
+  const hasRawChecklist = Boolean(params.checklist)
+  const checklist: Record<string, unknown> = hasRawChecklist
+    ? { ...parseRawChecklist(params.checklist) }
+    : {}
+
+  const setItem = (itemId: string, value: unknown) => {
+    if (Object.hasOwn(checklist, itemId)) {
+      throw new Error(`Checklist item ${itemId} is changed more than once in this update`)
+    }
+    checklist[itemId] = value
+  }
+
+  for (const itemId of parsePlannerIdList(params.checkChecklistItemIds)) {
+    setItem(itemId, { '@odata.type': CHECKLIST_ITEM_TYPE, isChecked: true })
+  }
+  for (const itemId of parsePlannerIdList(params.uncheckChecklistItemIds)) {
+    setItem(itemId, { '@odata.type': CHECKLIST_ITEM_TYPE, isChecked: false })
+  }
+  for (const itemId of parsePlannerIdList(params.removeChecklistItemIds)) {
+    setItem(itemId, null)
+  }
+  for (const title of parsePlannerTitleList(params.addChecklistItems)) {
+    setItem(generateId(), { '@odata.type': CHECKLIST_ITEM_TYPE, title, isChecked: false })
+  }
+
+  if (!hasRawChecklist && Object.keys(checklist).length === 0) {
+    return undefined
+  }
+  return checklist
+}
 
 export const updateTaskDetailsTool: ToolConfig<
   MicrosoftPlannerToolParams,
@@ -17,7 +74,7 @@ export const updateTaskDetailsTool: ToolConfig<
   id: 'microsoft_planner_update_task_details',
   name: 'Update Microsoft Planner Task Details',
   description:
-    'Update task details including description, checklist items, and references in Microsoft Planner',
+    'Update task details in Microsoft Planner: description, checklist items (add, check, uncheck, or remove), references, and preview type',
   version: '1.0',
   effect: 'write',
   errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
@@ -57,6 +114,38 @@ export const updateTaskDetailsTool: ToolConfig<
       required: false,
       visibility: 'user-only',
       description: 'Checklist items as a JSON object',
+    },
+    addChecklistItems: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Titles of new checklist items to add, as an array or one title per line (e.g., ["Draft outline", "Send for review"])',
+      items: { type: 'string' },
+    },
+    checkChecklistItemIds: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'IDs of existing checklist items to mark as checked, as an array or a comma-separated string (IDs are the checklist keys from Get Task Details)',
+      items: { type: 'string' },
+    },
+    uncheckChecklistItemIds: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'IDs of existing checklist items to mark as unchecked, as an array or a comma-separated string',
+      items: { type: 'string' },
+    },
+    removeChecklistItemIds: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'IDs of existing checklist items to remove, as an array or a comma-separated string',
+      items: { type: 'string' },
     },
     references: {
       type: 'object',
@@ -131,13 +220,9 @@ export const updateTaskDetailsTool: ToolConfig<
         body.description = params.description
       }
 
-      if (params.checklist) {
-        try {
-          body.checklist =
-            typeof params.checklist === 'string' ? JSON.parse(params.checklist) : params.checklist
-        } catch {
-          throw new Error('Checklist must be valid JSON')
-        }
+      const checklist = buildChecklist(params)
+      if (checklist) {
+        body.checklist = checklist
       }
 
       if (params.references) {

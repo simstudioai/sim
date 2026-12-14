@@ -113,7 +113,8 @@ const adminDashboardProvisioningSchema = z.object({
   invoiceAmountUsd: z.number(),
   billingInterval: adminDashboardBillingIntervalSchema,
   reportingPeriodAnchorDate: z.string().nullable(),
-  usageLimitDollars: creditAlignedDollarAmountSchema,
+  /** Credits over 200 in floating point, so large limits are not exact $0.005 multiples. */
+  usageLimitDollars: dollarAmountSchema,
   seats: z.number().int().positive(),
   concurrencyLimit: z.number().int().positive().max(MAX_BILLING_CONCURRENCY_LIMIT),
   workflowExecutionTimeoutSeconds: z
@@ -163,28 +164,22 @@ export const adminDashboardOrganizationSummarySchema = z.object({
 })
 
 const adminDashboardOrganizationDetailSchema = adminDashboardOrganizationSummarySchema.extend({
+  /**
+   * The requested values echo the subscription's stored metadata unchecked, so a legacy
+   * out-of-range value must not fail the whole organization read.
+   */
   configurationUpdate: z
     .object({
       id: z.string(),
       status: z.enum(['pending', 'processing', 'failed']),
-      requestedUsageLimitDollars: dollarAmountSchema.nullable(),
+      requestedUsageLimitDollars: z.number().nullable(),
       requestedReportingPeriodInterval: adminDashboardBillingIntervalSchema.nullable(),
-      requestedReportingPeriodAnchorDate: adminDashboardDateOnlySchema.nullable(),
-      requestedSeats: z.number().int().positive().nullable(),
+      requestedReportingPeriodAnchorDate: z.string().nullable(),
+      requestedSeats: z.number().int().nullable(),
       requestedSelfServe: z.boolean().nullable(),
-      requestedSeatPriceUsd: z.number().positive().nullable(),
-      requestedConcurrencyLimit: z
-        .number()
-        .int()
-        .positive()
-        .max(MAX_BILLING_CONCURRENCY_LIMIT)
-        .nullable(),
-      requestedWorkflowExecutionTimeoutSeconds: z
-        .number()
-        .int()
-        .positive()
-        .max(MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS)
-        .nullable(),
+      requestedSeatPriceUsd: z.number().nullable(),
+      requestedConcurrencyLimit: z.number().int().nullable(),
+      requestedWorkflowExecutionTimeoutSeconds: z.number().int().nullable(),
       providerAccepted: z.boolean(),
       retryable: z.boolean(),
       error: z.string().nullable(),

@@ -1,39 +1,21 @@
-import { getErrorMessage } from '@sim/utils/errors'
-import { NextResponse } from 'next/server'
+import { getWorkspaceMoveOperationUseCase } from '@/lib/admin/dashboard-workspace-moves'
 import { adminDashboardWorkspaceMoveOperationContract } from '@/lib/api/contracts/v1/admin'
-import { parseRequest } from '@/lib/api/server'
-import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { getWorkspaceMoveOperation, WorkspaceMoveError } from '@/lib/workspaces/admin-move'
-import { withFullAdminAuthParams } from '@/app/api/v1/admin/middleware'
-import { adminBadRequestResponse, adminInternalErrorResponse } from '@/app/api/v1/admin/responses'
+import { adminErrorPolicy, adminRoute } from '@/lib/api/server/admin'
+import { defineInternalJsonRoute } from '@/lib/api/server/routes'
 
-interface RouteParams {
-  id: string
-  operationId: string
-}
-
-export const GET = withRouteHandler(
-  withFullAdminAuthParams<RouteParams>(async (request, context) => {
-    const parsed = await parseRequest(
-      adminDashboardWorkspaceMoveOperationContract,
-      request,
-      context
-    )
-    if (!parsed.success) return parsed.response
-    try {
-      return NextResponse.json({
-        data: await getWorkspaceMoveOperation(
-          parsed.data.params.id,
-          parsed.data.query.destinationOrganizationId,
-          parsed.data.query.expectedOwnerId,
-          parsed.data.params.operationId
-        ),
-      })
-    } catch (error) {
-      if (error instanceof WorkspaceMoveError) return adminBadRequestResponse(error.message)
-      return adminInternalErrorResponse(
-        getErrorMessage(error, 'Could not load the workspace-move operation')
-      )
-    }
-  })
-)
+export const GET = defineInternalJsonRoute({
+  ...adminRoute,
+  contract: adminDashboardWorkspaceMoveOperationContract,
+  operation: getWorkspaceMoveOperationUseCase.operation,
+  useCase: getWorkspaceMoveOperationUseCase,
+  headSafe: false,
+  errorPolicy: adminErrorPolicy('Could not load the workspace-move operation', {
+    exposeUnclassified: true,
+  }),
+  mapInput: ({ params, query }) => ({
+    workspaceId: params.id,
+    destinationOrganizationId: query.destinationOrganizationId,
+    expectedOwnerId: query.expectedOwnerId,
+    operationId: params.operationId,
+  }),
+})

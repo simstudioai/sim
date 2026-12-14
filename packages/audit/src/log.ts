@@ -6,6 +6,8 @@ import { generateShortId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import type { AuditActionType, AuditResourceTypeValue } from './types'
 
+/** The audit actor id every Admin API action records; it has no user row and reads as "Admin API". */
+export const ADMIN_API_ACTOR_ID = 'admin-api'
 const logger = createLogger('AuditLog')
 const clientIpResolver = createClientIpResolver(process.env.AUTH_TRUSTED_PROXIES)
 
@@ -217,14 +219,14 @@ async function resolveAuditActor(
         actorName = row.name ?? undefined
         actorEmail = row.email ?? undefined
       } else {
-        actorName = actorId === 'admin-api' ? 'Admin API' : 'System'
+        actorName = actorId === ADMIN_API_ACTOR_ID ? 'Admin API' : 'System'
         actorId = null
       }
     } catch (error) {
       // Couldn't confirm the user exists — null the FK so the insert can't violate
       // it (system actor like 'admin-api', or a deleted user); the label remains.
       logger.warn('Failed to resolve actor info', { error, actorId })
-      actorName = actorId === 'admin-api' ? 'Admin API' : 'System'
+      actorName = actorId === ADMIN_API_ACTOR_ID ? 'Admin API' : 'System'
       actorId = null
     }
   }

@@ -70,17 +70,17 @@ export function RemoveMemberDialog({
       title={title}
       text={
         isSelfRemoval
-          ? 'Are you sure you want to leave this organization? You will lose access to all team resources. This action cannot be undone.'
+          ? 'Leave this organization? You will lose access to all team resources. This cannot be undone.'
           : isExternalRemoval
             ? [
-                'Are you sure you want to remove ',
+                'Remove ',
                 { text: memberName, bold: true },
-                ' from all organization workspaces? Their workspace access and workspace credential access will be revoked. This action cannot be undone.',
+                ' from all organization workspaces? Their workspace access and workspace credential access will be revoked. This cannot be undone.',
               ]
             : [
-                'Are you sure you want to remove ',
+                'Remove ',
                 { text: memberName, bold: true },
-                ' from the team? This action cannot be undone.',
+                ' from the team? This cannot be undone.',
               ]
       }
       confirm={{

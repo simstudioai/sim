@@ -39,7 +39,11 @@ import {
 } from '@/providers/file-attachments.server'
 import { isEvaluationModel, isKnownModelId, supportsTemperature } from '@/providers/models'
 import { getProviderExecutor } from '@/providers/registry'
-import { addSettledCost, recordJournaledModelCost } from '@/providers/run-usage-limit'
+import {
+  addSettledCost,
+  recordJournaledModelCost,
+  releaseHeldCallCost,
+} from '@/providers/run-usage-limit'
 import {
   type ProviderRuntimeContext,
   runWithProviderRuntimeContext,
@@ -443,6 +447,9 @@ export async function executeProviderRequest(
         uploadRemovals
       )
       return await provider.executeRequest(modelSafeRequest)
+    } catch (error) {
+      await releaseHeldCallCost(requestRuntimeContext)
+      throw error
     } finally {
       if (runtimeContext?.executionContext?.sideEffects) {
         await Promise.all(uploadRemovals.map((remove) => remove()))

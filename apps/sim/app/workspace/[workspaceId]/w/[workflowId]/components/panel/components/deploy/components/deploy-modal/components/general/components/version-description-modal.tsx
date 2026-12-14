@@ -123,9 +123,9 @@ export function VersionDescriptionModal({
       <ChipModal
         open={open}
         onOpenChange={(openState) => !openState && handleCloseAttempt()}
-        srTitle='Version Description'
+        srTitle='Version description'
       >
-        <ChipModalHeader onClose={() => handleCloseAttempt()}>Version Description</ChipModalHeader>
+        <ChipModalHeader onClose={() => handleCloseAttempt()}>Version description</ChipModalHeader>
         <ChipModalBody>
           <ChipModalField
             type='custom'
@@ -144,7 +144,7 @@ export function VersionDescriptionModal({
             <RichMarkdownField
               value={description}
               onChange={setDescription}
-              placeholder='Describe the changes in this deployment version...'
+              placeholder='Describe the changes in this version...'
               minHeight={240}
               maxHeight={420}
               disabled={isGenerating}
@@ -179,12 +179,12 @@ export function VersionDescriptionModal({
       <ChipConfirmModal
         open={showUnsavedChangesAlert}
         onOpenChange={setShowUnsavedChangesAlert}
-        srTitle='Unsaved Changes'
-        title='Unsaved Changes'
-        text='You have unsaved changes. Are you sure you want to discard them?'
+        srTitle='Unsaved changes'
+        title='Unsaved changes'
+        text='Discard unsaved changes?'
         dismissLabel='Keep editing'
         confirm={{
-          label: 'Discard Changes',
+          label: 'Discard changes',
           onClick: handleDiscardChanges,
         }}
       />

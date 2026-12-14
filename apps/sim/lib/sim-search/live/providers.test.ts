@@ -85,6 +85,33 @@ describe('native search endpoints', () => {
     ).rejects.toThrow('limited to 256 characters')
     expect(api.json).not.toHaveBeenCalled()
   })
+  it('finds a GitHub issue for a question whose common words the issue lacks', async () => {
+    const api = client()
+    const issue = {
+      number: 7,
+      title: 'GitLab group search permissions',
+      body: 'Handle access checks.',
+    }
+    // GitHub search as it runs: an item matches only when it holds every word besides qualifiers.
+    api.json.mockImplementation(async (_path, options) => {
+      const words = String(options?.query?.q ?? '')
+        .split(/\s+/)
+        .filter((word) => !word.includes(':'))
+        .map((word) => word.toLowerCase())
+      const text = `${issue.title} ${issue.body}`.toLowerCase()
+      const items = words.every((word) => text.includes(word)) ? [issue] : []
+      return { items, total_count: items.length }
+    })
+    const result = await searchGitHub(api, {
+      ...input,
+      native: {
+        provider: 'github',
+        query: 'repo:org/repo is:issue how does the gitlab group search handle permissions?',
+        kind: 'issues',
+      },
+    })
+    expect(result.documents.map(({ id }) => id)).toEqual(['7'])
+  })
   it('keeps GitHub qualifiers outside the grouped text of a dated search', async () => {
     const api = client()
     api.json.mockImplementation(async (path) =>

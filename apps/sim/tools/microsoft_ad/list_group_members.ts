@@ -3,7 +3,12 @@ import type {
   MicrosoftAdListGroupMembersResponse,
 } from '@/tools/microsoft_ad/types'
 import { MEMBER_OUTPUT_PROPERTIES } from '@/tools/microsoft_ad/types'
-import { mapDirectoryObjectMember } from '@/tools/microsoft_ad/utils'
+import {
+  buildGraphCollectionUrl,
+  DIRECTORY_OBJECT_MEMBER_SELECT,
+  isTrueFlag,
+  mapDirectoryObjectMember,
+} from '@/tools/microsoft_ad/utils'
 import { assertGraphNextPageUrlForCollection, getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -35,6 +40,13 @@ export const listGroupMembersTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Group ID. Not needed when Next Page is provided to fetch a later page.',
     },
+    transitive: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Include members of nested groups (transitiveMembers). Defaults to direct members only.',
+    },
     top: {
       type: 'number',
       required: false,
@@ -51,12 +63,18 @@ export const listGroupMembersTool: ToolConfig<
   },
   request: {
     url: (params) => {
-      if (params.nextLink) return assertGraphNextPageUrlForCollection(params.nextLink, ['members'])
+      if (params.nextLink)
+        return assertGraphNextPageUrlForCollection(params.nextLink, [
+          'members',
+          'transitiveMembers',
+        ])
       const groupId = params.groupId?.trim()
       if (!groupId) throw new Error('Group ID is required')
-      const queryParts = ['$select=id,displayName,mail,userPrincipalName']
-      if (params.top) queryParts.push(`$top=${params.top}`)
-      return `https://graph.microsoft.com/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}/members?${queryParts.join('&')}`
+      const relationship = isTrueFlag(params.transitive) ? 'transitiveMembers' : 'members'
+      return buildGraphCollectionUrl(
+        `groups/${safeUrlPathSegment(groupId, 'groupId')}/${relationship}`,
+        { select: DIRECTORY_OBJECT_MEMBER_SELECT, top: params.top }
+      )
     },
     method: 'GET',
     headers: (params) => ({

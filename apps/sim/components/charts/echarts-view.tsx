@@ -72,7 +72,7 @@ export function EChartsView({
     } catch (error) {
       controllerRef.current?.dispose()
       controllerRef.current = null
-      setStatus({ theme: resolvedTheme, error: getErrorMessage(error, 'Unable to render chart') })
+      setStatus({ theme: resolvedTheme, error: getErrorMessage(error, 'Failed to load chart') })
     }
   })
   const onChartReady = useEffectEvent((chart: EChartsType) => applyOption(chart, optionKey))
@@ -108,7 +108,7 @@ export function EChartsView({
           chartRef.current = null
           setStatus({
             theme: resolvedTheme,
-            error: getErrorMessage(error, 'Unable to render chart'),
+            error: getErrorMessage(error, 'Failed to load chart'),
           })
         }
       })
@@ -141,7 +141,7 @@ export function EChartsView({
           role='status'
           className='absolute inset-0 grid place-items-center bg-[var(--bg)] text-[var(--text-muted)] text-caption'
         >
-          Loading chart…
+          Loading chart...
         </div>
       )}
       {current?.error && (

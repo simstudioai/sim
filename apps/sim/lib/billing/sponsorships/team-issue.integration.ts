@@ -2049,7 +2049,7 @@ describe('issuing against state that changed underneath it', () => {
     expect(response.status).toBe(400)
     expect(await response.json()).toMatchObject({
       error: {
-        code: 'VALIDATION',
+        code: 'BAD_REQUEST',
         message: expect.stringContaining('Organization already has a subscription'),
       },
     })

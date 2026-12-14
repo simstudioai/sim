@@ -1,11 +1,8 @@
 import { z } from 'zod'
-import {
-  type ContractBody,
-  type ContractJsonResponse,
-  defineRouteContract,
-} from '@/lib/api/contracts/types'
+import { type ContractBody, defineRouteContract } from '@/lib/api/contracts/types'
 import {
   adminV1IdParamsSchema,
+  adminV1QueryIntegerOr,
   adminV1QueryStringSchema,
   lastQueryValue,
 } from '@/lib/api/contracts/v1/admin/shared'
@@ -23,16 +20,10 @@ const adminV1OutboxQuerySchema = z.object({
       .default('dead_letter')
   ),
   eventType: adminV1QueryStringSchema.transform((value) => value ?? null),
-  limit: z
-    .preprocess((value) => {
-      const queryValue = lastQueryValue(value)
-      return typeof queryValue === 'string' ? Number.parseInt(queryValue, 10) : queryValue
-    }, z.number().int().catch(100))
-    .catch(100)
-    .transform((limit) => {
-      if (!Number.isFinite(limit) || limit <= 0) return 100
-      return Math.min(500, Math.max(1, limit))
-    }),
+  limit: adminV1QueryIntegerOr(100).transform((limit) => {
+    if (limit <= 0) return 100
+    return Math.min(500, Math.max(1, limit))
+  }),
 })
 
 const adminV1OutboxListResultSchema = z.object({
@@ -115,6 +106,3 @@ export const adminV1ResolveOutboxEventContract = defineRouteContract({
 })
 
 export type AdminV1ResolveOutboxEventBody = ContractBody<typeof adminV1ResolveOutboxEventContract>
-export type AdminV1ResolveOutboxEventResponse = ContractJsonResponse<
-  typeof adminV1ResolveOutboxEventContract
->

@@ -321,7 +321,7 @@ export interface EnterpriseIssuancePreflight {
     defaultSelectedIds: string[]
     defaultSelectedWorkspaces: Array<{ id: string; name: string; archived: boolean }>
     includesAllEligible: boolean
-    limit: number
+    limit: typeof MAX_ISSUANCE_WORKSPACE_SELECTION
   }
   billingPreview: {
     reportingPeriod: {

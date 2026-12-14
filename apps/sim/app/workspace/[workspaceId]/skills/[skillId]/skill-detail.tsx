@@ -49,7 +49,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   const { data: skills = [], isPending, isPlaceholderData } = useSkills(workspaceId)
   // `keepPreviousData` carries the old cache entry across a workspace-id change,
   // so another workspace's list can read as success with no match — treat that as
-  // loading so the detail never flashes "Skill not found."
+  // loading so the detail never flashes "Skill not found"
   const skillsLoading = isPending || isPlaceholderData
   const updateSkill = useUpdateSkill()
   const deleteSkill = useDeleteSkill()
@@ -128,8 +128,8 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
       if (isSkillNameConflictError(error)) {
         setErrors({ name: getErrorMessage(error, 'This skill name is already taken.') })
       } else {
-        toast.error("Couldn't save skill", {
-          description: getErrorMessage(error, 'Please try again in a moment.'),
+        toast.error('Failed to save skill', {
+          description: getErrorMessage(error, 'Try again.'),
         })
       }
       logger.error('Failed to save skill', error)
@@ -147,8 +147,8 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
       router.replace(skillsHref)
     } catch (error) {
       guard.rearm()
-      toast.error("Couldn't delete skill", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+      toast.error('Failed to delete skill', {
+        description: getErrorMessage(error, 'Try again.'),
       })
       logger.error('Failed to delete skill', error)
     }
@@ -196,11 +196,11 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
 
   // A delete is optimistic and settles before `router.replace` commits, so the row
   // is gone for a few frames while this surface is still mounted — hold the loading
-  // frame through both phases instead of flashing "Skill not found." on the way out.
+  // frame through both phases instead of flashing "Skill not found" on the way out.
   if ((skillsLoading || deleteSkill.isPending || deleteSkill.isSuccess) && !skill) {
     return (
       <CredentialDetailLayout back={back} actions={actions}>
-        <SettingsEmptyState variant='inline'>Loading…</SettingsEmptyState>
+        <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
       </CredentialDetailLayout>
     )
   }
@@ -208,7 +208,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   if (!skill) {
     return (
       <CredentialDetailLayout back={back} actions={actions}>
-        <SettingsEmptyState variant='inline'>Skill not found.</SettingsEmptyState>
+        <SettingsEmptyState variant='inline'>Skill not found</SettingsEmptyState>
       </CredentialDetailLayout>
     )
   }
@@ -218,7 +218,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
     ? null
     : isBuiltin
       ? 'Built-in skills are read-only'
-      : 'You need to be a skill editor to edit this skill'
+      : 'Only skill editors can edit this skill'
 
   return (
     <>
@@ -259,13 +259,9 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={setShowDeleteConfirm}
-        srTitle='Delete Skill'
-        title='Delete Skill'
-        text={[
-          'Are you sure you want to delete ',
-          { text: skill.name, bold: true },
-          '? This action cannot be undone.',
-        ]}
+        srTitle='Delete skill'
+        title='Delete skill'
+        text={['Delete ', { text: skill.name, bold: true }, '? This cannot be undone.']}
         confirm={{
           label: 'Delete',
           onClick: handleConfirmDelete,

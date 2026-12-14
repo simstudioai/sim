@@ -193,7 +193,7 @@ jobs:
           bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const setting of ["log_lock_waits = on", "deadlock_timeout = 1000", "log_min_duration_statement = 20000", "max_connections = 500"]) await sql.unsafe(`ALTER SYSTEM SET ${setting}`); await sql.end()'
           # max_connections takes effect only on restart.
           docker restart "$POSTGRES_CONTAINER"
-          for attempt in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             docker exec "$POSTGRES_CONTAINER" pg_isready -h 127.0.0.1 -U postgres -d sim_test && break
             sleep 1
           done
@@ -694,7 +694,7 @@ jobs:
   lint:
     name: lint
     needs: changes
-    runs-on: &runner-4vcpu ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 11 # p95 5.9 min, slowest 8.3
 
     steps:
@@ -899,7 +899,8 @@ jobs:
     name: test-types
     needs: changes
     if: needs.changes.outputs.test_app == 'true'
-    runs-on: *runner-4vcpu
+    # For its memory: compiling every test file at once outgrew the 4 vCPU runner's.
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 8 # p95 4.0 min, slowest 5.2
 
     steps:

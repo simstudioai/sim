@@ -84,9 +84,7 @@ export function ScheduleInfo({ blockId, isPreview = false }: ScheduleInfoProps) 
             </p>
           )}
           {redeployMutation.isError && (
-            <p className='text-[var(--text-error)] text-caption'>
-              Failed to redeploy. Please try again.
-            </p>
+            <p className='text-[var(--text-error)] text-caption'>Failed to redeploy. Try again.</p>
           )}
         </div>
       )}

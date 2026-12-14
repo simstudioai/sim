@@ -14,6 +14,7 @@ import { getRateLimitHeaders } from '@/lib/api/server/rate-limit-context'
 import { ADMISSION_RETRY_AFTER_SECONDS } from '@/lib/core/admission/transient-failure'
 import { FILE_DELIVERY_CSP_PATH_PATTERN, getMainCSPPolicy } from '@/lib/core/security/csp'
 import { HttpError } from '@/lib/core/utils/http-error'
+import { maskPathCredential } from '@/lib/core/utils/logging'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { readResponseError } from '@/lib/core/utils/response-error'
 import { MAX_CALL_CHAIN_DEPTH, parseCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
@@ -51,7 +52,10 @@ interface RouteHandlerOptions {
    * one is logged at info rather than as a client error.
    */
   expectedStatuses?: readonly number[]
-  /** Masks a credential in the URL before the path reaches logs, analytics, and monitoring. */
+  /**
+   * Masks a credential in the URL before the path reaches logs, analytics, and monitoring, where
+   * the built-in `maskPathCredential` does not cover the route.
+   */
   maskLoggedPath?: (pathname: string) => string
   clientAbortResponse?: (context: RouteHandlerErrorContext) => NextResponse | Response
   typedErrorResponse?: (context: RouteHandlerTypedErrorContext) => NextResponse | Response
@@ -217,7 +221,7 @@ export function withRouteHandler<T>(
     const method = request?.method ?? 'UNKNOWN'
     const pathname =
       request?.nextUrl?.pathname ?? new URL(request?.url ?? '/', 'http://localhost').pathname
-    const path = options.maskLoggedPath?.(pathname) ?? pathname
+    const path = options.maskLoggedPath?.(pathname) ?? maskPathCredential(pathname)
     const traceId = traceIdFromTraceparent(request?.headers?.get?.('traceparent'))
     const requestContext = {
       requestId,

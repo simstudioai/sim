@@ -16,14 +16,12 @@ interface WorkflowsListProps {
   filteredExecutions: WorkflowExecutionItem[]
   expandedWorkflowId: string | null
   onToggleWorkflow: (workflowId: string) => void
-  searchQuery: string
 }
 
 function WorkflowsListInner({
   filteredExecutions,
   expandedWorkflowId,
   onToggleWorkflow,
-  searchQuery,
 }: WorkflowsListProps) {
   return (
     <div className='flex h-full flex-col overflow-hidden rounded-md bg-[var(--surface-2)] dark:bg-[var(--surface-1)]'>
@@ -35,7 +33,7 @@ function WorkflowsListInner({
           </span>
           <span className='flex-1 text-[var(--text-tertiary)] text-caption'>Logs</span>
           <span className='w-[100px] shrink-0 pl-4 text-[var(--text-tertiary)] text-caption'>
-            Success Rate
+            Success rate
           </span>
         </div>
       </div>
@@ -44,9 +42,7 @@ function WorkflowsListInner({
       <div className='min-h-0 flex-1 overflow-y-auto overflow-x-hidden'>
         {filteredExecutions.length === 0 ? (
           <div className='flex items-center justify-center py-8'>
-            <span className='text-[var(--text-secondary)] text-small'>
-              {searchQuery ? `No workflows found matching "${searchQuery}"` : 'No workflows found'}
-            </span>
+            <span className='text-[var(--text-secondary)] text-small'>No workflows found</span>
           </div>
         ) : (
           <div>

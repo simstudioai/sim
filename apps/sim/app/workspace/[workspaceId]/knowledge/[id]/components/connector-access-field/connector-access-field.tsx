@@ -207,13 +207,13 @@ export function ConnectorAccessField({
           (accountsQuery.isError ? (
             <SettingsQueryErrorState
               error={accountsQuery.error}
-              fallback='Could not check Slack setup'
+              fallback='Failed to check Slack setup'
               isRetrying={accountsQuery.isFetching}
               onRetry={() => void accountsQuery.refetch()}
               variant='inline'
             />
           ) : accountsQuery.isPending ? (
-            <SettingsEmptyState variant='inline'>Checking Slack setup…</SettingsEmptyState>
+            <SettingsEmptyState variant='inline'>Checking Slack setup...</SettingsEmptyState>
           ) : accountsQuery.isSuccess && !configured ? (
             <SlackMemberSetup
               scope={scope}

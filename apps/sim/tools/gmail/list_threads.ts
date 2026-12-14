@@ -1,4 +1,5 @@
-import { GMAIL_API_BASE } from '@/tools/gmail/utils'
+import { toBooleanFromInput } from '@sim/utils/coerce'
+import { clampGmailMaxResults, GMAIL_API_BASE, parseGmailIdList } from '@/tools/gmail/utils'
 import type { ToolConfig } from '@/tools/types'
 
 interface GmailListThreadsParams {
@@ -7,6 +8,7 @@ interface GmailListThreadsParams {
   pageToken?: string
   query?: string
   labelIds?: string
+  includeSpamTrash?: boolean
 }
 
 interface GmailListThreadsResponse {
@@ -66,13 +68,20 @@ export const gmailListThreadsV2Tool: ToolConfig<GmailListThreadsParams, GmailLis
         visibility: 'user-or-llm',
         description: 'Comma-separated label IDs to filter threads by',
       },
+      includeSpamTrash: {
+        type: 'boolean',
+        required: false,
+        visibility: 'user-or-llm',
+        description: 'Set to true to include threads from SPAM and TRASH in the results',
+      },
     },
 
     request: {
       url: (params: GmailListThreadsParams) => {
         const searchParams = new URLSearchParams()
-        if (params.maxResults) {
-          searchParams.append('maxResults', Number(params.maxResults).toString())
+        const maxResults = clampGmailMaxResults(params.maxResults)
+        if (maxResults) {
+          searchParams.append('maxResults', maxResults.toString())
         }
         if (params.pageToken) {
           searchParams.append('pageToken', params.pageToken)
@@ -80,11 +89,11 @@ export const gmailListThreadsV2Tool: ToolConfig<GmailListThreadsParams, GmailLis
         if (params.query) {
           searchParams.append('q', params.query)
         }
-        if (params.labelIds) {
-          const labels = params.labelIds.split(',').map((l) => l.trim())
-          for (const label of labels) {
-            searchParams.append('labelIds', label)
-          }
+        for (const labelId of parseGmailIdList(params.labelIds)) {
+          searchParams.append('labelIds', labelId)
+        }
+        if (toBooleanFromInput(params.includeSpamTrash)) {
+          searchParams.append('includeSpamTrash', 'true')
         }
         const qs = searchParams.toString()
         return `${GMAIL_API_BASE}/threads${qs ? `?${qs}` : ''}`

@@ -28,13 +28,18 @@ export const intuneListDeviceConfigurationsTool: ToolConfig<
     ...INTUNE_PAGE_PARAMS,
   },
   request: {
-    url: (params) => buildIntuneCollectionUrl('deviceConfigurations', params),
+    url: (params) => buildIntuneCollectionUrl('deviceManagement/deviceConfigurations', params),
     method: 'GET',
     headers: intuneHeaders,
     redirectPolicy: () => ({ mode: 'standard', sendCredentialsOnCrossOriginRedirect: false }),
   },
   transformResponse: async (response, _params, context) => {
-    const page = await readIntunePage(response, 'deviceConfigurations', mapIntunePolicy, context)
+    const page = await readIntunePage(
+      response,
+      'deviceManagement/deviceConfigurations',
+      mapIntunePolicy,
+      context
+    )
     return { success: true, output: { configurations: page.items, nextLink: page.nextLink } }
   },
   outputs: {

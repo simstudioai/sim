@@ -53,7 +53,7 @@ export function InviteStatusCard({
       <div className='au:w-full au:space-y-2'>
         {isExpiredError && (
           <AuthSubmitButton type='button' onClick={returnHome} loadingLabel=''>
-            Request New Invitation
+            Request new invitation
           </AuthSubmitButton>
         )}
 

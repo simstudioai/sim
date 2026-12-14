@@ -3114,6 +3114,7 @@ export type CreateCredentialConnectionBody =
         | 'microsoft-dataverse'
         | 'microsoft-excel'
         | 'microsoft-intune'
+        | 'microsoft-onenote'
         | 'microsoft-planner'
         | 'microsoft-powerbi'
         | 'microsoft-teams'
@@ -4143,6 +4144,26 @@ export type CreatePermissionGroupBody = {
     defaultAgentModel?: string | null
     deniedAccessRequests?: Array<string>
     disableComputerUse?: boolean
+    allowedOAuthApps?: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4200,6 +4221,26 @@ type CreatePermissionGroupResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowedOAuthApps: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
   }
   isDefault: boolean
   membershipMode: string
@@ -8602,6 +8643,26 @@ type GetPermissionGroupResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowedOAuthApps: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
   }
   isDefault: boolean
   membershipMode: string
@@ -9018,6 +9079,7 @@ export type GetSelectorBody = {
     | 'netsuite.recordTypes'
     | 'netsuite.asyncTasks'
     | 'pipedrive.pipelines'
+    | 'sharepoint.drives'
     | 'sharepoint.lists'
     | 'trello.boards'
     | 'zoho_desk.organizations'
@@ -9038,6 +9100,9 @@ export type GetSelectorBody = {
     | 'microsoft.teams'
     | 'microsoft.chats'
     | 'microsoft.channels'
+    | 'microsoft.onenote.notebooks'
+    | 'microsoft.onenote.sections'
+    | 'microsoft.onenote.pages'
     | 'microsoft.planner'
     | 'onedrive.files'
     | 'onedrive.folders'
@@ -11075,6 +11140,26 @@ type GetWorkspacePermissionConfigResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowedOAuthApps: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
   } | null
   entitled: boolean
   organizationId: string | null
@@ -13255,6 +13340,26 @@ type ListPermissionGroupsResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowedOAuthApps: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
   }
   isDefault: boolean
   membershipMode: string
@@ -13584,6 +13689,7 @@ export type ListSelectorBody = {
     | 'netsuite.recordTypes'
     | 'netsuite.asyncTasks'
     | 'pipedrive.pipelines'
+    | 'sharepoint.drives'
     | 'sharepoint.lists'
     | 'trello.boards'
     | 'zoho_desk.organizations'
@@ -13604,6 +13710,9 @@ export type ListSelectorBody = {
     | 'microsoft.teams'
     | 'microsoft.chats'
     | 'microsoft.channels'
+    | 'microsoft.onenote.notebooks'
+    | 'microsoft.onenote.sections'
+    | 'microsoft.onenote.pages'
     | 'microsoft.planner'
     | 'onedrive.files'
     | 'onedrive.folders'
@@ -15739,6 +15848,7 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       | 'disableKnowledgeBaseExport'
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
+      | 'allowedOAuthApps'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -15898,6 +16008,7 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       | 'disableKnowledgeBaseExport'
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
+      | 'allowedOAuthApps'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -19417,6 +19528,26 @@ export type UpdatePermissionGroupBody = {
     defaultAgentModel?: string | null
     deniedAccessRequests?: Array<string>
     disableComputerUse?: boolean
+    allowedOAuthApps?: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -19474,6 +19605,26 @@ type UpdatePermissionGroupResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowedOAuthApps: Array<
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
+    > | null
   }
   isDefault: boolean
   membershipMode: string
@@ -24460,6 +24611,7 @@ export const V2_OPERATIONS = {
           'netsuite.recordTypes',
           'netsuite.asyncTasks',
           'pipedrive.pipelines',
+          'sharepoint.drives',
           'sharepoint.lists',
           'trello.boards',
           'zoho_desk.organizations',
@@ -24480,6 +24632,9 @@ export const V2_OPERATIONS = {
           'microsoft.teams',
           'microsoft.chats',
           'microsoft.channels',
+          'microsoft.onenote.notebooks',
+          'microsoft.onenote.sections',
+          'microsoft.onenote.pages',
           'microsoft.planner',
           'onedrive.files',
           'onedrive.folders',
@@ -27005,6 +27160,7 @@ export const V2_OPERATIONS = {
           'netsuite.recordTypes',
           'netsuite.asyncTasks',
           'pipedrive.pipelines',
+          'sharepoint.drives',
           'sharepoint.lists',
           'trello.boards',
           'zoho_desk.organizations',
@@ -27025,6 +27181,9 @@ export const V2_OPERATIONS = {
           'microsoft.teams',
           'microsoft.chats',
           'microsoft.channels',
+          'microsoft.onenote.notebooks',
+          'microsoft.onenote.sections',
+          'microsoft.onenote.pages',
           'microsoft.planner',
           'onedrive.files',
           'onedrive.folders',

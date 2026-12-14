@@ -179,6 +179,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   microsoft_dataverse_v2: 'Microsoft Dataverse',
   microsoft_dynamics_365: 'Microsoft Dynamics 365 CRM',
   microsoft_excel_v2: 'Microsoft Excel',
+  microsoft_onenote: 'Microsoft OneNote',
   microsoft_planner: 'Microsoft Planner',
   microsoft_teams: 'Microsoft Teams',
   microsoft_word: 'Microsoft Word',

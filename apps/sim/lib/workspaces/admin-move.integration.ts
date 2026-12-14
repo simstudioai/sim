@@ -28,12 +28,13 @@ import {
 import { WORKSPACE_MODE } from '@/lib/workspaces/policy'
 import { POST as moveWorkspaceRoute } from '@/app/api/v1/admin/dashboard/workspaces/[id]/move/route'
 
-const { mockAuthenticateAdminRequest } = vi.hoisted(() => ({
-  mockAuthenticateAdminRequest: vi.fn(),
+const { mockAdminApiAuthenticate } = vi.hoisted(() => ({
+  mockAdminApiAuthenticate: vi.fn(),
 }))
 
-vi.mock('@/app/api/v1/admin/auth', () => ({
-  authenticateAdminRequest: mockAuthenticateAdminRequest,
+vi.mock('@/lib/api/server/admin/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/server/admin/auth')>()),
+  adminApiAuth: { authenticate: mockAdminApiAuthenticate },
 }))
 
 readTestDatabaseUrl()
@@ -329,9 +330,10 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
 
   it('never attributes a service-key move to a caller-supplied admin email', async () => {
     const credentialId = generateId()
-    mockAuthenticateAdminRequest.mockResolvedValue({
-      authenticated: true,
-      principal: { kind: 'admin', credential: { kind: 'service', credentialId }, access: 'write' },
+    mockAdminApiAuthenticate.mockResolvedValue({
+      kind: 'admin',
+      credential: { kind: 'service', credentialId },
+      access: 'write',
     })
     const source = await createOrganization()
     const destination = await createOrganization()

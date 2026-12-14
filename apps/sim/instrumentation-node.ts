@@ -143,7 +143,7 @@ class MothershipOriginSpanProcessor implements SpanProcessor {
 async function initializeOpenTelemetry() {
   try {
     if (isTelemetryDisabled()) {
-      logger.info('OpenTelemetry disabled via NEXT_TELEMETRY_DISABLED=1')
+      logger.info('OpenTelemetry disabled via NEXT_TELEMETRY_DISABLED')
       return
     }
 
@@ -401,6 +401,11 @@ export async function register() {
 
   const { reportSandboxConfiguration } = await import('@/lib/core/config/env-capabilities.server')
   reportSandboxConfiguration()
+
+  const { reportDeploymentSettings } = await import('@/lib/core/config/deployment-settings-check')
+  reportDeploymentSettings(process.env)
+  const { reportAllowedModelProviders } = await import('@/providers/allowlist.server')
+  reportAllowedModelProviders()
 
   await initializeOpenTelemetry()
 

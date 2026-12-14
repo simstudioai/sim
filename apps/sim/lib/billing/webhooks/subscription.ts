@@ -18,6 +18,7 @@ import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { getPaymentMethodId } from '@/lib/billing/stripe-payment-method'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
+import { isCanceledPrepaidTrial } from '@/lib/billing/trial'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import { stripeWebhookIdempotency } from '@/lib/billing/webhooks/idempotency'
 import { getBilledOverageForSubscription } from '@/lib/billing/webhooks/invoices'
@@ -643,11 +644,15 @@ export async function handleSubscriptionDeleted(
             ...(isOrgScoped ? { organizationId: subscription.referenceId } : {}),
           },
         })
-        captureServerEvent(subscription.referenceId, 'subscription_cancelled', {
-          plan: subscription.plan ?? 'unknown',
-          reference_id: subscription.referenceId,
-        })
-        await sendPlanEndedEmail(subscription, cancelActorId)
+        // A trial canceled for a prepaid card never became a plan: no churn event, and its own
+        // notice already went out in place of a plan-ended email.
+        if (!isCanceledPrepaidTrial(metadata)) {
+          captureServerEvent(subscription.referenceId, 'subscription_cancelled', {
+            plan: subscription.plan ?? 'unknown',
+            reference_id: subscription.referenceId,
+          })
+          await sendPlanEndedEmail(subscription, cancelActorId)
+        }
 
         return { totalOverage, remainingOverage, restoredProCount, workspacesDetached }
       }

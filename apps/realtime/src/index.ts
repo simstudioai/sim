@@ -20,7 +20,7 @@ const SHUTDOWN_TIMEOUT_MS = 10000
 
 async function createRoomManager(io: SocketIOServer): Promise<IRoomManager> {
   logger.info('Initializing Redis-backed RoomManager')
-  const manager = new RedisRoomManager(io, env.REDIS_URL)
+  const manager = new RedisRoomManager(io, env.REDIS_URL, env.REDIS_TLS_SERVERNAME)
   await manager.initialize()
   return manager
 }
@@ -48,7 +48,7 @@ async function main() {
 
   const roomManager = await createRoomManager(io)
 
-  await initFileDocStore(env.REDIS_URL)
+  await initFileDocStore(env.REDIS_URL, env.REDIS_TLS_SERVERNAME)
   registerFileDocPresenceRelay(io)
 
   // Set up authentication middleware

@@ -43,7 +43,7 @@ export function ExtensionWorkspace({ workspaceId }: ExtensionWorkspaceProps) {
   if (data.deployment?.chatEnabled === false) {
     return (
       <main className='flex h-dvh items-center justify-center bg-[var(--bg)] p-6 text-[var(--text-muted)] text-small'>
-        Chat is not enabled for this Sim deployment.
+        Chat is not enabled.
       </main>
     )
   }

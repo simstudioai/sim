@@ -1,13 +1,16 @@
 import { BookOpen } from '@sim/emcn/icons'
+import { omit } from '@sim/utils/object'
 import { GoogleDriveIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
+  blockFieldOrToolArg,
   isToolCall,
   mapperOperation,
   normalizeFileInput,
   parseOptionalBooleanInput,
+  parseOptionalNumberInput,
   SERVICE_ACCOUNT_SUBBLOCKS,
   toolCallArg,
 } from '@/blocks/utils'
@@ -22,6 +25,58 @@ const UPLOAD_FOLDER_FIELD = ['uploadFolderSelector', 'uploadManualFolderId'] as 
 
 /** The folder the poller watches — the trigger's own canonical pair. */
 const TRIGGER_FOLDER_FIELD = ['folderId', 'manualFolderId'] as const
+
+/** Per-operation subBlock holding the file id; the mapper forwards it as the tool's `fileId`. */
+const FILE_ID_FIELD_BY_OPERATION: Record<string, string> = {
+  download: 'downloadFileId',
+  get_file: 'getFileId',
+  get_content: 'getContentFileId',
+  copy: 'copyFileId',
+  move: 'moveFileId',
+  update: 'updateFileId',
+  trash: 'trashFileId',
+  untrash: 'untrashFileId',
+  delete: 'deleteFileId',
+  share: 'shareFileId',
+  unshare: 'unshareFileId',
+  list_permissions: 'listPermissionsFileId',
+  export: 'exportFileId',
+  list_revisions: 'listRevisionsFileId',
+  get_revision: 'getRevisionFileId',
+  list_comments: 'listCommentsFileId',
+  create_comment: 'createCommentFileId',
+  delete_comment: 'deleteCommentFileId',
+  reply_comment: 'replyCommentFileId',
+  resolve_comment: 'resolveCommentFileId',
+  update_permission: 'updatePermissionFileId',
+  list_access_proposals: 'listAccessProposalsFileId',
+  resolve_access_proposal: 'resolveAccessProposalFileId',
+  list_labels: 'listLabelsFileId',
+  modify_labels: 'modifyLabelsFileId',
+}
+
+/** Per-operation subBlock holding the parent folder id, forwarded as `folderId`. */
+const FOLDER_ID_FIELD_BY_OPERATION: Record<string, string> = {
+  create_file: 'uploadFolderId',
+  upload: 'uploadFolderId',
+  create_folder: 'createFolderParentId',
+  list: 'listFolderId',
+}
+
+/** Per-operation subBlock holding the destination folder id, forwarded as `destinationFolderId`. */
+const DESTINATION_FOLDER_ID_FIELD_BY_OPERATION: Record<string, string> = {
+  copy: 'copyDestFolderId',
+  move: 'moveDestFolderId',
+}
+
+/** Every per-operation id subBlock, none of which may reach the tool under its own id. */
+const OPERATION_ID_FIELDS = [
+  ...new Set([
+    ...Object.values(FILE_ID_FIELD_BY_OPERATION),
+    ...Object.values(FOLDER_ID_FIELD_BY_OPERATION),
+    ...Object.values(DESTINATION_FOLDER_ID_FIELD_BY_OPERATION),
+  ]),
+]
 
 export const GoogleDriveBlock: BlockConfig = {
   type: 'google_drive',
@@ -191,6 +246,64 @@ export const GoogleDriveBlock: BlockConfig = {
           },
         ],
         get_about: ['Read account and storage details'],
+        reply_comment: [
+          { text: 'Reply', field: 'replyContent', core: true },
+          { text: 'to comment', field: 'replyCommentId', core: true },
+          {
+            text: 'on',
+            field: ['replyCommentFileSelector', 'replyCommentManualFileId'],
+            core: true,
+          },
+        ],
+        resolve_comment: [
+          { text: 'Resolve comment', field: 'resolveCommentId', core: true },
+          {
+            text: 'on',
+            field: ['resolveCommentFileSelector', 'resolveCommentManualFileId'],
+            core: true,
+          },
+        ],
+        update_permission: [
+          { text: 'Update permission', field: 'updatePermissionId', core: true },
+          {
+            text: 'on',
+            field: ['updatePermissionFileSelector', 'updatePermissionManualFileId'],
+            core: true,
+          },
+          { text: ', to', field: 'updatePermissionRole' },
+        ],
+        list_access_proposals: [
+          {
+            text: 'List access requests for',
+            field: ['listAccessProposalsFileSelector', 'listAccessProposalsManualFileId'],
+            core: true,
+          },
+        ],
+        resolve_access_proposal: [
+          { text: 'Resolve access request', field: 'proposalId', core: true },
+          {
+            text: 'on',
+            field: ['resolveAccessProposalFileSelector', 'resolveAccessProposalManualFileId'],
+            core: true,
+          },
+          { text: 'with', field: 'proposalAction' },
+        ],
+        list_labels: [
+          {
+            text: 'List labels on',
+            field: ['listLabelsFileSelector', 'listLabelsManualFileId'],
+            core: true,
+          },
+        ],
+        modify_labels: [
+          {
+            text: 'Modify labels on',
+            field: ['modifyLabelsFileSelector', 'modifyLabelsManualFileId'],
+            core: true,
+          },
+        ],
+        list_drives: ['List shared drives', { text: 'matching', field: 'drivesQuery' }],
+        create_drive: [{ text: 'Create shared drive', field: 'driveName', core: true }],
       },
     },
   },
@@ -217,12 +330,21 @@ export const GoogleDriveBlock: BlockConfig = {
         { label: 'Share File', id: 'share' },
         { label: 'Remove Sharing', id: 'unshare' },
         { label: 'List Permissions', id: 'list_permissions' },
+        { label: 'Update Permission', id: 'update_permission' },
+        { label: 'List Access Requests', id: 'list_access_proposals' },
+        { label: 'Resolve Access Request', id: 'resolve_access_proposal' },
         { label: 'Export File', id: 'export' },
         { label: 'List Revisions', id: 'list_revisions' },
         { label: 'Get Revision', id: 'get_revision' },
         { label: 'List Comments', id: 'list_comments' },
         { label: 'Create Comment', id: 'create_comment' },
         { label: 'Delete Comment', id: 'delete_comment' },
+        { label: 'Reply to Comment', id: 'reply_comment' },
+        { label: 'Resolve Comment', id: 'resolve_comment' },
+        { label: 'List File Labels', id: 'list_labels' },
+        { label: 'Modify File Labels', id: 'modify_labels' },
+        { label: 'List Shared Drives', id: 'list_drives' },
+        { label: 'Create Shared Drive', id: 'create_drive' },
         { label: 'Get Drive Info', id: 'get_about' },
       ],
       value: () => 'list',
@@ -1455,6 +1577,423 @@ Return ONLY the comment text - no explanations, no quotes, no extra formatting.`
       condition: { field: 'operation', value: 'delete_comment' },
       required: true,
     },
+    {
+      id: 'replyCommentFileSelector',
+      title: 'Select File',
+      type: 'file-selector',
+      canonicalParamId: 'replyCommentFileId',
+      serviceId: 'google-drive',
+      selectorKey: 'google.drive',
+      requiredScopes: getScopesForService('google-drive'),
+      placeholder: 'Select the file the comment belongs to',
+      mode: 'basic',
+      dependsOn: ['credential'],
+      condition: { field: 'operation', value: 'reply_comment' },
+      required: true,
+    },
+    {
+      id: 'replyCommentManualFileId',
+      title: 'File ID',
+      type: 'short-input',
+      canonicalParamId: 'replyCommentFileId',
+      placeholder: 'Enter file ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'reply_comment' },
+      required: true,
+    },
+    {
+      id: 'replyCommentId',
+      title: 'Comment ID',
+      type: 'short-input',
+      placeholder: 'Enter the comment ID to reply to (use List Comments to find)',
+      condition: { field: 'operation', value: 'reply_comment' },
+      required: true,
+    },
+    {
+      id: 'replyContent',
+      title: 'Reply',
+      type: 'long-input',
+      placeholder: 'The text of your reply',
+      condition: { field: 'operation', value: 'reply_comment' },
+      required: true,
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a clear, professional reply to a Google Drive comment based on the user's input.
+Keep it concise and actionable - typically 1-3 sentences.
+
+Return ONLY the reply text - no explanations, no quotes, no extra formatting.`,
+        placeholder: 'Describe the reply you want to leave...',
+      },
+    },
+    {
+      id: 'resolveCommentFileSelector',
+      title: 'Select File',
+      type: 'file-selector',
+      canonicalParamId: 'resolveCommentFileId',
+      serviceId: 'google-drive',
+      selectorKey: 'google.drive',
+      requiredScopes: getScopesForService('google-drive'),
+      placeholder: 'Select the file the comment belongs to',
+      mode: 'basic',
+      dependsOn: ['credential'],
+      condition: { field: 'operation', value: 'resolve_comment' },
+      required: true,
+    },
+    {
+      id: 'resolveCommentManualFileId',
+      title: 'File ID',
+      type: 'short-input',
+      canonicalParamId: 'resolveCommentFileId',
+      placeholder: 'Enter file ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'resolve_comment' },
+      required: true,
+    },
+    {
+      id: 'resolveCommentId',
+      title: 'Comment ID',
+      type: 'short-input',
+      placeholder: 'Enter the comment ID to resolve (use List Comments to find)',
+      condition: { field: 'operation', value: 'resolve_comment' },
+      required: true,
+    },
+    {
+      id: 'resolveContent',
+      title: 'Closing Reply',
+      type: 'long-input',
+      placeholder: 'Optional: a reply posted with the resolution',
+      condition: { field: 'operation', value: 'resolve_comment' },
+    },
+    {
+      id: 'updatePermissionFileSelector',
+      title: 'Select File',
+      type: 'file-selector',
+      canonicalParamId: 'updatePermissionFileId',
+      serviceId: 'google-drive',
+      selectorKey: 'google.drive',
+      requiredScopes: getScopesForService('google-drive'),
+      placeholder: 'Select the file the permission is on',
+      mode: 'basic',
+      dependsOn: ['credential'],
+      condition: { field: 'operation', value: 'update_permission' },
+      required: true,
+    },
+    {
+      id: 'updatePermissionManualFileId',
+      title: 'File ID',
+      type: 'short-input',
+      canonicalParamId: 'updatePermissionFileId',
+      placeholder: 'Enter file ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'update_permission' },
+      required: true,
+    },
+    {
+      id: 'updatePermissionId',
+      title: 'Permission ID',
+      type: 'short-input',
+      placeholder: 'Permission ID to update (use List Permissions to find)',
+      condition: { field: 'operation', value: 'update_permission' },
+      required: true,
+    },
+    {
+      id: 'updatePermissionRole',
+      title: 'New Permission Level',
+      type: 'dropdown',
+      options: [
+        { label: 'No Change', id: '' },
+        { label: 'Viewer (read only)', id: 'reader' },
+        { label: 'Commenter (view & comment)', id: 'commenter' },
+        { label: 'Editor (can edit)', id: 'writer' },
+        { label: 'Content Manager (shared drive only)', id: 'fileOrganizer' },
+        { label: 'Manager (shared drive only)', id: 'organizer' },
+        { label: 'Transfer Ownership', id: 'owner' },
+      ],
+      placeholder: 'Permission level',
+      condition: { field: 'operation', value: 'update_permission' },
+    },
+    {
+      id: 'updatePermissionExpirationTime',
+      title: 'Expiration Time',
+      type: 'short-input',
+      placeholder: 'Optional: RFC 3339 time access ends (e.g., 2025-12-31T23:59:59Z)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'update_permission' },
+      wandConfig: {
+        enabled: true,
+        generationType: 'timestamp',
+        prompt: `Generate an RFC 3339 timestamp based on the user's description.
+The time must be in the future and at most one year from now.
+Examples:
+- "in 30 days" -> a timestamp 30 days from now, e.g. 2025-02-14T00:00:00Z
+- "end of the year" -> 2025-12-31T23:59:59Z
+
+Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
+        placeholder: 'Describe when access should end (e.g., "in 30 days")...',
+      },
+    },
+    {
+      id: 'updatePermissionRemoveExpiration',
+      title: 'Remove Expiration',
+      type: 'dropdown',
+      options: [
+        { label: 'No', id: 'false' },
+        { label: 'Yes', id: 'true' },
+      ],
+      placeholder: 'Remove the expiration date',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'update_permission' },
+    },
+    {
+      id: 'listAccessProposalsFileSelector',
+      title: 'Select File',
+      type: 'file-selector',
+      canonicalParamId: 'listAccessProposalsFileId',
+      serviceId: 'google-drive',
+      selectorKey: 'google.drive',
+      requiredScopes: getScopesForService('google-drive'),
+      placeholder: 'Select a file to list access requests for',
+      mode: 'basic',
+      dependsOn: ['credential'],
+      condition: { field: 'operation', value: 'list_access_proposals' },
+      required: true,
+    },
+    {
+      id: 'listAccessProposalsManualFileId',
+      title: 'File ID',
+      type: 'short-input',
+      canonicalParamId: 'listAccessProposalsFileId',
+      placeholder: 'Enter file ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_access_proposals' },
+      required: true,
+    },
+    {
+      id: 'accessProposalsPageSize',
+      title: 'Results Per Page',
+      type: 'short-input',
+      placeholder: 'Number of access requests to return',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_access_proposals' },
+    },
+    {
+      id: 'accessProposalsPageToken',
+      title: 'Page Token',
+      type: 'short-input',
+      placeholder: 'Token from a previous nextPageToken',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_access_proposals' },
+    },
+    {
+      id: 'resolveAccessProposalFileSelector',
+      title: 'Select File',
+      type: 'file-selector',
+      canonicalParamId: 'resolveAccessProposalFileId',
+      serviceId: 'google-drive',
+      selectorKey: 'google.drive',
+      requiredScopes: getScopesForService('google-drive'),
+      placeholder: 'Select the file the access request is for',
+      mode: 'basic',
+      dependsOn: ['credential'],
+      condition: { field: 'operation', value: 'resolve_access_proposal' },
+      required: true,
+    },
+    {
+      id: 'resolveAccessProposalManualFileId',
+      title: 'File ID',
+      type: 'short-input',
+      canonicalParamId: 'resolveAccessProposalFileId',
+      placeholder: 'Enter file ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'resolve_access_proposal' },
+      required: true,
+    },
+    {
+      id: 'proposalId',
+      title: 'Access Request ID',
+      type: 'short-input',
+      placeholder: 'Enter the access request ID (use List Access Requests to find)',
+      condition: { field: 'operation', value: 'resolve_access_proposal' },
+      required: true,
+    },
+    {
+      id: 'proposalAction',
+      title: 'Decision',
+      type: 'dropdown',
+      options: [
+        { label: 'Approve', id: 'ACCEPT' },
+        { label: 'Deny', id: 'DENY' },
+      ],
+      condition: { field: 'operation', value: 'resolve_access_proposal' },
+      required: true,
+    },
+    {
+      id: 'proposalRole',
+      title: 'Grant Permission Level',
+      type: 'dropdown',
+      options: [
+        { label: 'Viewer (read only)', id: 'reader' },
+        { label: 'Commenter (view & comment)', id: 'commenter' },
+        { label: 'Editor (can edit)', id: 'writer' },
+      ],
+      condition: {
+        field: 'operation',
+        value: 'resolve_access_proposal',
+        and: { field: 'proposalAction', value: 'ACCEPT' },
+      },
+      required: {
+        field: 'operation',
+        value: 'resolve_access_proposal',
+        and: { field: 'proposalAction', value: 'ACCEPT' },
+      },
+    },
+    {
+      id: 'proposalSendNotification',
+      title: 'Notify Requester',
+      type: 'dropdown',
+      options: [
+        { label: 'Default', id: '' },
+        { label: 'Yes', id: 'true' },
+        { label: 'No', id: 'false' },
+      ],
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'resolve_access_proposal' },
+    },
+    {
+      id: 'listLabelsFileSelector',
+      title: 'Select File',
+      type: 'file-selector',
+      canonicalParamId: 'listLabelsFileId',
+      serviceId: 'google-drive',
+      selectorKey: 'google.drive',
+      requiredScopes: getScopesForService('google-drive'),
+      placeholder: 'Select a file to list labels for',
+      mode: 'basic',
+      dependsOn: ['credential'],
+      condition: { field: 'operation', value: 'list_labels' },
+      required: true,
+    },
+    {
+      id: 'listLabelsManualFileId',
+      title: 'File ID',
+      type: 'short-input',
+      canonicalParamId: 'listLabelsFileId',
+      placeholder: 'Enter file ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_labels' },
+      required: true,
+    },
+    {
+      id: 'labelsMaxResults',
+      title: 'Results Per Page',
+      type: 'short-input',
+      placeholder: 'Number of labels (default: 100)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_labels' },
+    },
+    {
+      id: 'labelsPageToken',
+      title: 'Page Token',
+      type: 'short-input',
+      placeholder: 'Token from a previous nextPageToken',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_labels' },
+    },
+    {
+      id: 'modifyLabelsFileSelector',
+      title: 'Select File',
+      type: 'file-selector',
+      canonicalParamId: 'modifyLabelsFileId',
+      serviceId: 'google-drive',
+      selectorKey: 'google.drive',
+      requiredScopes: getScopesForService('google-drive'),
+      placeholder: 'Select a file to modify labels on',
+      mode: 'basic',
+      dependsOn: ['credential'],
+      condition: { field: 'operation', value: 'modify_labels' },
+      required: true,
+    },
+    {
+      id: 'modifyLabelsManualFileId',
+      title: 'File ID',
+      type: 'short-input',
+      canonicalParamId: 'modifyLabelsFileId',
+      placeholder: 'Enter file ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'modify_labels' },
+      required: true,
+    },
+    {
+      id: 'labelModifications',
+      title: 'Label Modifications',
+      type: 'code',
+      language: 'json',
+      placeholder:
+        '[{"labelId": "LABEL_ID", "fieldModifications": [{"fieldId": "FIELD_ID", "setTextValues": ["value"]}]}]',
+      condition: { field: 'operation', value: 'modify_labels' },
+      required: true,
+      wandConfig: {
+        enabled: true,
+        generationType: 'json-object',
+        prompt: `Generate a JSON array of Google Drive label modifications based on the user's description.
+Each item has "labelId", optional "removeLabel": true to remove the label, and optional "fieldModifications".
+Each field modification has "fieldId" and exactly one of: "setTextValues" (strings), "setSelectionValues" (choice IDs), "setIntegerValues" (numbers as strings), "setDateValues" (YYYY-MM-DD strings), "setUserValues" (emails), or "unsetValues": true.
+Use the label and field IDs the user provides; never invent IDs.
+
+Return ONLY the JSON array - no explanations, no markdown code blocks, no extra text.`,
+        placeholder: 'Describe the labels to apply or change...',
+      },
+    },
+    {
+      id: 'drivesQuery',
+      title: 'Search Query',
+      type: 'short-input',
+      placeholder: "Optional: e.g., name contains 'Finance'",
+      condition: { field: 'operation', value: 'list_drives' },
+    },
+    {
+      id: 'drivesPageSize',
+      title: 'Results Per Page',
+      type: 'short-input',
+      placeholder: 'Number of shared drives (default: 10, max: 100)',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_drives' },
+    },
+    {
+      id: 'drivesPageToken',
+      title: 'Page Token',
+      type: 'short-input',
+      placeholder: 'Token from a previous nextPageToken',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_drives' },
+    },
+    {
+      id: 'drivesUseDomainAdminAccess',
+      title: 'Domain Admin Access',
+      type: 'dropdown',
+      options: [
+        { label: 'No', id: 'false' },
+        { label: 'Yes (all shared drives in the domain)', id: 'true' },
+      ],
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'list_drives' },
+    },
+    {
+      id: 'driveName',
+      title: 'Shared Drive Name',
+      type: 'short-input',
+      placeholder: 'Name of the new shared drive',
+      condition: { field: 'operation', value: 'create_drive' },
+      required: true,
+    },
+    {
+      id: 'driveRequestId',
+      title: 'Request ID',
+      type: 'short-input',
+      placeholder: 'Optional: reuse to get 409 instead of a duplicate; new one per run if blank',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'create_drive' },
+    },
     ...getTrigger('google_drive_poller').subBlocks,
   ],
   tools: {
@@ -1482,6 +2021,15 @@ Return ONLY the comment text - no explanations, no quotes, no extra formatting.`
       'google_drive_create_comment',
       'google_drive_delete_comment',
       'google_drive_get_about',
+      'google_drive_reply_comment',
+      'google_drive_resolve_comment',
+      'google_drive_update_permission',
+      'google_drive_list_access_proposals',
+      'google_drive_resolve_access_proposal',
+      'google_drive_list_labels',
+      'google_drive_modify_labels',
+      'google_drive_list_drives',
+      'google_drive_create_drive',
     ],
     config: {
       tool: (params) => {
@@ -1533,6 +2081,24 @@ Return ONLY the comment text - no explanations, no quotes, no extra formatting.`
             return 'google_drive_delete_comment'
           case 'get_about':
             return 'google_drive_get_about'
+          case 'reply_comment':
+            return 'google_drive_reply_comment'
+          case 'resolve_comment':
+            return 'google_drive_resolve_comment'
+          case 'update_permission':
+            return 'google_drive_update_permission'
+          case 'list_access_proposals':
+            return 'google_drive_list_access_proposals'
+          case 'resolve_access_proposal':
+            return 'google_drive_resolve_access_proposal'
+          case 'list_labels':
+            return 'google_drive_list_labels'
+          case 'modify_labels':
+            return 'google_drive_modify_labels'
+          case 'list_drives':
+            return 'google_drive_list_drives'
+          case 'create_drive':
+            return 'google_drive_create_drive'
           default:
             throw new Error(`Invalid Google Drive operation: ${params.operation}`)
         }
@@ -1540,29 +2106,27 @@ Return ONLY the comment text - no explanations, no quotes, no extra formatting.`
       params: (params, context) => {
         const {
           oauthCredential,
-          uploadFolderId,
-          createFolderParentId,
-          listFolderId,
-          copyDestFolderId,
-          moveDestFolderId,
-          downloadFileId,
-          getFileId,
-          getContentFileId,
-          copyFileId,
-          moveFileId,
-          updateFileId,
-          trashFileId,
-          untrashFileId,
-          deleteFileId,
-          shareFileId,
-          unshareFileId,
-          listPermissionsFileId,
-          exportFileId,
-          listRevisionsFileId,
-          getRevisionFileId,
-          listCommentsFileId,
-          createCommentFileId,
-          deleteCommentFileId,
+          replyCommentId,
+          replyContent,
+          resolveCommentId,
+          resolveContent,
+          updatePermissionId,
+          updatePermissionRole,
+          updatePermissionExpirationTime,
+          updatePermissionRemoveExpiration,
+          accessProposalsPageSize,
+          accessProposalsPageToken,
+          proposalAction,
+          proposalRole,
+          proposalSendNotification,
+          labelsMaxResults,
+          labelsPageToken,
+          drivesQuery,
+          drivesPageSize,
+          drivesPageToken,
+          drivesUseDomainAdminAccess,
+          driveName,
+          driveRequestId,
           file,
           mimeType,
           shareType,
@@ -1596,90 +2160,23 @@ Return ONLY the comment text - no explanations, no quotes, no extra formatting.`
           fileId,
           folderId,
           destinationFolderId,
-          ...rest
+          ...restWithIdFields
         } = params
+        const rest: Record<string, unknown> = omit(restWithIdFields, OPERATION_ID_FIELDS)
 
         const operation = mapperOperation(params, context)
         const normalizedFile = normalizeFileInput(file, { single: true })
 
-        let effectiveFolderId: string | undefined
-        switch (operation) {
-          case 'create_file':
-          case 'upload':
-            effectiveFolderId = uploadFolderId?.trim() || undefined
-            break
-          case 'create_folder':
-            effectiveFolderId = createFolderParentId?.trim() || undefined
-            break
-          case 'list':
-            effectiveFolderId = listFolderId?.trim() || undefined
-            break
+        /** The trimmed id the current operation's own subBlock holds, if it has one. */
+        const operationField = (fieldByOperation: Record<string, string>): string | undefined => {
+          const field = fieldByOperation[operation]
+          return field ? params[field]?.trim() || undefined : undefined
         }
-
-        let effectiveFileId: string | undefined
-        switch (operation) {
-          case 'download':
-            effectiveFileId = downloadFileId?.trim() || undefined
-            break
-          case 'get_file':
-            effectiveFileId = getFileId?.trim() || undefined
-            break
-          case 'get_content':
-            effectiveFileId = getContentFileId?.trim() || undefined
-            break
-          case 'copy':
-            effectiveFileId = copyFileId?.trim() || undefined
-            break
-          case 'move':
-            effectiveFileId = moveFileId?.trim() || undefined
-            break
-          case 'update':
-            effectiveFileId = updateFileId?.trim() || undefined
-            break
-          case 'trash':
-            effectiveFileId = trashFileId?.trim() || undefined
-            break
-          case 'untrash':
-            effectiveFileId = untrashFileId?.trim() || undefined
-            break
-          case 'delete':
-            effectiveFileId = deleteFileId?.trim() || undefined
-            break
-          case 'share':
-            effectiveFileId = shareFileId?.trim() || undefined
-            break
-          case 'unshare':
-            effectiveFileId = unshareFileId?.trim() || undefined
-            break
-          case 'list_permissions':
-            effectiveFileId = listPermissionsFileId?.trim() || undefined
-            break
-          case 'export':
-            effectiveFileId = exportFileId?.trim() || undefined
-            break
-          case 'list_revisions':
-            effectiveFileId = listRevisionsFileId?.trim() || undefined
-            break
-          case 'get_revision':
-            effectiveFileId = getRevisionFileId?.trim() || undefined
-            break
-          case 'list_comments':
-            effectiveFileId = listCommentsFileId?.trim() || undefined
-            break
-          case 'create_comment':
-            effectiveFileId = createCommentFileId?.trim() || undefined
-            break
-          case 'delete_comment':
-            effectiveFileId = deleteCommentFileId?.trim() || undefined
-            break
-        }
-
-        let effectiveDestinationFolderId: string | undefined
-        if (operation === 'copy') {
-          effectiveDestinationFolderId = copyDestFolderId?.trim() || undefined
-        } else if (operation === 'move') {
-          effectiveDestinationFolderId = moveDestFolderId?.trim() || undefined
-        }
+        const effectiveFolderId = operationField(FOLDER_ID_FIELD_BY_OPERATION)
+        const effectiveFileId = operationField(FILE_ID_FIELD_BY_OPERATION)
+        const effectiveDestinationFolderId = operationField(
+          DESTINATION_FOLDER_ID_FIELD_BY_OPERATION
+        )
 
         const starredValue = parseOptionalBooleanInput(starred)
         const sendNotificationValue = parseOptionalBooleanInput(sendNotification)
@@ -1744,6 +2241,91 @@ Return ONLY the comment text - no explanations, no quotes, no extra formatting.`
               ? exportMimeType || toolCallArg(context, mimeType)
               : mimeType
 
+        const pageSizeOf = (value: unknown, label = 'Page size') =>
+          parseOptionalNumberInput(value, label, { integer: true, min: 1 })
+        const trimmedOf = (value: unknown) =>
+          typeof value === 'string' ? value.trim() || undefined : undefined
+        const effectiveRole =
+          operation === 'update_permission'
+            ? trimmedOf(blockFieldOrToolArg(context, updatePermissionRole, rest.role))
+            : rest.role
+
+        let operationParams: Record<string, unknown> = {}
+        switch (operation) {
+          case 'reply_comment':
+            operationParams = {
+              commentId: trimmedOf(blockFieldOrToolArg(context, replyCommentId, rest.commentId)),
+              content: blockFieldOrToolArg(context, replyContent, rest.content),
+            }
+            break
+          case 'resolve_comment':
+            operationParams = {
+              commentId: trimmedOf(blockFieldOrToolArg(context, resolveCommentId, rest.commentId)),
+              content: blockFieldOrToolArg(context, resolveContent, rest.content),
+            }
+            break
+          case 'update_permission':
+            operationParams = {
+              permissionId: trimmedOf(
+                blockFieldOrToolArg(context, updatePermissionId, rest.permissionId)
+              ),
+              role: effectiveRole,
+              expirationTime: trimmedOf(
+                blockFieldOrToolArg(context, updatePermissionExpirationTime, rest.expirationTime)
+              ),
+              removeExpiration: parseOptionalBooleanInput(
+                blockFieldOrToolArg(
+                  context,
+                  updatePermissionRemoveExpiration,
+                  rest.removeExpiration
+                )
+              ),
+            }
+            break
+          case 'list_access_proposals':
+            operationParams = {
+              pageSize: pageSizeOf(blockFieldOrToolArg(context, accessProposalsPageSize, pageSize)),
+              pageToken: trimmedOf(
+                blockFieldOrToolArg(context, accessProposalsPageToken, pageToken)
+              ),
+            }
+            break
+          case 'resolve_access_proposal':
+            operationParams = {
+              action: blockFieldOrToolArg(context, proposalAction, rest.action),
+              roles: blockFieldOrToolArg(context, proposalRole, rest.roles),
+              sendNotification: parseOptionalBooleanInput(
+                blockFieldOrToolArg(context, proposalSendNotification, sendNotification)
+              ),
+            }
+            break
+          case 'list_labels':
+            operationParams = {
+              maxResults: pageSizeOf(
+                blockFieldOrToolArg(context, labelsMaxResults, rest.maxResults),
+                'Max results'
+              ),
+              pageToken: trimmedOf(blockFieldOrToolArg(context, labelsPageToken, pageToken)),
+            }
+            break
+          case 'list_drives':
+            operationParams = {
+              query: trimmedOf(blockFieldOrToolArg(context, drivesQuery, query)),
+              pageSize: pageSizeOf(blockFieldOrToolArg(context, drivesPageSize, pageSize)),
+              pageToken: trimmedOf(blockFieldOrToolArg(context, drivesPageToken, pageToken)),
+              useDomainAdminAccess: parseOptionalBooleanInput(
+                blockFieldOrToolArg(context, drivesUseDomainAdminAccess, rest.useDomainAdminAccess)
+              ),
+            }
+            break
+          case 'create_drive':
+            operationParams = {
+              name: trimmedOf(blockFieldOrToolArg(context, driveName, rest.name)),
+              requestId: trimmedOf(blockFieldOrToolArg(context, driveRequestId, rest.requestId)),
+            }
+            break
+        }
+
         return {
           oauthCredential,
           folderId: effectiveFolderId || folderId,
@@ -1762,7 +2344,7 @@ Return ONLY the comment text - no explanations, no quotes, no extra formatting.`
           removeFromCurrent: removeFromCurrentValue,
           includeRevisions: includeRevisionsValue,
           includeDeleted: includeDeletedValue,
-          transferOwnership: rest.role === 'owner' ? true : undefined,
+          transferOwnership: effectiveRole === 'owner' ? true : undefined,
           orderBy: effectiveOrderBy?.trim() || undefined,
           driveId: effectiveDriveId?.trim() || undefined,
           startModifiedTime:
@@ -1773,6 +2355,7 @@ Return ONLY the comment text - no explanations, no quotes, no extra formatting.`
           allowFileDiscovery: allowFileDiscoveryValue,
           moveToNewOwnersRoot: moveToNewOwnersRootValue,
           ...rest,
+          ...operationParams,
         }
       },
     },
@@ -1803,6 +2386,61 @@ Return ONLY the comment text - no explanations, no quotes, no extra formatting.`
     listCommentsFileId: { type: 'string', description: 'File to list comments for' },
     createCommentFileId: { type: 'string', description: 'File to comment on' },
     deleteCommentFileId: { type: 'string', description: 'File the comment belongs to' },
+    replyCommentFileId: { type: 'string', description: 'File the comment to reply to is on' },
+    resolveCommentFileId: { type: 'string', description: 'File the comment to resolve is on' },
+    updatePermissionFileId: { type: 'string', description: 'File the permission to update is on' },
+    listAccessProposalsFileId: { type: 'string', description: 'File to list access requests for' },
+    resolveAccessProposalFileId: {
+      type: 'string',
+      description: 'File the access request to resolve is for',
+    },
+    listLabelsFileId: { type: 'string', description: 'File to list labels for' },
+    modifyLabelsFileId: { type: 'string', description: 'File to modify labels on' },
+    replyCommentId: { type: 'string', description: 'Comment ID to reply to' },
+    replyContent: { type: 'string', description: 'Text of the reply' },
+    resolveCommentId: { type: 'string', description: 'Comment ID to resolve' },
+    resolveContent: { type: 'string', description: 'Optional reply posted with the resolution' },
+    updatePermissionId: { type: 'string', description: 'Permission ID to update' },
+    updatePermissionRole: { type: 'string', description: 'New permission role' },
+    updatePermissionExpirationTime: {
+      type: 'string',
+      description: 'RFC 3339 time the updated permission expires',
+    },
+    updatePermissionRemoveExpiration: {
+      type: 'string',
+      description: 'Whether to remove the permission expiration',
+    },
+    accessProposalsPageSize: {
+      type: 'string',
+      description: 'Results per page for access requests',
+    },
+    accessProposalsPageToken: {
+      type: 'string',
+      description: 'Pagination token for access requests',
+    },
+    proposalId: { type: 'string', description: 'Access request ID to resolve' },
+    proposalAction: { type: 'string', description: 'ACCEPT or DENY an access request' },
+    proposalRole: { type: 'string', description: 'Role to grant when accepting an access request' },
+    proposalSendNotification: {
+      type: 'string',
+      description: 'Whether to notify the requester of the decision',
+    },
+    labelsMaxResults: { type: 'string', description: 'Results per page for file labels' },
+    labelsPageToken: { type: 'string', description: 'Pagination token for file labels' },
+    labelModifications: { type: 'json', description: 'Label modifications to apply to a file' },
+    drivesQuery: { type: 'string', description: 'Search query for shared drives' },
+    drivesPageSize: { type: 'string', description: 'Results per page for shared drives' },
+    drivesPageToken: { type: 'string', description: 'Pagination token for shared drives' },
+    drivesUseDomainAdminAccess: {
+      type: 'string',
+      description: "List all of the domain's shared drives as an administrator",
+    },
+    driveName: { type: 'string', description: 'Name of the shared drive to create' },
+    driveRequestId: {
+      type: 'string',
+      description:
+        'Request ID for creating a shared drive; re-running with the same ID returns 409 instead of a duplicate, and a blank one is generated per run',
+    },
     removeFromCurrent: {
       type: 'string',
       description: 'Whether to remove from current folder when moving',
@@ -1886,6 +2524,15 @@ Return ONLY the comment text - no explanations, no quotes, no extra formatting.`
     comments: { type: 'json', description: 'List of file comments' },
     comment: { type: 'json', description: 'A single file comment' },
     commentId: { type: 'string', description: 'ID of a deleted comment' },
+    reply: { type: 'json', description: 'A reply to a comment' },
+    drives: { type: 'json', description: 'List of shared drives' },
+    drive: { type: 'json', description: 'A shared drive' },
+    labels: { type: 'json', description: 'Labels applied to a file' },
+    modifiedLabels: { type: 'json', description: 'Labels added or changed on a file' },
+    accessProposals: { type: 'json', description: 'Pending access requests on a file' },
+    resolved: { type: 'boolean', description: 'Whether an access request was resolved' },
+    proposalId: { type: 'string', description: 'ID of a resolved access request' },
+    action: { type: 'string', description: 'Decision applied to an access request' },
   },
   triggers: {
     enabled: true,

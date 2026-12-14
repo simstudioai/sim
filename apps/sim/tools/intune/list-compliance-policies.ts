@@ -28,7 +28,7 @@ export const intuneListCompliancePoliciesTool: ToolConfig<
     ...INTUNE_PAGE_PARAMS,
   },
   request: {
-    url: (params) => buildIntuneCollectionUrl('deviceCompliancePolicies', params),
+    url: (params) => buildIntuneCollectionUrl('deviceManagement/deviceCompliancePolicies', params),
     method: 'GET',
     headers: intuneHeaders,
     redirectPolicy: () => ({ mode: 'standard', sendCredentialsOnCrossOriginRedirect: false }),
@@ -36,7 +36,7 @@ export const intuneListCompliancePoliciesTool: ToolConfig<
   transformResponse: async (response, _params, context) => {
     const page = await readIntunePage(
       response,
-      'deviceCompliancePolicies',
+      'deviceManagement/deviceCompliancePolicies',
       mapIntunePolicy,
       context
     )

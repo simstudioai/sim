@@ -395,7 +395,9 @@ export const ActionBar = memo(
      */
     const getTooltipMessage = (defaultMessage: string) => {
       if (disabled) {
-        return userPermissions.isOfflineMode ? 'Connection lost - please refresh' : 'Read-only mode'
+        return userPermissions.isOfflineMode
+          ? 'Connection lost. Refresh the page.'
+          : 'Read-only mode'
       }
       return defaultMessage
     }
@@ -535,7 +537,7 @@ export const ActionBar = memo(
                   {isLocked || isParentLocked
                     ? 'Block is locked'
                     : !isEnabled && isParentDisabled
-                      ? 'Parent container is disabled'
+                      ? 'Parent is disabled'
                       : getTooltipMessage(isEnabled ? 'Disable' : 'Enable')}
                 </Tooltip.Content>
               )}
@@ -627,11 +629,7 @@ export const ActionBar = memo(
               </Tooltip.Trigger>
               {!isWorkflowRunning && (
                 <Tooltip.Content side='top'>
-                  {isLocked && isParentLocked
-                    ? 'Parent container is locked'
-                    : isLocked
-                      ? 'Unlock'
-                      : 'Lock'}
+                  {isLocked && isParentLocked ? 'Parent is locked' : isLocked ? 'Unlock' : 'Lock'}
                 </Tooltip.Content>
               )}
             </Tooltip.Root>
@@ -670,7 +668,7 @@ export const ActionBar = memo(
               <Tooltip.Trigger asChild>
                 <span className='inline-flex'>
                   <Button
-                    aria-label='Remove from Subflow'
+                    aria-label='Remove from subflow'
                     variant='ghost'
                     onClick={(e) => {
                       e.stopPropagation()
@@ -699,7 +697,7 @@ export const ActionBar = memo(
                 <Tooltip.Content side='top'>
                   {isLocked || isParentLocked
                     ? 'Block is locked'
-                    : getTooltipMessage('Remove from Subflow')}
+                    : getTooltipMessage('Remove from subflow')}
                 </Tooltip.Content>
               )}
             </Tooltip.Root>

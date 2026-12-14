@@ -81,7 +81,7 @@ function summarizeImportError(message: string): string {
 
   const requiredMatch = message.match(/missing required columns?:\s*(.+)/i)
   if (requiredMatch) {
-    return `Missing required column(s): ${requiredMatch[1].replace(/[.;]+$/, '')}`
+    return `Missing required columns: ${requiredMatch[1].replace(/[.;]+$/, '')}`
   }
 
   const rowLimitMatch = message.match(/row limit[^.;]*/i)
@@ -375,7 +375,6 @@ export function ImportCsvDialog({
             disabled={parsing}
             onChange={handleFilesSelected}
             label={parsing ? 'Parsing...' : 'Drop CSV or TSV here or click to browse'}
-            description='Map columns to append or replace rows in this table'
             error={parseError ?? undefined}
           />
         ) : (
@@ -481,19 +480,19 @@ export function ImportCsvDialog({
 
             {missingRequired.length > 0 && (
               <ChipModalError>
-                Missing required column(s): {missingRequired.join(', ')}
+                Missing required columns: {missingRequired.join(', ')}
               </ChipModalError>
             )}
             {duplicateTargets.length > 0 && (
               <ChipModalError>
-                Multiple CSV columns target: {duplicateTargets.join(', ')} (pick one)
+                Map only one CSV column to: {duplicateTargets.join(', ')}
               </ChipModalError>
             )}
 
             {mode === 'replace' && !hasWarning && (
               <ChipModalError>
-                Replace will permanently delete the {table.rowCount.toLocaleString()} existing
-                row(s) before inserting the new rows.
+                This permanently deletes the {table.rowCount.toLocaleString()} existing{' '}
+                {table.rowCount === 1 ? 'row' : 'rows'}.
               </ChipModalError>
             )}
 

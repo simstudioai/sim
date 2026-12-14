@@ -13,13 +13,20 @@ export const listUserLicensesTool: ToolConfig<
 > = {
   id: 'microsoft_ad_list_user_licenses',
   name: 'List Microsoft Entra ID User Licenses',
-  description: 'List the subscription licenses assigned to a user in Microsoft Entra ID',
+  description:
+    'List the subscription licenses assigned to a user in Microsoft Entra ID. Needs a connected Microsoft account, not an app credential. The signed-in user needs a role that can read license details, such as Directory Readers, License Administrator or User Administrator.',
   version: '1.0.0',
   effect: 'read',
   errorExtractor: 'nested-error-object',
+  /**
+   * Graph does not support application permissions for `licenseDetails`, so a saved
+   * Microsoft app credential is turned away before any request.
+   * @see https://learn.microsoft.com/en-us/graph/api/user-list-licensedetails
+   */
   oauth: {
     required: true,
     provider: 'microsoft-ad',
+    credentialKind: 'oauth',
   },
   params: {
     accessToken: {

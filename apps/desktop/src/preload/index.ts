@@ -49,6 +49,8 @@ import type {
   DesktopZoomPercent,
   LocalFilesystemRequest,
   LocalFilesystemResponse,
+  MeetingShortcut,
+  MeetingShortcutAction,
   QuickChatShortcut,
   SimDesktopApi,
   TerminalShortcutCommand,
@@ -64,6 +66,7 @@ import {
   type TerminalToolResponse,
 } from '@sim/terminal-protocol'
 import { contextBridge, ipcRenderer } from 'electron'
+import { meetingsBridge } from '@/preload/meetings'
 import { exposeShellTheme, observeAppTheme } from '@/preload/shell-theme'
 import { desktopFeatures } from '@/shared/platform-features'
 
@@ -183,6 +186,9 @@ const api: SimDesktopApi = {
       ipcRenderer.removeListener('desktop:oauth-connect-complete', listener)
     }
   },
+  signingOut: (): void => {
+    ipcRenderer.send('desktop:signing-out')
+  },
   offlineRetry: (): void => {
     ipcRenderer.send('offline:retry')
   },
@@ -234,6 +240,11 @@ const api: SimDesktopApi = {
       ipcRenderer.invoke('desktop:settings:set-prevent-sleep', enabled),
     setQuickChatShortcut: (shortcut: QuickChatShortcut | null): Promise<DesktopPreferences> =>
       ipcRenderer.invoke('desktop:settings:set-quick-chat-shortcut', shortcut),
+    setMeetingShortcut: (
+      action: MeetingShortcutAction,
+      shortcut: MeetingShortcut | null
+    ): Promise<DesktopPreferences> =>
+      ipcRenderer.invoke('desktop:settings:set-meeting-shortcut', action, shortcut),
     setBrowserSearchSuggestionsEnabled: (enabled: boolean): Promise<DesktopPreferences> =>
       ipcRenderer.invoke('desktop:settings:set-browser-search-suggestions', enabled),
     notify: (payload: DesktopNotificationPayload): Promise<boolean> =>
@@ -253,6 +264,7 @@ const api: SimDesktopApi = {
     getDevice: (): Promise<DesktopExecutorDevice | null> =>
       ipcRenderer.invoke('desktop-executor:get-device'),
   },
+  ...meetingsBridge,
   updates: {
     getState: (): Promise<DesktopUpdateState> => ipcRenderer.invoke('desktop:updates:get-state'),
     check: (): void => {

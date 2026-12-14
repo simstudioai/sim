@@ -33,7 +33,13 @@ Pin the chart with `--version`. Each chart version installs its `appVersion` rel
 
 ## Configuration changes by release [#configuration-changes]
 
-Read every entry between your current release and the target. Chart-only value changes are listed in the chart's [upgrade notes](https://github.com/simstudioai/sim/blob/main/helm/sim/README.md); read those for every chart version you cross.
+Read every entry between your current release and the target. Chart-only value changes are in the chart's [README](https://github.com/simstudioai/sim/blob/main/helm/sim/README.md) for the current version and its [CHANGELOG](https://github.com/simstudioai/sim/blob/main/helm/sim/CHANGELOG.md) for earlier ones; read every chart version you cross.
+
+### v0.9.80
+
+| Change | What to do |
+| --- | --- |
+| On/off settings also read `yes`, `on`, `no`, and `off`, in any case. A value a setting used to ignore now takes effect: `EMAIL_PASSWORD_SIGNUP_ENABLED=no` turns email/password and OTP sign-in off, `DISABLE_REGISTRATION=yes` closes sign-up, and `DISABLE_AUTH=yes` turns authentication off. | Before upgrading, search your environment for those words and set what you mean as `true` or `false`. |
 
 ### v0.9.74
 
@@ -41,7 +47,7 @@ Read every entry between your current release and the target. Chart-only value c
 | --- | --- |
 | Kubernetes sandboxes are held until their NetworkPolicy is seen to be enforced, and refused where it is not. | Turn on enforcement first. If Sim uses a kubeconfig, set `SANDBOX_K8S_NETWORK_GATE`. See [Network gate](/platform/self-hosting/sandboxes#network-gate). |
 | Compose stores local uploads in the `sim_uploads` volume. Earlier files kept them inside the app container, where recreating it discards them. | Before switching to the new Compose file, [copy the uploads out](#keep-uploads-from-before-the-volume). `sim-setup update` asks before recreating a container that still holds uploads. |
-| Helm chart 1.21.0 serves realtime on the app host under `/socket.io`, derives `BETTER_AUTH_URL` from `NEXT_PUBLIC_APP_URL`, and requires object storage for more than one app replica. | Read the chart's "Upgrading to 1.21.0" notes, and remove a copied `BETTER_AUTH_URL: http://localhost:3000`. |
+| Helm chart 1.21.0 serves realtime on the app host under `/socket.io`, derives `BETTER_AUTH_URL` from `NEXT_PUBLIC_APP_URL`, and requires object storage for more than one app replica. | Read "Upgrading to 1.21.0" in the chart's [CHANGELOG](https://github.com/simstudioai/sim/blob/main/helm/sim/CHANGELOG.md), and remove a copied `BETTER_AUTH_URL: http://localhost:3000`. |
 
 #### Keep uploads from before the volume
 
@@ -97,14 +103,14 @@ If a pooler such as PgBouncer sits in front of the database, give migrations a d
 
 ```bash
 # Back up (use your POSTGRES_USER and POSTGRES_DB if you changed them)
-docker compose -f docker-compose.prod.yml exec -T db pg_dump -U postgres simstudio > "pre-upgrade-$(date +%F).sql"
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "pre-upgrade-$(date +%F).sql"
 
 # Set SIM_VERSION in .env to the target release, then:
 npx sim-setup update
 docker compose -f docker-compose.prod.yml logs migrations
 ```
 
-`update` works for installs made with `sim-setup` and for manual installs. It refreshes the Compose file, pulls the images for `SIM_VERSION`, and recreates the stack, keeping the data volumes. It applies every Compose file the stack uses, as recorded in `COMPOSE_FILE`. A manually downloaded Compose file is first moved to a timestamped backup beside it (`docker-compose.prod.yml.bak-<time>`), after you confirm; pass `--yes` to run without prompting. It refuses to overwrite a Compose file you edited after `sim-setup` installed it; keep customizations in an overlay. Compose has no rolling updates, so plan a short maintenance window.
+`update` works for `sim-setup` and manual installs. It refreshes the Compose file, pulls the images for `SIM_VERSION` (or rebuilds a source stack), and recreates the stack with every file in `COMPOSE_FILE`, keeping the data volumes. A manually downloaded Compose file is first moved to `docker-compose.prod.yml.bak-<time>` after you confirm; `--yes` skips that prompt and the one for uploads still inside an old app container. It refuses to overwrite a Compose file you edited after `sim-setup` installed it, so keep customizations in an overlay. Compose has no rolling updates; plan a short maintenance window.
 
 To upgrade without `sim-setup`, download the Compose file from the target release and pull its images:
 
@@ -164,7 +170,7 @@ Moving an existing Helm release onto a cloud example values file keeps its data 
 
 ```bash
 # Compose restore into the bundled database
-docker compose -f docker-compose.prod.yml exec -T db psql -U postgres simstudio < pre-upgrade-<date>.sql
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"' < pre-upgrade-<date>.sql
 ```
 
 ## When a migration fails

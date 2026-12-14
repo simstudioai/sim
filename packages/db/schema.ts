@@ -224,6 +224,11 @@ export const account = pgTable(
     refreshRevokedAt: timestamp('refresh_revoked_at'),
     refreshRevokedCode: text('refresh_revoked_code'),
     refreshRevokedTokenHash: text('refresh_revoked_token_hash'),
+    /**
+     * The `refresh_revoked_token_hash` its owner was emailed a reconnect link for, so one revocation
+     * is announced once however often it is re-probed. Cleared with the revocation.
+     */
+    refreshRevokedNotifiedHash: text('refresh_revoked_notified_hash'),
     createdAt: timestamp('created_at').notNull(),
     updatedAt: timestamp('updated_at').notNull(),
   },
@@ -2243,6 +2248,10 @@ export interface DataRetentionSettings {
   taskCleanupHours?: number | null
   /** How long a superseded workspace file version is kept, measured from when it was superseded. */
   fileVersionRetentionHours?: number | null
+  /** How long a meeting's transcript is kept, measured from when the meeting started. */
+  meetingTranscriptRetentionHours?: number | null
+  /** How long a deleted meeting can be restored; null is forever, absent the default. */
+  deletedMeetingRetentionHours?: number | null
   /** Enterprise PII redaction rules applied to workflow logs on persist. */
   piiRedaction?: {
     rules?: PiiRedactionRule[]
@@ -2251,13 +2260,18 @@ export interface DataRetentionSettings {
   retentionOverrides?: RetentionOverride[] | null
 }
 
+/** Organization policy for meeting notes. An absent key takes its default, which is `true`. */
+export interface MeetingSettings {
+  transcriptSharing?: boolean
+  consentReminder?: boolean
+}
+
 /**
  * Org-level session policy (enterprise). Absent or empty = Better Auth
  * defaults (30-day sliding sessions). `maxSessionHours` caps absolute session
  * lifetime from creation; `idleTimeoutHours` caps time between refreshes.
  * Enforced by clamping `session.expiresAt` in the Better Auth session
- * create/update database hooks; `securityPolicyVersion` invalidates cached
- * session cookies org-wide when bumped.
+ * create/update database hooks.
  */
 export interface SessionPolicySettings {
   /** Absolute session lifetime cap in hours from session creation. */
@@ -2274,11 +2288,9 @@ export const organization = pgTable('organization', {
   metadata: json('metadata'),
   sessionPolicySettings: json('session_policy_settings').$type<SessionPolicySettings>(),
   /**
-   * Monotonic counter embedded in the Better Auth cookie-cache version for
-   * this org's members. Bumped on any security-policy change or org-wide
-   * session revocation so every cached session cookie in the org is
-   * invalidated (falls through to a DB session read) within the policy
-   * cache TTL instead of the 24h cookie-cache lifetime.
+   * Formerly invalidated cached session cookies. No longer read or written,
+   * since every session read checks the session row; kept until a contract
+   * migration drops it.
    */
   securityPolicyVersion: integer('security_policy_version').notNull().default(1),
   /**
@@ -2296,6 +2308,7 @@ export const organization = pgTable('organization', {
    */
   requireTwoFactor: boolean('require_two_factor').notNull().default(false),
   dataRetentionSettings: json('data_retention_settings').$type<DataRetentionSettings>(),
+  meetingSettings: jsonb('meeting_settings').$type<MeetingSettings>(),
   orgUsageLimit: decimal('org_usage_limit'),
   /**
    * The usage limit an owner or admin chose on a self-serve Enterprise contract, in dollars. Kept
@@ -5442,7 +5455,8 @@ export const docsEmbeddings = pgTable(
   })
 )
 
-export const chatTypeEnum = pgEnum('chat_type', ['mothership', 'copilot'])
+/** `meeting` is a chat about one meeting, held to search and read tools. */
+export const chatTypeEnum = pgEnum('chat_type', ['mothership', 'copilot', 'meeting'])
 
 /** Private benchmark artifacts retain their source scope and fence each asynchronous attempt. */
 export const mothershipBenchmarks = pgTable(
@@ -6999,7 +7013,9 @@ export const auditLog = pgTable(
  *
  * It is deliberately a distinct category rather than a `category = 'model'` row with
  * `cost = 0`: every existing and future `where category = 'model'` billing query
- * stays blind to these rows unless it opts in.
+ * stays blind to these rows unless it opts in. The one `model` row at `cost = 0` is
+ * usage the payer's plan includes, on Sim's own key; a query of what Sim charged for
+ * also asks for `cost > 0`.
  */
 export const usageLogCategoryEnum = pgEnum('usage_log_category', [
   'model',
@@ -7020,6 +7036,7 @@ export const usageLogSourceEnum = pgEnum('usage_log_source', [
   'voice-output',
   'api-tool',
   'workflow-test',
+  'meeting',
 ])
 
 /** MCP tool attempts, separate from successful Search invocations and billable usage. */
@@ -7379,6 +7396,8 @@ export const credential = pgTable(
     providerSubjectId: text('provider_subject_id'),
     providerTenantId: text('provider_tenant_id'),
     managedOauthStatus: managedOauthCredentialStatusEnum('managed_oauth_status'),
+    /** When the owner was emailed that this grant needs a reconnect; a later `granted_at` owes another. */
+    reauthNotifiedAt: timestamp('reauth_notified_at'),
     grantedScopes: text('granted_scopes').array(),
     providerMetadata: jsonb('provider_metadata').$type<ManagedOAuthProviderMetadata>(),
     encryptedOauthTokenSet: text('encrypted_oauth_token_set'),
@@ -10129,4 +10148,255 @@ export const adminServiceCredential = pgTable(
       sql`${table.access} IN ('read', 'write')`
     ),
   })
+)
+
+export const meetingStatusEnum = pgEnum('meeting_status', [
+  'recording',
+  'paused',
+  'processing',
+  'ready',
+  'failed',
+])
+
+/** Who closed a meeting's latest capture. */
+export const meetingEndedByEnum = pgEnum('meeting_ended_by', [
+  'owner',
+  'watchdog',
+  'takeover',
+  'access_lost',
+])
+
+export const meetingSegmentKindEnum = pgEnum('meeting_segment_kind', ['speech', 'gap'])
+
+/** The audio a transcript line came from: the recorder's microphone, or the rest of the call. */
+export const meetingTrackEnum = pgEnum('meeting_track', ['me', 'others'])
+
+/** The calendar event a meeting is linked to, as last read from the owner's calendar. */
+export interface MeetingCalendarEvent {
+  provider: 'google' | 'microsoft'
+  calendarId: string
+  eventId: string
+  iCalUid?: string
+  recurringEventId?: string
+  scheduledStart: string
+  scheduledEnd: string
+  description?: string
+}
+
+/** A recorded meeting: personal to its owner, inside the organization they recorded it in. */
+export const meeting = pgTable(
+  'meeting',
+  {
+    id: text('id').primaryKey(),
+    ownerUserId: text('owner_user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    titleSearch: tsvector('title_search').generatedAlwaysAs(
+      (): SQL => sql`to_tsvector('simple', ${meeting.title})`
+    ),
+    calendarEvent: jsonb('calendar_event').$type<MeetingCalendarEvent>(),
+    /** Groups the meetings of one recurring calendar event. */
+    seriesKey: text('series_key').generatedAlwaysAs(
+      (): SQL =>
+        sql`coalesce(${meeting.calendarEvent} ->> 'recurringEventId', ${meeting.calendarEvent} ->> 'iCalUid')`
+    ),
+    status: meetingStatusEnum('status').notNull(),
+    statusReason: text('status_reason'),
+    /** The summary last asked for, which is also its event in the outbox. */
+    summaryRequestId: text('summary_request_id'),
+    /** The current capture; recorder messages for an earlier one are stale. Grows on each resume. */
+    capture: integer('capture').notNull().default(1),
+    startedAt: timestamp('started_at').notNull(),
+    /** The owner's IANA time zone when recording started. */
+    timeZone: text('time_zone').notNull(),
+    endedAt: timestamp('ended_at'),
+    endedBy: meetingEndedByEnum('ended_by'),
+    lastHeartbeatAt: timestamp('last_heartbeat_at').notNull(),
+    /** Time spent recording, all captures together, as the server counted it from heartbeats. */
+    recordedMs: integer('recorded_ms').notNull().default(0),
+    /** How much of `recordedMs` has been handed to billing. */
+    billedMs: integer('billed_ms').notNull().default(0),
+    /** The desktop install that recorded the meeting, the only one that may resume it. */
+    recorderDeviceId: text('recorder_device_id').notNull(),
+    sttModel: text('stt_model').notNull(),
+    /** Set when transcript retention removed the lines. */
+    transcriptDeletedAt: timestamp('transcript_deleted_at'),
+    /** Its transcript is withdrawn, and some of the lines may still be waiting to be deleted. */
+    transcriptDeleting: boolean('transcript_deleting').notNull().default(false),
+    /** Where the transcript reached its size limit, from the meeting's start. No later line is kept. */
+    transcriptFullAtMs: integer('transcript_full_at_ms'),
+    deletedAt: timestamp('deleted_at'),
+    /** Set when its owner left the organization. It is then deleted for good. */
+    ownerLeftAt: timestamp('owner_left_at'),
+    /** Set when its purge began. Nothing restores it after that. */
+    purgeStartedAt: timestamp('purge_started_at'),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      'meeting_ended_after_start_check',
+      sql`${table.endedAt} IS NULL OR ${table.endedAt} >= ${table.startedAt}`
+    ),
+    /** Also how the watchdog finds abandoned recordings; indexing the heartbeat would cost every one. */
+    uniqueIndex('meeting_one_active_recording_idx')
+      .on(table.ownerUserId)
+      .where(sql`${table.status} IN ('recording', 'paused') AND ${table.deletedAt} IS NULL`),
+    index('meeting_owner_started_idx').on(table.ownerUserId, table.startedAt, table.id),
+    index('meeting_org_started_idx').on(table.organizationId, table.startedAt),
+    index('meeting_series_idx')
+      .on(table.ownerUserId, table.seriesKey, table.startedAt)
+      .where(sql`${table.seriesKey} IS NOT NULL AND ${table.deletedAt} IS NULL`),
+    index('meeting_title_search_idx').using('gin', table.titleSearch),
+    /** How the watchdog finds summaries nothing is writing; indexing the time would cost every heartbeat. */
+    index('meeting_processing_idx')
+      .on(table.id)
+      .where(sql`${table.status} = 'processing' AND ${table.deletedAt} IS NULL`),
+  ]
+)
+
+/** The people on a meeting's calendar event. They grant no access and never say who spoke. */
+export const meetingAttendee = pgTable(
+  'meeting_attendee',
+  {
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    /** Lower case; joined to `user.email` when read. */
+    email: text('email').notNull(),
+    name: text('name'),
+    isOrganizer: boolean('is_organizer').notNull().default(false),
+  },
+  (table) => [
+    primaryKey({ name: 'meeting_attendee_pk', columns: [table.meetingId, table.email] }),
+    index('meeting_attendee_email_idx').on(table.email),
+    check('meeting_attendee_email_check', sql`${table.email} = lower(${table.email})`),
+  ]
+)
+
+/** One transcript line. `(meetingId, seq)` is its permanent address. */
+export const meetingSegment = pgTable(
+  'meeting_segment',
+  {
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    /** Numbered by the recorder, so a retried upload stores nothing twice. */
+    seq: integer('seq').notNull(),
+    capture: integer('capture').notNull(),
+    /** A `gap` marks audio that was lost; its text is empty. */
+    kind: meetingSegmentKindEnum('kind').notNull(),
+    track: meetingTrackEnum('track').notNull(),
+    /** The provider's guess at which voice this is. It never names a person. */
+    speakerLabel: text('speaker_label'),
+    /** What speech-to-text heard; never rewritten. */
+    text: text('text').notNull(),
+    /** Offsets from the meeting's start. */
+    startMs: integer('start_ms').notNull(),
+    endMs: integer('end_ms').notNull(),
+  },
+  (table) => [
+    primaryKey({ name: 'meeting_segment_pk', columns: [table.meetingId, table.seq] }),
+    check('meeting_segment_span_check', sql`${table.endMs} >= ${table.startMs}`),
+  ]
+)
+
+/**
+ * The words of each run of `MEETING_PASSAGE_LINES` transcript lines, for search. A person's whole
+ * history of passages is read through the primary key faster than an index on common words is.
+ */
+export const meetingPassage = pgTable(
+  'meeting_passage',
+  {
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    /** A passage holds the lines whose `seq` divided by its length is this. */
+    passage: integer('passage').notNull(),
+    search: tsvector('search').notNull(),
+  },
+  (table) => [primaryKey({ name: 'meeting_passage_pk', columns: [table.meetingId, table.passage] })]
+)
+
+/** The owner's private notes on a meeting. Nobody else can read them. */
+export const meetingNote = pgTable(
+  'meeting_note',
+  {
+    meetingId: text('meeting_id')
+      .primaryKey()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    content: text('content').notNull(),
+    version: integer('version').notNull().default(1),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    search: tsvector('search').generatedAlwaysAs(
+      (): SQL => sql`to_tsvector('simple', ${meetingNote.content})`
+    ),
+  },
+  (table) => [index('meeting_note_search_idx').using('gin', table.search)]
+)
+
+/** A meeting's current summary. */
+export const meetingSummary = pgTable(
+  'meeting_summary',
+  {
+    meetingId: text('meeting_id')
+      .primaryKey()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    /** One sentence, for lists and search results. */
+    gist: text('gist').notNull(),
+    /** Markdown, with the action items under Next steps. */
+    body: text('body').notNull(),
+    version: integer('version').notNull().default(1),
+    /** Set by the owner's first edit, after which no automatic rewrite touches the page. */
+    editedByOwnerAt: timestamp('edited_by_owner_at'),
+    model: text('model').notNull(),
+    generatedAt: timestamp('generated_at').notNull(),
+    search: tsvector('search').generatedAlwaysAs(
+      (): SQL => sql`to_tsvector('simple', ${meetingSummary.gist} || ' ' || ${meetingSummary.body})`
+    ),
+  },
+  (table) => [index('meeting_summary_search_idx').using('gin', table.search)]
+)
+
+/** The people a meeting is shared with. Reading it also takes current organization membership. */
+export const meetingShare = pgTable(
+  'meeting_share',
+  {
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: 'meeting_share_pk', columns: [table.meetingId, table.userId] }),
+    index('meeting_share_user_idx').on(table.userId),
+  ]
+)
+
+/** Each person's own chat about a meeting. */
+export const meetingChat = pgTable(
+  'meeting_chat',
+  {
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    chatId: uuid('chat_id')
+      .notNull()
+      .references(() => copilotChats.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: 'meeting_chat_pk', columns: [table.meetingId, table.userId] }),
+    uniqueIndex('meeting_chat_chat_idx').on(table.chatId),
+    index('meeting_chat_user_idx').on(table.userId),
+  ]
 )

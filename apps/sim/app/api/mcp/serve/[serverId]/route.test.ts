@@ -1,3 +1,8 @@
+import {
+  permissionGroupScopeMock,
+  permissionGroupScopeMockFns,
+} from '@sim/testing/mocks/permission-group-scope.mock'
+import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 /**
  * Tests for MCP serve route auth propagation.
  */
@@ -105,6 +110,7 @@ const PRIVATE_SERVER = {
   workspaceId: 'ws-1',
   isPublic: false,
   createdBy: 'owner-1',
+  workspaceOrganizationId: null as string | null,
   workspaceAllowsPersonalApiKeys: true,
 }
 
@@ -124,6 +130,7 @@ function toolCallRequest(
 }
 
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
+vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScopeMock)
 
 vi.mock('@/lib/auth/internal', () => authInternalMock)
 
@@ -335,6 +342,26 @@ describe('MCP Serve Route', () => {
 
       expect(response.status).toBe(403)
       expect(body.error).toBe(PERSONAL_KEY_DENIED)
+      expect(mockExecuteWorkflowService).not.toHaveBeenCalled()
+    })
+
+    it("applies the organization group's OAuth app policy to OAuth tokens", async () => {
+      dbChainMockFns.limit.mockResolvedValueOnce([
+        { ...PRIVATE_SERVER, workspaceOrganizationId: 'org-1' },
+      ])
+      mockVerifyOAuthAccessToken.mockResolvedValueOnce(OAUTH_WRITE_PRINCIPAL)
+      mockGetUserEntityPermissions.mockResolvedValueOnce('write')
+      permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValueOnce({
+        ...DEFAULT_PERMISSION_GROUP_CONFIG,
+        disableOAuthAppAccess: true,
+      })
+
+      const response = await POST(
+        toolCallRequest({ Authorization: 'Bearer sim_oat_valid' }),
+        createRouteContext({ serverId: 'server-1' })
+      )
+
+      expect(response.status).toBe(403)
       expect(mockExecuteWorkflowService).not.toHaveBeenCalled()
     })
 

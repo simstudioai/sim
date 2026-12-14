@@ -521,8 +521,8 @@ export function useUpdateWorkspacePermissions() {
        * authored message lives on both that path and the server's `details`.
        */
       const issue = extractValidationIssues(error)[0]?.message
-      toast.error("Couldn't update role", {
-        description: issue ?? getErrorMessage(error, 'Please try again in a moment.'),
+      toast.error('Failed to update role', {
+        description: issue ?? getErrorMessage(error, 'Try again.'),
       })
     },
     onSettled: (_data, _error, variables) => {

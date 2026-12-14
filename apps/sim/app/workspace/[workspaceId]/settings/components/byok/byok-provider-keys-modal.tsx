@@ -52,10 +52,6 @@ export function BYOKProviderKeysModal({
     <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Manage API Keys'>
       <ChipModalHeader onClose={close}>{provider && `${provider.name} API Keys`}</ChipModalHeader>
       <ChipModalBody>
-        <p className='px-2 text-[var(--text-secondary)] text-sm'>
-          Requests are distributed evenly across these keys. Your keys are encrypted and stored
-          securely.
-        </p>
         <div className='flex flex-col gap-2 px-2'>
           {keys.map((key) => (
             <div key={key.id} className='flex items-center justify-between gap-2.5'>

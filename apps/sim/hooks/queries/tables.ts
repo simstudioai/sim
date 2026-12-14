@@ -1304,10 +1304,8 @@ export function useDeleteTableRows({
       if (missingRowIds.length > 0) {
         const failureCount = missingRowIds.length
         const totalCount = uniqueRowIds.length
-        const successCount = deletedRowIds.length
-        const firstMissing = missingRowIds[0]
         throw new Error(
-          `Failed to delete ${failureCount} of ${totalCount} row(s)${successCount > 0 ? ` (${successCount} deleted successfully)` : ''}. Row not found: ${firstMissing}`
+          `Failed to delete ${failureCount} of ${totalCount} rows. Row not found: ${missingRowIds[0]}`
         )
       }
 

@@ -59,7 +59,7 @@ export function BenchmarkJson({ artifacts, disabled, onApply, onClose }: Benchma
       onApply(patch)
       onClose()
     } catch (error) {
-      setError(getErrorMessage(error, 'Could not apply the JSON mapping'))
+      setError(getErrorMessage(error, 'Failed to apply the JSON mapping'))
     }
   }
 
@@ -101,7 +101,7 @@ export function BenchmarkJson({ artifacts, disabled, onApply, onClose }: Benchma
           resizable
           disabled={disabled}
           error={error}
-          hint='Map each blank ID to its exact original text. Applying updates the editable draft; save changes afterward.'
+          hint='Map each blank ID to its exact original text. Save changes after applying.'
         />
       </ChipModalBody>
       <ChipModalFooter

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { imageTagArgs } from './k8s'
+import { imageTagArgs, releaseSecrets } from './k8s'
 
 const DIGEST = 'sha256:0000000000000000000000000000000000000000000000000000000000000000'
 
@@ -32,4 +32,35 @@ describe('k8s image pins', () => {
 
     expect(args[args.indexOf('app.image.tag=20260101') - 1]).toBe('--set-string')
   })
+})
+
+describe('k8s secrets from an existing release', () => {
+  const HEX = 'a'.repeat(64)
+  const release = (env: Record<string, string>) => ({
+    app: { env },
+    postgresql: { auth: { password: 'db-password' } },
+  })
+  const required = {
+    BETTER_AUTH_SECRET: 'b'.repeat(64),
+    ENCRYPTION_KEY: HEX,
+    INTERNAL_API_SECRET: 'i'.repeat(64),
+  }
+
+  it('keeps the encryption key of a release that predates CRON_SECRET', () => {
+    const { secrets, reused } = releaseSecrets(release(required))
+
+    expect(reused).toBe(true)
+    expect(secrets).toMatchObject({ ...required, POSTGRES_PASSWORD: 'db-password' })
+    expect(secrets.CRON_SECRET).toMatch(/^[0-9a-f]{64}$/)
+    expect(secrets.API_ENCRYPTION_KEY).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  it.each(['ENCRYPTION_KEY', 'API_ENCRYPTION_KEY'])(
+    'refuses to pass on a %s the chart would reject',
+    (key) => {
+      expect(() => releaseSecrets(release({ ...required, [key]: 'not-a-hex-key' }))).toThrow(
+        `release's ${key} is not 64 hex characters`
+      )
+    }
+  )
 })

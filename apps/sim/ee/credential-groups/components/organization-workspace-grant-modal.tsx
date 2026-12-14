@@ -210,7 +210,7 @@ function WorkspaceSearchSelect({
       error={query.error?.message}
       emptyMessage={
         term
-          ? 'No workspaces match'
+          ? 'No workspaces found'
           : hasGrants
             ? 'Every workspace already has access'
             : 'This organization has no workspaces'

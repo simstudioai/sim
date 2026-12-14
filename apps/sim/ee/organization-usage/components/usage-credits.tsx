@@ -166,7 +166,7 @@ export function UsageCredits({
       <ChartFrame
         height={CHART_HEIGHT}
         loading={isLoading || (!overview && !isError)}
-        error={isError ? "Couldn't load credits." : undefined}
+        error={isError ? 'Failed to load credits' : undefined}
         onRetry={onRetry}
       >
         <BarChart

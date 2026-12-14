@@ -36,7 +36,7 @@ const BOUNDARY_POLICY_BASELINE = {
   clientHookRawFetches: 0,
   clientSameOriginApiFetches: 0,
   doubleCasts: 4,
-  rawJsonReads: 5,
+  rawJsonReads: 4,
   untypedResponses: 0,
   annotationsMissingReason: 0,
 } as const
@@ -114,6 +114,8 @@ const INDIRECT_ZOD_ROUTES = new Set([
   'apps/sim/app/api/cron/cleanup-oauth-tokens/route.ts',
   'apps/sim/app/api/cron/cleanup-credential-group-links/route.ts',
   'apps/sim/app/api/cron/cleanup-activity-history/route.ts',
+  'apps/sim/app/api/cron/cleanup-meetings/route.ts',
+  'apps/sim/app/api/cron/meetings-watchdog/route.ts',
   'apps/sim/app/api/cron/cleanup-source-staging/route.ts',
   'apps/sim/app/api/cron/renew-subscriptions/route.ts',
   'apps/sim/app/api/cron/billing-cycle-close/route.ts',

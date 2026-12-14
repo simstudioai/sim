@@ -431,7 +431,7 @@ async function pollForTerminalExecution(params: {
     await queryClient.invalidateQueries({ queryKey: logKeys.lists(), refetchType: 'active' })
     if (detail?.status === 'cancelled') return
     if (detail?.status === 'completed' || detail?.status === 'failed') {
-      throw new Error(`Run finished as ${detail.status} before cancellation was confirmed`)
+      throw new Error(`Run ${detail.status} before it could be stopped`)
     }
     if (attempt < CANCELLATION_POLL_ATTEMPTS - 1) {
       await sleep(CANCELLATION_POLL_INTERVAL_MS)
@@ -440,10 +440,10 @@ async function pollForTerminalExecution(params: {
 
   if (lastPollingError) {
     throw new Error(
-      `Unable to confirm that the run stopped: ${getErrorMessage(lastPollingError, 'log lookup failed')}`
+      `Failed to confirm that the run stopped: ${getErrorMessage(lastPollingError, 'log lookup failed')}`
     )
   }
-  throw new Error('Run stop was requested, but cancellation was not confirmed in time')
+  throw new Error('Stop requested, but the run may still be running')
 }
 
 export function prefetchLogDetail(queryClient: QueryClient, logId: string, workspaceId: string) {
@@ -531,9 +531,7 @@ export function useCancelExecution(workspaceId: string) {
         params: { id: workflowId, executionId },
       })
       if (!data.success) {
-        throw new Error(
-          data.reason ? `Run stop was not confirmed: ${data.reason}` : 'Run stop was not confirmed'
-        )
+        throw new Error('Failed to confirm that the run stopped')
       }
       await pollForTerminalExecution({ queryClient, workspaceId, executionId })
       return data

@@ -116,7 +116,7 @@ async function triggerDownload(file: ChatFile): Promise<void> {
   }
   if (!response.ok) {
     await response.body?.cancel()
-    throw new Error('Unable to download this file. Please try again or request a new copy.')
+    throw new Error('Failed to download this file. Try again or request a new copy.')
   }
 
   saveBlob(await response.blob(), file.name)
@@ -191,7 +191,7 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
         <p role='alert' className='text-[var(--text-error)] text-xs'>
           {downloadError.directUrl ? (
             <>
-              Unable to download automatically.{' '}
+              Failed to download automatically.{' '}
               <a
                 href={downloadError.directUrl}
                 download={file.name}
@@ -203,7 +203,7 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
               </a>
             </>
           ) : (
-            'Unable to download this file. Please try again or request a new copy.'
+            'Failed to download this file. Try again or request a new copy.'
           )}
         </p>
       )}
@@ -264,8 +264,8 @@ export function ChatFileDownloadAll({ files }: ChatFileDownloadAllProps) {
       </Button>
       {failedCount > 0 && (
         <p role='alert' className='text-[var(--text-error)] text-xs'>
-          Unable to download {failedCount} {failedCount === 1 ? 'file' : 'files'}. Please try
-          downloading them individually.
+          Failed to download {failedCount} {failedCount === 1 ? 'file' : 'files'}. Try downloading
+          them individually.
         </p>
       )}
     </div>

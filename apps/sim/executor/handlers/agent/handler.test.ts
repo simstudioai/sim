@@ -40,7 +40,7 @@ import type { AgentTurnSession } from '@/lib/memory/agent-turn-session'
 import { SIM_AUTO_SYSTEM_PREAMBLE } from '@/lib/model-router/resolve'
 import * as userFileBase64 from '@/lib/uploads/utils/user-file-base64.server'
 import { getAllBlocks, getBlock } from '@/blocks'
-import { AGENT, BlockType } from '@/executor/constants'
+import { BlockType } from '@/executor/constants'
 import { AgentBlockHandler } from '@/executor/handlers/agent/handler'
 import * as agentMemory from '@/executor/handlers/agent/memory'
 import type { AgentInputs, Message } from '@/executor/handlers/agent/types'
@@ -52,6 +52,7 @@ import {
   setEncryptedConversationMessage,
 } from '@/providers/conversation-metadata'
 import { installStreamingCostPolicy } from '@/providers/cost-policy'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { getModelCapabilities, SIM_AUTO_MODEL_ID } from '@/providers/models'
 import {
   getProviderToolInputProvenance,
@@ -146,11 +147,11 @@ const MCP_SERVER_ROWS = [
   },
 ]
 
-const mockReadAvailableCustomToolByIdOrTitleAsExecutor = vi.fn()
+const mockReadAvailableCustomToolsByIdsAsExecutor = vi.fn()
 
 vi.mock('@/lib/internal/custom-tools/read-available-by-id-or-title', () => ({
-  readAvailableCustomToolByIdOrTitleAsExecutor: (...args: unknown[]) =>
-    mockReadAvailableCustomToolByIdOrTitleAsExecutor(...args),
+  readAvailableCustomToolsByIdsAsExecutor: (...args: unknown[]) =>
+    mockReadAvailableCustomToolsByIdsAsExecutor(...args),
 }))
 
 const mockGetAllBlocks = getAllBlocks as Mock
@@ -1446,7 +1447,7 @@ describe('AgentBlockHandler', () => {
 
       const [[primaryProvider, primaryRequest], [backupProvider, backupRequest]] =
         mockExecuteProviderRequest.mock.calls
-      expect([primaryProvider, primaryRequest.model]).toEqual(['anthropic', AGENT.DEFAULT_MODEL])
+      expect([primaryProvider, primaryRequest.model]).toEqual(['anthropic', DEFAULT_BLOCK_MODEL])
       expect([backupProvider, backupRequest.model]).toEqual(['openai', 'gpt-6-luna'])
       expect(JSON.stringify(backupRequest)).toContain(SIM_AUTO_SYSTEM_PREAMBLE)
       expect(result.model).toBe(SIM_AUTO_MODEL_ID)
@@ -1615,14 +1616,14 @@ describe('AgentBlockHandler', () => {
     it('reports a sim-auto run under the sim-auto identity, not the model that served it', async () => {
       mockExecuteProviderRequest.mockResolvedValue({
         content: 'Mocked response content',
-        model: AGENT.DEFAULT_MODEL,
+        model: DEFAULT_BLOCK_MODEL,
         tokens: { input: 10, output: 20, total: 30 },
         toolCalls: [],
         cost: { input: 0.001, output: 0.002, total: 0.003 },
         timing: {
           total: 100,
           timeSegments: [
-            { type: 'model', name: AGENT.DEFAULT_MODEL, provider: 'anthropic', duration: 100 },
+            { type: 'model', name: DEFAULT_BLOCK_MODEL, provider: 'anthropic', duration: 100 },
           ],
         },
       })
@@ -2226,7 +2227,7 @@ describe('AgentBlockHandler', () => {
       )
       expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
       expect(mockTransformBlockTool).not.toHaveBeenCalled()
-      expect(mockReadAvailableCustomToolByIdOrTitleAsExecutor).not.toHaveBeenCalled()
+      expect(mockReadAvailableCustomToolsByIdsAsExecutor).not.toHaveBeenCalled()
       expect(mockDiscoverMcpServerToolsAsExecutor).not.toHaveBeenCalled()
     })
 
@@ -3438,21 +3439,16 @@ describe('AgentBlockHandler', () => {
       const dbCode = 'return { title, content, format };'
 
       function mockDBForCustomTool(toolId: string) {
-        mockReadAvailableCustomToolByIdOrTitleAsExecutor.mockImplementation(
-          ({ identifier }: { identifier: string }) => {
-            if (identifier !== toolId) return Promise.resolve(null)
-            return Promise.resolve({
-              id: toolId,
-              title: 'formatReport',
-              schema: dbSchema,
-              code: dbCode,
-            })
-          }
+        mockReadAvailableCustomToolsByIdsAsExecutor.mockImplementation(
+          async ({ toolIds }: { toolIds: string[] }) =>
+            toolIds.includes(toolId)
+              ? [{ id: toolId, title: 'formatReport', schema: dbSchema, code: dbCode }]
+              : []
         )
       }
 
       function mockDBFailure() {
-        mockReadAvailableCustomToolByIdOrTitleAsExecutor.mockRejectedValue(
+        mockReadAvailableCustomToolsByIdsAsExecutor.mockRejectedValue(
           new Error('DB connection failed')
         )
       }
@@ -3463,7 +3459,7 @@ describe('AgentBlockHandler', () => {
           writable: true,
           configurable: true,
         })
-        mockReadAvailableCustomToolByIdOrTitleAsExecutor.mockReset()
+        mockReadAvailableCustomToolsByIdsAsExecutor.mockReset()
         mockContext.userId = 'test-user'
       })
 
@@ -3530,8 +3526,8 @@ describe('AgentBlockHandler', () => {
 
         await handler.execute(mockContext, mockBlock, inputs)
 
-        expect(mockReadAvailableCustomToolByIdOrTitleAsExecutor).toHaveBeenCalledWith(
-          expect.objectContaining({ context: mockContext, identifier: toolId, lookup: 'id' })
+        expect(mockReadAvailableCustomToolsByIdsAsExecutor).toHaveBeenCalledWith(
+          expect.objectContaining({ context: mockContext, toolIds: [toolId] })
         )
         const providerRequest = mockExecuteProviderRequest.mock.calls[0][1]
         expect(providerRequest.tools).toHaveLength(1)

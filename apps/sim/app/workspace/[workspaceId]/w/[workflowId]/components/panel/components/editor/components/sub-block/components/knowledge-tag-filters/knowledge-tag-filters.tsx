@@ -219,7 +219,7 @@ export function KnowledgeTagFilters({
 
     return (
       <div className='space-y-1'>
-        <Label className='text-muted-foreground text-xs'>Tag Filters</Label>
+        <Label className='text-muted-foreground text-xs'>Tag filters</Label>
         <div className='text-muted-foreground text-sm'>
           {appliedFilters > 0 ? `${appliedFilters} filter(s) applied` : 'No filters'}
         </div>
@@ -263,7 +263,7 @@ export function KnowledgeTagFilters({
           className='h-auto p-0'
         >
           <Plus className='size-[14px]' />
-          <span className='sr-only'>Add Filter</span>
+          <span className='sr-only'>Add filter</span>
         </Button>
         <Button
           variant='ghost'
@@ -275,7 +275,7 @@ export function KnowledgeTagFilters({
           className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
         >
           <Trash className='size-[14px]' />
-          <span className='sr-only'>Delete Filter</span>
+          <span className='sr-only'>Delete filter</span>
         </Button>
       </div>
     </div>

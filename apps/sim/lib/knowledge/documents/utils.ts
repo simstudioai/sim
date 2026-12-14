@@ -4,6 +4,7 @@ import { interruptibleSleep } from '@sim/utils/helpers'
 import { randomFloat } from '@sim/utils/random'
 import { parseRetryAfter } from '@sim/utils/retry'
 import { truncate } from '@sim/utils/string'
+import { isRetryableNetworkError } from '@/lib/core/errors/retryable-infrastructure'
 import { redactSensitiveValues } from '@/lib/core/security/redaction'
 import {
   DEFAULT_MAX_ERROR_BODY_BYTES,
@@ -390,6 +391,9 @@ export function isRetryableError(error: unknown): boolean {
   if (hasStatus(error) && error.status === 403 && hasRateLimitEvidence(readHeaders(error))) {
     return true
   }
+
+  // undici request() throws a bare SocketError with no "fetch failed" wrapper; only its code shows the drop.
+  if (isRetryableNetworkError(error)) return true
 
   const errorMessage = toError(error).message
   const lowerMessage = errorMessage.toLowerCase()

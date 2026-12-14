@@ -4,23 +4,25 @@ import { resolvePrincipalAuditAttribution, resolvePrincipalSubject } from '@sim/
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { generateId } from '@sim/utils/id'
 import { drizzle } from 'drizzle-orm/postgres-js'
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest } from 'next/server'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { adminApiAuth } from '@/lib/api/server/admin'
+import { adminApiAuth, adminDashboardAuth } from '@/lib/api/server/admin'
 import { requireAllowedWorkspacePrincipal } from '@/lib/core/application/workspace-authorization'
 import { env } from '@/lib/core/config/env'
 import { fileOperations } from '@/lib/workspace-files/application/operations'
-import { authenticateAdminRequest } from '@/app/api/v1/admin/auth'
+import { GET as LIST_AUDIT_LOGS } from '@/app/api/v1/admin/audit-logs/route'
+import { POST as ISSUE_CREDITS } from '@/app/api/v1/admin/credits/route'
 import { DELETE } from '@/app/api/v1/admin/dashboard/service-credentials/[credentialId]/route'
 import { GET, POST } from '@/app/api/v1/admin/dashboard/service-credentials/route'
 import { GET as READ_MOVE } from '@/app/api/v1/admin/dashboard/workspaces/[id]/move-operations/[operationId]/route'
 import { GET as EXPORT_FOLDER } from '@/app/api/v1/admin/folders/[id]/export/route'
-import { withAdminAuth, withAdminAuthParams } from '@/app/api/v1/admin/middleware'
 import { GET as LIST_OUTBOX } from '@/app/api/v1/admin/outbox/route'
 import { GET as LIST_CAMPAIGNS } from '@/app/api/v1/admin/referral-campaigns/route'
 import { GET as CURRENT } from '@/app/api/v1/admin/service-credentials/current/route'
+import { PATCH as UPDATE_USER_BILLING } from '@/app/api/v1/admin/users/[id]/billing/route'
 import { GET as EXPORT_WORKFLOW } from '@/app/api/v1/admin/workflows/[id]/export/route'
+import { DELETE as DELETE_WORKFLOW } from '@/app/api/v1/admin/workflows/[id]/route'
 import { GET as EXPORT_WORKSPACE } from '@/app/api/v1/admin/workspaces/[id]/export/route'
 
 const databaseUrl = readTestDatabaseUrl()
@@ -36,6 +38,7 @@ vi.mock('@sim/db', async () => ({
   ...(await import('@sim/db/schema')),
   dbFor: () => new Proxy({}, { get: (_, key) => Reflect.get(testDb, key) }),
   db: new Proxy({}, { get: (_, key) => Reflect.get(testDb, key) }),
+  dbReplica: new Proxy({}, { get: (_, key) => Reflect.get(testDb, key) }),
 }))
 vi.mock('@/lib/core/config/env', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/config/env')>()
@@ -51,12 +54,16 @@ vi.mock('@/lib/core/config/env', async (importOriginal) => {
   }
 })
 
+import { listAdminAuditLogs } from '@/lib/admin/audit-logs/application'
 import {
   issueAdminCredential,
   listAdminCredentials,
   revokeAdminCredential,
 } from '@/lib/admin/credentials/application'
 import { authenticateAdminCredential } from '@/lib/admin/credentials/authentication'
+import { issueAdminCredits } from '@/lib/admin/credits/application'
+import { updateAdminUserBilling } from '@/lib/admin/users/application'
+import { deleteAdminWorkflow } from '@/lib/admin/workflows/application'
 
 /** Requests one Admin identity may make per minute across the Admin API. */
 const ADMIN_REQUESTS_PER_MINUTE = 120
@@ -148,13 +155,14 @@ describe('Admin service credential security boundary', () => {
     )
     const principal = await adminApiAuth.authenticate(request)
     expect(principal.credential).toEqual({ kind: 'service', credentialId: issued.credential.id })
-    expect((await authenticateAdminRequest(request)).authenticated).toBe(true)
+    expect((await adminDashboardAuth.authenticate(request)).credential).toEqual(
+      principal.credential
+    )
     const asLegacy = new NextRequest(request.url, { headers: { 'x-admin-key': issued.secret } })
-    expect((await authenticateAdminRequest(asLegacy)).authenticated).toBe(false)
+    await expect(adminDashboardAuth.authenticate(asLegacy)).rejects.toThrow('Invalid admin API key')
     const root = new NextRequest(request.url, {
       headers: { 'x-admin-key': 'local-integration-root-key-not-a-real-secret' },
     })
-    expect((await authenticateAdminRequest(root)).authenticated).toBe(true)
     expect((await adminApiAuth.authenticate(root)).credential).toEqual({ kind: 'environment' })
     const rejectedHeaders: HeadersInit[] = [
       { 'x-admin-key': 'wrong-key', authorization: `Bearer ${issued.secret}` },
@@ -175,31 +183,33 @@ describe('Admin service credential security boundary', () => {
         authorization: 'Basic fixture',
       },
     })
-    expect((await authenticateAdminRequest(request)).authenticated).toBe(true)
+    expect((await adminDashboardAuth.authenticate(request)).credential).toEqual({
+      kind: 'environment',
+    })
   })
 
   it('refuses a service credential past its budget on every Admin route, without running the handler', async () => {
     const issued = await issue()
     const bearer = { authorization: `Bearer ${issued.secret}` }
-    let handled = 0
-    const route = withAdminAuth(async () => {
-      handled++
-      return NextResponse.json({ data: null })
-    })
     const request = () =>
-      new NextRequest('https://credentials-test.sim.invalid/api/v1/admin/users', {
+      new NextRequest('https://credentials-test.sim.invalid/api/v1/admin/audit-logs', {
         headers: bearer,
       })
-    for (let sent = 0; sent < ADMIN_REQUESTS_PER_MINUTE; sent++) {
-      expect((await route(request())).status).toBe(200)
+    const listing = vi.spyOn(listAdminAuditLogs, 'execute')
+    try {
+      for (let sent = 0; sent < ADMIN_REQUESTS_PER_MINUTE; sent++) {
+        expect((await LIST_AUDIT_LOGS(request(), { params: Promise.resolve({}) })).status).toBe(200)
+      }
+
+      const refused = await LIST_AUDIT_LOGS(request(), { params: Promise.resolve({}) })
+
+      expect(refused.status).toBe(429)
+      expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0)
+      expect(await refused.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } })
+      expect(listing).toHaveBeenCalledTimes(ADMIN_REQUESTS_PER_MINUTE)
+    } finally {
+      listing.mockRestore()
     }
-
-    const refused = await route(request())
-
-    expect(refused.status).toBe(429)
-    expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0)
-    expect(await refused.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } })
-    expect(handled).toBe(ADMIN_REQUESTS_PER_MINUTE)
     const current = await CURRENT(
       new NextRequest(
         'https://credentials-test.sim.invalid/api/v1/admin/service-credentials/current',
@@ -210,15 +220,15 @@ describe('Admin service credential security boundary', () => {
   })
 
   it('gives each dashboard admin on the deployment key a budget of their own', async () => {
-    const route = withAdminAuth(async () => NextResponse.json({ data: null }))
     const asAdmin = (email?: string) =>
-      route(
-        new NextRequest('https://credentials-test.sim.invalid/api/v1/admin/users', {
+      LIST_AUDIT_LOGS(
+        new NextRequest('https://credentials-test.sim.invalid/api/v1/admin/audit-logs', {
           headers: {
             'x-admin-key': 'local-integration-root-key-not-a-real-secret',
             ...(email ? { 'x-admin-email': email } : {}),
           },
-        })
+        }),
+        { params: Promise.resolve({}) }
       )
     for (let sent = 0; sent < ADMIN_REQUESTS_PER_MINUTE; sent++) {
       expect((await asAdmin('busy-admin@sim.test')).status).toBe(200)
@@ -237,11 +247,9 @@ describe('Admin service credential security boundary', () => {
     const rootKey = env.ADMIN_API_KEY
     Object.assign(env, { ADMIN_API_KEY: undefined })
     try {
-      expect(await authenticateAdminRequest(new NextRequest(url, { headers }))).toMatchObject({
-        authenticated: false,
-        notConfigured: true,
-      })
-      expect((await CURRENT(new NextRequest(url, { headers }))).status).toBe(401)
+      const refused = await CURRENT(new NextRequest(url, { headers }))
+      expect(refused.status).toBe(503)
+      expect(await refused.json()).toMatchObject({ error: { code: 'NOT_CONFIGURED' } })
     } finally {
       Object.assign(env, { ADMIN_API_KEY: rootKey })
     }
@@ -260,7 +268,10 @@ describe('Admin service credential security boundary', () => {
       EXPORT_FOLDER(read('folders/id/export'), context),
       EXPORT_WORKSPACE(read('workspaces/id/export'), context),
       LIST_CAMPAIGNS(read('referral-campaigns'), context),
-      READ_MOVE(read('dashboard/workspaces/id/move-operations/id'), context),
+      READ_MOVE(
+        read('dashboard/workspaces/id/move-operations/id?destinationOrganizationId=org'),
+        context
+      ),
     ])
     expect(responses.map((response) => response.status)).toEqual([403, 403, 403, 403, 403, 403])
   })
@@ -314,6 +325,56 @@ describe('Admin service credential security boundary', () => {
     )
   })
 
+  it('refuses a read-only credential on every write verb before its use case runs', async () => {
+    const full = await issueAdminCredential.execute({
+      principal: root,
+      input: { name: 'Full writer', access: 'write', expiresInDays: 1 },
+    })
+    const { secret: readOnlySecret } = await issue()
+    const id = generateId()
+    const send = (secret: string) => {
+      const headers = { authorization: `Bearer ${secret}`, 'content-type': 'application/json' }
+      const at = (path: string, init: { method: string; body?: unknown }) =>
+        new NextRequest(`https://credentials-test.sim.invalid/api/v1/admin/${path}`, {
+          method: init.method,
+          headers,
+          body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        })
+      const context = { params: Promise.resolve({ id }) }
+      return Promise.all([
+        LIST_AUDIT_LOGS(at('audit-logs', { method: 'GET' }), context),
+        ISSUE_CREDITS(at('credits', { method: 'POST', body: { userId: id, amount: 1 } }), context),
+        UPDATE_USER_BILLING(
+          at(`users/${id}/billing`, { method: 'PATCH', body: { billingBlocked: true } }),
+          context
+        ),
+        DELETE_WORKFLOW(at(`workflows/${id}`, { method: 'DELETE' }), context),
+      ])
+    }
+    const writes = [
+      vi.spyOn(issueAdminCredits, 'execute'),
+      vi.spyOn(updateAdminUserBilling, 'execute'),
+      vi.spyOn(deleteAdminWorkflow, 'execute'),
+    ]
+    try {
+      const [read, ...refusals] = await send(readOnlySecret)
+      expect(read.status).toBe(200)
+      for (const refused of refusals) {
+        expect(refused.status).toBe(403)
+        expect(await refused.json()).toMatchObject({
+          error: { code: 'FORBIDDEN', message: 'Full Admin access required' },
+        })
+      }
+      for (const write of writes) expect(write).not.toHaveBeenCalled()
+
+      const [fullRead] = await send(full.secret)
+      expect(fullRead.status).toBe(200)
+      for (const write of writes) expect(write).toHaveBeenCalledTimes(1)
+    } finally {
+      for (const write of writes) write.mockRestore()
+    }
+  })
+
   it('refuses full-access key management while preserving operational access', async () => {
     const full = await issueAdminCredential.execute({
       principal: root,
@@ -323,22 +384,6 @@ describe('Admin service credential security boundary', () => {
       principal: root,
       input: { name: 'Child', access: 'read', expiresInDays: 1 },
     })
-    const handler = vi.fn(async () => NextResponse.json({ ok: true }))
-    const plain = withAdminAuth(handler)
-    const params = withAdminAuthParams(handler)
-    for (const method of ['GET', 'POST', 'PATCH', 'DELETE']) {
-      for (const [secret, expected] of [
-        [full.secret, 200],
-        [child.secret, method === 'GET' ? 200 : 403],
-      ] as const) {
-        const request = new NextRequest('https://credentials-test.sim.invalid/api/v1/admin/users', {
-          method,
-          headers: { authorization: `Bearer ${secret}` },
-        })
-        expect((await plain(request)).status).toBe(expected)
-        expect((await params(request, { params: Promise.resolve({}) })).status).toBe(expected)
-      }
-    }
     const denied = await POST(
       new NextRequest(
         'https://credentials-test.sim.invalid/api/v1/admin/dashboard/service-credentials',

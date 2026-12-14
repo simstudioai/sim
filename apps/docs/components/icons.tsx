@@ -5287,6 +5287,127 @@ export function PowerBIIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function MicrosoftOneNoteIcon(props: SVGProps<SVGSVGElement>) {
+  const id = useId()
+  const bodyId = `onenote_body_${id}`
+  const pageId = `onenote_page_${id}`
+  const topId = `onenote_top_${id}`
+  const topGlowId = `onenote_top_glow_${id}`
+  const tileId = `onenote_tile_${id}`
+  const tileGlowId = `onenote_tile_glow_${id}`
+
+  return (
+    <svg {...props} viewBox='60 90 525 540' xmlns='http://www.w3.org/2000/svg'>
+      <defs>
+        <radialGradient
+          id={bodyId}
+          gradientUnits='userSpaceOnUse'
+          cx='0'
+          cy='0'
+          fx='0'
+          fy='0'
+          r='1'
+          gradientTransform='matrix(713.599491,0,0,300.721493,571.881008,630)'
+        >
+          <stop offset='0.158518' stopColor='#a931d8' />
+          <stop offset='0.565784' stopColor='#6e1996' />
+        </radialGradient>
+        <linearGradient
+          id={pageId}
+          gradientUnits='userSpaceOnUse'
+          x1='45.284199'
+          y1='22.7516'
+          x2='28.0128'
+          y2='14.0218'
+          gradientTransform='matrix(15,0,0,15,0,0)'
+        >
+          <stop offset='0.216532' stopColor='#ca59f7' />
+          <stop offset='0.888362' stopColor='#691a90' />
+        </linearGradient>
+        <linearGradient
+          id={topId}
+          gradientUnits='userSpaceOnUse'
+          x1='40.326599'
+          y1='13.7643'
+          x2='9.00672'
+          y2='13.7643'
+          gradientTransform='matrix(15,0,0,15,0,0)'
+        >
+          <stop offset='0.807408' stopColor='#de66ff' />
+          <stop offset='1' stopColor='#fcb1ff' />
+        </linearGradient>
+        <radialGradient
+          id={topGlowId}
+          gradientUnits='userSpaceOnUse'
+          cx='0'
+          cy='0'
+          fx='0'
+          fy='0'
+          r='1'
+          gradientTransform='matrix(-226.2125,369.391196,-649.520316,-397.76155,617.366982,62.964449)'
+        >
+          <stop offset='0' stopColor='#ffc7a3' />
+          <stop offset='0.830508' stopColor='#de67fd' stopOpacity='0' />
+        </radialGradient>
+        <radialGradient
+          id={tileId}
+          gradientUnits='userSpaceOnUse'
+          cx='0'
+          cy='0'
+          fx='0'
+          fy='0'
+          r='1'
+          gradientTransform='matrix(239.999814,239.999814,-239.999814,239.999814,60,345)'
+        >
+          <stop offset='0.071875' stopColor='#ac13eb' />
+          <stop offset='0.878742' stopColor='#580087' />
+        </radialGradient>
+        <radialGradient
+          id={tileGlowId}
+          gradientUnits='userSpaceOnUse'
+          cx='0'
+          cy='0'
+          fx='0'
+          fy='0'
+          r='1'
+          gradientTransform='matrix(0.000000000000010287,167.999997,-193.499994,0.000000000000011848,180,488.999977)'
+        >
+          <stop offset='0.584821' stopColor='#841fb0' stopOpacity='0' />
+          <stop offset='0.968712' stopColor='#d373fc' stopOpacity='0.8' />
+        </radialGradient>
+      </defs>
+      <path
+        fill={`url(#${bodyId})`}
+        d='M 135 503.18 C 135 448.957 178.957 405 233.184 405 L 585 405 L 585 580.898 C 585 608.016 563.016 629.996 535.898 629.988 L 227.023 629.914 C 176.199 629.902 135 588.699 135 537.871 Z M 135 503.18'
+      />
+      <path
+        fill={`url(#${pageId})`}
+        d='M 374.992 217.5 L 584.992 210 L 584.992 400.91 C 584.992 428.023 563.016 450 535.902 450 L 374.992 450 Z M 374.992 217.5'
+      />
+      <path
+        fill={`url(#${topId})`}
+        d='M 135.078 179.98 C 135.086 130.281 175.379 90 225.078 90 C 327.512 90 430.105 90 532.5 90 C 561.496 90 585 113.504 585 142.5 L 585 217.5 C 585 246.496 561.496 270 532.5 270 L 487.5 270 C 458.504 270 435 293.504 435 322.5 L 435 397.5 C 435 426.496 411.496 450 382.5 450 L 225 450 C 175.297 450 135 490.293 135 540 Z M 135.078 179.98'
+      />
+      <path
+        fill={`url(#${topGlowId})`}
+        d='M 135.078 179.98 C 135.086 130.281 175.379 90 225.078 90 C 327.512 90 430.105 90 532.5 90 C 561.496 90 585 113.504 585 142.5 L 585 217.5 C 585 246.496 561.496 270 532.5 270 L 487.5 270 C 458.504 270 435 293.504 435 322.5 L 435 397.5 C 435 426.496 411.496 450 382.5 450 L 225 450 C 175.297 450 135 490.293 135 540 Z M 135.078 179.98'
+      />
+      <path
+        fill={`url(#${tileId})`}
+        d='M 108.75 345 L 251.25 345 C 278.176 345 300 366.824 300 393.75 L 300 536.25 C 300 563.176 278.176 585 251.25 585 L 108.75 585 C 81.824 585 60 563.176 60 536.25 L 60 393.75 C 60 366.824 81.824 345 108.75 345 Z M 108.75 345'
+      />
+      <path
+        fill={`url(#${tileGlowId})`}
+        d='M 108.75 345 L 251.25 345 C 278.176 345 300 366.824 300 393.75 L 300 536.25 C 300 563.176 278.176 585 251.25 585 L 108.75 585 C 81.824 585 60 563.176 60 536.25 L 60 393.75 C 60 366.824 81.824 345 108.75 345 Z M 108.75 345'
+      />
+      <path
+        fill='#ffffff'
+        d='M 241.656 533.57 L 210.492 533.57 L 154 448.934 C 152.406 446.383 151.066 444.184 149.984 442.336 C 148.898 440.422 148.07 438.828 147.5 437.555 L 147.117 437.555 C 147.242 439.977 147.34 443.035 147.402 446.734 C 147.465 450.434 147.5 454.766 147.5 459.738 L 147.5 533.57 L 118.344 533.57 L 118.344 396.43 L 151.609 396.43 L 206 478.391 C 207.148 480.238 208.262 482.121 209.348 484.031 C 210.492 485.883 211.547 487.73 212.5 489.578 L 212.883 489.578 C 212.754 487.984 212.66 485.625 212.598 482.504 C 212.531 479.316 212.5 475.395 212.5 470.738 L 212.5 396.43 L 241.656 396.43 Z M 241.656 533.57'
+      />
+    </svg>
+  )
+}
+
 export function MicrosoftPlannerIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>

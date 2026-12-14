@@ -49,7 +49,7 @@ export function Inbox() {
       <SettingsPanel>
         <SettingsUpgradeNotice
           title='Sim Mailer requires an active Max plan'
-          description='Upgrade to Max and ensure billing is active to receive tasks via email and let Sim work on your behalf.'
+          description='Send Sim tasks by email.'
           canUpgrade={canAdmin}
         />
       </SettingsPanel>

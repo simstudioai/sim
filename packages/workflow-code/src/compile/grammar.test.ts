@@ -1279,7 +1279,7 @@ describe('rejected constructs', () => {
   it.each([
     ['let', "let a = api('A', { url: 'x' })", 'let a', LET],
     ['var', "var a = api('A', { url: 'x' })", 'var a', LET],
-    ['a non-builder const', "const x = 'value'", "const x = 'value'", NON_BUILDER],
+    ['a non-builder const', "const x = 'a' + 'b'", "const x = 'a' + 'b'", NON_BUILDER],
     ['a resource const', "const x = credential('k')", "const x = credential('k')", NON_BUILDER],
     ['destructuring', "const { a } = api('A', { url: 'x' })", '{ a }', DESTRUCTURE],
     ['a function declaration', 'function helper() {}', 'function helper', HELPERS],
@@ -1342,7 +1342,7 @@ describe('rejected constructs', () => {
     expectDiagnostic(run(otherImport), 'E_UNSUPPORTED_SYNTAX', { line: 2, column: 1 }, IMPORT)
     const named = `// @sim-sdk 1\n${IMPORTS}\nexport const x = 1\nexport default workflow('X', {}, () => {})\n`
     expectDiagnostic(run(named), 'E_UNSUPPORTED_SYNTAX', { line: 3, column: 1 }, NAMED_EXPORT)
-    const value = `// @sim-sdk 1\n${IMPORTS}\nconst x = 1\nexport default workflow('X', {}, () => {})\n`
+    const value = `// @sim-sdk 1\n${IMPORTS}\nconst x = 1 + 1\nexport default workflow('X', {}, () => {})\n`
     expectDiagnostic(run(value), 'E_UNSUPPORTED_SYNTAX', { line: 3, column: 1 }, TOP_LEVEL_VALUE)
     const block = `// @sim-sdk 1\n${IMPORTS}\nconst a = api('A', { url: 'x' })\nexport default workflow('X', {}, () => {})\n`
     expectDiagnostic(run(block), 'E_UNSUPPORTED_SYNTAX', { line: 3, column: 1 }, EXTRA)

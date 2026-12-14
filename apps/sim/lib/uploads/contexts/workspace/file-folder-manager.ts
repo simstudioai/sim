@@ -285,6 +285,16 @@ function normalizeParentId(parentId?: string | null): string | null {
   return parentId && parentId.length > 0 ? parentId : null
 }
 
+function groupIdsByName(rows: ReadonlyArray<{ id: string; name: string }>): Map<string, string[]> {
+  const idsByName = new Map<string, string[]>()
+  for (const row of rows) {
+    const ids = idsByName.get(row.name)
+    if (ids) ids.push(row.id)
+    else idsByName.set(row.name, [row.id])
+  }
+  return idsByName
+}
+
 function folderParentCondition(parentId?: string | null) {
   const normalized = normalizeParentId(parentId)
   return normalized ? eq(folderTable.parentId, normalized) : isNull(folderTable.parentId)
@@ -1144,23 +1154,27 @@ export async function moveFileItems(
     throw new WorkspaceFileItemsNotFoundError(missingFileIds, missingFolderIds)
   }
 
+  const targetFileIdsByName = groupIdsByName(
+    movingFiles.length > 0
+      ? await tx
+          .select({ id: workspaceFiles.id, name: workspaceFiles.originalName })
+          .from(workspaceFiles)
+          .where(
+            and(
+              fileOwnerCondition(params.owner),
+              inArray(workspaceFiles.originalName, [
+                ...new Set(movingFiles.map((file) => file.name)),
+              ]),
+              workspaceFileNameFolderCondition(targetFolderId),
+              isNull(workspaceFiles.deletedAt)
+            )
+          )
+      : []
+  )
   const movingFileNameCounts = new Map<string, number>()
   for (const file of movingFiles) {
     movingFileNameCounts.set(file.name, (movingFileNameCounts.get(file.name) ?? 0) + 1)
-    const conflictingFiles = await tx
-      .select({ id: workspaceFiles.id })
-      .from(workspaceFiles)
-      .where(
-        and(
-          fileOwnerCondition(params.owner),
-          eq(workspaceFiles.originalName, file.name),
-          workspaceFileNameFolderCondition(targetFolderId),
-          isNull(workspaceFiles.deletedAt)
-        )
-      )
-      .limit(2)
-
-    if (conflictingFiles.some((row) => row.id !== file.id)) {
+    if (targetFileIdsByName.get(file.name)?.some((id) => id !== file.id)) {
       throw new WorkspaceFileMoveConflictError(file.name)
     }
   }
@@ -1171,24 +1185,26 @@ export async function moveFileItems(
     }
   }
 
+  const targetFolderIdsByName = groupIdsByName(
+    movingFolders.length > 0
+      ? await tx
+          .select({ id: folderTable.id, name: folderTable.name })
+          .from(folderTable)
+          .where(
+            and(
+              fileFolderOwnerCondition(params.owner),
+              inArray(folderTable.name, [...new Set(movingFolders.map((folder) => folder.name))]),
+              folderParentCondition(targetFolderId),
+              isFileFolder,
+              isNull(folderTable.deletedAt)
+            )
+          )
+      : []
+  )
   const movingFolderNameCounts = new Map<string, number>()
   for (const folder of movingFolders) {
     movingFolderNameCounts.set(folder.name, (movingFolderNameCounts.get(folder.name) ?? 0) + 1)
-    const conflictingFolders = await tx
-      .select({ id: folderTable.id })
-      .from(folderTable)
-      .where(
-        and(
-          fileFolderOwnerCondition(params.owner),
-          eq(folderTable.name, folder.name),
-          folderParentCondition(targetFolderId),
-          isFileFolder,
-          isNull(folderTable.deletedAt)
-        )
-      )
-      .limit(2)
-
-    if (conflictingFolders.some((row) => row.id !== folder.id)) {
+    if (targetFolderIdsByName.get(folder.name)?.some((id) => id !== folder.id)) {
       throw new WorkspaceFileFolderConflictError(folder.name)
     }
   }

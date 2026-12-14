@@ -17,9 +17,11 @@
  * browser through the deployment shape. Server enforcement lives in
  * `apps/sim/lib/auth/auth.ts`; `packages/sim-setup` validates the same value.
  *
- * Kept dependency-free: `apps/sim/lib/core/config/env-flags.ts` imports it and
+ * Imports only workspace packages: `apps/sim/lib/core/config/env-flags.ts` imports it and
  * is loaded by `next.config.ts` before the `@/` alias exists.
  */
+
+import { isFalsyEnv, isTruthyEnv } from '@sim/utils/coerce'
 
 /** The environment variable that selects the mode. */
 const REGISTRATION_MODE_ENV_VAR = 'REGISTRATION_MODE'
@@ -131,18 +133,6 @@ function normalize(value: EnvValue): string | undefined {
   return value?.trim().toLowerCase() || undefined
 }
 
-/** The legacy flags' own truthiness: `true` or `1`. */
-function isOn(value: EnvValue): boolean {
-  const normalized = normalize(value)
-  return normalized === 'true' || normalized === '1'
-}
-
-/** `EMAIL_PASSWORD_SIGNUP_ENABLED` defaulted on, so only an explicit `false` or `0` turned it off. */
-function isOff(value: EnvValue): boolean {
-  const normalized = normalize(value)
-  return normalized === 'false' || normalized === '0'
-}
-
 /**
  * Whether `value` is exactly one of the registration modes. It does no trimming or case
  * folding, so it suits already-normalized values such as a projected deployment shape;
@@ -187,14 +177,14 @@ export function resolveRegistrationMode(read: ReadEnv): RegistrationModeResoluti
     .map((key) => DEPRECATED_REGISTRATION_ENV_VARS[key])
 
   const legacyAxes: RegistrationAxes = {
-    signup: isOn(legacy('disableRegistration'))
+    signup: isTruthyEnv(legacy('disableRegistration'))
       ? 'closed'
-      : isOn(legacy('disableEmailSignup'))
+      : isTruthyEnv(legacy('disableEmailSignup'))
         ? 'no-email-signup'
         : 'open',
     emailAuth:
-      !isOff(legacy('emailPasswordSignupEnabled')) &&
-      !isOff(legacy('publicEmailPasswordSignupEnabled')),
+      !isFalsyEnv(legacy('emailPasswordSignupEnabled')) &&
+      !isFalsyEnv(legacy('publicEmailPasswordSignupEnabled')),
   }
   const legacyMode = modeFromAxes(legacyAxes)
 

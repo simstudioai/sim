@@ -45,7 +45,7 @@ export function ConnectLauncher({ providerId, completeUrl }: ConnectLauncherProp
         errorCallbackURL: completeUrl,
       })
     } catch (err) {
-      setError(getErrorMessage(err, 'Could not start the connection.'))
+      setError(getErrorMessage(err, 'Failed to start the connection.'))
     }
   }, [providerId, completeUrl])
 
@@ -57,7 +57,7 @@ export function ConnectLauncher({ providerId, completeUrl }: ConnectLauncherProp
 
   if (error) {
     return (
-      <DesktopHandoffShell title='Connection failed to start' description={error}>
+      <DesktopHandoffShell title='Failed to connect' description={error}>
         <Chip variant='primary' onClick={() => void start()}>
           Try again
         </Chip>
@@ -68,7 +68,7 @@ export function ConnectLauncher({ providerId, completeUrl }: ConnectLauncherProp
   return (
     <DesktopHandoffShell
       title='Connecting your account'
-      description='Taking you to the provider to authorize Sim…'
+      description='Taking you to the provider to authorize Sim...'
     />
   )
 }

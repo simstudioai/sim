@@ -329,7 +329,8 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
   const router = useRouter()
   const { workspaceId } = useParams<{ workspaceId: string }>()
 
-  const { config: permissionConfig } = usePermissionConfig()
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const canViewTrace = isCapabilityAllowed('logs.trace_spans')
 
   const isInitialTabMountRef = useRef(true)
   /**
@@ -359,12 +360,9 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
 
   const hasCostInfo = !!(isWorkflowExecutionLog && log.cost)
   const showWorkflowState =
-    isWorkflowExecutionLog &&
-    !!log.executionId &&
-    log.trigger !== 'mothership' &&
-    !permissionConfig.hideTraceSpans
+    isWorkflowExecutionLog && !!log.executionId && log.trigger !== 'mothership' && canViewTrace
 
-  const showTraceTab = !permissionConfig.hideTraceSpans && isLikelyExecution
+  const showTraceTab = canViewTrace && isLikelyExecution
   // double-cast-allowed: contract schema makes duration/startTime optional for legacy persisted JSON; runtime data always supplies them.
   const traceSpans = log.executionData?.traceSpans as unknown as TraceSpan[] | undefined
 
@@ -597,7 +595,7 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
                   <div className='flex h-10 items-center justify-between px-3'>
                     <span className='text-[var(--text-tertiary)] text-caption'>Snapshot</span>
                     <Chip leftIcon={Eye} onClick={() => setIsExecutionSnapshotOpen(true)}>
-                      View Snapshot
+                      View snapshot
                     </Chip>
                   </div>
                 )}
@@ -614,7 +612,7 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
               </div>
 
               {/* Workflow Input */}
-              {isWorkflowExecutionLog && workflowInput && !permissionConfig.hideTraceSpans && (
+              {isWorkflowExecutionLog && workflowInput && canViewTrace && (
                 <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
                   <span className='text-[var(--text-tertiary)] text-caption'>Workflow Input</span>
                   <WorkflowOutputSection output={workflowInput} />
@@ -622,7 +620,7 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
               )}
 
               {/* Workflow Output */}
-              {isWorkflowExecutionLog && workflowOutput && !permissionConfig.hideTraceSpans && (
+              {isWorkflowExecutionLog && workflowOutput && canViewTrace && (
                 <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
                   <span
                     className={cn(
@@ -687,13 +685,11 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
               <TraceView traceSpans={traceSpans} runCostDollars={log.cost?.total} />
             ) : log.executionData ? (
               <div className='flex h-full items-center justify-center px-4 text-center'>
-                <span className='text-[var(--text-tertiary)] text-sm'>
-                  No trace data available for this run
-                </span>
+                <span className='text-[var(--text-tertiary)] text-sm'>No trace for this run</span>
               </div>
             ) : (
               <div className='flex h-full items-center justify-center px-4 text-center'>
-                <span className='text-[var(--text-tertiary)] text-sm'>Loading trace…</span>
+                <span className='text-[var(--text-tertiary)] text-sm'>Loading trace...</span>
               </div>
             )}
           </div>
@@ -808,7 +804,7 @@ export const LogDetails = memo(function LogDetails({
         <div className='flex h-full flex-col px-3.5 pt-3'>
           {/* Header */}
           <div className='flex items-center justify-between'>
-            <h2 className='text-[var(--text-primary)] text-sm'>Log Details</h2>
+            <h2 className='text-[var(--text-primary)] text-sm'>Log details</h2>
             <div className='flex items-center gap-[1px]'>
               {log.status === 'failed' &&
                 (log.workflow?.id || log.workflowId) &&

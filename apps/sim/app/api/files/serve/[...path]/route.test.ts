@@ -274,6 +274,20 @@ describe('File Serve API Route', () => {
     }
   )
 
+  it('downloads a public upload that only claimed to be a picture', async () => {
+    const actual =
+      await vi.importActual<typeof import('@/app/api/files/utils')>('@/app/api/files/utils')
+    mockCreateFileResponse.mockImplementationOnce(actual.createFileResponse)
+    const key = 'profile-pictures/1-invoice.pdf'
+
+    const response = await GET(
+      createMockRequest({ url: `http://localhost/api/files/serve/${key}` }),
+      createRouteContext({ path: key.split('/') })
+    )
+    expect(response.headers.get('Content-Type')).toBe('application/octet-stream')
+    expect(response.headers.get('Content-Disposition')).toMatch(/^attachment/)
+  })
+
   it('requires a real session for private Assistant images even when legacy auth succeeds', async () => {
     authMockFns.mockGetSession.mockResolvedValue(null)
     const key = 'assistant/org-1/user-1/upload-1/image.png'

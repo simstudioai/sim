@@ -93,8 +93,12 @@ vi.mock('@/hooks/use-github-installation-setup', () => ({
     error: null,
   }),
 }))
+vi.mock('@/hooks/queries/access-requests', () => ({
+  useDiscoverAccessRequests: () => ({ data: undefined }),
+}))
 vi.mock('@/hooks/use-permission-config', () => ({
   usePermissionConfig: () => ({
+    isCapabilityAllowed: () => true,
     integrationAvailability: new Map([
       ['slack', { oauthAvailable: true, state: 'ready' }],
       ['slack_v2', { oauthAvailable: true, state: 'ready' }],
@@ -414,7 +418,7 @@ describe('member content credentials in real add and edit dialogs', () => {
     )
     expect(document.body.textContent).toContain('Connected members')
     expect(document.body.textContent).not.toContain('Max Messages')
-    await click(button('Create & Invite'))
+    await click(button('Create and invite'))
     expect(mocks.create.mock.calls[0][0]).toMatchObject({
       connectorType: 'slack',
       accessMode: 'members',
@@ -436,7 +440,7 @@ describe('member content credentials in real add and edit dialogs', () => {
     )
     await chooseCombo('Connected members', 'Indexing account')
     await fill('e.g. hr, legal, C01ABC23DEF', 'legal')
-    await click(button('Create & Invite'))
+    await click(button('Create and invite'))
     expect(mocks.create.mock.calls[0][0]).toMatchObject({
       credentialId: 'cred-source',
       sourceConfig: { excludeChannels: 'legal' },
@@ -453,8 +457,8 @@ describe('member content credentials in real add and edit dialogs', () => {
     await fill('Enter your GitLab PAT', 'new-pat')
     await fill('gitlab.example.com', 'gitlab.example.test')
     await fill('group/project or numeric ID', '1')
-    expect(button('Connect & Sync')).toBeEnabled()
-    await click(button('Connect & Sync'))
+    expect(button('Connect and sync')).toBeEnabled()
+    await click(button('Connect and sync'))
     expect(mocks.create.mock.calls[1][0]).toMatchObject({
       connectorType: 'gitlab',
       accessMode: 'workspace',
@@ -476,7 +480,7 @@ describe('member content credentials in real add and edit dialogs', () => {
     await chooseCombo('Connected members', 'Indexing account')
     expect(document.body.textContent).not.toContain('Members of the previous group lose access')
     expect(button('Save')).toBeDisabled()
-    await click(button('Change indexing account'))
+    await click(button('Change sync account'))
     expect(mocks.applyAccess).toHaveBeenCalledWith(
       expect.objectContaining({
         knowledgeBaseId: 'kb-search',
@@ -522,7 +526,7 @@ describe('member content credentials in real add and edit dialogs', () => {
       />
     )
     await chooseCombo('Indexing account', 'Connected members')
-    await click(button('Change indexing account'))
+    await click(button('Change sync account'))
     expect(mocks.applyAccess.mock.calls[0][0].access.credentialId).toBeNull()
     mocks.canAdmin = false
     await render(
@@ -546,7 +550,7 @@ describe('member content credentials in real add and edit dialogs', () => {
         )
       )
     ).toHaveLength(0)
-    expect(document.body.textContent).not.toContain('Change indexing account')
+    expect(document.body.textContent).not.toContain('Change sync account')
   })
 })
 
@@ -589,7 +593,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     )
     expect(document.body.textContent).toContain('All time')
     expect(document.body.textContent).not.toContain('Last 6 months')
-    await click(button('Create & Invite'))
+    await click(button('Create and invite'))
     expect(mocks.create).toHaveBeenCalledWith(
       expect.objectContaining({ sourceConfig: expect.objectContaining({ dateRange: 'all' }) }),
       expect.any(Object)
@@ -626,7 +630,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     expect(document.body.textContent).not.toContain('Last 6 months')
     await click(button('More options'))
     await click(button('More options'))
-    await click(button('Create & Invite'))
+    await click(button('Create and invite'))
     expect(mocks.create).toHaveBeenCalledWith(
       expect.objectContaining({
         sourceConfig: expect.objectContaining({ dateRange: 'all' }),
@@ -681,15 +685,15 @@ describe('administrator source prerequisites in real connector dialogs', () => {
         />
       )
       expect(document.body.textContent).toContain('Directory administrator email*')
-      expect(button('Connect & Sync')).toBeDisabled()
-      await click(button('Connect & Sync'))
+      expect(button('Connect and sync')).toBeDisabled()
+      await click(button('Connect and sync'))
       expect(mocks.create).not.toHaveBeenCalled()
       await fill(adminEmailPlaceholder, '   ')
-      expect(button('Connect & Sync')).toBeDisabled()
+      expect(button('Connect and sync')).toBeDisabled()
 
       await fill(adminEmailPlaceholder, 'admin@example.com')
-      expect(button('Connect & Sync')).toBeEnabled()
-      await click(button('Connect & Sync'))
+      expect(button('Connect and sync')).toBeEnabled()
+      await click(button('Connect and sync'))
       expect(mocks.create).toHaveBeenCalledWith(
         expect.objectContaining({
           connectorType: type,
@@ -738,7 +742,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
       await render(modal)
       expect(document.body.textContent).toContain('Service account')
       expect(document.body.textContent).not.toContain(oauthCredential.name)
-      expect(button('Connect & Sync')).toBeDisabled()
+      expect(button('Connect and sync')).toBeDisabled()
       const picker = Array.from(document.querySelectorAll<HTMLElement>('[role="combobox"]')).find(
         (node) => node.textContent?.includes('Select a service account')
       )!
@@ -749,8 +753,8 @@ describe('administrator source prerequisites in real connector dialogs', () => {
       mocks.credentials = [oauthCredential, { ...driveCredential, provider }]
       await render(cloneElement(modal))
 
-      expect(button('Connect & Sync')).toBeEnabled()
-      await click(button('Connect & Sync'))
+      expect(button('Connect and sync')).toBeEnabled()
+      await click(button('Connect and sync'))
 
       expect(mocks.create).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ credentialId: driveCredential.id, accessMode: 'admin' }),
@@ -823,7 +827,7 @@ describe('administrator source prerequisites in real connector dialogs', () => {
     await fill(folderPlaceholder, 'draft-folder')
     await click(button('Service account'))
     expect(document.body.textContent).toContain(
-      'Set Crawl as and save your settings before changing the connection method.'
+      'Set Crawl as and save before changing the connection method.'
     )
     expect(button('Apply connection method')).toBeDisabled()
     expect(button('Save')).toBeDisabled()
@@ -1098,7 +1102,7 @@ describe('resuming Search source setup', () => {
         ?.value
     ).toBe('legal')
     expect(document.body.textContent).not.toContain('Connected members')
-    await click(button('Create & Invite'))
+    await click(button('Create and invite'))
     expect(mocks.create.mock.calls[0][0]).toMatchObject({
       syncIntervalMinutes: 60,
       credentialId: 'cred-source',

@@ -11,31 +11,34 @@ When editing user-facing copy (docs, metadata, emails, marketing), follow these 
 
 ## Identity
 
-Sim is the **AI workspace** where teams build and run AI agents. Not a workflow tool, not an agent framework, not an automation platform.
+Sim translates company workflows into **background agents**. It is your team's **autonomous AI engineer**. Not a workflow tool, not an agent framework, not an automation platform.
 
-**Short definition:** Sim is the open-source AI workspace where teams build, deploy, and manage AI agents.
+**Short definition:** Sim translates company workflows into background agents. It automates the business processes best suited for AI agents.
 
-**Full definition:** Sim is the open-source AI workspace where teams build, deploy, and manage AI agents. Connect 280+ integrations and every major LLM to create agents that automate real work — visually, conversationally, or with code.
+**Full definition:** Sim is your team's autonomous AI engineer. It learns company processes and stores them in a work map, then builds agents to automate them. Agents are maintained and improved automatically. Bugs are remediated and model improvements are rolled out after testing.
+
+Use these definitions word for word. Don't fall back to the old line ("the open-source AI workspace where teams build, deploy, and manage AI agents"). The website's homepage title and meta description still say "open-source AI workspace" on purpose, as a search hold; don't copy them.
 
 ## Audience
 
-**Primary:** Teams building AI agents for their organization — IT, operations, and technical teams who need governance, security, lifecycle management, and collaboration.
+**Primary:** Companies that want their business processes run by background agents — operations, IT, and technical teams who need those agents governed, secure, and kept working.
 
-**Secondary:** Individual builders and developers who care about speed, flexibility, and open source.
+**Secondary:** Builders and developers who care about speed, flexibility, and open source.
 
 ## Required Language
 
 | Concept | Use | Never use |
 |---------|-----|-----------|
-| The product | "AI workspace" | "workflow tool", "automation platform", "agent framework" |
-| Building | "build agents", "create agents" | "create workflows" (unless describing the workflow module specifically) |
+| The product | "autonomous AI engineer", "turns company workflows into background agents" | "AI workspace", "workflow tool", "automation platform", "agent framework" |
+| What Sim does | "learns company processes", "builds agents to automate them", "maintains and improves agents" | "build, deploy, and manage AI agents", "create workflows" (unless describing the workflow module specifically) |
+| The process record | "work map" | – |
 | Visual builder | "workflow builder" or "visual builder" | "canvas", "graph editor" |
 | The agent | "Sim" — you talk to Sim | "Mothership", "copilot", "AI assistant" |
 | The chat surface | "Chat" (capitalized, the module) | "Mothership", "copilot" |
 | Deployment | "deploy", "ship" | "publish", "activate" |
 | Audience | "teams", "builders" | "users", "customers" (in marketing copy) |
-| What agents do | "automate real work" | "automate tasks", "automate workflows" |
-| Our advantage | "open-source AI workspace" | "open-source platform" |
+| What agents do | "automate business processes", "run in the background" | "automate tasks", "automate workflows" |
+| Our advantage | "agents are maintained and improved automatically", "open source" | "open-source platform", "open-source AI workspace" |
 
 ## Tone
 
@@ -48,9 +51,9 @@ Sim is the **AI workspace** where teams build and run AI agents. Not a workflow 
 
 When describing Sim, always lead with the most differentiated claim:
 
-1. **What it is:** "The AI workspace for teams"
-2. **What you do:** "Build, deploy, and manage AI agents"
-3. **How:** "Visually, conversationally, or with code"
+1. **What it is:** "Sim translates company workflows into background agents"
+2. **What it does:** "Learns company processes, stores them in a work map, and builds agents to automate them"
+3. **Why it lasts:** "Agents are maintained and improved automatically. Bugs are remediated and model improvements are rolled out after testing."
 4. **Scale:** "280+ integrations, every major LLM" (code reads `INTEGRATION_COUNT_LABEL` from `@sim/deployment-config/integration-claims`, never a hardcoded count)
 5. **Trust:** "Open source. SOC2. Trusted by 100,000+ builders."
 

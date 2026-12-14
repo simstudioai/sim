@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import type { FeatureFlagName } from '@/lib/core/config/feature-flags'
+import { isOAuthAppOrigin, OAUTH_APP_IDS } from '@/lib/permission-groups/oauth-apps'
 
 /**
  * Auth modes a public file share or a chat deployment can use; admins may
@@ -7,6 +9,15 @@ import { z } from 'zod'
 export const FILE_SHARE_AUTH_TYPES = ['public', 'password', 'email', 'sso'] as const
 
 const shareAuthType = z.enum(FILE_SHARE_AUTH_TYPES)
+
+/** An app an admin allows by name, or the HTTPS origin of a custom app, such as `https://example.com`. */
+const oauthApp = z.union([
+  z.enum(OAUTH_APP_IDS),
+  z
+    .string()
+    .regex(/^https:\/\/[^/?#\s]+$/)
+    .refine(isOAuthAppOrigin, 'Enter an app name or an HTTPS origin, such as https://example.com.'),
+])
 
 /**
  * How this key controls access or initializes a resource.
@@ -61,7 +72,7 @@ export type PermissionGroupCapabilityScope =
   | 'workspace-or-organization'
 
 /** The admin-editor descriptor for a boolean key, rendered from the registry. */
-interface PlatformFeatureMeta {
+export interface PlatformFeatureMeta {
   readonly id: string
   readonly label: string
   readonly category: string
@@ -78,6 +89,8 @@ interface PlatformFeatureMeta {
    * genuinely cosmetic; the wording outlived the behavior.
    */
   readonly hint: string
+  /** The feature flag this belongs to. An organization without it is not offered the key. */
+  readonly flag?: FeatureFlagName
 }
 
 /** Prose for an allowlist, which reads differently narrowed than emptied. */
@@ -108,14 +121,14 @@ function tolerantArray<TItem extends z.ZodType, TFallback extends z.infer<TItem>
   })
 }
 
-interface BooleanRestrictionField {
+interface BooleanRestrictionField<TFeature extends PlatformFeatureMeta> {
   readonly kind: 'boolean-restriction'
   readonly writeSchema: z.ZodOptional<z.ZodBoolean>
   readonly readSchema: z.ZodBoolean
   readonly tolerantSchema: z.ZodType<boolean>
   readonly default: boolean
   readonly enforcement: PermissionGroupEnforcement
-  readonly feature: PlatformFeatureMeta
+  readonly feature: TFeature
 }
 
 interface AllowlistField<TItem extends z.ZodType = z.ZodType> {
@@ -154,10 +167,10 @@ type PermissionGroupField = {
   readonly enforcement: PermissionGroupEnforcement
 }
 
-function booleanRestriction(
+function booleanRestriction<const TFeature extends PlatformFeatureMeta>(
   enforcement: PermissionGroupEnforcement,
-  feature: PlatformFeatureMeta
-): BooleanRestrictionField {
+  feature: TFeature
+): BooleanRestrictionField<TFeature> {
   const schema = z.boolean().describe(feature.hint)
   return {
     kind: 'boolean-restriction',
@@ -254,105 +267,105 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'hide-trace-spans',
     label: 'Trace Spans',
     category: 'Logs',
-    hint: 'Withhold per-block trace spans from logs and from the API.',
+    hint: 'Prevent members from seeing run inputs, outputs, and trace spans.',
   }),
   hideKnowledgeBaseTab: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'hide-knowledge-base',
     label: 'Knowledge Base',
     category: 'Knowledge Base',
-    hint: 'Revoke the Knowledge Base module. Members cannot open, search, or query any knowledge base.',
+    hint: 'Prevent members from using knowledge bases.',
   }),
   hideTablesTab: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'hide-tables',
     label: 'Tables',
     category: 'Tables',
-    hint: 'Revoke the Tables module. Members cannot read or write any table.',
+    hint: 'Prevent members from using tables.',
   }),
   hideCopilot: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'hide-copilot',
     label: 'Chat',
     category: 'Modules',
-    hint: 'Revoke Chat. Members cannot ask Sim to build or edit anything.',
+    hint: 'Prevent members from using Chat.',
   }),
   hideIntegrationsTab: booleanRestriction('capability', {
     scope: 'workspace-or-organization',
     id: 'hide-integrations',
     label: 'Integrations',
     category: 'Credentials & Access',
-    hint: 'Revoke integration connections. Members cannot view, add, or remove an OAuth connection.',
+    hint: 'Prevent members from viewing, adding, or removing integrations.',
   }),
   hideSecretsTab: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'hide-secrets',
     label: 'Secrets',
     category: 'Credentials & Access',
-    hint: 'Revoke secrets. Members cannot read, add, or change a workspace environment variable.',
+    hint: 'Prevent members from viewing, adding, or changing secrets.',
   }),
   hideApiKeysTab: booleanRestriction('capability', {
     scope: 'workspace-or-organization',
     id: 'hide-api-keys',
     label: 'API Keys',
     category: 'Credentials & Access',
-    hint: 'Revoke workspace API keys. Members cannot list, create, or revoke one.',
+    hint: 'Prevent members from viewing, creating, or revoking workspace API keys.',
   }),
   hideInboxTab: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'hide-inbox',
     label: 'Sim Mailer',
     category: 'Modules',
-    hint: 'Revoke the Sim Mailer inbox. Members cannot read or send mail.',
+    hint: 'Prevent members from using Sim Mailer.',
   }),
   hideFilesTab: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'hide-files',
     label: 'Files',
     category: 'Files',
-    hint: 'Revoke the Files module. Members cannot list, upload, or download workspace files.',
+    hint: 'Prevent members from viewing, uploading, or downloading files.',
   }),
   disableMcpTools: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-mcp',
     label: 'MCP Tools',
     category: 'Tools',
-    hint: 'Block agents from calling MCP tools.',
+    hint: 'Prevent agents from calling MCP tools.',
   }),
   disableCustomTools: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-custom-tools',
     label: 'Custom Tools',
     category: 'Tools',
-    hint: 'Block agents from calling user-defined custom tools.',
+    hint: 'Prevent agents from calling custom tools.',
   }),
   disableSkills: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-skills',
     label: 'Skills',
     category: 'Tools',
-    hint: 'Block agents from loading skills.',
+    hint: 'Prevent agents from loading skills.',
   }),
   disableInvitations: booleanRestriction('capability', {
     scope: 'workspace-or-organization',
     id: 'disable-invitations',
     label: 'Invitations',
     category: 'Collaboration',
-    hint: 'Prevent inviting anyone to a workspace or to the organization.',
+    hint: 'Prevent members from inviting people.',
   }),
   disablePublicApi: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-public-api',
     label: 'Public API',
     category: 'Deployment',
-    hint: 'Revoke public API access. Calls to a deployed workflow are refused.',
+    hint: 'Prevent public API calls to deployed workflows.',
   }),
   disablePublicFileSharing: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-public-file-sharing',
     label: 'Public Sharing',
     category: 'Files',
-    hint: 'Revoke public file sharing. Members cannot create a share link.',
+    hint: 'Prevent members from sharing files publicly.',
   }),
   allowedFileShareAuthTypes: allowlist(shareAuthType, 'capability', {
     limited:
@@ -364,21 +377,21 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'hide-deploy-api',
     label: 'API Deployment',
     category: 'Deployment',
-    hint: 'Prevent deploying a workflow as an API endpoint.',
+    hint: 'Prevent members from deploying workflows as APIs.',
   }),
   hideDeployMcp: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'hide-deploy-mcp',
     label: 'MCP Server',
     category: 'Deployment',
-    hint: 'Prevent exposing a workflow as an MCP server.',
+    hint: 'Prevent members from deploying workflows as MCP servers.',
   }),
   hideDeployChatbot: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'hide-deploy-chatbot',
     label: 'Chat Deployment',
     category: 'Deployment',
-    hint: 'Prevent deploying a workflow as a chat.',
+    hint: 'Prevent members from deploying workflows as chats.',
   }),
   allowedChatDeployAuthTypes: allowlist(shareAuthType, 'capability', {
     limited:
@@ -395,35 +408,35 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-personal-api-keys',
     label: 'Personal API Keys',
     category: 'Credentials & Access',
-    hint: 'Prevent members from using a personal API key against this workspace.',
+    hint: "Prevent members from using personal API keys in this group's workspaces.",
   }),
   disableLogExport: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-log-export',
     label: 'Log Export',
     category: 'Logs',
-    hint: 'Prevent downloading execution logs as a CSV.',
+    hint: 'Prevent members from exporting logs.',
   }),
   hideCostInfo: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'hide-cost-info',
     label: 'Execution Cost',
     category: 'Logs',
-    hint: 'Withhold execution cost. Logs and member exports omit cost and token spend; organization-level data drains, configurable by org admins only, are not projected.',
+    hint: 'Prevent members from seeing cost and token usage.',
   }),
   disableKnowledgeBaseCreation: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-knowledge-base-creation',
     label: 'Knowledge Base Creation',
     category: 'Knowledge Base',
-    hint: 'Prevent creating knowledge bases, leaving existing ones queryable.',
+    hint: 'Prevent members from creating knowledge bases.',
   }),
   disableKnowledgeBaseFileUpload: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-knowledge-base-upload',
     label: 'Knowledge Base Uploads',
     category: 'Knowledge Base',
-    hint: 'Prevent uploading local documents, leaving sanctioned connectors as the only source.',
+    hint: 'Prevent members from uploading documents to knowledge bases.',
   }),
   allowedKnowledgeConnectors: allowlist(z.string(), 'capability', {
     limited: 'Knowledge base connectors are limited to effectiveConfig.allowedKnowledgeConnectors.',
@@ -434,84 +447,84 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-table-creation',
     label: 'Table Creation',
     category: 'Tables',
-    hint: 'Prevent creating tables, leaving existing ones usable.',
+    hint: 'Prevent members from creating tables.',
   }),
   disableTableExport: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-table-export',
     label: 'Table Export',
     category: 'Tables',
-    hint: 'Prevent downloading a whole table as CSV or JSON.',
+    hint: 'Prevent members from exporting tables.',
   }),
   disableBulkFileDownload: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-bulk-file-download',
     label: 'Bulk Download',
     category: 'Files',
-    hint: 'Prevent downloading folders as an archive.',
+    hint: 'Prevent members from downloading folders as archives.',
   }),
   disablePersonalCredentials: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-personal-credentials',
     label: 'Personal Credentials',
     category: 'Credentials & Access',
-    hint: 'Prevent connecting personal credentials, leaving only workspace-shared ones.',
+    hint: 'Prevent members from connecting personal credentials.',
   }),
   disableWorkspaceCreation: booleanRestriction('capability', {
     scope: 'organization',
     id: 'disable-workspace-creation',
     label: 'Workspace Creation',
     category: 'Collaboration',
-    hint: "Prevent creating new workspaces, which no existing group would govern. Read from the organization's default group, because creating a workspace names none.",
+    hint: 'Prevent members from creating workspaces.',
   }),
   hideOrgMemberDirectory: booleanRestriction('capability', {
     scope: 'organization',
     id: 'hide-org-member-directory',
     label: 'Member Directory',
     category: 'Collaboration',
-    hint: "Withhold the member directory. Members cannot see the names or email addresses of other members. Read from the organization's default group, because the directory belongs to the organization and names no workspace.",
+    hint: "Prevent members from seeing other members' names and emails.",
   }),
   disableCliAccess: booleanRestriction('capability', {
     scope: 'workspace-or-organization',
     id: 'disable-cli-access',
     label: 'CLI Access',
     category: 'Credentials & Access',
-    hint: "Prevent approving a CLI login or using Sim CLI OAuth tokens for the public API. A login naming one of this group's workspaces is refused; an account-level login names none, so it is read from the organization's default group.",
+    hint: 'Prevent members from signing in to the Sim CLI or using an existing sign-in.',
   }),
   disableWebhookTriggers: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-webhook-triggers',
     label: 'Webhook Triggers',
     category: 'Deployment',
-    hint: 'Prevent making a workflow reachable from an inbound webhook.',
+    hint: 'Prevent members from exposing workflows through inbound webhooks.',
   }),
   disableToolAutoApproval: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-tool-auto-approval',
     label: 'Tool Auto-Approval',
     category: 'Tools',
-    hint: 'Prevent silencing a tool confirmation, so every call is confirmed again.',
+    hint: 'Prevent members from skipping tool confirmations.',
   }),
   hideSandboxesTab: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'hide-sandboxes',
     label: 'Sandboxes',
     category: 'Modules',
-    hint: 'Revoke the Sandboxes module. Members cannot view, create, or change a workspace sandbox.',
+    hint: 'Prevent members from viewing, creating, or changing sandboxes.',
   }),
   disableOAuthAppAccess: booleanRestriction('capability', {
     scope: 'workspace-or-organization',
     id: 'disable-oauth-app-access',
     label: 'OAuth App Access',
     category: 'Credentials & Access',
-    hint: "Prevent OAuth apps from accessing this group's workspaces. The organization's default group also governs authorizing apps and refreshing their access.",
+    hint: "Prevent OAuth apps from accessing this group's workspaces.",
   }),
   disableKnowledgeBaseExport: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'disable-knowledge-base-export',
     label: 'Knowledge Base Export',
     category: 'Knowledge Base',
-    hint: 'Prevent downloading a whole knowledge base as an archive.',
+    hint: 'Prevent members from exporting knowledge bases.',
   }),
   deniedPartialAccessProjectIssues: denylist(
     z.string().min(1).max(255),
@@ -536,7 +549,20 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-computer-use',
     label: 'Computer Use',
     category: 'Tools',
-    hint: "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it.",
+    hint: "Prevent Chat from operating apps on members' Macs.",
+  }),
+  allowedOAuthApps: allowlist(oauthApp, 'capability', {
+    limited:
+      'OAuth apps are limited to those whose every callback matches an app or HTTPS origin in effectiveConfig.allowedOAuthApps.',
+    empty: 'No OAuth apps are allowed.',
+  }),
+  disableMeetingRecording: booleanRestriction('capability', {
+    scope: 'organization',
+    id: 'disable-meeting-recording',
+    label: 'Meeting Notes',
+    category: 'Modules',
+    hint: "Revoke meeting recording. Members cannot record a meeting. Read from the organization's default group, because a meeting names no workspace.",
+    flag: 'meetings',
   }),
 } satisfies Record<string, PermissionGroupField>
 
@@ -609,6 +635,36 @@ export const permissionGroupConfigSchema = z.object(permissionGroupWriteShape)
 
 /** The wire shape: every key present, denylists defaulted. */
 export const permissionGroupReadShape = collectFieldProperty('readSchema')
+
+/** The keys of features still behind a feature flag, which the public API does not name. */
+type UnreleasedConfigKey = {
+  [K in PermissionGroupConfigKey]: PermissionGroupFields[K] extends {
+    feature: { flag: FeatureFlagName }
+  }
+    ? K
+    : never
+}[PermissionGroupConfigKey]
+
+export function isReleasedConfigKey(key: PermissionGroupConfigKey): boolean {
+  const field = PERMISSION_GROUP_FIELDS[key]
+  return !('feature' in field && 'flag' in field.feature)
+}
+
+/**
+ * A config shape as the public API has it. Typed by {@link UnreleasedConfigKey} and filtered by
+ * {@link isReleasedConfigKey}, which read the same property.
+ */
+function releasedShape<S extends Record<PermissionGroupConfigKey, z.ZodType>>(
+  shape: S
+): Omit<S, UnreleasedConfigKey> {
+  const entries = Object.entries(shape).filter(([key]) =>
+    isReleasedConfigKey(key as PermissionGroupConfigKey)
+  )
+  return Object.fromEntries(entries) as Omit<S, UnreleasedConfigKey>
+}
+
+export const releasedPermissionGroupWriteShape = releasedShape(permissionGroupWriteShape)
+export const releasedPermissionGroupReadShape = releasedShape(permissionGroupReadShape)
 
 const tolerantConfigSchema = z.object(collectFieldProperty('tolerantSchema'))
 

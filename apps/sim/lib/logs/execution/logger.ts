@@ -20,7 +20,9 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { markFinishedRunsDirty } from '@/lib/billing/activity-rollup/marks'
 import { checkUsageStatus as checkResolvedUsageStatus } from '@/lib/billing/calculations/usage-monitor'
 import { type BillingAttributionSnapshot, toBillingContext } from '@/lib/billing/core/attribution'
+import { runCapEnforcement } from '@/lib/billing/core/mid-run-usage'
 import { readSoftGateUsageCost } from '@/lib/billing/core/reporting-usage-cache'
+import { releaseSpendHold } from '@/lib/billing/core/spend-holds'
 import {
   getHighestPriorityPersonalSubscription,
   getHighestPrioritySubscription,
@@ -36,12 +38,13 @@ import {
 import { resolveEffectivePiiRedaction } from '@/lib/billing/retention'
 import { isTrialingSubscription } from '@/lib/billing/subscriptions/utils'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
-import { isBillingEnabled } from '@/lib/core/config/env-flags'
+import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { FOREIGN_KEY_VIOLATION } from '@/lib/core/errors/database-query-error'
 import {
   type ExecutionScope,
   ExecutionScopeDeletedError,
 } from '@/lib/core/errors/execution-scope-deleted'
+import { isExecutionMemoryHigh } from '@/lib/core/execution-limits/memory'
 import { redactApiKeys } from '@/lib/core/security/redaction'
 import { filterForDisplay } from '@/lib/core/utils/display-filters'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
@@ -117,9 +120,15 @@ interface ExecutionUsageRecording {
   recordedIncrement: number
   /** Whether the ledger write also set `cost_total` to the exact reconciled sum. */
   costTotalRefined: boolean
+  /** Whether the ledger holds everything the run owes; false when the ledger write failed. */
+  ledgerCurrent: boolean
 }
 
-const NO_USAGE_RECORDED: ExecutionUsageRecording = { recordedIncrement: 0, costTotalRefined: false }
+const NO_USAGE_RECORDED: ExecutionUsageRecording = {
+  recordedIncrement: 0,
+  costTotalRefined: false,
+  ledgerCurrent: true,
+}
 
 /**
  * The payer's usage before a boundary records its increment, read for the threshold
@@ -410,9 +419,9 @@ function recordedFile(file: TraversedFile) {
 export class ExecutionLogger {
   private compactExecutionDataForStorage(
     executionData: ExecutionData,
-    executionId: string
+    executionId: string,
+    originalBytes = getJsonByteSize(executionData, EXECUTION_DATA_SIZE_PROBE_LIMIT)
   ): ExecutionData {
-    const originalBytes = getJsonByteSize(executionData, EXECUTION_DATA_SIZE_PROBE_LIMIT)
     if (originalBytes === undefined || originalBytes <= MAX_EXECUTION_DATA_BYTES) {
       return executionData
     }
@@ -1167,9 +1176,11 @@ export class ExecutionLogger {
     // Bounded in-memory form. Returned to callers (notification delivery/events)
     // and reused as the inline-storage fallback below. This is a no-op for
     // payloads already within MAX_EXECUTION_DATA_BYTES.
+    const executionDataBytes = getJsonByteSize(cleanExecutionData, EXECUTION_DATA_SIZE_PROBE_LIMIT)
     const completedExecutionData = this.compactExecutionDataForStorage(
       cleanExecutionData,
-      executionId
+      executionId,
+      executionDataBytes
     )
 
     /**
@@ -1179,13 +1190,26 @@ export class ExecutionLogger {
      * actor because workspace_files.user_id is non-null.
      */
     let storedExecutionData = cleanExecutionData as Record<string, unknown>
-    if (actorUserId) {
-      storedExecutionData = await externalizeExecutionData(storedExecutionData, {
-        workspaceId: existingLog?.workspaceId ?? null,
-        workflowId: existingLog?.workflowId ?? null,
+    if (isExecutionMemoryHigh()) {
+      execLog.warn('Skipping execution-data externalization: process memory is high', {
         executionId,
-        userId: actorUserId,
       })
+    } else if (actorUserId) {
+      storedExecutionData = await externalizeExecutionData(
+        storedExecutionData,
+        {
+          workspaceId: existingLog?.workspaceId ?? null,
+          workflowId: existingLog?.workflowId ?? null,
+          executionId,
+          userId: actorUserId,
+        },
+        {
+          measuredBytes:
+            executionDataBytes !== undefined && executionDataBytes <= MAX_EXECUTION_DATA_BYTES
+              ? executionDataBytes
+              : undefined,
+        }
+      )
     } else {
       execLog.warn('Skipping execution-data externalization: missing owner userId', {
         executionId,
@@ -1302,6 +1326,21 @@ export class ExecutionLogger {
         status !== 'pending',
         existingLog.workspaceId
       )
+      // Once the run's spend is in the ledger, the hold it ran under is no longer needed. A failed
+      // write keeps the hold until it expires, so other runs still count the unrecorded spend.
+      if (
+        usageRecording.ledgerCurrent &&
+        isHosted &&
+        isBillingEnabled &&
+        billingAttribution &&
+        runCapEnforcement(billingAttribution) === 'strict'
+      ) {
+        await releaseSpendHold(billingAttribution.billingEntity, executionId).catch((error) =>
+          execLog.warn('Spend hold release failed; it expires on its own', {
+            error: getErrorMessage(error),
+          })
+        )
+      }
     }
 
     const { updatedLog, completionPersisted } = await execDb.transaction(async (tx) => {
@@ -1575,6 +1614,7 @@ export class ExecutionLogger {
 
     let recordedIncrement = 0
     let costTotalRefined = false
+    let ledgerCurrent = false
     try {
       const [workflowRecord] = await db
         .select()
@@ -1874,6 +1914,7 @@ export class ExecutionLogger {
         }
       }
 
+      ledgerCurrent = true
       // Enforcement only when billing is enabled: the ledger above is always
       // written, but overage/Stripe billing is gated on BILLING_ENABLED.
       if (isBillingEnabled) {
@@ -1894,7 +1935,7 @@ export class ExecutionLogger {
       )
     }
 
-    return { recordedIncrement, costTotalRefined }
+    return { recordedIncrement, costTotalRefined, ledgerCurrent }
   }
 
   /**

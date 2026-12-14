@@ -262,8 +262,8 @@ function StepCreate({ manifestJson, canCopy, isLoading }: StepCreateProps) {
           {!canCopy && (
             <p role='status' className='mt-2 text-[var(--text-secondary)] text-sm'>
               {isLoading
-                ? 'Loading the webhook URL…'
-                : 'Webhook URL unavailable. Reload the workflow and try again.'}
+                ? 'Loading the webhook URL...'
+                : 'Failed to load the webhook URL. Reload the workflow and try again.'}
             </p>
           )}
         </SubStep>
@@ -366,8 +366,8 @@ function StepDone({ hasSigningSecret, hasBotToken }: StepDoneProps) {
   return (
     <div className='space-y-4'>
       <p className='text-[var(--text-secondary)] text-sm leading-relaxed'>
-        Click Done, then save and deploy the workflow with these credentials. In Slack, open App
-        Manifest and verify the event Request URL before using the trigger.
+        Click Done, then save and deploy the workflow. In Slack, open App Manifest and verify the
+        Request URL before using the trigger.
       </p>
       <div className='flex flex-col gap-2'>
         <StatusRow label='Signing Secret' ok={hasSigningSecret} />

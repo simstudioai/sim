@@ -249,7 +249,7 @@ export function CreateApiKeyModal({
           Your API key has been created
         </ChipModalHeader>
         <ChipModalBody>
-          <ChipModalField type='custom' title="Copy it now — it won't be shown again">
+          <ChipModalField type='custom' title="Copy it now. You won't see it again.">
             {newKey && <SecretReveal value={newKey.key} />}
           </ChipModalField>
         </ChipModalBody>

@@ -177,8 +177,8 @@ export function ConnectedCredentialDetail({
         })
       }
     } catch (error: unknown) {
-      toast.error("Couldn't start reconnect", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+      toast.error('Failed to reconnect', {
+        description: getErrorMessage(error, 'Try again in a moment.'),
       })
       logger.error('Failed to reconnect OAuth credential', error)
     }
@@ -196,8 +196,8 @@ export function ConnectedCredentialDetail({
       setShowDeleteConfirmDialog(false)
       router.push(integrationsHref)
     } catch (error) {
-      toast.error("Couldn't disconnect", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+      toast.error('Failed to disconnect', {
+        description: getErrorMessage(error, 'Try again in a moment.'),
       })
       logger.error('Failed to disconnect integration', error)
     }
@@ -256,7 +256,7 @@ export function ConnectedCredentialDetail({
   if (credentialsLoading && !credential) {
     return (
       <CredentialDetailLayout back={back} actions={actions}>
-        <SettingsEmptyState variant='inline'>Loading…</SettingsEmptyState>
+        <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
       </CredentialDetailLayout>
     )
   }
@@ -264,7 +264,7 @@ export function ConnectedCredentialDetail({
   if (!credential) {
     return (
       <CredentialDetailLayout back={back} actions={actions}>
-        <SettingsEmptyState variant='inline'>Credential not found.</SettingsEmptyState>
+        <SettingsEmptyState variant='inline'>Credential not found</SettingsEmptyState>
       </CredentialDetailLayout>
     )
   }
@@ -291,11 +291,20 @@ export function ConnectedCredentialDetail({
           subtitle={display?.detailSubtitle ?? 'Connected service'}
         />
 
+        {credential.needsReconnect && (
+          <DetailSection title='Status'>
+            <span className='text-[var(--text-secondary)] text-small'>
+              This connection stopped working. Agents and workflows that use it will fail until it
+              is reconnected.
+            </span>
+          </DetailSection>
+        )}
+
         <DetailSection title='Credential ID'>
           <ChipCopyInput id='credential-id' value={credential.id} copyLabel='Copy credential ID' />
         </DetailSection>
 
-        <DetailSection title='Display Name'>
+        <DetailSection title='Display name'>
           <ChipInput
             id='credential-display-name'
             value={form.displayNameDraft}
@@ -345,12 +354,12 @@ export function ConnectedCredentialDetail({
       <ChipConfirmModal
         open={showDeleteConfirmDialog}
         onOpenChange={setShowDeleteConfirmDialog}
-        srTitle='Disconnect Integration'
-        title='Disconnect Integration'
+        srTitle='Disconnect integration'
+        title='Disconnect integration'
         text={[
-          'Are you sure you want to disconnect ',
+          'Disconnect ',
           { text: credential.displayName, bold: true },
-          '? This action cannot be undone.',
+          '? This cannot be undone.',
         ]}
         confirm={{
           label: 'Disconnect',

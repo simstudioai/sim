@@ -217,9 +217,9 @@ async function fetchNewEmails(
       let pageToken: string | undefined
 
       do {
-        let historyUrl = `https://gmail.googleapis.com/gmail/v1/users/me/history?startHistoryId=${config.historyId}&historyTypes=messageAdded`
+        let historyUrl = `https://gmail.googleapis.com/gmail/v1/users/me/history?startHistoryId=${encodeURIComponent(config.historyId)}&historyTypes=messageAdded`
         if (pageToken) {
-          historyUrl += `&pageToken=${pageToken}`
+          historyUrl += `&pageToken=${encodeURIComponent(pageToken)}`
         }
 
         const historyResponse = await outboundFetch(historyUrl, {

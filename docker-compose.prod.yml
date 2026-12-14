@@ -179,7 +179,7 @@ services:
   # Compose network as db:5432. A host `ports:` mapping binds every interface and
   # Docker's own iptables rules bypass host firewalls, so it would put the
   # database on the network. For host access (psql, a desktop client), use
-  # `docker compose exec db psql -U postgres simstudio`, or pass a second -f
+  # `docker compose exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'`, or pass a second -f
   # file that publishes '127.0.0.1:5432:5432' (-f disables override files).
   db:
     image: pgvector/pgvector:pg17
@@ -194,7 +194,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER:-postgres}" -d "$${POSTGRES_DB:-simstudio}"']
       interval: 5s
       timeout: 5s
       retries: 5

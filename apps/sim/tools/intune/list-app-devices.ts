@@ -34,7 +34,11 @@ export const intuneListAppDevicesTool: ToolConfig<
   request: {
     url: (params) =>
       buildIntuneCollectionUrl(
-        buildIntuneResourcePath('detectedApps', params.detectedAppId, 'managedDevices'),
+        buildIntuneResourcePath(
+          'deviceManagement/detectedApps',
+          params.detectedAppId,
+          'managedDevices'
+        ),
         params
       ),
     method: 'GET',
@@ -45,7 +49,11 @@ export const intuneListAppDevicesTool: ToolConfig<
     if (!params) throw new Error('Microsoft Intune request parameters are required')
     const page = await readIntunePage(
       response,
-      buildIntuneResourcePath('detectedApps', params.detectedAppId, 'managedDevices'),
+      buildIntuneResourcePath(
+        'deviceManagement/detectedApps',
+        params.detectedAppId,
+        'managedDevices'
+      ),
       mapIntuneManagedDevice,
       context
     )

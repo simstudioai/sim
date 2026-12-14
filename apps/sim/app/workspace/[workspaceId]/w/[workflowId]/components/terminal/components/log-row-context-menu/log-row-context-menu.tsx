@@ -68,7 +68,7 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
                 onClose()
               }}
             >
-              Copy Run ID
+              Copy run ID
             </PopoverItem>
             <PopoverDivider />
           </>
@@ -83,7 +83,7 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
                 onClose()
               }}
             >
-              Fix in Chat
+              Fix in chat
             </PopoverItem>
             <PopoverDivider />
           </>
@@ -99,7 +99,7 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
                 onClose()
               }}
             >
-              Filter by Block
+              Filter by block
             </PopoverItem>
             <PopoverItem
               showCheck={isStatusFiltered}
@@ -108,7 +108,7 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
                 onClose()
               }}
             >
-              Filter by Status
+              Filter by status
             </PopoverItem>
           </>
         )}
@@ -121,7 +121,7 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
             onClose()
           }}
         >
-          Clear Console
+          Clear console
         </PopoverItem>
       </PopoverContent>
     </Popover>

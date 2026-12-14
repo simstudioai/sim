@@ -1,4 +1,4 @@
-import { describePrincipalAuth, type SessionPrincipal } from '@sim/auth/principal'
+import { describePrincipalAuth, type Principal } from '@sim/auth/principal'
 import { setRequestAuth } from '@sim/logger'
 import { NextResponse } from 'next/server'
 import {
@@ -7,12 +7,15 @@ import {
 } from '@/lib/api/server/routes/definition'
 import {
   createJsonErrorResponse,
+  type InternalAuthPolicy,
   type InternalErrorPolicy,
   type InternalRateLimitPolicy,
+  type InternalRefusalResponses,
   InternalUnauthenticatedError,
-  internalErrorResponse,
-  type internalSessionAuth,
+  internalTypedErrorResponse,
   projectInternalError,
+  rateLimitedResponse,
+  unauthenticatedResponse,
 } from '@/lib/api/server/routes/internal-json-route'
 import { responseWithRequestId } from '@/lib/api/server/routes/request-id'
 import type {
@@ -50,13 +53,18 @@ interface InternalBinaryRouteOptions<
   O extends ApplicationOperation,
   I,
   R,
+  P extends Principal,
 > extends InternalBinaryRouteDefinition<C, O, I, R> {
-  auth: typeof internalSessionAuth
+  auth: InternalAuthPolicy<P>
   rateLimit: InternalRateLimitPolicy
   errorPolicy: InternalErrorPolicy
-  parseOptions?: Pick<ParseRequestOptions, 'maxBodyBytes'>
+  refusals?: InternalRefusalResponses
+  parseOptions?: Pick<
+    ParseRequestOptions,
+    'maxBodyBytes' | 'validationErrorResponse' | 'invalidJsonResponse'
+  >
   headSafe?: boolean
-  onSuccess?(args: { principal: SessionPrincipal; input: I; result: R }): void | Promise<void>
+  onSuccess?(args: { principal: P; input: I; result: R }): void | Promise<void>
 }
 
 /**
@@ -70,7 +78,8 @@ export function defineInternalBinaryRoute<
   O extends ApplicationOperation,
   I,
   R,
->(options: InternalBinaryRouteOptions<C, O, I, R>): JsonNextRouteHandler {
+  P extends Principal,
+>(options: InternalBinaryRouteOptions<C, O, I, R, P>): JsonNextRouteHandler {
   const { successStatus, successStatuses } = requireBinaryRouteDefinition(
     options.contract,
     options.operation,
@@ -89,19 +98,20 @@ export function defineInternalBinaryRoute<
         )
       }
 
-      let principal: SessionPrincipal
+      const rawParams = context?.params ? await context.params : {}
+      let principal: P
       try {
-        principal = await options.auth.authenticate()
+        principal = await options.auth.authenticate(request, rawParams)
       } catch (error) {
         if (error instanceof InternalUnauthenticatedError) {
-          return createJsonErrorResponse(internalErrorResponse(401, { error: error.message }))
+          return unauthenticatedResponse(error, options.refusals)
         }
         throw error
       }
       setRequestAuth(describePrincipalAuth(principal))
 
       const rateLimitResponse = await options.rateLimit.enforce(request, principal)
-      if (rateLimitResponse) return responseWithRequestId(rateLimitResponse)
+      if (rateLimitResponse) return rateLimitedResponse(rateLimitResponse, options.refusals)
       const parsed = await parseRequest(
         options.contract,
         request,
@@ -147,8 +157,8 @@ export function defineInternalBinaryRoute<
       }
     },
     {
-      typedErrorResponse: ({ error, status, requestId }) =>
-        NextResponse.json({ error: error.message, requestId }, { status }),
+      typedErrorResponse: (typedError) =>
+        internalTypedErrorResponse(options.errorPolicy, typedError),
       unhandledErrorResponse: ({ requestId }) =>
         NextResponse.json({ error: 'Internal server error', requestId }, { status: 500 }),
     }

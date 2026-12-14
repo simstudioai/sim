@@ -67,6 +67,7 @@ import {
   type BillingAttributionSnapshot,
   resolveBillingAttribution,
 } from '@/lib/billing/core/attribution'
+import { ForbiddenOperationError, requireUserCredentialCapabilities } from '@/lib/core/application'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import { acceptsMediaType } from '@/lib/core/utils/media-types'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -495,6 +496,7 @@ async function getServer(serverId: string) {
       workspaceId: workflowMcpServer.workspaceId,
       isPublic: workflowMcpServer.isPublic,
       createdBy: workflowMcpServer.createdBy,
+      workspaceOrganizationId: workspace.organizationId,
       workspaceAllowsPersonalApiKeys: workspace.allowPersonalApiKeys,
       workspaceBilledAccountUserId: workspace.billedAccountUserId,
     })
@@ -665,6 +667,23 @@ async function authorizeMcpServeRequest(
   if (isUserCredential && !server.workspaceAllowsPersonalApiKeys) {
     return {
       response: NextResponse.json({ error: PERSONAL_KEY_DENIED }, { status: 403 }),
+    }
+  }
+  /**
+   * permission-group-enforced: personal_api_key.use, oauth_apps.use, cli.use, oauth_apps.client —
+   * this route never enters the workspace funnel, so it applies the same credential checks
+   * the funnel does before running a workflow as the caller.
+   */
+  if (isUserCredentialPrincipal(auth.principal)) {
+    try {
+      await requireUserCredentialCapabilities(auth.principal, {
+        workspaceId: server.workspaceId,
+        workspaceOrganizationId: server.workspaceOrganizationId,
+        allowPersonalApiKeys: server.workspaceAllowsPersonalApiKeys,
+      })
+    } catch (error) {
+      if (!(error instanceof ForbiddenOperationError)) throw error
+      return { response: NextResponse.json({ error: error.message }, { status: 403 }) }
     }
   }
 

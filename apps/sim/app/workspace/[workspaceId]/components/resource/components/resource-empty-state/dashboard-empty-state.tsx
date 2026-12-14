@@ -123,8 +123,8 @@ export function DashboardEmptyState() {
   return (
     <EmptyState
       graphic={<DashboardGraphic />}
-      title='Dashboard'
-      description='Sim will build your dashboard here once your workspace is set up.'
+      title='No dashboard yet'
+      description='Sim builds it once your workspace is set up.'
     />
   )
 }

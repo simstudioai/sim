@@ -2,6 +2,7 @@ import type {
   MicrosoftAdAddGroupMemberParams,
   MicrosoftAdAddGroupMemberResponse,
 } from '@/tools/microsoft_ad/types'
+import { directoryObjectRef } from '@/tools/microsoft_ad/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -53,9 +54,7 @@ export const addGroupMemberTool: ToolConfig<
     body: (params) => {
       const memberId = params.memberId?.trim()
       if (!memberId) throw new Error('Member ID is required')
-      return {
-        '@odata.id': `https://graph.microsoft.com/v1.0/directoryObjects/${safeUrlPathSegment(memberId, 'memberId')}`,
-      }
+      return directoryObjectRef(memberId, 'memberId')
     },
   },
   transformResponse: async (_response: Response, params?: MicrosoftAdAddGroupMemberParams) => {

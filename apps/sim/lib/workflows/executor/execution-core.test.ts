@@ -33,6 +33,7 @@ import {
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as retention from '@/lib/billing/retention'
 import { ExecutionScopeDeletedError } from '@/lib/core/errors/execution-scope-deleted'
+import { runWithExecutionMemoryGuard } from '@/lib/core/execution-limits/memory'
 import { clearLargeValueCacheForTests } from '@/lib/execution/payloads/cache'
 import type { LargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest'
 import type { LargeValueRef } from '@/lib/execution/payloads/large-value-ref'
@@ -1570,6 +1571,43 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
     )
     expect(safeCompleteWithCancellationMock).not.toHaveBeenCalled()
     expect(clearExecutionCancellationMock).toHaveBeenCalledWith('execution-1')
+  })
+
+  it('finalizes a run the memory guard stopped as failed with the memory error', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    let rssBytes = 0
+    executorExecuteMock.mockResolvedValue({
+      success: false,
+      status: 'cancelled',
+      output: {},
+      logs: [],
+      metadata: { duration: 123, startTime: 'start', endTime: 'end' },
+    })
+
+    const result = await runWithExecutionMemoryGuard(
+      4 * 1024 ** 3,
+      undefined,
+      async (signal) => {
+        rssBytes = 3.8 * 1024 ** 3
+        vi.advanceTimersByTime(5_000)
+        return executeWorkflowCore({
+          snapshot: createSnapshot() as unknown as ExecutionSnapshot,
+          callbacks: {},
+          loggingSession: loggingSession as unknown as LoggingSession,
+          abortSignal: signal,
+        })
+      },
+      () => ({ rssBytes, heapUsedBytes: 0, heapLimitBytes: 4 * 1024 ** 3 })
+    )
+    await loggingSession.setPostExecutionPromise.mock.calls[0][0]
+
+    expect(result.status).toBe('cancelled')
+    expect(safeCompleteWithErrorMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: { message: 'This run used too much memory and was stopped' },
+      })
+    )
+    expect(safeCompleteWithCancellationMock).not.toHaveBeenCalled()
   })
 
   /**

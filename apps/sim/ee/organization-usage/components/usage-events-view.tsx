@@ -74,7 +74,7 @@ export function UsageEventsView({ organizationId, backHref }: UsageEventsViewPro
     <SettingsPanel
       back={{ text: 'Usage', icon: ArrowLeft, onSelect: () => router.push(backHref) }}
       title='Usage events'
-      description="Every credit-consuming event across your organization's workspaces."
+      description="Every event that used credits in your organization's workspaces."
     >
       <div
         className={cn(
@@ -83,9 +83,9 @@ export function UsageEventsView({ organizationId, backHref }: UsageEventsViewPro
         )}
       >
         {isLoading ? (
-          <SettingsEmptyState variant='inline'>Loading usage…</SettingsEmptyState>
+          <SettingsEmptyState variant='inline'>Loading usage...</SettingsEmptyState>
         ) : isError ? (
-          <SettingsEmptyState variant='inline'>Couldn't load usage events.</SettingsEmptyState>
+          <SettingsEmptyState variant='inline'>Failed to load usage events</SettingsEmptyState>
         ) : events.length === 0 ? (
           <SettingsEmptyState variant='inline'>No usage in this period.</SettingsEmptyState>
         ) : (
@@ -100,7 +100,7 @@ export function UsageEventsView({ organizationId, backHref }: UsageEventsViewPro
                 disabled={isFetchingNextPage}
                 aria-label='Load more usage events'
               >
-                {isFetchingNextPage ? 'Loading…' : 'Load more'}
+                {isFetchingNextPage ? 'Loading...' : 'Load more'}
               </Chip>
             )}
           </>

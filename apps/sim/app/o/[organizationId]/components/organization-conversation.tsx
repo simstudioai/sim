@@ -251,7 +251,7 @@ function OrganizationConversationContent({
   ])
   const selectResource = async (ref: WorkspaceResourceRef) => {
     if (!ref.workspaceId) {
-      toast.error('This resource has no workspace address.')
+      toast.error('Failed to open this resource')
       return
     }
     const destination = panelOptions ? window.open('about:blank', '_blank') : null
@@ -272,7 +272,7 @@ function OrganizationConversationContent({
       const resource = await fetchWorkspaceResourceRef(queryClient, ref.workspaceId, ref)
       if (!resource) {
         destination?.close()
-        toast.error(`Couldn't find "${ref.title}" in its workspace`)
+        toast.error(`"${ref.title}" was not found in its workspace`)
         return
       }
       if (destination) {
@@ -290,7 +290,7 @@ function OrganizationConversationContent({
       } else addResource({ ...resource, workspaceId: ref.workspaceId })
     } catch {
       destination?.close()
-      toast.error(`Couldn't open "${ref.title}". Check your access and try again.`)
+      toast.error(`Failed to open "${ref.title}". Check your access and try again.`)
     }
   }
   const fileDropTarget = useRef<HTMLElement>(null)

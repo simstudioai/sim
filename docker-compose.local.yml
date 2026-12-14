@@ -101,9 +101,11 @@ services:
     working_dir: /app/packages/db
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-simstudio}
-      # Seals account tokens stored before sealing was on; a no-op until ENCRYPTION_KEY is
-      # 64 hex characters. ENCRYPT_ACCOUNT_TOKENS=false opts out here and on the app.
-      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-}
+      # Seals account tokens stored before sealing was on, with the same key as the app (the
+      # well-known dev key unless .env sets one). Tokens sealed under one key do not unseal under
+      # another, so set ENCRYPTION_KEY before connecting accounts you keep. ENCRYPT_ACCOUNT_TOKENS=false
+      # opts out here and on the app.
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
       - ENCRYPT_ACCOUNT_TOKENS=${ENCRYPT_ACCOUNT_TOKENS:-}
     depends_on:
       db:
@@ -143,7 +145,7 @@ services:
   # Not published to the host: the other services reach it over the Compose
   # network as db:5432. A host `ports:` mapping binds every interface, and the
   # password below defaults to a well-known value. For host access use
-  # `docker compose exec db psql -U postgres simstudio`.
+  # `docker compose exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'`.
   db:
     image: pgvector/pgvector:pg17
     restart: always
@@ -154,7 +156,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER:-postgres}" -d "$${POSTGRES_DB:-simstudio}"']
       interval: 5s
       timeout: 5s
       retries: 5

@@ -24,11 +24,11 @@ export const DEFAULT_ENTERPRISE_TIER_COST_LIMIT = 200
 export const PRO_TRIAL_DAYS = 14
 
 /**
- * Usage a Pro trial may spend, in dollars (2,000 credits). A trial holds this fixed cap instead of
+ * Usage a Pro trial may spend, in dollars (1,000 credits). A trial holds this fixed cap instead of
  * the plan's included credits, with no weekly refresh and no on-demand usage, so a trial costs at
  * most this much before the subscriber pays.
  */
-export const PRO_TRIAL_USAGE_LIMIT_DOLLARS = 10
+export const PRO_TRIAL_USAGE_LIMIT_DOLLARS = 5
 
 /**
  * Base charge applied to every workflow execution
@@ -128,3 +128,10 @@ export const INVOICE_DAYS_UNTIL_DUE = 30
 
 /** Average calendar month in milliseconds, for pricing a billing period by its months. */
 export const AVERAGE_MONTH_MS = 30.44 * 24 * 60 * 60 * 1000
+
+/**
+ * Checkout metadata key a Pro checkout sets to skip the free trial. Honored only for an account
+ * whose trial was canceled for a prepaid card, the one case a trial checkout can never complete.
+ * Better Auth also copies checkout metadata onto the Stripe subscription, so the key stays there.
+ */
+export const SKIP_PRO_TRIAL_METADATA_KEY = 'skipTrial'

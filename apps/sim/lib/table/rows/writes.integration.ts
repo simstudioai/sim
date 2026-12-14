@@ -5,6 +5,7 @@
  */
 import { db } from '@sim/db'
 import { userTableDefinitions, userTableRowSecretProvenance, userTableRows } from '@sim/db/schema'
+import { captureStatements } from '@sim/db/testing/statements'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { tableBillingMock, tableBillingMockFns } from '@sim/testing/mocks/table-billing.mock'
@@ -29,6 +30,7 @@ import { selectExportRowPage } from '@/lib/table/jobs/service'
 import type { DbTransaction } from '@/lib/table/planner'
 import { readCurrentRowsVersion } from '@/lib/table/row-changes'
 import { decodeCursor } from '@/lib/table/rows/cursor'
+import { writeExecutionsPatches } from '@/lib/table/rows/executions'
 import { writeKeyedRowsWithTx } from '@/lib/table/rows/keyed-write'
 import { lockLiveTableSchema } from '@/lib/table/rows/live-schema'
 import { loadTableRowSecretProvenance } from '@/lib/table/rows/secret-provenance'
@@ -729,6 +731,111 @@ describe('table row writes against real PostgreSQL', () => {
         )
       ).rejects.toThrow(/must be unique/)
       expect(await storedCount(table.id, { email: 'dup@example.test' })).toBe(0)
+    })
+
+    it('updates 20 rows with the same statements as 2, writing and clearing their run state', async () => {
+      const completed = {
+        status: 'completed' as const,
+        executionId: null,
+        jobId: null,
+        workflowId: 'workflow-1',
+        error: null,
+      }
+      async function updateStatementCount(count: number) {
+        const table = await createTable(uniqueColumns)
+        const ids = Array.from({ length: count }, (_, index) => `${table.id}-${index}`)
+        await seedRows(
+          table.id,
+          ids.map((id, index) => ({
+            id,
+            data: { email: `${index}@before.test`, score: index },
+            orderKey: `a${index}`,
+          }))
+        )
+        await control`INSERT INTO table_row_executions (table_id, row_id, group_id, status, workflow_id)
+          SELECT ${table.id}, id, 'cleared', 'completed', 'workflow-1' FROM unnest(${ids}::text[]) AS id`
+
+        const statements = await captureStatements(db, () =>
+          batchUpdateRows(
+            {
+              tableId: table.id,
+              workspaceId,
+              updates: ids.map((rowId, index) => ({
+                rowId,
+                data: { email: `${index}@after.test` },
+                executionsPatch: { written: completed, cleared: null },
+              })),
+              capabilityGovernedUserId: null,
+            },
+            table,
+            'batch-update-statements'
+          )
+        )
+
+        const rows = await control<{ email: string; score: number }[]>`
+          SELECT data->>'email' AS email, (data->>'score')::int AS score FROM user_table_rows
+          WHERE table_id = ${table.id} ORDER BY (data->>'score')::int`
+        expect(rows).toEqual(
+          ids.map((_, index) => ({ email: `${index}@after.test`, score: index }))
+        )
+        const runState = await control<{ group_id: string; count: number }[]>`
+          SELECT group_id, count(*)::int AS count FROM table_row_executions
+          WHERE table_id = ${table.id} GROUP BY group_id`
+        expect(runState).toEqual([{ group_id: 'written', count }])
+        return statements.length
+      }
+
+      expect(await updateStatementCount(20)).toBe(await updateStatementCount(2))
+    })
+
+    it('folds repeated run-state writes to one cell as consecutive writes leave it', async () => {
+      const table = await createTable(uniqueColumns)
+      const [clearedRow, stickyRow] = [`${table.id}-cleared`, `${table.id}-sticky`]
+      await seedRows(table.id, [
+        { id: clearedRow, data: {}, orderKey: 'a0' },
+        { id: stickyRow, data: {}, orderKey: 'a1' },
+      ])
+      const details = (matchedProvider: string) => ({
+        startedAt: '2026-12-01T00:00:00.000Z',
+        completedAt: '2026-12-01T00:00:01.000Z',
+        durationMs: 1000,
+        totalCost: 0,
+        matchedProvider,
+        aborted: false,
+        providers: [],
+      })
+      await control`INSERT INTO table_row_executions
+        (table_id, row_id, group_id, status, workflow_id, enrichment_details)
+        VALUES (${table.id}, ${clearedRow}, 'group', 'completed', 'workflow-1',
+          ${control.json(details('stored'))})`
+      const run = {
+        status: 'completed' as const,
+        executionId: null,
+        jobId: null,
+        workflowId: 'workflow-1',
+        error: null,
+      }
+
+      // Batch updates refuse a repeated row, so this drives the writer directly, as a future
+      // caller with repeated cells would.
+      await db.transaction((trx) =>
+        writeExecutionsPatches(trx, table.id, [
+          // Cleared, then rewritten without details: the stored details must not survive.
+          { rowId: clearedRow, patch: { group: null } },
+          { rowId: clearedRow, patch: { group: run } },
+          // Written with details, then without: the earlier details stick.
+          { rowId: stickyRow, patch: { group: { ...run, enrichmentDetails: details('first') } } },
+          { rowId: stickyRow, patch: { group: run } },
+        ])
+      )
+
+      const stored = await control<{ row_id: string; provider: string | null }[]>`
+        SELECT row_id, enrichment_details->>'matchedProvider' AS provider
+        FROM table_row_executions WHERE table_id = ${table.id} ORDER BY row_id`
+      expect(stored).toEqual([
+        { row_id: clearedRow, provider: null },
+        { row_id: stickyRow, provider: 'first' },
+      ])
     })
 
     it("swaps two rows' values in one batch update", async () => {

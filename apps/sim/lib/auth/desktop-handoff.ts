@@ -55,10 +55,7 @@ interface AuthorizingSession {
  * whoever redeems it. Used as-is, the desktop app and the browser that
  * authorized it share a single session: signing out of either deletes the row
  * the other is still presenting, leaving that client holding a cookie for a
- * session that no longer exists — and, because the session cookie cache is not
- * revalidated against the database, still looking signed in until the cache
- * expires. Every request it authorizes off that cache then fails anywhere the
- * session is resolved from the database, notably socket handshakes.
+ * session that no longer exists.
  *
  * A session per device is what Better Auth's own device authorization grant
  * does, and what RFC 8252 assumes of a native app: sign-out, revocation, and

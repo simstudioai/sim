@@ -5,6 +5,7 @@
  */
 import { db } from '@sim/db'
 import { folder, permissions, user, workspace } from '@sim/db/schema'
+import { captureStatements } from '@sim/db/testing/statements'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { authMock, authMockFns, createMockRequest } from '@sim/testing'
 import { generateId } from '@sim/utils/id'
@@ -102,6 +103,73 @@ describe('PUT /api/folders/reorder in PostgreSQL', () => {
       .from(folder)
       .where(eq(folder.id, lockedChildId))
     expect(row.parentId).toBe(lockedRootId)
+  })
+
+  it('reorders 20 nested folders with the same statements as 2', async () => {
+    async function reorderStatementCount(count: number) {
+      const parentId = generateId()
+      const base = { resourceType: 'workflow' as const, userId, workspaceId }
+      await db
+        .insert(folder)
+        .values({ ...base, id: parentId, name: `Batch ${count}`, parentId: openChildId })
+      const ids = Array.from({ length: count }, () => generateId())
+      await db
+        .insert(folder)
+        .values(ids.map((id, index) => ({ ...base, id, name: `Nested ${index}`, parentId })))
+      const statements = await captureStatements(db, async () => {
+        const response = await reorder(
+          ids.map((id, index) => ({ id, sortOrder: count - index, parentId }))
+        )
+        expect(response.status).toBe(200)
+      })
+      const rows = await db
+        .select({ id: folder.id, sortOrder: folder.sortOrder })
+        .from(folder)
+        .where(inArray(folder.id, ids))
+      expect(new Map(rows.map((row) => [row.id, row.sortOrder]))).toEqual(
+        new Map(ids.map((id, index) => [id, count - index]))
+      )
+      return statements.length
+    }
+
+    expect(await reorderStatementCount(20)).toBe(await reorderStatementCount(2))
+  })
+
+  it('moves a same-named folder into a parent another one leaves in the same request', async () => {
+    const base = { resourceType: 'workflow' as const, userId, workspaceId }
+    const [leaving, arriving, elsewhere, shared] = [
+      generateId(),
+      generateId(),
+      generateId(),
+      generateId(),
+    ]
+    await db.insert(folder).values([
+      { ...base, id: shared, name: `Shared ${shared}` },
+      { ...base, id: elsewhere, name: `Elsewhere ${elsewhere}` },
+    ])
+    await db.insert(folder).values([
+      { ...base, id: leaving, name: 'Same name', parentId: shared },
+      { ...base, id: arriving, name: 'Same name', parentId: elsewhere },
+    ])
+
+    // In request order the first folder leaves before the second arrives, so the active-name
+    // unique index never sees both in `shared`, whatever order one statement would update them.
+    const response = await reorder([
+      { id: leaving, sortOrder: 0, parentId: destinationId },
+      { id: arriving, sortOrder: 0, parentId: shared },
+    ])
+
+    expect(response.status).toBe(200)
+    const rows = await db
+      .select({ id: folder.id, parentId: folder.parentId })
+      .from(folder)
+      .where(inArray(folder.id, [leaving, arriving]))
+    expect(new Map(rows.map((row) => [row.id, row.parentId]))).toEqual(
+      new Map([
+        [leaving, destinationId],
+        [arriving, shared],
+      ])
+    )
   })
 
   it('refuses to move a folder into a locked destination', async () => {
