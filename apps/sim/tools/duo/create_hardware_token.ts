@@ -1,14 +1,7 @@
 import { DUO_HARDWARE_TOKEN_PROPERTIES, mapDuoHardwareToken } from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoCreateHardwareTokenParams } from '@/tools/duo/types'
-import {
-  DUO_AUTH_PARAMS,
-  DUO_OAUTH,
-  duoFields,
-  duoInteger,
-  duoOptionalText,
-  readDuoRecord,
-} from '@/tools/duo/utils'
+import { DUO_AUTH_PARAMS, DUO_OAUTH, duoFields, duoInteger, readDuoRecord } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 
@@ -63,8 +56,8 @@ export const duoCreateHardwareTokenTool: ToolConfig<DuoCreateHardwareTokenParams
   request: duoRequest('POST', (params) => ({
     path: '/admin/v1/tokens',
     body: duoFields({
-      type: duoOptionalText(params.tokenType),
-      serial: duoOptionalText(params.serial),
+      type: params.tokenType,
+      serial: params.serial,
       secret: params.hotpSecret,
       counter: duoInteger(params.counter, 'Counter', { min: 0 })?.toString(),
       private_id: params.privateIdSecret,

@@ -2,7 +2,7 @@ import { toStringOrNull } from '@sim/utils/coerce'
 import { toRecord } from '@sim/utils/object'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoTrashUsersParams } from '@/tools/duo/types'
-import { DUO_AUTH_PARAMS, DUO_OAUTH, duoUserIds, readDuoResponse } from '@/tools/duo/utils'
+import { DUO_AUTH_PARAMS, DUO_OAUTH, duoList, readDuoResponse } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 
@@ -26,7 +26,7 @@ export const duoTrashUsersTool: ToolConfig<DuoTrashUsersParams, ToolResponse> = 
   },
   request: duoRequest('POST', (params) => ({
     path: '/admin/v1/users/bulk_send_to_trash',
-    body: { user_id_list: JSON.stringify(duoUserIds(params.userIds)) },
+    body: { user_id_list: JSON.stringify(duoList(params.userIds, 'user IDs', 100)) },
   })),
   transformResponse: async (response) => {
     const answer = await readDuoResponse(response)

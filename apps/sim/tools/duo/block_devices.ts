@@ -1,8 +1,13 @@
 import { toRecord } from '@sim/utils/object'
-import { requireDuoKey } from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoBlockDevicesParams } from '@/tools/duo/types'
-import { DUO_AUTH_PARAMS, DUO_OAUTH, duoRequiredList, readDuoResponse } from '@/tools/duo/utils'
+import {
+  DUO_AUTH_PARAMS,
+  DUO_OAUTH,
+  duoList,
+  readDuoResponse,
+  requireDuoId,
+} from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 
@@ -27,7 +32,7 @@ export const duoBlockDevicesTool: ToolConfig<DuoBlockDevicesParams, ToolResponse
   request: duoRequest('POST', (params) => ({
     path: '/admin/v1/registered_devices/blocked',
     body: {
-      registered_device_key_list: JSON.stringify(duoRequiredList(params.compkeys, 'Device keys')),
+      registered_device_key_list: JSON.stringify(duoList(params.compkeys, 'device keys')),
     },
   })),
   transformResponse: async (response) => {
@@ -35,7 +40,7 @@ export const duoBlockDevicesTool: ToolConfig<DuoBlockDevicesParams, ToolResponse
     if (!Array.isArray(answer)) throw new Error('Duo returned an unexpected response')
     return {
       success: true,
-      output: { blocked: answer.map((device) => requireDuoKey(toRecord(device), 'compkey')) },
+      output: { blocked: answer.map((device) => requireDuoId(toRecord(device), 'compkey')) },
     }
   },
   outputs: {

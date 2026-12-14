@@ -1,47 +1,26 @@
 import { toBooleanOrNull, toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike, toArray, toRecord } from '@sim/utils/object'
 import { redactApiKeys } from '@/lib/core/security/redaction'
+import {
+  DUO_USER_SUMMARY_PROPERTIES,
+  DUO_USER_WEBAUTHN_PROPERTIES,
+  duoRecords,
+  duoStrings,
+  mapDuoUserSummary,
+  mapDuoUserWebauthnCredential,
+  requireDuoId,
+} from '@/tools/duo/utils'
 import type { OutputProperty } from '@/tools/types'
 
 type DuoProperties = Record<string, OutputProperty>
 
-export function requireDuoKey(record: Record<string, unknown>, key: string): string {
-  const value = record[key]
-  if (typeof value !== 'string' || !value) throw new Error('Duo returned an unexpected response')
-  return value
-}
-
-function records(value: unknown): Record<string, unknown>[] {
-  return Array.isArray(value) ? value.filter(isRecordLike) : []
-}
-
-function strings(value: unknown): string[] {
-  return toArray(value).filter((item): item is string => typeof item === 'string')
-}
-
-/** The few user fields Duo attaches to tokens, devices, and credentials. */
-function userSummary(value: unknown) {
-  const user = toRecord(value)
-  return {
-    userId: toStringOrNull(user.user_id),
-    username: toStringOrNull(user.username),
-    email: toStringOrNull(user.email),
-  }
-}
-
-const USER_SUMMARY_PROPERTIES = {
-  userId: { type: 'string', description: 'User ID', optional: true },
-  username: { type: 'string', description: 'Username', optional: true },
-  email: { type: 'string', description: 'Email', optional: true },
-} as const satisfies DuoProperties
-
 export function mapDuoHardwareToken(token: Record<string, unknown>) {
   return {
-    tokenId: requireDuoKey(token, 'token_id'),
+    tokenId: requireDuoId(token, 'token_id'),
     type: toStringOrNull(token.type),
     serial: toStringOrNull(token.serial),
-    users: records(token.users).map(userSummary),
-    admins: records(token.admins).map((admin) => ({
+    users: duoRecords(token.users).map(mapDuoUserSummary),
+    admins: duoRecords(token.admins).map((admin) => ({
       adminId: toStringOrNull(admin.admin_id),
       name: toStringOrNull(admin.name),
       email: toStringOrNull(admin.email),
@@ -60,7 +39,7 @@ export const DUO_HARDWARE_TOKEN_PROPERTIES = {
   users: {
     type: 'array',
     description: 'Users of the token, when listing every token',
-    items: { type: 'object', properties: USER_SUMMARY_PROPERTIES },
+    items: { type: 'object', properties: DUO_USER_SUMMARY_PROPERTIES },
   },
   admins: {
     type: 'array',
@@ -77,14 +56,10 @@ export const DUO_HARDWARE_TOKEN_PROPERTIES = {
 } as const satisfies DuoProperties
 
 export function mapDuoWebauthnCredential(credential: Record<string, unknown>) {
-  const user = isRecordLike(credential.user) ? userSummary(credential.user) : null
+  const user = isRecordLike(credential.user) ? mapDuoUserSummary(credential.user) : null
   const admin = toRecord(credential.admin)
   return {
-    webauthnKey: requireDuoKey(credential, 'webauthnkey'),
-    name: toStringOrNull(credential.credential_name),
-    label: toStringOrNull(credential.label),
-    dateAdded: toNumberOrNull(credential.date_added),
-    dateLastUsed: toNumberOrNull(credential.date_last_used),
+    ...mapDuoUserWebauthnCredential(credential),
     registeredAs: toStringOrNull(credential.registered_as),
     userVerificationCapable: toBooleanOrNull(credential.uv_capable),
     backupEligible: toBooleanOrNull(credential.backup_eligible),
@@ -94,15 +69,7 @@ export function mapDuoWebauthnCredential(credential: Record<string, unknown>) {
 }
 
 export const DUO_WEBAUTHN_PROPERTIES = {
-  webauthnKey: { type: 'string', description: 'Credential key, used to delete it' },
-  name: { type: 'string', description: 'Label', optional: true },
-  label: {
-    type: 'string',
-    description: 'Kind of authenticator, such as Windows Hello',
-    optional: true,
-  },
-  dateAdded: { type: 'number', description: 'Registered (Unix seconds)', optional: true },
-  dateLastUsed: { type: 'number', description: 'Last used (Unix seconds)', optional: true },
+  ...DUO_USER_WEBAUTHN_PROPERTIES,
   registeredAs: {
     type: 'string',
     description: 'platform, cross-platform, or unknown',
@@ -122,7 +89,7 @@ export const DUO_WEBAUTHN_PROPERTIES = {
     type: 'object',
     description: 'Its user, or null when it belongs to an administrator',
     optional: true,
-    properties: USER_SUMMARY_PROPERTIES,
+    properties: DUO_USER_SUMMARY_PROPERTIES,
   },
   adminId: {
     type: 'string',
@@ -131,28 +98,9 @@ export const DUO_WEBAUTHN_PROPERTIES = {
   },
 } as const satisfies DuoProperties
 
-/** A credential as Duo lists it for one user, which carries only these fields. */
-export function mapDuoUserWebauthnCredential(credential: Record<string, unknown>) {
-  return {
-    webauthnKey: requireDuoKey(credential, 'webauthnkey'),
-    name: toStringOrNull(credential.credential_name),
-    label: toStringOrNull(credential.label),
-    dateAdded: toNumberOrNull(credential.date_added),
-    dateLastUsed: toNumberOrNull(credential.date_last_used),
-  }
-}
-
-export const DUO_USER_WEBAUTHN_PROPERTIES = {
-  webauthnKey: DUO_WEBAUTHN_PROPERTIES.webauthnKey,
-  name: DUO_WEBAUTHN_PROPERTIES.name,
-  label: DUO_WEBAUTHN_PROPERTIES.label,
-  dateAdded: DUO_WEBAUTHN_PROPERTIES.dateAdded,
-  dateLastUsed: DUO_WEBAUTHN_PROPERTIES.dateLastUsed,
-} as const satisfies DuoProperties
-
 export function mapDuoDesktopAuthenticator(authenticator: Record<string, unknown>) {
   return {
-    dakey: requireDuoKey(authenticator, 'dakey'),
+    dakey: requireDuoId(authenticator, 'dakey'),
     deviceName: toStringOrNull(authenticator.device_name),
     osFamily: toStringOrNull(authenticator.os_family),
     duoDesktopVersion: toStringOrNull(authenticator.duo_desktop_version),
@@ -168,7 +116,7 @@ export const DUO_DESKTOP_AUTHENTICATOR_PROPERTIES = {
 
 export function mapDuoEndpoint(endpoint: Record<string, unknown>) {
   return {
-    epkey: requireDuoKey(endpoint, 'epkey'),
+    epkey: requireDuoId(endpoint, 'epkey'),
     deviceName: toStringOrNull(endpoint.device_name),
     username: toStringOrNull(endpoint.username),
     email: toStringOrNull(endpoint.email),
@@ -183,12 +131,12 @@ export function mapDuoEndpoint(endpoint: Record<string, unknown>) {
     passwordStatus: toStringOrNull(endpoint.password_status),
     duoDesktopVersion: toStringOrNull(endpoint.health_app_client_version),
     lastUpdated: toNumberOrNull(endpoint.last_updated),
-    browsers: records(endpoint.browsers).map((browser) => ({
+    browsers: duoRecords(endpoint.browsers).map((browser) => ({
       family: toStringOrNull(browser.browser_family),
       version: toStringOrNull(browser.browser_version),
       lastUsed: toNumberOrNull(browser.last_used),
     })),
-    securityAgents: records(endpoint.security_agents).map((agent) => ({
+    securityAgents: duoRecords(endpoint.security_agents).map((agent) => ({
       name: toStringOrNull(agent.security_agent),
       version: toStringOrNull(agent.version),
     })),
@@ -249,17 +197,12 @@ export const DUO_ENDPOINT_PROPERTIES = {
 } as const satisfies DuoProperties
 
 export function mapDuoRegisteredDevice(device: Record<string, unknown>) {
-  const users = Array.isArray(device.user)
-    ? device.user
-    : isRecordLike(device.user)
-      ? [device.user]
-      : []
   return {
-    compkey: requireDuoKey(device, 'compkey'),
+    compkey: requireDuoId(device, 'compkey'),
     deviceName: toStringOrNull(device.device_name),
     deviceOs: toStringOrNull(device.device_os),
     identifier: toStringOrNull(device.identifier),
-    users: records(users).map(userSummary),
+    users: duoRecords([device.user].flat()).map(mapDuoUserSummary),
   }
 }
 
@@ -271,7 +214,7 @@ export const DUO_REGISTERED_DEVICE_PROPERTIES = {
   users: {
     type: 'array',
     description: 'Its users',
-    items: { type: 'object', properties: USER_SUMMARY_PROPERTIES },
+    items: { type: 'object', properties: DUO_USER_SUMMARY_PROPERTIES },
   },
 } as const satisfies DuoProperties
 
@@ -286,15 +229,15 @@ export function mapDuoIntegration(integration: Record<string, unknown>) {
       .map(([key, value]) => [key.slice('adminapi_'.length), value === 1])
   )
   return {
-    integrationKey: requireDuoKey(integration, 'integration_key'),
+    integrationKey: requireDuoId(integration, 'integration_key'),
     name: toStringOrNull(integration.name),
     type: toStringOrNull(integration.type),
     notes: toStringOrNull(integration.notes),
     userAccess: toStringOrNull(integration.user_access),
-    groupsAllowed: strings(integration.groups_allowed),
+    groupsAllowed: duoStrings(integration.groups_allowed),
     policyKey: toStringOrNull(integration.policy_key),
     sensitivityLevel: toStringOrNull(integration.sensitivity_level),
-    complianceRequirements: strings(integration.compliance_requirements),
+    complianceRequirements: duoStrings(integration.compliance_requirements),
     networksForApiAccess: toStringOrNull(integration.networks_for_api_access),
     selfServiceAllowed:
       integration.self_service_allowed === 1 || integration.self_service_allowed === true,
@@ -346,7 +289,7 @@ export const DUO_INTEGRATION_PROPERTIES = {
 
 export function mapDuoPolicy(policy: Record<string, unknown>) {
   return {
-    policyKey: requireDuoKey(policy, 'policy_key'),
+    policyKey: requireDuoId(policy, 'policy_key'),
     name: toStringOrNull(policy.policy_name),
     isGlobal: toBooleanOrNull(policy.is_global_policy),
     appliesTo: toArray(policy.policy_applies_to),
@@ -376,7 +319,7 @@ export const DUO_POLICY_PROPERTIES = {
 /** An administrator, without the activation link Duo returns for a pending one. */
 export function mapDuoAdmin(admin: Record<string, unknown>) {
   return {
-    adminId: requireDuoKey(admin, 'admin_id'),
+    adminId: requireDuoId(admin, 'admin_id'),
     name: toStringOrNull(admin.name),
     email: toStringOrNull(admin.email),
     phone: toStringOrNull(admin.phone),
@@ -387,7 +330,7 @@ export function mapDuoAdmin(admin: Record<string, unknown>) {
     lastDirectorySync: toNumberOrNull(admin.last_directory_sync),
     passwordChangeRequired: toBooleanOrNull(admin.password_change_required),
     restrictedByAdminUnits: toBooleanOrNull(admin.restricted_by_admin_units),
-    adminUnits: strings(admin.admin_units),
+    adminUnits: duoStrings(admin.admin_units),
   }
 }
 
@@ -447,7 +390,7 @@ export function mapDuoAuthLog(log: Record<string, unknown>) {
     username: toStringOrNull(user.name),
     email: toStringOrNull(log.email),
     alias: toStringOrNull(log.alias),
-    groups: strings(user.groups),
+    groups: duoStrings(user.groups),
     applicationKey: toStringOrNull(application.key),
     applicationName: toStringOrNull(application.name),
     accessDevice,
@@ -582,7 +525,7 @@ export const DUO_TELEPHONY_LOG_PROPERTIES = {
 export function mapDuoIdentityVerification(verification: Record<string, unknown>) {
   const status = toStringOrNull(verification.status)
   return {
-    inquiryId: requireDuoKey(verification, 'inquiry_id'),
+    inquiryId: requireDuoId(verification, 'inquiry_id'),
     verified: status === 'verified',
     status,
     flowType: toStringOrNull(verification.flow_type),

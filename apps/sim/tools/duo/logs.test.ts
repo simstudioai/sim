@@ -94,10 +94,10 @@ describe('duo_block_devices and duo_unblock_devices', () => {
     expect(unblock.body).toBeUndefined()
   })
 
-  /** Duo would answer an empty list with an error at best, so it is never sent. */
+  /** An empty list names no device, so it is refused here rather than sent. */
   it.each(['', ' , ', '[]'])('refuse no device keys: %j', (compkeys) => {
     for (const tool of [duoBlockDevicesTool, duoUnblockDevicesTool]) {
-      expect(() => prepareToolRequest(tool, { ...AUTH, compkeys })).toThrow(/required/)
+      expect(() => prepareToolRequest(tool, { ...AUTH, compkeys })).toThrow(/at least one/)
     }
   })
 })

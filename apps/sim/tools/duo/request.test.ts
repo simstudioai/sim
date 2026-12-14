@@ -2,7 +2,9 @@ import crypto from 'crypto'
 import { describe, expect, it } from 'vitest'
 import { duoFindUserTool } from '@/tools/duo/find_user'
 import { duoRequest, signDuoRequest } from '@/tools/duo/request'
+import { duoSendPushTool } from '@/tools/duo/send_push'
 import type { DuoAuthParams } from '@/tools/duo/types'
+import { duoUpdateUserTool } from '@/tools/duo/update_user'
 import { prepareToolRequest } from '@/tools/request-transport'
 import type { ToolConfig } from '@/tools/types'
 
@@ -139,6 +141,25 @@ describe('duoRequest', () => {
         { ...AUTH, domain }
       )
     ).toThrow(/Duo API hostname/)
+  })
+})
+
+describe('duo_send_push', () => {
+  it.each([{}, { username: ' ' }, { username: 'ana', userId: 'DU1' }])(
+    'refuses a call that does not name exactly one person: %j',
+    (who) => {
+      expect(() => duoSendPushTool.operation.input({ ...AUTH, ...who })).toThrow(
+        /username or a user ID/
+      )
+    }
+  )
+})
+
+describe('duo_update_user', () => {
+  it('refuses an update whose only value is blank instead of writing the blank', () => {
+    expect(() =>
+      prepareToolRequest(duoUpdateUserTool, { ...AUTH, userId: 'DU1', newUsername: '  ' })
+    ).toThrow(/at least one field/)
   })
 })
 

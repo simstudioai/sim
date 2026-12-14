@@ -144,6 +144,10 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
         if (error instanceof APIError && error.statusCode === 422) {
           throw uniqueness('Another Sim account already uses this email address')
         }
+        /** The deployment's email lists refuse the address: a policy answer, not a fault to retry. */
+        if (error instanceof APIError && error.statusCode === 403) {
+          throw new ScimError(403, undefined, error.message)
+        }
         throw error
       }
       createdAccount = true

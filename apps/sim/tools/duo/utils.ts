@@ -111,9 +111,9 @@ export function duoPaging(params: { limit?: unknown; offset?: unknown }, maxLimi
 /** A time Duo's logs take, in Unix milliseconds, from milliseconds, seconds, or an ISO date. */
 function duoTimeMs(value: unknown, label: string): number {
   const text = duoText(value, label)
-  const parsed = /^\d+$/.test(text) ? Number(text) : Date.parse(text)
-  if (!Number.isSafeInteger(parsed)) throw new Error(`${label} must be a date or a Unix time`)
-  return text.length <= 10 && /^\d+$/.test(text) ? parsed * 1000 : parsed
+  const time = /^\d+$/.test(text) ? Number(text) * (text.length <= 10 ? 1000 : 1) : Date.parse(text)
+  if (!Number.isSafeInteger(time)) throw new Error(`${label} must be a date or a Unix time`)
+  return time
 }
 
 /** The window of a log query, which Duo requires to be non-empty. */
@@ -124,13 +124,6 @@ export function duoLogWindow(params: { mintime?: unknown; maxtime?: unknown }) {
   return { mintime: String(mintime), maxtime: String(maxtime) }
 }
 
-/** A list that must name at least one value. */
-export function duoRequiredList(value: unknown, label: string): string[] {
-  const items = duoList(value, label)
-  if (!items) throw new Error(`${label} are required`)
-  return items
-}
-
 /** A token lookup: Duo needs both the type and the serial number, or neither. */
 export function duoTokenLookup(params: { tokenType?: unknown; serial?: unknown }) {
   const type = duoOptionalText(params.tokenType)
@@ -139,25 +132,6 @@ export function duoTokenLookup(params: { tokenType?: unknown; serial?: unknown }
     throw new Error('Give both the token type and the serial number, or neither')
   }
   return { type, serial }
-}
-
-/** A list of values from an array, a JSON array string, or comma-separated text. */
-export function duoList(value: unknown, label: string): string[] | undefined {
-  if (value === undefined || value === null || value === '') return undefined
-  let list: unknown = value
-  if (typeof value === 'string') {
-    const text = value.trim()
-    try {
-      list = text.startsWith('[') ? JSON.parse(text) : text.split(',')
-    } catch {
-      throw new Error(`${label} must be a JSON array or a comma-separated list`)
-    }
-  }
-  if (!Array.isArray(list) || !list.every((item) => typeof item === 'string')) {
-    throw new Error(`${label} must be a JSON array or a comma-separated list`)
-  }
-  const items = list.map((item) => item.trim()).filter(Boolean)
-  return items.length > 0 ? items : undefined
 }
 
 /**
@@ -172,26 +146,19 @@ export async function readDuoLogPage(source: DuoBody, key: 'authlogs' | 'items')
     throw new Error('Duo returned an unexpected response')
   }
   const metadata = toRecord(response.metadata)
-  const offset = metadata.next_offset
-  const nextOffset = Array.isArray(offset)
-    ? offset.every((part) => typeof part === 'string' || typeof part === 'number') &&
-      offset.length > 0
-      ? offset.join(',')
-      : null
-    : toStringOrNull(offset)
   return {
     events: events as Record<string, unknown>[],
-    nextOffset: nextOffset || null,
+    nextOffset: [metadata.next_offset].flat().join(',') || null,
     totalObjects: toNumberOrNull(metadata.total_objects),
   }
 }
 
-/** Drops blank values, so an empty field never clears what Duo has stored. */
+/** Trims text and drops blank values, so an empty field never overwrites what Duo has stored. */
 export function duoFields(fields: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(fields).filter(
-      ([, value]) => value !== undefined && value !== null && value !== ''
-    )
+    Object.entries(fields)
+      .map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value])
+      .filter(([, value]) => value !== undefined && value !== null && value !== '')
   )
 }
 
@@ -202,23 +169,29 @@ export function duoChanges(fields: Record<string, unknown>): Record<string, unkn
   return changes
 }
 
-/** Up to 100 user IDs from an array, a JSON array string, or comma-separated text. */
-export function duoUserIds(value: unknown): string[] {
-  let list: unknown = value
+/** The values of a list field, from an array, a JSON array string, or comma-separated text. */
+export function duoList(value: unknown, label: string, max?: number): string[] {
+  const invalid = () => new Error(`${label} must be a JSON array or a comma-separated list`)
+  let list: unknown = value ?? []
   if (typeof value === 'string') {
     const text = value.trim()
     try {
       list = text.startsWith('[') ? JSON.parse(text) : text.split(',')
     } catch {
-      throw new Error('User IDs must be a JSON array or a comma-separated list')
+      throw invalid()
     }
   }
-  if (!Array.isArray(list) || !list.every((id) => typeof id === 'string')) {
-    throw new Error('User IDs must be a JSON array or a comma-separated list')
-  }
-  const ids = list.map((id) => id.trim()).filter(Boolean)
-  if (ids.length === 0 || ids.length > 100) throw new Error('Provide 1 to 100 user IDs')
-  return ids
+  if (!Array.isArray(list) || !list.every((item) => typeof item === 'string')) throw invalid()
+  const items = list.map((item) => item.trim()).filter(Boolean)
+  if (items.length === 0) throw new Error(`Provide at least one of the ${label}`)
+  if (max !== undefined && items.length > max) throw new Error(`Provide at most ${max} ${label}`)
+  return items
+}
+
+/** A list filter, which may be left blank. */
+export function duoOptionalList(value: unknown, label: string): string[] | undefined {
+  const blank = value === undefined || value === null || String(value).trim() === ''
+  return blank ? undefined : duoList(value, label)
 }
 
 /** Text from a field that may hold a number (a referenced passcode or ID), or nothing. */
@@ -247,16 +220,13 @@ export function duoLookup(params: { username?: unknown; email?: unknown }) {
 }
 
 /** The one person a call names, by username or by Duo user ID. */
-export function duoPerson(params: {
-  username?: unknown
-  userId?: unknown
-}): Record<string, string> {
+export function duoPerson(params: { username?: unknown; userId?: unknown }) {
   const username = duoOptionalText(params.username)
   const userId = duoOptionalText(params.userId)
   if (Boolean(username) === Boolean(userId)) {
     throw new Error('Provide either a username or a user ID, and not both')
   }
-  return username ? { username } : { user_id: userId ?? '' }
+  return duoFields({ username, user_id: userId })
 }
 
 /** Duo's spelling of a quarantine choice, which must be stated rather than assumed. */
@@ -287,32 +257,55 @@ export function duoPushInfo(value: unknown): string | undefined {
     .join('&')
 }
 
-function requireId(record: Record<string, unknown>, key: string): string {
+/** An ID Duo always returns, whose absence means the answer is not what it documents. */
+export function requireDuoId(record: Record<string, unknown>, key: string): string {
   const value = record[key]
   if (typeof value !== 'string' || !value) throw new Error('Duo returned an unexpected response')
   return value
 }
 
-function records(value: unknown): Record<string, unknown>[] {
+/** The records in a list field, ignoring anything else. */
+export function duoRecords(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter(isRecordLike) : []
 }
 
-function strings(value: unknown): string[] {
+export function duoStrings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : []
 }
 
 export function mapDuoGroup(group: Record<string, unknown>) {
   return {
-    groupId: requireId(group, 'group_id'),
+    groupId: requireDuoId(group, 'group_id'),
     name: toStringOrNull(group.name),
     description: toStringOrNull(group.desc),
     status: toStringOrNull(group.status),
   }
 }
 
+/** The few user fields Duo attaches to tokens, devices, and credentials. */
+export function mapDuoUserSummary(value: unknown) {
+  const user = toRecord(value)
+  return {
+    userId: toStringOrNull(user.user_id),
+    username: toStringOrNull(user.username),
+    email: toStringOrNull(user.email),
+  }
+}
+
+/** A security key or passkey with the fields Duo gives wherever it lists one. */
+export function mapDuoUserWebauthnCredential(credential: Record<string, unknown>) {
+  return {
+    webauthnKey: requireDuoId(credential, 'webauthnkey'),
+    name: toStringOrNull(credential.credential_name),
+    label: toStringOrNull(credential.label),
+    dateAdded: toNumberOrNull(credential.date_added),
+    dateLastUsed: toNumberOrNull(credential.date_last_used),
+  }
+}
+
 export function mapDuoPhone(phone: Record<string, unknown>) {
   return {
-    phoneId: requireId(phone, 'phone_id'),
+    phoneId: requireDuoId(phone, 'phone_id'),
     number: toStringOrNull(phone.number),
     name: toStringOrNull(phone.name),
     extension: toStringOrNull(phone.extension),
@@ -322,23 +315,19 @@ export function mapDuoPhone(phone: Record<string, unknown>) {
     osVersion: toStringOrNull(phone.os_version),
     appVersion: toStringOrNull(phone.app_version),
     activated: toBooleanOrNull(phone.activated),
-    capabilities: strings(phone.capabilities),
+    capabilities: duoStrings(phone.capabilities),
     quarantined: toBooleanOrNull(phone.quarantined),
     tampered: toStringOrNull(phone.tampered),
     screenLock: toStringOrNull(phone.screenlock),
     encrypted: toStringOrNull(phone.encrypted),
     lastSeen: toStringOrNull(phone.last_seen),
-    users: records(phone.users).map((user) => ({
-      userId: toStringOrNull(user.user_id),
-      username: toStringOrNull(user.username),
-      email: toStringOrNull(user.email),
-    })),
+    users: duoRecords(phone.users).map(mapDuoUserSummary),
   }
 }
 
 export function mapDuoUser(user: Record<string, unknown>) {
   return {
-    userId: requireId(user, 'user_id'),
+    userId: requireDuoId(user, 'user_id'),
     username: toStringOrNull(user.username),
     email: toStringOrNull(user.email),
     realName: toStringOrNull(user.realname),
@@ -354,27 +343,21 @@ export function mapDuoUser(user: Record<string, unknown>) {
     notes: toStringOrNull(user.notes),
     aliases: toRecord(user.aliases),
     customAttributes: toRecord(user.custom_attributes),
-    groups: records(user.groups).map(mapDuoGroup),
-    phones: records(user.phones).map(mapDuoPhone),
-    hardwareTokens: records(user.tokens).map((token) => ({
+    groups: duoRecords(user.groups).map(mapDuoGroup),
+    phones: duoRecords(user.phones).map(mapDuoPhone),
+    hardwareTokens: duoRecords(user.tokens).map((token) => ({
       tokenId: toStringOrNull(token.token_id),
       type: toStringOrNull(token.type),
       serial: toStringOrNull(token.serial),
     })),
-    webauthnCredentials: records(user.webauthncredentials).map((credential) => ({
-      webauthnKey: toStringOrNull(credential.webauthnkey),
-      name: toStringOrNull(credential.credential_name),
-      label: toStringOrNull(credential.label),
-      dateAdded: toNumberOrNull(credential.date_added),
-      dateLastUsed: toNumberOrNull(credential.date_last_used),
-    })),
+    webauthnCredentials: duoRecords(user.webauthncredentials).map(mapDuoUserWebauthnCredential),
   }
 }
 
 export function mapDuoBypassCode(code: Record<string, unknown>) {
   const user = toRecord(code.user)
   return {
-    bypassCodeId: requireId(code, 'bypass_code_id'),
+    bypassCodeId: requireDuoId(code, 'bypass_code_id'),
     adminEmail: toStringOrNull(code.admin_email),
     created: toNumberOrNull(code.created),
     expiration: toNumberOrNull(code.expiration),
@@ -395,6 +378,24 @@ export const DUO_GROUP_PROPERTIES = {
     description: 'Sign-in status of every member: Active, Bypass, or Disabled (casing varies)',
     optional: true,
   },
+} as const satisfies DuoProperties
+
+export const DUO_USER_SUMMARY_PROPERTIES = {
+  userId: { type: 'string', description: 'User ID', optional: true },
+  username: { type: 'string', description: 'Username', optional: true },
+  email: { type: 'string', description: 'Email', optional: true },
+} as const satisfies DuoProperties
+
+export const DUO_USER_WEBAUTHN_PROPERTIES = {
+  webauthnKey: { type: 'string', description: 'Credential key, used to delete it' },
+  name: { type: 'string', description: 'Label', optional: true },
+  label: {
+    type: 'string',
+    description: 'Kind of authenticator, such as Windows Hello',
+    optional: true,
+  },
+  dateAdded: { type: 'number', description: 'Registered (Unix seconds)', optional: true },
+  dateLastUsed: { type: 'number', description: 'Last used (Unix seconds)', optional: true },
 } as const satisfies DuoProperties
 
 export const DUO_PHONE_PROPERTIES = {
@@ -421,14 +422,7 @@ export const DUO_PHONE_PROPERTIES = {
   users: {
     type: 'array',
     description: 'People who use the phone',
-    items: {
-      type: 'object',
-      properties: {
-        userId: { type: 'string', description: 'User ID', optional: true },
-        username: { type: 'string', description: 'Username', optional: true },
-        email: { type: 'string', description: 'Email', optional: true },
-      },
-    },
+    items: { type: 'object', properties: DUO_USER_SUMMARY_PROPERTIES },
   },
 } as const satisfies DuoProperties
 
@@ -486,16 +480,7 @@ export const DUO_USER_PROPERTIES = {
   webauthnCredentials: {
     type: 'array',
     description: 'Security keys and platform authenticators',
-    items: {
-      type: 'object',
-      properties: {
-        webauthnKey: { type: 'string', description: 'Credential ID', optional: true },
-        name: { type: 'string', description: 'Label', optional: true },
-        label: { type: 'string', description: 'Kind of authenticator', optional: true },
-        dateAdded: { type: 'number', description: 'Added (Unix seconds)', optional: true },
-        dateLastUsed: { type: 'number', description: 'Last used (Unix seconds)', optional: true },
-      },
-    },
+    items: { type: 'object', properties: DUO_USER_WEBAUTHN_PROPERTIES },
   },
 } as const satisfies DuoProperties
 

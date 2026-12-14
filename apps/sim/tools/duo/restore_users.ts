@@ -1,6 +1,6 @@
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoRestoreUsersParams } from '@/tools/duo/types'
-import { DUO_AUTH_PARAMS, DUO_OAUTH, duoUserIds, readDuoString } from '@/tools/duo/utils'
+import { DUO_AUTH_PARAMS, DUO_OAUTH, duoList, readDuoString } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 
@@ -24,7 +24,7 @@ export const duoRestoreUsersTool: ToolConfig<DuoRestoreUsersParams, ToolResponse
   },
   request: duoRequest('POST', (params) => ({
     path: '/admin/v1/users/bulk_restore',
-    body: { user_id_list: JSON.stringify(duoUserIds(params.userIds)) },
+    body: { user_id_list: JSON.stringify(duoList(params.userIds, 'user IDs', 100)) },
   })),
   transformResponse: async (response) => {
     return { success: true, output: { message: await readDuoString(response) } }

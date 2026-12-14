@@ -4,6 +4,7 @@ import {
   DUO_OAUTH,
   DUO_PASSCODE_OUTPUTS,
   duoOptionalText,
+  duoPerson,
   duoText,
 } from '@/tools/duo/utils'
 import type { InternalToolConfig, ToolResponse } from '@/tools/types'
@@ -48,8 +49,7 @@ export const duoVerifyPasscodeTool: InternalToolConfig<DuoVerifyPasscodeParams, 
       accessToken: params.accessToken,
       domain: params.domain,
       providerWorkspaceId: params.providerWorkspaceId,
-      username: duoOptionalText(params.username),
-      userId: duoOptionalText(params.userId),
+      person: duoPerson(params),
       ipAddress: duoOptionalText(params.ipAddress),
       factor: 'passcode',
       passcode: duoText(params.passcodeSecret, 'Passcode'),

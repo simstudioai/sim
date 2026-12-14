@@ -1,6 +1,6 @@
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoUnblockDevicesParams } from '@/tools/duo/types'
-import { assertDuoSuccess, DUO_AUTH_PARAMS, DUO_OAUTH, duoRequiredList } from '@/tools/duo/utils'
+import { assertDuoSuccess, DUO_AUTH_PARAMS, DUO_OAUTH, duoList } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 
@@ -24,7 +24,7 @@ export const duoUnblockDevicesTool: ToolConfig<DuoUnblockDevicesParams, ToolResp
   request: duoRequest('DELETE', (params) => ({
     path: '/admin/v1/registered_devices/blocked',
     query: {
-      registered_device_key_list: JSON.stringify(duoRequiredList(params.compkeys, 'Device keys')),
+      registered_device_key_list: JSON.stringify(duoList(params.compkeys, 'device keys')),
     },
   })),
   transformResponse: async (response) => {

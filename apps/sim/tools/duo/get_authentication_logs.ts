@@ -6,9 +6,8 @@ import {
   DUO_LOG_PAGE_OUTPUTS,
   DUO_OAUTH,
   duoInteger,
-  duoList,
   duoLogWindow,
-  duoOptionalText,
+  duoOptionalList,
   readDuoLogPage,
 } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
@@ -78,10 +77,10 @@ export const duoGetAuthenticationLogsTool: ToolConfig<
       query: {
         ...duoLogWindow(params),
         limit: duoInteger(params.limit, 'Limit', { min: 1, max: 1000 }),
-        next_offset: duoOptionalText(params.nextOffset),
-        sort: duoOptionalText(params.sort),
-        users: duoList(params.users, 'Users'),
-        applications: duoList(params.applications, 'Applications'),
+        next_offset: params.nextOffset,
+        sort: params.sort,
+        users: duoOptionalList(params.users, 'Users'),
+        applications: duoOptionalList(params.applications, 'Applications'),
       },
     }),
     { retry: false }

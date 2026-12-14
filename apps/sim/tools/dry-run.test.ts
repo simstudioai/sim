@@ -2,6 +2,7 @@
  * @vitest-environment node
  */
 import { createExecutionContext } from '@sim/testing/factories/execution.factory'
+import { maskClientMock, maskClientMockFns } from '@sim/testing/mocks/mask-client.mock'
 import { toRecord } from '@sim/utils/object'
 import { describe, expect, it, vi } from 'vitest'
 import { WriteStubPolicy } from '@/lib/workflows/dry-run'
@@ -18,6 +19,7 @@ import { slackMessageTool } from '@/tools/slack/message'
 import type { ExecutableToolConfig } from '@/tools/types'
 
 vi.unmock('@/tools/metadata-outputs')
+vi.mock('@/lib/guardrails/mask-client', () => maskClientMock)
 
 const TOOLS = new Map<string, ExecutableToolConfig>(
   [
@@ -206,4 +208,30 @@ describe('a dry run’s placeholder for an unsent write', () => {
       expect(returned).toMatchObject(repeats(returned))
     }
   )
+
+  /** The sample's own booleans are all true, so a dropped `false` would read as a success. */
+  it('keeps the booleans of an echo whose redaction fails, and nothing else of it', async () => {
+    maskClientMockFns.mockMaskPIIBatchViaHttp.mockRejectedValueOnce(new Error('Presidio down'))
+    const params = { contactId: 'ada@example.com', _context: { blockId: 'write' } }
+    const write = unsentWriteFor({
+      toolId: 'hubspot_update_contact',
+      params,
+      executionContext: {
+        ...createExecutionContext({ workflowId: 'wf-1' }),
+        sideEffects: new WriteStubPolicy({ workflowId: 'wf-1' }),
+        piiBlockOutputRedaction: { enabled: true, entityTypes: ['EMAIL_ADDRESS'], language: 'en' },
+      } as ExecutionContext,
+    })
+    if (!write) throw new Error('The policy sent the write')
+
+    const { output } = await answerUnsentCall(write, {
+      params,
+      registry: new ResolvedSecretTraceRegistry(),
+      describe: () => ({ method: 'PATCH' }),
+      echo: (masked) => ({ success: false, contactId: masked.contactId }),
+    })
+
+    expect(output.success).toBe(false)
+    expect(JSON.stringify(output)).not.toContain('ada@example.com')
+  })
 })
