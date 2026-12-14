@@ -1,7 +1,13 @@
 import { toBooleanFromInput } from '@sim/utils/coerce'
 import { RoamIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
-import { mapperOperation, noChangeOptionsUnless, parseOptionalNumberInput } from '@/blocks/utils'
+import {
+  blockFieldOrToolArg,
+  isToolCall,
+  mapperOperation,
+  noChangeOptionsUnless,
+  parseOptionalNumberInput,
+} from '@/blocks/utils'
 
 const DATE_SEARCH_OPERATIONS = ['roam_search_meetings', 'roam_search_chat']
 const TIME_RANGE_OPERATIONS = ['roam_list_meetings', 'roam_get_chat_history']
@@ -435,9 +441,14 @@ export const RoamBlock: BlockConfig = {
       params: (params, context) => {
         const operation = mapperOperation(params, context)
         const searchesByDate = DATE_SEARCH_OPERATIONS.includes(operation)
+        const ascending = toBooleanFromInput(params.ascending)
         return {
-          after: searchesByDate ? params.afterDate : params.after,
-          before: searchesByDate ? params.beforeDate : params.before,
+          after: searchesByDate
+            ? blockFieldOrToolArg(context, params.afterDate, params.after)
+            : params.after,
+          before: searchesByDate
+            ? blockFieldOrToolArg(context, params.beforeDate, params.before)
+            : params.before,
           limit: parseOptionalNumberInput(params.limit, 'Limit', { integer: true, min: 1 }),
           maxParticipants: parseOptionalNumberInput(params.maxParticipants, 'Max Participants', {
             integer: true,
@@ -446,7 +457,9 @@ export const RoamBlock: BlockConfig = {
           threadTimestamp: parseOptionalNumberInput(params.threadTimestamp, 'Thread Timestamp', {
             integer: true,
           }),
-          ascending: toBooleanFromInput(params.ascending) === true ? true : undefined,
+          // An agent's false means newest first. The canvas switch is off by default, which means
+          // Roam's own default order.
+          ascending: isToolCall(context) || ascending === true ? ascending : undefined,
           allDay: toBooleanFromInput(params.allDay),
         }
       },

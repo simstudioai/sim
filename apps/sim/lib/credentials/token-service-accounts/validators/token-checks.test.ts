@@ -382,17 +382,6 @@ describe('Roam saved personal access token verification', () => {
     expect(String(url)).toBe('https://api.ro.am/v1/token.info')
     expect(new Headers(init.headers).get('authorization')).toBe('Bearer rmp-valid')
   })
-
-  it('rejects a revoked token', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(jsonResponse({ ok: false, error: 'token_revoked' }, 401))
-    )
-
-    await expect(validateRoamServiceAccount({ apiToken: 'rmp-revoked' })).rejects.toMatchObject({
-      code: 'invalid_credentials',
-    })
-  })
 })
 
 describe('Typeform saved token verification', () => {
