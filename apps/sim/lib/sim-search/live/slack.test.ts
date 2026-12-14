@@ -325,24 +325,32 @@ describe('Slack thread reads', () => {
     expect(read.content).toContain('Ann: reply 250')
     expect(read.content).not.toContain('Coverage incomplete')
   })
-  it('says the thread is cut when it runs past the pages one read follows', async () => {
-    const read = await readSlack(slackThreads({ C1: thread(600) }), ts(0), 'C1')
-    const [warning, ...messages] = lines(read.content)
-    expect(warning).toBe(
+  it('says after the messages read that the thread runs past the pages one read follows', async () => {
+    const read = lines((await readSlack(slackThreads({ C1: thread(600) }), ts(0), 'C1')).content)
+    expect(read).toHaveLength(301)
+    expect(read[300]).toBe(
       'Coverage incomplete: the thread has more than the 300 messages read here. Open the source for the remaining messages.'
     )
-    expect(messages).toHaveLength(300)
+    const failed = slackThreads(
+      { C1: thread(600) },
+      { fail: (query) => query.cursor === 'c100' && { ok: false, error: 'invalid_cursor' } }
+    )
+    /** A window read again from a cut that falls elsewhere still lines up with this one. */
+    expect(lines((await readSlack(failed, ts(0), 'C1')).content).slice(0, 100)).toEqual(
+      read.slice(0, 100)
+    )
   })
   it('adds a requested reply past those pages with the replies after it', async () => {
     const read = await readSlack(slackThreads({ C1: thread(600) }), ts(550), 'C1', undefined, ts(0))
-    const [warning, quote, , ...messages] = lines(read.content)
-    expect(warning).toBe(
+    const [quote, blank, ...rest] = lines(read.content)
+    expect([quote, blank]).toEqual(['Requested message: Ann: reply 550', ''])
+    expect(rest).toHaveLength(352)
+    expect(rest[299]).toBe('Bob: reply 299')
+    expect(rest[300]).toBe(
       'Coverage incomplete: messages between the first 300 and the requested reply are left out. Open the source for the remaining messages.'
     )
-    expect(quote).toBe('Requested message: Ann: reply 550')
-    expect(messages).toHaveLength(351)
-    expect(messages[300]).toBe('[Requested message] Ann: reply 550')
-    expect(messages[350]).toBe('Ann: reply 600')
+    expect(rest[301]).toBe('[Requested message] Ann: reply 550')
+    expect(rest[351]).toBe('Ann: reply 600')
   })
   it('keeps the pages read and says why after them when a later page fails', async () => {
     const whole = lines((await readSlack(slackThreads({ C1: thread(250) }), ts(0), 'C1')).content)
@@ -389,20 +397,17 @@ describe('Slack thread reads', () => {
           },
       }
     )
-    const [warning, ...messages] = lines((await readSlack(api, ts(0), 'C1')).content)
-    expect(warning).toContain('the thread has more than the 200 messages read here')
-    expect(messages).toHaveLength(200)
+    const read = lines((await readSlack(api, ts(0), 'C1')).content)
+    expect(read[200]).toContain('the thread has more than the 200 messages read here')
+    expect(read).toHaveLength(201)
     expect(repliesChannels(api)).toHaveLength(2)
   })
-  it('keeps the reply and says so when its thread cannot be read from the first message', async () => {
+  it('fails the read when its thread cannot be read from the first message', async () => {
     const api = slackThreads(
       { C1: thread(3) },
       { fail: (query) => query.ts === ts(0) && { ok: false, error: 'thread_not_found' } }
     )
-    expect(lines((await readSlack(api, ts(2), 'C1')).content)).toEqual([
-      "Coverage incomplete: the thread's earlier messages could not be read (Slack search is unavailable (thread_not_found)). Open the source for the remaining messages.",
-      'Ann: reply 2',
-    ])
+    await expect(readSlack(api, ts(2), 'C1')).rejects.toThrow('thread_not_found')
   })
   it('reports a reply deleted from its thread as no longer accessible', async () => {
     const messages = thread(3).filter((message) => message.ts !== ts(2))

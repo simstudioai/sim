@@ -750,15 +750,17 @@ export async function readSlack(
     modifiedAt: new Date(Number(id) * 1000).toISOString(),
     /**
      * A reply read with its thread is quoted first, so the first window holds it however long the
-     * thread, and marked where it sits.
+     * thread, and marked where it sits. Each window reads the thread again and slices the same
+     * offsets, so what a read leaves out is said where it is left out, never ahead of text another
+     * window's read would place differently.
      */
     content: [
-      ...coverage(thread.before),
       ...(thread.requested ? [`Requested message: ${line(thread.requested)}`, ''] : []),
-      ...thread.messages.map(
-        (m) => `${m === thread.requested ? '[Requested message] ' : ''}${line(m)}`
-      ),
-      ...coverage(thread.after),
+      ...thread.messages.flatMap((m, index) => [
+        ...(index === thread.gap?.at ? coverage([thread.gap.note]) : []),
+        `${m === thread.requested ? '[Requested message] ' : ''}${line(m)}`,
+      ]),
+      ...coverage(thread.omitted),
     ].join('\n'),
   }
 }
@@ -812,16 +814,13 @@ function unreadPart(part: string, error: unknown, signal: AbortSignal | undefine
   return `${part} could not be read (${reason})`
 }
 
-/** A thread read, with what it left out before and after its messages. */
+/** A thread read, with what it left out. */
 interface SlackThread {
   messages: Record<string, unknown>[]
-  /** Said before the messages: the same for every window of a read Slack answered in full. */
-  before: string[]
-  /**
-   * Said after the messages: a page that failed in one window's read leaves the text before it
-   * as other windows read it, so their offsets still line up.
-   */
-  after: string[]
+  /** Messages left out after the thread's first pages, ahead of the requested reply at `at`. */
+  gap?: { at: number; note: string }
+  /** What the read left out after its last message. */
+  omitted: string[]
   /** The requested message, when it is not the thread's first. */
   requested?: Record<string, unknown>
 }
@@ -829,9 +828,11 @@ interface SlackThread {
 /**
  * The thread a message belongs to, from its first message. Slack can answer a reply's timestamp
  * with only that reply, or only part of its thread, so a reply read without its thread's timestamp
- * is always read again from the `thread_ts` Slack reports for it, in the same channel. The thread
- * is read for up to {@link MAX_THREAD_PAGES} pages; a requested reply past them is added with the
- * replies after it. A cap or a page Slack does not return keeps what was read and says so.
+ * is always read again from the `thread_ts` Slack reports for it, in the same channel; a thread
+ * Slack will not return from its first message fails the read rather than standing in for it. The
+ * thread is read for up to {@link MAX_THREAD_PAGES} pages; a requested reply past them is added
+ * with the replies after it. A cap or a later page Slack does not return keeps what was read and
+ * says so.
  */
 async function readSlackThread(
   client: NativeClient,
@@ -844,18 +845,14 @@ async function readSlackThread(
   const start = await slackThreadPage(client, { channel, ts })
   if (!start.messages.length)
     throw new NativeSearchError('unavailable', 'The message is no longer accessible.')
-  const before: string[] = []
-  const after: string[] = []
+  const omitted: string[] = []
+  let gap: SlackThread['gap']
   const anchor = start.messages.find((message) => string(message.ts) === id)
   const root = threadId ?? (string(anchor?.thread_ts) || id)
   let page = start
   if (root !== ts) {
-    try {
-      page = await slackThreadPage(client, { channel, ts: root })
-      ts = root
-    } catch (error) {
-      before.push(unreadPart("the thread's earlier messages", error, signal))
-    }
+    page = await slackThreadPage(client, { channel, ts: root })
+    ts = root
   }
   /** Keyed by timestamp, which every Slack message has, so a message on two pages is kept once. */
   const messages = new Map<string, Record<string, unknown>>()
@@ -875,7 +872,7 @@ async function readSlackThread(
     try {
       page = await slackThreadPage(client, { channel, ts, cursor: page.cursor })
     } catch (error) {
-      after.push(unreadPart("the thread's later messages", error, signal))
+      omitted.push(unreadPart("the thread's later messages", error, signal))
       failure = error
       break
     }
@@ -890,14 +887,15 @@ async function readSlackThread(
       } catch (error) {
         const part = unreadPart('the replies after the requested reply', error, signal)
         failure = error
-        if (anchor) after.push(part)
+        if (anchor) omitted.push(part)
       }
     if (later?.messages.some((message) => string(message.ts) === id)) {
-      before.push(
-        `messages between the first ${messages.size} and the requested reply are left out`
-      )
+      gap = {
+        at: messages.size,
+        note: `messages between the first ${messages.size} and the requested reply are left out`,
+      }
       add(later.messages)
-      if (later.more) after.push('the thread continues after the messages read here')
+      if (later.more) omitted.push('the thread continues after the messages read here')
       capped = false
     } else if (anchor) {
       add([anchor])
@@ -906,13 +904,13 @@ async function readSlackThread(
       throw failure ?? new NativeSearchError('unavailable', 'The message is no longer accessible.')
     }
   }
-  if (capped) before.push(`the thread has more than the ${messages.size} messages read here`)
+  if (capped) omitted.push(`the thread has more than the ${messages.size} messages read here`)
   const rows = [...messages.values()]
   const requested = messages.get(id)
   return {
     messages: rows,
-    before,
-    after,
+    omitted,
+    ...(gap ? { gap } : {}),
     ...(requested && rows[0] !== requested ? { requested } : {}),
   }
 }
