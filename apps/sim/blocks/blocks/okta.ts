@@ -514,7 +514,7 @@ export const OktaBlock: BlockConfig = {
       placeholder:
         '{\n  "employeeNumber": "1042",\n  "managerId": "00u1abc",\n  "costCenter": "CC-42"\n}',
       description:
-        'Any other profile attributes to set, including custom attributes your org defines. The fields above take precedence over the same key here. On update, attributes left out keep their stored values and null clears one.',
+        'Any other profile attributes to set, including custom attributes your org defines. The fields above take precedence over the same key here. On update, attributes left out keep their stored values.',
       condition: { field: 'operation', value: ['okta_create_user', 'okta_update_user'] },
       mode: 'advanced',
     },
@@ -1630,7 +1630,7 @@ const oktaSavedCredential = withSavedCredential(OktaBlock, {
   title: 'Okta Credential',
 })
 
-/** Triggers live on V2 only: they register with a saved Okta API token, which V1 has no picker for. */
+/** Triggers live on V2 only: V1 is the hidden legacy block and changes no further. */
 export const OktaV2Block: BlockConfig = {
   ...OktaBlock,
   type: 'okta_v2',
@@ -1642,5 +1642,5 @@ export const OktaV2Block: BlockConfig = {
     ...oktaSavedCredential.subBlocks,
     ...OKTA_TRIGGER_IDS.flatMap((triggerId) => getTrigger(triggerId).subBlocks),
   ],
-  triggers: { enabled: true, available: OKTA_TRIGGER_IDS },
+  triggers: { enabled: true, available: [...OKTA_TRIGGER_IDS] },
 }

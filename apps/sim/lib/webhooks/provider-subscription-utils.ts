@@ -67,19 +67,23 @@ export async function getCredentialAccessToken(
 }
 
 /**
- * Resolve a saved service-account credential to its provider token.
+ * Resolve a saved service-account credential to its provider token and, when stored, its domain.
  *
  * Returns null unless the credential is a service account of exactly `providerId`, so a saved
  * secret is never sent to another provider.
  */
-export async function getServiceAccountAccessToken(
-  credentialId: string,
-  providerId: string
-): Promise<string | null> {
+export async function getServiceAccountCredential(credentialId: string, providerId: string) {
   const resolved = await resolveOAuthAccountId(credentialId)
   if (resolved?.credentialType !== 'service_account' || resolved.providerId !== providerId) {
     return null
   }
-  const { accessToken } = await resolveServiceAccountToken(credentialId, providerId)
-  return accessToken
+  return resolveServiceAccountToken(credentialId, providerId)
+}
+
+/** The token alone of {@link getServiceAccountCredential}, for providers with a fixed host. */
+export async function getServiceAccountAccessToken(
+  credentialId: string,
+  providerId: string
+): Promise<string | null> {
+  return (await getServiceAccountCredential(credentialId, providerId))?.accessToken ?? null
 }

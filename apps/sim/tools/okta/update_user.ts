@@ -82,7 +82,7 @@ export const oktaUpdateUserTool: ToolConfig<OktaUpdateUserParams, OktaUpdateUser
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Any other profile attributes to change, as a JSON object of attribute name to value, including custom attributes your org defines (e.g., {"employeeNumber": "1042", "managerId": "00u1abc"}). Attributes left out keep their stored values; set one to null to clear it. The named fields above take precedence over the same key here',
+        'Any other profile attributes to change, as a JSON object of attribute name to value, including custom attributes your org defines (e.g., {"employeeNumber": "1042", "managerId": "00u1abc"}). Attributes left out keep their stored values. The named fields above take precedence over the same key here',
     },
   },
 
@@ -101,8 +101,7 @@ export const oktaUpdateUserTool: ToolConfig<OktaUpdateUserParams, OktaUpdateUser
      * blanks before they reach here, but this tool is also `user-or-llm` and a
      * model routinely emits `""` for a field it has nothing to say about, so
      * the guard has to live on the tool itself. `profileAttributes` is sent as
-     * written, because naming an attribute there is a deliberate choice and
-     * `null` is the only way to clear one.
+     * written, because naming an attribute there is a deliberate choice.
      */
     body: (params) => {
       const profile: Record<string, unknown> = {

@@ -1,7 +1,6 @@
 import { db } from '@sim/db'
 import { webhook } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { safeCompare } from '@sim/security/compare'
 import { toStringOrNull } from '@sim/utils/coerce'
 import { toArray, toRecord } from '@sim/utils/object'
 import { generateRandomHex } from '@sim/utils/random'
@@ -12,8 +11,11 @@ import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { validateOktaDomain } from '@/lib/core/security/input-validation'
 import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
 import { OKTA_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/credentials/token-service-accounts/descriptors'
-import { resolveOAuthAccountId, resolveServiceAccountToken } from '@/lib/oauth/credential-service'
-import { getNotificationUrl, getProviderConfig } from '@/lib/webhooks/provider-subscription-utils'
+import {
+  getNotificationUrl,
+  getProviderConfig,
+  getServiceAccountCredential,
+} from '@/lib/webhooks/provider-subscription-utils'
 import { WebhookDeploymentConfigurationError } from '@/lib/webhooks/providers/errors'
 import type {
   AuthContext,
@@ -25,6 +27,8 @@ import type {
   SubscriptionResult,
   WebhookProviderHandler,
 } from '@/lib/webhooks/providers/types'
+import { verifyTokenAuth } from '@/lib/webhooks/providers/utils'
+import { oktaHeaders } from '@/tools/okta/utils'
 import { getOktaTriggerEventTypes } from '@/triggers/okta/utils'
 
 const logger = createLogger('WebhookProvider:Okta')
@@ -47,23 +51,15 @@ interface OktaResult {
   errorSummary: string | null
 }
 
-/** Resolves the saved Okta API token and its domain. Never sends a secret to another provider. */
 async function getOktaConnection(config: Record<string, unknown>): Promise<OktaConnection | null> {
   const credentialId = toStringOrNull(config.credentialId)
   if (!credentialId) return null
-  const resolved = await resolveOAuthAccountId(credentialId)
-  if (
-    resolved?.credentialType !== 'service_account' ||
-    resolved.providerId !== OKTA_SERVICE_ACCOUNT_PROVIDER_ID
-  ) {
-    return null
-  }
-  const { accessToken, domain } = await resolveServiceAccountToken(
+  const credential = await getServiceAccountCredential(
     credentialId,
     OKTA_SERVICE_ACCOUNT_PROVIDER_ID
   )
-  if (!accessToken || !domain) return null
-  return { apiToken: accessToken, domain: validateOktaDomain(domain) }
+  if (!credential?.accessToken || !credential.domain) return null
+  return { apiToken: credential.accessToken, domain: validateOktaDomain(credential.domain) }
 }
 
 async function callOkta(
@@ -74,11 +70,7 @@ async function callOkta(
 ): Promise<OktaResult> {
   const response = await outboundFetch(`https://${connection.domain}${path}`, {
     method,
-    headers: {
-      Authorization: `SSWS ${connection.apiToken}`,
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
+    headers: oktaHeaders(connection.apiToken),
     ...(body ? { body: JSON.stringify(body) } : {}),
     redirect: 'error',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -100,7 +92,7 @@ async function callOkta(
     ok: response.ok,
     status: response.status,
     data,
-    errorSummary: response.ok ? null : summary || null,
+    errorSummary: summary || null,
   }
 }
 
@@ -115,8 +107,8 @@ function describeFailure(action: string, result: OktaResult): string {
   return `Okta event hook ${action} failed (HTTP ${result.status})${detail}`
 }
 
-/** Thrown for answers a retry cannot fix, so the deploy reports them instead of retrying. */
-function failureError(action: string, result: OktaResult): Error {
+/** For registration: an answer a retry cannot fix fails the deploy instead of being retried. */
+function registrationError(action: string, result: OktaResult): Error {
   const message = describeFailure(action, result)
   return result.status === 429 || result.status >= 500
     ? new Error(message)
@@ -138,17 +130,34 @@ function getEventHookUri(webhookRow: Record<string, unknown>): string {
   return url.toString()
 }
 
-function readHooks(result: OktaResult): Record<string, unknown>[] {
+async function listEventHooks(connection: OktaConnection): Promise<Record<string, unknown>[]> {
+  const result = await callOkta(connection, 'GET', '/api/v1/eventHooks')
+  if (!result.ok) throw registrationError('lookup', result)
   return toArray(result.data).map(toRecord)
 }
 
+function readHookUri(hook: Record<string, unknown>): string | null {
+  return toStringOrNull(toRecord(toRecord(hook.channel).config).uri)
+}
+
+/**
+ * Counts the hooks that will hold one of Okta's slots once this registration is live. Sim's own
+ * unverified hooks count, because Sim verifies them right after cutover. This path's previous hook
+ * does not: if it still fills the last slot when the new one is verified, that attempt fails, the
+ * deploy then deletes the previous hook, and the verification is retried.
+ */
+function countOtherHooks(hooks: Record<string, unknown>[], ownUrl: URL): number {
+  return hooks.filter((hook) => {
+    if (hook.status !== 'ACTIVE') return false
+    const url = URL.parse(readHookUri(hook) ?? '')
+    if (url?.origin !== ownUrl.origin) return hook.verificationStatus === 'VERIFIED'
+    return url.pathname !== ownUrl.pathname
+  }).length
+}
+
 async function findEventHookId(connection: OktaConnection, uri: string): Promise<string | null> {
-  const result = await callOkta(connection, 'GET', '/api/v1/eventHooks')
-  if (!result.ok) throw failureError('lookup', result)
-  const match = readHooks(result).find(
-    (hook) => toRecord(toRecord(toRecord(hook.channel).config)).uri === uri
-  )
-  return toStringOrNull(match?.id)
+  const hooks = await listEventHooks(connection)
+  return toStringOrNull(hooks.find((hook) => readHookUri(hook) === uri)?.id)
 }
 
 /** Okta deletes only inactive hooks; a hook that is already gone counts as removed. */
@@ -159,9 +168,9 @@ async function removeEventHook(connection: OktaConnection, hookId: string): Prom
     eventHookPath(hookId, '/lifecycle/deactivate')
   )
   if (deactivated.status === 404) return
-  if (!deactivated.ok) throw failureError('deactivation', deactivated)
+  if (!deactivated.ok) throw new Error(describeFailure('deactivation', deactivated))
   const deleted = await callOkta(connection, 'DELETE', eventHookPath(hookId))
-  if (!deleted.ok && deleted.status !== 404) throw failureError('deletion', deleted)
+  if (!deleted.ok && deleted.status !== 404) throw new Error(describeFailure('deletion', deleted))
 }
 
 function readEvents(body: unknown): Record<string, unknown>[] {
@@ -209,12 +218,11 @@ export const oktaHandler: WebhookProviderHandler = {
   /** Okta sends the secret it was registered with, verbatim, in `Authorization`. */
   verifyAuth({ request, requestId, providerConfig }: AuthContext): NextResponse | null {
     const secret = toStringOrNull(providerConfig.webhookSecret)
-    const authorization = request.headers.get('authorization')
-    if (secret && authorization && safeCompare(authorization, secret)) return null
+    if (secret && verifyTokenAuth(request, secret, 'authorization')) return null
     logger.warn('Okta event hook authorization failed', {
       requestId,
       hasSecret: Boolean(secret),
-      hasAuthorization: Boolean(authorization),
+      hasAuthorization: request.headers.has('authorization'),
     })
     return new NextResponse('Unauthorized - Invalid Okta event hook secret', { status: 401 })
   },
@@ -282,23 +290,10 @@ export const oktaHandler: WebhookProviderHandler = {
       )
     }
 
-    const existing = await callOkta(connection, 'GET', '/api/v1/eventHooks')
-    if (!existing.ok) throw failureError('lookup', existing)
-    /**
-     * A redeploy creates the new hook while this path's previous one still serves, and Okta's
-     * ceiling counts that one too; it is deleted once the new hook takes over, so it is not held
-     * against the limit here.
-     */
-    const ownPath = new URL(getNotificationUrl(webhookRow)).pathname
-    const activeCount = readHooks(existing).filter((hook) => {
-      if (hook.status !== 'ACTIVE' || hook.verificationStatus !== 'VERIFIED') return false
-      const uri = toStringOrNull(toRecord(toRecord(hook.channel).config).uri)
-      try {
-        return !uri || new URL(uri).pathname !== ownPath
-      } catch {
-        return true
-      }
-    }).length
+    const activeCount = countOtherHooks(
+      await listEventHooks(connection),
+      new URL(getNotificationUrl(webhookRow))
+    )
     if (activeCount >= MAX_ACTIVE_EVENT_HOOKS) {
       throw new WebhookDeploymentConfigurationError(
         `Okta allows at most ${MAX_ACTIVE_EVENT_HOOKS} active event hooks per org, and this org has ${activeCount}. Deactivate one under Workflow > Event Hooks in the Okta Admin Console, or use the All User and Group Events trigger to cover several events with one hook, then deploy again.`
@@ -319,7 +314,7 @@ export const oktaHandler: WebhookProviderHandler = {
         },
       },
     })
-    if (!created.ok) throw failureError('creation', created)
+    if (!created.ok) throw registrationError('creation', created)
 
     const externalId = toStringOrNull(toRecord(created.data).id)
     if (!externalId) throw new Error('Okta created the event hook but returned no ID')
@@ -345,7 +340,7 @@ export const oktaHandler: WebhookProviderHandler = {
       'POST',
       eventHookPath(externalId, '/lifecycle/verify')
     )
-    if (!verified.ok) throw failureError('verification', verified)
+    if (!verified.ok) throw new Error(describeFailure('verification', verified))
     logger.info('Verified Okta event hook', { requestId, externalId })
   },
 

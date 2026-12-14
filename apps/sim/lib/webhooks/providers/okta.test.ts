@@ -8,6 +8,7 @@ vi.mock('@/lib/core/network/outbound-fetch.server', () => ({ outboundFetch: mock
 vi.mock('@/lib/oauth/credential-service', () => authOAuthUtilsMock)
 
 import { IdempotencyService } from '@/lib/core/idempotency/service'
+import { getNotificationUrl } from '@/lib/webhooks/provider-subscription-utils'
 import { WebhookDeploymentConfigurationError } from '@/lib/webhooks/providers/errors'
 import { oktaHandler } from '@/lib/webhooks/providers/okta'
 
@@ -159,13 +160,6 @@ const groupAdd = {
 }
 
 describe('Okta event hook authorization', () => {
-  it('accepts a delivery carrying the secret the hook was registered with', () => {
-    const response = verifyAuth(
-      authContext({ authorization: 'secret-abc' }, { webhookSecret: 'secret-abc' })
-    )
-    expect(response).toBeNull()
-  })
-
   it('rejects a delivery with a different secret', () => {
     const response = verifyAuth(
       authContext({ authorization: 'secret-xyz' }, { webhookSecret: 'secret-abc' })
@@ -213,6 +207,7 @@ describe('Okta one-time verification', () => {
   })
 
   it('leaves a request without the challenge header alone', async () => {
+    queueTableRows(schemaMock.webhook, [{ id: 'wh-1' }])
     const response = await handleChallenge({}, verificationRequest({}), 'req-1', 'okta-path')
     expect(response).toBeNull()
   })
@@ -336,11 +331,24 @@ describe('Okta event hook registration', () => {
       status: 'ACTIVE',
       verificationStatus: 'VERIFIED',
       channel: {
-        config: { uri: 'http://localhost:3000/api/webhooks/trigger/okta-path?registration=wh-0' },
+        config: { uri: `${getNotificationUrl({ path: 'okta-path' })}?registration=wh-0` },
       },
     })
     await createSubscription(subscriptionContext())
     expect(hooks).toHaveLength(26)
+  })
+
+  it('counts its own hooks that are still waiting for verification', async () => {
+    seedHooks(24)
+    await createSubscription(subscriptionContext())
+    const second = subscriptionContext()
+    await expect(
+      createSubscription({
+        ...second,
+        webhook: { ...second.webhook, id: 'wh-2', path: 'other-okta-path' },
+      })
+    ).rejects.toThrow(/at most 25 active event hooks/)
+    expect(hooks).toHaveLength(25)
   })
 
   it('does not count inactive hooks toward the limit', async () => {

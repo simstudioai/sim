@@ -1,4 +1,5 @@
 import type { Logger } from '@sim/logger'
+import { isRecordLike } from '@sim/utils/object'
 import type { OktaApiError, OktaGroupProfile, OktaGroupRule } from '@/tools/okta/types'
 
 /**
@@ -163,21 +164,19 @@ export function parseIdList(value: unknown): string[] {
  * object, so both are accepted. Anything else (an array, a number, malformed
  * JSON) is refused rather than sent, because Okta would answer with a
  * validation error that points at the wrong field. Values inside the object are
- * kept exactly as given: an explicit `null` is how Okta clears an attribute.
+ * kept exactly as given, blanks and `null` included.
  */
 export function parseOktaProfileAttributes(value: unknown): Record<string, unknown> {
   if (value === undefined || value === null) return {}
-  let parsed: unknown = value
+  let parsed = value
   if (typeof value === 'string') {
     if (!value.trim()) return {}
     try {
       parsed = JSON.parse(value)
-    } catch {
-      throw new Error('Profile Attributes must be a JSON object, such as {"costCenter": "CC-42"}')
-    }
+    } catch {}
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+  if (!isRecordLike(parsed)) {
     throw new Error('Profile Attributes must be a JSON object, such as {"costCenter": "CC-42"}')
   }
-  return parsed as Record<string, unknown>
+  return parsed
 }

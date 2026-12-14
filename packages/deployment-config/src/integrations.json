@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12",
+  "updatedAt": "2026-12-14",
   "integrations": [
     {
       "type": "onepassword",
@@ -20347,14 +20347,55 @@
         }
       ],
       "operationCount": 48,
-      "triggers": [],
-      "triggerCount": 0,
+      "triggers": [
+        {
+          "id": "okta_user_created",
+          "name": "Okta User Created",
+          "description": "Trigger workflow when a user is created in Okta"
+        },
+        {
+          "id": "okta_user_activated",
+          "name": "Okta User Activated",
+          "description": "Trigger workflow when a user is activated in Okta"
+        },
+        {
+          "id": "okta_user_deactivated",
+          "name": "Okta User Deactivated",
+          "description": "Trigger workflow when a user is deactivated in Okta"
+        },
+        {
+          "id": "okta_user_suspended",
+          "name": "Okta User Suspended",
+          "description": "Trigger workflow when a user is suspended in Okta"
+        },
+        {
+          "id": "okta_user_profile_updated",
+          "name": "Okta User Profile Updated",
+          "description": "Trigger workflow when a user profile is updated in Okta"
+        },
+        {
+          "id": "okta_user_added_to_group",
+          "name": "Okta User Added to Group",
+          "description": "Trigger workflow when a user is added to a group in Okta"
+        },
+        {
+          "id": "okta_user_removed_from_group",
+          "name": "Okta User Removed from Group",
+          "description": "Trigger workflow when a user is removed from a group in Okta"
+        },
+        {
+          "id": "okta_webhook",
+          "name": "Okta User and Group Events",
+          "description": "Trigger workflow on any Okta user lifecycle, profile, or group membership event Sim supports"
+        }
+      ],
+      "triggerCount": 8,
       "authType": "oauth",
       "oauthServiceId": "okta",
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "automation"],
-      "updatedAt": "2026-12-12"
+      "updatedAt": "2026-12-14"
     },
     {
       "type": "onedrive",
