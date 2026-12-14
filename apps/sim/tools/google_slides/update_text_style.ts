@@ -6,6 +6,7 @@ import {
   buildTextRange,
   hexToOpaqueColor,
   presentationUrl,
+  resolveUpdateFieldMask,
 } from '@/tools/google_slides/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -255,7 +256,7 @@ export const updateTextStyleTool: ToolConfig<UpdateTextStyleParams, UpdateTextSt
         }
       }
 
-      const fields = params.fields?.trim() || (fieldList.length > 0 ? fieldList.join(',') : '*')
+      const fields = resolveUpdateFieldMask(params.fields, fieldList, style)
 
       const updateRequest: Record<string, unknown> = {
         objectId,
