@@ -1,0 +1,89 @@
+import { env } from '@/lib/core/config/env'
+import {
+  MICROSOFT_CLOUD_IDS,
+  MICROSOFT_CLOUDS,
+  type MicrosoftCloudId,
+} from '@/lib/credentials/microsoft-clouds'
+
+/**
+ * The Microsoft endpoints a deployment's member connections use: the Microsoft cloud its tenant
+ * lives in (`MICROSOFT_CLOUD`, `global` when unset) and, for a single-tenant Entra app, the tenant
+ * to sign in to (`MICROSOFT_TENANT_ID`). With neither set, every URL is exactly what Sim used
+ * before these settings existed.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/deployments
+ * @see https://learn.microsoft.com/en-us/entra/identity-platform/authentication-national-cloud
+ */
+
+/** A tenant GUID, or a verified domain such as `contoso.onmicrosoft.com`. */
+const TENANT_ID_PATTERN =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})$/i
+
+/** The Microsoft cloud this deployment's tenant lives in. Throws on a value Sim doesn't know. */
+export function getDeploymentMicrosoftCloud(): MicrosoftCloudId {
+  const configured = env.MICROSOFT_CLOUD?.trim()
+  if (!configured) return 'global'
+  if (!(MICROSOFT_CLOUD_IDS as readonly string[]).includes(configured)) {
+    throw new Error(
+      `MICROSOFT_CLOUD must be one of ${MICROSOFT_CLOUD_IDS.join(', ')}; got "${configured}"`
+    )
+  }
+  return configured as MicrosoftCloudId
+}
+
+/**
+ * The tenant a single-tenant Entra app signs in to, or `undefined` when the deployment uses a
+ * multi-tenant app. Throws on a value that is neither a tenant GUID nor a domain.
+ */
+export function getDeploymentMicrosoftTenant(): string | undefined {
+  const configured = env.MICROSOFT_TENANT_ID?.trim()
+  if (!configured) return undefined
+  if (!TENANT_ID_PATTERN.test(configured)) {
+    throw new Error(
+      'MICROSOFT_TENANT_ID must be a tenant ID (a GUID) or a verified domain such as contoso.onmicrosoft.com'
+    )
+  }
+  return configured
+}
+
+/** The Entra sign-in origin of the deployment's cloud, such as `https://login.microsoftonline.us`. */
+export function microsoftLoginOrigin(): string {
+  return MICROSOFT_CLOUDS[getDeploymentMicrosoftCloud()].loginOrigin
+}
+
+/** The Microsoft Graph origin of the deployment's cloud, such as `https://graph.microsoft.us`. */
+export function microsoftGraphOrigin(): string {
+  return MICROSOFT_CLOUDS[getDeploymentMicrosoftCloud()].graphOrigin
+}
+
+/**
+ * A Microsoft Graph URL in the deployment's cloud. `path` starts with the API version, such as
+ * `/v1.0/me/messages`.
+ */
+export function microsoftGraphUrl(path: string): string {
+  if (!path.startsWith('/')) {
+    throw new Error(`Microsoft Graph paths start with "/": ${path}`)
+  }
+  return `${microsoftGraphOrigin()}${path}`
+}
+
+/**
+ * The Entra authority for member sign-in: the configured tenant, or `fallback` (`common` or
+ * `organizations`, whichever the connection accepted before) for a multi-tenant app.
+ */
+export function microsoftAuthority(fallback: 'common' | 'organizations'): string {
+  const tenant = getDeploymentMicrosoftTenant()
+  return `${microsoftLoginOrigin()}/${tenant ? encodeURIComponent(tenant) : fallback}`
+}
+
+/** The OAuth 2.0 v2 authorize and token URLs for member sign-in. */
+export function microsoftOAuthEndpoints(fallback: 'common' | 'organizations'): {
+  authorizationUrl: string
+  tokenUrl: string
+} {
+  const authority = microsoftAuthority(fallback)
+  return {
+    authorizationUrl: `${authority}/oauth2/v2.0/authorize`,
+    tokenUrl: `${authority}/oauth2/v2.0/token`,
+  }
+}
