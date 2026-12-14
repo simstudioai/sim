@@ -193,7 +193,8 @@ export const GET = withRouteHandler(
 /**
  * Upserts workspace environment variables under tiered authorization: the caller
  * needs some workspace permission, editing an existing secret requires
- * credential-admin on that key, and adding a brand-new key requires workspace
+ * credential-admin on that key or workspace admin (the only option for a legacy
+ * key with no credential), and adding a brand-new key requires workspace
  * write/admin.
  */
 export const PUT = withRouteHandler(
@@ -303,7 +304,7 @@ export const PUT = withRouteHandler(
          * by then, so the next attempt reads it as pre-existing, computes an
          * empty `newKeys`, and never creates the row.
          */
-        const newKeys = Object.keys(variables).filter((k) => !(k in existing))
+        const newKeys = Object.keys(variables).filter((k) => !Object.hasOwn(existing, k))
         await createWorkspaceEnvCredentials({
           workspaceId,
           newKeys,
@@ -351,8 +352,9 @@ export const PUT = withRouteHandler(
 
 /**
  * Removes workspace environment variables. Deleting an existing secret requires
- * credential-admin on that key; a key with no credential yet (legacy) falls back
- * to workspace write/admin.
+ * credential-admin on that key or workspace admin (the only option for a legacy
+ * key with no credential); naming a key that does not exist needs workspace
+ * write/admin.
  */
 export const DELETE = withRouteHandler(
   async (request: NextRequest, context: { params: Promise<{ id: string }> }) => {
