@@ -1,0 +1,16 @@
+{
+  "namespace": "browserless",
+  "methods": {
+    "browserless_get_crawl": "getCrawl",
+    "browserless_list_crawls": "listCrawls",
+    "browserless_map": "mapSite",
+    "browserless_search": "search",
+    "browserless_smart_scrape": "smartScrape",
+    "browserless_start_crawl": "startCrawl"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

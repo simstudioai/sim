@@ -13,6 +13,7 @@
  */
 
 import type { ClientCredentialAccountOption } from '@/lib/credentials/client-credential-accounts/descriptors'
+import { BROWSERLESS_REGIONS } from '@/tools/browserless/utils'
 import { DEFAULT_HEX_HOST, HEX_HOST_PATTERN } from '@/tools/hex/utils'
 import { LANGSMITH_REGIONS } from '@/tools/langsmith/utils'
 import { LAUNCHDARKLY_INSTANCES } from '@/tools/launchdarkly/utils'
@@ -180,6 +181,7 @@ export const NOTION_SERVICE_ACCOUNT_PROVIDER_ID = 'notion-service-account' as co
 export const ASANA_SERVICE_ACCOUNT_PROVIDER_ID = 'asana-service-account' as const
 export const ATTIO_SERVICE_ACCOUNT_PROVIDER_ID = 'attio-service-account' as const
 export const HARMONIC_SERVICE_ACCOUNT_PROVIDER_ID = 'harmonic-service-account' as const
+export const BROWSERLESS_SERVICE_ACCOUNT_PROVIDER_ID = 'browserless-service-account' as const
 export const CLICKUP_SERVICE_ACCOUNT_PROVIDER_ID = 'clickup-service-account' as const
 export const LINEAR_SERVICE_ACCOUNT_PROVIDER_ID = 'linear-service-account' as const
 export const MONDAY_SERVICE_ACCOUNT_PROVIDER_ID = 'monday-service-account' as const
@@ -329,6 +331,7 @@ export type TokenServiceAccountProviderId =
   | typeof ASANA_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ATTIO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof HARMONIC_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof BROWSERLESS_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CLICKUP_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof LINEAR_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof MONDAY_SERVICE_ACCOUNT_PROVIDER_ID
@@ -562,6 +565,33 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       },
     ],
     docsUrl: 'https://docs.sim.ai/integrations/harmonic',
+  },
+  [BROWSERLESS_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: BROWSERLESS_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Browserless',
+    tokenNoun: 'API token',
+    connectNoun: 'API token',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API token',
+        placeholder: 'Paste your Browserless API token',
+        secret: true,
+      },
+      {
+        id: 'domain',
+        label: 'Region',
+        placeholder: 'Select a region',
+        secret: false,
+        options: BROWSERLESS_REGIONS.options,
+        defaultValue: BROWSERLESS_REGIONS.defaultRegion,
+        hintMessage: 'sfo (default), lon, or ams: where Browserless runs the browsers.',
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/browserless',
+    helpText: 'Copy the API token from your Browserless account dashboard.',
+    invalidCredentialsHelp:
+      'Browserless rejected this API token. Check that it is copied in full and that the account is active and has units left.',
   },
   [CLICKUP_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: CLICKUP_SERVICE_ACCOUNT_PROVIDER_ID,

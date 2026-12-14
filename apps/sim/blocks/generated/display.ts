@@ -44,6 +44,7 @@ import {
   BrandfetchIcon,
   BrexIcon,
   BrightDataIcon,
+  BrowserlessIcon,
   BrowserUseIcon,
   BufferIcon,
   CalComIcon,
@@ -663,6 +664,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#181C1E',
     icon: BrowserUseIcon,
     hideFromToolbar: false,
+  },
+  browserless: {
+    type: 'browserless',
+    name: 'Browserless',
+    category: 'tools',
+    bgColor: '#FFFFFF',
+    icon: BrowserlessIcon,
   },
   buffer: {
     type: 'buffer',

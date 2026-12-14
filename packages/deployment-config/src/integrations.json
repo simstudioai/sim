@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-12",
   "integrations": [
     {
       "type": "onepassword",
@@ -4042,6 +4042,51 @@
       "integrationType": "ai",
       "tags": ["web-scraping", "automation", "agentic"],
       "updatedAt": "2026-11-10"
+    },
+    {
+      "type": "browserless",
+      "slug": "browserless",
+      "name": "Browserless",
+      "description": "Scrape, search, map, and crawl websites with Browserless",
+      "longDescription": "Scrape any page with Browserless Smart Scrape, which moves from a plain fetch to a real browser, proxies, and CAPTCHA solving only when a page needs it. Search the web and scrape the results, list the URLs on a site, and run crawls that scrape every page they reach.",
+      "bgColor": "#FFFFFF",
+      "iconName": "BrowserlessIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/browserless",
+      "operations": [
+        {
+          "name": "Smart Scrape",
+          "description": "Scrape a web page with Browserless. It tries a plain fetch first and moves to a real browser, proxies, and CAPTCHA solving only when a page needs them. Returns markdown, HTML, text, links, or structured JSON."
+        },
+        {
+          "name": "Search",
+          "description": "Search the web with Browserless and get ranked results from the web, news, or images. Can also scrape each result page into markdown or HTML in the same call."
+        },
+        {
+          "name": "Map Site",
+          "description": "List the URLs on a website from its sitemap and links, without scraping each page. Useful for picking which pages to scrape or crawl."
+        },
+        {
+          "name": "Start Crawl",
+          "description": "Start a Browserless crawl that follows links from a URL and scrapes every page it reaches. Returns a crawl ID right away; use Get Crawl to read progress and results."
+        },
+        {
+          "name": "Get Crawl",
+          "description": "Read a Browserless crawl's progress and its pages. Each page has a short-lived link to its scraped content."
+        },
+        {
+          "name": "List Crawls",
+          "description": "List recent Browserless crawls with their status and page counts."
+        }
+      ],
+      "operationCount": 6,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "api-key",
+      "oauthServiceId": "browserless",
+      "category": "tools",
+      "integrationType": "search",
+      "tags": ["web-scraping", "automation", "enrichment", "seo"],
+      "updatedAt": "2026-12-12"
     },
     {
       "type": "buffer_v2",
