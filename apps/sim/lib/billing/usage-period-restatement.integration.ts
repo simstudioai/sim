@@ -12,6 +12,7 @@
  *   counts them, or recovered failures add up until the pass that counts them is dropped;
  * - a later pass pulls usage out of a period Stripe has since moved to;
  * - a contract already on Stripe's period is restated again by a later webhook;
+ * - cancelling before the outbox runs leaves the recorded usage off the final invoice;
  * - a period that is already settled gains usage nothing will invoice.
  */
 import { db } from '@sim/db'
@@ -43,6 +44,7 @@ import { getBillingPeriodUsageCost, recordCumulativeUsage } from '@/lib/billing/
 import { ENTERPRISE_METADATA_SYNC_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
 import { USAGE_PERIOD_RESTATEMENT_EVENT_TYPE } from '@/lib/billing/usage-period-restatement-event'
 import { handleManualEnterpriseSubscription } from '@/lib/billing/webhooks/enterprise'
+import { handleSubscriptionDeleted } from '@/lib/billing/webhooks/subscription'
 import { OUTBOX_HANDLER_GROUPS } from '@/lib/core/outbox/handlers'
 import { processOutboxEvents } from '@/lib/core/outbox/service'
 
@@ -186,6 +188,12 @@ async function deliverLatestWebhook() {
 }
 
 async function setSelfServe(contract: Contract, enabled: boolean) {
+  await applySelfServe(contract, enabled)
+  await drainOutbox()
+}
+
+/** The change as far as its webhook, before the outbox runs what the webhook queued. */
+async function applySelfServe(contract: Contract, enabled: boolean) {
   await updateDashboardEnterpriseSelfServe(
     contract.organizationId,
     { enabled, seatPriceUsd: 10 },
@@ -197,7 +205,6 @@ async function setSelfServe(contract: Contract, enabled: boolean) {
     .update(outboxEvent)
     .set({ status: 'completed' })
     .where(eq(outboxEvent.eventType, ENTERPRISE_METADATA_SYNC_EVENT_TYPE))
-  await drainOutbox()
 }
 
 /** Runs everything the outbox holds for later. */
@@ -326,6 +333,27 @@ describe('turning on self-serve for a contract with a reporting period', () => {
     await elapseOutboxDelays()
 
     expect(await countedUsage(contract)).toBe(0)
+  })
+
+  it('invoices the recorded overage when the contract is cancelled before its usage is restated', async () => {
+    const contract = await createReportingContract()
+    await recordRows(contract, 1_250, daysInto(contract, 2))
+    await applySelfServe(contract, true)
+    const createInvoiceItem = vi.fn(async (_item: Stripe.InvoiceItemCreateParams) => ({}))
+    stripeClientMock.requireStripeClient.mockReturnValue({
+      ...stripe.client,
+      invoices: {
+        create: async () => ({ id: 'in_final' }),
+        finalizeInvoice: async () => ({ id: 'in_final' }),
+        sendInvoice: async () => ({ id: 'in_final' }),
+      },
+      invoiceItems: { create: createInvoiceItem },
+    })
+
+    await handleSubscriptionDeleted(await contractRow(contract), `evt_${generateId()}`)
+
+    expect(createInvoiceItem).toHaveBeenCalledTimes(1)
+    expect(createInvoiceItem.mock.calls[0][0]).toMatchObject({ amount: 25_000 })
   })
 
   it('moves nothing into a period that has already been settled', async () => {

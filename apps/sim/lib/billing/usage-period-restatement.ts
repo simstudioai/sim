@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
-import { subscription, usageLog } from '@sim/db/schema'
+import { outboxEvent, subscription, usageLog } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { eq, lt, ne, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, lt, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { USAGE_PERIOD_RESTATEMENT_EVENT_TYPE } from '@/lib/billing/usage-period-restatement-event'
 import {
@@ -118,6 +118,31 @@ async function restateBatch(payload: RestatementPayload): Promise<BatchResult> {
       ? { status: 'more', createdFrom: batch.last_created_at }
       : { status: 'caught-up' }
   })
+}
+
+/**
+ * Restates everything still waiting for a subscription. A cancellation settles the period for good
+ * and bills its final invoice from the restamped rows, so it runs this before claiming the period.
+ */
+export async function finishUsagePeriodRestatement(subscriptionId: string): Promise<void> {
+  const events = await db
+    .select({ payload: outboxEvent.payload })
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, USAGE_PERIOD_RESTATEMENT_EVENT_TYPE),
+        inArray(outboxEvent.status, ['pending', 'processing', 'dead_letter']),
+        sql`${outboxEvent.payload} ->> 'subscriptionId' = ${subscriptionId}`
+      )
+    )
+  for (const event of events) {
+    let payload = restatementPayloadSchema.parse(event.payload)
+    let result = await restateBatch(payload)
+    while (result.status === 'more') {
+      payload = { ...payload, createdFrom: result.createdFrom }
+      result = await restateBatch(payload)
+    }
+  }
 }
 
 const restateUsagePeriod: OutboxHandler<unknown> = async (rawPayload, context) => {
