@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdAddDirectoryRoleMemberParams,
   MicrosoftAdAddDirectoryRoleMemberResponse,
@@ -45,7 +46,9 @@ export const addDirectoryRoleMemberTool: ToolConfig<
     url: (params) => {
       const directoryRoleId = params.directoryRoleId?.trim()
       if (!directoryRoleId) throw new Error('Directory role ID is required')
-      return `https://graph.microsoft.com/v1.0/directoryRoles/${safeUrlPathSegment(directoryRoleId, 'directoryRoleId')}/members/$ref`
+      return microsoftGraphUrl(
+        `/v1.0/directoryRoles/${safeUrlPathSegment(directoryRoleId, 'directoryRoleId')}/members/$ref`
+      )
     },
     method: 'POST',
     headers: (params) => ({

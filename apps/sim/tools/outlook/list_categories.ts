@@ -1,4 +1,5 @@
 import { toArray, toRecord } from '@sim/utils/object'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   CleanedOutlookCategory,
@@ -36,7 +37,7 @@ export const outlookListCategoriesTool: ToolConfig<
   },
 
   request: {
-    url: () => 'https://graph.microsoft.com/v1.0/me/outlook/masterCategories',
+    url: () => microsoftGraphUrl('/v1.0/me/outlook/masterCategories'),
     method: 'GET',
     headers: (params) => outlookGraphHeaders(params.accessToken),
   },

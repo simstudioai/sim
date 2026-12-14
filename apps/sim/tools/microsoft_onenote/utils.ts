@@ -1,10 +1,13 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type { OneNoteNotebook, OneNotePage, OneNoteSection } from '@/tools/microsoft_onenote/types'
 import { getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 import type { OutputProperty, ToolRetryConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 /** The signed-in user's own notebooks; group and SharePoint notebooks need `Notes.ReadWrite.All`, which is not requested. */
-export const ONENOTE_BASE_URL = 'https://graph.microsoft.com/v1.0/me/onenote'
+export function oneNoteBaseUrl(): string {
+  return microsoftGraphUrl('/v1.0/me/onenote')
+}
 
 /** Microsoft Graph rejects any request body over 4 MB with 413. */
 const ONENOTE_MAX_REQUEST_BYTES = 4 * 1024 * 1024

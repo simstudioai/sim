@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type { OutlookResultsResponse, OutlookSendDraftParams } from '@/tools/outlook/types'
 import { outlookGraphHeaders } from '@/tools/outlook/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -36,7 +37,9 @@ export const outlookSendDraftTool: ToolConfig<
 
   request: {
     url: (params) =>
-      `https://graph.microsoft.com/v1.0/me/messages/${safeUrlPathSegment(params.messageId?.trim() ?? '', 'messageId', { allowSeparators: true })}/send`,
+      microsoftGraphUrl(
+        `/v1.0/me/messages/${safeUrlPathSegment(params.messageId?.trim() ?? '', 'messageId', { allowSeparators: true })}/send`
+      ),
     method: 'POST',
     headers: (params) => outlookGraphHeaders(params.accessToken),
   },

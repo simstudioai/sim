@@ -1,16 +1,17 @@
 import { isMicrosoftContentUrl } from '@/lib/core/security/input-validation'
+import { microsoftGraphOrigin } from '@/lib/credentials/microsoft-endpoints'
 import type { OneDriveCopyStatusResponse, OneDriveToolParams } from '@/tools/onedrive/types'
 import type { ToolConfig } from '@/tools/types'
 
 /**
- * Copy monitor URLs live on Graph, OneDrive, or SharePoint (sovereign clouds included). Anything
- * else is refused so the tool cannot be pointed elsewhere.
+ * Copy monitor URLs live on the deployment's Microsoft Graph origin, OneDrive, or SharePoint
+ * (sovereign clouds included). Anything else is refused so the tool cannot be pointed elsewhere.
  */
 function assertCopyMonitorUrl(monitorUrl: string | undefined): string {
   const trimmed = monitorUrl?.trim()
   if (!trimmed) throw new Error('monitorUrl is required')
   const url = new URL(trimmed)
-  const allowed = url.origin === 'https://graph.microsoft.com' || isMicrosoftContentUrl(trimmed)
+  const allowed = url.origin === microsoftGraphOrigin() || isMicrosoftContentUrl(trimmed)
   if (url.protocol !== 'https:' || !allowed) {
     throw new Error('monitorUrl must be the monitorUrl returned by Copy File')
   }

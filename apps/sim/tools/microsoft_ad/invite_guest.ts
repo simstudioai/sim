@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdInviteGuestParams,
   MicrosoftAdInviteGuestResponse,
@@ -59,7 +60,7 @@ export const inviteGuestTool: ToolConfig<
     },
   },
   request: {
-    url: 'https://graph.microsoft.com/v1.0/invitations',
+    url: () => microsoftGraphUrl('/v1.0/invitations'),
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

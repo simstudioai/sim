@@ -6,7 +6,7 @@ import type {
 } from '@/tools/microsoft_onenote/types'
 import {
   assertWithinRequestLimit,
-  ONENOTE_BASE_URL,
+  oneNoteBaseUrl,
   oneNoteHeaders,
   oneNoteIdSegment,
 } from '@/tools/microsoft_onenote/utils'
@@ -93,7 +93,7 @@ export const updatePageTool: ToolConfig<OneNoteUpdatePageParams, OneNoteUpdatePa
 
   request: {
     url: (params) =>
-      `${ONENOTE_BASE_URL}/pages/${oneNoteIdSegment(params.pageId, 'pageId')}/content`,
+      `${oneNoteBaseUrl()}/pages/${oneNoteIdSegment(params.pageId, 'pageId')}/content`,
     method: 'PATCH',
     headers: (params) => oneNoteHeaders(params.accessToken, 'application/json'),
     body: (params) =>

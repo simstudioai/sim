@@ -1,5 +1,6 @@
 import { toBooleanFromInput, toStringOrNull } from '@sim/utils/coerce'
 import { toRecord } from '@sim/utils/object'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type { OutlookCreateReplyDraftParams, OutlookResultsResponse } from '@/tools/outlook/types'
 import { outlookGraphHeaders } from '@/tools/outlook/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -57,7 +58,9 @@ export const outlookCreateReplyDraftTool: ToolConfig<
   request: {
     url: (params) => {
       const action = toBooleanFromInput(params.replyAll) ? 'createReplyAll' : 'createReply'
-      return `https://graph.microsoft.com/v1.0/me/messages/${safeUrlPathSegment(params.messageId?.trim() ?? '', 'messageId', { allowSeparators: true })}/${action}`
+      return microsoftGraphUrl(
+        `/v1.0/me/messages/${safeUrlPathSegment(params.messageId?.trim() ?? '', 'messageId', { allowSeparators: true })}/${action}`
+      )
     },
     method: 'POST',
     headers: (params) => outlookGraphHeaders(params.accessToken, true),
