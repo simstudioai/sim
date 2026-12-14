@@ -290,10 +290,6 @@ export const WordPressBlock: BlockConfig = {
       title: 'Status',
       type: 'dropdown',
       dependsOn: ['operation'],
-      /**
-       * A create defaults to Publish on the canvas and in the builder. An Agent tool row keeps the
-       * model's status or WordPress's own `draft` default.
-       */
       options: noChangeOptionsUnless(CREATE_STATUS_OPERATIONS, [
         { label: 'Publish', id: 'publish' },
         { label: 'Draft', id: 'draft' },

@@ -486,6 +486,7 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
       id: 'unsubscribed_from_emails',
       title: 'Unsubscribed from Emails',
       type: 'dropdown',
+      dependsOn: ['operation'],
       options: [NO_CHANGE_OPTION, { label: 'True', id: 'true' }, { label: 'False', id: 'false' }],
       condition: {
         field: 'operation',

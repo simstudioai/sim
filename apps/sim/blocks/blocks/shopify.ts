@@ -434,6 +434,7 @@ export const ShopifyBlock: BlockConfig = {
       id: 'status',
       title: 'Status',
       type: 'dropdown',
+      dependsOn: ['operation'],
       options: [
         { label: 'Use default / keep unchanged', id: '' },
         { label: 'Active', id: 'ACTIVE' },

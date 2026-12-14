@@ -1031,11 +1031,11 @@ export const NO_CHANGE_OPTION: DropdownOption = { label: 'No change', id: '' }
 
 /**
  * Options for an optional dropdown that create and update operations share. A known
- * `seedingOperations` operation lists `options` alone, so it still seeds its first option. Every
- * other context leads with "No change": update operations, and agent tool rows, whose values carry
- * no operation. Called without values (Copilot validation, catalogs), "No change" goes last so the
- * listed default stays first. Pair it with `dependsOn: ['operation']` so switching the operation
- * clears the value and it reseeds.
+ * `seedingOperations` operation lists `options` alone, so it still seeds its first option, on the
+ * canvas and in an agent tool row alike. Any other operation leads with "No change". Called without
+ * values (Copilot validation, catalogs), "No change" goes last so the listed default stays first.
+ * Pair it with `dependsOn: ['operation']` so switching the operation clears the value and it
+ * reseeds.
  */
 export function noChangeOptionsUnless(
   seedingOperations: readonly string[],
