@@ -323,7 +323,8 @@ export const IruBlock: BlockConfig = {
     },
     {
       id: 'confirmDelete',
-      title: 'Confirm delete: unenrolls the device and deletes its Iru record for good',
+      title:
+        'Confirm delete: unenrolls the device and deletes its record, FileVault key, and PIN for good',
       type: 'switch',
       condition: { field: 'operation', value: 'iru_delete_device' },
       required: true,

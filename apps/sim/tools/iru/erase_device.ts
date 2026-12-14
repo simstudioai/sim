@@ -5,7 +5,7 @@ export const iruEraseDeviceTool = createIruDeviceActionTool<IruEraseDeviceParams
   id: 'iru_erase_device',
   name: 'Iru Erase Device',
   description:
-    'Permanently erase all data and settings on one device after a person confirms it. This cannot be undone. An Intel Mac without a T2 chip then needs a PIN, which Iru shows on the device record. A locked Apple device cannot be erased.',
+    'Permanently erase all data and settings on one device after a person confirms it. This cannot be undone, and an eSIM cellular plan may be removed too. An Intel Mac without a T2 chip then needs a PIN, which Iru shows on the device record. A locked Apple device cannot be erased.',
   action: 'erase',
   confirm: {
     param: 'confirmErase',

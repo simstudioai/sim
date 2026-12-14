@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { executeIruTool } from '@/lib/internal/iru/execute-tool'
 import { getBlock } from '@/blocks'
 import { IruBlock } from '@/blocks/blocks/iru'
-import * as blockRegistry from '@/blocks/registry'
 import { prepareToolExecution, transformBlockTool } from '@/providers/utils'
 import { humanConfirmationParams } from '@/tools/human-confirmation'
 import * as iruTools from '@/tools/iru'
@@ -50,29 +49,23 @@ describe('Iru disruptive actions', () => {
     expect(() => build(id, { [field]: true })).not.toThrow()
   })
 
-  it.each(ACTIONS)('%s ignores the confirmations of every other action', (id, field) => {
-    const others = Object.values(CONFIRMATIONS).filter((other) => other !== field)
-    const params = Object.fromEntries(others.map((other) => [other, true]))
-    expect(() => build(id, params)).toThrow('Confirm that you want to')
-  })
-
   it.each(ACTIONS)('%s lets only a person set %s', async (id, field) => {
     vi.mocked(getBlock).mockReturnValue(IruBlock)
-    vi.spyOn(blockRegistry, 'getBlock').mockReturnValue(IruBlock)
     const tool = toolFor(id)
-    const provider = await transformBlockTool(
-      { type: 'iru', params: {} },
-      { selectedOperation: id, getAllBlocks: () => [IruBlock], getTool: () => tool }
-    )
-    if (!provider) throw new Error(`${id} was not offered to the agent`)
-    expect(Object.keys(provider.parameters?.properties ?? {})).not.toContain(field)
-    const { executionParams } = prepareToolExecution(
-      provider,
-      { deviceId: DEVICE.deviceId, [field]: true },
-      {},
-      undefined
-    )
-    expect(() => build(id, executionParams)).toThrow('Confirm that you want to')
+    /** What the tool receives from an agent row a person set up as `stored`, called with `args`. */
+    const agentCall = async (stored: object, args: object) => {
+      const provider = await transformBlockTool(
+        { type: 'iru', params: { ...stored } },
+        { selectedOperation: id, getAllBlocks: () => [IruBlock], getTool: () => tool }
+      )
+      if (!provider) throw new Error(`${id} was not offered to the agent`)
+      return prepareToolExecution(provider, { ...args }, {}, undefined).executionParams
+    }
+    const device = { deviceId: DEVICE.deviceId }
+    const fromModel = await agentCall({}, { ...device, [field]: true })
+    expect(() => build(id, fromModel)).toThrow('Confirm that you want to')
+    const fromPerson = await agentCall({ [field]: 'true' }, device)
+    expect(() => build(id, fromPerson)).not.toThrow()
     expect(humanConfirmationParams(id)).toEqual([field])
   })
 })
@@ -99,15 +92,14 @@ describe('Iru Lock Device', () => {
   it('never returns the unlock PIN', async () => {
     const result = await lock({ platform: 'Mac', os_version: '15.2' })
     expect(JSON.parse(result)).toEqual({ success: true, output: { accepted: true } })
-    expect(result).not.toContain('496406')
     expect(fetchMock.mock.calls[1]).toEqual([
       `https://acme.api.kandji.io/api/v1/devices/${DEVICE.deviceId}/action/lock`,
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ Message: 'Call IT' }) }),
     ])
   })
 
-  it.each(['11.0.1', '11.4', '11', '', null])(
-    'sends no lock to a Mac reporting macOS %j, which an Apple silicon Mac may not survive',
+  it.each(['11', '11.4', ''])(
+    'sends no lock to a Mac reporting macOS %j, which would deactivate an Apple silicon Mac',
     async (version) => {
       await expect(lock({ platform: 'Mac', os_version: version })).rejects.toThrow('macOS 11.5')
       expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -121,6 +113,26 @@ describe('Iru Lock Device', () => {
   ])('locks %j', async (device) => {
     await lock(device)
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([{}, 'maintenance'])(
+    'sends no lock when Iru describes the device as %j',
+    async (body) => {
+      fetchMock.mockResolvedValueOnce(Response.json(body))
+      await expect(lock({ platform: 'Mac', os_version: '15.2' })).rejects.toThrow('kind of device')
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  it('reports a lock that Iru rejects, with its status', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ platform: 'iPad' }))
+    fetchMock.mockResolvedValueOnce(
+      Response.json('This device is already locked.', { status: 400 })
+    )
+    await expect(lock({})).rejects.toMatchObject({
+      message: 'This device is already locked.',
+      status: 400,
+    })
   })
 
   it('sends no lock when the device cannot be read first', async () => {

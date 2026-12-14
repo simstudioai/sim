@@ -1,4 +1,3 @@
-import { filterUndefined } from '@sim/utils/object'
 import { createIruDeviceActionTool } from '@/tools/iru/device_action'
 import type { IruEnableLostModeParams } from '@/tools/iru/types'
 
@@ -34,10 +33,9 @@ export const iruEnableLostModeTool = createIruDeviceActionTool<IruEnableLostMode
       description: 'Footnote shown on the Lost Mode screen',
     },
   },
-  body: (params) =>
-    filterUndefined({
-      Message: params.message?.trim() || undefined,
-      PhoneNumber: params.phoneNumber?.trim() || undefined,
-      Footnote: params.footnote?.trim() || undefined,
-    }),
+  body: (params) => ({
+    Message: params.message?.trim() || undefined,
+    PhoneNumber: params.phoneNumber?.trim() || undefined,
+    Footnote: params.footnote?.trim() || undefined,
+  }),
 })
