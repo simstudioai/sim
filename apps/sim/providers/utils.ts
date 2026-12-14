@@ -533,15 +533,16 @@ export function buildBlockToolParamsTransform(config: {
   const storedIds = Object.entries(storedParams ?? {})
     .filter(([, value]) => isNonEmpty(value))
     .map(([paramId]) => paramId)
+  const storedIdSet = new Set(storedIds)
+  const toolParamIds = new Set(Object.keys(toolParams ?? {}))
   // A block-only field still at its seeded value was never chosen, so it does not pin.
   const seededFields = findSeededBlockFields(
     blockSubBlocks ?? [],
     storedParams ?? {},
-    new Set(Object.keys(toolParams ?? {})),
+    toolParamIds,
     operation
   )
   const pinnedParams = new Set(storedIds.filter((paramId) => !seededFields.has(paramId)))
-  const toolParamIds = new Set(Object.keys(toolParams ?? {}))
   const chosenBlockFields = [...pinnedParams].filter(
     (paramId) => paramId !== 'operation' && !toolParamIds.has(paramId)
   )
@@ -617,34 +618,36 @@ export function buildBlockToolParamsTransform(config: {
             ...input,
             ...blockParamsFn(input, context),
           })
-          const modelArgIds = Object.keys(params).filter((paramId) => !storedIds.includes(paramId))
-          const withoutSeeds =
-            seededFields.size > 0 && modelArgIds.length > 0 ? omit(result, [...seededFields]) : null
-          const chosenInputs = withoutSeeds ? { ...result } : null
+          const tryMap = (input: typeof result) => {
+            try {
+              return mapWith(input)
+            } catch {
+              return undefined
+            }
+          }
+          const modelArgIds = Object.keys(params).filter((paramId) => !storedIdSet.has(paramId))
+          const seedsReached =
+            modelArgIds.length > 0 && [...seededFields].some((id) => Object.hasOwn(result, id))
+          const inputs = result
           result = mapWith(result)
           // A model argument loses only to a value the person chose. Where a seeded field decided
           // the mapped value and no chosen field did, the model's argument wins instead.
-          if (withoutSeeds && chosenInputs) {
-            const tryMap = (input: typeof result) => {
-              try {
-                return mapWith(input)
-              } catch {
-                return undefined
-              }
-            }
-            const unseeded = tryMap(withoutSeeds)
-            const withoutEachChoice = chosenBlockFields
-              .filter((fieldId) => Object.hasOwn(chosenInputs, fieldId))
-              .map((fieldId) => tryMap(omit(chosenInputs, [fieldId])))
-              .filter((mapped) => mapped !== undefined)
+          const unseeded = seedsReached ? tryMap(omit(inputs, [...seededFields])) : undefined
+          if (unseeded) {
+            const differs = (output: typeof result, paramId: string) =>
+              !Object.is(output[paramId], result[paramId]) &&
+              canonicalJson(output[paramId]) !== canonicalJson(result[paramId])
+            let withoutEachChoice: Array<typeof result> | undefined
             for (const paramId of modelArgIds) {
-              const mapped = canonicalJson(result[paramId])
-              if (!unseeded || canonicalJson(unseeded[paramId]) === mapped) continue
+              if (!differs(unseeded, paramId)) continue
+              withoutEachChoice ??= chosenBlockFields
+                .filter((fieldId) => Object.hasOwn(inputs, fieldId))
+                .map((fieldId) => tryMap(omit(inputs, [fieldId])))
+                .filter((output) => output !== undefined)
               // A value a chosen field feeds stays, such as a pinned filter under a seeded mode.
-              const followsAChoice = withoutEachChoice.some(
-                (output) => canonicalJson(output[paramId]) !== mapped
-              )
-              if (!followsAChoice) result[paramId] = unseeded[paramId]
+              if (!withoutEachChoice.some((output) => differs(output, paramId))) {
+                result[paramId] = unseeded[paramId]
+              }
             }
           }
         }

@@ -10,8 +10,8 @@
  * lets the model replace what the person set, and no runtime check sees it.
  *
  * For every block, operation and block-only field, this pins the field with each value it can
- * hold (its seeded default counts: the person saw it and saved the block with it), finds the
- * tool params the transform derives from it, and sends a model value for each. It fails when the
+ * hold other than a seed (a field left at its seeded default lets the model's argument win),
+ * finds the tool params the transform derives from it, and sends a model value for each. It fails when the
  * model's value changes the pinned output, unless the output is an object or list that still
  * follows the pinned field (a merge that keeps the pinned part, as Cal.com's attendee does). A
  * call the transform rejects passes.
@@ -78,7 +78,6 @@ const { getAllBlocks } = await import('@/blocks/registry')
 const { buildBlockToolParamsTransform } = await import('@/providers/utils')
 const { isNonEmpty, mergeToolParameters } = await import('@/tools/merge-params')
 const { getTool } = await import('@/tools/utils')
-const { encodeToolParamValue } = await import('@/tools/param-shape')
 const { canonicalJson, isRecordLike } = await import('@sim/utils/object')
 
 type Params = Record<string, unknown>
@@ -109,22 +108,6 @@ function optionIds(subBlock: SubBlock, values: Params): string[] {
   } catch {
     return []
   }
-}
-
-/**
- * The value a field is seeded with for this operation, as the editor seeds it: `value()` with the
- * operation known, then `defaultValue`, then a dropdown's first option.
- */
-function seededValue(subBlock: SubBlock, values: Params): string | undefined {
-  let seeded: unknown
-  try {
-    seeded = typeof subBlock.value === 'function' ? subBlock.value(values) : undefined
-  } catch {}
-  seeded ??= subBlock.defaultValue
-  if (seeded === undefined && (subBlock.type === 'dropdown' || subBlock.type === 'combobox')) {
-    seeded = optionIds(subBlock, values)[0]
-  }
-  return encodeToolParamValue(seeded) || undefined
 }
 
 /**
@@ -236,7 +219,7 @@ for (const block of getAllBlocks()) {
     const seeded: Params = { ...operationValues }
     for (const subBlock of block.subBlocks) {
       if (subBlock.id === 'operation' || SKIPPED_FIELD_TYPES.has(subBlock.type)) continue
-      const value = seededValue(subBlock, operationValues)
+      const [value] = seededToolParamValues(subBlock, operationValues)
       if (value !== undefined) seeded[subBlock.id] = value
     }
 

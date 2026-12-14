@@ -1806,7 +1806,7 @@ Return ONLY the description - no explanations.`,
         if (params.skip_step_upgrades !== undefined) {
           result.skip_step_upgrades = toBoolean(params.skip_step_upgrades)
         }
-        // A status the tool row holds, seeded or chosen, beats the model's `status`.
+        // A status the tool row chose beats the model's `status`; a seeded one yields to it.
         const pickStatus = (dropdownValue: unknown, fallback?: string) => {
           const status = blockFieldOrToolArg(context, dropdownValue, params.status) || fallback
           if (status) result.status = status

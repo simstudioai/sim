@@ -1235,20 +1235,6 @@ export function blockFieldOrToolArg(
 }
 
 /**
- * A yes/no block field as a boolean, or the model's arg when the field is blank (see
- * {@link blockFieldOrToolArg}). A field set to "no" is `false` on a tool call, so the model cannot
- * turn it on; the canvas omits it.
- */
-export function blockFlagOrToolArg(
-  context: BlockToolParamsContext | undefined,
-  blockValue: unknown,
-  toolValue: unknown
-): boolean | undefined {
-  const value = parseOptionalBooleanInput(blockFieldOrToolArg(context, blockValue, toolValue))
-  return value === false && !isToolCall(context) ? undefined : value
-}
-
-/**
  * Runs a mapper body, and on a tool call turns any failure into a {@link ToolCallParamsError} with
  * the generic message. Agent tool calls fail on any mapper error already; this also stops paths
  * that otherwise run the raw params (a Human-in-the-loop notification tool), for mappers whose raw

@@ -4,8 +4,6 @@ import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   blockFieldOrToolArg,
-  blockFlagOrToolArg,
-  isToolCall,
   mapperOperation,
   toolCallArg,
   withSavedCredential,
@@ -752,19 +750,6 @@ Return ONLY the expression - no explanations.`,
           return undefined
         }
 
-        /**
-         * A put or delete's return-values choice. The canvas sends only `ALL_OLD`; a
-         * tool call sends the row's choice (`NONE` included), or the model's when it is blank.
-         */
-        const writeReturnValues = (field: unknown) => {
-          const value = blockFieldOrToolArg(context, field, params.returnValues)
-          if (value === 'ALL_OLD') return 'ALL_OLD'
-          return isToolCall(context) ? value : undefined
-        }
-
-        const consistentRead = (field: unknown) =>
-          blockFlagOrToolArg(context, field, params.consistentRead)
-
         const op = mapperOperation(params, context)
         const result: Record<string, unknown> = {
           region: params.region,
@@ -818,8 +803,7 @@ Return ONLY the expression - no explanations.`,
             'expressionAttributeValues'
           )
           if (values !== undefined) result.expressionAttributeValues = values
-          const returnValues = writeReturnValues(params.putReturnValues)
-          if (returnValues !== undefined) result.returnValues = returnValues
+          if (params.putReturnValues === 'ALL_OLD') result.returnValues = 'ALL_OLD'
         }
 
         if (op === 'query') {
@@ -845,7 +829,10 @@ Return ONLY the expression - no explanations.`,
             params.queryProjectionExpression ||
             toolCallArg(context, params.projectionExpression) ||
             undefined
-          result.consistentRead = consistentRead(params.queryConsistentRead)
+          result.consistentRead =
+            params.queryConsistentRead === 'true' || params.queryConsistentRead === true
+              ? true
+              : toolCallArg(context, params.consistentRead)
         }
 
         if (op === 'scan') {
@@ -872,7 +859,10 @@ Return ONLY the expression - no explanations.`,
           if (esk !== undefined) result.exclusiveStartKey = esk
           result.indexName =
             params.scanIndexName || toolCallArg(context, params.indexName) || undefined
-          result.consistentRead = consistentRead(params.scanConsistentRead)
+          result.consistentRead =
+            params.scanConsistentRead === 'true' || params.scanConsistentRead === true
+              ? true
+              : toolCallArg(context, params.consistentRead)
           if (
             params.scanSegment !== undefined &&
             params.scanSegment !== null &&
@@ -932,8 +922,7 @@ Return ONLY the expression - no explanations.`,
             'expressionAttributeValues'
           )
           if (values !== undefined) result.expressionAttributeValues = values
-          const returnValues = writeReturnValues(params.deleteReturnValues)
-          if (returnValues !== undefined) result.returnValues = returnValues
+          if (params.deleteReturnValues === 'ALL_OLD') result.returnValues = 'ALL_OLD'
         }
 
         return result

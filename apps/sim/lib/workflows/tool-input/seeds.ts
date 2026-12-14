@@ -1,11 +1,12 @@
+import { omitConditionHiddenParams } from '@/lib/workflows/tool-input/hidden-params'
 import type { SubBlockConfig } from '@/blocks/types'
 import { encodeToolParamValue } from '@/tools/param-shape'
 
 /**
  * Every value a field can be seeded with before anyone touches it, encoded as a tool row stores
- * it: `value()` with and without the operation (the editor calls it with none, a tool row and
- * the API builder with the row's values), `defaultValue`, a choice's first option, and an
- * unset switch's off.
+ * it: `value()` with and without the operation (the editor and a tool row call it with none, the
+ * API builder with the written values), `defaultValue`, a choice's first option, and an unset
+ * switch's off.
  */
 export function seededToolParamValues(
   subBlock: Pick<SubBlockConfig, 'type' | 'value' | 'defaultValue' | 'options'>,
@@ -50,9 +51,13 @@ export function findSeededBlockFields(
   for (const subBlock of subBlocks) {
     if (subBlock.id === 'operation' || toolParamIds.has(subBlock.id)) continue
     const stored = encodeToolParamValue(storedParams[subBlock.id])
-    if (stored !== '' && seededToolParamValues(subBlock, values).has(stored)) {
-      seeded.add(subBlock.id)
-    }
+    if (stored === '') continue
+    // Only the definition the operation shows: a duplicate id elsewhere seeds other values.
+    const shown = Object.hasOwn(
+      omitConditionHiddenParams([subBlock], storedParams, operation),
+      subBlock.id
+    )
+    if (shown && seededToolParamValues(subBlock, values).has(stored)) seeded.add(subBlock.id)
   }
   return seeded
 }
