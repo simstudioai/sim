@@ -73,6 +73,8 @@ class ImportFixture(BaseHTTPRequestHandler):
                 self.send_header("Location", "/trap")
                 self.end_headers()
                 return
+            if state["scenario"] == "create-throttled":
+                return self.reply(429, {}, {"Retry-After": "1"})
             if state["scenario"] == "create-unavailable":
                 return self.reply(503, {"error": {"message": TOKEN}})
             assert self.command == "POST"
@@ -154,7 +156,7 @@ def run():
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                for scenario in ("parts", "record-bound", "padded-headers", "retry", "validation-error", "conflict", "redirect", "create-unavailable",
+                for scenario in ("parts", "record-bound", "padded-headers", "retry", "validation-error", "conflict", "redirect", "create-unavailable", "create-throttled",
                                  "malformed", "invalid-utf8", "empty", "too-many-users"):
                     started = time.monotonic()
                     state = {"scenario": scenario, "requests": [], "creates": 0, "completes": 0,

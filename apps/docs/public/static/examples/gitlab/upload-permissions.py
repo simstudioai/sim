@@ -148,7 +148,7 @@ class Sim:
         payload = {"sourceId": self.source_id, "expectedRevision": revision}
         if import_id:
             payload["importId"] = import_id
-        result = self.request("POST", "/discoveries", payload)
+        result = self.request("POST", "/discoveries", payload, retry_rate_limited=True)
         discovery_id = result.get("discoveryId")
         if discovery_id is None and result.get("status") == "ready":
             return {}
@@ -176,7 +176,7 @@ class Sim:
             print(f"GitLab discovery complete — {result['projects']:,} projects listed", file=sys.stderr)
         return {"discoveryId": discovery_id}
 
-    def request(self, method, suffix, payload, retry=False):
+    def request(self, method, suffix, payload, *, retry=False, retry_rate_limited=False):
         body = None if payload is None else json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         for attempt in range(5):
             request = Request(self.url + suffix, data=body, method=method, headers={
@@ -208,7 +208,8 @@ class Sim:
                 reason = f": {message}" if message else "; the upload did not finish."
                 if status == 409:
                     raise UploadError(f"Import conflict (HTTP 409){reason} Rerun the job from the revision read and export; do not force a newer revision.") from None
-                if attempt == 4 or (status != 429 and not (retry and 500 <= status <= 599)):
+                can_retry = (retry or retry_rate_limited) if status == 429 else (retry and 500 <= status <= 599)
+                if attempt == 4 or not can_retry:
                     raise UploadError(f"Sim {method} failed (HTTP {status}){reason}") from None
                 if retry_after:
                     try:

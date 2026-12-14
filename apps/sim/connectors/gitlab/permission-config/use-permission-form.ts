@@ -84,6 +84,7 @@ export function useGitLabPermissionForm(initial?: GitLabPermissionData) {
   const reset = useCallback((next?: GitLabPermissionData) => {
     generations.current.userMapping++
     generations.current.projectPermissions++
+    setDiscovery(null)
     setFiles({})
     setApiKey('')
     setSaved(next)

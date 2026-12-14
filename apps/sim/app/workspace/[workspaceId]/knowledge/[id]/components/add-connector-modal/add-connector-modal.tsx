@@ -663,6 +663,7 @@ export function AddConnectorModal({
                 <Chip
                   leftIcon={ArrowLeft}
                   aria-label='Choose another source'
+                  disabled={isCreating}
                   onClick={() => {
                     if (setupDraftKey) useConnectorSetupStore.getState().clearDraft(setupDraftKey)
                     setStep('select-type')

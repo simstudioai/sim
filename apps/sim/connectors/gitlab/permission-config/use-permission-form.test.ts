@@ -38,7 +38,15 @@ describe('GitLab permission file selection', () => {
         await current().selectFile('projectPermissions', csv('group/project,1', 'projects.csv'))
       })
       expect(current().complete).toBe(true)
+      act(() =>
+        current().setDiscovery({
+          organizationId: 'org',
+          discoveryId: 'old',
+          controller: new AbortController(),
+        })
+      )
       act(() => current().reset())
+      expect(current().discovery).toBeNull()
       expect(current().files).toEqual({})
     } finally {
       act(() => root.unmount())
