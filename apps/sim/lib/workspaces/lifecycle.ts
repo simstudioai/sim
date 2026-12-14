@@ -10,14 +10,13 @@ import {
   userTableDefinitions,
   workflow,
   workflowMcpServer,
-  workflowMcpTool,
   workspace,
   workspaceFiles,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { chunkArray } from '@sim/utils/helpers'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
-import { mapWithConcurrency } from '@/lib/core/utils/concurrency'
 import type { DbTransaction } from '@/lib/db/types'
 import { mcpPubSub } from '@/lib/mcp/pubsub'
 import { mcpService } from '@/lib/mcp/service'
@@ -26,15 +25,15 @@ import {
   archiveProjectWithLastEnvironment,
   lockWorkspaceProjectExclusive,
 } from '@/lib/projects/membership'
-import { archiveWorkflowsInTransaction, finishWorkflowArchive } from '@/lib/workflows/lifecycle'
+import {
+  ARCHIVE_NOTIFICATION_CONCURRENCY,
+  archiveWorkflowBatchInTransaction,
+  finishWorkflowArchive,
+  WORKFLOW_ARCHIVE_BATCH_SIZE,
+} from '@/lib/workflows/lifecycle'
 import { getWorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('WorkspaceLifecycle')
-
-/** Bounds each batched workflow archive statement's parameter list. */
-const WORKFLOW_ARCHIVE_BATCH_SIZE = 1_000
-/** Bounds concurrent post-commit notifications and provider cleanup. */
-const ARCHIVE_NOTIFICATION_CONCURRENCY = 8
 
 /** What an environment archive must announce once its transaction commits. */
 export interface EnvironmentArchiveEffects {
@@ -133,18 +132,7 @@ export async function archiveEnvironmentInTransaction(
     active.map((row) => row.id),
     WORKFLOW_ARCHIVE_BATCH_SIZE
   )) {
-    const tools = await tx
-      .select({ workflowId: workflowMcpTool.workflowId, serverId: workflowMcpTool.serverId })
-      .from(workflowMcpTool)
-      .where(and(inArray(workflowMcpTool.workflowId, batch), isNull(workflowMcpTool.archivedAt)))
-    const serverIdsByWorkflow = new Map<string, string[]>()
-    for (const tool of tools) {
-      const serverIds = serverIdsByWorkflow.get(tool.workflowId)
-      if (serverIds) serverIds.push(tool.serverId)
-      else serverIdsByWorkflow.set(tool.workflowId, [tool.serverId])
-    }
-    await archiveWorkflowsInTransaction(tx, batch, now)
-    for (const id of batch) workflows.push({ id, serverIds: serverIdsByWorkflow.get(id) ?? [] })
+    workflows.push(...(await archiveWorkflowBatchInTransaction(tx, batch, now)))
   }
   const serverIds = await archiveWorkspaceRecordsInTransaction(tx, workspaceId, now)
   const stoppedRuns = await stopLiveRunsTx(tx, { workspaceId })
@@ -178,16 +166,14 @@ export async function finishEnvironmentArchive(
     if (cleanupErrors.length > 0) throw cleanupErrors[0]
   } finally {
     await mcpService.clearCache(workspaceId).catch(() => undefined)
-    if (mcpPubSub) {
-      for (const serverId of effects.serverIds) {
-        try {
-          mcpPubSub.publishWorkflowToolsChanged({ serverId, workspaceId })
-        } catch (error) {
-          logger.warn(`MCP tools-changed publish failed for server ${serverId}`, {
-            requestId,
-            error,
-          })
-        }
+    for (const serverId of effects.serverIds) {
+      try {
+        mcpPubSub.publishWorkflowToolsChanged({ serverId, workspaceId })
+      } catch (error) {
+        logger.warn(`MCP tools-changed publish failed for server ${serverId}`, {
+          requestId,
+          error,
+        })
       }
     }
   }

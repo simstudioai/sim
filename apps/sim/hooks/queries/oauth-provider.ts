@@ -16,7 +16,7 @@ export const oauthProviderKeys = {
   authorizedAppsList: (search: string) => [...oauthProviderKeys.authorizedApps(), search] as const,
 }
 
-export const AUTHORIZED_APPS_STALE_TIME = 30 * 1000
+const AUTHORIZED_APPS_STALE_TIME = 30 * 1000
 
 interface UseAuthorizedAppsOptions {
   enabled?: boolean
@@ -54,7 +54,7 @@ export interface OAuthPublicClient {
   name: string | null
 }
 
-export const OAUTH_PUBLIC_CLIENT_STALE_TIME = 5 * 60 * 1000
+const OAUTH_PUBLIC_CLIENT_STALE_TIME = 5 * 60 * 1000
 
 /**
  * The Better Auth endpoints below are plugin catch-all routes, typed by the
@@ -95,7 +95,7 @@ export function useOAuthConsent() {
     mutationFn: async (accept: boolean): Promise<string> => {
       const { data, error } = await client.oauth2.consent({ accept })
       if (error || !data?.url) {
-        throw new Error(error?.message ?? 'The authorization could not be completed.')
+        throw new Error(error?.message ?? 'Failed to authorize. Try again.')
       }
       return data.url
     },
@@ -107,7 +107,7 @@ export function useOAuthSwitchAccount() {
   return useMutation({
     mutationFn: async (): Promise<void> => {
       const { error } = await client.signOut()
-      if (error) throw new Error(error.message ?? 'Could not sign out. Please try again.')
+      if (error) throw new Error(error.message ?? 'Failed to sign out. Try again.')
     },
   })
 }

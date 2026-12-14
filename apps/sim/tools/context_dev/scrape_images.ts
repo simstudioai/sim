@@ -22,6 +22,7 @@ export const contextDevScrapeImagesTool: ToolConfig<
   name: 'Context.dev Scrape Images',
   description: 'Discover every image asset on a page, with optional dimension and type enrichment.',
   version: '1.0.0',
+  effect: 'read',
 
   hosting: contextDevHosting<ContextDevScrapeImagesParams>(),
 
@@ -83,7 +84,7 @@ export const contextDevScrapeImagesTool: ToolConfig<
       appendParam(url.searchParams, 'url', params.url)
       appendParam(url.searchParams, 'maxAgeMs', params.maxAgeMs)
       appendParam(url.searchParams, 'waitForMs', params.waitForMs)
-      appendParam(url.searchParams, 'timeoutMS', params.timeoutMS)
+      appendParam(url.searchParams, 'timeoutOpts[milliseconds]', params.timeoutMS)
       appendParam(url.searchParams, 'enrichment[resolution]', params.enrichResolution)
       appendParam(url.searchParams, 'enrichment[hostedUrl]', params.enrichHostedUrl)
       appendParam(url.searchParams, 'enrichment[classification]', params.enrichClassification)

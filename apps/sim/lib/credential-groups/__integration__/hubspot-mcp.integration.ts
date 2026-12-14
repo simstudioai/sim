@@ -4,6 +4,7 @@ import { db } from '@sim/db'
 import {
   credential,
   credentialGroupEnrollment,
+  credentialGroupEnrollmentLink,
   mcpServers,
   member,
   organization,
@@ -120,7 +121,6 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
       userId: owner,
       email: `${owner}@fixture.test`,
       status: 'completed',
-      invitationTokenHash: sha256Hex(generateId()),
       invitationExpiresAt: new Date(Date.now() + 60_000),
       invitedAt: new Date(),
     })
@@ -339,6 +339,7 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
         const loadProvider = async () =>
           new SimMcpOauthProvider({
             row: await getOrCreateOauthRow({ mcpServerId: mcpServer.id, organizationId: org }),
+            serverUrl: connector.url,
             preregistered: await loadPreregisteredClient(mcpServer.id),
           })
         const provider = await loadProvider()
@@ -406,6 +407,7 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
       const substitute = 'https://oauth.substitute.test'
       const provider = new SimMcpOauthProvider({
         row: await getOrCreateOauthRow({ mcpServerId: mcpServer.id, organizationId: org }),
+        serverUrl: connector.url,
         preregistered: await loadPreregisteredClient(mcpServer.id),
       })
       if (phase === 'code exchange') await provider.saveCodeVerifier('fixture-verifier')
@@ -476,9 +478,15 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
       userId: owner,
       email,
       status: 'in_progress',
-      invitationTokenHash: sha256Hex(token),
       invitationExpiresAt: new Date(Date.now() + 60_000),
       invitedAt: new Date(),
+    })
+    await db.insert(credentialGroupEnrollmentLink).values({
+      id: generateId(),
+      enrollmentId,
+      tokenHash: sha256Hex(token),
+      purpose: 'email',
+      expiresAt: new Date(Date.now() + 60_000),
     })
     const principal = {
       kind: 'credential_group_enrollment' as const,

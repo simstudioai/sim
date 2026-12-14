@@ -1,4 +1,4 @@
-import { getPostHogAppBaseUrl } from '@/tools/posthog/utils'
+import { getPostHogAppBaseUrl, postHogPathSegment } from '@/tools/posthog/utils'
 import type { ToolConfig } from '@/tools/types'
 
 interface PostHogSurveyQuestion {
@@ -62,6 +62,7 @@ export const createSurveyTool: ToolConfig<PostHogCreateSurveyParams, PostHogCrea
     description:
       'Create a new survey in PostHog. Supports question types: Basic (open), Link, Rating, and Multiple Choice.',
     version: '1.0.0',
+    effect: 'write',
     errorExtractor: 'posthog-errors',
 
     params: {
@@ -165,7 +166,7 @@ export const createSurveyTool: ToolConfig<PostHogCreateSurveyParams, PostHogCrea
     request: {
       url: (params) => {
         const baseUrl = getPostHogAppBaseUrl(params.region, params.host)
-        return `${baseUrl}/api/projects/${params.projectId}/surveys/`
+        return `${baseUrl}/api/projects/${postHogPathSegment(params.projectId, 'projectId')}/surveys/`
       },
       method: 'POST',
       headers: (params) => ({

@@ -45,7 +45,7 @@ const UNDEFINED_OBJECT_SQLSTATE = '42704'
  * with a 1,000-tuple budget returned fewer candidates than a narrower beam allowed to iterate,
  * and spent longer inside the one uninterruptible beam.
  */
-export const CANDIDATE_HNSW_MAX_SCAN_TUPLES = 20_000
+const CANDIDATE_HNSW_MAX_SCAN_TUPLES = 20_000
 
 /**
  * Beam width per iteration. A beam is the granularity of cancellation: pgvector calls
@@ -62,7 +62,7 @@ const CANDIDATE_HNSW_SCAN_MEM_MULTIPLIER = '2'
  * wider. The ceiling bounds the widest walk.
  */
 const VECTOR_CANDIDATE_POOL_MIN = 200
-export const MAX_VECTOR_CANDIDATES = 1600
+const MAX_VECTOR_CANDIDATES = 1600
 
 /** The pool a search needs to serve `needed` candidates, at least twice the last pool. */
 export function vectorCandidatePoolLimit(needed: number, previous: number | undefined): number {

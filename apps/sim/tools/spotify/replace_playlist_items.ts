@@ -20,6 +20,7 @@ export const spotifyReplacePlaylistItemsTool: ToolConfig<
   name: 'Spotify Replace Playlist Items',
   description: 'Replace all items in a playlist with new tracks.',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -43,7 +44,7 @@ export const spotifyReplacePlaylistItemsTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `https://api.spotify.com/v1/playlists/${params.playlistId}/tracks`,
+    url: (params) => `https://api.spotify.com/v1/playlists/${params.playlistId}/items`,
     method: 'PUT',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

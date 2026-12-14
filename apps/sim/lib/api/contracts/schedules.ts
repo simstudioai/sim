@@ -4,15 +4,16 @@ import {
   secretMountScopeSchema,
 } from '@/lib/api/contracts/secret-mount-policy'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { SCHEDULE_DISABLE_REASONS } from '@/lib/workflows/schedules/disable-reasons'
 
-export const scheduleStatusSchema = z.enum(['active', 'disabled', 'completed'])
-export type ScheduleStatus = z.output<typeof scheduleStatusSchema>
+const scheduleStatusSchema = z.enum(['active', 'disabled', 'completed'])
 
-export const scheduleSourceTypeSchema = z.enum(['workflow', 'job'])
-export type ScheduleSourceType = z.output<typeof scheduleSourceTypeSchema>
+/** Why Sim turned a schedule off on its own. */
+export const scheduleDisableReasonSchema = z.enum(SCHEDULE_DISABLE_REASONS)
 
-export const scheduleLifecycleSchema = z.enum(['persistent', 'until_complete'])
-export type ScheduleLifecycle = z.output<typeof scheduleLifecycleSchema>
+const scheduleSourceTypeSchema = z.enum(['workflow', 'job'])
+
+const scheduleLifecycleSchema = z.enum(['persistent', 'until_complete'])
 
 /**
  * A `@`-mentioned resource or `/`-invoked skill captured with a scheduled
@@ -24,9 +25,7 @@ export const scheduleContextSchema = z
   .object({ kind: z.string().min(1), label: z.string() })
   .passthrough()
 
-export type ScheduleContext = z.output<typeof scheduleContextSchema>
-
-export const scheduleIdParamsSchema = z.object({
+const scheduleIdParamsSchema = z.object({
   id: z.string().min(1, 'Invalid schedule ID'),
 })
 
@@ -47,7 +46,7 @@ const workflowScheduleQuerySchema = z.object({
  * responses both spread the full row, so the schema describes every column
  * (with NOT NULL columns required and timestamps as ISO strings).
  */
-export const workflowScheduleRowSchema = z.object({
+const workflowScheduleRowSchema = z.object({
   id: z.string(),
   workflowId: z.string().nullable(),
   deploymentVersionId: z.string().nullable(),
@@ -61,6 +60,12 @@ export const workflowScheduleRowSchema = z.object({
   failedCount: z.number(),
   infraRetryCount: z.number(),
   status: scheduleStatusSchema,
+  /**
+   * Why Sim turned the schedule off. Null while it is active or completed, and
+   * when a person disabled it. Defaulted so a new client tolerates an old
+   * server's response during rollout.
+   */
+  disabledReason: scheduleDisableReasonSchema.nullable().default(null),
   lastFailedAt: z.string().nullable(),
   /**
    * Legacy rows pre-dating the `sourceType` column can still surface in
@@ -91,42 +96,25 @@ export const workflowScheduleRowSchema = z.object({
 
 export type WorkflowScheduleRow = z.output<typeof workflowScheduleRowSchema>
 
-/**
- * Workspace-scope listing extends the row with synthesized join fields.
- * Workflow-backed rows carry the workflow name from `workflow` (NOT NULL
- * column); job-backed rows synthesize `null` server-side.
- */
-export const workspaceScheduleRowSchema = workflowScheduleRowSchema.extend({
-  workflowName: z.string().nullable(),
-})
-
-export type WorkspaceScheduleRow = z.output<typeof workspaceScheduleRowSchema>
-
-export const reactivateScheduleBodySchema = z.object({
+const reactivateScheduleBodySchema = z.object({
   action: z.literal('reactivate'),
 })
 
-export type ReactivateScheduleBody = z.input<typeof reactivateScheduleBodySchema>
-
-export const disableScheduleBodySchema = z.object({
+const disableScheduleBodySchema = z.object({
   action: z.literal('disable'),
 })
 
-export type DisableScheduleBody = z.input<typeof disableScheduleBodySchema>
-
-export const scheduleUpdateSchema = z.discriminatedUnion('action', [
+const scheduleUpdateSchema = z.discriminatedUnion('action', [
   reactivateScheduleBodySchema,
   disableScheduleBodySchema,
 ])
-
-export type ScheduleUpdate = z.input<typeof scheduleUpdateSchema>
 
 const messageResponseSchema = z.object({
   message: z.string(),
   nextRunAt: z.string().optional(),
 })
 
-export const executeSchedulesResponseSchema = z.object({
+const executeSchedulesResponseSchema = z.object({
   message: z.string(),
   status: z.literal('started'),
 })
@@ -144,20 +132,6 @@ export const getScheduleContract = defineRouteContract({
       isDisabled: z.boolean().optional(),
       hasFailures: z.boolean().optional(),
       canBeReactivated: z.boolean().optional(),
-    }),
-  },
-})
-
-export const listWorkspaceSchedulesContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/schedules',
-  query: z.object({
-    workspaceId: z.string().min(1),
-  }),
-  response: {
-    mode: 'json',
-    schema: z.object({
-      schedules: z.array(workspaceScheduleRowSchema),
     }),
   },
 })

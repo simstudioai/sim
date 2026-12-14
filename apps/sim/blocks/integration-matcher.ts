@@ -1,5 +1,5 @@
 import { escapeRegExp } from '@sim/utils/string'
-import { getCanonicalBlocksByCategory } from '@/blocks/registry'
+import { getCanonicalBlockDisplaysByCategory } from '@/blocks/display'
 import type { BlockIcon } from '@/blocks/types'
 import { registerBlockCacheInvalidator } from '@/blocks/visibility/context'
 
@@ -61,7 +61,7 @@ function buildMatcher(): IntegrationMatcher {
   const byName = new Map<string, IntegrationDescriptor>()
   const names: string[] = []
 
-  for (const block of getCanonicalBlocksByCategory('tools')) {
+  for (const block of getCanonicalBlockDisplaysByCategory('tools')) {
     if (!block.name || block.name.trim().length < 2) continue
     const displayName = normalizeDisplayName(block.name)
     const key = displayName.toLowerCase()
@@ -113,7 +113,7 @@ export function mentionifyIntegrations(text: string): string {
 /**
  * Lazily builds (once per session) and returns all known integrations sorted
  * alphabetically by display name for menu rendering. Shares the underlying
- * scan with {@link getIntegrationMatcher} so the registry is iterated at most
+ * scan with {@link getIntegrationMatcher} so the block catalog is iterated at most
  * once per call site.
  */
 function listIntegrations(): readonly IntegrationDescriptor[] {
@@ -135,9 +135,9 @@ function listIntegrations(): readonly IntegrationDescriptor[] {
  * the entry would stop matching and the integration would drop out of the preview
  * with nothing failing.
  *
- * Hand-curated, not derived: deriving it from block metadata would drag the
- * entire block registry into whatever imports it, which a client chat surface
- * must not do.
+ * Hand-curated, not derived: a list built from the template catalog
+ * (`@/blocks/templates`) would pull every template prompt into whatever imports
+ * it, which is exactly what a client chat surface must not do.
  */
 export const POPULAR_INTEGRATION_NAMES: readonly string[] = [
   'Slack',

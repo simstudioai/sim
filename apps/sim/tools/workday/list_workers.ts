@@ -9,6 +9,7 @@ export const listWorkersTool: InternalToolConfig<
   name: 'List Workday Workers',
   description: 'List or search workers with optional filtering and pagination.',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     tenantUrl: {
@@ -39,7 +40,7 @@ export const listWorkersTool: InternalToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Maximum number of workers to return (default: 20)',
+      description: 'Maximum number of workers to return, 1-999 (default: 20)',
     },
     offset: {
       type: 'number',

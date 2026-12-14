@@ -57,7 +57,6 @@ import {
   downloadFromBlob,
   getBlobPresignedUploadUrl,
   headBlobObject,
-  parseConnectionString,
   uploadToBlob,
 } from '@/lib/uploads/providers/blob/client'
 import { sanitizeFilenameForMetadata } from '@/lib/uploads/utils/file'
@@ -191,6 +190,16 @@ describe('Azure Blob Storage Client', () => {
         'storage download exceeds maximum size'
       )
       expect(mockDestroy).toHaveBeenCalledWith(expect.any(Error))
+    })
+  })
+
+  describe('dot-segment keys', () => {
+    it('refuses a key the SDK would collapse into another blob or container', async () => {
+      for (const key of ['og-images/../workspace/ws/secret.txt', 'og-images/../../kb/doc.pdf']) {
+        await expect(downloadFromBlob(key)).rejects.toThrow('Path traversal detected')
+        await expect(headBlobObject(key)).rejects.toThrow('Path traversal detected')
+      }
+      expect(mockGetBlockBlobClient).not.toHaveBeenCalled()
     })
   })
 
@@ -351,14 +360,6 @@ describe('Azure Blob Storage Client', () => {
           'reuse-existing'
         )
       ).resolves.toBeUndefined()
-    })
-  })
-
-  describe('parseConnectionString', () => {
-    it('throws when AccountName is missing', () => {
-      expect(() =>
-        parseConnectionString('DefaultEndpointsProtocol=https;AccountKey=mykey123')
-      ).toThrow('Cannot extract account name from connection string')
     })
   })
 

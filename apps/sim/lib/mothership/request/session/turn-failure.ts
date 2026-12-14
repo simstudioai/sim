@@ -15,7 +15,7 @@ export function turnFailure(value: unknown): StreamTurnFailure | undefined {
 }
 
 /** Run-error code for a run whose controllers kept dying before it could finish. */
-export const STREAM_RECOVERY_EXHAUSTED_CODE = 'stream_recovery_exhausted'
+const STREAM_RECOVERY_EXHAUSTED_CODE = 'stream_recovery_exhausted'
 
 /** Recovery took over the run too many times without a controller staying alive. */
 export class StreamRecoveryExhaustedError extends StreamTurnFailure {

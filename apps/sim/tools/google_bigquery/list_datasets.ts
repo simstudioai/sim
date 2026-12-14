@@ -3,6 +3,7 @@ import type {
   GoogleBigQueryListDatasetsResponse,
 } from '@/tools/google_bigquery/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const googleBigQueryListDatasetsTool: ToolConfig<
   GoogleBigQueryListDatasetsParams,
@@ -12,6 +13,7 @@ export const googleBigQueryListDatasetsTool: ToolConfig<
   name: 'BigQuery List Datasets',
   description: 'List all datasets in a Google BigQuery project',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -48,7 +50,7 @@ export const googleBigQueryListDatasetsTool: ToolConfig<
   request: {
     url: (params) => {
       const url = new URL(
-        `https://bigquery.googleapis.com/bigquery/v2/projects/${encodeURIComponent(params.projectId)}/datasets`
+        `https://bigquery.googleapis.com/bigquery/v2/projects/${safeUrlPathSegment(params.projectId, 'projectId')}/datasets`
       )
       if (params.maxResults !== undefined && params.maxResults !== null) {
         const maxResults = Number(params.maxResults)

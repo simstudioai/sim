@@ -1,0 +1,89 @@
+name: k3s-image
+description: >-
+  Put one image into the local k3s containerd, so pods start from it without a
+  registry. With `kind`, a sandbox image at the content-addressed reference
+  images.generated.json names: with `archive: 'true'`, imported from the workflow's
+  `sandbox-image-<kind>` artifact (a `ref` file naming the image, plus its
+  `docker save` archive as `image.tar`), else pulled from GHCR, where that
+  reference already holds the same image. With `artifact` and `tag`, an image built
+  from this checkout, imported from that artifact in the same layout.
+
+inputs:
+  kind:
+    description: Sandbox image kind in images.generated.json (agent, function, pi). Instead of artifact and tag.
+    required: false
+    default: ''
+  archive:
+    description: With kind, 'true' when the workflow built the image and uploaded its archive.
+    required: false
+    default: 'false'
+  artifact:
+    description: Name of the artifact holding the image. Needs tag.
+    required: false
+    default: ''
+  tag:
+    description: Reference the artifact holds, exactly as pods will name it.
+    required: false
+    default: ''
+
+outputs:
+  ref:
+    description: The image reference now in k3s.
+    value: ${{ steps.ref.outputs.ref }}
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve image reference
+      id: ref
+      shell: bash
+      env:
+        KIND: ${{ inputs.kind }}
+        ARCHIVE: ${{ inputs.archive }}
+        ARTIFACT: ${{ inputs.artifact }}
+        TAG: ${{ inputs.tag }}
+        MANIFEST: apps/sim/lib/execution/remote-sandbox/kubernetes/images.generated.json
+      run: |
+        set -euo pipefail
+        if [ -n "$KIND" ] && [ -z "$ARTIFACT" ] && [ -z "$TAG" ]; then
+          echo "ref=$(jq -er --arg kind "$KIND" '.[$kind]' "$MANIFEST")" >> "$GITHUB_OUTPUT"
+          if [ "$ARCHIVE" = "true" ]; then
+            echo "artifact=sandbox-image-${KIND}" >> "$GITHUB_OUTPUT"
+          fi
+        elif [ -z "$KIND" ] && [ -n "$ARTIFACT" ] && [ -n "$TAG" ]; then
+          echo "ref=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "artifact=${ARTIFACT}" >> "$GITHUB_OUTPUT"
+        else
+          echo "::error::k3s-image takes kind, or artifact and tag"
+          exit 1
+        fi
+
+    - name: Pull image
+      if: steps.ref.outputs.artifact == ''
+      shell: bash
+      env:
+        IMAGE: ${{ steps.ref.outputs.ref }}
+      run: sudo k3s crictl pull "$IMAGE"
+
+    - name: Download image
+      if: steps.ref.outputs.artifact != ''
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ steps.ref.outputs.artifact }}
+        path: ${{ runner.temp }}/${{ steps.ref.outputs.artifact }}
+
+    - name: Import image
+      if: steps.ref.outputs.artifact != ''
+      shell: bash
+      env:
+        DIR: ${{ runner.temp }}/${{ steps.ref.outputs.artifact }}
+        IMAGE: ${{ steps.ref.outputs.ref }}
+      run: |
+        set -euo pipefail
+        if [ "$(cat "${DIR}/ref")" != "$IMAGE" ]; then
+          echo "::error::The ${DIR##*/} artifact holds $(cat "${DIR}/ref"), not ${IMAGE}"
+          exit 1
+        fi
+        sudo k3s ctr -n k8s.io images import "${DIR}/image.tar"
+        rm -rf "$DIR"
+        df -h /

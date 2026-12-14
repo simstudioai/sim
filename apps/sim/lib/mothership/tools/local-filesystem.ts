@@ -6,7 +6,7 @@
  */
 export const USER_LOCAL_VFS_ROOT = 'user-local'
 
-export function hasUserLocalVfsPrefix(value: unknown): value is string {
+function hasUserLocalVfsPrefix(value: unknown): value is string {
   if (typeof value !== 'string') return false
   return value === USER_LOCAL_VFS_ROOT || value.startsWith(`${USER_LOCAL_VFS_ROOT}/`)
 }

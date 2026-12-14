@@ -4,12 +4,14 @@ import type {
 } from '@/tools/elasticsearch/types'
 import { buildAuthHeaders, buildBaseUrl } from '@/tools/elasticsearch/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const countTool: ToolConfig<ElasticsearchCountParams, ElasticsearchCountResponse> = {
   id: 'elasticsearch_count',
   name: 'Elasticsearch Count',
   description: 'Count documents matching a query in Elasticsearch.',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     deploymentType: {
@@ -70,7 +72,7 @@ export const countTool: ToolConfig<ElasticsearchCountParams, ElasticsearchCountR
   request: {
     url: (params) => {
       const baseUrl = buildBaseUrl(params)
-      return `${baseUrl}/${encodeURIComponent(params.index)}/_count`
+      return `${baseUrl}/${safeUrlPathSegment(params.index, 'index', { allowSeparators: true })}/_count`
     },
     method: 'POST',
     headers: (params) => buildAuthHeaders(params),

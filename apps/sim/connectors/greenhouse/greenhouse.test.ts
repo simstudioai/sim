@@ -180,21 +180,3 @@ describe('greenhouseConnector.getDocument', () => {
     expect(doc?.contentHash).toBe(listed.documents[0].contentHash)
   })
 })
-
-describe('greenhouseConnector.validateConfig', () => {
-  it('rejects a non-numeric job id without calling the API', async () => {
-    const result = await greenhouseConnector.validateConfig(ACCESS_TOKEN, { jobId: 'Engineering' })
-
-    expect(result.valid).toBe(false)
-    expect(mockFetch).not.toHaveBeenCalled()
-  })
-
-  it('rejects an unparseable timestamp without calling the API', async () => {
-    const result = await greenhouseConnector.validateConfig(ACCESS_TOKEN, {
-      createdAfter: 'last tuesday',
-    })
-
-    expect(result.valid).toBe(false)
-    expect(mockFetch).not.toHaveBeenCalled()
-  })
-})

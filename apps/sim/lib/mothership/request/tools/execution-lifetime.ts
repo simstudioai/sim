@@ -3,6 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { observeSandboxExecution } from '@/lib/execution/remote-sandbox/observer'
+import { resolveProvider } from '@/lib/execution/remote-sandbox/provider'
 import {
   SIM_TOOL_EXECUTION_HEARTBEAT_MS,
   SimToolExecutionLeaseLostError,
@@ -20,10 +21,13 @@ import {
   settleSimSandboxProcess,
   settleSimToolExecution,
 } from '@/lib/mothership/async-runs/repository'
-import { TraceAttr } from '@/lib/mothership/generated/trace-attributes-v1'
-import { TraceSpan } from '@/lib/mothership/generated/trace-spans-v1'
+import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
+import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
 import { withCopilotSpan } from '@/lib/mothership/request/otel'
-import { recoverSandboxProcesses } from '@/lib/mothership/request/tools/sandbox-recovery'
+import {
+  recoverSandboxProcesses,
+  terminateUnstoppableSandboxes,
+} from '@/lib/mothership/request/tools/sandbox-recovery'
 
 const logger = createLogger('MothershipToolExecutionLifetime')
 
@@ -55,6 +59,7 @@ export async function withToolExecutionLifetime<T>(
   let resultFinished = false
   let processUnsettled = false
   let settlementAttempted = false
+  let workbenchAccessed = false
   const settle = async () => {
     if (!admitted || pending > 0 || !resultFinished || settlementAttempted) return
     clearInterval(heartbeat)
@@ -143,20 +148,26 @@ export async function withToolExecutionLifetime<T>(
             })
             throw new Error('Workbench access could not be verified for this tool execution')
           })
+        const recoverySignal = () =>
+          AbortSignal.any([signal, leaseAbort.signal, AbortSignal.timeout(8000)])
         let state = await inspectOwnership()
         if (state.processes.length) {
-          await recoverSandboxProcesses(
-            state.processes,
-            AbortSignal.any([signal, leaseAbort.signal, AbortSignal.timeout(8000)])
-          )
+          await recoverSandboxProcesses(state.processes, recoverySignal())
           signal.throwIfAborted()
           state = await inspectOwnership()
+          // Once this execution holds the workbench, deleting it would destroy its own work.
+          if (!state.handlersPending && state.processes.length && !workbenchAccessed) {
+            await terminateUnstoppableSandboxes(state.processes, owner, recoverySignal())
+            signal.throwIfAborted()
+            state = await inspectOwnership()
+          }
         }
         if (state.handlersPending || state.processes.length) {
           throw new Error(
             'Earlier tool work has not finished shutting down; the workbench remains unavailable until recovery completes'
           )
         }
+        workbenchAccessed = true
       },
       unsettled: (processId) => {
         if (!processId || !recordedProcesses.has(processId)) processUnsettled = true
@@ -164,7 +175,10 @@ export async function withToolExecutionLifetime<T>(
       claimProcess: async (process) => {
         leaseAbort.signal.throwIfAborted()
         if (!owner) throw new Error('Sandbox command requires an admitted tool execution')
-        await recordSimSandboxProcess({ ...owner, process }).catch(() => {
+        // Every sandbox comes from the provider selected for this process, so it launched this
+        // command; the receipt names it so recovery reaches the same provider after a switch.
+        const receipt = { ...process, providerId: process.providerId ?? resolveProvider().id }
+        await recordSimSandboxProcess({ ...owner, process: receipt }).catch(() => {
           throw new Error('Sandbox command could not start because its ownership is unavailable')
         })
         recordedProcesses.add(process.id)

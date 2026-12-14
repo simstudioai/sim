@@ -1,6 +1,8 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { parseRetryAfter } from '@sim/utils/retry'
 import { truncate } from '@sim/utils/string'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import {
   DEFAULT_MAX_ERROR_BODY_BYTES,
   readResponseTextWithLimit,
@@ -83,7 +85,17 @@ export class TokenServiceAccountValidationError extends Error {
   }
 }
 
-const ERROR_SNIPPET_MAX_LENGTH = 500
+const ERROR_SNIPPET_MAX_LENGTH = 200
+const CONTROL_CHARACTERS_GLOBAL = /[\u0000-\u001f\u007f]+/g
+
+/**
+ * Bounds a provider error body for server logs. Validators reach hosts the user typed, so the
+ * text is attacker-controlled: keep enough to diagnose a real provider failure, with control
+ * characters collapsed so it cannot forge log structure.
+ */
+export function toProviderErrorLogSnippet(text: string): string {
+  return truncate(text.replace(CONTROL_CHARACTERS_GLOBAL, ' '), ERROR_SNIPPET_MAX_LENGTH)
+}
 
 /**
  * Narrows the optional `clientSecret` for the single-grant client-credential
@@ -206,7 +218,8 @@ export function isHostNotFound(error: unknown): boolean {
  * (DNS, TLS, connection reset) to `provider_unavailable` so they never escape
  * as raw undici errors — whose `cause` can carry connection details — and are
  * never blamed on the pasted token. DNS-resolution failures can optionally be
- * mapped to a different code via {@link FetchProviderOptions}.
+ * mapped to a different code via {@link FetchProviderOptions}. A blocked or unavailable
+ * organization egress route is Sim's outage, not the provider's, so it propagates unchanged.
  *
  * Redirects are refused (`redirect: 'error'`) unless `init` names another mode:
  * every caller sends a secret, and fetch replays custom headers and 307/308
@@ -222,9 +235,10 @@ export async function fetchProvider(
   try {
     const timeout = AbortSignal.timeout(PROVIDER_FETCH_TIMEOUT_MS)
     const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout
-    return await fetch(url, { ...init, redirect: init.redirect ?? 'error', signal })
+    return await outboundFetch(url, { ...init, redirect: init.redirect ?? 'error', signal })
   } catch (error) {
     init.signal?.throwIfAborted()
+    if (isUnavailableFailure(error)) throw error
     // Only ENOTFOUND proves the host doesn't exist; EAI_AGAIN is a transient
     // resolver failure and stays provider_unavailable.
     if (options?.dnsFailureCode && isHostNotFound(error)) {
@@ -286,7 +300,7 @@ export async function readProviderErrorSnippet(res: ProviderResponse): Promise<s
       maxBytes: DEFAULT_MAX_ERROR_BODY_BYTES,
       label: 'provider error response',
     })
-    return truncate(text, ERROR_SNIPPET_MAX_LENGTH)
+    return toProviderErrorLogSnippet(text)
   } catch {
     return ''
   }

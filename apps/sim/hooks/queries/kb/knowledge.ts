@@ -1,9 +1,11 @@
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { contractUrl, requestJson } from '@/lib/api/client/request'
 import {
   type BulkChunkOperationData,
   type BulkDeleteKnowledgeItemsBody,
+  type BulkDocumentFilter,
   type BulkDocumentOperationData,
   type BulkMoveKnowledgeItemsBody,
   bulkDeleteKnowledgeItemsContract,
@@ -18,7 +20,6 @@ import {
   type DocumentData,
   type DocumentTagDefinitionData,
   type DocumentTagFilter,
-  deleteDocumentTagDefinitionsContract,
   deleteKnowledgeBaseContract,
   deleteKnowledgeChunkContract,
   deleteKnowledgeDocumentContract,
@@ -85,14 +86,14 @@ export type {
 }
 
 export const KNOWLEDGE_BASE_DETAIL_STALE_TIME = 60 * 1000
-export const KNOWLEDGE_DOCUMENT_DETAIL_STALE_TIME = 60 * 1000
-export const KNOWLEDGE_DOCUMENT_LIST_STALE_TIME = 60 * 1000
-export const KNOWLEDGE_CHUNK_LIST_STALE_TIME = 60 * 1000
-export const KNOWLEDGE_CHUNK_SEARCH_STALE_TIME = 60 * 1000
-export const WORKSPACE_KNOWLEDGE_SEARCH_STALE_TIME = 60 * 1000
-export const KNOWLEDGE_TAG_DEFINITION_LIST_STALE_TIME = 60 * 1000
-export const KNOWLEDGE_TAG_USAGE_STALE_TIME = 60 * 1000
-export const KNOWLEDGE_DOCUMENT_TAG_DEFINITION_LIST_STALE_TIME = 60 * 1000
+const KNOWLEDGE_DOCUMENT_DETAIL_STALE_TIME = 60 * 1000
+const KNOWLEDGE_DOCUMENT_LIST_STALE_TIME = 60 * 1000
+const KNOWLEDGE_CHUNK_LIST_STALE_TIME = 60 * 1000
+const KNOWLEDGE_CHUNK_SEARCH_STALE_TIME = 60 * 1000
+const WORKSPACE_KNOWLEDGE_SEARCH_STALE_TIME = 60 * 1000
+const KNOWLEDGE_TAG_DEFINITION_LIST_STALE_TIME = 60 * 1000
+const KNOWLEDGE_TAG_USAGE_STALE_TIME = 60 * 1000
+const KNOWLEDGE_DOCUMENT_TAG_DEFINITION_LIST_STALE_TIME = 60 * 1000
 
 export async function fetchKnowledgeBases(
   workspaceId?: string,
@@ -388,7 +389,7 @@ async function fetchAllDocumentChunks(
   return allResults
 }
 
-export const serializeSearchParams = (params: DocumentChunkSearchParams) =>
+const serializeSearchParams = (params: DocumentChunkSearchParams) =>
   JSON.stringify({
     search: params.search,
   })
@@ -617,26 +618,19 @@ interface BulkDocumentOperationParams {
   knowledgeBaseId: string
   operation: 'enable' | 'disable' | 'delete'
   documentIds?: string[]
-  selectAll?: boolean
-  enabledFilter?: 'all' | 'enabled' | 'disabled'
-  search?: string
-  tagFilters?: DocumentTagFilter[]
+  /** Acts on every document matching these filters instead of `documentIds`. */
+  filter?: BulkDocumentFilter
 }
 
 async function bulkDocumentOperation({
   knowledgeBaseId,
   operation,
   documentIds,
-  selectAll,
-  enabledFilter,
-  search,
-  tagFilters,
+  filter,
 }: BulkDocumentOperationParams): Promise<BulkDocumentOperationData> {
   const result = await requestJson(bulkKnowledgeDocumentsContract, {
     params: { id: knowledgeBaseId },
-    body: selectAll
-      ? { operation, selectAll: true, enabledFilter, search, tagFilters }
-      : { operation, documentIds: documentIds ?? [] },
+    body: filter ? { operation, filter } : { operation, documentIds: documentIds ?? [] },
   })
 
   return result.data
@@ -647,6 +641,11 @@ export function useBulkDocumentOperation() {
 
   return useMutation({
     mutationFn: bulkDocumentOperation,
+    onError: (error, { operation }) => {
+      toast.error(`Failed to ${operation} documents`, {
+        description: getErrorMessage(error, 'Try again.'),
+      })
+    },
     onSettled: (_data, _error, { knowledgeBaseId, operation }) => {
       queryClient.invalidateQueries({
         queryKey: knowledgeKeys.detail(knowledgeBaseId),
@@ -1090,21 +1089,6 @@ export function useSaveDocumentTagDefinitions() {
   })
 }
 
-interface DeleteDocumentTagDefinitionsParams {
-  knowledgeBaseId: string
-  documentId: string
-}
-
-async function deleteDocumentTagDefinitions({
-  knowledgeBaseId,
-  documentId,
-}: DeleteDocumentTagDefinitionsParams): Promise<void> {
-  await requestJson(deleteDocumentTagDefinitionsContract, {
-    params: { id: knowledgeBaseId, documentId },
-    query: {},
-  })
-}
-
 export function useRestoreKnowledgeBase() {
   const queryClient = useQueryClient()
 
@@ -1117,22 +1101,6 @@ export function useRestoreKnowledgeBase() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: recentlyDeletedKeys.lists() })
       queryClient.invalidateQueries({ queryKey: knowledgeKeys.lists() })
-    },
-  })
-}
-
-export function useDeleteDocumentTagDefinitions() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: deleteDocumentTagDefinitions,
-    onSettled: (_data, _error, { knowledgeBaseId, documentId }) => {
-      queryClient.invalidateQueries({
-        queryKey: knowledgeKeys.documentTagDefinitions(knowledgeBaseId, documentId),
-      })
-    },
-    onError: (error) => {
-      logger.error('Failed to delete document tag definitions:', error)
     },
   })
 }

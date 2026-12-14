@@ -128,7 +128,7 @@ function mirrorAbsolutePathVertically(path: string, height: number): string {
   return out.join(' ')
 }
 
-export const presetShapes: Map<string, PresetShapeGenerator> = new Map()
+const presetShapes: Map<string, PresetShapeGenerator> = new Map()
 
 presetShapes.set('rect', (w, h) => `M0,0 L${w},0 L${w},${h} L0,${h} Z`)
 
@@ -4361,7 +4361,7 @@ interface PresetOverlay {
   fillModifier: 'lighten'
 }
 
-export type PresetOverlayGenerator = (
+type PresetOverlayGenerator = (
   w: number,
   h: number,
   adjustments?: Map<string, number>

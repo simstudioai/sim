@@ -78,6 +78,8 @@ export type OAuthProvider =
   | 'mssql'
   | 'oracle-epm'
   | 'oracle-fusion'
+  | 'oracle-p6'
+  | 'palantir-foundry'
   | 'github-repositories'
   | 'greenhouse'
   | 'github-app-installation'
@@ -112,6 +114,7 @@ export type OAuthProvider =
   | 'microsoft-dataverse'
   | 'microsoft-excel'
   | 'microsoft-intune'
+  | 'microsoft-onenote'
   | 'microsoft-planner'
   | 'microsoft-powerbi'
   | 'azure-data-explorer'
@@ -141,6 +144,7 @@ export type OAuthProvider =
   | 'vanta'
   | 'hubspot'
   | 'harmonic'
+  | 'monaco'
   | 'coda'
   | 'gauge'
   | 'higgsfield'
@@ -273,6 +277,8 @@ export type OAuthService =
   | 'mssql'
   | 'oracle-epm'
   | 'oracle-fusion'
+  | 'oracle-p6'
+  | 'palantir-foundry'
   | 'oci'
   | 'github-repositories'
   | 'greenhouse'
@@ -306,6 +312,7 @@ export type OAuthService =
   | 'microsoft-dataverse'
   | 'microsoft-excel'
   | 'microsoft-intune'
+  | 'microsoft-onenote'
   | 'microsoft-teams'
   | 'microsoft-planner'
   | 'microsoft-powerbi'
@@ -335,6 +342,7 @@ export type OAuthService =
   | 'vanta'
   | 'hubspot'
   | 'harmonic'
+  | 'monaco'
   | 'coda'
   | 'gauge'
   | 'higgsfield'
@@ -465,7 +473,7 @@ export interface OAuthProviderConfig {
 
 export type OAuthAuthType = 'oauth' | 'service_account'
 
-export interface OAuthClientConfigurationField {
+interface OAuthClientConfigurationField {
   id: 'clientId' | 'clientSecret' | 'environment' | 'webhookVerifierToken'
   label: string
   placeholder: string
@@ -482,6 +490,11 @@ export interface OAuthServiceConfig {
   scopes: string[]
   /** Operation fallback scopes; consent may request additional capabilities used by explicit tools. */
   defaultToolScopes?: string[]
+  /**
+   * Scopes only some tools need. Consent requests the ones also listed in `scopes`, but a
+   * connection without them stays valid, so adding one never asks connected accounts to reconnect.
+   */
+  optionalScopes?: string[]
   authType?: OAuthAuthType
   serviceAccountProviderId?: string
   /**

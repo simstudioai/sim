@@ -14,7 +14,6 @@ import {
   extractConnectorText,
   hasIndexablePayload,
   htmlToPlainText,
-  isIndexableConnectorFile,
   isSkippableMicrosoftGraphFolderError,
   looksLikeHtml,
   MICROSOFT_GRAPH_MAX_CURSOR_ENCODED_BYTES,
@@ -202,21 +201,6 @@ describe('htmlToPlainText entity decoding', () => {
     expect(htmlToPlainText('<p>&#1114112; &#xD800; &#; &#x;</p>')).toBe(
       '&#1114112; &#xD800; &#; &#x;'
     )
-  })
-})
-
-describe('isIndexableConnectorFile', () => {
-  it('refuses legacy .ppt up front because no parser reads it', () => {
-    expect(isIndexableConnectorFile('deck.ppt')).toBe(false)
-  })
-
-  /**
-   * No bundled library extracts RTF. `DocParser`'s plaintext branch would accept
-   * it and pass its control words through as prose, so it stays out of the set and
-   * is reported as an unsupported extension instead.
-   */
-  it('rejects rtf rather than indexing its control words as prose', () => {
-    expect(isIndexableConnectorFile('policy.rtf')).toBe(false)
   })
 })
 

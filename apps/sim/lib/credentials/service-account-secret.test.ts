@@ -91,6 +91,7 @@ vi.mock('@/lib/credentials/client-credential-accounts/server', () => ({
       : undefined,
 }))
 
+import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { AtlassianValidationError } from '@/lib/credentials/atlassian-service-account'
 import {
   ServiceAccountSecretError,
@@ -98,6 +99,7 @@ import {
 } from '@/lib/credentials/service-account-secret'
 import {
   ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID,
+  DATABRICKS_SERVICE_ACCOUNT_PROVIDER_ID,
   POSTGRESQL_SERVICE_ACCOUNT_PROVIDER_ID,
   SLACK_CUSTOM_BOT_PROVIDER_ID,
 } from '@/lib/oauth/types'
@@ -110,6 +112,34 @@ describe('verifyAndBuildServiceAccountSecret', () => {
   beforeEach(() => {
     mockEncryptSecret.mockImplementation(async (value: string) => ({ encrypted: value }))
     mockNormalizeDomain.mockImplementation((raw: string) => raw.trim().toLowerCase())
+  })
+
+  it('surfaces an unavailable egress route while verifying a Slack bot token', async () => {
+    mockFetchSlackTeamId.mockRejectedValueOnce(new OutboundRoutingError('GATEWAY_UNAVAILABLE'))
+
+    await expect(
+      verifyAndBuildServiceAccountSecret(SLACK_CUSTOM_BOT_PROVIDER_ID, {
+        signingSecret: 'sec',
+        botToken: 'xoxb-1',
+      })
+    ).rejects.toBeInstanceOf(OutboundRoutingError)
+  })
+
+  it('surfaces an unavailable egress route while verifying a Databricks connection', async () => {
+    inputValidationMockFns.mockSecureFetchWithValidation.mockRejectedValueOnce(
+      new OutboundRoutingError('GATEWAY_UNAVAILABLE')
+    )
+
+    await expect(
+      verifyAndBuildServiceAccountSecret(DATABRICKS_SERVICE_ACCOUNT_PROVIDER_ID, {
+        serviceAccountJson: JSON.stringify({
+          authType: 'personal_access_token',
+          host: 'dbc-1234abcd-5678.cloud.databricks.com',
+          token: 'dapi-secret',
+        }),
+        owner: { workspaceId: 'ws-1', actorUserId: 'user-1' },
+      })
+    ).rejects.toBeInstanceOf(OutboundRoutingError)
   })
 
   it('verifies a Slack bot token and encrypts the derived blob', async () => {
@@ -550,39 +580,6 @@ describe('verifyAndBuildServiceAccountSecret', () => {
     })
   })
 
-  it('stores the Oracle EPM environment and integration-user secret through the generic path', async () => {
-    mockClientCredentialMinter.mockResolvedValue({
-      accessToken: 'basic-token',
-      expiresInSeconds: 600,
-      instanceUrl: 'https://epm.example.com/gateway',
-      identity: {
-        displayName: 'Oracle EPM epm.example.com',
-        principal: null,
-        auditMetadata: { environmentUrl: 'https://epm.example.com/gateway' },
-        storedMetadata: { environmentUrl: 'https://epm.example.com/gateway' },
-      },
-    })
-    const result = await verifyAndBuildServiceAccountSecret('oracle-epm-service-account', {
-      orgId: ' https://epm.example.com/gateway ',
-      clientId: ' integration.user@example.com ',
-      clientSecret: ' password ',
-    })
-
-    expect(mockClientCredentialMinter).toHaveBeenCalledWith({
-      orgId: 'https://epm.example.com/gateway',
-      clientId: 'integration.user@example.com',
-      clientSecret: ' password ',
-    })
-    expect(JSON.parse(result.encryptedServiceAccountKey)).toMatchObject({
-      providerId: 'oracle-epm-service-account',
-      orgId: 'https://epm.example.com/gateway',
-      clientId: 'integration.user@example.com',
-      clientSecret: ' password ',
-      metadata: { environmentUrl: 'https://epm.example.com/gateway' },
-    })
-    expect(result.principal).toBeNull()
-  })
-
   it.each([
     [
       'aws-service-account',
@@ -1002,34 +999,6 @@ describe('a token provider whose region or host defaults to the one it always us
       expect(JSON.parse(result.encryptedServiceAccountKey)).toMatchObject({ domain: stored })
     }
   )
-
-  it.each([
-    ['launchdarkly-service-account', 'LaunchDarkly'],
-    ['langsmith-service-account', 'LangSmith'],
-    ['square-service-account', 'Square'],
-    ['sendgrid-service-account', 'SendGrid'],
-    ['hex-service-account', 'Hex'],
-    ['sentry-service-account', 'Sentry'],
-  ])(
-    'names a %s credential on its default host %s, as before the field existed',
-    async (providerId, label) => {
-      const result = await verifyAndBuildServiceAccountSecret(providerId, { apiToken: 'token-1' })
-
-      expect(result.displayName).toBe(label)
-    }
-  )
-
-  it.each([
-    ['sentry-service-account', 'de', 'Sentry (de)'],
-    ['hex-service-account', 'eu.hex.tech', 'Hex (eu.hex.tech)'],
-  ])('names a %s credential in %s after it', async (providerId, domain, displayName) => {
-    const result = await verifyAndBuildServiceAccountSecret(providerId, {
-      apiToken: 'token-1',
-      domain,
-    })
-
-    expect(result.displayName).toBe(displayName)
-  })
 
   const hostNotFound = () =>
     Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } })

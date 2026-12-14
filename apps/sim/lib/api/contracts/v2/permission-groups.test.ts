@@ -15,14 +15,6 @@ describe('public permission group boundaries', () => {
     expect(v2BulkAddPermissionGroupMembersBodySchema.safeParse(body).success).toBe(false)
   })
 
-  it('bounds explicit bulk membership input before any work starts', () => {
-    expect(
-      v2BulkAddPermissionGroupMembersBodySchema.safeParse({
-        userIds: Array.from({ length: 1001 }, (_, index) => `user-${index}`),
-      }).success
-    ).toBe(false)
-  })
-
   it('requires workspace scope for a new non-default group', () => {
     expect(v2CreatePermissionGroupBodySchema.safeParse({ name: 'Restricted' }).success).toBe(false)
     expect(

@@ -1,6 +1,6 @@
 export type EmailType = 'transactional' | 'marketing' | 'updates' | 'notifications'
 
-export interface EmailAttachment {
+interface EmailAttachment {
   filename: string
   content: string | Buffer
   contentType: string
@@ -17,10 +17,6 @@ export interface EmailOptions {
   includeUnsubscribe?: boolean
   attachments?: EmailAttachment[]
   replyTo?: string
-}
-
-export interface BatchEmailOptions {
-  emails: EmailOptions[]
 }
 
 export interface SendEmailResult {

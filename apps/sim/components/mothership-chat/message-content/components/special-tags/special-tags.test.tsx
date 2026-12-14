@@ -292,7 +292,7 @@ describe('CredentialDisplay link tag', () => {
       expect(container.querySelector('input')).toBeNull()
       mockParams.mockReturnValue({ workspaceId: 'workspace-1' })
       render()
-      expect(container.textContent).toContain('require an organization conversation')
+      expect(container.textContent).toContain('organization chat, without naming a workspace')
       expect(container.querySelector('input')).toBeNull()
       expect(fetch).not.toHaveBeenCalled()
     })
@@ -378,7 +378,7 @@ describe('CredentialDisplay link tag', () => {
   )('does not mount unscoped or conflicting organization controls: %j', ({ data }) => {
     mockParams.mockReturnValue({ organizationId: 'org', workspaceId: 'stale-workspace' } as never)
     const { container, root } = renderCredentialLink(data)
-    expect(container.textContent).toContain('one explicit workspace target')
+    expect(container.textContent).toContain("This credential request isn't valid here")
     expect(container.querySelector('input')).toBeNull()
     expect(mockCredentialHost).not.toHaveBeenCalled()
     expect(mockUpsertWorkspaceEnvironment).not.toHaveBeenCalled()

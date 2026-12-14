@@ -457,6 +457,7 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
           folderId: wf.folderId,
           sortOrder: wf.sortOrder,
         },
+        sourceMetaFromWorkflowId: wf.id,
         workflowIdMap,
         folderIdMap,
         transformSubBlocks: transform,

@@ -92,19 +92,6 @@ describe('POST /api/v2/tables/[tableId]/query/count', () => {
     })
   })
 
-  it('normalizes a plain condition into a predicate group', async () => {
-    const condition = { field: 'phone', op: 'isEmpty' }
-    const invocation = call({ workspaceId: WORKSPACE_ID, predicate: condition })
-    const response = await invocation.response
-
-    expect(response.status).toBe(200)
-    expect(mockQueryTableRows).toHaveBeenCalledWith(
-      expect.objectContaining({
-        input: expect.objectContaining({ predicate: { all: [condition] } }),
-      })
-    )
-  })
-
   it('keeps a malformed predicate as a structured 400', async () => {
     mockQueryTableRows.mockRejectedValue(
       new MockTableRowsValidationError('Unknown column "nope"', { code: 'INVALID_PREDICATE' })

@@ -11,6 +11,7 @@ export const linearUpdateCommentTool: ToolConfig<
   name: 'Linear Update Comment',
   description: 'Edit a comment in Linear',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -57,12 +58,19 @@ export const linearUpdateCommentTool: ToolConfig<
             comment {
               id
               body
+              url
+              parentId
+              resolvedAt
               createdAt
               updatedAt
               user {
                 id
                 name
                 email
+              }
+              issue {
+                id
+                title
               }
             }
           }

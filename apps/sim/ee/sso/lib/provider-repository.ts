@@ -12,6 +12,7 @@ import { APIError } from 'better-auth/api'
 import { and, count, eq } from 'drizzle-orm'
 import type { auth } from '@/lib/auth'
 import type { DbOrTx } from '@/lib/db/types'
+import { SSO_PROVIDER_ID_PATTERN } from '@/ee/sso/lib/callback-provider'
 import type { SsoProviderConfig } from '@/ee/sso/lib/provider-adapter'
 import { lockSsoProvider } from '@/ee/sso/lib/provider-lock'
 
@@ -150,6 +151,11 @@ export function createSsoProviderRepository(
           message: 'Provider organization does not match its authorized scope',
         })
       validateConfig(body)
+      if (!SSO_PROVIDER_ID_PATTERN.test(body.providerId))
+        throw new APIError('BAD_REQUEST', {
+          message:
+            'Provider ID may only contain letters, numbers, dashes, underscores, periods, and colons',
+        })
       const reserved = new Set<string>([
         ...BUILT_IN_PROVIDER_IDS,
         ...configuration.reservedProviderIds,

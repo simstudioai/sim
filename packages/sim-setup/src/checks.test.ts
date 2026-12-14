@@ -1,12 +1,54 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PgProbeResult } from './probes'
 
-const { fakeRoot } = vi.hoisted(() => {
+const {
+  fakeRoot,
+  mockSpawnSync,
+  mockHttpHealth,
+  mockPortOpen,
+  mockSelfCheckReport,
+  mockPgProbe,
+  mockRedisPing,
+} = vi.hoisted(() => {
   const { mkdtempSync } = require('node:fs') as typeof import('node:fs')
   const { tmpdir } = require('node:os') as typeof import('node:os')
   const { join } = require('node:path') as typeof import('node:path')
-  return { fakeRoot: mkdtempSync(join(tmpdir(), 'sim-setup-checks-')) }
+  return {
+    fakeRoot: mkdtempSync(join(tmpdir(), 'sim-setup-checks-')),
+    mockSpawnSync: vi.fn(() => ({ status: 1, stdout: '', stderr: '' })),
+    mockHttpHealth: vi.fn(async (_url: string) => false),
+    mockPortOpen: vi.fn(async (_port: number) => false),
+    mockSelfCheckReport: vi.fn(
+      async (_secret: string): Promise<{ status: number; body: unknown } | null> => null
+    ),
+    mockPgProbe: vi.fn(
+      async (_dsn: string): Promise<PgProbeResult> => ({ ok: false, error: 'refused' })
+    ),
+    mockRedisPing: vi.fn(async (_url: string) => ({ ok: false, error: 'refused' })),
+  }
+})
+
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:child_process')>()
+  return { ...actual, spawnSync: mockSpawnSync }
+})
+
+vi.mock('./probes', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./probes')>()
+  return {
+    ...actual,
+    httpHealth: mockHttpHealth,
+    selfCheckReport: mockSelfCheckReport,
+    pgProbe: mockPgProbe,
+    redisPing: mockRedisPing,
+  }
+})
+
+vi.mock('./detect', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./detect')>()
+  return { ...actual, portOpen: mockPortOpen }
 })
 
 vi.mock('./context', async (importOriginal) => {
@@ -48,7 +90,6 @@ describe('setup coherence checks', () => {
     const findings = await runChecks(
       rootContext({
         SLACK_EXTENDED_SCOPES: 'true',
-        NEXT_PUBLIC_SLACK_EXTENDED_SCOPES: 'true',
       }),
       ['coherence']
     )
@@ -58,7 +99,7 @@ describe('setup coherence checks', () => {
       status: 'fail',
       message:
         'SLACK_EXTENDED_SCOPES is on but SLACK_SIGNING_SECRET is not set — native Slack triggers will fail at runtime',
-      fix: 'set SLACK_SIGNING_SECRET or remove SLACK_EXTENDED_SCOPES and NEXT_PUBLIC_SLACK_EXTENDED_SCOPES',
+      fix: 'set SLACK_SIGNING_SECRET or remove SLACK_EXTENDED_SCOPES',
     })
   })
 
@@ -66,7 +107,6 @@ describe('setup coherence checks', () => {
     const findings = await runChecks(
       rootContext({
         SLACK_EXTENDED_SCOPES: 'true',
-        NEXT_PUBLIC_SLACK_EXTENDED_SCOPES: 'true',
         SLACK_SIGNING_SECRET: '   ',
       }),
       ['coherence']
@@ -77,8 +117,540 @@ describe('setup coherence checks', () => {
       status: 'fail',
       message:
         'SLACK_EXTENDED_SCOPES is on but SLACK_SIGNING_SECRET is not set — native Slack triggers will fail at runtime',
-      fix: 'set SLACK_SIGNING_SECRET or remove SLACK_EXTENDED_SCOPES and NEXT_PUBLIC_SLACK_EXTENDED_SCOPES',
+      fix: 'set SLACK_SIGNING_SECRET or remove SLACK_EXTENDED_SCOPES',
     })
+  })
+
+  it('accepts an enterprise feature set on the server alone', async () => {
+    const findings = await runChecks(
+      rootContext({ ENTERPRISE_ENABLED: 'true', CUSTOM_BLOCKS_ENABLED: 'false' }),
+      ['coherence']
+    )
+
+    expect(findings.filter((finding) => /ENTERPRISE|CUSTOM_BLOCKS/.test(finding.message))).toEqual(
+      []
+    )
+  })
+
+  it('points a leftover enterprise browser twin at the server variable it never set', async () => {
+    const findings = await runChecks(rootContext({ NEXT_PUBLIC_SSO_ENABLED: 'true' }), [
+      'coherence',
+    ])
+
+    expect(findings).toContainEqual({
+      group: 'coherence',
+      status: 'warn',
+      message:
+        'NEXT_PUBLIC_SSO_ENABLED is set but no longer does anything — the browser reads this from the server',
+      fix: 'set SSO_ENABLED=true and remove NEXT_PUBLIC_SSO_ENABLED',
+    })
+  })
+
+  it('asks only for removal when the server variable is already set', async () => {
+    const findings = await runChecks(
+      rootContext({ ENTERPRISE_ENABLED: 'true', NEXT_PUBLIC_ENTERPRISE_ENABLED: 'true' }),
+      ['coherence']
+    )
+
+    expect(findings).toContainEqual(
+      expect.objectContaining({
+        status: 'warn',
+        fix: 'remove NEXT_PUBLIC_ENTERPRISE_ENABLED',
+      })
+    )
+  })
+})
+
+describe('sign-in configuration checks', () => {
+  it('accepts SSO_ENABLED alone, since SSO providers are registered in the app', async () => {
+    const findings = await runChecks(rootContext({ SSO_ENABLED: 'true' }), ['coherence'])
+
+    expect(findings.filter((finding) => finding.status === 'fail')).toEqual([])
+  })
+
+  it.each([
+    ['Google', { GOOGLE_CLIENT_ID: 'id' }],
+    ['Microsoft', { MICROSOFT_CLIENT_SECRET: 'secret' }],
+    ['GitHub', { GITHUB_CLIENT_ID: 'id' }],
+  ])('reports a half-configured %s login exactly once', async (_, values) => {
+    const findings = await runChecks(rootContext(values), ['coherence'])
+
+    expect(findings.filter((finding) => finding.status === 'fail')).toHaveLength(1)
+  })
+})
+
+describe('S3 execution files bucket', () => {
+  const s3 = { AWS_REGION: 'us-east-1', S3_BUCKET_NAME: 'acme-sim-files' }
+  const executionBucketWarning = expect.objectContaining({
+    status: 'warn',
+    message: expect.stringContaining('S3_EXECUTION_FILES_BUCKET_NAME'),
+  })
+
+  it('warns when execution files would go to the default bucket name', async () => {
+    const findings = await runChecks(rootContext(s3), ['coherence'])
+
+    expect(findings).toContainEqual(executionBucketWarning)
+  })
+
+  it('accepts S3 with its own execution files bucket', async () => {
+    const findings = await runChecks(
+      rootContext({ ...s3, S3_EXECUTION_FILES_BUCKET_NAME: 'acme-sim-execution-files' }),
+      ['coherence']
+    )
+
+    expect(findings).not.toContainEqual(executionBucketWarning)
+  })
+})
+
+describe('realtime reachability from the browser', () => {
+  async function socketFindings(appUrl: string) {
+    const findings = await runChecks(rootContext({ NEXT_PUBLIC_APP_URL: appUrl }), ['coherence'])
+    return findings.filter((finding) => finding.message.includes('NEXT_PUBLIC_SOCKET_URL'))
+  }
+
+  it.each(['https://sim.example.com', 'http://sim.internal:8080', 'http://[::1]:3000'])(
+    'does not warn when %s is proxied or loopback',
+    async (appUrl) => {
+      expect(await socketFindings(appUrl)).toEqual([])
+    }
+  )
+
+  it('treats a blank NEXT_PUBLIC_SOCKET_URL as unset, as the browser does', async () => {
+    const findings = await runChecks(
+      rootContext({
+        NEXT_PUBLIC_APP_URL: 'http://192.168.1.10:3000',
+        NEXT_PUBLIC_SOCKET_URL: '  ',
+      }),
+      ['coherence']
+    )
+
+    expect(
+      findings.filter((finding) => finding.message.includes('NEXT_PUBLIC_SOCKET_URL'))
+    ).toEqual([expect.objectContaining({ status: 'warn' })])
+  })
+
+  it('points an app served directly on :3000 at realtime on :3002', async () => {
+    expect(await socketFindings('http://192.168.1.10:3000')).toEqual([
+      expect.objectContaining({
+        status: 'warn',
+        fix: expect.stringContaining('NEXT_PUBLIC_SOCKET_URL=http://192.168.1.10:3002'),
+      }),
+    ])
+  })
+})
+
+describe("doctor probing a Compose install's host Ollama", () => {
+  async function ollamaFinding() {
+    const ctx = { ...rootContext({ OLLAMA_URL: 'http://host.docker.internal:11434' }), live: true }
+    const findings = await runChecks(ctx, ['live'])
+    return findings.find((finding) => finding.message.toLowerCase().includes('ollama'))
+  }
+
+  it('passes when Ollama answers only on the Docker bridge address', async () => {
+    mockHttpHealth.mockImplementation(async (url: string) => !url.includes('localhost'))
+
+    expect(await ollamaFinding()).toMatchObject({ status: 'pass' })
+  })
+
+  it('does not probe a Compose-internal Ollama service from the host', async () => {
+    mockHttpHealth.mockImplementation(async () => false)
+    const ctx = { ...rootContext({ OLLAMA_URL: 'http://ollama:11434' }), live: true }
+
+    const findings = await runChecks(ctx, ['live'])
+
+    expect(findings.find((finding) => finding.message.includes('ollama'))).toMatchObject({
+      status: 'skip',
+    })
+    expect(mockHttpHealth).not.toHaveBeenCalledWith('http://ollama:11434/api/tags')
+  })
+
+  it('warns when Ollama answers on neither loopback nor the bridge', async () => {
+    mockHttpHealth.mockImplementation(async () => false)
+
+    expect(await ollamaFinding()).toMatchObject({ status: 'warn' })
+  })
+})
+
+describe('Compose root .env required keys', () => {
+  const secrets = [
+    `BETTER_AUTH_SECRET=${'a'.repeat(32)}`,
+    `ENCRYPTION_KEY=${'b'.repeat(64)}`,
+    `INTERNAL_API_SECRET=${'c'.repeat(32)}`,
+  ].join('\n')
+  const prodFile = path.join(fakeRoot, 'docker-compose.prod.yml')
+  const localFile = path.join(fakeRoot, 'docker-compose.local.yml')
+
+  /** A source checkout whose root .env holds `env` while Docker reports `runningFile` for it. */
+  async function schemaFindings(env: string, runningFile: string) {
+    rmSync(fakeRoot, { recursive: true, force: true })
+    mkdirSync(fakeRoot, { recursive: true })
+    writeFileSync(path.join(fakeRoot, '.env'), `${env}\n`)
+    writeFileSync(
+      prodFile,
+      `services:\n  cron:\n    image: cron\n  db:\n    environment:\n      - POSTGRES_PASSWORD=\${POSTGRES_PASSWORD:?is required}\n`
+    )
+    writeFileSync(localFile, 'services:\n  db:\n    image: pgvector\n')
+    mockSpawnSync.mockReturnValue({
+      status: 0,
+      stdout: JSON.stringify([{ Name: 'sim', Status: 'running(5)', ConfigFiles: runningFile }]),
+      stderr: '',
+    })
+    return runChecks(loadCheckContext(false), ['schema'])
+  }
+
+  const about = (key: string, findings: Awaited<ReturnType<typeof runChecks>>) =>
+    findings.filter((finding) => finding.message.includes(key))
+
+  beforeEach(() => vi.stubEnv('POSTGRES_PASSWORD', undefined))
+
+  it('generates a missing CRON_SECRET, without which the cron service never runs', async () => {
+    const findings = await schemaFindings(secrets, prodFile)
+
+    expect(about('CRON_SECRET', findings)).toEqual([
+      expect.objectContaining({
+        status: 'fail',
+        fix: expect.stringContaining('the app and cron containers'),
+        autofix: expect.any(Function),
+      }),
+    ])
+  })
+
+  it('reports a missing POSTGRES_PASSWORD the Compose file requires without inventing one', async () => {
+    const findings = await schemaFindings(`${secrets}\nCRON_SECRET=${'d'.repeat(32)}`, prodFile)
+
+    const postgres = about('POSTGRES_PASSWORD', findings)
+    expect(postgres).toEqual([
+      expect.objectContaining({ status: 'fail', fix: expect.stringContaining('sim-setup start') }),
+    ])
+    expect(postgres[0]?.autofix).toBeUndefined()
+  })
+
+  it('accepts a POSTGRES_PASSWORD exported in the shell, which Compose reads over .env', async () => {
+    vi.stubEnv('POSTGRES_PASSWORD', 'from-shell')
+
+    const findings = await schemaFindings(`${secrets}\nCRON_SECRET=${'d'.repeat(32)}`, prodFile)
+
+    expect(about('POSTGRES_PASSWORD', findings)).toEqual([])
+  })
+
+  it('holds a checkout running docker-compose.local.yml to neither production-only key', async () => {
+    const findings = await schemaFindings(secrets, localFile)
+
+    expect(about('POSTGRES_PASSWORD', findings)).toEqual([])
+    expect(about('CRON_SECRET', findings)).toEqual([])
+  })
+})
+
+describe('registration mode checks', () => {
+  function registrationFindings(findings: Awaited<ReturnType<typeof runChecks>>) {
+    return findings.filter((finding) =>
+      /REGISTRATION|EMAIL_SIGNUP|EMAIL_PASSWORD_SIGNUP/.test(finding.message)
+    )
+  }
+
+  it('accepts a valid REGISTRATION_MODE alone', async () => {
+    const findings = await runChecks(rootContext({ REGISTRATION_MODE: 'closed' }), ['coherence'])
+
+    expect(registrationFindings(findings)).toEqual([])
+  })
+
+  it('fails an unknown REGISTRATION_MODE', async () => {
+    const findings = await runChecks(rootContext({ REGISTRATION_MODE: 'disabled' }), ['coherence'])
+
+    expect(registrationFindings(findings)).toEqual([
+      expect.objectContaining({
+        status: 'fail',
+        message: expect.stringContaining('REGISTRATION_MODE="disabled"'),
+      }),
+    ])
+  })
+
+  it('points deprecated variables at the equivalent mode', async () => {
+    const findings = await runChecks(
+      rootContext({ DISABLE_REGISTRATION: 'true', EMAIL_PASSWORD_SIGNUP_ENABLED: 'false' }),
+      ['coherence']
+    )
+
+    expect(registrationFindings(findings)).toEqual([
+      expect.objectContaining({
+        status: 'warn',
+        fix: 'set REGISTRATION_MODE=closed-no-email and remove DISABLE_REGISTRATION, EMAIL_PASSWORD_SIGNUP_ENABLED',
+      }),
+    ])
+  })
+
+  it('never advises a mode less restrictive than the one in effect', async () => {
+    const findings = await runChecks(
+      rootContext({ REGISTRATION_MODE: 'closed', DISABLE_EMAIL_SIGNUP: 'false' }),
+      ['coherence']
+    )
+
+    expect(registrationFindings(findings)).toEqual([
+      expect.objectContaining({
+        status: 'warn',
+        fix: 'set REGISTRATION_MODE=closed and remove DISABLE_EMAIL_SIGNUP',
+      }),
+    ])
+  })
+
+  it('no longer requires the retired browser twin of EMAIL_PASSWORD_SIGNUP_ENABLED', async () => {
+    const findings = await runChecks(rootContext({ EMAIL_PASSWORD_SIGNUP_ENABLED: 'true' }), [
+      'coherence',
+    ])
+
+    expect(findings.filter((finding) => finding.status === 'fail')).toEqual([])
+  })
+
+  it('maps a leftover browser twin like the server variable', async () => {
+    const findings = await runChecks(
+      rootContext({ NEXT_PUBLIC_EMAIL_PASSWORD_SIGNUP_ENABLED: 'false' }),
+      ['coherence']
+    )
+
+    expect(registrationFindings(findings)).toEqual([
+      expect.objectContaining({
+        status: 'warn',
+        fix: 'set REGISTRATION_MODE=no-email and remove NEXT_PUBLIC_EMAIL_PASSWORD_SIGNUP_ENABLED',
+      }),
+    ])
+  })
+
+  it('reports when deprecated variables tighten REGISTRATION_MODE', async () => {
+    const findings = await runChecks(
+      rootContext({ REGISTRATION_MODE: 'open', DISABLE_REGISTRATION: 'true' }),
+      ['coherence']
+    )
+
+    expect(registrationFindings(findings)).toContainEqual(
+      expect.objectContaining({
+        status: 'warn',
+        message: expect.stringContaining('REGISTRATION_MODE=open resolves to closed'),
+      })
+    )
+  })
+})
+
+describe('doctor live checks', () => {
+  beforeEach(() => rmSync(fakeRoot, { recursive: true, force: true }))
+
+  it('leaves the missing env file as the only report instead of failing Redis', async () => {
+    const findings = await runChecks(loadCheckContext(true), ['live'])
+
+    const redis = findings.filter((finding) => finding.message.startsWith('redis'))
+    expect(redis).toEqual([{ group: 'live', status: 'skip', message: 'redis: no env file yet' }])
+  })
+})
+
+describe('doctor running the app self-check', () => {
+  const SECRET = 'c'.repeat(64)
+
+  async function selfCheckFindings(values: Record<string, string> = { CRON_SECRET: SECRET }) {
+    const findings = await runChecks({ ...rootContext(values), live: true }, ['live'])
+    return findings.filter((finding) => finding.message.startsWith('self-check'))
+  }
+
+  beforeEach(() => {
+    mockPortOpen.mockImplementation(async (port) => port === 3000)
+    mockSelfCheckReport.mockReset()
+  })
+
+  it('skips without a CRON_SECRET to authenticate with', async () => {
+    expect(await selfCheckFindings({})).toEqual([
+      { group: 'live', status: 'skip', message: 'self-check: CRON_SECRET is not set' },
+    ])
+    expect(mockSelfCheckReport).not.toHaveBeenCalled()
+  })
+
+  it('skips when the app is not running', async () => {
+    mockPortOpen.mockImplementation(async () => false)
+    expect(await selfCheckFindings()).toEqual([
+      { group: 'live', status: 'skip', message: 'self-check: the app is not running' },
+    ])
+  })
+
+  it('reports each failing or warning check with its detail', async () => {
+    mockSelfCheckReport.mockResolvedValue({
+      status: 503,
+      body: {
+        ok: false,
+        checks: [
+          { name: 'database', status: 'pass', durationMs: 3, detail: 'connected' },
+          {
+            name: 'migrations',
+            status: 'fail',
+            durationMs: 4,
+            detail: 'database is behind this build',
+          },
+          { name: 'realtime', status: 'warn', durationMs: 9, detail: 'health answered slowly' },
+          { name: 'mothership', status: 'skip', durationMs: 0, detail: 'not requested' },
+        ],
+      },
+    })
+    expect(await selfCheckFindings()).toEqual([
+      {
+        group: 'live',
+        status: 'fail',
+        message: 'self-check migrations: database is behind this build',
+      },
+      { group: 'live', status: 'warn', message: 'self-check realtime: health answered slowly' },
+    ])
+    expect(mockSelfCheckReport).toHaveBeenCalledWith(SECRET)
+  })
+
+  it('summarizes a passing report in one line', async () => {
+    mockSelfCheckReport.mockResolvedValue({
+      status: 200,
+      body: {
+        ok: true,
+        checks: [
+          { name: 'database', status: 'pass', durationMs: 3, detail: 'connected' },
+          { name: 'redis', status: 'pass', durationMs: 2, detail: 'connected' },
+          { name: 'mothership', status: 'skip', durationMs: 0, detail: 'not requested' },
+        ],
+      },
+    })
+    expect(await selfCheckFindings()).toEqual([
+      { group: 'live', status: 'pass', message: 'self-check passed (database, redis)' },
+    ])
+  })
+
+  it('warns when the running app has a different CRON_SECRET', async () => {
+    mockSelfCheckReport.mockResolvedValue({ status: 401, body: null })
+    expect(await selfCheckFindings()).toMatchObject([
+      { status: 'warn', message: 'self-check: the app rejected CRON_SECRET' },
+    ])
+  })
+
+  it('skips an app that predates the self-check', async () => {
+    mockSelfCheckReport.mockResolvedValue({ status: 404, body: null })
+    expect(await selfCheckFindings()).toEqual([
+      { group: 'live', status: 'skip', message: 'self-check: the running app predates it' },
+    ])
+  })
+})
+
+describe('doctor live probes alongside the app self-check', () => {
+  const SECRET = 'c'.repeat(64)
+  const values = {
+    CRON_SECRET: SECRET,
+    DATABASE_URL: 'postgresql://postgres:hunter2@localhost:5432/sim',
+    REDIS_URL: 'redis://localhost:6379',
+  }
+  const passing = (name: string) => ({ name, status: 'pass', durationMs: 1, detail: 'ok' })
+
+  beforeEach(() => {
+    mockPortOpen.mockImplementation(async (port) => port === 3000 || port === 3002)
+    mockHttpHealth.mockImplementation(async () => true)
+    mockPgProbe.mockClear()
+    mockRedisPing.mockClear()
+    mockSelfCheckReport.mockReset()
+  })
+
+  it('takes migrations and Redis from a passing self-check, and still probes pgvector and realtime from the host', async () => {
+    mockSelfCheckReport.mockResolvedValue({
+      status: 200,
+      body: { ok: true, checks: ['database', 'migrations', 'redis', 'realtime'].map(passing) },
+    })
+    mockPgProbe.mockResolvedValueOnce({
+      ok: true,
+      pgvectorAvailable: true,
+      migrations: { applied: 1, journal: 2 },
+    })
+
+    const findings = await runChecks({ ...rootContext(values), live: true }, ['live'])
+
+    expect(mockRedisPing).not.toHaveBeenCalled()
+    expect(findings.map((finding) => finding.message)).toEqual([
+      'database reachable',
+      'app healthy on :3000',
+      'realtime healthy on :3002',
+      'self-check passed (database, migrations, redis, realtime)',
+    ])
+  })
+
+  it('reports a database without pgvector even when the self-check passes', async () => {
+    mockSelfCheckReport.mockResolvedValue({
+      status: 200,
+      body: { ok: true, checks: ['database', 'migrations', 'redis', 'realtime'].map(passing) },
+    })
+    mockPgProbe.mockResolvedValueOnce({
+      ok: true,
+      pgvectorAvailable: false,
+      migrations: { applied: 2, journal: 2 },
+    })
+
+    const findings = await runChecks({ ...rootContext(values), live: true }, ['live'])
+
+    expect(findings).toContainEqual(
+      expect.objectContaining({
+        status: 'fail',
+        message: 'pgvector extension is not available on this Postgres',
+      })
+    )
+  })
+
+  it('keeps the host probe, and its fix, for a check the self-check failed', async () => {
+    mockSelfCheckReport.mockResolvedValue({
+      status: 200,
+      body: {
+        ok: false,
+        checks: [
+          ...['database', 'migrations', 'realtime'].map(passing),
+          { name: 'redis', status: 'fail', durationMs: 1, detail: 'ping failed' },
+        ],
+      },
+    })
+
+    await runChecks({ ...rootContext(values), live: true }, ['live'])
+
+    expect(mockRedisPing).toHaveBeenCalledWith(values.REDIS_URL)
+  })
+
+  it('probes from the host what the self-check skipped', async () => {
+    mockSelfCheckReport.mockResolvedValue({
+      status: 200,
+      body: {
+        ok: true,
+        checks: [
+          ...['database', 'migrations', 'realtime'].map(passing),
+          { name: 'redis', status: 'skip', durationMs: 0, detail: 'not requested' },
+        ],
+      },
+    })
+
+    await runChecks({ ...rootContext(values), live: true }, ['live'])
+
+    expect(mockRedisPing).toHaveBeenCalledWith(values.REDIS_URL)
+  })
+
+  it('falls back to host probes when the app cannot run its self-check', async () => {
+    const { CRON_SECRET: _, ...withoutSecret } = values
+
+    await runChecks({ ...rootContext(withoutSecret), live: true }, ['live'])
+
+    expect(mockPgProbe).toHaveBeenCalledWith(values.DATABASE_URL)
+    expect(mockRedisPing).toHaveBeenCalledWith(values.REDIS_URL)
+  })
+
+  it('gives a Compose install Compose commands, not source-checkout ones', async () => {
+    mockPortOpen.mockImplementation(async (port) => port === 3002)
+    mockHttpHealth.mockImplementation(async () => false)
+    mockPgProbe.mockResolvedValueOnce({
+      ok: true,
+      pgvectorAvailable: true,
+      migrations: { applied: null, journal: null },
+    })
+
+    const findings = await runChecks({ ...rootContext(values), live: true }, ['live'])
+    const fixes = findings.flatMap((finding) => (finding.fix ? [finding.fix] : []))
+
+    expect(fixes).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('npx sim-setup start'),
+        expect.stringContaining('npx sim-setup logs'),
+      ])
+    )
+    expect(fixes.join('\n')).not.toMatch(/bun run|dev server/)
   })
 })
 
@@ -159,5 +731,16 @@ describe('doctor --fix on env files', () => {
     writeFiles({ sim: `DB_USER=alice\n${line}`, realtime: '', db: line })
 
     expect(await fixConsistency()).toBeUndefined()
+  })
+
+  it('names the packages/db example a missing db env file is seeded from', async () => {
+    writeFiles({ sim: 'DATABASE_URL=postgresql://localhost/sim\n', realtime: '', db: '' })
+    rmSync(files.db)
+
+    const findings = await runChecks(loadCheckContext(false), ['files'])
+
+    expect(findings.find((finding) => finding.message.includes('packages/db/.env'))?.fix).toBe(
+      'run doctor --fix to seed it from packages/db/.env.example + apps/sim/.env'
+    )
   })
 })

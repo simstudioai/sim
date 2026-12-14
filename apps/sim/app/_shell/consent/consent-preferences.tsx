@@ -5,10 +5,8 @@ import { Label, Switch } from '@sim/emcn-legacy'
 import { CONSENT_CATEGORY_COPY } from '@/lib/consent/copy'
 
 /**
- * Inline link chrome for the consent surfaces, matching `PROSE_TYPE.link` on the
- * legal pages. Copied rather than imported because both consumers sit outside
- * the landing route group that owns that token, and defined here — the module
- * they already share — so the copy exists once.
+ * Inline link chrome for the consent surfaces, defined here — the module both
+ * consumers already share — so it exists once.
  */
 export const CONSENT_LINK_CLASS =
   'text-[var(--text-primary)] underline underline-offset-2 transition-colors hover:text-[var(--text-body)]'

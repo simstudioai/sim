@@ -11,9 +11,9 @@ import {
   type SteerV2Request,
   SteerV2Response,
 } from '@/lib/mothership/generated/protocol'
-import { TraceAttr } from '@/lib/mothership/generated/trace-attributes-v1'
-import { fetchGo } from '@/lib/mothership/request/go/fetch'
+import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { mothershipRequestHeaders } from '@/lib/mothership/request/headers'
+import { fetchWorker } from '@/lib/mothership/request/worker/fetch'
 import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
 
 const logger = createLogger('MothershipSteer')
@@ -39,13 +39,13 @@ const CAPACITY_RETRY_DELAYS_MS = [250, 500, 1000]
  * - `refused`: no run holds it: the worker does not know the run, stayed at its
  *   pending-input capacity, reached the run's image limit, cannot take its
  *   context (`steering_scope`), has no durable steering, or answered outside
- *   the contract (`goStatus`).
+ *   the contract (`workerStatus`).
  */
 type StreamSteeringResult =
   | { status: 'queued' }
   | { status: 'applied'; eventSeq?: number; textOffset?: number }
   | { status: 'not_applied' }
-  | { status: 'refused'; goStatus: number }
+  | { status: 'refused'; workerStatus: number }
 
 interface SteeringRequest {
   streamId: string
@@ -107,7 +107,7 @@ export async function requestStreamSteering(
         streamId: params.streamId,
         steeringId: params.steeringId,
       })
-      return { status: 'refused', goStatus: response.status }
+      return { status: 'refused', workerStatus: response.status }
     }
     const disposition = parsed.data
     if (disposition.status !== 'applied') return { status: disposition.status }
@@ -131,7 +131,7 @@ export async function requestStreamSteering(
     code === 'steering_scope' ||
     ((response.status === 404 || response.status === 405) && !code)
   ) {
-    return { status: 'refused', goStatus: response.status }
+    return { status: 'refused', workerStatus: response.status }
   }
   if (response.status === 400) {
     throw new OrchestrationError('validation', 'This message cannot steer the running turn.')
@@ -179,7 +179,8 @@ export async function requestSteeringDisposition(params: {
     messageId: params.streamId,
     steeringId: params.steeringId,
   }
-  const post = () => postToWorker(url, body, params, 'sim → go /api/streams/steer/v2/disposition')
+  const post = () =>
+    postToWorker(url, body, params, 'sim → worker /api/streams/steer/v2/disposition')
   let response = await post()
   let code = await failureCode(response)
   for (const delayMs of TARGET_MISSING_RETRY_DELAYS_MS) {
@@ -217,7 +218,7 @@ function postSteering(url: string, params: SteeringRequest): Promise<Response> {
     ...(context?.length ? { context } : {}),
     ...(assistantImages?.length ? { assistantImages } : {}),
   }
-  return postToWorker(url, body, params, 'sim → go /api/streams/steer/v2')
+  return postToWorker(url, body, params, 'sim → worker /api/streams/steer/v2')
 }
 
 function postToWorker(
@@ -226,7 +227,7 @@ function postToWorker(
   params: { streamId: string; chatId: string; timeoutMs?: number; otelContext?: Context },
   spanName: string
 ): Promise<Response> {
-  return fetchGo(url, {
+  return fetchWorker(url, {
     method: 'POST',
     headers: mothershipRequestHeaders(),
     signal: AbortSignal.timeout(params.timeoutMs ?? DEFAULT_STEER_TIMEOUT_MS),

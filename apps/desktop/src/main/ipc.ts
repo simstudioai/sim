@@ -10,19 +10,27 @@ import {
   isCurrentBrowserToolName,
 } from '@sim/browser-protocol'
 import {
+  type BrowserBringBackResult,
   ComputerUseError,
   type ComputerUseToolFailure,
   type DesktopExecutorDevice,
+  type DesktopMeetingActionResult,
+  type DesktopMeetingPolicy,
+  type DesktopMeetingStart,
   type DesktopNotificationPayload,
   type DesktopServerChangeResult,
   type DesktopServerConfiguration,
   type DesktopUpdateState,
   type DesktopWindowState,
   type DesktopZoomPercent,
+  isComputerUsePermission,
   isDesktopAppearanceTheme,
   isDesktopScopeId,
   isDesktopZoomPercent,
+  isMeetingShortcut,
+  isMeetingShortcutAction,
   isPendingDesktopScopeId,
+  isQuickChatShortcut,
 } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import {
@@ -62,6 +70,7 @@ import {
   findInActiveTab,
   focusPageForUser,
   getBrowserDownloadsState,
+  noteFindKeyFromPage,
   peekTabsState,
   reorderTab,
   setBrowserAppTheme,
@@ -98,18 +107,26 @@ import type { DesktopSettingsService } from '@/main/desktop-settings'
 import { isDesktopPreferenceKey } from '@/main/desktop-settings'
 import { hasRecentDeliberateInput, hasRecentDiscreteInput } from '@/main/input-activity'
 import type { LocalFilePermissions } from '@/main/local-file-permissions'
-import { executeLocalFileRequest } from '@/main/local-files'
+import { executeLocalFileRequest, localFileErrorMessage } from '@/main/local-files'
 import type { LocalFileAccess, LocalFilesystemService } from '@/main/local-filesystem'
+import type { Meetings } from '@/main/meetings/feature'
 import { isAppOrigin, openExternalSafe } from '@/main/navigation'
 import type { ScopedEventRouter } from '@/main/scoped-event-router'
 import type { TerminalRegistry } from '@/main/terminal/registry'
 import { findCachedTerminalThemeProfile, listTerminalThemeProfiles } from '@/main/terminal-themes'
+import { type DesktopFeatures, desktopFeatures } from '@/shared/platform-features'
 
 const logger = createLogger('DesktopIpc')
 
 /** Workspace/chat ids are opaque tokens; anything else never reaches a URL. */
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
 const TERMINAL_WRITE_CHUNK_CHARACTERS = 64 * 1024
+const BRING_BACK_DENIED: BrowserBringBackResult = {
+  cookiesImported: 0,
+  cookiesSkipped: 0,
+  error: 'unknown',
+  retired: false,
+}
 
 function writeTerminalText(
   terminal: TerminalRegistry,
@@ -139,8 +156,13 @@ const MICROPHONE_SETTINGS_URLS: Partial<Record<NodeJS.Platform, string>> = {
   win32: 'ms-settings:privacy-microphone',
 }
 
+const CALL_AUDIO_SETTINGS_URL =
+  'x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture'
+const UNKNOWN_MEETING_POLICY: DesktopMeetingPolicy = { canRecord: true }
+const MEETING_REFUSED: DesktopMeetingActionResult = { ok: false, reason: 'failed' }
+
 /** Opens the native microphone privacy pane without accepting a renderer-provided URL. */
-export async function openMicrophoneSettings(
+async function openMicrophoneSettings(
   platform: NodeJS.Platform = process.platform
 ): Promise<boolean> {
   const settingsUrl = MICROPHONE_SETTINGS_URLS[platform]
@@ -170,7 +192,7 @@ function isDesktopToolCallId(raw: unknown): raw is string {
   return typeof raw === 'string' && raw.length >= 1 && raw.length <= 256
 }
 
-export interface OAuthConnectScope {
+interface OAuthConnectScope {
   sourceRequestId?: string
   workspaceId?: string
   credentialId?: string
@@ -183,7 +205,7 @@ export interface OAuthConnectScope {
  * scope must be an object whose ids are opaque tokens (they are embedded into
  * the /desktop/connect URL). Returns undefined for malformed payloads.
  */
-export function parseOAuthConnectScope(raw: unknown): OAuthConnectScope | undefined {
+function parseOAuthConnectScope(raw: unknown): OAuthConnectScope | undefined {
   if (raw === undefined || raw === null) {
     return {}
   }
@@ -230,7 +252,7 @@ export function parseOAuthConnectScope(raw: unknown): OAuthConnectScope | undefi
  * `NaN <= 0` is false, so a bare typeof check lets an unfinite value through
  * every downstream positivity guard untouched.
  */
-export function isPositiveFinite(value: unknown): value is number {
+function isPositiveFinite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
 }
 
@@ -241,12 +263,12 @@ export function isPositiveFinite(value: unknown): value is number {
  * `> 0` and floors to 0, and a zero-column pty is either a broken shell or a
  * spawn failure. The floor of one cell is applied here so every caller gets it.
  */
-export function toCellCount(value: unknown, fallback: number): number {
+function toCellCount(value: unknown, fallback: number): number {
   return isPositiveFinite(value) ? Math.max(1, Math.floor(value)) : fallback
 }
 
 /** Validates a renderer-reported panel rect (finite numbers or explicit null). */
-export function parsePanelBounds(
+function parsePanelBounds(
   raw: unknown
 ): { x: number; y: number; width: number; height: number } | null | undefined {
   if (raw === null) {
@@ -273,7 +295,7 @@ export function parsePanelBounds(
  * the panel falls back to the measured rect alone — an anchor is an
  * optimization, never a requirement.
  */
-export function parsePanelAnchor(raw: unknown): BrowserPanelAnchor | undefined {
+function parsePanelAnchor(raw: unknown): BrowserPanelAnchor | undefined {
   if (!isRecordLike(raw)) {
     return undefined
   }
@@ -316,7 +338,7 @@ function parseMenuAnchor(raw: unknown): { x: number; y: number } | null {
   return { x, y }
 }
 
-export function parseDesktopNotificationPayload(raw: unknown): DesktopNotificationPayload | null {
+function parseDesktopNotificationPayload(raw: unknown): DesktopNotificationPayload | null {
   if (typeof raw !== 'object' || raw === null) {
     return null
   }
@@ -345,6 +367,13 @@ export function parseDesktopNotificationPayload(raw: unknown): DesktopNotificati
     ...(route !== undefined ? { route } : {}),
     ...(background === true ? { background: true } : {}),
   }
+}
+
+function parseMeetingStart(raw: unknown): DesktopMeetingStart | null {
+  if (!isRecordLike(raw)) return null
+  const { organizationId, takeover } = raw
+  if (typeof organizationId !== 'string' || !ID_PATTERN.test(organizationId)) return null
+  return { organizationId, takeover: takeover === true }
 }
 
 export interface IpcDeps {
@@ -386,6 +415,8 @@ export interface IpcDeps {
     ) => boolean
   }
   beginOAuthConnect: (providerId: string, scope: OAuthConnectScope) => Promise<boolean>
+  /** A page of Sim's is about to sign the person out. */
+  expectSignOut: () => void
   prepareSourceConnect: () => string
   cancelSourceConnect: (requestId: string) => boolean
   updates: {
@@ -400,6 +431,12 @@ export interface IpcDeps {
   }
   /** The device a new chat turn may bind to, or null while Sim has not enabled one. */
   getExecutorDevice: () => Promise<DesktopExecutorDevice | null>
+  /** Absent where the platform cannot record meetings. */
+  meetings?: Meetings
+  /** Selects the {@link desktopFeatures} whose channels are registered. Defaults to the host. */
+  platform?: NodeJS.Platform
+  /** The OS version those features depend on. Defaults to the host's. */
+  osVersion?: string
 }
 
 /**
@@ -427,6 +464,12 @@ type ChannelFeature = 'browser' | 'terminal'
 
 interface ChannelSpecBase {
   gate: ChannelGate
+  /**
+   * The platform feature the channel belongs to; absent when every platform has it. The preload
+   * omits these surfaces where the platform lacks them, and main never registers the channel
+   * there, so a renderer that calls one anyway finds no handler.
+   */
+  platformFeature?: keyof DesktopFeatures
   passSender?: boolean
   requires?: ChannelFeature
   /** Account-bearing storage must be readable and writable before this channel can run. */
@@ -716,6 +759,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'computer-use:get-activity': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'computerUse',
       requiresAccountData: true,
       denied: null,
       handler: () => deps.computerUse?.getActivity() ?? null,
@@ -723,6 +767,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'computer-use:status': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'computerUse',
       requiresAccountData: true,
       denied: null,
       handler: () => deps.computerUse?.getStatus(),
@@ -730,6 +775,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'computer-use:set-enabled': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'computerUse',
       requiresAccountData: true,
       needsUserActivation: true,
       denied: null,
@@ -742,11 +788,12 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'computer-use:request-permission': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'computerUse',
       requiresAccountData: true,
       needsUserActivation: true,
       denied: null,
       handler: (permission) => {
-        if (permission !== 'accessibility' && permission !== 'screenCapture')
+        if (!isComputerUsePermission(permission))
           throw new Error('Unknown Computer Use permission.')
         return deps.computerUse?.requestPermission(permission)
       },
@@ -754,6 +801,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'computer-use:set-ask-for-apps': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'computerUse',
       requiresAccountData: true,
       needsUserActivation: true,
       denied: null,
@@ -766,6 +814,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'computer-use:list-permissions': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'computerUse',
       requiresAccountData: true,
       denied: [],
       handler: () => deps.computerUse?.listAppPermissions() ?? [],
@@ -773,6 +822,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'computer-use:revoke-app': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'computerUse',
       requiresAccountData: true,
       needsUserActivation: true,
       denied: undefined,
@@ -785,6 +835,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'computer-use:cancel': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'computerUse',
       denied: undefined,
       handler: (toolCallId) => {
         if (toolCallId !== undefined && !isDesktopToolCallId(toolCallId))
@@ -795,6 +846,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'computer-use:execute-tool': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'computerUse',
       requiresAccountData: true,
       denied: undefined,
       handler: (scopeId, toolCallId, params) => {
@@ -897,6 +949,108 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       denied: null,
       handler: () => deps.getExecutorDevice(),
     },
+    'meetings:get-recording': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: null,
+      handler: () => deps.meetings?.getRecording() ?? null,
+    },
+    'meetings:get-policy': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: UNKNOWN_MEETING_POLICY,
+      handler: (organizationId) =>
+        deps.meetings && typeof organizationId === 'string' && ID_PATTERN.test(organizationId)
+          ? deps.meetings.readPolicy(organizationId)
+          : UNKNOWN_MEETING_POLICY,
+    },
+    'meetings:start': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      needsUserActivation: true,
+      denied: MEETING_REFUSED,
+      handler: (raw) => {
+        const input = parseMeetingStart(raw)
+        return input && deps.meetings ? deps.meetings.record(input) : MEETING_REFUSED
+      },
+    },
+    'meetings:resume': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      needsUserActivation: true,
+      denied: MEETING_REFUSED,
+      handler: () => deps.meetings?.resume() ?? MEETING_REFUSED,
+    },
+    'meetings:pause': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: undefined,
+      handler: () => deps.meetings?.pause(),
+    },
+    'meetings:stop': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: undefined,
+      handler: () => deps.meetings?.stop(),
+    },
+    'meetings:keep-recording': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: undefined,
+      handler: () => deps.meetings?.keepRecording(),
+    },
+    'meetings:flush': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: undefined,
+      handler: () => deps.meetings?.flush(),
+    },
+    'meetings:open-window': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: undefined,
+      handler: () => deps.meetings?.openWindow(),
+    },
+    'meetings:retry-track': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: undefined,
+      handler: (track) => {
+        if (track === 'me' || track === 'others') deps.meetings?.retryTrack(track)
+      },
+    },
+    'meetings:open-call-audio-settings': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: false,
+      handler: () =>
+        shell.openExternal(CALL_AUDIO_SETTINGS_URL).then(
+          () => true,
+          () => false
+        ),
+    },
     'desktop:settings:get': {
       kind: 'invoke',
       gate: 'app-origin',
@@ -912,6 +1066,16 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         isDesktopPreferenceKey(key) && typeof value === 'boolean'
           ? deps.settings.setPreference(key, value)
           : deps.settings.getPreferences(),
+    },
+    'desktop:settings:set-meeting-shortcut': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      denied: null,
+      handler: (action, shortcut) => {
+        if (!isMeetingShortcutAction(action)) return null
+        if (shortcut !== null && !isMeetingShortcut(action, shortcut)) return null
+        return deps.settings.setMeetingShortcut(action, shortcut)
+      },
     },
     'desktop:settings:set-browser-search-suggestions': {
       kind: 'invoke',
@@ -940,6 +1104,15 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       handler: (enabled) =>
         typeof enabled === 'boolean'
           ? deps.settings.setPreventSleepWhileRunning(enabled)
+          : deps.settings.getPreferences(),
+    },
+    'desktop:settings:set-quick-chat-shortcut': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      denied: null,
+      handler: (shortcut) =>
+        shortcut === null || isQuickChatShortcut(shortcut)
+          ? deps.settings.setQuickChatShortcut(shortcut)
           : deps.settings.getPreferences(),
     },
     'desktop:settings:set-appearance': {
@@ -984,6 +1157,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'terminal-themes:list-profiles': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'terminalThemes',
       requires: 'terminal',
       denied: [],
       handler: () => listTerminalThemeProfiles(),
@@ -991,6 +1165,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'terminal-themes:select-profile': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'terminalThemes',
       requires: 'terminal',
       needsUserActivation: true,
       denied: null,
@@ -1023,6 +1198,11 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       gate: 'app-origin',
       denied: { status: 'idle' },
       handler: () => deps.updates.getState(),
+    },
+    'desktop:signing-out': {
+      kind: 'send',
+      gate: 'app-origin',
+      handler: () => deps.expectSignOut(),
     },
     'desktop:updates:check': {
       kind: 'send',
@@ -1483,6 +1663,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'browser-import:list-profiles': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'browserImport',
       requires: 'browser',
       denied: [],
       handler: () => listChromeImportProfiles(),
@@ -1490,6 +1671,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'browser-import:cookies': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'browserImport',
       requires: 'browser',
       needsUserActivation: true,
       denied: { cookiesImported: 0, cookiesSkipped: 0, error: 'unknown' },
@@ -1506,6 +1688,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'browser-import:all': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'browserImport',
       requires: 'browser',
       needsUserActivation: true,
       denied: {
@@ -1541,6 +1724,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'browser-import:continue-sign-in': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'browserImport',
       requires: 'browser',
       passSender: true,
       needsUserActivation: true,
@@ -1556,18 +1740,27 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     },
     // Imports the chat's pending sign-in, then reopens the handed-off page
     // through the omnibox's navigation path, or in a new tab if it was closed.
+    // The handoff stays pending, so a later bring-back reopens it again.
     'browser-import:bring-sign-in-back': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'browserImport',
       requires: 'browser',
       passSender: true,
       needsUserActivation: true,
-      denied: { cookiesImported: 0, cookiesSkipped: 0, error: 'unknown' },
+      denied: BRING_BACK_DENIED,
       handler: async (sender, rawScope) => {
-        const scopeId = activeRendererScope(browserScopeBySender, sender as WebContents, rawScope)
-        if (!scopeId) return { cookiesImported: 0, cookiesSkipped: 0, error: 'unknown' }
-        const { result, handoff, current } = await bringSignInBack(scopeId)
-        if (!handoff || !current || result.cookiesImported === 0) return result
+        const requestScopeId = activeRendererScope(
+          browserScopeBySender,
+          sender as WebContents,
+          rawScope
+        )
+        if (!requestScopeId) {
+          return BRING_BACK_DENIED
+        }
+        // The chat's id may have migrated while the import ran; reopen in the one it has now.
+        const { result, handoff, scopeId } = await bringSignInBack(requestScopeId)
+        if (!handoff || !scopeId || result.cookiesImported === 0) return result
         const tabOpen = withBrowserScope(scopeId, () =>
           peekTabsState().tabs.some(({ tabId }) => tabId === handoff.tabId)
         )
@@ -1588,6 +1781,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'browser-import:cancel-sign-in': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'browserImport',
       requires: 'browser',
       passSender: true,
       denied: undefined,
@@ -1599,6 +1793,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'browser-import:pending-sign-in': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'browserImport',
       requires: 'browser',
       passSender: true,
       denied: null,
@@ -1658,6 +1853,19 @@ export function registerIpcHandlers(deps: IpcDeps): void {
               }
             : null,
         })
+      },
+    },
+    // The browser preload's word on whether the page kept the user's find key. Main acts on it
+    // only while that keypress is pending, so a page can at most decline Sim's find bar.
+    'browser-agent:find-key': {
+      kind: 'send',
+      gate: 'browser-page',
+      deviationReason:
+        'the isolated browser preload reports whether its page handled the find key; app renderers have no page to report on',
+      requires: 'browser',
+      passSender: true,
+      handler: (sender, handled) => {
+        if (typeof handled === 'boolean') noteFindKeyFromPage(sender as WebContents, handled)
       },
     },
     'browser-credentials:fill-result': {
@@ -1742,6 +1950,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'browser-import:sites': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'browserImport',
       requiresAccountData: true,
       deviationReason:
         'a read of already-imported data; settings lists these hosts to show what an import brought over, which is what you look at while deciding whether to enable the browser',
@@ -1764,6 +1973,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'browser-credentials:copy': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'passwordCopy',
       deviationReason:
         'OS-authenticated password copying does not require an active browser surface',
       requiresAccountData: true,
@@ -1794,6 +2004,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     'browser-credentials:import': {
       kind: 'invoke',
       gate: 'app-origin',
+      platformFeature: 'browserImport',
       deviationReason:
         "unlike its siblings this WRITES new credentials by driving the embedded browser's import path, so it needs the surface the rest of the family deliberately does without",
       requires: 'browser',
@@ -2231,7 +2442,10 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     args: readonly unknown[]
   ): boolean => (typeof requirement === 'function' ? requirement(args) : requirement === true)
 
+  const features = desktopFeatures(deps.platform ?? process.platform, deps.osVersion)
+
   for (const [channel, spec] of Object.entries(channels)) {
+    if (spec.platformFeature && !features[spec.platformFeature]) continue
     if (spec.kind === 'invoke') {
       ipcMain.handle(channel, async (event, ...args) => {
         if (
@@ -2454,7 +2668,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
             })
             return await spec.handler(event.sender, request, authorization, access)
           } catch (error) {
-            return { ok: false, error: getErrorMessage(error) }
+            return { ok: false, error: localFileErrorMessage(error) }
           } finally {
             controllers.delete(controller)
             if (controllers.size === 0) activeLocalFiles.delete(key)

@@ -99,3 +99,21 @@ export function toWorkspaceFileFolderPathView(folder: {
     updatedAt: folder.updatedAt.toISOString(),
   }
 }
+
+/**
+ * A workspace file's path as workspace source names it (`files/<path>`, `file('<path>')`): its
+ * folder names, then its name. `null` when its folder path cannot be read or a name in it holds a
+ * slash, since no slash-separated path then names the file.
+ */
+export function workspaceFileSourcePath(file: {
+  folderPath?: string | null
+  name: string
+}): string | null {
+  let segments: string[]
+  try {
+    segments = [...parseWorkspaceFileFolderDisplayPath(file.folderPath ?? ''), file.name]
+  } catch {
+    return null
+  }
+  return segments.some((segment) => segment.includes('/')) ? null : segments.join('/')
+}

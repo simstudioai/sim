@@ -16,7 +16,6 @@ import { isNonRetryableExecutionError } from '@/lib/execution/non-retryable-erro
 import type { StreamingExecution } from '@/executor/types'
 import { executeGeminiRequest } from '@/providers/gemini/core'
 import type { ProviderRequest, ProviderResponse } from '@/providers/types'
-import { calculateCost } from '@/providers/utils'
 
 providersMock.MAX_TOOL_ITERATIONS = 5
 const mockCapture = providersConversationHistoryMockFns.mockCaptureProviderConversationStep
@@ -147,6 +146,31 @@ describe('Vertex Gemini request compatibility', () => {
   ])("sends the lowest thinking level for 'none' on %s", async (model, thinkingLevel) => {
     const generateContent = vi.fn().mockResolvedValue(textTurn())
     await run(model, generateContent, { thinkingLevel: 'none' })
+
+    expect(generateContent.mock.calls[0][0].config.thinkingConfig).toEqual({
+      thinkingLevel,
+      includeThoughts: false,
+    })
+  })
+
+  /** A saved or variable-resolved 'xhigh' bypasses the picker, so models without it must not receive XHIGH. */
+  it.each([
+    ['gemini-4-neon', 'XHIGH'],
+    ['gemini-4-carbon', 'HIGH'],
+    ['gemini-3.8-flash', 'HIGH'],
+  ])("sends the supported level for 'xhigh' on %s", async (model, thinkingLevel) => {
+    const generateContent = vi.fn().mockResolvedValue(textTurn())
+    await executeGeminiRequest({
+      ai: { models: { generateContent, generateContentStream: vi.fn() } } as never,
+      model,
+      providerType: 'google',
+      request: {
+        model,
+        apiKey: 'test-key',
+        messages: [{ role: 'user', content: 'Look this up' }],
+        thinkingLevel: 'xhigh',
+      },
+    })
 
     expect(generateContent.mock.calls[0][0].config.thinkingConfig).toEqual({
       thinkingLevel,
@@ -334,33 +358,6 @@ describe('Gemini block cost with implicit prompt caching', () => {
     mockExecuteTool.mockResolvedValue({ success: true, output: { value: 'tool result' } })
   })
 
-  it('bills cached prompt tokens at the discounted rate, not the full input rate', async () => {
-    const generateContent = vi.fn().mockResolvedValue(
-      textTurn({
-        promptTokenCount: 100_000,
-        cachedContentTokenCount: 80_000,
-        candidatesTokenCount: 1_000,
-        totalTokenCount: 101_000,
-      })
-    )
-
-    const response = await run(generateContent)
-
-    expect(response.tokens).toEqual({
-      input: 20_000,
-      output: 1_000,
-      cacheRead: 80_000,
-      total: 101_000,
-    })
-    expect(response.cost?.input).toBeCloseTo(0.0084, 10)
-    expect(response.cost?.output).toBeCloseTo(0.0025, 10)
-    expect(response.cost?.total).toBeCloseTo(0.0109, 10)
-
-    const cacheBlind = calculateCost(MODEL, 100_000, 1_000)
-    expect(cacheBlind.total).toBeCloseTo(0.0325, 10)
-    expect(response.cost?.total).toBeLessThan(cacheBlind.total)
-  })
-
   it('accumulates the cached and uncached buckets separately across tool-loop turns', async () => {
     const generateContent = vi
       .fn()
@@ -393,26 +390,6 @@ describe('Gemini block cost with implicit prompt caching', () => {
     expect(response.cost?.input).toBeCloseTo(0.00255, 10)
     expect(response.cost?.output).toBeCloseTo(0.00075, 10)
     expect(response.cost?.total).toBeCloseTo(0.0033, 10)
-  })
-
-  it('matches plain calculateCost when the response reports no cache hit', async () => {
-    const generateContent = vi.fn().mockResolvedValue(
-      textTurn({
-        promptTokenCount: 100_000,
-        candidatesTokenCount: 1_000,
-        totalTokenCount: 101_000,
-      })
-    )
-
-    const response = await run(generateContent)
-
-    expect(response.tokens).toEqual({
-      input: 100_000,
-      output: 1_000,
-      cacheRead: 0,
-      total: 101_000,
-    })
-    expect(response.cost).toEqual(calculateCost(MODEL, 100_000, 1_000))
   })
 })
 

@@ -5,11 +5,14 @@ import { RESOLVED_SECRET_PROVENANCE_FIELD } from '@/lib/execution/private-tool-m
 export const sttProviders = ['whisper', 'deepgram', 'elevenlabs', 'assemblyai', 'gemini'] as const
 const MISSING_STT_FIELDS_ERROR = 'Missing required fields: provider and apiKey'
 
-export const sttUserFileSchema = userFileSchema.extend({
+const sttUserFileSchema = userFileSchema.extend({
   type: z.string().optional().default(''),
 })
 
-export const sttUserFileInputSchema = z.union([sttUserFileSchema, z.array(sttUserFileSchema)])
+const sttUserFileInputSchema = z.union([sttUserFileSchema, z.array(sttUserFileSchema)])
+
+/** The model the Gemini transcription path runs when the call names none. */
+export const DEFAULT_GEMINI_STT_MODEL = 'gemini-2.5-flash'
 
 export const sttOperationInputSchema = z
   .object({

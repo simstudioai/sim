@@ -1280,7 +1280,10 @@ async function exerciseViewport(
         await expect(navigation).toBeVisible()
         await capture(page, `${browserName}-phone-standalone-settings`)
         await navigation.getByRole('button', { name: 'Sim home', exact: true }).tap()
-        await page.waitForURL((url) => url.pathname === '/' && url.searchParams.has('home'), {
+        // Self-hosted has no public homepage, so a signed-in viewer lands back in the app.
+        // Wait for the landing route itself: `/workspace/<id>` still redirects to it, and that
+        // redirect would interrupt the next test's navigation.
+        await page.waitForURL(`${baseUrl.origin}/workspace/${workspaceId}/home`, {
           waitUntil: 'load',
           timeout: 120_000,
         })

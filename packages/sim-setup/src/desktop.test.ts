@@ -2,14 +2,15 @@ import { describe, expect, it, vi } from 'vitest'
 import { probeDownload, resolveDeploymentUrl, sanitizeForTerminal } from './desktop'
 import { SetupError } from './errors'
 
-const ASSET = 'https://github.com/simstudioai/sim/releases/download/v1.2.3/Sim-1.2.3-universal.dmg'
-
 function source(appUrl?: string, label = 'configuration') {
   return {
     label,
     values: appUrl ? new Map([['NEXT_PUBLIC_APP_URL', appUrl]]) : new Map<string, string>(),
   }
 }
+
+const MAC = { label: 'macOS', installerExtensions: ['.dmg', '.zip'] }
+const WINDOWS = { label: 'Windows', installerExtensions: ['.exe'] }
 
 function respond(status: number, headers: Record<string, string> = {}): typeof fetch {
   return vi.fn(async () => new Response(null, { status, headers })) as unknown as typeof fetch
@@ -35,6 +36,7 @@ describe('probeDownload', () => {
 
     const result = await probeDownload(
       'https://sim.example.com/x',
+      MAC,
       respond(302, { location: hostile })
     )
 
@@ -45,14 +47,23 @@ describe('probeDownload', () => {
     })
   })
 
-  it('does not follow the redirect', async () => {
-    const impl = respond(302, { location: ASSET })
-    await probeDownload('https://sim.example.com/x', impl)
-
-    expect(impl).toHaveBeenCalledWith(
-      'https://sim.example.com/x',
-      expect.objectContaining({ redirect: 'manual' })
+  // A deployment older than Windows support ignores ?platform=windows and
+  // redirects to the macOS DMG.
+  it('refuses a macOS installer resolved for Windows', async () => {
+    const result = await probeDownload(
+      'https://sim.example.com/api/desktop/update/download?platform=windows',
+      WINDOWS,
+      respond(302, {
+        location:
+          'https://github.com/simstudioai/sim/releases/download/v1.2.3/Sim-1.2.3-universal.dmg',
+      })
     )
+
+    expect(result).toEqual({
+      status: 'wrong-platform',
+      platform: 'Windows',
+      installerName: 'Sim-1.2.3-universal.dmg',
+    })
   })
 })
 

@@ -1,4 +1,10 @@
 import { spawn, spawnSync } from 'node:child_process'
+import {
+  type DeploymentSetting,
+  deploymentSettingKeys,
+  isGeneratedSetting,
+} from '@sim/deployment-config/deployment-settings'
+import { isHexEncryptionKey } from '@sim/security/encryption'
 import { getErrorMessage } from '@sim/utils/errors'
 import { KNOWLEDGE_EMBEDDINGS_SETUP } from '../capability-config'
 import { getCapabilitySetupFields, stageCapabilitySetupTransition } from '../capability-setup'
@@ -15,7 +21,7 @@ import {
   promptKnowledgeEmbeddings,
 } from '../steps'
 import { glyph, theme } from '../theme'
-import { APP_SIGNUP_URL, APP_URL } from '../urls'
+import { APP_URL, signupUrl } from '../urls'
 
 const RELEASE = 'sim-dev'
 const NAMESPACE = 'sim-dev'
@@ -284,9 +290,39 @@ async function helmInstall(
   }
 }
 
+interface ImageValues {
+  image?: { tag?: string; digest?: string }
+}
+
 interface ReleaseValues {
-  app?: { env?: Record<string, string> }
+  app?: ImageValues & { env?: Record<string, string> }
+  realtime?: ImageValues
+  migrations?: ImageValues
   postgresql?: { auth?: { password?: string } }
+}
+
+/**
+ * `--set` flags pinning the app, realtime, and migrations images. A checkout's chart carries a
+ * deliberately stale appVersion, so without them the release would run old images. A digest or
+ * tag the existing release already pins is kept (a digest overrides any tag in the chart).
+ * An unpinned realtime or migrations image follows the app's pinned tag, so the three stay on one
+ * release. `latest` is pulled on every start, or nodes would keep the image they cached and never
+ * see a newer build. Tags go through `--set-string` so a numeric-looking tag stays a string.
+ */
+export function imageTagArgs(values: ReleaseValues | null): string[] {
+  const appTag = values?.app?.image?.tag
+  const releaseTag = appTag && appTag !== 'latest' ? appTag : 'latest'
+  return (['app', 'realtime', 'migrations'] as const).flatMap((component) => {
+    const image = values?.[component]?.image
+    if (image?.digest) {
+      const args = ['--set-string', `${component}.image.digest=${image.digest}`]
+      return image.tag ? [...args, '--set-string', `${component}.image.tag=${image.tag}`] : args
+    }
+    const pinned = image?.tag
+    const tag = pinned && pinned !== 'latest' ? pinned : releaseTag
+    const args = ['--set-string', `${component}.image.tag=${tag}`]
+    return tag === 'latest' ? [...args, '--set', `${component}.image.pullPolicy=Always`] : args
+  })
 }
 
 function existingReleaseValues(context: string): ReleaseValues | null {
@@ -298,30 +334,55 @@ function existingReleaseValues(context: string): ReleaseValues | null {
   ) as ReleaseValues
 }
 
+const generatedAppSetting = (setting: DeploymentSetting) =>
+  isGeneratedSetting(setting) && setting.services.includes('app')
+
 /**
- * The previous release's secrets, or `null` when any are missing — a partial set
- * cannot be reused, since regenerating only some of them invalidates sessions
- * and stored credentials encrypted under the originals.
+ * Generated secrets the app refuses to start without. They are reused as a set, together with the
+ * database password: regenerating only some of them invalidates sessions and stored credentials
+ * encrypted under the originals.
  */
-function reusableSecrets(values: ReleaseValues | null): Record<string, string> | null {
+const REQUIRED_SECRET_KEYS = deploymentSettingKeys(
+  (setting) => generatedAppSetting(setting) && setting.required
+)
+
+/** Optional generated secrets: each is kept when the release has it and generated when not. */
+const OPTIONAL_SECRET_KEYS = deploymentSettingKeys(
+  (setting) => generatedAppSetting(setting) && !setting.required
+)
+
+const HEX_KEY_KEYS = new Set<string>(deploymentSettingKeys((setting) => setting.kind === 'hexKey'))
+
+/**
+ * The secrets the release is installed with: the existing release's where it has them, generated
+ * otherwise. Throws when a kept encryption key is not the 64 hex characters the chart accepts,
+ * since replacing it would leave the data encrypted under it unreadable.
+ */
+export function releaseSecrets(values: ReleaseValues | null): {
+  secrets: Record<string, string>
+  reused: boolean
+} {
   const env = values?.app?.env ?? {}
   const password = values?.postgresql?.auth?.password
-  if (
-    !env.BETTER_AUTH_SECRET ||
-    !env.ENCRYPTION_KEY ||
-    !env.INTERNAL_API_SECRET ||
-    !env.CRON_SECRET ||
-    !password
-  ) {
-    return null
+  const reused = Boolean(password) && REQUIRED_SECRET_KEYS.every((key) => env[key])
+  const secrets: Record<string, string> = {}
+  for (const key of REQUIRED_SECRET_KEYS) {
+    secrets[key] = reused ? env[key] : generateSecret()
   }
-  return {
-    BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET,
-    ENCRYPTION_KEY: env.ENCRYPTION_KEY,
-    INTERNAL_API_SECRET: env.INTERNAL_API_SECRET,
-    CRON_SECRET: env.CRON_SECRET,
-    POSTGRES_PASSWORD: password,
+  for (const key of OPTIONAL_SECRET_KEYS) secrets[key] = env[key] || generateSecret()
+  secrets.POSTGRES_PASSWORD = reused && password ? password : generateSecret().slice(0, 24)
+
+  for (const [key, value] of Object.entries(secrets)) {
+    if (!HEX_KEY_KEYS.has(key) || value !== env[key] || isHexEncryptionKey(value)) continue
+    throw new SetupError(
+      `The existing ${RELEASE} release's ${key} is not 64 hex characters, so the chart would reject it.`,
+      [
+        `set app.env.${key} to its 64-hex-character form (openssl rand -hex 32 makes a new one, but data encrypted under the old key becomes unreadable)`,
+        `or start over with ${theme.command('npx sim-setup reset')}, which uninstalls the release`,
+      ]
+    )
   }
+  return { secrets, reused }
 }
 
 /**
@@ -345,14 +406,7 @@ export async function runK8sMode(detection: Detection): Promise<void> {
   const context = await ensureLocalContext(detection)
 
   const releaseValues = existingReleaseValues(context)
-  const reused = reusableSecrets(releaseValues)
-  const secrets = reused ?? {
-    BETTER_AUTH_SECRET: generateSecret(),
-    ENCRYPTION_KEY: generateSecret(),
-    INTERNAL_API_SECRET: generateSecret(),
-    CRON_SECRET: generateSecret(),
-    POSTGRES_PASSWORD: generateSecret().slice(0, 24),
-  }
+  const { secrets, reused } = releaseSecrets(releaseValues)
   if (reused) p.log.step('Reusing secrets from the existing release')
 
   // Before the key is minted: a half-set override mints against one environment
@@ -376,7 +430,7 @@ export async function runK8sMode(detection: Detection): Promise<void> {
     if (existing) appEnv[key] = existing
   }
   const remove = new Set<string>()
-  const embeddings = await promptKnowledgeEmbeddings(stagedVars, { containerized: true })
+  const embeddings = await promptKnowledgeEmbeddings(stagedVars, { deployment: 'kubernetes' })
   if (embeddings) {
     stageCapabilitySetupTransition(stagedVars, appEnv, remove, embeddings)
   }
@@ -399,6 +453,7 @@ export async function runK8sMode(detection: Detection): Promise<void> {
         './helm/sim/examples/values-development.yaml',
         '--values',
         '-',
+        ...imageTagArgs(releaseValues),
         '--wait',
         '--timeout',
         '15m',
@@ -412,17 +467,21 @@ export async function runK8sMode(detection: Detection): Promise<void> {
     throw new SetupError(getErrorMessage(error), [
       `pod status: ${theme.command(`kubectl --context ${shq(context)} -n ${NAMESPACE} get pods`)}`,
       `stuck pods: ${theme.command(`kubectl --context ${shq(context)} -n ${NAMESPACE} describe pod <name> | tail -20`)}`,
-      'ImagePullBackOff on ghcr.io/simstudioai/* usually means the chart appVersion tag was never published — check Chart.yaml against ghcr',
+      'ImagePullBackOff on ghcr.io/simstudioai/* usually means the image tag was never published — check app.image.tag against ghcr',
     ])
   }
   spin.stop('Release deployed, all pods ready')
 
   const testSpin = p.spinner()
   testSpin.start('Running helm test…')
-  const test = spawnSync('helm', ['test', RELEASE, '--kube-context', context, '-n', NAMESPACE], {
-    encoding: 'utf8',
-    cwd: ROOT,
-  })
+  const test = spawnSync(
+    'helm',
+    ['test', RELEASE, '--kube-context', context, '-n', NAMESPACE, '--timeout', '10m'],
+    {
+      encoding: 'utf8',
+      cwd: ROOT,
+    }
+  )
   if (test.status !== 0) {
     testSpin.stop(`${glyph.fail} helm test failed`)
     throw new SetupError(`helm test failed:\n${test.stdout}${test.stderr}`, [
@@ -434,7 +493,7 @@ export async function runK8sMode(detection: Detection): Promise<void> {
 
   p.note(
     [
-      `open ${APP_SIGNUP_URL} (needs both forwards below)`,
+      `open ${signupUrl()} (needs both forwards below)`,
       `pods:      kubectl --context ${shq(context)} -n ${NAMESPACE} get pods`,
       `app logs:  kubectl --context ${shq(context)} -n ${NAMESPACE} logs deploy/${RELEASE}-app --tail 50`,
       // Both, always: the app alone loads but the editor's socket has nothing to
@@ -472,7 +531,7 @@ export function forwardCommands(context: string): string[] {
  */
 async function offerPortForward(context: string): Promise<void> {
   const forward = await p.confirm({
-    message: `Port-forward now so you can open ${APP_SIGNUP_URL}?`,
+    message: `Port-forward now so you can open ${signupUrl()}?`,
     initialValue: true,
   })
   if (!forward) {

@@ -3,18 +3,23 @@ import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { ssoRegistrationInputSchema } from '@/ee/sso/lib/registration-input'
 
-export const ssoProvidersQuerySchema = z.object({
+const ssoProvidersQuerySchema = z.object({
   organizationId: z.string().min(1).optional(),
 })
 
-export const authProviderStatusResponseSchema = z.object({
+const authProviderStatusResponseSchema = z.object({
   githubAvailable: z.boolean(),
   googleAvailable: z.boolean(),
   microsoftAvailable: z.boolean(),
+  /**
+   * Whether `REGISTRATION_MODE` closes self-serve registration. The app reads the
+   * deployment shape instead; kept so a tab still running an older client keeps
+   * parsing this response during a rolling deploy.
+   */
   registrationDisabled: z.boolean(),
 })
 
-export const ssoRegistrationBodySchema = z.discriminatedUnion('providerType', [
+const ssoRegistrationBodySchema = z.discriminatedUnion('providerType', [
   ssoRegistrationInputSchema.options[0].omit({ organizationId: true }).extend({
     orgId: organizationIdSchema,
   }),

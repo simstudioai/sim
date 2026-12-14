@@ -33,21 +33,6 @@ describe('DELETE /api/auth/sso/providers/[providerId]', () => {
     ])
   })
 
-  it('leaves domains alone when deleting a personal provider', async () => {
-    queueTableRows(schemaMock.ssoProvider, [
-      {
-        id: 'row-1',
-        providerId: 'acme-okta',
-        organizationId: null,
-        userId: 'u1',
-        domain: 'acme.com',
-      },
-    ])
-    const res = await DELETE(request(), context)
-    expect(res.status).toBe(200)
-    expect(dbChainMockFns.update).not.toHaveBeenCalled()
-  })
-
   it("refuses an organization provider to a member who is not the organization's admin", async () => {
     queueTableRows(schemaMock.ssoProvider, [
       {

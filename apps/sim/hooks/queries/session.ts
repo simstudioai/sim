@@ -6,7 +6,7 @@ import {
 } from '@/lib/auth/session-response'
 import { sessionKeys } from '@/hooks/queries/utils/session-keys'
 
-export const SESSION_STALE_TIME = 5 * 60 * 1000
+const SESSION_STALE_TIME = 5 * 60 * 1000
 
 async function fetchSession(
   signal?: AbortSignal,
@@ -22,8 +22,8 @@ async function fetchSession(
 /**
  * Refreshes the canonical session cache from server truth.
  *
- * Better Auth's cookie cache may still contain the pre-mutation session, so
- * mutation flows that can change session fields must bypass it before updating
+ * Mutation flows that can change session fields read it fresh, bypassing Better
+ * Auth's session cookie cache should it ever be turned back on, before updating
  * the shared React Query entry.
  */
 export async function refreshSessionQuery(queryClient: QueryClient): Promise<AppSession> {
@@ -37,7 +37,7 @@ export async function refreshSessionQuery(queryClient: QueryClient): Promise<App
   return fresh
 }
 
-export const IMPERSONATION_REFETCH_INTERVAL = 60 * 1000
+const IMPERSONATION_REFETCH_INTERVAL = 60 * 1000
 
 /**
  * Reads the current Better Auth session via the client SDK.

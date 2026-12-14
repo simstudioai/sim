@@ -3,8 +3,11 @@ import { toRecord } from '@sim/utils/object'
 import { LRUCache } from 'lru-cache'
 import { z } from 'zod'
 import { coalesceLocally } from '@/lib/concurrency/singleflight'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import {
+  GOOGLE_DELEGATION_SERVICE_NAMES,
   GOOGLE_DELEGATION_SERVICES,
   GOOGLE_KEYLESS_SERVICES,
   GOOGLE_WORKLOAD_IDENTITY_SECRET_TYPE,
@@ -272,7 +275,7 @@ async function postJson(
 ): Promise<{ status: number; payload: Record<string, unknown> }> {
   let response: Response
   try {
-    response = await fetch(url, {
+    response = await outboundFetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...headers },
       body: JSON.stringify(body),
@@ -280,7 +283,8 @@ async function postJson(
       redirect: 'error',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
-  } catch {
+  } catch (error) {
+    if (isUnavailableFailure(error)) throw error
     throw new GoogleWorkloadIdentityError('Could not reach Google Cloud. Try again.')
   }
   const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>
@@ -290,18 +294,19 @@ async function postJson(
 /**
  * The HTTP status of a bearer-authorized GET, with the same redirect and
  * timeout guards as {@link postJson}. The body is discarded unread.
- * Undefined when Google could not be reached.
+ * Undefined when Google could not be reached; an unavailable egress route throws.
  */
 async function getStatus(url: string, bearer: string): Promise<number | undefined> {
   try {
-    const response = await fetch(url, {
+    const response = await outboundFetch(url, {
       headers: { Authorization: `Bearer ${bearer}`, Accept: 'application/json' },
       redirect: 'error',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
     void response.body?.cancel().catch(() => undefined)
     return response.status
-  } catch {
+  } catch (error) {
+    if (isUnavailableFailure(error)) throw error
     return undefined
   }
 }
@@ -380,15 +385,29 @@ async function exchangeSubjectToken(
 }
 
 /**
+ * Whether Google refused the call under a VPC Service Controls perimeter: the
+ * error names a `vpcServiceControlsUniqueIdentifier` or a `VPC_SERVICE_CONTROLS`
+ * violation. Granting IAM roles cannot fix that, so it gets its own message.
+ * @see https://cloud.google.com/vpc-service-controls/docs/troubleshooting
+ */
+function isVpcServiceControlsDenial(payload: Record<string, unknown>): boolean {
+  return /vpcServiceControlsUniqueIdentifier|VPC_SERVICE_CONTROLS/.test(JSON.stringify(payload))
+}
+
+/**
  * Copy for an IAM Credentials refusal. Signing needs a role the impersonation
  * role lacks, so a refused signature always names the token-creator role.
  */
 function iamFailureMessage(
   status: number,
+  payload: Record<string, unknown>,
   config: GoogleWorkloadIdentityConfig,
   action: 'impersonate' | 'sign'
 ) {
   if (isProviderOutage(status)) return 'Google Cloud IAM is unavailable. Try again.'
+  if (status === 403 && isVpcServiceControlsDenial(payload)) {
+    return 'A VPC Service Controls perimeter in your Google Cloud organization blocked this request. Ask an administrator to allow the IAM Service Account Credentials API for this service account through the perimeter, for example with an ingress rule for this workload identity pool.'
+  }
   if (status === 403) {
     const refusal =
       action === 'sign'
@@ -423,7 +442,10 @@ async function impersonateServiceAccount(
     { Authorization: `Bearer ${federatedToken}` }
   )
   if (status !== 200) {
-    throw new GoogleWorkloadIdentityError(iamFailureMessage(status, config, 'impersonate'), status)
+    throw new GoogleWorkloadIdentityError(
+      iamFailureMessage(status, payload, config, 'impersonate'),
+      status
+    )
   }
   if (typeof payload.accessToken !== 'string' || !payload.accessToken) {
     throw new GoogleWorkloadIdentityError('Google Cloud IAM answered without a token.', 502)
@@ -472,7 +494,10 @@ async function signDelegationAssertion(
     { Authorization: `Bearer ${federatedToken}` }
   )
   if (status !== 200) {
-    throw new GoogleWorkloadIdentityError(iamFailureMessage(status, config, 'sign'), status)
+    throw new GoogleWorkloadIdentityError(
+      iamFailureMessage(status, payload, config, 'sign'),
+      status
+    )
   }
   if (typeof payload.signedJwt !== 'string' || !payload.signedJwt) {
     throw new GoogleWorkloadIdentityError('Google Cloud IAM answered without a signature.', 502)
@@ -524,7 +549,8 @@ async function exchangeDelegationAssertion(
   let response: Awaited<ReturnType<typeof exchangeGoogleServiceAccountJwt>>
   try {
     response = await exchangeGoogleServiceAccountJwt(OAUTH_TOKEN_URL, assertion)
-  } catch {
+  } catch (error) {
+    if (isUnavailableFailure(error)) throw error
     throw new GoogleWorkloadIdentityError('Could not reach Google. Try again.')
   }
   const payload = parsePayload(response.body)
@@ -624,6 +650,7 @@ async function assertSubjectPinned(
       await step()
     } catch (error) {
       if (isRefusal(error)) return true
+      if (isUnavailableFailure(error)) throw error
       throw unconfirmed()
     }
     return false
@@ -796,7 +823,12 @@ export async function verifyAndEncryptGoogleWorkloadIdentityCredential(
     assertSubjectPinned(config, owner),
   ])
   if (verified.status === 'rejected') {
-    if (verified.reason instanceof GoogleWorkloadIdentityError) throw verified.reason
+    if (
+      verified.reason instanceof GoogleWorkloadIdentityError ||
+      isUnavailableFailure(verified.reason)
+    ) {
+      throw verified.reason
+    }
     throw new GoogleWorkloadIdentityError(
       `Could not verify the Google Cloud keyless credential: ${getErrorMessage(verified.reason, 'Unknown error')}`
     )
@@ -930,7 +962,9 @@ export async function resolveGoogleWorkloadIdentityToken(
   input: ResolveGoogleWorkloadIdentityTokenInput
 ): Promise<string> {
   const config = readStoredConfig(input.decrypted)
-  const delegation = googleDelegationServiceFor(input.service) ? config.delegation : undefined
+  // Reconnecting can add delegation only for the Workspace services keyless delegation covers.
+  const delegable = googleDelegationServiceFor(input.service) !== undefined
+  const delegation = delegable ? config.delegation : undefined
 
   if (delegation) {
     if (input.impersonateEmail && input.impersonateEmail.trim().toLowerCase() !== delegation.user) {
@@ -941,19 +975,34 @@ export async function resolveGoogleWorkloadIdentityToken(
       )
     }
   } else {
-    if (input.impersonateEmail) {
+    const cloudService = Boolean(input.service && GOOGLE_KEYLESS_SERVICES.has(input.service))
+    // Clearing the Impersonated Account helps only where keyless works without it.
+    if (input.impersonateEmail && delegable) {
       throw unsupportedUse(
         'google_keyless_delegation',
         'this keyless Google credential has no domain-wide delegation for this service',
         'This keyless Google credential has no domain-wide delegation for this service, so it cannot act as a Workspace user. Clear the Impersonated Account, reconnect the credential to delegate this service, or use a JSON key credential instead'
       )
     }
-    if (!input.service || !GOOGLE_KEYLESS_SERVICES.has(input.service)) {
+    if (input.impersonateEmail && cloudService) {
       throw unsupportedUse(
-        'google_keyless_service',
-        'this keyless Google credential works only with Google Cloud APIs and the Workspace services it was delegated',
-        'This keyless Google credential works only with Google Cloud tools such as BigQuery and, through domain-wide delegation, with Gmail, Google Drive, Google Docs, Google Sheets, and Google Calendar. Reconnect it to delegate this service, or use a JSON key credential instead'
+        'google_keyless_delegation_unavailable',
+        'keyless Google credentials cannot act as a Workspace user for this service',
+        'A keyless Google credential cannot act as a Workspace user for this service. Clear the Impersonated Account, or use a JSON key credential instead'
       )
+    }
+    if (!cloudService) {
+      throw delegable
+        ? unsupportedUse(
+            'google_keyless_service',
+            'this keyless Google credential works only with Google Cloud APIs and the Workspace services it was delegated',
+            `This keyless Google credential works only with Google Cloud tools such as BigQuery and, through domain-wide delegation, with ${GOOGLE_DELEGATION_SERVICE_NAMES}. Reconnect it to delegate this service, or use a JSON key credential instead`
+          )
+        : unsupportedUse(
+            'google_keyless_service_unsupported',
+            'keyless Google credentials cannot serve this service',
+            `Keyless Google credentials work only with Google Cloud tools such as BigQuery and, through domain-wide delegation, with ${GOOGLE_DELEGATION_SERVICE_NAMES}. Use a JSON key credential for this service`
+          )
     }
   }
   if (input.scopes.length === 0) {

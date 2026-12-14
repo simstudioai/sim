@@ -1,7 +1,7 @@
-import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { resetEnvFlagsMock, resetEnvMock, setEnv, setEnvFlags } from '@sim/testing'
 import { oauthUtilsMock } from '@sim/testing/mocks/oauth-utils.mock'
 import { providersUtilsMock } from '@sim/testing/mocks/providers-utils.mock'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 afterAll(resetEnvFlagsMock)
 
@@ -26,6 +26,10 @@ const { mockProviders } = vi.hoisted(() => ({
       litellm: { models: [] as string[], isLoading: false },
       openrouter: { models: [] as string[], isLoading: false },
       fireworks: { models: [] as string[], isLoading: false },
+      'ollama-cloud': { models: [] as string[], isLoading: false },
+      together: { models: [] as string[], isLoading: false },
+      baseten: { models: [] as string[], isLoading: false },
+      'vercel-ai-gateway': { models: [] as string[], isLoading: false },
     },
   },
 }))
@@ -58,20 +62,29 @@ vi.mock('@/stores/providers/store', () => ({
 
 vi.mock('@/lib/oauth/utils', () => oauthUtilsMock)
 
+import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-index'
 import { S3Icon } from '@/components/icons'
-import { evaluateSubBlockCondition } from '@/lib/workflows/subblocks/visibility'
+import { isSubBlockHidden } from '@/lib/workflows/subblocks/visibility'
+import { EmbeddingsBlock } from '@/blocks/blocks/embeddings'
 import type { BlockConfig } from '@/blocks/types'
 import {
+  getAgentModelOptions,
   getApiKeyCondition,
+  getApiKeyRequiredCondition,
+  getModelCapabilityCondition,
+  getModelFieldDefaults,
+  getModelOptions,
+  getModelOptionsWithAuto,
   getProviderCredentialSubBlocks,
   getSelectedBedrockCredential,
-  getSerializedModelProviderId,
   parseOptionalBooleanInput,
   parseOptionalJsonInput,
   parseOptionalNumberInput,
   requiresProviderFamilyCredentials,
+  resolveModelProviderId,
   withSavedCredential,
 } from '@/blocks/utils'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { getProviderFromModel } from '@/providers/utils'
 
 const BASE_CLOUD_MODELS: Record<string, string> = {
@@ -83,18 +96,19 @@ const BASE_CLOUD_MODELS: Record<string, string> = {
 
 describe('requiresProviderFamilyCredentials', () => {
   beforeEach(() => {
-    setEnvFlags({ isHosted: false, isAzureConfigured: false, isOllamaConfigured: false })
+    setEnvFlags({
+      isHosted: false,
+      isAzureConfigured: false,
+      isOllamaConfigured: false,
+      isBedrockDeploymentCredentialsEnabled: false,
+    })
   })
 
-  it('is true for Vertex, and for Bedrock until the deployment provides default credentials', () => {
+  it('is true for Vertex, and for Bedrock until the deployment lends its AWS credentials', () => {
     expect(requiresProviderFamilyCredentials('vertex/gemini-2.5-pro')).toBe(true)
     expect(requiresProviderFamilyCredentials('bedrock/my-inference-profile')).toBe(true)
-    vi.stubEnv('NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS', 'true')
-    try {
-      expect(requiresProviderFamilyCredentials('bedrock/my-inference-profile')).toBe(false)
-    } finally {
-      vi.unstubAllEnvs()
-    }
+    setEnvFlags({ isBedrockDeploymentCredentialsEnabled: true })
+    expect(requiresProviderFamilyCredentials('bedrock/my-inference-profile')).toBe(false)
   })
 
   it('is true for Azure only until the deployment configures it server-side', () => {
@@ -141,6 +155,46 @@ describe('Bedrock credential fields', () => {
 
   it('shows no Bedrock field for a model of another provider', () => {
     expect(visibleBedrockFields({ model: 'gpt-4o', bedrockAuthMode: 'credential' })).toEqual([])
+  })
+
+  it('hides the access keys, on the Agent and Embeddings blocks, once the deployment lends its AWS credentials', () => {
+    const embeddingsKeys = EmbeddingsBlock.subBlocks.filter((subBlock) =>
+      ['bedrockAccessKeyId', 'bedrockSecretKey'].includes(subBlock.id)
+    )
+    const agentKeys = getProviderCredentialSubBlocks().filter((subBlock) =>
+      ['bedrockAccessKeyId', 'bedrockSecretKey'].includes(subBlock.id)
+    )
+    const keyFields = [...agentKeys, ...embeddingsKeys]
+    expect(keyFields).toHaveLength(4)
+
+    setEnvFlags({ isBedrockDeploymentCredentialsEnabled: false })
+    expect(keyFields.filter((subBlock) => isSubBlockHidden(subBlock))).toEqual([])
+
+    setEnvFlags({ isBedrockDeploymentCredentialsEnabled: true })
+    try {
+      expect(keyFields.filter((subBlock) => !isSubBlockHidden(subBlock))).toEqual([])
+      const ownKeys = { values: { bedrockAccessKeyId: 'AKIAOWN', bedrockSecretKey: '' } }
+      expect(keyFields.filter((subBlock) => isSubBlockHidden(subBlock, ownKeys))).toEqual([])
+    } finally {
+      setEnvFlags({ isBedrockDeploymentCredentialsEnabled: false })
+    }
+  })
+
+  it('hides the Azure endpoint and version once the server holds Azure credentials', () => {
+    const azureFields = getProviderCredentialSubBlocks().filter((subBlock) =>
+      ['azureEndpoint', 'azureApiVersion'].includes(subBlock.id)
+    )
+    expect(azureFields).toHaveLength(2)
+
+    setEnvFlags({ isAzureConfigured: false })
+    expect(azureFields.filter((subBlock) => isSubBlockHidden(subBlock))).toEqual([])
+
+    setEnvFlags({ isAzureConfigured: true })
+    try {
+      expect(azureFields.filter((subBlock) => !isSubBlockHidden(subBlock))).toEqual([])
+    } finally {
+      setEnvFlags({ isAzureConfigured: false })
+    }
   })
 
   it('offers no saved credential, and keeps the access keys, for a block that cannot forward one', () => {
@@ -213,6 +267,10 @@ describe('getApiKeyCondition / shouldRequireApiKeyForModel', () => {
       litellm: { models: [], isLoading: false },
       openrouter: { models: [], isLoading: false },
       fireworks: { models: [], isLoading: false },
+      'ollama-cloud': { models: [], isLoading: false },
+      together: { models: [], isLoading: false },
+      baseten: { models: [], isLoading: false },
+      'vercel-ai-gateway': { models: [], isLoading: false },
     }
     mockGetHostedModels.mockReturnValue([])
     mockGetProviderModels.mockReturnValue([])
@@ -323,33 +381,115 @@ describe('parseOptionalBooleanInput', () => {
   })
 })
 
-describe('getSerializedModelProviderId', () => {
+describe('model options', () => {
+  const ids = (options: { id: string }[]) => options.map(({ id }) => id)
+
+  const empty = { models: [] as string[], isLoading: false }
+  const originalProviders = mockProviders.value
+
+  beforeEach(() => {
+    mockProviders.value = {
+      base: { models: ['gpt-4o'], isLoading: false },
+      ollama: empty,
+      'ollama-cloud': empty,
+      vllm: empty,
+      litellm: empty,
+      openrouter: empty,
+      fireworks: empty,
+      together: empty,
+      baseten: empty,
+      'vercel-ai-gateway': empty,
+    }
+  })
+
+  afterEach(() => {
+    mockProviders.value = originalProviders
+    setEnvFlags({ isHosted: false })
+  })
+
+  it('offers Auto on hosted Sim only to blocks that resolve it through the model router', () => {
+    setEnvFlags({ isHosted: true })
+
+    expect(ids(getModelOptions())).toEqual(['gpt-4o'])
+    expect(ids(getModelOptionsWithAuto())).toEqual(['sim-auto', 'gpt-4o'])
+    expect(ids(getAgentModelOptions())).toEqual(['sim-auto', 'gpt-4o'])
+  })
+
+  it('never offers Auto on self-hosted Sim', () => {
+    expect(ids(getModelOptionsWithAuto())).toEqual(['gpt-4o'])
+    expect(ids(getAgentModelOptions())).toEqual(['gpt-4o'])
+  })
+})
+
+describe('getModelFieldDefaults', () => {
+  const agentModel = {
+    id: 'model',
+    options: getAgentModelOptions,
+    defaultValue: DEFAULT_BLOCK_MODEL,
+  }
+  afterEach(() => setEnvFlags({ isHosted: false }))
+
+  it('starts a field that offers Auto on Auto on hosted Sim, then its declared default', () => {
+    setEnvFlags({ isHosted: true })
+    expect(getModelFieldDefaults(agentModel)).toEqual(['sim-auto', DEFAULT_BLOCK_MODEL])
+    expect(getModelFieldDefaults({ ...agentModel, options: getModelOptionsWithAuto })).toEqual([
+      'sim-auto',
+      DEFAULT_BLOCK_MODEL,
+    ])
+  })
+
+  it('keeps the declared default on self-hosted Sim and where the field offers no Auto', () => {
+    setEnvFlags({ isHosted: false })
+    expect(getModelFieldDefaults(agentModel)).toEqual([DEFAULT_BLOCK_MODEL])
+    setEnvFlags({ isHosted: true })
+    expect(getModelFieldDefaults({ ...agentModel, options: getModelOptions })).toEqual([
+      DEFAULT_BLOCK_MODEL,
+    ])
+  })
+
+  it("starts a field declaring the built-in default on the deployment's DEFAULT_MODEL", () => {
+    setEnv({ DEFAULT_MODEL: 'bedrock/anthropic.claude-sonnet-5-5' })
+    try {
+      expect(getModelFieldDefaults(agentModel)).toEqual(['bedrock/anthropic.claude-sonnet-5-5'])
+      expect(getModelFieldDefaults({ ...agentModel, defaultValue: 'gpt-4o' })).toEqual(['gpt-4o'])
+    } finally {
+      resetEnvMock()
+    }
+  })
+})
+
+describe('resolveModelProviderId', () => {
   const resolver = vi.mocked(getProviderFromModel)
 
   beforeEach(() => {
     resolver.mockReset()
     resolver.mockImplementation(((model: string) => {
-      if (model.startsWith('openrouter/')) return 'openrouter'
-      if (model === 'gpt-4o') return 'openai'
-      if (model === 'claude-sonnet-5') return 'anthropic'
+      if (model === DEFAULT_BLOCK_MODEL) return 'anthropic'
       throw new Error(`No provider found for model: ${model}`)
     }) as unknown as typeof getProviderFromModel)
   })
 
-  it('resolves a gateway model that the base model map deliberately omits', () => {
-    expect(getSerializedModelProviderId('openrouter/meta-llama/llama-4-maverick')).toBe(
-      'openrouter'
-    )
+  it('uses the default block model when the model is unset or still an unresolved reference', () => {
+    expect(resolveModelProviderId('openrouter/<variable.vllm>')).toBe('anthropic')
+    expect(resolveModelProviderId(undefined)).toBe('anthropic')
   })
 
-  it('uses the fallback model when the model is still an unresolved reference', () => {
-    expect(getSerializedModelProviderId('openrouter/<variable.vllm>')).toBe('openai')
-    expect(resolver).not.toHaveBeenCalledWith('openrouter/<variable.vllm>')
+  it("answers an unset model with the deployment's DEFAULT_MODEL provider", () => {
+    resolver.mockImplementation(((model: string) =>
+      model === 'bedrock/anthropic.claude-sonnet-5-5'
+        ? 'bedrock'
+        : 'anthropic') as unknown as typeof getProviderFromModel)
+    setEnv({ DEFAULT_MODEL: 'bedrock/anthropic.claude-sonnet-5-5' })
+    try {
+      expect(resolveModelProviderId(undefined)).toBe('bedrock')
+    } finally {
+      resetEnvMock()
+    }
   })
 
   it('never throws when the resolver rejects the model', () => {
-    expect(() => getSerializedModelProviderId('totally-unknown-model')).not.toThrow()
-    expect(getSerializedModelProviderId('totally-unknown-model')).toBe('openai')
+    expect(() => resolveModelProviderId('totally-unknown-model')).not.toThrow()
+    expect(resolveModelProviderId('totally-unknown-model')).toBe('openai')
   })
 })
 
@@ -401,28 +541,6 @@ describe('withSavedCredential', () => {
 
     expect(subBlocks.map((subBlock) => subBlock.id)).toEqual([
       'operation',
-      'credential',
-      'manualCredential',
-      'bucket',
-    ])
-  })
-
-  it('keeps the picker where the secret was when the block has no operation picker', () => {
-    const { subBlocks } = withSavedCredential(
-      {
-        ...legacy,
-        subBlocks: [
-          { id: 'region', title: 'Region', type: 'short-input' },
-          { id: 'accessKeyId', title: 'Access Key ID', type: 'short-input', required: true },
-          { id: 'secretAccessKey', title: 'Secret', type: 'short-input', required: true },
-          { id: 'bucket', title: 'Bucket', type: 'short-input' },
-        ],
-      },
-      picker
-    )
-
-    expect(subBlocks.map((subBlock) => subBlock.id)).toEqual([
-      'region',
       'credential',
       'manualCredential',
       'bucket',
@@ -565,5 +683,85 @@ describe('withSavedCredential', () => {
     expect(() => withSavedCredential(legacy, picker, { params: () => ({}) })).toThrow(
       /no tool params builder/
     )
+  })
+})
+
+describe('getApiKeyRequiredCondition', () => {
+  const resolver = vi.mocked(getProviderFromModel)
+  const isRequired = (model: string): boolean => {
+    const condition = getApiKeyRequiredCondition()({ model })
+    return evaluateSubBlockCondition(condition, { model })
+  }
+
+  beforeEach(() => {
+    resolver.mockReset()
+    resolver.mockImplementation(((model: string) =>
+      model.includes('/')
+        ? model.split('/')[0]
+        : 'anthropic') as unknown as typeof getProviderFromModel)
+    mockGetHostedModels.mockReturnValue([])
+  })
+
+  afterEach(() => {
+    resolver.mockReset()
+    resolver.mockReturnValue('openai')
+  })
+
+  it('leaves the key optional on hosted Sim for every provider that runs on the workspace key', () => {
+    setEnvFlags({ isHosted: true })
+    expect(isRequired('vercel-ai-gateway/google/gemini-3.6-flash')).toBe(false)
+    expect(isRequired('together/meta-llama/Llama-3.3-70B-Instruct-Turbo')).toBe(false)
+    expect(isRequired('baseten/deepseek-ai/DeepSeek-V3.1')).toBe(false)
+    expect(
+      getApiKeyCondition()({ model: 'vercel-ai-gateway/google/gemini-3.6-flash' })
+    ).not.toHaveProperty('not', true)
+  })
+
+  it('still requires the key for a BYOK-only provider on self-hosted Sim', () => {
+    setEnvFlags({ isHosted: false })
+    expect(isRequired('vercel-ai-gateway/google/gemini-3.6-flash')).toBe(true)
+  })
+
+  it('decides self-hosted without reading values, so the SDK catalog can project it', () => {
+    setEnvFlags({ isHosted: false })
+    const values = new Proxy(
+      {},
+      {
+        get: () => {
+          throw new Error('read a value')
+        },
+      }
+    )
+    const condition = getApiKeyRequiredCondition()(values)
+    expect(evaluateSubBlockCondition(condition, { model: 'openrouter/any' })).toBe(true)
+  })
+
+  it('reads the provider from the namespace when the model is a reference under it', () => {
+    setEnvFlags({ isHosted: true })
+    expect(isRequired('vercel-ai-gateway/<start.model>')).toBe(false)
+    expect(isRequired('<start.model>')).toBe(true)
+  })
+
+  it('still requires the key on hosted Sim for a provider that reads BYOK only for hosted models', () => {
+    setEnvFlags({ isHosted: true })
+    expect(isRequired('claude-sonnet-4-5')).toBe(true)
+  })
+})
+
+describe('getModelCapabilityCondition gateway models', () => {
+  const capable = ['gemini-3.6-flash']
+  const shows = (model: string, gatewayModels: boolean): boolean => {
+    const condition = getModelCapabilityCondition(capable, { gatewayModels })({ model })
+    return evaluateSubBlockCondition(condition, { model })
+  }
+
+  it("shows the field when the gateway model's upstream catalogue model has it", () => {
+    expect(shows('vercel-ai-gateway/google/gemini-3.6-flash', true)).toBe(true)
+    expect(shows('gemini-3.6-flash', true)).toBe(true)
+  })
+
+  it('hides the field for an upstream the catalogue lacks, or without the option', () => {
+    expect(shows('vercel-ai-gateway/meta/llama-4-scout', true)).toBe(false)
+    expect(shows('vercel-ai-gateway/google/gemini-3.6-flash', false)).toBe(false)
   })
 })

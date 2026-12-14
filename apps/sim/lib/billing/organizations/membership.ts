@@ -15,6 +15,7 @@ import {
   organization,
   permissionGroupMember,
   permissions,
+  subscriptionSponsorship,
   subscription as subscriptionTable,
   user,
   userStats,
@@ -24,18 +25,12 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, count, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, count, desc, eq, getTableColumns, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
-import {
-  invalidateMembershipCache,
-  invalidateSecurityPolicyVersionCache,
-} from '@/lib/auth/security-policy'
+import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { createUserStatsIfMissing, syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
-import {
-  assertNoUnresolvedEnterpriseIssuance,
-  resolveEnterpriseMetadataIntent,
-} from '@/lib/billing/enterprise-outbox'
+import { assertNoUnresolvedEnterpriseIssuance } from '@/lib/billing/enterprise-outbox'
 import {
   acquireOrganizationMutationLock,
   acquireUserBillingIdentityLock,
@@ -43,14 +38,12 @@ import {
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import { MEMBER_BILLING_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/organizations/membership-reconciliation-event'
 import { reassignOrganizationSharedResourcesTx } from '@/lib/billing/organizations/resource-handoff'
+import { resolveOrganizationSeatPolicyTx } from '@/lib/billing/organizations/seat-policy'
 import { isPaid, sqlIsPro } from '@/lib/billing/plan-helpers'
 import { changeOrganizationWorkspaceBilledAccountsInTx } from '@/lib/billing/storage/payer-transfer'
-import {
-  ENTITLED_SUBSCRIPTION_STATUSES,
-  getEffectiveSeats,
-} from '@/lib/billing/subscriptions/utils'
+import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
-import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
+import { resolveSeatCap, validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
   enqueueCancelAtPeriodEndSync,
@@ -62,10 +55,11 @@ import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { revokeWorkspaceCredentialMembershipsTx } from '@/lib/credentials/access'
-import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
+import { acquireAdvisoryXactLock, acquireAdvisoryXactLocks } from '@/lib/db/advisory-locks'
 import { isRetryableTransactionError } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
+import { removeMemberMeetings } from '@/lib/meetings/membership'
 import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
 import { enqueueMemoryCleanup } from '@/lib/mothership/memories/cleanup-outbox'
 import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
@@ -100,6 +94,26 @@ export { WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR } from '@/lib/workspaces/utils'
 const logger = createLogger('OrganizationMembership')
 
 const ORG_MEMBERSHIP_LOCK_TIMEOUT_MS = 5_000
+
+const organizationMutationKey = (organizationId: string) =>
+  `organization-mutation:${organizationId}`
+
+/**
+ * Holds off everything {@link acquireOrganizationMutationLock} serializes, without holding off
+ * others that take this. For a transaction that locks several memberships, which would otherwise
+ * deadlock with one that changes them.
+ */
+export async function acquireSharedOrganizationMutationLock(
+  tx: DbTransaction,
+  organizationId: string
+): Promise<void> {
+  await tx.execute(
+    sql`select set_config('lock_timeout', ${`${ORG_MEMBERSHIP_LOCK_TIMEOUT_MS}ms`}, true)`
+  )
+  await acquireAdvisoryXactLocks(tx, 'organization_mutation', [
+    { key: organizationMutationKey(organizationId), shared: true },
+  ])
+}
 
 /**
  * Serialize concurrent membership changes for a `(user, org)` pair via a
@@ -154,7 +168,7 @@ export type BillingBlockReason = 'payment_failed' | 'dispute'
 /**
  * Get all member user IDs for an organization
  */
-export async function getOrgMemberIds(organizationId: string): Promise<string[]> {
+async function getOrgMemberIds(organizationId: string): Promise<string[]> {
   const members = await db
     .select({ userId: member.userId })
     .from(member)
@@ -482,7 +496,7 @@ export interface AddMemberParams {
   acceptingInvitationId?: string
 }
 
-export interface AddMemberResult {
+interface AddMemberResult {
   success: boolean
   memberId?: string
   error?: string
@@ -577,7 +591,7 @@ export interface RemoveExternalWorkspaceAccessResult {
   stoppedRuns: StoppedRun[]
 }
 
-export type MembershipAdditionFailureCode =
+type MembershipAdditionFailureCode =
   | 'user-not-found'
   | 'organization-not-found'
   | 'already-member'
@@ -759,8 +773,12 @@ export async function ensureUserInOrganizationTx(
 
   if (isBillingEnabled && !skipSeatValidation) {
     const [organizationSubscription] = await tx
-      .select()
+      .select({ ...getTableColumns(subscriptionTable), sponsorship: subscriptionSponsorship })
       .from(subscriptionTable)
+      .leftJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscriptionTable.id)
+      )
       .where(
         and(
           eq(subscriptionTable.referenceId, organizationId),
@@ -788,17 +806,8 @@ export async function ensureUserInOrganizationTx(
       .select({ value: count() })
       .from(member)
       .where(eq(member.organizationId, organizationId))
-    const canonicalSeats = getEffectiveSeats(organizationSubscription)
-    const metadataIntent =
-      organizationSubscription.plan === 'enterprise'
-        ? await resolveEnterpriseMetadataIntent(
-            tx,
-            organizationSubscription.id,
-            organizationSubscription.metadata
-          )
-        : null
-    const effectiveSeats = metadataIntent?.effectiveSeatCapacity ?? canonicalSeats
-    if ((memberCountRow?.value ?? 0) >= effectiveSeats) {
+    const seatCap = await resolveSeatCap(organizationSubscription, tx)
+    if (seatCap.kind !== 'baseline' && (memberCountRow?.value ?? 0) >= seatCap.seats) {
       return {
         success: false,
         alreadyMember: false,
@@ -1210,16 +1219,10 @@ export async function transferUserBetweenOrganizations(
           )
         }
 
-        const [destinationSubscription] = await tx
-          .select({ plan: subscriptionTable.plan })
-          .from(subscriptionTable)
-          .where(
-            and(
-              eq(subscriptionTable.referenceId, params.destinationOrganizationId),
-              inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES)
-            )
-          )
-          .limit(1)
+        const destinationSeatPolicy = await resolveOrganizationSeatPolicyTx(
+          tx,
+          params.destinationOrganizationId
+        )
 
         const deleted = await tx
           .delete(member)
@@ -1235,6 +1238,10 @@ export async function transferUserBetweenOrganizations(
             userId: params.userId,
           },
         ])
+        await removeMemberMeetings(tx, {
+          organizationId: params.sourceOrganizationId,
+          userId: params.userId,
+        })
 
         const cancelledInvitations = invitationIds.length
           ? await tx
@@ -1316,7 +1323,7 @@ export async function transferUserBetweenOrganizations(
           userId: params.userId,
           organizationId: params.destinationOrganizationId,
           role: params.role,
-          skipSeatValidation: destinationSubscription?.plan.startsWith('team') ?? false,
+          skipSeatValidation: destinationSeatPolicy.skipSeatValidation ?? false,
           actor: params.actor,
         })
         if (!added.success || !added.memberId || added.alreadyMember) {
@@ -1456,6 +1463,7 @@ export async function removeUserFromOrganization(
           )
         }
         await enqueueMemoryCleanup(tx, [{ kind: 'organization_member', organizationId, userId }])
+        await removeMemberMeetings(tx, { organizationId, userId })
         /** Nobody is left without an organization: the person leaves into their own. */
         if (!personalOrganizationsPaused) {
           await createPersonalOrganizationTx(tx, userId, params.actor)
@@ -1502,8 +1510,8 @@ export async function removeUserFromOrganization(
           workspaceIds,
         })
         /**
-         * Leaving ends live access at once: sessions go with the membership
-         * rather than lingering until a cookie cache lapses, and any directory
+         * Leaving ends live access at once: sessions go with the membership,
+         * and any directory
          * row that described this membership is replaced by its tombstone in the
          * same commit, so the directory and the organization can never disagree
          * about who is a member.
@@ -1528,16 +1536,8 @@ export async function removeUserFromOrganization(
           }
         }
 
-        /**
-         * Session revocation writes the organization row, so it waits until the
-         * handoff above holds the workspace rows. Storage writers lock a
-         * workspace row and then its organization payer row; writing the
-         * organization first and then waiting on the workspace rows inverts that
-         * order and deadlocks against a concurrent upload or delete.
-         */
         await revokeUserSessionsTx(tx, {
           userId,
-          organizationId,
           ...(spareSessionToken ? { spareSessionToken } : {}),
           ...(spareSessionId ? { spareSessionId } : {}),
         })
@@ -1598,10 +1598,9 @@ export async function removeUserFromOrganization(
     billingActions.workspaceAccessRevoked = result.workspaceIdsToRevoke.length
     billingActions.pendingInvitationsCancelled = result.pendingInvitationsCancelled
 
-    // The departed member's cookie-version/hook-clamp fallbacks must stop
-    // resolving to this org immediately, not after the membership-cache TTL.
+    // The departed member's session-policy fallbacks must stop resolving to
+    // this org immediately, not after the membership-cache TTL.
     invalidateMembershipCache(userId)
-    invalidateSecurityPolicyVersionCache(organizationId)
 
     logger.info('Removed member from organization', {
       organizationId,
@@ -2245,7 +2244,7 @@ export async function ensureUserInOrganization(
  * - Pro subscription cancellation at period end
  * - Usage limit sync
  */
-export async function addUserToOrganization(params: AddMemberParams): Promise<AddMemberResult> {
+async function addUserToOrganization(params: AddMemberParams): Promise<AddMemberResult> {
   const {
     userId,
     organizationId,

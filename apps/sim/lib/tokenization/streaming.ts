@@ -20,7 +20,7 @@ const logger = createLogger('StreamingTokenization')
 /**
  * Processes a block log and adds tokenization data if needed
  */
-export function processStreamingBlockLog(log: BlockLog, streamedContent: string): boolean {
+function processStreamingBlockLog(log: BlockLog, streamedContent: string): boolean {
   // Check if this block should be tokenized
   if (!isTokenizableBlockType(log.blockType)) {
     return false

@@ -2,6 +2,7 @@ import { generateKeyPairSync } from 'node:crypto'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { jwtVerify } from 'jose'
 import { describe, expect, it, vi } from 'vitest'
+import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { mintNetSuiteServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/netsuite'
 
 const ORIGIN = 'https://1234567-sb1.suitetalk.api.netsuite.com'
@@ -139,15 +140,6 @@ describe('mintNetSuiteServiceAccountToken', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it.each([
-    [401, 'invalid_credentials'],
-    [429, 'provider_unavailable'],
-  ] as const)('classifies an HTTP %i token failure as %s', async (status, code) => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ error: 'denied' }, status)))
-
-    await expect(mintNetSuiteServiceAccountToken(FIELDS)).rejects.toMatchObject({ code, status })
-  })
-
   it("carries the token endpoint's Retry-After on a throttled answer", async () => {
     vi.stubGlobal(
       'fetch',
@@ -256,5 +248,13 @@ describe('mintNetSuiteServiceAccountToken', () => {
       status: 502,
       logDetail: { step: 'netsuite_token_mint', reason: 'network error reaching provider' },
     })
+  })
+
+  it('surfaces an unavailable egress route instead of a provider outage', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new OutboundRoutingError('ROUTE_BLOCKED')))
+
+    await expect(mintNetSuiteServiceAccountToken(FIELDS)).rejects.toBeInstanceOf(
+      OutboundRoutingError
+    )
   })
 })

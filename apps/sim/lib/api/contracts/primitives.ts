@@ -141,7 +141,6 @@ export function flattenFieldErrors<TFields extends string>(
 }
 
 export const noInputSchema = z.object({}).strict()
-export type NoInput = z.output<typeof noInputSchema>
 
 /**
  * `literal`, or a whole-value `{{NAME}}` environment-variable reference that
@@ -469,8 +468,6 @@ export const customPatternSchema = z.object({
   replacement: z.string().max(100, 'Replacement is too long'),
 })
 
-export type CustomPiiPattern = z.output<typeof customPatternSchema>
-
 export const piiStagePolicySchema = z
   .object({
     enabled: z.boolean(),
@@ -489,8 +486,6 @@ export const piiStagePolicySchema = z
       path: ['entityTypes'],
     }
   )
-
-export type PiiStagePolicy = z.output<typeof piiStagePolicySchema>
 
 /**
  * The three redaction stages, each independently configured.
@@ -520,8 +515,6 @@ export const piiStagesSchema = z
     }
   })
 
-export type PiiStages = z.output<typeof piiStagesSchema>
-
 /**
  * A single PII redaction rule targeting one scope (all workspaces, or one).
  * New rules carry per-stage `stages`; legacy rows carry only the flat
@@ -542,8 +535,6 @@ export const piiRedactionRuleSchema = z
   .refine((rule) => rule.stages !== undefined || rule.entityTypes !== undefined, {
     message: 'A PII redaction rule must define either stages or entityTypes.',
   })
-
-export type PiiRedactionRule = z.output<typeof piiRedactionRuleSchema>
 
 /**
  * Enterprise PII redaction policy applied to workflow logs on persist. Each
@@ -567,8 +558,6 @@ export const piiRedactionSettingsSchema = z.object({
     ),
 })
 
-export type PiiRedactionSettings = z.output<typeof piiRedactionSettingsSchema>
-
 /** Retention hours bound: 1 day to ~5 years, in hours. */
 const retentionOverrideHoursSchema = z.number().int().min(24).max(43800).nullable().optional()
 
@@ -577,7 +566,7 @@ const retentionOverrideHoursSchema = z.number().int().min(24).max(43800).nullabl
  * omitted = inherit the org value; a number = that workspace's retention in
  * hours; `null` = forever (never delete).
  */
-export const retentionOverrideSchema = z.object({
+const retentionOverrideSchema = z.object({
   workspaceId: workspaceIdSchema,
   logRetentionHours: retentionOverrideHoursSchema,
   softDeleteRetentionHours: retentionOverrideHoursSchema,
@@ -602,8 +591,6 @@ export const retentionOverridesSchema = z
     },
     { message: 'Each workspace may have at most one retention override.' }
   )
-
-export type RetentionOverrides = z.output<typeof retentionOverridesSchema>
 
 /**
  * A list-valued query param, sent repeated (`a=x&a=y`, how `requestJson` serializes an array) or
@@ -680,4 +667,3 @@ export const resourceOwnerSchema = z
     message: 'Provide exactly one workspaceId or organizationId',
     path: ['workspaceId'],
   })
-export type ResourceOwnerInput = z.input<typeof resourceOwnerSchema>

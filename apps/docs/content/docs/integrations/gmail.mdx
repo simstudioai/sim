@@ -186,8 +186,10 @@ Search emails in Gmail.
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `query` | string | Yes | Search query for emails |
-| `maxResults` | number | No | Maximum number of results to return \(e.g., 10, 25, 50; Gmail default: 100, max: 500\) |
+| `maxResults` | number | No | Maximum number of results to return \(e.g., 10, 25, 50; Gmail default: 100, max: 500\). Each result costs one message fetch against the Gmail per-user quota. |
 | `pageToken` | string | No | Page token from a previous search \(nextPageToken\) to fetch the next page |
+| `labelIds` | string | No | Comma-separated label IDs; only messages carrying all of them are returned \(e.g., INBOX,Label_123\) |
+| `includeSpamTrash` | boolean | No | Set to true to include messages from SPAM and TRASH in the results |
 
 #### Output
 
@@ -566,6 +568,7 @@ List email threads in a Gmail account
 | `pageToken` | string | No | Page token for paginated results |
 | `query` | string | No | Search query to filter threads \(same syntax as Gmail search\) |
 | `labelIds` | string | No | Comma-separated label IDs to filter threads by |
+| `includeSpamTrash` | boolean | No | Set to true to include threads from SPAM and TRASH in the results |
 
 #### Output
 
@@ -588,7 +591,7 @@ Get a specific email thread from Gmail, including all messages in the thread
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `threadId` | string | Yes | ID of the thread to retrieve |
-| `format` | string | No | Format to return the messages in \(full, metadata, or minimal\). Defaults to full. |
+| `format` | string | No | Format to return the messages in \(full, metadata, or minimal\). Defaults to full. Use metadata when only headers and snippets are needed: full costs 3x the Gmail quota \(120 vs 40 units\) and is the only format that returns bodies. |
 
 #### Output
 
@@ -597,7 +600,7 @@ Get a specific email thread from Gmail, including all messages in the thread
 | `id` | string | Thread ID |
 | `historyId` | string | History ID |
 | `snippet` | string | Short excerpt of the thread |
-| `messages` | json | Array of messages in the thread with id, threadId, labelIds, snippet, from, to, cc, bcc, replyTo, subject, date, rfcMessageId, inReplyTo, references, internalDate, and body |
+| `messages` | json | Array of messages in the thread with id, threadId, labelIds, snippet, from, to, cc, bcc, replyTo, subject, date, rfcMessageId, inReplyTo, references, internalDate, body, and attachments \[\{attachmentId, filename, mimeType, size\}\] \(attachments needs the full format\) |
 
 </ReferenceDetails>
 
@@ -640,6 +643,215 @@ Remove an email thread from trash in Gmail
 | --------- | ---- | ----------- |
 | `id` | string | Thread ID |
 | `untrashed` | boolean | Whether the thread was successfully removed from trash |
+
+</ReferenceDetails>
+
+### Gmail Modify Thread Labels
+
+Add or remove labels on every message in a Gmail thread
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `threadId` | string | Yes | ID of the thread to modify |
+| `addLabelIds` | string | No | Comma-separated label IDs to add \(max 100\) |
+| `removeLabelIds` | string | No | Comma-separated label IDs to remove \(max 100\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Thread ID |
+| `historyId` | string | History ID of the thread |
+| `messages` | json | Messages in the thread with their updated labels \[\{id, threadId, labelIds\}\] |
+
+</ReferenceDetails>
+
+### Gmail Batch Modify Labels
+
+Add or remove labels on up to 1000 Gmail messages in one request (e.g., archive by removing INBOX, mark read by removing UNREAD)
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `messageIds` | string | Yes | Comma-separated Gmail message IDs to modify \(max 1000\) |
+| `addLabelIds` | string | No | Comma-separated label IDs to add \(e.g., STARRED,Label_123\) |
+| `removeLabelIds` | string | No | Comma-separated label IDs to remove \(e.g., INBOX,UNREAD\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `messageIds` | array | IDs of the messages that were modified |
+| `addedLabelIds` | array | Label IDs added to every message |
+| `removedLabelIds` | array | Label IDs removed from every message |
+| `modifiedCount` | number | Number of messages modified |
+
+</ReferenceDetails>
+
+### Gmail Get Attachment
+
+Download a single attachment from a Gmail message by its attachment ID and return it as a file
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `messageId` | string | Yes | ID of the message that carries the attachment |
+| `attachmentId` | string | Yes | The attachment's ID \(messages\[\].attachments\[\].attachmentId from Get Thread\) |
+| `fileName` | string | No | File name to give the downloaded file \(Gmail does not return it with the attachment; defaults to "attachment"\) |
+| `mimeType` | string | No | MIME type of the file \(defaults to application/octet-stream\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `file` | file | Downloaded attachment stored in execution files |
+| `attachmentId` | string | Attachment ID |
+| `messageId` | string | Message ID the attachment belongs to |
+| `size` | number | Attachment size in bytes |
+
+</ReferenceDetails>
+
+### Gmail Send Draft
+
+Send an existing Gmail draft to the recipients already on it
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `draftId` | string | Yes | ID of the draft to send \(from Draft Email or List Drafts\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | ID of the sent message |
+| `threadId` | string | Thread ID of the sent message |
+| `labelIds` | array | Labels on the sent message |
+
+</ReferenceDetails>
+
+### Gmail List History
+
+List changes to the mailbox (messages added or deleted, labels added or removed) since a history ID, for incremental sync
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `startHistoryId` | string | Yes | Return changes after this history ID \(from Get Profile, Get Thread, or a previous List History\). Expired IDs fail and need a full sync. |
+| `historyTypes` | string | No | Comma-separated change types to return: messageAdded, messageDeleted, labelAdded, labelRemoved \(default: all\) |
+| `labelId` | string | No | Only return changes to messages carrying this label ID \(e.g., INBOX\) |
+| `maxResults` | number | No | Maximum number of history records to return \(default: 100, max: 500\) |
+| `pageToken` | string | No | Page token from a previous List History \(nextPageToken\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `history` | json | History records \[\{id, messages, messagesAdded\[\{message\}\], messagesDeleted\[\{message\}\], labelsAdded\[\{message, labelIds\}\], labelsRemoved\[\{message, labelIds\}\]\}\]; each message has id and threadId |
+| `historyId` | string | Current mailbox history ID; store it as the next startHistoryId |
+| `nextPageToken` | string | Token for fetching the next page of history |
+
+</ReferenceDetails>
+
+### Gmail Get Profile
+
+Get the connected Gmail account's email address, message and thread totals, and current history ID
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `emailAddress` | string | The account's email address |
+| `messagesTotal` | number | Total messages in the mailbox |
+| `threadsTotal` | number | Total threads in the mailbox |
+| `historyId` | string | Current mailbox history ID \(a starting point for List History\) |
+
+</ReferenceDetails>
+
+### Gmail List Filters
+
+List the message filters configured on the Gmail account
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `filters` | json | Filters \[\{id, criteria: \{from, to, subject, query, negatedQuery, hasAttachment, excludeChats, size, sizeComparison\}, action: \{addLabelIds, removeLabelIds, forward\}\}\] |
+
+</ReferenceDetails>
+
+### Gmail Get Vacation Settings
+
+Get the Gmail account's vacation auto-reply settings
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `enableAutoReply` | boolean | Whether the vacation auto-reply is on |
+| `responseSubject` | string | Subject line prepended to the auto-reply |
+| `responseBodyPlainText` | string | Plain-text auto-reply body |
+| `responseBodyHtml` | string | HTML auto-reply body |
+| `restrictToContacts` | boolean | Whether replies go only to senders in the contacts |
+| `restrictToDomain` | boolean | Whether replies go only to senders in the account's domain |
+| `startTime` | string | Auto-reply start time in epoch milliseconds |
+| `endTime` | string | Auto-reply end time in epoch milliseconds |
+
+</ReferenceDetails>
+
+### Gmail List Send-As Aliases
+
+List the addresses the Gmail account can send from (primary address and send-as aliases)
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sendAs` | json | Send-as addresses \[\{sendAsEmail, displayName, replyToAddress, signature, isPrimary, isDefault, treatAsAlias, verificationStatus\}\] |
 
 </ReferenceDetails>
 

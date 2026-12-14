@@ -1,4 +1,5 @@
 import { toPrincipalActor } from '@sim/auth/principal'
+import { sha256Hex } from '@sim/security/hash'
 import { queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
 import {
   createPersonalApiKeyPrincipal,
@@ -18,6 +19,7 @@ import {
   knowledgeDocumentsServiceMock,
   knowledgeDocumentsServiceMockFns,
 } from '@sim/testing/mocks/knowledge-documents-service.mock'
+import { knowledgeProcessingOutboxEventMock } from '@sim/testing/mocks/knowledge-processing-outbox-event.mock'
 import {
   knowledgeTagsServiceMock,
   knowledgeTagsServiceMockFns,
@@ -51,6 +53,11 @@ vi.mock('@/lib/knowledge/application/contexts', () => knowledgeContextsMock)
 vi.mock('@/lib/knowledge/documents/service', () => knowledgeDocumentsServiceMock)
 
 vi.mock('@/lib/knowledge/tags/service', () => knowledgeTagsServiceMock)
+
+vi.mock(
+  '@/lib/knowledge/documents/processing-outbox-event',
+  () => knowledgeProcessingOutboxEventMock
+)
 
 vi.mock('@/lib/knowledge/orchestration/documents', () => ({
   performUploadKnowledgeDocument: hoisted.performSingleUpload,
@@ -160,6 +167,7 @@ const storedDocumentInput = {
   filename: uploadFile.filename,
   fileUrl: '/api/files/serve/kb%2Fupload-1?context=knowledge-base',
   fileSize: uploadFile.fileSize,
+  fileSha256: sha256Hex(uploadFile.buffer),
   mimeType: uploadFile.mimeType,
 }
 
@@ -371,6 +379,7 @@ describe('knowledge document application use cases', () => {
             actorUserId: 'billing-owner-1',
             workspaceId: 'workspace-1',
           },
+          eventId: expect.any(String),
         },
       }
     )

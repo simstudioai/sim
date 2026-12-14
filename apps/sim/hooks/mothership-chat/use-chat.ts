@@ -22,7 +22,6 @@ import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type CopilotChatSteerBody,
-  copilotChatAbortContract,
   copilotChatDismissSteeringContract,
   copilotChatReadSteeringContract,
   copilotChatSteerContract,
@@ -30,6 +29,7 @@ import {
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge/search'
 import {
   addMothershipChatResourceContract,
+  mothershipChatAbortContract,
   removeMothershipChatResourceContract,
   reorderMothershipChatResourcesContract,
 } from '@/lib/api/contracts/mothership-chats'
@@ -214,7 +214,7 @@ import type { ChatContext } from '@/stores/panel'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 import { useWorkflowRegistry } from '@/stores/workflows/state-port'
 
-export interface SendMessageOptions {
+interface SendMessageOptions {
   /**
    * Message id of a prior attempt this send retries, set when recovering a send
    * an unmount cleanup withdrew. Reusing it lets the server deduplicate the two
@@ -637,6 +637,8 @@ export interface UseChatOptions {
   requestMode?: ChatRequestMode
   /** Build the admitted conversation URL from the owning surface's current view state. */
   getChatUrl?: (chatId: string) => string
+  /** The in-app page the desktop app opens from a finished turn's notification. Default: the chat's. */
+  notificationRoute?: string
   onResourceEvent?: ResourceEventHandler
   apiPath?: string
   stopPath?: string
@@ -718,6 +720,7 @@ export function getMothershipUseChatOptions(
     | 'requestMode'
     | 'getChatUrl'
     | 'isNewChatRoute'
+    | 'notificationRoute'
   > = {}
 ): UseChatOptions {
   return {
@@ -784,6 +787,8 @@ export function useChat(
   const stopPathRef = useRef(options?.stopPath ?? '/api/mothership/chat/stop')
   stopPathRef.current = options?.stopPath ?? '/api/mothership/chat/stop'
   const pendingStopPromiseRef = useRef<Promise<void> | null>(null)
+  const notificationRouteRef = useRef(options?.notificationRoute)
+  notificationRouteRef.current = options?.notificationRoute
   const onStreamEndRef = useRef(options?.onStreamEnd)
   onStreamEndRef.current = options?.onStreamEnd
 
@@ -3553,9 +3558,9 @@ export function useChat(
         void getDesktopBridge()?.settings?.notify({
           title: 'Task complete',
           body: 'Sim finished responding.',
-          route: organizationId
-            ? organizationRoutes(organizationId).chat(completedChatId)
-            : undefined,
+          route:
+            notificationRouteRef.current ??
+            (organizationId ? organizationRoutes(organizationId).chat(completedChatId) : undefined),
         })
       }
       reconcileTerminalPreviewSessions()
@@ -5037,7 +5042,7 @@ export function useChat(
         let abortSettled = false
         const postAbortRequest = async (chatId?: string): Promise<boolean> => {
           if (!sid) return true
-          const payload = await requestJson(copilotChatAbortContract, {
+          const payload = await requestJson(mothershipChatAbortContract, {
             keepalive: true,
             signal: createTimeoutSignal(STOP_REQUEST_TIMEOUT_MS),
             headers: {

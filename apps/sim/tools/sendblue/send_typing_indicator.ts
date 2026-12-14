@@ -18,6 +18,7 @@ export const sendblueSendTypingIndicatorTool: ToolConfig<
   name: 'Sendblue Send Typing Indicator',
   description: 'Display a typing indicator to a recipient (not supported in group chats).',
   version: '1.0.0',
+  effect: 'write',
 
   params: {
     ...sendblueBaseParamFields,
@@ -89,9 +90,13 @@ export const sendblueSendTypingIndicatorTool: ToolConfig<
   outputs: {
     status: {
       type: 'string',
-      description: 'Delivery status of the typing indicator (e.g., QUEUED)',
+      description: 'Status of the typing indicator: SENT or ERROR',
     },
-    status_code: { type: 'number', description: 'Numeric status code returned by Sendblue' },
+    status_code: {
+      type: 'number',
+      description: 'Numeric status code returned by Sendblue',
+      optional: true,
+    },
     number: { type: 'string', description: 'The recipient phone number' },
     error_message: {
       type: 'string',

@@ -10,13 +10,13 @@
  * parsers share {@link csvParseOptions} so their behavior can't drift.
  */
 
+import { parseCurrencyInput } from '@sim/table-cells/currency'
+import { type NormalizeDateCellOptions, normalizeDateCellValue } from '@sim/table-cells/dates'
+import { normalizeTtlTimestamp } from '@sim/table-cells/ttl'
 import type { Options as CsvParseOptions } from 'csv-parse'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getColumnId } from '@/lib/table/column-keys'
 import type { ColumnType } from '@/lib/table/column-types'
-import { parseCurrencyInput } from '@/lib/table/currency'
-import { type NormalizeDateCellOptions, normalizeDateCellValue } from '@/lib/table/dates'
-import { normalizeTtlTimestamp } from '@/lib/table/ttl-values'
 import type { ColumnDefinition, RowData, TableSchema } from '@/lib/table/types'
 import { MAX_WORKSPACE_FILE_SIZE } from '@/lib/uploads/shared/types'
 
@@ -24,7 +24,7 @@ import { MAX_WORKSPACE_FILE_SIZE } from '@/lib/uploads/shared/types'
  * Field separators we sniff for, in tie-break priority order. Semicolon files are
  * the standard CSV export of European-locale Excel; pipe shows up in log exports.
  */
-export const CSV_DELIMITER_CANDIDATES = [',', ';', '\t', '|'] as const
+const CSV_DELIMITER_CANDIDATES = [',', ';', '\t', '|'] as const
 
 export type CsvDelimiter = (typeof CSV_DELIMITER_CANDIDATES)[number]
 
@@ -153,7 +153,7 @@ export function csvParseOptions(
  * `csv-parse` collapses duplicate column names into a single record key (last value wins), so
  * the header set stays in lockstep with the object keys the parser actually emits.
  */
-export function dedupeHeaders(headers: string[]): string[] {
+function dedupeHeaders(headers: string[]): string[] {
   const seen = new Set<string>()
   const unique: string[] = []
   for (const header of headers) {
@@ -165,7 +165,7 @@ export function dedupeHeaders(headers: string[]): string[] {
 }
 
 /** Decodes CSV bytes as UTF-8, passing strings through unchanged. */
-export function decodeCsvText(input: Buffer | Uint8Array | string): string {
+function decodeCsvText(input: Buffer | Uint8Array | string): string {
   if (typeof input === 'string') return input
   if (typeof Buffer !== 'undefined' && Buffer.isBuffer(input)) return input.toString('utf-8')
   return new TextDecoder('utf-8').decode(input as Uint8Array)
@@ -512,7 +512,13 @@ export function coerceValue(
         return String(value)
       }
     }
+    case 'string':
+    case 'select':
+      return String(value)
     default:
+      // A new column type fails compilation here until it gets its own arm; a
+      // type outside the registry (legacy row) keeps its raw text.
+      colType satisfies never
       return String(value)
   }
 }

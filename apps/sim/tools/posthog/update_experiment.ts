@@ -1,6 +1,6 @@
 import { getErrorMessage } from '@sim/utils/errors'
-import { getPostHogAppBaseUrl } from '@/tools/posthog/utils'
-import type { ToolConfig } from '@/tools/types'
+import { getPostHogAppBaseUrl, postHogPathSegment } from '@/tools/posthog/utils'
+import type { ToolConfig, ToolResponse } from '@/tools/types'
 
 interface UpdateExperimentParams {
   projectId: string
@@ -35,12 +35,16 @@ interface UpdateExperimentResponse {
   experiment: Experiment
 }
 
-export const updateExperimentTool: ToolConfig<UpdateExperimentParams, UpdateExperimentResponse> = {
+export const updateExperimentTool: ToolConfig<
+  UpdateExperimentParams,
+  ToolResponse & { output: UpdateExperimentResponse }
+> = {
   id: 'posthog_update_experiment',
   name: 'PostHog Update Experiment',
   description:
     'Update an existing experiment in PostHog. Use this to change dates, archive an experiment, or adjust its parameters and filters.',
   version: '1.0.0',
+  effect: 'write',
   errorExtractor: 'posthog-errors',
 
   params: {
@@ -123,7 +127,7 @@ export const updateExperimentTool: ToolConfig<UpdateExperimentParams, UpdateExpe
   request: {
     url: (params) => {
       const baseUrl = getPostHogAppBaseUrl(params.region, params.host)
-      return `${baseUrl}/api/projects/${params.projectId}/experiments/${params.experimentId}/`
+      return `${baseUrl}/api/projects/${postHogPathSegment(params.projectId, 'projectId')}/experiments/${postHogPathSegment(params.experimentId, 'experimentId')}/`
     },
     method: 'PATCH',
     headers: (params) => ({
@@ -164,7 +168,10 @@ export const updateExperimentTool: ToolConfig<UpdateExperimentParams, UpdateExpe
     const data = await response.json()
 
     return {
-      experiment: data,
+      success: true,
+      output: {
+        experiment: data,
+      },
     }
   },
 

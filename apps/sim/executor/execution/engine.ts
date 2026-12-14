@@ -654,9 +654,14 @@ export class ExecutionEngine {
     const snapshotSeed = serializePauseSnapshot(this.context, [], this.dag, this.edgeManager)
     const registry = this.context.resolvedSecretTraceRegistry
     const pausePoints: PausePoint[] = Array.from(this.pausedBlocks.values()).map((pause) => ({
-      ...capturePauseDisplay(pause, registry),
+      ...capturePauseDisplay(
+        pause,
+        registry,
+        this.dag.nodes.get(pause.blockId)?.block.config.params.inputFormat
+      ),
       contextId: pause.contextId,
       blockId: pause.blockId,
+      blockName: this.dag.nodes.get(pause.blockId)?.block.metadata?.name,
       response: pause.response,
       registeredAt: pause.timestamp,
       resumeStatus: 'paused' as ResumeStatus,

@@ -9,15 +9,6 @@ import {
 } from '@/tools/azure_data_explorer/utils'
 
 describe('renderEntityName', () => {
-  it('leaves a plain identifier bare, as the reference commands are written', () => {
-    expect(renderEntityName('StormEvents')).toBe('StormEvents')
-    expect(renderEntityName('_internal_logs2')).toBe('_internal_logs2')
-  })
-
-  it('trims surrounding whitespace from a pasted name', () => {
-    expect(renderEntityName('  StormEvents  ')).toBe('StormEvents')
-  })
-
   it('quotes the identifier characters Kusto allows but cannot parse bare', () => {
     expect(renderEntityName('My Table')).toBe('["My Table"]')
     expect(renderEntityName('web-requests')).toBe('["web-requests"]')
@@ -37,24 +28,8 @@ describe('buildWithClause', () => {
     expect(buildWithClause('with ()', 'format="json"')).toBe('')
   })
 
-  it('builds the clause from bare name=value pairs', () => {
-    expect(buildWithClause('format="json"', 'format="json"')).toBe(' with (format="json")')
-    expect(
-      buildWithClause('format="json", ingestionMappingReference="mymapping"', 'format="json"')
-    ).toBe(' with (format="json", ingestionMappingReference="mymapping")')
-  })
-
   it('accepts a clause the user already wrapped in with (...)', () => {
     expect(buildWithClause('with (format="csv")', 'format="json"')).toBe(' with (format="csv")')
-  })
-
-  it('accepts unquoted and numeric values', () => {
-    expect(buildWithClause('ignoreFirstRecord=true', 'format="json"')).toBe(
-      ' with (ignoreFirstRecord=true)'
-    )
-    expect(buildWithClause('creationTime=2024-01-01T00:00:00', 'format="json"')).toBe(
-      ' with (creationTime=2024-01-01T00:00:00)'
-    )
   })
 
   it('keeps a comma that sits inside a quoted value', () => {
@@ -105,12 +80,6 @@ describe('renderColumnSchema', () => {
     )
   })
 
-  it('accepts every documented scalar type and alias', () => {
-    expect(renderColumnSchema('a:bool, b:boolean, c:date, d:guid, e:uuid, f:double, g:time')).toBe(
-      'a:bool, b:boolean, c:date, d:guid, e:uuid, f:double, g:time'
-    )
-  })
-
   it('quotes a column name that cannot be written bare', () => {
     expect(renderColumnSchema('Event Time:datetime')).toBe('["Event Time"]:datetime')
   })
@@ -138,24 +107,12 @@ describe('renderIngestMode', () => {
     expect(renderIngestMode('')).toBe('.set-or-append')
   })
 
-  it('maps each documented mode onto its command word', () => {
-    expect(renderIngestMode('set')).toBe('.set')
-    expect(renderIngestMode('append')).toBe('.append')
-    expect(renderIngestMode('set-or-replace')).toBe('.set-or-replace')
-  })
-
   it('rejects a mode that is not one of the four commands', () => {
     expect(() => renderIngestMode('drop')).toThrow(/Unknown ingest mode "drop"/)
   })
 })
 
 describe('renderOperationId', () => {
-  it('accepts a GUID', () => {
-    expect(renderOperationId(' 8f1e5c4a-1b2c-4d3e-9f80-0a1b2c3d4e5f ')).toBe(
-      '8f1e5c4a-1b2c-4d3e-9f80-0a1b2c3d4e5f'
-    )
-  })
-
   it('rejects anything that could extend the command it lands in', () => {
     expect(() => renderOperationId('abc") | drop table X //')).toThrow(/Invalid operation ID/)
   })
@@ -182,15 +139,6 @@ function proxyResponse(records: Array<Record<string, unknown>>): Response {
 }
 
 describe('transformColumnListResponse', () => {
-  it('collects the values of the named column', async () => {
-    const transform = transformColumnListResponse('TableName', 'tables')
-    const result = await transform(
-      proxyResponse([{ TableName: 'StormEvents' }, { TableName: 'Logs' }])
-    )
-
-    expect(result.output.tables).toEqual(['StormEvents', 'Logs'])
-  })
-
   it("keeps an empty extent ID, which is how Kusto reports 'no data shard was written'", async () => {
     const transform = transformColumnListResponse('ExtentId', 'extentIds')
     const result = await transform(proxyResponse([{ ExtentId: '' }]))

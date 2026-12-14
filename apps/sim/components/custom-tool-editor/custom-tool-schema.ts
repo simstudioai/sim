@@ -38,7 +38,7 @@ export const CODE_PLACEHOLDER = 'return schemaVariable + {{environmentVariable}}
 
 /** Shown when the server rejects a rename — `function.name` is immutable after creation. */
 export const FUNCTION_NAME_LOCKED =
-  'Function name cannot be changed after creation. To use a different name, delete this tool and create a new one.'
+  'Function name cannot be changed. To use a different name, delete this tool and create a new one.'
 
 /** Validates the shape the executor and providers expect. */
 export function validateCustomToolSchema(schema: string): SchemaValidation {

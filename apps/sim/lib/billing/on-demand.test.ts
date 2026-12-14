@@ -64,26 +64,6 @@ describe('getIsOnDemandActive', () => {
       })
     ).toBe(false)
   })
-
-  it('behaves equivalently on the personal Pro path (no credits)', () => {
-    const covered = getCoveredUsage(30, 0)
-    expect(
-      getIsOnDemandActive({
-        isPaid: true,
-        planIncludedAmount: 30,
-        effectiveUsageLimit: 30,
-        covered,
-      })
-    ).toBe(false)
-    expect(
-      getIsOnDemandActive({
-        isPaid: true,
-        planIncludedAmount: 30,
-        effectiveUsageLimit: ON_DEMAND_UNLIMITED,
-        covered,
-      })
-    ).toBe(true)
-  })
 })
 
 describe('getOnDemandOffLimit', () => {

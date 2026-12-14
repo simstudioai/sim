@@ -8,6 +8,7 @@ export const updateProductTool: InternalToolConfig<UpdateProductParams, SapS4Han
   description:
     'Update fields on an A_Product entity in SAP S/4HANA Cloud (API_PRODUCT_SRV). Uses HTTP MERGE (OData v2 partial update) — only the fields you provide are written; existing values are preserved. Flat scalar header fields only — deep/multi-entity updates across navigation properties are not supported by API_PRODUCT_SRV MERGE/PUT (see SAP KBA 2833338); update child entities (plant, valuation, sales data, etc.) via their own endpoints. If-Match defaults to a wildcard (unconditional) — for safe concurrent updates pass the ETag from a prior GET.',
   version: '1.0.0',
+  effect: 'write',
   params: {
     subdomain: {
       type: 'string',
@@ -112,28 +113,21 @@ export const updateProductTool: InternalToolConfig<UpdateProductParams, SapS4Han
     data: {
       type: 'json',
       description:
-        'Null on 204 success, or OData v2 envelope with the updated A_Product entity at output.data.d',
+        'Null on 204 No Content (the usual response), or the updated A_Product entity when SAP returns one',
       properties: {
-        d: {
-          type: 'json',
-          description: 'Updated A_Product entity (only present if SAP returns a body)',
+        Product: { type: 'string', description: 'Product (material) number' },
+        ProductType: { type: 'string', description: 'Product type', optional: true },
+        ProductGroup: { type: 'string', description: 'Material group', optional: true },
+        BaseUnit: { type: 'string', description: 'Base unit of measure', optional: true },
+        IsMarkedForDeletion: {
+          type: 'boolean',
+          description: 'Deletion flag',
           optional: true,
-          properties: {
-            Product: { type: 'string', description: 'Product (material) number' },
-            ProductType: { type: 'string', description: 'Product type', optional: true },
-            ProductGroup: { type: 'string', description: 'Material group', optional: true },
-            BaseUnit: { type: 'string', description: 'Base unit of measure', optional: true },
-            IsMarkedForDeletion: {
-              type: 'boolean',
-              description: 'Deletion flag',
-              optional: true,
-            },
-            LastChangeDate: {
-              type: 'string',
-              description: 'Last change date',
-              optional: true,
-            },
-          },
+        },
+        LastChangeDate: {
+          type: 'string',
+          description: 'Last change date',
+          optional: true,
         },
       },
     },

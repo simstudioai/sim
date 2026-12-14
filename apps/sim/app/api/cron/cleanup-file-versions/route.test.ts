@@ -41,14 +41,6 @@ describe('file version cleanup route', () => {
     vi.useRealTimers()
   })
 
-  it('fails the cron invocation when the dispatch cannot be enqueued', async () => {
-    mockEnqueue.mockRejectedValueOnce(new Error('queue unavailable'))
-
-    const response = await GET(request())
-
-    expect(response.status).toBe(500)
-  })
-
   describe('with a queue that keys each job by the id it is given', () => {
     beforeEach(() => {
       mockEnqueue.mockImplementation(

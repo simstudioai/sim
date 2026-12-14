@@ -1,0 +1,49 @@
+name: sandbox-image
+description: >-
+  Build one sandbox image for one architecture into the local Docker daemon and
+  verify its contract. Pushes nothing: sandbox.yml's read-only build job and its
+  push-gated publish job both run these steps, so a pull request never builds in a
+  job that holds registry or signing credentials.
+
+inputs:
+  provider:
+    description: CI provider, as the image and setup actions take it.
+    required: false
+    default: ''
+  kind:
+    description: Sandbox image kind (agent, function, pi).
+    required: true
+  arch:
+    description: Target architecture (amd64, arm64).
+    required: true
+  tag:
+    description: Reference to load the built image under.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Build image
+      uses: ./.github/actions/image
+      with:
+        provider: ${{ inputs.provider }}
+        file: ./docker/sandbox-${{ inputs.kind }}.Dockerfile
+        platforms: linux/${{ inputs.arch }}
+        tags: ${{ inputs.tag }}
+        push: 'false'
+        load: 'true'
+
+    - name: Setup workspace
+      if: inputs.kind != 'agent'
+      uses: ./.github/actions/setup
+      with:
+        provider: ${{ inputs.provider }}
+        node-version: ''
+
+    - name: Verify image contract
+      if: inputs.kind != 'agent'
+      shell: bash
+      env:
+        KIND: ${{ inputs.kind }}
+        TAG: ${{ inputs.tag }}
+      run: bun run apps/sim/scripts/verify-sandbox-image.ts --kind "$KIND" --image "$TAG"

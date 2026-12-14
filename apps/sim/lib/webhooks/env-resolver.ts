@@ -72,7 +72,7 @@ export async function resolveEnvVarsInObject<T extends Record<string, unknown>>(
 /**
  * Normalizes webhook provider config into a plain object for runtime resolution.
  */
-export function normalizeWebhookProviderConfig(providerConfig: unknown): Record<string, unknown> {
+function normalizeWebhookProviderConfig(providerConfig: unknown): Record<string, unknown> {
   if (isRecordLike(providerConfig)) {
     return providerConfig as Record<string, unknown>
   }

@@ -2,6 +2,7 @@ import { GoogleGenAI, type Part } from '@google/genai'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { getRotatingApiKey } from '@/lib/core/config/api-keys'
+import { isModelProviderAllowlisted } from '@/lib/core/config/model-providers'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { MAX_MEDIA_BYTES } from '@/lib/media/falai'
 import {
@@ -57,7 +58,6 @@ interface GenerateImageResult {
   fileName?: string
   vfsPath?: string
   downloadUrl?: string
-  _serviceCost?: { service: string; cost: number }
 }
 
 /**
@@ -123,6 +123,12 @@ export const generateImageServerTool: BaseServerTool<GenerateImageArgs, Generate
 
     if (!params.prompt) {
       return { success: false, message: 'prompt is required' }
+    }
+    if (!isModelProviderAllowlisted('google')) {
+      return {
+        success: false,
+        message: `Image generation is unavailable because this deployment's ALLOWED_MODEL_PROVIDERS does not include google.`,
+      }
     }
 
     try {
@@ -251,7 +257,6 @@ export const generateImageServerTool: BaseServerTool<GenerateImageArgs, Generate
         fileName: written.name,
         vfsPath: written.vfsPath,
         downloadUrl: written.downloadUrl,
-        _serviceCost: { service: 'nano_banana_2', cost: NANO_BANANA_IMAGE_COST_USD },
       }
     } catch (error) {
       const msg = getErrorMessage(error, 'Unknown error')

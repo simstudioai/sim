@@ -15,6 +15,7 @@ export const getPurchaseRequisitionTool: InternalToolConfig<
   description:
     'Retrieve a single purchase requisition by PurchaseRequisition key from SAP S/4HANA Cloud (API_PURCHASEREQ_PROCESS_SRV, A_PurchaseRequisitionHeader). Note: API_PURCHASEREQ_PROCESS_SRV is deprecated since S/4HANA Cloud Public Edition 2402; the successor is API_PURCHASEREQUISITION_2 (OData v4). This tool still works against tenants where the legacy service is enabled.',
   version: '1.0.0',
+  effect: 'read',
   params: {
     subdomain: {
       type: 'string',
@@ -109,36 +110,31 @@ export const getPurchaseRequisitionTool: InternalToolConfig<
     status: { type: 'number', description: 'HTTP status code returned by SAP' },
     data: {
       type: 'json',
-      description: 'OData v2 response envelope; entity at output.data.d',
+      description:
+        'A_PurchaseRequisitionHeader entity (the integration unwraps the OData v2 `d` envelope)',
       properties: {
-        d: {
+        PurchaseRequisition: {
+          type: 'string',
+          description: 'Purchase requisition number',
+        },
+        PurchaseRequisitionType: {
+          type: 'string',
+          description: 'PR document type (e.g., NB)',
+        },
+        PurReqnDescription: {
+          type: 'string',
+          description: 'Purchase requisition description',
+          optional: true,
+        },
+        SourceDetermination: {
+          type: 'boolean',
+          description: 'Source-of-supply determination flag',
+          optional: true,
+        },
+        to_PurchaseReqnItem: {
           type: 'json',
-          description: 'A_PurchaseRequisitionHeader entity',
-          properties: {
-            PurchaseRequisition: {
-              type: 'string',
-              description: 'Purchase requisition number',
-            },
-            PurchaseRequisitionType: {
-              type: 'string',
-              description: 'PR document type (e.g., NB)',
-            },
-            PurReqnDescription: {
-              type: 'string',
-              description: 'Purchase requisition description',
-              optional: true,
-            },
-            SourceDetermination: {
-              type: 'string',
-              description: 'Source-of-supply determination flag',
-              optional: true,
-            },
-            to_PurchaseReqnItem: {
-              type: 'json',
-              description: 'Expanded PR items (when $expand=to_PurchaseReqnItem)',
-              optional: true,
-            },
-          },
+          description: 'Expanded PR items (when $expand=to_PurchaseReqnItem)',
+          optional: true,
         },
       },
     },

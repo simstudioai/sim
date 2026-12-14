@@ -1,6 +1,6 @@
 import { document, embedding, embeddingSearch, knowledgeConnector } from '@sim/db/schema'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
-import { mapWithConcurrency } from '@/lib/core/utils/concurrency'
 import {
   type ConfluenceSiteReadGrant,
   type GitHubInstallationReadGrant,
@@ -25,7 +25,7 @@ const MAX_AUTHORIZED_SEARCH_CANDIDATES = 20_000
  * `DIRECT_SEARCH_VECTOR_BUDGET_MS`, before live authorization, hydration and the exact rerank
  * need the rest.
  */
-export const VECTOR_PROBE_BUDGET_MS = 600
+const VECTOR_PROBE_BUDGET_MS = 600
 /**
  * What one document costs the probe, measured on a corpus shaped like a search index under
  * comparable cache pressure: the access predicate, evaluated once per document.
@@ -248,7 +248,7 @@ export interface LiveSourceAccess {
 }
 
 /** Sources ranked or authorized at once; each holds a connection or a request of its own. */
-export const SOURCE_RANKING_CONCURRENCY = 3
+const SOURCE_RANKING_CONCURRENCY = 3
 
 /**
  * Binds a search's gated sources to one memoized resolution of the caller's grants; nothing when
@@ -478,7 +478,7 @@ export function hydrateSearchCandidates(
 }
 
 /** A document a caller may rank, with the source a live authorization pass may later exclude. */
-export type PermittedDocument = {
+type PermittedDocument = {
   id: string
   connectorId: string | null
 }

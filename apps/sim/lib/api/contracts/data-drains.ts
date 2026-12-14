@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { sentinelConfigSchema } from '@/ee/data-drains/lib/destinations/sentinel-config'
+import { splunkConfigSchema } from '@/ee/data-drains/lib/destinations/splunk-config'
 import {
   azureBlobConfigBodySchema,
   bigqueryConfigBodySchema,
@@ -17,19 +18,6 @@ import {
   snowflakeConfigBodySchema,
   updateDataDrainBodySchema,
   webhookConfigBodySchema,
-} from '@/ee/data-drains/lib/validation'
-
-export {
-  createDataDrainBodySchema,
-  dataDrainCadenceSchema,
-  dataDrainDestinationBodySchema,
-  dataDrainDestinationTypeSchema,
-  dataDrainOrgParamsSchema,
-  dataDrainParamsSchema,
-  dataDrainRunStatusSchema,
-  dataDrainRunTriggerSchema,
-  dataDrainSourceSchema,
-  updateDataDrainBodySchema,
 } from '@/ee/data-drains/lib/validation'
 
 const drainDestinationResponseSchema = z.discriminatedUnion('destinationType', [
@@ -52,6 +40,10 @@ const drainDestinationResponseSchema = z.discriminatedUnion('destinationType', [
   z.object({
     destinationType: z.literal('datadog'),
     destinationConfig: datadogConfigBodySchema,
+  }),
+  z.object({
+    destinationType: z.literal('splunk'),
+    destinationConfig: splunkConfigSchema,
   }),
   z.object({
     destinationType: z.literal('bigquery'),
@@ -91,15 +83,15 @@ export type DataDrain = z.output<typeof dataDrainSchema>
 export type CreateDataDrainBody = z.input<typeof createDataDrainBodySchema>
 export type UpdateDataDrainBody = z.input<typeof updateDataDrainBodySchema>
 
-export const dataDrainListResponseSchema = z.object({
+const dataDrainListResponseSchema = z.object({
   drains: z.array(dataDrainSchema),
 })
 
-export const dataDrainResponseSchema = z.object({
+const dataDrainResponseSchema = z.object({
   drain: dataDrainSchema,
 })
 
-export const dataDrainRunSchema = z.object({
+const dataDrainRunSchema = z.object({
   id: z.string(),
   drainId: z.string(),
   status: dataDrainRunStatusSchema,
@@ -116,15 +108,15 @@ export const dataDrainRunSchema = z.object({
 
 export type DataDrainRun = z.output<typeof dataDrainRunSchema>
 
-export const dataDrainRunListResponseSchema = z.object({
+const dataDrainRunListResponseSchema = z.object({
   runs: z.array(dataDrainRunSchema),
 })
 
-export const runDataDrainResponseSchema = z.object({
+const runDataDrainResponseSchema = z.object({
   jobId: z.string(),
 })
 
-export const testDataDrainResponseSchema = z.object({
+const testDataDrainResponseSchema = z.object({
   ok: z.literal(true),
 })
 

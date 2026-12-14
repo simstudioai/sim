@@ -1,7 +1,13 @@
 import { validateDatabaseIdentifier } from '@/lib/core/security/input-validation'
 import { SUPABASE_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { SupabaseInsertParams, SupabaseInsertResponse } from '@/tools/supabase/types'
-import { supabaseBaseUrl } from '@/tools/supabase/utils'
+import {
+  supabaseAuthHeaders,
+  supabaseBaseUrl,
+  supabaseWriteMessage,
+  supabaseWritePlaceholder,
+  supabaseWriteRows,
+} from '@/tools/supabase/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const insertTool: ToolConfig<SupabaseInsertParams, SupabaseInsertResponse> = {
@@ -9,6 +15,7 @@ export const insertTool: ToolConfig<SupabaseInsertParams, SupabaseInsertResponse
   name: 'Supabase Insert',
   description: 'Insert data into a Supabase table',
   version: '1.0.0',
+  effect: 'write',
   oauth: SUPABASE_CREDENTIAL_OAUTH,
 
   params: {
@@ -41,7 +48,7 @@ export const insertTool: ToolConfig<SupabaseInsertParams, SupabaseInsertResponse
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -54,8 +61,7 @@ export const insertTool: ToolConfig<SupabaseInsertParams, SupabaseInsertResponse
     method: 'POST',
     headers: (params) => {
       const headers: Record<string, string> = {
-        apikey: params.apiKey,
-        Authorization: `Bearer ${params.apiKey}`,
+        ...supabaseAuthHeaders(params.apiKey),
         'Content-Type': 'application/json',
         Prefer: 'return=representation',
       }
@@ -64,14 +70,10 @@ export const insertTool: ToolConfig<SupabaseInsertParams, SupabaseInsertResponse
       }
       return headers
     },
-    body: (params) => {
-      // Prepare the data - if it's an object but not an array, wrap it in an array
-      const dataToSend =
-        typeof params.data === 'object' && !Array.isArray(params.data) ? [params.data] : params.data
-
-      return dataToSend
-    },
+    body: (params) => supabaseWriteRows(params.data),
   },
+
+  dryRunOutput: (params) => supabaseWritePlaceholder(params.data, 'inserted'),
 
   transformResponse: async (response: Response) => {
     const text = await response.text()
@@ -114,7 +116,7 @@ export const insertTool: ToolConfig<SupabaseInsertParams, SupabaseInsertResponse
     return {
       success: true,
       output: {
-        message: `Successfully inserted ${insertedCount} row${insertedCount === 1 ? '' : 's'} into Supabase`,
+        message: supabaseWriteMessage('inserted', insertedCount),
         results: data,
       },
       error: undefined,

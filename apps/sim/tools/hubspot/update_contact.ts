@@ -4,7 +4,9 @@ import type {
   HubSpotUpdateContactResponse,
 } from '@/tools/hubspot/types'
 import { CONTACT_OBJECT_OUTPUT } from '@/tools/hubspot/types'
+import { parseHubSpotProperties, placeholderCrmRecord } from '@/tools/hubspot/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('HubSpotUpdateContact')
 
@@ -16,6 +18,7 @@ export const hubspotUpdateContactTool: ToolConfig<
   name: 'Update Contact in HubSpot',
   description: 'Update an existing contact in HubSpot by ID or email',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -53,7 +56,7 @@ export const hubspotUpdateContactTool: ToolConfig<
 
   request: {
     url: (params) => {
-      const baseUrl = `https://api.hubapi.com/crm/v3/objects/contacts/${params.contactId.trim()}`
+      const baseUrl = `https://api.hubapi.com/crm/v3/objects/contacts/${safeUrlPathSegment(params.contactId, 'contactId')}`
       if (params.idProperty) {
         return `${baseUrl}?${new URLSearchParams({ idProperty: params.idProperty })}`
       }
@@ -71,20 +74,20 @@ export const hubspotUpdateContactTool: ToolConfig<
       }
     },
     body: (params) => {
-      let properties = params.properties
-      if (typeof properties === 'string') {
-        try {
-          properties = JSON.parse(properties)
-        } catch {
-          throw new Error('Invalid JSON format for properties. Please provide a valid JSON object.')
-        }
-      }
+      const properties = parseHubSpotProperties(params.properties)
 
       return {
         properties,
       }
     },
   },
+
+  dryRunOutput: (params) =>
+    placeholderCrmRecord(
+      'contact',
+      params.properties,
+      params.idProperty ? undefined : String(params.contactId).trim()
+    ),
 
   transformResponse: async (response: Response) => {
     const data = await response.json()

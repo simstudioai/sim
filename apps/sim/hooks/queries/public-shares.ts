@@ -14,7 +14,7 @@ import {
 import { toast } from '@/lib/toast/sink'
 import { invalidateWorkspaceFileReads } from '@/hooks/queries/utils/workspace-file-cache'
 
-export const FILE_SHARE_STALE_TIME = 30 * 1000
+const FILE_SHARE_STALE_TIME = 30 * 1000
 
 /**
  * Query key factories for public shares

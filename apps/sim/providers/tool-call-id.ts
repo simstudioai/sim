@@ -12,7 +12,7 @@ export function resetLocalToolIdCounterForTests(): void {
   localToolIdCounter = 0
 }
 
-export function allocateExecutionLocalToolId(prefix = 'local'): string {
+function allocateExecutionLocalToolId(prefix = 'local'): string {
   localToolIdCounter += 1
   const rand = randomFloat().toString(36).slice(2, 8)
   return `${prefix}_${localToolIdCounter}_${rand}`

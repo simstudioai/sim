@@ -23,7 +23,7 @@ import { RETIRED_BROWSER_REQUEST_TAKEOVER_ID } from '@/lib/mothership/tools/reti
 import { extractStreamingStringArgument } from '@/lib/mothership/tools/streaming-args'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
-import { getBlockByToolName } from '@/blocks/registry'
+import { getBlockDisplayByToolId } from '@/blocks/tool-blocks'
 import { getAssistantToolEffect } from '@/tools/assistant-effects'
 
 export interface ToolCallItemProps {
@@ -101,11 +101,11 @@ export function ToolCallItem({
 
   // Like read's VFS-target resolution above, the gateway uses its exact
   // discovered toolId only as a deterministic registry lookup. This renders
-  // the real integration brand while Go validates/resolves the operation.
+  // the real integration brand while the worker validates/resolves the operation.
   const gatewayBlock = useMemo(() => {
     if (toolName !== CallIntegrationTool.id) return undefined
     const toolId = params?.toolId ?? extractStreamingStringArgument(streamingArgs, 'toolId')
-    return typeof toolId === 'string' ? getBlockByToolName(toolId) : undefined
+    return typeof toolId === 'string' ? getBlockDisplayByToolId(toolId) : undefined
   }, [toolName, params, streamingArgs])
 
   const displayState = resolveToolDisplayState(status)
@@ -134,7 +134,7 @@ export function ToolCallItem({
         }
       : null
 
-  const BlockIcon = (readBlock ?? gatewayBlock ?? getBlockByToolName(toolName))?.icon
+  const BlockIcon = (readBlock ?? gatewayBlock ?? getBlockDisplayByToolId(toolName))?.icon
   const ToolIcon = getToolIcon(toolName)
 
   if (displayState === 'awaiting_approval' && toolCallId) {

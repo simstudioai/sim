@@ -1,7 +1,7 @@
 /**
  * Shared types for the integrations catalog. Mirrors the JSON shape written by
  * `scripts/generate-docs.ts` → `writeIntegrationsJson()`, which is the
- * serialized projection of `BlockConfig` consumed by the workspace UI.
+ * serialized projection of `BlockConfig` consumed by the workspace UIs.
  */
 
 import type { IntegrationMetadata } from '@sim/deployment-config/integration-metadata'
@@ -22,7 +22,7 @@ interface OperationInfo {
 
 /**
  * Public catalog entry: shared identity and authentication metadata plus
- * descriptions, operations and triggers.
+ * descriptions, operations, and triggers.
  */
 export interface Integration extends IntegrationMetadata {
   description: BlockConfig['description']

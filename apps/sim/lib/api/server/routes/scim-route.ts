@@ -40,7 +40,7 @@ const rateLimiter = new RateLimiter()
  * so request ids, logging, and abort handling stay identical.
  */
 
-export interface ScimPresenterContext {
+interface ScimPresenterContext {
   baseUrl: string
 }
 

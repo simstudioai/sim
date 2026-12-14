@@ -2,6 +2,7 @@ import { PipedriveIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
+import { noChangeOptionsUnless } from '@/blocks/utils'
 
 const PIPELINE_FIELD = ['pipelineSelector', 'pipeline_id'] as const
 
@@ -282,12 +283,15 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       id: 'status',
       title: 'Status',
       type: 'dropdown',
-      options: [
-        { label: 'Open', id: 'open' },
-        { label: 'Won', id: 'won' },
-        { label: 'Lost', id: 'lost' },
-      ],
-      value: () => 'open',
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['create_deal'],
+        [
+          { label: 'Open', id: 'open' },
+          { label: 'Won', id: 'won' },
+          { label: 'Lost', id: 'lost' },
+        ]
+      ),
       condition: { field: 'operation', value: ['create_deal', 'update_deal'] },
     },
     {
@@ -399,7 +403,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       placeholder: 'Pagination cursor from previous response',
       condition: {
         field: 'operation',
-        value: ['get_all_deals', 'get_projects'],
+        value: ['get_all_deals', 'get_projects', 'get_pipelines'],
       },
     },
     {
@@ -415,7 +419,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
           'get_files',
           'get_pipeline_deals',
           'get_mail_messages',
-          'get_pipelines',
         ],
       },
     },
@@ -448,6 +451,8 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
         { label: 'All', id: '' },
         { label: 'Open', id: 'open' },
         { label: 'Completed', id: 'completed' },
+        { label: 'Canceled', id: 'canceled' },
+        { label: 'Deleted', id: 'deleted' },
       ],
       value: () => '',
       condition: { field: 'operation', value: ['get_projects'] },
@@ -580,7 +585,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       title: 'Subject',
       type: 'short-input',
       placeholder: 'Activity subject/title',
-      required: true,
+      required: { field: 'operation', value: 'create_activity' },
       condition: { field: 'operation', value: ['create_activity', 'update_activity'] },
     },
     {
@@ -604,7 +609,7 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       title: 'Due Date',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      required: true,
+      required: { field: 'operation', value: 'create_activity' },
       condition: { field: 'operation', value: ['create_activity', 'update_activity'] },
       wandConfig: {
         enabled: true,
@@ -666,10 +671,11 @@ Return ONLY the time string in HH:MM format - no explanations, no quotes, no ext
       title: 'Mark as Done',
       type: 'dropdown',
       options: [
+        { label: 'No change', id: '' },
         { label: 'Not Done', id: '0' },
         { label: 'Done', id: '1' },
       ],
-      value: () => '0',
+      value: () => '',
       condition: { field: 'operation', value: ['update_activity'] },
     },
     {
@@ -764,10 +770,11 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       title: 'Archive Lead',
       type: 'dropdown',
       options: [
+        { label: 'No change', id: '' },
         { label: 'No', id: 'false' },
         { label: 'Yes', id: 'true' },
       ],
-      value: () => 'false',
+      value: () => '',
       condition: { field: 'operation', value: ['update_lead'] },
     },
     {

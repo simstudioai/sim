@@ -1,6 +1,8 @@
 import type { RootlyAlertActionResponse, RootlySnoozeAlertParams } from '@/tools/rootly/types'
+import { rootlyErrorMessage } from '@/tools/rootly/utils'
 import { ROOTLY_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const rootlySnoozeAlertTool: ToolConfig<RootlySnoozeAlertParams, RootlyAlertActionResponse> =
   {
@@ -8,6 +10,7 @@ export const rootlySnoozeAlertTool: ToolConfig<RootlySnoozeAlertParams, RootlyAl
     name: 'Rootly Snooze Alert',
     description: 'Snooze a Rootly alert for a set number of minutes.',
     version: '1.0.0',
+    effect: 'write',
     oauth: ROOTLY_CREDENTIAL_OAUTH,
 
     params: {
@@ -32,7 +35,8 @@ export const rootlySnoozeAlertTool: ToolConfig<RootlySnoozeAlertParams, RootlyAl
     },
 
     request: {
-      url: (params) => `https://api.rootly.com/v1/alerts/${params.alertId.trim()}/snooze`,
+      url: (params) =>
+        `https://api.rootly.com/v1/alerts/${safeUrlPathSegment(params.alertId, 'alertId')}/snooze`,
       method: 'POST',
       headers: (params) => ({
         'Content-Type': 'application/vnd.api+json',
@@ -52,7 +56,7 @@ export const rootlySnoozeAlertTool: ToolConfig<RootlySnoozeAlertParams, RootlyAl
         return {
           success: false,
           output: { alert: {} as RootlyAlertActionResponse['output']['alert'] },
-          error: errorData.errors?.[0]?.detail || `HTTP ${response.status}: ${response.statusText}`,
+          error: rootlyErrorMessage(errorData, response),
         }
       }
 

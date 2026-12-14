@@ -47,10 +47,7 @@ export interface PromoteCopySelection {
  * (the wire contract enum) so TS fails to compile if the copyable enum grows a kind without a
  * selection key here, keeping the two in lockstep.
  */
-export const FORK_COPYABLE_KIND_TO_SELECTION_KEY: Record<
-  ForkCopyableKind,
-  keyof PromoteCopySelection
-> = {
+const FORK_COPYABLE_KIND_TO_SELECTION_KEY: Record<ForkCopyableKind, keyof PromoteCopySelection> = {
   'knowledge-base': 'knowledgeBases',
   table: 'tables',
   'custom-tool': 'customTools',
@@ -262,6 +259,7 @@ export async function copyPromoteUnmappedResources(params: {
   const containerDocMap = result.idMap.get('knowledge_document') ?? new Map<string, string>()
   const mappedKbDocs = await planForkMappedKbDocumentCopies({
     tx,
+    sourceWorkspaceId,
     resolver,
     referencedDocumentIds,
     alreadyCopiedSourceDocIds: new Set(containerDocMap.keys()),

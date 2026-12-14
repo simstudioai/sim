@@ -6,13 +6,11 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
  * and founding or recovering the team their Team or Enterprise plan pays for.
  */
 
-export const creatorOrganizationSchema = z.object({
+const creatorOrganizationSchema = z.object({
   id: z.string(),
   name: z.string(),
   role: z.string(),
 })
-
-export type CreatorOrganization = z.output<typeof creatorOrganizationSchema>
 
 export const listCreatorOrganizationsContract = defineRouteContract({
   method: 'GET',

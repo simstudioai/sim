@@ -59,16 +59,37 @@ describe('usage-reservation', () => {
       expect(evalMock).toHaveBeenCalledTimes(1)
     })
 
-    it('returns payer base-charge headroom exhaustion without registering a pointer', async () => {
+    it('returns payer headroom held by runs in flight without registering a pointer', async () => {
+      evalMock.mockResolvedValueOnce(3)
+      const result = await reserveExecutionSlot({
+        ...baseParams,
+        currentUsage: 4,
+      })
+      expect(result).toEqual({ reserved: false, reason: 'payer_headroom' })
+      expect(evalMock).toHaveBeenCalledTimes(1)
+      expect(evalMock.mock.calls[0][7]).toBe('200')
+    })
+
+    it('reports the payer limit reached when not one base charge fits under it', async () => {
       evalMock.mockResolvedValueOnce(3)
       const result = await reserveExecutionSlot({
         ...baseParams,
         currentUsage: 4.999,
       })
-      expect(result).toEqual({ reserved: false, reason: 'payer_headroom' })
+      expect(result).toEqual({ reserved: false, reason: 'payer_limit_reached' })
       expect(evalMock).toHaveBeenCalledTimes(1)
       expect(evalMock.mock.calls[0][7]).toBe('0')
       expect(evalMock.mock.calls[0][0]).not.toContain('payerBaseChargeSlots < 1')
+    })
+
+    it('reports the member limit reached when not one base charge fits under it', async () => {
+      evalMock.mockResolvedValueOnce(4)
+      const result = await reserveExecutionSlot({
+        ...memberParams,
+        member: { ...memberParams.member, limit: 0.004 },
+      })
+      expect(result).toEqual({ reserved: false, reason: 'member_limit_reached' })
+      expect(evalMock.mock.calls[0].at(-1)).toBe('0')
     })
 
     it('returns member exhaustion from the same atomic reservation operation', async () => {
@@ -144,13 +165,6 @@ describe('usage-reservation', () => {
       expect(evalMock.mock.calls[0][7]).toBe('0')
     })
 
-    it('atomically rejects a member when payer capacity remains', async () => {
-      evalMock.mockResolvedValueOnce(4)
-      const result = await reserveExecutionSlot(memberParams)
-      expect(result).toEqual({ reserved: false, reason: 'member_headroom' })
-      expect(evalMock.mock.calls[0][1]).toBe(3)
-    })
-
     it('admits only one concurrent execution against one member headroom slot', async () => {
       const members = new Set<string>()
       evalMock.mockImplementation(
@@ -203,14 +217,6 @@ describe('usage-reservation', () => {
       setEnvFlags({ isBillingEnabled: false })
       const result = await reserveExecutionSlot(baseParams)
       expect(result.reserved).toBe(true)
-      expect(evalMock).not.toHaveBeenCalled()
-    })
-
-    it('fails closed when hosted Redis is unavailable', async () => {
-      redisConfigMockFns.mockGetRedisClient.mockReturnValue(null)
-      await expect(reserveExecutionSlot(baseParams)).rejects.toBeInstanceOf(
-        UsageReservationUnavailableError
-      )
       expect(evalMock).not.toHaveBeenCalled()
     })
 

@@ -5,7 +5,7 @@
 import type { COLUMN_TYPES, FILTER_OPS } from '@/lib/table/constants'
 import type { ResolvedSecretTraceProvenanceV1 } from '@/executor/utils/resolved-secret-trace-registry'
 
-export type ColumnValue = string | number | boolean | null | Date
+type ColumnValue = string | number | boolean | null | Date
 export type JsonValue = ColumnValue | JsonValue[] | { [key: string]: JsonValue }
 
 /**
@@ -173,7 +173,7 @@ export interface WorkflowGroup {
  * `error` actually called the tool; `skipped` had insufficient inputs; `not_run`
  * was never reached because an earlier provider matched.
  */
-export type EnrichmentProviderStatus = 'matched' | 'no_match' | 'skipped' | 'error' | 'not_run'
+type EnrichmentProviderStatus = 'matched' | 'no_match' | 'skipped' | 'error' | 'not_run'
 
 /**
  * Outcome of one provider attempt in an enrichment cascade, for the enrichment
@@ -298,7 +298,34 @@ export interface TableMetadata {
    * data is retained and reappears intact when it is unhidden.
    */
   hiddenColumns?: string[]
+  /**
+   * Set while a workspace source declaration opts the table's rows in (`rows: { mode: 'managed' }`
+   * or `{ mode: 'seed' }`), so reading the workspace as source prints them, or for seed rows (which
+   * the directory keeps) the declaration that keeps its rows file. Written only by the reshape that
+   * applies them.
+   */
+  sourceRows?: TableSourceRows
+  /**
+   * Each source column's key (`columns: { <key>: ... }` in workspace source) by **column id**, as
+   * the workspace source write that last wrote the table declared it, so reading the table as
+   * source prints a column under its key even after a rename. Written only by that write; a column
+   * without an entry is keyed by its name.
+   */
+  sourceColumnKeys?: Record<string, string>
 }
+
+/**
+ * Rows a workspace source declaration opts in: `managed`, the whole table, each row matched by its
+ * key column; `seed`, rows written into the table when source created it, which the directory
+ * keeps and the server does not.
+ */
+export type TableSourceRows =
+  | {
+      mode: 'managed'
+      /** The id (`getColumnId`) of the unique column each row is matched by. */
+      keyColumnId: string
+    }
+  | { mode: 'seed' }
 
 /**
  * The saved shape of a table view: everything `TableMetadata` covers plus the
@@ -314,7 +341,7 @@ export interface TableViewConfig extends TableMetadata {
 }
 
 /** Async background-job lifecycle state for a table. NULL/undefined = idle (no job). */
-export type TableJobStatus = 'running' | 'ready' | 'failed' | 'canceled'
+type TableJobStatus = 'running' | 'ready' | 'failed' | 'canceled'
 
 /**
  * Which kind of background job a `table_jobs` row tracks. `import`, `delete`, and `backfill`
@@ -993,9 +1020,9 @@ export interface UpdateWorkflowGroupData {
    * Per-column mapping swaps: keep the existing column, repoint it at a new
    * `(blockId, path)`. Applied before the `outputs` diff and clears the
    * affected columns' row data so the next run repopulates from the new
-   * source.
+   * source. `newName` renames the column in the same transaction.
    */
-  mappingUpdates?: Array<{ columnName: string; blockId: string; path: string }>
+  mappingUpdates?: Array<{ columnName: string; blockId: string; path: string; newName?: string }>
   /** Workflow-authorized column types for mapping updates. */
   resolvedMappingTypes?: {
     workflowId: string

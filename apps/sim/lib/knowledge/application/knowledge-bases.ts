@@ -96,7 +96,7 @@ export interface KnowledgeBaseResult {
   folderPath: string
 }
 
-export interface ListKnowledgeBasesResult {
+interface ListKnowledgeBasesResult {
   knowledgeBases: KnowledgeBaseResult[]
   nextCursorKeys: CursorKey[] | null
   sortBy: 'name' | 'createdAt' | 'updatedAt'
@@ -165,7 +165,7 @@ export interface BulkDeleteKnowledgeBasesInput {
   source?: string
 }
 
-export interface BulkDeleteKnowledgeBasesResult {
+interface BulkDeleteKnowledgeBasesResult {
   deleted: Array<{ id: string; name: string }>
   notFound: string[]
   failed: Array<{ id: string; name: string; reason: string }>

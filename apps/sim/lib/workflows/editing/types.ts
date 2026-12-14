@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import type { DroppedEdgeKind } from '@/stores/workflows/workflow/edge-validation'
 
 /** Selector subblock types that can be validated */
 export const SELECTOR_TYPES = new Set([
@@ -46,6 +47,12 @@ export const WORKFLOW_SKIPPED_ITEM_TYPES = [
   'invalid_edge_scope',
   'invalid_source_handle',
   'invalid_target_handle',
+  /**
+   * A new edge would close a cycle (a self-loop included): every block on one
+   * waits on the block before it, so none of them runs. An edge the workflow
+   * already stored is never refused for this, so a stored cycle survives edits.
+   */
+  'edge_cycle',
   'invalid_subblock_field',
   'missing_required_params',
   'invalid_subflow_parent',
@@ -89,9 +96,7 @@ export interface SkippedItem {
  * loop. See `createValidatedEdge` (builders.ts) and `resolvePendingConnections`
  * (engine.ts).
  */
-export const DEFERRED_SKIPPED_ITEM_TYPES: ReadonlySet<SkippedItemType> = new Set([
-  'invalid_edge_target',
-])
+const DEFERRED_SKIPPED_ITEM_TYPES: ReadonlySet<SkippedItemType> = new Set(['invalid_edge_target'])
 
 /** Whether a skipped item is a benign deferral (see DEFERRED_SKIPPED_ITEM_TYPES). */
 export function isDeferredSkippedItem(item: SkippedItem): boolean {
@@ -134,17 +139,21 @@ export interface EditWorkflowOperation {
   params?: Record<string, any>
 }
 
-export interface EditWorkflowParams {
-  operations: EditWorkflowOperation[]
-  workflowId: string
-  currentUserWorkflow?: string
-}
-
 export interface EdgeHandleValidationResult {
   valid: boolean
   error?: string
   /** The normalized handle to use (e.g., simple 'if' normalized to 'condition-{uuid}') */
   normalizedHandle?: string
+}
+
+/** A stored edge the batch's moves left invalid, which the apply removed rather than refused. */
+export interface RemovedEdge {
+  id: string
+  source: string
+  target: string
+  sourceHandle: string
+  kind: DroppedEdgeKind
+  reason: string
 }
 
 /**
@@ -160,6 +169,8 @@ export interface ApplyOperationsResult {
    * operation, so `operations - skippedItems` would go negative.
    */
   declinedOperationCount: number
+  /** Stored edges the batch left crossing a loop or parallel boundary (or otherwise invalid), removed. */
+  removedEdges: RemovedEdge[]
   /**
    * Requested `block_id` -> the id the block was actually given, for every
    * `add`/`insert_into_subflow` whose requested id was not already a UUID.

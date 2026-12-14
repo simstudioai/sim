@@ -5,7 +5,6 @@ import { AuthShellView } from '@sim/emcn-auth/shell'
 import { DesktopTitleBarController } from '@/app/_shell/desktop-title-bar'
 import { AuthNavigation } from '@/app/(auth)/components/auth-navigation'
 import { SupportFooter } from '@/app/(auth)/components/support-footer'
-import { getBrandConfig } from '@/ee/whitelabeling'
 
 interface AuthShellProps {
   children: ReactNode
@@ -15,18 +14,11 @@ interface AuthShellProps {
 
 /** Application adapter for identity and native chrome; all visual rules belong to Auth. */
 export function AuthShell({ children, footer, registrationDisabled = false }: AuthShellProps) {
-  const brand = getBrandConfig()
   return (
     <AuthRoot>
       <AuthShellView
         homeHref='/'
-        logo={
-          brand.isWhitelabeled && (brand.wordmarkUrl || brand.logoUrl) ? (
-            <img src={brand.wordmarkUrl || brand.logoUrl || undefined} alt={brand.name} />
-          ) : (
-            <Wordmark />
-          )
-        }
+        logo={<Wordmark />}
         navigation={
           <Suspense>
             <AuthNavigation registrationDisabled={registrationDisabled} />

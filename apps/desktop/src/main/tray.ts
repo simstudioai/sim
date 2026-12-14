@@ -4,7 +4,8 @@ import { truncate } from '@sim/utils/string'
 import type { MenuItemConstructorOptions, NativeImage } from 'electron'
 import { app, Menu, nativeImage, session, Tray } from 'electron'
 import { newChatRoute } from '@/main/app-routes'
-import { APP_NAME_FOR_CHANNEL, channelForOrigin, type DesktopChannel } from '@/main/config'
+import { channelForOrigin } from '@/main/config'
+import { CHANNEL_IDENTITIES, type DesktopChannel } from '@/shared/channel-identity'
 
 const logger = createLogger('DesktopTray')
 
@@ -25,6 +26,9 @@ const TRAY_SUBSCRIPT_WIDTH = 5
 const TRAY_SUBSCRIPT_HEIGHT = 7
 const TRAY_SUBSCRIPT_STROKE_WIDTH = 1.1
 const TRAY_SUBSCRIPT_SUPERSAMPLE = 4
+/** Notification-area icon edge (DIP) and the display scales Windows commonly runs at. */
+const WINDOWS_TRAY_ICON_SIZE = 16
+const WINDOWS_TRAY_SCALE_FACTORS = [1.25, 1.5, 2] as const
 
 type TrayEnvironmentMarker = 'L' | 'D' | 'S'
 type GlyphPoint = { x: number; y: number }
@@ -131,7 +135,7 @@ function distanceToSegment(point: GlyphPoint, [start, end]: GlyphSegment): numbe
   return Math.hypot(point.x - (start.x + projection * dx), point.y - (start.y + projection * dy))
 }
 
-export function trayEnvironmentMarker(channel: DesktopChannel): TrayEnvironmentMarker | null {
+function trayEnvironmentMarker(channel: DesktopChannel): TrayEnvironmentMarker | null {
   switch (channel) {
     case 'local':
       return 'L'
@@ -150,7 +154,7 @@ export function trayEnvironmentMarker(channel: DesktopChannel): TrayEnvironmentM
  * the smooth Sim mark at menu-bar scale; template rendering lets macOS tint
  * both parts together.
  */
-export function addTrayEnvironmentSubscript(
+function addTrayEnvironmentSubscript(
   source: NativeImage,
   marker: TrayEnvironmentMarker
 ): NativeImage {
@@ -214,7 +218,7 @@ const CHATS_API_PATH = '/api/mothership/chats'
  * `active` (yellow) = a stream is running; `unread` (green) = finished after
  * the user last saw the chat.
  */
-export type RecentChatStatus = 'active' | 'unread' | 'none'
+type RecentChatStatus = 'active' | 'unread' | 'none'
 
 export interface RecentChat {
   id: string
@@ -339,6 +343,11 @@ export interface TrayDeps {
   appOrigin: () => string
   lastRoute: () => string | undefined
   openMainWindow: (route?: string) => void
+  openQuickChat: () => void
+  /** What there is to show and do about a meeting, where this Mac can record one. */
+  meeting?: { trayItems: () => MenuItemConstructorOptions[]; trayTitle: () => string }
+  /** Injectable for platform-specific tray tests. */
+  platform?: NodeJS.Platform
 }
 
 function chatMenuItem(chat: RecentChat, deps: TrayDeps): MenuItemConstructorOptions {
@@ -359,11 +368,12 @@ function chatMenuItem(chat: RecentChat, deps: TrayDeps): MenuItemConstructorOpti
  * newest chats inline and the rest under a "More" hover submenu, then New
  * Chat / Open Sim grouped together, then Quit in its own section.
  */
-export function buildTrayMenuTemplate(
+function buildTrayMenuTemplate(
   deps: TrayDeps,
   recentChats: RecentChat[]
 ): MenuItemConstructorOptions[] {
-  const template: MenuItemConstructorOptions[] = []
+  const template: MenuItemConstructorOptions[] = deps.meeting?.trayItems() ?? []
+  if (template.length > 0) template.push({ type: 'separator' })
   if (recentChats.length > 0) {
     template.push({ label: 'Recent Chats', enabled: false })
     for (const chat of recentChats.slice(0, RECENT_CHATS_INLINE)) {
@@ -380,6 +390,7 @@ export function buildTrayMenuTemplate(
   }
   template.push(
     { label: 'New Chat', click: () => deps.openMainWindow(newChatRoute(deps.lastRoute())) },
+    { label: 'Quick Chat', click: deps.openQuickChat },
     { label: 'Open Sim', click: () => deps.openMainWindow() },
     { type: 'separator' },
     // Plain item, not role:'quit' — macOS Tahoe auto-decorates standard roles
@@ -395,7 +406,56 @@ export interface TrayHandle {
    * are the previous user's data and must not outlive their session.
    */
   clearRecentChats(): void
+  /** Redraws what the menu and icon say about a meeting. */
+  refreshMeeting(): void
   destroy(): void
+}
+
+/** Monochrome template glyph that macOS tints for the menu bar, with the environment subscript. */
+function macTrayIcon(channel: DesktopChannel): NativeImage | null {
+  const iconPath = join(app.getAppPath(), 'static', 'tray', 'simTemplate.png')
+  const sourceIcon = nativeImage.createFromPath(iconPath)
+  if (sourceIcon.isEmpty()) {
+    logger.error('Tray icon missing; skipping tray install', { iconPath })
+    return null
+  }
+  const marker = trayEnvironmentMarker(channel)
+  const icon = marker ? addTrayEnvironmentSubscript(sourceIcon, marker) : sourceIcon
+  icon.setTemplateImage(true)
+  return icon
+}
+
+/**
+ * The part of the 512px dock icon the tray shows: its squircle fills 412px inside a 50px
+ * transparent margin, so this keeps the squircle plus the 4% padding the `.ico` frames from
+ * `scripts/generate-windows-icons.ts` give it, and the tray matches the taskbar icon.
+ */
+const WINDOWS_TRAY_ICON_CROP = { x: 32, y: 32, width: 448, height: 448 }
+
+/**
+ * Full-colour app icon for the Windows notification area, which never tints
+ * template images (a black glyph vanishes on a dark taskbar). The per-channel
+ * app icon already marks its environment, so no subscript is drawn. Each
+ * scale gets its own downsample so the icon stays crisp at 125-200% DPI.
+ */
+function windowsTrayIcon(channel: DesktopChannel): NativeImage | null {
+  const iconPath = join(app.getAppPath(), 'static', CHANNEL_IDENTITIES[channel].dockIcon)
+  const source = nativeImage.createFromPath(iconPath)
+  if (source.isEmpty()) {
+    logger.error('Tray icon missing; skipping tray install', { iconPath })
+    return null
+  }
+  const sized = (scale: number) => {
+    const edge = Math.round(WINDOWS_TRAY_ICON_SIZE * scale)
+    return source
+      .crop(WINDOWS_TRAY_ICON_CROP)
+      .resize({ width: edge, height: edge, quality: 'best' })
+  }
+  const icon = sized(1)
+  for (const scaleFactor of WINDOWS_TRAY_SCALE_FACTORS) {
+    icon.addRepresentation({ scaleFactor, buffer: sized(scaleFactor).toPNG() })
+  }
+  return icon
 }
 
 /**
@@ -405,24 +465,20 @@ export interface TrayHandle {
  * open without putting network or menu construction on the click path.
  */
 export function installTray(deps: TrayDeps): TrayHandle | null {
-  const iconPath = join(app.getAppPath(), 'static', 'tray', 'simTemplate.png')
-  const sourceIcon = nativeImage.createFromPath(iconPath)
-  if (sourceIcon.isEmpty()) {
-    logger.error('Tray icon missing; skipping tray install', { iconPath })
-    return null
-  }
   const channel = channelForOrigin(deps.appOrigin())
-  const marker = trayEnvironmentMarker(channel)
-  const icon = marker ? addTrayEnvironmentSubscript(sourceIcon, marker) : sourceIcon
-  icon.setTemplateImage(true)
+  const isWindows = (deps.platform ?? process.platform) === 'win32'
+  const icon = isWindows ? windowsTrayIcon(channel) : macTrayIcon(channel)
+  if (!icon) return null
 
   const tray = new Tray(icon)
   tray.setIgnoreDoubleClickEvents(true)
-  tray.setToolTip(APP_NAME_FOR_CHANNEL[channel])
+  tray.setToolTip(CHANNEL_IDENTITIES[channel].name)
+  // Windows opens the context menu only on right-click; a left-click is "show me Sim".
+  if (isWindows) tray.on('click', () => deps.openMainWindow())
 
   let refreshPromise: Promise<boolean> | null = null
   let cacheGeneration = 0
-  tray.setContextMenu(Menu.buildFromTemplate(buildTrayMenuTemplate(deps, [])))
+  let cachedChats: RecentChat[] = []
 
   const fetchRecentChats = async (): Promise<RecentChat[]> => {
     const ses = session.fromPartition(deps.partition())
@@ -459,10 +515,16 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
     return parseRecentChats(await response.json(), organizationId)
   }
 
+  const redraw = () => {
+    if (tray.isDestroyed()) return
+    tray.setContextMenu(Menu.buildFromTemplate(buildTrayMenuTemplate(deps, cachedChats)))
+    if (deps.meeting) tray.setTitle(deps.meeting.trayTitle())
+  }
+  redraw()
+
   const replaceCachedChats = (chats: RecentChat[]) => {
-    if (!tray.isDestroyed()) {
-      tray.setContextMenu(Menu.buildFromTemplate(buildTrayMenuTemplate(deps, chats)))
-    }
+    cachedChats = chats
+    redraw()
   }
 
   /** Update the cached menu for the next open while sharing one in-flight request. */
@@ -513,6 +575,7 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
       cacheGeneration += 1
       replaceCachedChats([])
     },
+    refreshMeeting: redraw,
     destroy() {
       clearInterval(refreshTimer)
       if (!tray.isDestroyed()) {

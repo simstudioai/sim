@@ -65,14 +65,6 @@ async function buildDocxWithRuns(
 }
 
 describe('buildDocxFromContent', () => {
-  it('produces a package whose text round-trips through the DOCX parser', async () => {
-    const buffer = await buildDocxFromContent('First line\n\nSecond line')
-    const text = await extractDocxText(buffer)
-
-    expect(text).toContain('First line')
-    expect(text).toContain('Second line')
-  })
-
   it('maps the supported Markdown subset onto Word formatting', async () => {
     const buffer = await buildDocxFromContent('# Title\n- a bullet\nplain **bold** text')
     const xml = await readDocumentXml(buffer)

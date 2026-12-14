@@ -4,7 +4,7 @@ import {
   type SupabaseStorageDeleteBucketParams,
   type SupabaseStorageDeleteBucketResponse,
 } from '@/tools/supabase/types'
-import { encodeStorageSegment, supabaseBaseUrl } from '@/tools/supabase/utils'
+import { encodeStorageSegment, supabaseAuthHeaders, supabaseBaseUrl } from '@/tools/supabase/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const storageDeleteBucketTool: ToolConfig<
@@ -15,6 +15,7 @@ export const storageDeleteBucketTool: ToolConfig<
   name: 'Supabase Storage Delete Bucket',
   description: 'Delete a storage bucket in Supabase',
   version: '1.0.0',
+  effect: 'write',
   oauth: SUPABASE_CREDENTIAL_OAUTH,
 
   params: {
@@ -34,7 +35,7 @@ export const storageDeleteBucketTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -43,10 +44,7 @@ export const storageDeleteBucketTool: ToolConfig<
       return `${supabaseBaseUrl(params.projectId)}/storage/v1/bucket/${encodeStorageSegment(params.bucket)}`
     },
     method: 'DELETE',
-    headers: (params) => ({
-      apikey: params.apiKey,
-      Authorization: `Bearer ${params.apiKey}`,
-    }),
+    headers: (params) => supabaseAuthHeaders(params.apiKey),
   },
 
   transformResponse: async (response: Response) => {

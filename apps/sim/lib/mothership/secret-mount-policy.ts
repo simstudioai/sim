@@ -1,4 +1,4 @@
-export type SecretMountScope = 'all' | 'selected'
+type SecretMountScope = 'all' | 'selected'
 
 export interface SecretMountPolicy {
   secretScope: SecretMountScope

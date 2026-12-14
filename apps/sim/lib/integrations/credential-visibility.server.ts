@@ -17,7 +17,7 @@ import { resolveAccessControlBlockType } from '@/lib/permission-groups/integrati
 import { getBlock } from '@/blocks/registry'
 import { isHiddenUnder } from '@/blocks/visibility/context'
 
-export interface IntegrationCredentialIdentity {
+interface IntegrationCredentialIdentity {
   providerId: string
   type?: 'oauth' | 'service_account' | 'managed_oauth' | 'personal_token'
 }

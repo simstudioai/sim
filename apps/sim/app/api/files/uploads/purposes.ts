@@ -173,7 +173,7 @@ export async function reauthorizeWorkspaceUploadPurpose(
   })
 }
 
-export function isInternalUploadPurpose(purpose: string): purpose is InternalUploadPurpose {
+function isInternalUploadPurpose(purpose: string): purpose is InternalUploadPurpose {
   return INTERNAL_UPLOAD_PURPOSES.has(purpose as InternalUploadPurpose)
 }
 
@@ -255,6 +255,8 @@ async function principalUserId(principal: Principal, workspaceId?: string): Prom
         'forbidden',
         'Resource delegation cannot create workspace uploads'
       )
+    case 'admin':
+      throw new UploadSessionError('forbidden', 'Admin credentials cannot create uploads')
     case 'slack_app':
     case 'slack_installation':
       throw new UploadSessionError('forbidden', 'Slack installations cannot create uploads')

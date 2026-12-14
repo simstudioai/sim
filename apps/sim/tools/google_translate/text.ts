@@ -7,6 +7,7 @@ export const googleTranslateTool: ToolConfig<GoogleTranslateParams, GoogleTransl
   description:
     'Translate text between languages using the Google Cloud Translation API. Supports auto-detection of the source language.',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     apiKey: {
@@ -38,7 +39,8 @@ export const googleTranslateTool: ToolConfig<GoogleTranslateParams, GoogleTransl
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Format of the text: "text" for plain text, "html" for HTML content',
+      description:
+        'Format of the text: "text" for plain text, "html" for HTML content. Defaults to "html", which returns characters such as apostrophes as HTML entities',
     },
   },
 

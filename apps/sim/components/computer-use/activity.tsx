@@ -17,6 +17,8 @@ const ACTION_LABELS: Record<string, string> = {
   drag: 'Dragging',
   set_value: 'Editing',
   perform_action: 'Interacting',
+  batch: 'Running steps',
+  app_command: 'Working with app data',
 }
 
 /** Remains visible while a native action is active, even if the permission group or device access revokes it. */
@@ -47,7 +49,7 @@ export function ComputerUseActivity() {
           event.stopPropagation()
           void getDesktopBridge()
             ?.computerUse?.cancel()
-            .catch(() => toast.error('Could not stop computer use'))
+            .catch(() => toast.error('Failed to stop computer use'))
         }}
       >
         Stop

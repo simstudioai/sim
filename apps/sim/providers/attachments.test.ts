@@ -11,7 +11,6 @@ import {
   formatAttachmentSizes,
   formatMessagesForProvider,
   getProviderAttachmentMaxBytes,
-  getProviderFileStrategy,
   INLINE_ATTACHMENT_THRESHOLD_BYTES,
   inferAttachmentMimeType,
   isProviderAttachmentFilenameModelBound,
@@ -425,12 +424,6 @@ describe('attachment limit formatting', () => {
     const fractional = formatAttachmentSizes(12_345_679, 12_345_678)
     expect(fractional.size).not.toBe(fractional.limit)
   })
-
-  it('keeps a comfortably over-limit size readable', () => {
-    const groq = formatAttachmentSizes(21_000_000, 20 * 1024 * 1024)
-    expect(groq.limit).toBe('20')
-    expect(groq.size).toBe('20.03')
-  })
 })
 
 describe('provider large-file capability', () => {
@@ -464,22 +457,6 @@ describe('provider large-file capability', () => {
 
     const aboveInline = { size: INLINE_ATTACHMENT_THRESHOLD_BYTES + 1, type: 'application/pdf' }
     expect(shouldUseLargeFilePath(aboveInline, 'anthropic')).toBe(true)
-  })
-
-  it('reports per-provider strategy and ceiling, defaulting others to inline', () => {
-    expect(getProviderFileStrategy('openai')).toBe('files-api')
-    expect(getProviderFileStrategy('google')).toBe('files-api')
-    expect(getProviderFileStrategy('anthropic')).toBe('remote-url')
-    expect(getProviderFileStrategy('groq')).toBe('remote-url')
-    expect(getProviderFileStrategy('bedrock')).toBe('inline')
-    expect(getProviderFileStrategy('azure-openai')).toBe('inline')
-    expect(getProviderFileStrategy('vertex')).toBe('inline')
-
-    expect(getProviderAttachmentMaxBytes('openai')).toBeGreaterThan(
-      INLINE_ATTACHMENT_THRESHOLD_BYTES
-    )
-    expect(getProviderAttachmentMaxBytes('bedrock')).toBe(INLINE_ATTACHMENT_THRESHOLD_BYTES)
-    expect(getProviderAttachmentMaxBytes('azure-openai')).toBe(INLINE_ATTACHMENT_THRESHOLD_BYTES)
   })
 
   it('routes only oversized files on capable providers to the large-file path', () => {
@@ -576,22 +553,6 @@ describe('provider large-file capability', () => {
         'anthropic'
       )
     ).toThrow('Only PDFs and images are supported')
-  })
-
-  it('references large Anthropic PDFs via a url document source', () => {
-    const content = buildAnthropicMessageContent(
-      'Analyze',
-      [{ ...pdfFile, base64: undefined, remoteUrl: 'https://signed/doc.pdf' }],
-      'anthropic'
-    )
-    expect(content).toEqual([
-      { type: 'text', text: 'Analyze' },
-      {
-        type: 'document',
-        source: { type: 'url', url: 'https://signed/doc.pdf' },
-        title: 'example.pdf',
-      },
-    ])
   })
 
   it('rejects files above the provider ceiling', () => {

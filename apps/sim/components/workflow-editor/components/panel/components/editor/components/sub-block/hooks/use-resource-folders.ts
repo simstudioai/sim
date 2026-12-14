@@ -15,7 +15,7 @@ import {
 import { useWorkspaceInvalidationRoom } from '@/hooks/use-workspace-invalidation-room'
 import type { WorkflowFolder } from '@/stores/folders/types'
 
-export interface ResourceFolder {
+interface ResourceFolder {
   id: string
   name: string
   parentId: string | null

@@ -6,6 +6,7 @@ import type {
 import { SENDGRID_REGIONS } from '@/tools/sendgrid/utils'
 import { SENDGRID_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const INACTIVE_VALUES: unknown[] = [false, 'false', 0, '0']
 
@@ -25,6 +26,7 @@ export const sendGridCreateTemplateVersionTool: ToolConfig<
   name: 'SendGrid Create Template Version',
   description: 'Create a new version of an email template in SendGrid',
   version: '1.0.0',
+  effect: 'write',
   oauth: SENDGRID_CREDENTIAL_OAUTH,
 
   params: {
@@ -75,7 +77,7 @@ export const sendGridCreateTemplateVersionTool: ToolConfig<
 
   request: {
     url: (params) =>
-      `${SENDGRID_REGIONS.apiBase(params.region)}/templates/${params.templateId}/versions`,
+      `${SENDGRID_REGIONS.apiBase(params.region)}/templates/${safeUrlPathSegment(params.templateId, 'templateId')}/versions`,
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.apiKey}`,

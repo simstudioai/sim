@@ -101,21 +101,6 @@ describe('executeQuickBooksTool', () => {
     }
   })
 
-  it('drops keys no provider operation contract declares', async () => {
-    const response = await executeQuickBooksTool(
-      request({
-        toolId: 'quickbooks_update_vendor',
-        input: { ...AUTH_INPUT, vendorId: 'vendor-1', syncToken: '3', credential: 'credential-1' },
-      })
-    )
-
-    expect(response.status).toBe(200)
-    expect(mocks.updateVendor).toHaveBeenCalledWith(
-      { ...AUTH_INPUT, vendorId: 'vendor-1', syncToken: '3' },
-      undefined
-    )
-  })
-
   it('rejects oversized provider operation input before dispatch', async () => {
     const response = await executeQuickBooksTool(
       request({

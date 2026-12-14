@@ -3,7 +3,7 @@ import type {
   SalesforceDeleteAccountResponse,
 } from '@/tools/salesforce/types'
 import { SOBJECT_DELETE_OUTPUT_PROPERTIES } from '@/tools/salesforce/types'
-import { extractErrorMessage, getInstanceUrl, requireId } from '@/tools/salesforce/utils'
+import { extractErrorMessage, getInstanceUrl, idPathSegment } from '@/tools/salesforce/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const salesforceDeleteAccountTool: ToolConfig<
@@ -14,6 +14,7 @@ export const salesforceDeleteAccountTool: ToolConfig<
   name: 'Delete Account from Salesforce',
   description: 'Delete an account from Salesforce CRM',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -47,7 +48,7 @@ export const salesforceDeleteAccountTool: ToolConfig<
   request: {
     url: (params) => {
       const instanceUrl = getInstanceUrl(params.idToken, params.instanceUrl)
-      const accountId = requireId(params.accountId, 'Account ID')
+      const accountId = idPathSegment(params.accountId, 'Account ID')
 
       return `${instanceUrl}/services/data/v59.0/sobjects/Account/${accountId}`
     },

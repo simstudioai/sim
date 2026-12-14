@@ -2,6 +2,10 @@ import {
   mothershipAsyncRunsMock,
   mothershipAsyncRunsMockFns,
 } from '@sim/testing/mocks/mothership-async-runs.mock'
+import {
+  remoteSandboxProviderMock,
+  remoteSandboxProviderMockFns,
+} from '@sim/testing/mocks/remote-sandbox-provider.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   prepareSandboxSessionAccess,
@@ -10,10 +14,12 @@ import {
   settleSandboxProcess,
 } from '@/lib/execution/remote-sandbox/observer'
 
-const { recover } = vi.hoisted(() => ({ recover: vi.fn() }))
+const { recover, terminate } = vi.hoisted(() => ({ recover: vi.fn(), terminate: vi.fn() }))
 vi.mock('@/lib/mothership/async-runs/repository', () => mothershipAsyncRunsMock)
+vi.mock('@/lib/execution/remote-sandbox/provider', () => remoteSandboxProviderMock)
 vi.mock('@/lib/mothership/request/tools/sandbox-recovery', () => ({
   recoverSandboxProcesses: recover,
+  terminateUnstoppableSandboxes: terminate,
 }))
 
 import { withToolExecutionLifetime } from '@/lib/mothership/request/tools/execution-lifetime'
@@ -47,13 +53,15 @@ describe('durable tool execution lifetime', () => {
     settleProcess.mockResolvedValue(undefined)
     prepareAccess.mockResolvedValue({ handlersPending: false, processes: [] })
     recover.mockResolvedValue(undefined)
+    terminate.mockResolvedValue(undefined)
+    remoteSandboxProviderMockFns.mockResolveProvider.mockReturnValue({ id: 'kubernetes' })
   })
 
   afterEach(() => {
     vi.useRealTimers()
   })
 
-  it('records command identity before execution and leaves tracked uncertainty in its durable entry', async () => {
+  it('records command identity and its provider before execution and leaves tracked uncertainty in its durable entry', async () => {
     const process = { id: 'process-1', sandboxId: 'sandbox-1', sessionKey: 'chat-1' }
     await withToolExecutionLifetime('tool-1', async (lifetime) => {
       await lifetime.claim('run-1', 'user-1')
@@ -65,7 +73,7 @@ describe('durable tool execution lifetime', () => {
       runId: 'run-1',
       userId: 'user-1',
       ownerToken: expect.any(String),
-      process,
+      process: { ...process, providerId: 'kubernetes' },
     })
     expect(settleProcess).not.toHaveBeenCalled()
     expect(settle).toHaveBeenCalledExactlyOnceWith('tool-1', expect.any(String))

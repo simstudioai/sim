@@ -17,7 +17,7 @@ interface ExcelRangeFields {
   valueTypes: ExcelCellValue[][]
 }
 
-import type { ToolResponse } from '@/tools/types'
+import type { ToolFileData, ToolResponse } from '@/tools/types'
 
 export type ExcelCellValue = string | number | boolean | null
 
@@ -360,4 +360,97 @@ export interface ExcelRefreshSessionResponse extends ToolResponse {
 }
 export interface ExcelCalculateResponse extends ToolResponse {
   output: { calculated: boolean }
+}
+export interface ExcelTableColumn {
+  id: string | null
+  name: string | null
+  index: number | null
+  values: ExcelCellValue[][]
+}
+export interface ExcelListTableColumnsParams extends ExcelTableParams {
+  top?: number
+  skip?: number
+}
+export interface ExcelTableColumnsResponse extends ToolResponse {
+  output: { columns: ExcelTableColumn[]; nextLink: string | null; count: number }
+}
+export interface ExcelAddTableColumnParams extends ExcelTableParams {
+  index?: number
+  name?: string
+  values?: ExcelCellValue[][]
+}
+export interface ExcelTableColumnResponse extends ToolResponse {
+  output: { column: ExcelTableColumn }
+}
+type ExcelFilterOn =
+  | 'Values'
+  | 'Custom'
+  | 'TopItems'
+  | 'TopPercent'
+  | 'BottomItems'
+  | 'BottomPercent'
+export interface ExcelTableColumnParams extends ExcelTableParams {
+  columnName: string
+}
+export interface ExcelApplyTableFilterParams extends ExcelTableColumnParams {
+  filterOn: ExcelFilterOn
+  filterValues?: string[]
+  criterion1?: string
+  criterion2?: string
+  operator?: 'And' | 'Or'
+}
+export interface ExcelApplyTableFilterResponse extends ToolResponse {
+  output: { applied: boolean }
+}
+export interface ExcelClearTableFilterResponse extends ToolResponse {
+  output: { cleared: boolean }
+}
+export interface ExcelNamedItem {
+  name: string | null
+  type: string | null
+  value: string | null
+  visible: boolean | null
+  comment: string | null
+  scope: string | null
+}
+export interface ExcelNamedItemsResponse extends ToolResponse {
+  output: { names: ExcelNamedItem[]; count: number }
+}
+export interface ExcelNamedRangeParams extends ExcelWorkbookParams {
+  name: string
+}
+export interface ExcelRangeResponse extends ToolResponse {
+  output: ExcelRangeFields & { range: string | null }
+}
+export interface ExcelShiftRangeParams extends ExcelWorksheetParams {
+  range: string
+  shift: string
+}
+export interface ExcelDeleteRangeResponse extends ToolResponse {
+  output: { deleted: boolean }
+}
+export interface ExcelAddChartParams extends ExcelWorksheetParams {
+  chartType: string
+  sourceData: string
+  seriesBy?: 'Auto' | 'Columns' | 'Rows'
+}
+interface ExcelChart {
+  id: string | null
+  name: string | null
+  height: number | null
+  width: number | null
+  left: number | null
+  top: number | null
+}
+export interface ExcelChartResponse extends ToolResponse {
+  output: { chart: ExcelChart }
+}
+export interface ExcelChartImageParams extends ExcelWorksheetParams {
+  chartName: string
+  width?: number
+  height?: number
+  fittingMode?: 'Fit' | 'FitAndCenter' | 'Fill'
+}
+export interface ExcelChartImageResponse extends ToolResponse {
+  output: { file: ToolFileData }
 }

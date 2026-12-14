@@ -23,6 +23,7 @@ export const quickbooksEmailTransactionTool: ToolConfig<
   description:
     'Send a supported QuickBooks transaction by email. This causes an external email and Intuit limits sandbox email delivery.',
   version: '1.0.0',
+  effect: 'write',
   params: {
     accessToken: {
       type: 'string',
@@ -65,6 +66,7 @@ export const quickbooksEmailTransactionTool: ToolConfig<
       type: 'boolean',
       required: true,
       visibility: 'user-only',
+      requiresHumanConfirmation: true,
       description: 'Explicit confirmation that an external email should be sent',
     },
   },

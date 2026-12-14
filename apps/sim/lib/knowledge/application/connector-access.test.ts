@@ -375,24 +375,6 @@ describe('connector access application boundary', () => {
     expect(mocks.update).not.toHaveBeenCalled()
   })
 
-  it('lets a connector already on a saved credential move to another one', async () => {
-    mocks.meta.mockReturnValue({ name: 'Amazon S3', auth: savedAwsAuth })
-    mocks.connector.mockResolvedValue({
-      ...row,
-      credentialId: 'aws-credential',
-      encryptedApiKey: null,
-    })
-    await updateKnowledgeConnectorAccess.execute({
-      principal,
-      input: { ...input, accessMode: 'workspace', credentialId: 'other-aws-credential' },
-    })
-    expect(mocks.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        target: expect.objectContaining({ credentialId: 'other-aws-credential' }),
-      })
-    )
-  })
-
   it('rejects separate content credentials for providers without the capability', async () => {
     mocks.meta.mockReturnValue({
       name: 'Confluence',

@@ -43,7 +43,7 @@ const EMPTY_TALLY: FindTally = { count: 0, currentIndex: 0, truncated: false }
 
 function warnReplacementLimit(): void {
   toast.warning('Replacement is too large', {
-    description: 'Use the source editor for changes that exceed the rich-text editing limit.',
+    description: 'Use the source editor for changes this large.',
   })
 }
 
@@ -71,15 +71,15 @@ export function useMarkdownFind({
 
   const revealActiveMatch = useCallback(() => {
     requestAnimationFrame(() => {
-      editorRef.current?.view.dom
-        .querySelector(ACTIVE_MATCH_SELECTOR)
-        ?.scrollIntoView({ block: 'center' })
+      const current = editorRef.current
+      if (!current || current.isDestroyed) return
+      current.view.dom.querySelector(ACTIVE_MATCH_SELECTOR)?.scrollIntoView({ block: 'center' })
     })
   }, [])
 
   const syncTally = useCallback(() => {
     const current = editorRef.current
-    if (!current) return
+    if (!current || current.isDestroyed) return
     const { matches, activeIndex, truncated } = getFindTally(current.state)
     setTally((previous) =>
       previous.count === matches.length &&
@@ -91,7 +91,7 @@ export function useMarkdownFind({
   }, [])
 
   useEffect(() => {
-    if (!editor || !isOpen) return
+    if (!editor || editor.isDestroyed || !isOpen) return
     syncTally()
     editor.on('transaction', syncTally)
     return () => {
@@ -102,7 +102,7 @@ export function useMarkdownFind({
   const queryRef = useRef(query)
   queryRef.current = query
   useEffect(() => {
-    if (!editor || queryRef.current.length === 0) return
+    if (!editor || editor.isDestroyed || queryRef.current.length === 0) return
     setFindQuery(editor, queryRef.current)
   }, [editor])
 
@@ -110,7 +110,7 @@ export function useMarkdownFind({
     (next: string) => {
       setQueryState(next)
       const current = editorRef.current
-      if (!current) return
+      if (!current || current.isDestroyed) return
       setFindQuery(current, next)
       revealActiveMatch()
     },
@@ -120,7 +120,7 @@ export function useMarkdownFind({
   const step = useCallback(
     (delta: number) => {
       const current = editorRef.current
-      if (!current) return
+      if (!current || current.isDestroyed) return
       stepFindMatch(current, delta)
       revealActiveMatch()
     },
@@ -131,13 +131,19 @@ export function useMarkdownFind({
 
   const replaceCurrent = useCallback(() => {
     const current = editorRef.current
-    if (!current || !replaceActiveFindMatch(current, replacement, warnReplacementLimit)) return
+    if (
+      !current ||
+      current.isDestroyed ||
+      !replaceActiveFindMatch(current, replacement, warnReplacementLimit)
+    )
+      return
     revealActiveMatch()
   }, [replacement, revealActiveMatch])
 
   const replaceAll = useCallback(() => {
     const current = editorRef.current
-    if (current) replaceAllFindMatches(current, replacement, warnReplacementLimit)
+    if (!current || current.isDestroyed) return
+    replaceAllFindMatches(current, replacement, warnReplacementLimit)
   }, [replacement])
 
   /** Closing ends the search: term, highlights and active match all go. */
@@ -147,7 +153,7 @@ export function useMarkdownFind({
     setReplacement('')
     setTally(EMPTY_TALLY)
     const current = editorRef.current
-    if (current) setFindQuery(current, '')
+    if (current && !current.isDestroyed) setFindQuery(current, '')
     requestAnimationFrame(() => {
       if (current && !current.isDestroyed) current.commands.focus()
     })

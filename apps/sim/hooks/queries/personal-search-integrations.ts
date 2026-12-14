@@ -20,7 +20,7 @@ import { organizationAccountsKeys } from '@/hooks/queries/utils/organization-acc
 import { resetOrganizationSearchAccess } from '@/hooks/queries/utils/reset-organization-search-access'
 import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
 
-export const PERSONAL_SEARCH_INTEGRATIONS_STALE_TIME = 15_000
+const PERSONAL_SEARCH_INTEGRATIONS_STALE_TIME = 15_000
 export const personalSearchIntegrationKeys = {
   all: ['personal-search-integrations'] as const,
   lists: () => [...personalSearchIntegrationKeys.all, 'list'] as const,

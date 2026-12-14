@@ -1,0 +1,194 @@
+---
+title: Oracle Primavera P6
+description: Read and update P6 EPPM projects, activities, and schedules
+integration:
+  type: "oracle_p6"
+  color: "#FFFFFF"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Oracle Primavera P6 EPPM](https://www.oracle.com/construction-engineering/primavera-p6/) is Oracle's enterprise project portfolio management system for planning, scheduling, and tracking large projects.
+
+With the Oracle Primavera P6 block, you can:
+
+- **Read schedules**: List projects and activities with their status, dates, percent complete, durations, total float, and critical flag.
+- **Read any P6 object**: Query WBS, resources, resource assignments, relationships, activity codes, calendars, baselines, UDFs, and more, returning the P6 fields you name.
+- **Record progress and changes**: Create, update, and delete P6 objects, such as setting actual dates and percent complete on activities.
+- **Reschedule**: Run the P6 scheduler on a project, optionally with a new data date.
+
+Select **Add account** in the credential field and enter your P6 web services URL (usually ending in `/p6ws`), the P6 database name, and a P6 username and password. Sim signs in once to check them and saves a reusable credential. The P6 web services must be reachable from Sim over HTTPS, and the user needs web services access and the project security your workflows require.
+
+Filters use P6's own syntax, for example `Status :eq: 'In Progress' :and: TotalFloat :lt: 0`. P6 returns every matching row at once, so reads stop at the limit (500 by default) and report `truncated` when more rows matched; narrow the filter to read the rest. Field names in **Query Objects**, **Create Objects**, and **Update Objects** are P6's own, such as `ObjectId`, `WBSObjectId`, and `ActualStartDate`.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Connect a Primavera P6 EPPM database through a saved P6 user. List projects and activities with their dates, progress, and float; read any P6 object type such as WBS, resources, assignments, relationships, codes, and UDFs; create, update, and delete objects; and run the scheduler on a project. P6 security for the connected user still applies.
+
+## Actions
+
+### Oracle P6 List Projects
+
+List projects in the P6 database with their status, data date, and key dates. Filter with a P6 filter expression.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | P6 filter expression using :eq:, :gt:, :lt:, :gte:, :lte:, :like:, :and:, :or:, and IN\(...\), e.g. Status :eq: 'Active' |
+| `orderBy` | string | No | P6 sort order, e.g. Name asc or LastUpdateDate desc |
+| `limit` | number | No | Most rows to return, 1 to 5000 \(default 500\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `projects` | array | Matching projects |
+| `count` | number | Number of rows returned |
+| `truncated` | boolean | Whether P6 matched more rows than the limit; narrow the filter to see the rest |
+
+</ReferenceDetails>
+
+### Oracle P6 List Activities
+
+List activities with their status, dates, progress, and float, optionally for one project. Filter with a P6 filter expression.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectObjectId` | number | No | ObjectId of the project whose activities to list, from List Projects |
+| `filter` | string | No | P6 filter expression using :eq:, :gt:, :lt:, :gte:, :lte:, :like:, :and:, :or:, and IN\(...\), e.g. Status :eq: 'Active' |
+| `orderBy` | string | No | P6 sort order, e.g. Name asc or LastUpdateDate desc |
+| `limit` | number | No | Most rows to return, 1 to 5000 \(default 500\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `activities` | array | Matching activities |
+| `count` | number | Number of rows returned |
+| `truncated` | boolean | Whether P6 matched more rows than the limit; narrow the filter to see the rest |
+
+</ReferenceDetails>
+
+### Oracle P6 Query Objects
+
+Read any P6 object type (WBS, resources, assignments, relationships, codes, UDFs, and more), returning the P6 fields you name.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `objectType` | string | Yes | P6 object type: activity, activityCode, activityCodeAssignment, activityStep, baselineProject, calendar, eps, project, relationship, resource, resourceAssignment, udfType, udfValue, wbs |
+| `fields` | string | Yes | Comma-separated P6 field names to return, e.g. ObjectId,Code,Name |
+| `filter` | string | No | P6 filter expression using :eq:, :gt:, :lt:, :gte:, :lte:, :like:, :and:, :or:, and IN\(...\), e.g. Status :eq: 'Active' |
+| `orderBy` | string | No | P6 sort order, e.g. Name asc or LastUpdateDate desc |
+| `limit` | number | No | Most rows to return, 1 to 5000 \(default 500\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `objects` | array | Matching objects, keyed by the P6 field names requested |
+| `count` | number | Number of rows returned |
+| `truncated` | boolean | Whether P6 matched more rows than the limit; narrow the filter to see the rest |
+
+</ReferenceDetails>
+
+### Oracle P6 Create Objects
+
+Create one or more P6 objects of one type, such as activities, relationships, or resource assignments.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `objectType` | string | Yes | P6 object type: activity, activityCode, activityCodeAssignment, activityStep, baselineProject, calendar, eps, project, relationship, resource, resourceAssignment, udfType, udfValue, wbs |
+| `objects` | array | Yes | Objects to create \(1 to 500\), keyed by P6 field name, e.g. \[\{"ProjectObjectId":4521,"WBSObjectId":8810,"Id":"A1010","Name":"Pour footings"\}\] |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `objectIds` | array | ObjectIds of the created objects, in request order |
+
+</ReferenceDetails>
+
+### Oracle P6 Update Objects
+
+Update one or more P6 objects of one type by ObjectId, such as recording activity progress with actual dates and percent complete.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `objectType` | string | Yes | P6 object type: activity, activityCode, activityCodeAssignment, activityStep, baselineProject, calendar, eps, project, relationship, resource, resourceAssignment, udfType, udfValue, wbs |
+| `objects` | array | Yes | Objects to update \(1 to 500\), each with its ObjectId and the P6 fields to change, e.g. \[\{"ObjectId":91022,"ActualStartDate":"2026-03-02T08:00:00"\}\] |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `updated` | boolean | Whether P6 reported the update as applied |
+
+</ReferenceDetails>
+
+### Oracle P6 Delete Object
+
+Delete one P6 object by ObjectId.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `objectType` | string | Yes | P6 object type: activity, activityCode, activityCodeAssignment, activityStep, baselineProject, calendar, eps, project, relationship, resource, resourceAssignment, udfType, udfValue, wbs |
+| `objectId` | number | Yes | ObjectId of the object to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether P6 reported the object as deleted |
+
+</ReferenceDetails>
+
+### Oracle P6 Schedule Project
+
+Run the P6 scheduler on a project, optionally moving its data date, and return the scheduling job status.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `projectObjectId` | number | Yes | ObjectId of the project to schedule, from List Projects |
+| `dataDate` | string | No | New data date to schedule from, e.g. 2026-03-02T08:00:00; omit to keep the current one |
+| `waitSeconds` | number | No | Seconds P6 waits for the job to finish before answering, 0 to 120 \(default 0 returns at once\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `jobId` | string | ID of the scheduling job |
+| `jobStatus` | string | Status P6 reported for the job |
+
+</ReferenceDetails>
+
+

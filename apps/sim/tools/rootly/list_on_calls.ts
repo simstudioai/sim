@@ -1,4 +1,5 @@
 import type { RootlyListOnCallsParams, RootlyListOnCallsResponse } from '@/tools/rootly/types'
+import { rootlyErrorMessage } from '@/tools/rootly/utils'
 import { ROOTLY_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -8,6 +9,7 @@ export const rootlyListOnCallsTool: ToolConfig<RootlyListOnCallsParams, RootlyLi
     name: 'Rootly List On-Calls',
     description: 'List current on-call entries from Rootly with optional filtering.',
     version: '1.0.0',
+    effect: 'read',
     oauth: ROOTLY_CREDENTIAL_OAUTH,
 
     params: {
@@ -67,7 +69,7 @@ export const rootlyListOnCallsTool: ToolConfig<RootlyListOnCallsParams, RootlyLi
         return {
           success: false,
           output: { onCalls: [], totalCount: 0 },
-          error: errorData.errors?.[0]?.detail || `HTTP ${response.status}: ${response.statusText}`,
+          error: rootlyErrorMessage(errorData, response),
         }
       }
 

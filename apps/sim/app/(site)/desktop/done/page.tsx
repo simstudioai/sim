@@ -9,11 +9,15 @@ export const metadata: Metadata = {
 const COPY = {
   auth: {
     title: 'You’re signed in',
-    description: 'Return to the Sim desktop app — you can close this tab.',
+    description: 'You can close this tab and return to the Sim desktop app.',
   },
   connect: {
     title: 'Connection finished',
-    description: 'Return to the Sim desktop app — you can close this tab.',
+    description: 'You can close this tab and return to the Sim desktop app.',
+  },
+  stale: {
+    title: 'This link is no longer active',
+    description: 'Return to the Sim desktop app. If it didn’t finish, start again from there.',
   },
 } as const
 
@@ -30,7 +34,11 @@ interface DesktopDonePageProps {
  * hand-rolled page inlined in the Electron main process.
  *
  * Purely informational — by the time it renders, the handoff has already
- * completed in the app, and the app has focused itself.
+ * completed in the app, and the app has focused itself. `stale` is the one
+ * exception: the app's listener answered but was not waiting for this tab's
+ * state (an outdated or altered link, or a flow past its expiry), so nothing
+ * was taken and the user starts again from the app. A newer flow or a restart
+ * closes the old listener, so those tabs never reach this page.
  */
 export default async function DesktopDonePage({ searchParams }: DesktopDonePageProps) {
   const params = await searchParams

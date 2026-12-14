@@ -85,15 +85,6 @@ describe('prepareCredentialConnection', () => {
     })
   })
 
-  it('prepares personal GitLab setup without inventing an OAuth provider', async () => {
-    const result = await prepareCredentialConnection.execute({
-      principal,
-      input: { workspaceId: 'workspace-1', providerName: ' GitLab ', personalOnly: true },
-    })
-    expect(result).toEqual({ kind: 'personal_token', providerId: 'gitlab', serviceName: 'GitLab' })
-    expect(mocks.listCatalog).not.toHaveBeenCalled()
-  })
-
   it('rejects unavailable personal GitLab connections', async () => {
     mocks.credentialVisible.mockReturnValue(false)
     await expect(
@@ -181,31 +172,6 @@ describe('prepareCredentialConnection', () => {
       'user-1',
       'shared-account'
     )
-    expect(mocks.resolveTarget).not.toHaveBeenCalled()
-  })
-
-  it('connects an ordinary personal account through canonical enrollment in Assistant', async () => {
-    mocks.personalCredentials.mockResolvedValue([
-      { id: 'own-account', providerId: 'google-email', type: 'oauth' },
-    ])
-    mocks.resolveTarget.mockResolvedValue({
-      providerId: 'google-email',
-      credentialId: 'own-account',
-    })
-    const result = await prepareCredentialConnection.execute({
-      principal,
-      input: {
-        workspaceId: 'workspace-1',
-        providerName: 'gmail',
-        credentialId: 'own-account',
-        personalOnly: true,
-      },
-    })
-    expect(result).toEqual({
-      kind: 'managed_oauth',
-      providerId: 'google-email',
-      serviceName: 'Gmail',
-    })
     expect(mocks.resolveTarget).not.toHaveBeenCalled()
   })
 

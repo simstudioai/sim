@@ -87,7 +87,7 @@ vi.mock('@/lib/api/client/request', async (importOriginal) => {
   return {
     ...actual,
     requestJson<C extends AnyApiRouteContract>(contract: C, input: ApiClientRequest<C>) {
-      return contract.path === '/api/copilot/chat/abort' ||
+      return contract.path === '/api/mothership/chat/abort' ||
         contract.path === '/api/copilot/chat/steer' ||
         contract.path === '/api/copilot/chat/steer/dismiss' ||
         contract.path === '/api/copilot/chat/steer/disposition'
@@ -103,11 +103,11 @@ import { collectCitedMessageSources } from '@/components/mothership-chat/message
 import { ModelSelector } from '@/components/mothership-chat/user-input/components/model-selector'
 import type { ApiClientRequest } from '@/lib/api/client/request'
 import type { AnyApiRouteContract } from '@/lib/api/contracts'
+import type { CopilotChatSteerBody } from '@/lib/api/contracts/copilot'
 import type {
-  CopilotChatAbortBody,
-  CopilotChatSteerBody,
-  CopilotChatStopBody,
-} from '@/lib/api/contracts/copilot'
+  MothershipChatAbortBody,
+  MothershipChatStopBody,
+} from '@/lib/api/contracts/mothership-chats'
 import {
   resetDeploymentShape,
   resolveDeploymentShape,
@@ -191,8 +191,8 @@ interface NetworkState {
   }>
   pendingAdmissions: Map<string, () => void>
   abortSettlements: boolean[]
-  abortBodies: CopilotChatAbortBody[]
-  stopBodies: CopilotChatStopBody[]
+  abortBodies: MothershipChatAbortBody[]
+  stopBodies: MothershipChatStopBody[]
   toolInputPadding?: string
   abortTraceparents: Array<string | null>
   steerBodies: CopilotChatSteerBody[]
@@ -238,8 +238,8 @@ function emptySseResponse(): Response {
 async function fetchStub(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = String(input instanceof Request ? input.url : input)
 
-  if (url.includes('/api/copilot/chat/abort')) {
-    const body: CopilotChatAbortBody = JSON.parse(String(init?.body))
+  if (url.includes('/api/mothership/chat/abort')) {
+    const body: MothershipChatAbortBody = JSON.parse(String(init?.body))
     state.abortBodies.push(body)
     if (body.streamId) state.pendingAdmissions.get(body.streamId)?.()
     state.abortTraceparents.push(new Headers(init?.headers).get('traceparent'))
@@ -1893,7 +1893,7 @@ describe('useChat remount send recovery', () => {
       let abortAttempts = 0
       vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input instanceof Request ? input.url : input)
-        if (url.includes('/api/copilot/chat/abort')) {
+        if (url.includes('/api/mothership/chat/abort')) {
           abortAttempts += 1
           if (abortAttempts === 1 || retryFails) {
             return Response.json({ error: 'Stop service unavailable' }, { status: 503 })
@@ -2856,31 +2856,6 @@ describe('useChat remount send recovery', () => {
     expect(saves.map(([, input]) => input)).toEqual([
       { params: { chatId: DEDUPED_CHAT_ID }, body: { effort: 'high' } },
     ])
-  })
-
-  it('keeps the new-chat effort across the composer swap of a first send that fails', async () => {
-    const post = holdFirstSend()
-    const surface = renderComposerSwap()
-    act(() => useMothershipEffortStore.getState().setNewChatEffort('low'))
-    expect(surface.shownEffort()).toBe('Low')
-
-    await act(async () => {
-      void surface.getResult().sendMessage('Plan the launch')
-    })
-    await waitFor(() => state.postBodies.length === 1)
-    expect(state.postBodies[0].effort).toBe('low')
-    expect(surface.container.querySelector('section')).not.toBeNull()
-    expect(surface.shownEffort()).toBe('Low')
-
-    await act(async () => {
-      post.reject(new TypeError('Failed to fetch'))
-    })
-    /* The unsent message stays in the transcript, waiting to go out again. */
-    await waitFor(() => !surface.getResult().isSending)
-    expect(userMessages(surface.getResult())).toEqual(['Plan the launch'])
-
-    expect(useMothershipEffortStore.getState().newChatEffort).toBe('low')
-    expect(surface.shownEffort()).toBe('Low')
   })
 
   it('keeps a new-chat effort picked while the first send is pending when that send fails', async () => {

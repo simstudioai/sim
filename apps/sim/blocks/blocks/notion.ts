@@ -3,7 +3,11 @@ import { toError } from '@sim/utils/errors'
 import { NotionIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { createVersionedToolSelector } from '@/blocks/utils'
+import {
+  createVersionedToolSelector,
+  mapperOperation,
+  parseOptionalJsonInput,
+} from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
 
 /**
@@ -222,6 +226,17 @@ export const NotionBlock: BlockConfig = {
         value: ['notion_read_database', 'notion_query_database', 'notion_add_database_row'],
       },
       required: true,
+    },
+    {
+      id: 'dataSourceId',
+      title: 'Data Source ID',
+      type: 'short-input',
+      placeholder: 'Only for a database with more than one data source',
+      mode: 'advanced',
+      condition: {
+        field: 'operation',
+        value: ['notion_read_database', 'notion_query_database', 'notion_add_database_row'],
+      },
     },
     {
       id: 'parentSelector',
@@ -622,10 +637,9 @@ export const NotionBlock: BlockConfig = {
             return 'notion_read'
         }
       },
-      params: (params) => {
+      params: (params, context) => {
         const {
           oauthCredential,
-          operation,
           properties,
           filter,
           sorts,
@@ -637,6 +651,7 @@ export const NotionBlock: BlockConfig = {
           commentContent,
           ...rest
         } = params
+        const operation = mapperOperation(params, context)
 
         // Parse properties from JSON string for create/add operations
         let parsedProperties
@@ -658,25 +673,9 @@ export const NotionBlock: BlockConfig = {
           }
         }
 
-        // Parse filter for query database operations
-        let parsedFilter
-        if (operation === 'notion_query_database' && filter) {
-          try {
-            parsedFilter = JSON.parse(filter)
-          } catch (error) {
-            throw new Error(`Invalid JSON for filter: ${toError(error).message}`)
-          }
-        }
-
-        // Parse sorts for query database operations
-        let parsedSorts
-        if (operation === 'notion_query_database' && sorts) {
-          try {
-            parsedSorts = JSON.parse(sorts)
-          } catch (error) {
-            throw new Error(`Invalid JSON for sorts: ${toError(error).message}`)
-          }
-        }
+        const isQuery = operation === 'notion_query_database'
+        const parsedFilter = isQuery ? parseOptionalJsonInput(filter, 'filter') : undefined
+        const parsedSorts = isQuery ? parseOptionalJsonInput(sorts, 'sorts') : undefined
 
         // Parse block children array for append operations
         let parsedChildren
@@ -755,6 +754,10 @@ export const NotionBlock: BlockConfig = {
     title: { type: 'string', description: 'Page title' },
     // Query database inputs
     databaseId: { type: 'string', description: 'Database identifier' },
+    dataSourceId: {
+      type: 'string',
+      description: 'Data source of a database that has more than one',
+    },
     filter: { type: 'string', description: 'Filter criteria' },
     sorts: { type: 'string', description: 'Sort criteria' },
     pageSize: { type: 'number', description: 'Page size limit' },
@@ -894,8 +897,11 @@ export const NotionBlock: BlockConfig = {
     },
     type: {
       type: 'string',
-      description: 'Block type',
-      condition: { field: 'operation', value: ['notion_retrieve_block', 'notion_update_block'] },
+      description: 'Block type, or user type (person or bot)',
+      condition: {
+        field: 'operation',
+        value: ['notion_retrieve_block', 'notion_update_block', 'notion_retrieve_user'],
+      },
     },
     block: {
       type: 'json',
@@ -1027,6 +1033,11 @@ export const NotionV2Block: BlockConfig = {
       type: 'string',
       description: 'Page content in markdown format, or comment text for create comment',
       condition: { field: 'operation', value: ['notion_read', 'notion_create_comment'] },
+    },
+    truncated: {
+      type: 'boolean',
+      description: 'True when the page has more than 1000 top-level blocks and content stops there',
+      condition: { field: 'operation', value: 'notion_read' },
     },
     title: {
       type: 'string',
@@ -1172,8 +1183,11 @@ export const NotionV2Block: BlockConfig = {
     // Block retrieve/update/delete outputs
     type: {
       type: 'string',
-      description: 'Block type',
-      condition: { field: 'operation', value: ['notion_retrieve_block', 'notion_update_block'] },
+      description: 'Block type, or user type (person or bot)',
+      condition: {
+        field: 'operation',
+        value: ['notion_retrieve_block', 'notion_update_block', 'notion_retrieve_user'],
+      },
     },
     block: {
       type: 'json',

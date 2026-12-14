@@ -1,5 +1,5 @@
+import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-index'
 import { describe, expect, it } from 'vitest'
-import { evaluateSubBlockCondition } from '@/lib/workflows/subblocks/visibility'
 import { getSlackV2ActionSubBlocks, SlackV2Block } from '@/blocks/blocks/slack'
 
 function visibleFields(operation: string, values: Record<string, unknown> = {}) {
@@ -104,12 +104,5 @@ describe('Slack List and Canvas operations', () => {
     expect(
       mapParams({ operation: 'list_canvases', canvasListCount: '20', canvasListPage: '2' })
     ).toMatchObject({ count: 20, page: 2 })
-  })
-
-  it('allows whole-canvas replacement while requiring section IDs for targeted edits', () => {
-    expect(SlackV2Block.subBlocks.find((field) => field.id === 'sectionId')?.required).toEqual({
-      field: 'canvasOperation',
-      value: ['insert_after', 'insert_before', 'delete'],
-    })
   })
 })

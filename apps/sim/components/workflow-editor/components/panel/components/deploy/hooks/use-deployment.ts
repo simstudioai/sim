@@ -39,7 +39,7 @@ export function useDeployment({ workflowId, isDeployed, deployReadiness }: UseDe
     }
 
     if (!tryAcquireDeployAction(workflowId)) {
-      toast({ message: 'Deployment is already in progress.' })
+      toast({ message: 'Deployment already in progress' })
       return { success: false, shouldOpenModal: false }
     }
 
@@ -68,7 +68,7 @@ export function useDeployment({ workflowId, isDeployed, deployReadiness }: UseDe
         workflowId,
       })
       if (!checkResult.passed) {
-        toast.error(checkResult.error || 'Pre-deploy validation failed')
+        toast.error(checkResult.error || 'Failed to validate workflow')
         return { success: false, shouldOpenModal: false }
       }
 
@@ -88,10 +88,7 @@ export function useDeployment({ workflowId, isDeployed, deployReadiness }: UseDe
         if (!syncedActiveWorkflow) {
           if (useWorkflowRegistry.getState().activeWorkflowId === workflowId) {
             logger.warn('Workflow deployed, but local draft sync was deferred', { workflowId })
-            toast({
-              message:
-                'Deployment succeeded, but local sync is still catching up. Refresh if the status looks stale.',
-            })
+            toast({ message: 'Workflow deployed. Refresh if the status looks out of date.' })
           }
           return { success: true, shouldOpenModal: false }
         }
@@ -103,10 +100,7 @@ export function useDeployment({ workflowId, isDeployed, deployReadiness }: UseDe
           workflowId,
           error: toError(error).message,
         })
-        toast({
-          message:
-            'Deployment succeeded, but local sync failed. Refresh if the status looks stale.',
-        })
+        toast({ message: 'Workflow deployed. Refresh if the status looks out of date.' })
       }
 
       return { success: true, shouldOpenModal: true }

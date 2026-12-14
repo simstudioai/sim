@@ -12,6 +12,7 @@ export const updateTool: ToolConfig<GoogleTasksUpdateParams, GoogleTasksResponse
   name: 'Google Tasks Update Task',
   description: 'Update an existing task in a Google Tasks list',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -76,7 +77,7 @@ export const updateTool: ToolConfig<GoogleTasksUpdateParams, GoogleTasksResponse
       if (params.title !== undefined) body.title = params.title
       if (params.notes !== undefined) body.notes = params.notes
       if (params.due !== undefined) body.due = params.due
-      if (params.status !== undefined) body.status = params.status
+      if (params.status) body.status = params.status
       return body
     },
   },

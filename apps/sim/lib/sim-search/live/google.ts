@@ -1,7 +1,8 @@
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { toArray } from '@sim/utils/object'
 import { compareStrings, truncate } from '@sim/utils/string'
-import { mapWithConcurrency } from '@/lib/core/utils/concurrency'
-import { zonedWallClockToUtc } from '@/lib/core/utils/timezone'
+import { zonedWallClockToUtc } from '@sim/utils/timezone'
+import { collaboratorNames, oldestInstant } from '@/lib/sim-search/live/activity-page'
 import {
   dateSortDirection,
   hasDateBounds,
@@ -14,18 +15,58 @@ import { array, NativeSearchError, object, segment, string } from '@/lib/sim-sea
 import { interleaveByRank } from '@/lib/sim-search/live/pages'
 import { permitsResources } from '@/lib/sim-search/live/policy'
 import { providerText } from '@/lib/sim-search/live/text'
-import type {
-  NativeClient,
-  NativeDocument,
-  NativePage,
-  NativeReadOptions,
-  NativeSearchInput,
+import {
+  type LiveContributor,
+  liveContributor,
+  type NativeActivityEvent,
+  type NativeActivityInput,
+  type NativeActivityPage,
+  type NativeClient,
+  type NativeDocument,
+  type NativePage,
+  type NativeReadOptions,
+  type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
 
 const DRIVE_FIELDS =
-  'id,name,mimeType,webViewLink,description,modifiedTime,owners(displayName,emailAddress)'
+  'id,name,mimeType,webViewLink,description,modifiedTime,owners(displayName,emailAddress,me)'
+/** The last editor, which only an expert search asks for. */
+const DRIVE_CONTRIBUTOR_FIELDS = ',lastModifyingUser(displayName,emailAddress)'
+const GOOGLE_NATIVE_MIME = 'application/vnd.google-apps.'
+/**
+ * The names Google gives a meeting's generated files, which Meet files under its organizer: Gemini
+ * notes (`… - Notes by Gemini`), and a transcript or recording named for the meeting's start
+ * (`Weekly sync (2026-11-02 09:00 GMT-8) - Transcript`). They record a meeting someone held, not
+ * a document anyone wrote; a document merely titled `Interview Transcript` is not one.
+ */
+const MEETING_ARTIFACT =
+  /(?:\bNotes by Gemini|\d{1,2}:\d{2}\b[^)]*\)\s*[-–]\s*(?:Transcript|Recording))\s*$/i
+/** Drive items that hold no work of their own. */
+const HOLDS_NO_WORK = new Set(['folder', 'shortcut'].map((kind) => `${GOOGLE_NATIVE_MIME}${kind}`))
 export const escapeDriveLiteral = (value: string) =>
   value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+
+/**
+ * Who worked on a Drive file. A Google Doc, Sheet, Slide, Drawing or Form is written in Drive, so
+ * its owner and last editor wrote it; a meeting's generated notes or transcript, and any uploaded
+ * file, they only shared. A folder or shortcut holds no work of its own.
+ */
+function driveContributors(row: Record<string, unknown>): LiveContributor[] {
+  const mimeType = string(row.mimeType)
+  if (HOLDS_NO_WORK.has(mimeType)) return []
+  const written =
+    mimeType.startsWith(GOOGLE_NATIVE_MIME) && !MEETING_ARTIFACT.test(string(row.name))
+  const person = (value: unknown) => ({
+    name: string(object(value).displayName),
+    email: string(object(value).emailAddress),
+  })
+  return [
+    ...array(row.owners).flatMap((owner) =>
+      liveContributor(written ? 'owner' : 'sharer', person(owner))
+    ),
+    ...liveContributor(written ? 'editor' : 'sharer', person(row.lastModifyingUser)),
+  ]
+}
 
 function driveDocument(row: Record<string, unknown>): NativeDocument {
   return {
@@ -39,6 +80,7 @@ function driveDocument(row: Record<string, unknown>): NativeDocument {
     author: array(row.owners)
       .map((owner) => string(owner.displayName) || string(owner.emailAddress))
       .join(', '),
+    contributors: driveContributors(row),
   }
 }
 
@@ -50,12 +92,14 @@ export async function searchDrive(
   const query =
     input.native?.query ||
     (text ? `fullText contains '${escapeDriveLiteral(text)}'` : 'trashed = false')
+  const person = input.involving && `'${escapeDriveLiteral(input.involving)}'`
   const dates = nativeDateBounds(input)
   const data = object(
     await client.json('/drive/v3/files', {
       query: {
         q: [
           `trashed = false and (${query})`,
+          ...(person ? [`(${person} in owners or ${person} in writers)`] : []),
           ...(dates.start ? [`modifiedTime >= '${dates.start}'`] : []),
           ...(dates.end ? [`modifiedTime <= '${dates.end}'`] : []),
         ].join(' and '),
@@ -64,7 +108,7 @@ export async function searchDrive(
               orderBy: `modifiedTime${dateSortDirection(input.filters) === 'asc' ? '' : ' desc'}`,
             }
           : {}),
-        fields: `nextPageToken,incompleteSearch,files(${DRIVE_FIELDS})`,
+        fields: `nextPageToken,incompleteSearch,files(${DRIVE_FIELDS}${input.contributors ? DRIVE_CONTRIBUTOR_FIELDS : ''})`,
         pageSize: String(input.limit),
         spaces: 'drive',
         ...(input.native?.project?.startsWith('drive:')
@@ -82,6 +126,105 @@ export async function searchDrive(
     partial: data.incompleteSearch === true,
     message:
       'Drive searches file names and full text, including Docs, Sheets and Slides. For a plain-text search the top Docs and Slides results preview their text; other previews are file metadata, so read a result for its content.',
+  }
+}
+
+/** Drive pages holding in-window edits one activity call reads, in pages of a hundred. */
+const DRIVE_ACTIVITY_PAGES = 3
+/** Drive pages one call reads at most, including pages of edits made after the window. */
+const DRIVE_ACTIVITY_MAX_REQUESTS = 8
+const DRIVE_ACTIVITY_FIELDS = `nextPageToken,incompleteSearch,files(${DRIVE_FIELDS},createdTime,modifiedByMeTime)`
+
+/**
+ * Files the member edited in the window, at their own latest edit. Drive orders files by the
+ * member's last modification, so the listing is read from the newest edit back to the window's
+ * start; a file whose creation is the member's last edit is reported as created. Drive keeps only the
+ * latest edit per person, so a file edited again after the window is not listed for it.
+ */
+export async function driveActivity(
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  const start = Date.parse(input.start)
+  const end = Date.parse(input.end)
+  const files: Record<string, unknown>[] = []
+  let pageToken: string | undefined
+  let reachedStart = false
+  let incomplete = false
+  let pagesInWindow = 0
+  /**
+   * Pages of edits made after the window, as when reading an older week, are skipped without
+   * counting toward the pages of in-window edits a call reads.
+   */
+  for (
+    let requests = 0;
+    requests < DRIVE_ACTIVITY_MAX_REQUESTS && pagesInWindow < DRIVE_ACTIVITY_PAGES && !reachedStart;
+    requests++
+  ) {
+    const data = object(
+      await client.json('/drive/v3/files', {
+        query: {
+          q: `trashed = false and modifiedTime >= '${new Date(start).toISOString()}'`,
+          orderBy: 'modifiedByMeTime desc',
+          fields: DRIVE_ACTIVITY_FIELDS,
+          /** Drive's largest page, so edits after the window take as few requests as possible to pass. */
+          pageSize: '1000',
+          /** Edits in shared drives count too, so every drive the member can reach is listed. */
+          corpora: 'allDrives',
+          supportsAllDrives: 'true',
+          includeItemsFromAllDrives: 'true',
+          ...(pageToken ? { pageToken } : {}),
+        },
+        signal: input.signal,
+      })
+    )
+    const rows = array(data.files)
+    files.push(...rows)
+    incomplete ||= data.incompleteSearch === true
+    if (rows.some((row) => Date.parse(string(row.modifiedByMeTime)) <= end)) pagesInWindow++
+    pageToken = string(data.nextPageToken) || undefined
+    /** The listing runs newest edit first, so the first edit before the window ends the read. */
+    reachedStart =
+      !pageToken || rows.some((row) => Date.parse(string(row.modifiedByMeTime)) < start)
+  }
+  const events = files.flatMap((row): NativeActivityEvent[] => {
+    const edited = Date.parse(string(row.modifiedByMeTime))
+    if (!Number.isFinite(edited) || edited < start || edited > end) return []
+    const created = Date.parse(string(row.createdTime))
+    const ownedByMe = array(row.owners).some((owner) => owner.me === true)
+    return [
+      {
+        document: driveDocument(row),
+        at: new Date(edited).toISOString(),
+        action: ownedByMe && edited === created ? 'created' : 'edited',
+        collaborators: collaboratorNames(
+          array(row.owners)
+            .filter((owner) => owner.me !== true)
+            .map((owner) => string(owner.displayName) || string(owner.emailAddress))
+        ),
+      },
+    ]
+  })
+  /** The listing runs newest edit first, so a read that stopped in the window continues from its oldest edit. */
+  const capped = !reachedStart && pagesInWindow > 0
+  return {
+    streams: [
+      {
+        events,
+        more: capped,
+        ...(capped
+          ? { scannedTo: oldestInstant(files.map((row) => string(row.modifiedByMeTime))) }
+          : {}),
+      },
+    ],
+    ...(incomplete || (!reachedStart && !pagesInWindow)
+      ? {
+          partial: true,
+          message: incomplete
+            ? 'Drive could not search every drive you can reach, so some files may be missing.'
+            : 'You edited too many Drive files after this window for one call to reach it. Move the window’s end later or narrow the dates.',
+        }
+      : {}),
   }
 }
 
@@ -124,14 +267,14 @@ export async function readDrive(
   } else if (document.kind === 'application/vnd.google-apps.spreadsheet') {
     const metadata = object(
       await client.json(`/v4/spreadsheets/${segment(id)}`, {
-        googleService: 'sheets',
+        service: 'sheets',
         query: { fields: 'sheets.properties.title' },
       })
     )
     const titles = array(metadata.sheets).map((sheet) => string(object(sheet.properties).title))
     const values = object(
       await client.json(`/v4/spreadsheets/${segment(id)}/values:batchGet`, {
-        googleService: 'sheets',
+        service: 'sheets',
         query: {
           ranges: titles.slice(0, 20).map((title) => `'${title.replace(/'/g, "''")}'!A1:AZ1000`),
           valueRenderOption: 'FORMATTED_VALUE',
@@ -229,11 +372,63 @@ const GMAIL_METADATA_CONCURRENCY = 10
 /** Only the fields a result uses; labels double as member-policy evidence. */
 const GMAIL_METADATA_FIELDS = 'id,labelIds,snippet,internalDate,payload/headers'
 
+/** A message header's value by its lowercase name, or empty when the message has none. */
+function gmailHeader(row: Record<string, unknown>, name: string): string {
+  return string(
+    array(object(row.payload).headers).find((h) => string(h.name).toLowerCase() === name)?.value
+  )
+}
+
+/**
+ * Gmail `after:`/`before:` take whole seconds and compare exclusively, so each bound widens by a
+ * second; results are checked against the exact instants.
+ */
+function gmailDateClauses(start?: string, end?: string): string[] {
+  return [
+    start ? `after:${Math.floor(Date.parse(start) / 1000) - 1}` : '',
+    end ? `before:${Math.ceil(Date.parse(end) / 1000) + 1}` : '',
+  ].filter(Boolean)
+}
+
+/** The address in a From header, such as `Ada <ada@example.com>`. */
+function mailAddress(from: string): string {
+  return (from.match(/<([^>]+)>/)?.[1] ?? from).trim()
+}
+
+/**
+ * Whether the `dmarc` result in an Authentication-Results header passed for this From domain: the
+ * clause that begins with the `dmarc` method's own verdict, not text a sender put elsewhere.
+ */
+function dmarcPassedFor(authentication: string, domain: string | undefined): boolean {
+  const clause = authentication
+    .split(';')
+    .map((part) => part.trim().split(/\s+/))
+    .find(([verdict]) => verdict?.startsWith('dmarc='))
+  return Boolean(clause && clause[0] === 'dmarc=pass' && clause.includes(`header.from=${domain}`))
+}
+
+/**
+ * The sender of a message, when the mailbox vouches for them: mail the account holder sent, which
+ * Gmail sends only from the account or a verified alias, or mail whose From domain passed DMARC at
+ * Gmail's own server. Any other From is free text the sender chose, so it names no one.
+ */
+function verifiedSender(row: Record<string, unknown>): LiveContributor[] {
+  const from = gmailHeader(row, 'from')
+  const address = mailAddress(from)
+  const domain = address.split('@')[1]?.toLowerCase()
+  const sent = Array.isArray(row.labelIds) && row.labelIds.includes('SENT')
+  // Gmail's own receiving server writes the first Authentication-Results; a sender can add others below it.
+  const authentication = gmailHeader(row, 'authentication-results').toLowerCase()
+  const server = authentication.trim().split(/[\s;]/, 1)[0]
+  const aligned =
+    Boolean(domain) && server === 'mx.google.com' && dmarcPassedFor(authentication, domain)
+  if (!sent && !aligned) return []
+  const name = from.includes('<') ? from.slice(0, from.indexOf('<')).replace(/"/g, '').trim() : ''
+  return liveContributor('author', { name, email: address })
+}
+
 function gmailDocument(row: Record<string, unknown>): NativeDocument {
-  const payload = object(row.payload)
-  const headers = array(payload.headers)
-  const header = (name: string) =>
-    string(headers.find((h) => string(h.name).toLowerCase() === name)?.value)
+  const header = (name: string) => gmailHeader(row, name)
   const timestamp = Number(row.internalDate)
   return {
     ...(Array.isArray(row.labelIds)
@@ -244,10 +439,22 @@ function gmailDocument(row: Record<string, unknown>): NativeDocument {
     url: `https://mail.google.com/mail/u/0/#all/${segment(string(row.id))}`,
     content: providerText(string(row.snippet), 'escaped'),
     author: header('from'),
+    contributors: verifiedSender(row),
     ...(Number.isFinite(timestamp) && timestamp > 0
       ? { modifiedAt: new Date(timestamp).toISOString() }
       : {}),
   }
+}
+
+/**
+ * Mail a person took part in. Nearly every message in your own mailbox is addressed to you, so
+ * `me` means mail you sent; anyone else's mail includes what was sent or copied to them.
+ */
+function gmailPersonClause(involving: string | undefined): string {
+  if (!involving) return ''
+  if (involving === 'me') return 'from:me'
+  const address = `"${involving}"`
+  return `{from:${address} to:${address} cc:${address}}`
 }
 
 export async function searchGmail(
@@ -256,10 +463,11 @@ export async function searchGmail(
 ): Promise<NativePage> {
   const dates = nativeDateBounds(input)
   const text = nativeText(input)
+  const person = gmailPersonClause(input.involving)
   const query = [
-    text ? (dates.start || dates.end ? `(${text})` : text) : '',
-    dates.start ? `after:${Math.floor(Date.parse(dates.start) / 1000) - 1}` : '',
-    dates.end ? `before:${Math.ceil(Date.parse(dates.end) / 1000) + 1}` : '',
+    text ? (dates.start || dates.end || person ? `(${text})` : text) : '',
+    person,
+    ...gmailDateClauses(dates.start, dates.end),
   ]
     .filter(Boolean)
     .join(' ')
@@ -281,7 +489,11 @@ export async function searchGmail(
           await client.json(`/gmail/v1/users/me/messages/${segment(string(message.id))}`, {
             query: {
               format: 'metadata',
-              metadataHeaders: ['Subject', 'From'],
+              metadataHeaders: [
+                'Subject',
+                'From',
+                ...(input.contributors ? ['Authentication-Results'] : []),
+              ],
               fields: GMAIL_METADATA_FIELDS,
             },
           })
@@ -293,6 +505,86 @@ export async function searchGmail(
     nextCursor: string(data.nextPageToken) || undefined,
     message:
       'Gmail uses message search operators. The API does not perform the Gmail UI’s alias expansion or thread-wide matching.',
+  }
+}
+
+/** Gmail lists at most this many sent messages per activity page; each costs a metadata read. */
+const GMAIL_ACTIVITY_PAGE_SIZE = 20
+
+/** The display name, or else the address, of each mailbox in an address-list header. */
+function mailParticipants(value: string): string[] {
+  return (value.match(/(?:"[^"]*"|[^,])+/g) ?? []).flatMap((entry) => {
+    const named = entry.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/)
+    const label = named ? named[1].trim() || named[2].trim() : entry.trim()
+    return label ? [label] : []
+  })
+}
+
+/**
+ * Mail the connected member sent, newest first. A message answering another (it carries
+ * In-Reply-To) is a reply; its recipients are its collaborators.
+ */
+export async function gmailActivity(
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  const data = object(
+    await client.json('/gmail/v1/users/me/messages', {
+      query: {
+        /**
+         * The inclusive end widens only to its own whole second, so a continuation rereads at most
+         * that second's messages rather than a page of newer ones.
+         */
+        q: [
+          'in:sent',
+          ...gmailDateClauses(input.start),
+          `before:${Math.floor(Date.parse(input.end) / 1000) + 1}`,
+        ].join(' '),
+        maxResults: String(Math.min(input.limit, GMAIL_ACTIVITY_PAGE_SIZE)),
+      },
+    })
+  )
+  const rows = await mapWithConcurrency(
+    array(data.messages),
+    GMAIL_METADATA_CONCURRENCY,
+    async (message) =>
+      object(
+        await client.json(`/gmail/v1/users/me/messages/${segment(string(message.id))}`, {
+          query: {
+            format: 'metadata',
+            metadataHeaders: ['Subject', 'From', 'To', 'Cc', 'In-Reply-To'],
+            fields: GMAIL_METADATA_FIELDS,
+          },
+        })
+      )
+  )
+  const documents = rows.map((row) => ({
+    document: gmailDocument(row),
+    replied: Boolean(gmailHeader(row, 'in-reply-to')),
+    recipients: [
+      ...mailParticipants(gmailHeader(row, 'to')),
+      ...mailParticipants(gmailHeader(row, 'cc')),
+    ],
+  }))
+  return {
+    streams: [
+      {
+        events: documents.flatMap(({ document, replied, recipients }) =>
+          document.modifiedAt
+            ? [
+                {
+                  document,
+                  at: document.modifiedAt,
+                  action: replied ? ('replied' as const) : ('sent' as const),
+                  collaborators: collaboratorNames(recipients),
+                },
+              ]
+            : []
+        ),
+        more: Boolean(string(data.nextPageToken)),
+        scannedTo: oldestInstant(documents.map(({ document }) => document.modifiedAt)),
+      },
+    ],
   }
 }
 
@@ -536,7 +828,21 @@ function eventDocument(
     eventStartAt,
     modifiedAt: string(row.updated),
     author: string(object(row.organizer).email),
+    contributors: verifiedOrganizer(row),
   }
+}
+
+/**
+ * The organizer of an event, when Google vouches for them: an organizer whose own account
+ * created it. An invitation imported from mail names any organizer its sender wrote, and
+ * `organizer.self` speaks for the calendar the copy sits on, not the member, so neither does.
+ */
+function verifiedOrganizer(row: Record<string, unknown>): LiveContributor[] {
+  const organizer = object(row.organizer)
+  const email = string(organizer.email).toLowerCase()
+  const created = string(object(row.creator).email).toLowerCase()
+  if (!email || created !== email) return []
+  return liveContributor('organizer', { name: string(organizer.displayName), email })
 }
 
 /**
@@ -554,6 +860,21 @@ function calendarOccurrenceKey(row: Record<string, unknown>): string {
   ])
 }
 
+/**
+ * Whether the person with this email organizes or attends an event without having declined it.
+ * Always true without a person.
+ */
+function attendedBy(event: Record<string, unknown>, email: string | undefined): boolean {
+  if (!email) return true
+  const isPerson = (party: Record<string, unknown>) => string(party.email).toLowerCase() === email
+  return (
+    isPerson(object(event.organizer)) ||
+    array(event.attendees).some(
+      (attendee) => isPerson(attendee) && attendee.responseStatus !== 'declined'
+    )
+  )
+}
+
 /** Events without a resolvable start sort after every scheduled one. */
 function eventStartTime(document: NativeDocument): number {
   const time = Date.parse(document.eventStartAt ?? '')
@@ -565,6 +886,10 @@ export async function searchCalendar(
   input: NativeSearchInput
 ): Promise<NativePage> {
   // Native project names a calendar ID. Without one, query the user's calendar list.
+  /** Events you organize or attend are on your primary calendar, so `me` searches only it. */
+  const onlyPrimary = input.involving === 'me' && !input.native?.project
+  /** One calendar is searched, so its page token continues the search. */
+  const oneCalendar = Boolean(input.native?.project) || onlyPrimary
   const calendars = input.native?.project
     ? { items: [{ id: input.native.project }] }
     : object(
@@ -579,16 +904,33 @@ export async function searchCalendar(
           ...(row.primary === true ? ['primary'] : []),
         ])
     )
+    .filter((row) => !onlyPrimary || row.primary === true)
     .slice(0, 20)
     .sort((left, right) => Number(right.primary === true) - Number(left.primary === true))
   const chronological = hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters))
+  /**
+   * The person's email: `me` is the connected account, whose primary calendar ID is its address,
+   * since a shared calendar's `self` flag marks that calendar's owner rather than the caller.
+   */
+  const person =
+    input.involving === 'me'
+      ? string(
+          object(await client.json('/calendar/v3/calendars/primary', { memo: true })).id
+        ).toLowerCase()
+      : input.involving
+  if (input.involving && !person?.includes('@'))
+    throw new NativeSearchError('unavailable', 'Calendar did not return your account address.')
+  /** Another person's email narrows the provider search to events they are invited to. */
+  const q = [nativeText(input), input.involving === 'me' ? '' : input.involving]
+    .filter(Boolean)
+    .join(' ')
   const pages = await mapWithConcurrency(rows, 4, async (row) => {
     const calendarId = string(row.id)
     try {
       const data = object(
         await client.json(`/calendar/v3/calendars/${segment(calendarId)}/events`, {
           query: {
-            ...(nativeText(input) ? { q: nativeText(input) } : {}),
+            ...(q ? { q } : {}),
             ...(input.filters?.startDate
               ? {
                   timeMin: new Date(
@@ -607,9 +949,7 @@ export async function searchCalendar(
             ...(chronological ? { singleEvents: 'true', orderBy: 'startTime' } : {}),
             maxResults: String(input.limit),
             showDeleted: 'false',
-            ...(input.native?.cursor && input.native.project
-              ? { pageToken: input.native.cursor }
-              : {}),
+            ...(input.native?.cursor && oneCalendar ? { pageToken: input.native.cursor } : {}),
           },
         })
       )
@@ -627,7 +967,7 @@ export async function searchCalendar(
     )
   const perCalendar = searched.map(({ data, calendarId, timeZone }) =>
     array(data.items)
-      .filter((event) => event.status !== 'cancelled')
+      .filter((event) => event.status !== 'cancelled' && attendedBy(event, person))
       .map((event) => ({
         ...eventDocument(event, calendarId, input.policy?.includeAttendees, timeZone),
         dedupeKey: calendarOccurrenceKey(event),
@@ -636,7 +976,7 @@ export async function searchCalendar(
   const documents = chronological
     ? perCalendar.flat().sort((left, right) => eventStartTime(left) - eventStartTime(right))
     : interleaveByRank(perCalendar)
-  const single = input.native?.project ? searched[0] : undefined
+  const single = oneCalendar ? searched[0] : undefined
   return {
     documents,
     partial: Boolean(calendars.nextPageToken) || searched.length < rows.length,
@@ -644,6 +984,137 @@ export async function searchCalendar(
     nextCursor: single ? string(single.data.nextPageToken) || undefined : undefined,
     message:
       'Calendar supports text and date-only searches across up to 20 calendars. startDate/endDate filter scheduled starts; recurring events expand within the window. sourceDate is scheduled start and sourceModifiedAt is last edit. Use project = calendar ID to paginate; reverse ordering is limited to the fetched page.',
+  }
+}
+
+/**
+ * Calendar lists a range oldest first, so activity reads the window newest first in slices of
+ * this length, each read whole before the next older one.
+ */
+const CALENDAR_ACTIVITY_SLICE_MS = 7 * 86_400_000
+/** Calendar requests one activity call makes across its slices. */
+const CALENDAR_ACTIVITY_REQUESTS = 6
+/** Personal blocks Calendar records as events, which nobody attends. */
+const NON_MEETING_EVENT_TYPES = new Set(['focusTime', 'outOfOffice', 'workingLocation', 'birthday'])
+
+/**
+ * Whether the connected member took part in a meeting: they organize it or accepted it, and
+ * another person (not a room) was invited. Declined and unanswered invitations are not attendance.
+ */
+function attendedMeeting(event: Record<string, unknown>): boolean {
+  if (event.status === 'cancelled' || NON_MEETING_EVENT_TYPES.has(string(event.eventType)))
+    return false
+  const attendees = array(event.attendees)
+  if (!attendees.some((attendee) => attendee.self !== true && attendee.resource !== true))
+    return false
+  const self = attendees.find((attendee) => attendee.self === true)
+  return (
+    object(event.organizer).self === true ||
+    (self !== undefined && ['accepted', 'tentative'].includes(string(self.responseStatus)))
+  )
+}
+
+/**
+ * Meetings on the member's primary calendar that started in the window, newest first. Slices
+ * of the window are read from its end backwards, each in full, until enough meetings are found;
+ * the start of the last slice read bounds what remains. A slice too full to read on the whole
+ * budget reports partial coverage; one cut short by an earlier slice resumes on the next page.
+ */
+export async function calendarActivity(
+  client: NativeClient,
+  input: NativeActivityInput
+): Promise<NativeActivityPage> {
+  const start = Date.parse(input.start)
+  /** Calendar ignores milliseconds, so the inclusive end rounds up to the next whole second. */
+  let sliceEnd = (Math.floor(Date.parse(input.end) / 1000) + 1) * 1000
+  const includeAttendees = input.policy?.includeAttendees !== false
+  const events: NativeActivityEvent[] = []
+  let requests = 0
+  let overfull = false
+  while (sliceEnd > start && requests < CALENDAR_ACTIVITY_REQUESTS && events.length < input.limit) {
+    const sliceStart = Math.max(start, sliceEnd - CALENDAR_ACTIVITY_SLICE_MS)
+    /** A slice begun with the whole budget that still cannot be read is too full to page. */
+    const firstSlice = requests === 0
+    const slice: Record<string, unknown>[] = []
+    let timeZone = ''
+    let pageToken: string | undefined
+    do {
+      const data = object(
+        await client.json('/calendar/v3/calendars/primary/events', {
+          query: {
+            timeMin: new Date(sliceStart).toISOString(),
+            timeMax: new Date(sliceEnd).toISOString(),
+            singleEvents: 'true',
+            orderBy: 'startTime',
+            maxResults: '250',
+            showDeleted: 'false',
+            ...(pageToken ? { pageToken } : {}),
+          },
+          signal: input.signal,
+        })
+      )
+      requests++
+      timeZone ||= string(data.timeZone)
+      slice.push(...array(data.items))
+      pageToken = string(data.nextPageToken) || undefined
+    } while (pageToken && requests < CALENDAR_ACTIVITY_REQUESTS)
+    if (pageToken) {
+      overfull = firstSlice
+      break
+    }
+    for (const event of slice.filter(attendedMeeting)) {
+      const document = {
+        ...eventDocument(event, 'primary', includeAttendees, timeZone || undefined),
+        dedupeKey: calendarOccurrenceKey(event),
+      }
+      const startedAt = Date.parse(document.eventStartAt ?? '')
+      /** timeMin bounds an event's end, so a meeting already under way is left to its own slice. */
+      if (!document.eventStartAt || startedAt < sliceStart || startedAt >= sliceEnd) continue
+      events.push({
+        document,
+        at: new Date(startedAt).toISOString(),
+        action: 'attended',
+        collaborators: includeAttendees
+          ? collaboratorNames(
+              array(event.attendees)
+                .filter((attendee) => attendee.self !== true && attendee.resource !== true)
+                .map((attendee) => string(attendee.displayName) || string(attendee.email))
+            )
+          : [],
+      })
+    }
+    sliceEnd = sliceStart
+  }
+  events.sort((left, right) => Date.parse(right.at) - Date.parse(left.at))
+  /**
+   * Whole slices can hold more meetings than a page needs: keep the newest `limit`, plus any
+   * sharing the last kept start, and resume below them. Meetings at the inclusive end may be ones
+   * an earlier page returned, so they never count toward the limit.
+   */
+  const lastKept = events.filter((event) => Date.parse(event.at) < Date.parse(input.end))[
+    input.limit - 1
+  ]
+  const kept = lastKept
+    ? events.filter((event) => Date.parse(event.at) >= Date.parse(lastKept.at))
+    : events
+  const trimmed = kept.length < events.length
+  const scannedTo = trimmed && lastKept ? lastKept.at : new Date(sliceEnd).toISOString()
+  const more = trimmed || sliceEnd > start
+  return {
+    streams: [
+      {
+        events: kept,
+        more,
+        ...(more ? { scannedTo } : {}),
+      },
+    ],
+    ...(overfull
+      ? {
+          partial: true,
+          message:
+            'A week in this window holds more meetings than one call reads. Narrow the dates.',
+        }
+      : {}),
   }
 }
 

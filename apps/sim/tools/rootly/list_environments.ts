@@ -2,6 +2,7 @@ import type {
   RootlyListEnvironmentsParams,
   RootlyListEnvironmentsResponse,
 } from '@/tools/rootly/types'
+import { rootlyErrorMessage } from '@/tools/rootly/utils'
 import { ROOTLY_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -13,6 +14,7 @@ export const rootlyListEnvironmentsTool: ToolConfig<
   name: 'Rootly List Environments',
   description: 'List environments configured in Rootly.',
   version: '1.0.0',
+  effect: 'read',
   oauth: ROOTLY_CREDENTIAL_OAUTH,
 
   params: {
@@ -64,7 +66,7 @@ export const rootlyListEnvironmentsTool: ToolConfig<
       return {
         success: false,
         output: { environments: [], totalCount: 0 },
-        error: errorData.errors?.[0]?.detail || `HTTP ${response.status}: ${response.statusText}`,
+        error: rootlyErrorMessage(errorData, response),
       }
     }
 

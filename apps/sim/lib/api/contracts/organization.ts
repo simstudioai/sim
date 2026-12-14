@@ -2,7 +2,6 @@ import { z } from 'zod'
 import {
   organizationIdSchema,
   organizationRoleSchema,
-  type PiiRedactionSettings,
   piiRedactionSettingsSchema,
   retentionOverridesSchema,
   workspaceIdSchema,
@@ -11,7 +10,6 @@ import { organizationBillingDataSchema } from '@/lib/api/contracts/subscription'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { deploymentShapeSchema } from '@/lib/api/contracts/workspaces'
 import { memberCreditLimitUpdateSchema } from '@/lib/billing/application/usage-limit-validation'
-import { HEX_COLOR_REGEX } from '@/lib/branding'
 import {
   organizationRosterSchema as domainOrganizationRosterSchema,
   rosterMemberSchema as domainRosterMemberSchema,
@@ -26,16 +24,16 @@ const numericResponseSchema = z.preprocess((value) => {
   return Number.isFinite(parsed) ? parsed : value
 }, z.number())
 
-export const organizationParamsSchema = z.object({
+const organizationParamsSchema = z.object({
   id: z.string().min(1),
 })
 
-export const organizationMemberParamsSchema = z.object({
+const organizationMemberParamsSchema = z.object({
   id: z.string().min(1),
   memberId: z.string().min(1),
 })
 
-export const organizationMemberQuerySchema = z
+const organizationMemberQuerySchema = z
   .object({
     include: z.enum(['usage']).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -69,13 +67,13 @@ const organizationDataRetentionHoursSchema = z
   .nullable()
   .optional()
 
-export type { PiiRedactionSettings }
-
 export const updateOrganizationDataRetentionBodySchema = z.object({
   logRetentionHours: organizationDataRetentionHoursSchema,
   softDeleteRetentionHours: organizationDataRetentionHoursSchema,
   taskCleanupHours: organizationDataRetentionHoursSchema,
   fileVersionRetentionHours: organizationDataRetentionHoursSchema,
+  meetingTranscriptRetentionHours: organizationDataRetentionHoursSchema,
+  deletedMeetingRetentionHours: organizationDataRetentionHoursSchema,
   piiRedaction: piiRedactionSettingsSchema.optional(),
   retentionOverrides: retentionOverridesSchema.optional(),
 })
@@ -89,6 +87,10 @@ const organizationRetentionValuesSchema = z.object({
   softDeleteRetentionHours: z.number().int().nullable(),
   taskCleanupHours: z.number().int().nullable(),
   fileVersionRetentionHours: z.number().int().nullable(),
+  /** Null keeps transcripts. Absent where the organization does not have meeting notes. */
+  meetingTranscriptRetentionHours: z.number().int().nullable().optional(),
+  /** Null keeps deleted meetings. Absent as above. */
+  deletedMeetingRetentionHours: z.number().int().nullable().optional(),
   piiRedaction: piiRedactionSettingsSchema.nullable(),
   retentionOverrides: retentionOverridesSchema.nullable(),
 })
@@ -104,7 +106,7 @@ const organizationDataRetentionDataSchema = z.object({
 
 export type OrganizationDataRetention = z.output<typeof organizationDataRetentionDataSchema>
 
-export const organizationDataRetentionResponseSchema = z.object({
+const organizationDataRetentionResponseSchema = z.object({
   success: z.boolean(),
   data: organizationDataRetentionDataSchema,
 })
@@ -112,11 +114,10 @@ export const organizationDataRetentionResponseSchema = z.object({
 /**
  * Session-policy bounds — the single source for the contract validation, the
  * server-side clamp (`@/lib/auth/session-policy`), and the settings UI.
- * `MIN_IDLE_TIMEOUT_HOURS` is twice the session cookie-cache window (24h):
- * cached reads never record activity, so a continuously active user only
- * refreshes their session when the cookie cache expires. A floor of one
- * window would sign out active users exactly at the cache boundary; two
- * windows guarantees a DB-path refresh lands before the idle limit can.
+ * `MIN_IDLE_TIMEOUT_HOURS` is twice the session refresh interval (`updateAge`,
+ * 24h): a session records activity at most once per interval, so a floor of
+ * one interval would sign out active users exactly at its boundary, and two
+ * guarantee a refresh lands before the idle limit can.
  */
 export const MIN_SESSION_LIFETIME_HOURS = 1
 export const MIN_IDLE_TIMEOUT_HOURS = 48
@@ -134,7 +135,7 @@ export const updateOrganizationSessionPolicyBodySchema = z.object({
     .int()
     .min(
       MIN_IDLE_TIMEOUT_HOURS,
-      'Idle timeout must be at least 48 hours — session activity is recorded at most once per 24h cookie-cache window'
+      'Idle timeout must be at least 48 hours — session activity is recorded at most once every 24 hours'
     )
     .max(MAX_SESSION_POLICY_HOURS, 'Idle timeout cannot exceed 8760 hours (1 year)')
     .nullable(),
@@ -156,16 +157,14 @@ const organizationSessionPolicyDataSchema = z.object({
 
 export type OrganizationSessionPolicy = z.output<typeof organizationSessionPolicyDataSchema>
 
-export const organizationSessionPolicyResponseSchema = z.object({
+const organizationSessionPolicyResponseSchema = z.object({
   success: z.boolean(),
   data: organizationSessionPolicyDataSchema,
 })
 
-export const updateOrganizationSsoPolicyBodySchema = z.object({
+const updateOrganizationSsoPolicyBodySchema = z.object({
   requireSso: z.boolean(),
 })
-
-export type UpdateOrganizationSsoPolicyBody = z.input<typeof updateOrganizationSsoPolicyBodySchema>
 
 const organizationSsoPolicyDataSchema = z.object({
   /** The stored setting. */
@@ -178,23 +177,46 @@ const organizationSsoPolicyDataSchema = z.object({
 
 export type OrganizationSsoPolicy = z.output<typeof organizationSsoPolicyDataSchema>
 
-export const organizationSsoPolicyResponseSchema = z.object({
+const organizationSsoPolicyResponseSchema = z.object({
   success: z.boolean(),
   data: organizationSsoPolicyDataSchema,
 })
 
-export { MAX_ORGANIZATION_DOMAINS } from '@/lib/organizations/domain-validation'
+const updateOrganizationTwoFactorPolicyBodySchema = z.object({
+  requireTwoFactor: z.boolean(),
+})
 
-export const organizationDomainParamsSchema = z.object({
+const organizationTwoFactorPolicyDataSchema = z.object({
+  /** The stored setting. */
+  requireTwoFactor: z.boolean(),
+  /** Whether the organization's plan includes the requirement (always true when self-hosted). */
+  isEntitled: z.boolean(),
+  /** Whether sign-in actually enforces it — false once the organization leaves Enterprise. */
+  isEnforced: z.boolean(),
+  /**
+   * Members who have not set up two-factor and would be asked to on their next sign-in. Shown to
+   * owners and admins only; null for everyone else.
+   */
+  membersWithoutTwoFactor: z.number().int().nonnegative().nullable(),
+  /** Whether the caller has two-factor set up, which turning the requirement on needs. */
+  viewerHasTwoFactor: z.boolean(),
+})
+
+export type OrganizationTwoFactorPolicy = z.output<typeof organizationTwoFactorPolicyDataSchema>
+
+const organizationTwoFactorPolicyResponseSchema = z.object({
+  success: z.boolean(),
+  data: organizationTwoFactorPolicyDataSchema,
+})
+
+const organizationDomainParamsSchema = z.object({
   id: z.string().min(1),
   domainId: z.string().min(1),
 })
 
-export { addOrganizationDomainBodySchema } from '@/lib/organizations/domain-validation'
-
 export type AddOrganizationDomainBody = z.input<typeof addOrganizationDomainBodySchema>
 
-export const organizationDomainStatusSchema = z.enum(['pending', 'verified'])
+const organizationDomainStatusSchema = z.enum(['pending', 'verified'])
 
 const organizationDomainSchema = z.object({
   id: z.string(),
@@ -216,72 +238,32 @@ const organizationDomainsDataSchema = z.object({
 
 export type OrganizationDomains = z.output<typeof organizationDomainsDataSchema>
 
-export const listOrganizationDomainsResponseSchema = z.object({
+const listOrganizationDomainsResponseSchema = z.object({
   success: z.boolean(),
   data: organizationDomainsDataSchema,
 })
 
-export const organizationDomainResponseSchema = z.object({
+const organizationDomainResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({ domain: organizationDomainSchema }),
 })
 
-export const revokeOrganizationSessionsResponseSchema = z.object({
+const revokeOrganizationSessionsResponseSchema = z.object({
   success: z.boolean(),
   data: z.object({
     revokedSessions: z.number().int().min(0),
   }),
 })
 
-export const updateOrganizationWhitelabelBodySchema = z.object({
-  brandName: z
-    .string()
-    .trim()
-    .max(64, 'Brand name must be 64 characters or fewer')
-    .nullable()
-    .optional(),
-  logoUrl: z.string().min(1).nullable().optional(),
-  wordmarkUrl: z.string().min(1).nullable().optional(),
-  primaryColor: z
-    .string()
-    .regex(HEX_COLOR_REGEX, 'Primary color must be a valid hex color (e.g. #33c482)')
-    .nullable()
-    .optional(),
-  primaryHoverColor: z
-    .string()
-    .regex(HEX_COLOR_REGEX, 'Primary hover color must be a valid hex color')
-    .nullable()
-    .optional(),
-  accentColor: z
-    .string()
-    .regex(HEX_COLOR_REGEX, 'Accent color must be a valid hex color')
-    .nullable()
-    .optional(),
-  accentHoverColor: z
-    .string()
-    .regex(HEX_COLOR_REGEX, 'Accent hover color must be a valid hex color')
-    .nullable()
-    .optional(),
-  supportEmail: z
-    .string()
-    .email('Support email must be a valid email address')
-    .nullable()
-    .optional(),
-  documentationUrl: z.string().url('Documentation URL must be a valid URL').nullable().optional(),
-  termsUrl: z.string().url('Terms URL must be a valid URL').nullable().optional(),
-  privacyUrl: z.string().url('Privacy URL must be a valid URL').nullable().optional(),
-  hidePoweredBySim: z.boolean().optional(),
-})
-
-export const transferOwnershipBodySchema = z.object({
+const transferOwnershipBodySchema = z.object({
   newOwnerUserId: z.string().min(1),
   alsoLeave: z.boolean().optional().default(false),
 })
 
-export const rosterWorkspaceAccessSchema = domainRosterWorkspaceAccessSchema
-export const rosterMemberSchema = domainRosterMemberSchema
-export const rosterPendingInvitationSchema = domainRosterPendingInvitationSchema
-export const organizationRosterSchema = domainOrganizationRosterSchema
+const rosterWorkspaceAccessSchema = domainRosterWorkspaceAccessSchema
+const rosterMemberSchema = domainRosterMemberSchema
+const rosterPendingInvitationSchema = domainRosterPendingInvitationSchema
+const organizationRosterSchema = domainOrganizationRosterSchema
 
 export const organizationMemberUsageSchema = z
   .object({
@@ -300,7 +282,7 @@ export const organizationMemberUsageSchema = z
   })
   .passthrough()
 
-export const listOrganizationMembersResponseSchema = z
+const listOrganizationMembersResponseSchema = z
   .object({
     success: z.boolean(),
     data: z.array(organizationMemberUsageSchema),
@@ -336,14 +318,14 @@ export const getOrganizationRosterContract = defineRouteContract({
   },
 })
 
-export const removalImpactCredentialSchema = z.object({
+const removalImpactCredentialSchema = z.object({
   id: z.string(),
   displayName: z.string(),
   type: z.string(),
   workspaceId: z.string(),
 })
 
-export const memberRemovalImpactQuerySchema = z.object({
+const memberRemovalImpactQuerySchema = z.object({
   userId: z.string().min(1, 'User ID is required'),
 })
 
@@ -471,7 +453,7 @@ export const transferOwnershipContract = defineRouteContract({
   },
 })
 
-export const organizationSeatInfoSchema = z.object({
+const organizationSeatInfoSchema = z.object({
   organizationId: z.string(),
   organizationName: z.string(),
   currentSeats: z.number(),
@@ -480,9 +462,8 @@ export const organizationSeatInfoSchema = z.object({
   subscriptionPlan: z.string(),
   canAddSeats: z.boolean(),
 })
-export const getOrganizationQuerySchema = z.object({ include: z.string().max(100).optional() })
-export type GetOrganizationQuery = z.input<typeof getOrganizationQuerySchema>
-export const getOrganizationResponseSchema = z.object({
+const getOrganizationQuerySchema = z.object({ include: z.string().max(100).optional() })
+const getOrganizationResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
     id: z.string(),
@@ -507,7 +488,6 @@ export const getOrganizationResponseSchema = z.object({
     })
     .optional(),
 })
-export type GetOrganizationResponse = z.output<typeof getOrganizationResponseSchema>
 export const getOrganizationContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]',
@@ -665,6 +645,27 @@ export const updateOrganizationSsoPolicyContract = defineRouteContract({
   },
 })
 
+export const getOrganizationTwoFactorPolicyContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/two-factor-policy',
+  params: organizationParamsSchema,
+  response: {
+    mode: 'json',
+    schema: organizationTwoFactorPolicyResponseSchema,
+  },
+})
+
+export const updateOrganizationTwoFactorPolicyContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/organizations/[id]/two-factor-policy',
+  params: organizationParamsSchema,
+  body: updateOrganizationTwoFactorPolicyBodySchema,
+  response: {
+    mode: 'json',
+    schema: organizationTwoFactorPolicyResponseSchema,
+  },
+})
+
 export const revokeOrganizationSessionsContract = defineRouteContract({
   method: 'POST',
   path: '/api/organizations/[id]/sessions/revoke',
@@ -716,62 +717,6 @@ export const removeOrganizationDomainContract = defineRouteContract({
   },
 })
 
-// Read shape mirrors `OrganizationWhitelabelSettings` from
-// `@/lib/branding/types`. All fields are optional (nullable on the way in
-// for the PUT contract, but stored without nulls on the way out — the
-// route deletes keys that are explicitly cleared).
-export const organizationWhitelabelSettingsResponseSchema = z.object({
-  brandName: z.string().optional(),
-  logoUrl: z.string().optional(),
-  wordmarkUrl: z.string().optional(),
-  primaryColor: z.string().optional(),
-  primaryHoverColor: z.string().optional(),
-  accentColor: z.string().optional(),
-  accentHoverColor: z.string().optional(),
-  supportEmail: z.string().optional(),
-  documentationUrl: z.string().optional(),
-  termsUrl: z.string().optional(),
-  privacyUrl: z.string().optional(),
-  hidePoweredBySim: z.boolean().optional(),
-})
-
-const organizationWhitelabelEnvelopeResponseSchema = z.object({
-  success: z.boolean(),
-  data: organizationWhitelabelSettingsResponseSchema,
-})
-
-/**
- * The read also carries the entitlement the update enforces, so the settings page can gate on it
- * without a separate billing read. It sits beside `data` rather than inside it: `data` keeps the
- * settings shape clients already parse, so a client from before this field reads the same response.
- * It is optional so a client reading a server from before this field still parses the settings.
- */
-const organizationWhitelabelReadResponseSchema =
-  organizationWhitelabelEnvelopeResponseSchema.extend({
-    isEnterprise: z.boolean().optional(),
-  })
-
-export const getOrganizationWhitelabelContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/organizations/[id]/whitelabel',
-  params: organizationParamsSchema,
-  response: {
-    mode: 'json',
-    schema: organizationWhitelabelReadResponseSchema,
-  },
-})
-
-export const updateOrganizationWhitelabelContract = defineRouteContract({
-  method: 'PUT',
-  path: '/api/organizations/[id]/whitelabel',
-  params: organizationParamsSchema,
-  body: updateOrganizationWhitelabelBodySchema,
-  response: {
-    mode: 'json',
-    schema: organizationWhitelabelEnvelopeResponseSchema,
-  },
-})
-
 const organizationPlanSeatsResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
@@ -782,6 +727,7 @@ const organizationPlanSeatsResponseSchema = z.object({
     usedSeats: z.number().int().nonnegative(),
     membersTotal: z.number().int().nonnegative(),
     hasEnterprisePlan: z.boolean(),
+    seatCapKind: z.enum(['fixed', 'baseline', 'on-demand']).nullable(),
   }),
 })
 
@@ -799,7 +745,7 @@ export const getOrganizationPlanSeatsContract = defineRouteContract({
   },
 })
 
-export const organizationBillingSummarySchema = z.object({
+const organizationBillingSummarySchema = z.object({
   organizationId: z.string().min(1),
   /**
    * `personal`: a personal organization, whose billing is its owner's own subscription, credits
@@ -822,9 +768,61 @@ export const organizationBillingSummarySchema = z.object({
   blockedByOrgOwner: z.boolean(),
   upgradeWorkspaceId: workspaceIdSchema.nullable(),
   userRole: z.enum(['admin', 'owner']),
+  /** Whether the organization holds a sponsorship, so the page reads its terms. */
+  sponsored: z.boolean(),
+  enterpriseSelfServe: z
+    .object({
+      contractSeats: z.number().int().min(0),
+      seatPriceCents: z.number().int().positive(),
+      includedUsage: z.number().min(0),
+      peakExtraSeats: z.number().int().min(0),
+    })
+    .nullable(),
 })
 
 export type OrganizationBillingSummary = z.output<typeof organizationBillingSummarySchema>
+
+/**
+ * Marks the billing page Stripe returns to after the customer saves a payment method, so the page
+ * keeps checking until the webhook has switched the contract to automatic payment.
+ */
+export const AUTO_PAY_RETURN_PARAM = 'autopay'
+
+const enterprisePaymentMethodSchema = z.object({
+  collectionMethod: z.enum(['charge_automatically', 'send_invoice']),
+  paymentMethod: z
+    .object({
+      type: z.enum(['card', 'us_bank_account', 'other']),
+      label: z.string(),
+    })
+    .nullable(),
+})
+
+/** How a self-serve Enterprise contract pays; organization admins and owners only. */
+export const getOrganizationPaymentMethodContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/payment-method',
+  params: organizationParamsSchema,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      success: z.literal(true),
+      data: enterprisePaymentMethodSchema,
+    }),
+  },
+})
+
+/** Opens Stripe's page that saves a payment method and turns on auto-pay for the contract. */
+export const startOrganizationAutoPayContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/payment-method',
+  params: organizationParamsSchema,
+  body: z.object({ returnUrl: z.string().url() }),
+  response: {
+    mode: 'json',
+    schema: z.object({ url: z.string().url() }),
+  },
+})
 
 export const getOrganizationBillingSummaryContract = defineRouteContract({
   method: 'GET',
@@ -865,7 +863,6 @@ export type OrganizationRoster = z.infer<typeof organizationRosterSchema>
 export type RosterWorkspaceAccess = z.infer<typeof rosterWorkspaceAccessSchema>
 export type RosterMember = z.infer<typeof rosterMemberSchema>
 export type RosterPendingInvitation = z.infer<typeof rosterPendingInvitationSchema>
-export type OrganizationMembersResponse = z.infer<typeof listOrganizationMembersResponseSchema>
 export type OrganizationMemberUsageLimitData = z.infer<
   typeof organizationMemberUsageLimitDataSchema
 >

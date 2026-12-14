@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
 
@@ -83,12 +79,6 @@ export const awsCloudformationUpdateStackContract = defineRouteContract({
   body: UpdateStackSchema,
   response: { mode: 'json', schema: UpdateStackResponseSchema },
 })
-export type AwsCloudformationUpdateStackRequest = ContractBodyInput<
-  typeof awsCloudformationUpdateStackContract
->
 export type AwsCloudformationUpdateStackBody = ContractBody<
-  typeof awsCloudformationUpdateStackContract
->
-export type AwsCloudformationUpdateStackResponse = ContractJsonResponse<
   typeof awsCloudformationUpdateStackContract
 >

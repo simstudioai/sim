@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import type { AttioUpdateAttributeParams, AttioUpdateAttributeResponse } from './types'
 import { ATTRIBUTE_OUTPUT_PROPERTIES } from './types'
 
@@ -13,6 +14,7 @@ export const attioUpdateAttributeTool: ToolConfig<
   name: 'Attio Update Attribute',
   description: 'Update an attribute (schema field) on an Attio object or list',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -90,7 +92,7 @@ export const attioUpdateAttributeTool: ToolConfig<
 
   request: {
     url: (params) =>
-      `https://api.attio.com/v2/${params.target.trim()}/${params.identifier.trim()}/attributes/${params.attribute.trim()}`,
+      `https://api.attio.com/v2/${safeUrlPathSegment(params.target, 'target')}/${safeUrlPathSegment(params.identifier, 'identifier')}/attributes/${safeUrlPathSegment(params.attribute, 'attribute')}`,
     method: 'PATCH',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

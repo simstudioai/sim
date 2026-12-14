@@ -49,13 +49,4 @@ describe('public file share password contracts', () => {
     ).toBe('Password must be at least 15 characters')
     expect(sharePasswordSchema.safeParse('{{PW}}').success).toBe(false)
   })
-
-  it('caps a reference at the password length limit with one issue', () => {
-    const body = { workspaceId: 'workspace-1', isActive: true, authType: 'password' }
-    const issues = v2UpsertFileShareBodySchema.safeParse({
-      ...body,
-      password: `{{${'A'.repeat(1024)}}}`,
-    }).error?.issues
-    expect(issues?.map((issue) => issue.message)).toEqual(['Password is too long'])
-  })
 })

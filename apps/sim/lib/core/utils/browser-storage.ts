@@ -108,7 +108,6 @@ export class BrowserStorage {
 
 export const STORAGE_KEYS = {
   LANDING_PAGE_PROMPT: 'sim_landing_page_prompt',
-  LANDING_PAGE_WORKFLOW_SEED: 'sim_landing_page_workflow_seed',
   MOTHERSHIP_HANDOFF: 'sim_mothership_handoff',
 } as const
 

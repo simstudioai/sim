@@ -62,7 +62,7 @@ const UNFINISHED_RUN_STATUSES: CopilotRunStatus[] = [
  * resume it; the sweep waits for both.
  * A TTL configured below this window shortens only that resume window, never safety.
  */
-export const ORPHANED_RUN_GRACE_MS = 60 * 60 * 1000
+const ORPHANED_RUN_GRACE_MS = 60 * 60 * 1000
 
 /**
  * Runs admitted by code predating the current tool-execution protocol. Every run the
@@ -71,7 +71,7 @@ export const ORPHANED_RUN_GRACE_MS = 60 * 60 * 1000
  * rollout. A current run without a lease (a headless turn) is never swept: it has no
  * liveness signal and its own lifecycle always settles it.
  */
-export const LEGACY_RUN_GRACE_MS = 24 * 60 * 60 * 1000
+const LEGACY_RUN_GRACE_MS = 24 * 60 * 60 * 1000
 
 export const ORPHANED_RUN_ERROR = 'This response was interrupted before it finished.'
 export const REVOKED_RUN_ERROR =
@@ -349,7 +349,7 @@ async function releaseChatLocks(fences: ChatLockFence[]): Promise<void> {
 
 async function readSweepCursor(key = SWEEP_CURSOR_KEY): Promise<string | undefined> {
   try {
-    return (await getRedisClient()?.get(key)) ?? undefined
+    return (await getRedisClient().get(key)) ?? undefined
   } catch (error) {
     logger.warn('Orphaned-run sweep cursor is unreadable; starting from the first run', {
       error: getErrorMessage(error),
@@ -361,7 +361,6 @@ async function readSweepCursor(key = SWEEP_CURSOR_KEY): Promise<string | undefin
 async function writeSweepCursor(cursor: string | undefined, key = SWEEP_CURSOR_KEY): Promise<void> {
   try {
     const redis = getRedisClient()
-    if (!redis) return
     if (cursor) await redis.set(key, cursor, 'EX', SWEEP_CURSOR_TTL_SECONDS)
     else await redis.del(key)
   } catch (error) {

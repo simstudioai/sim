@@ -5,6 +5,8 @@ import {
   OnboardingFollowupEmail,
   OTPVerificationEmail,
   ResetPasswordEmail,
+  type TwoFactorChange,
+  TwoFactorChangedEmail,
   WelcomeEmail,
 } from '@/components/emails/auth'
 import {
@@ -15,26 +17,35 @@ import {
   FreeTierUpgradeEmail,
   LimitThresholdEmail,
   PaymentFailedEmail,
+  PlanEndedEmail,
   PlanWelcomeEmail,
+  TrialEndingEmail,
+  TrialNotStartedEmail,
   UsageLimitReachedEmail,
   UsageThresholdEmail,
 } from '@/components/emails/billing'
 import {
   BatchInvitationEmail,
-  EnterpriseOwnerInvitationEmail,
   InvitationEmail,
+  SubscriptionOfferEmail,
   WorkspaceAddedEmail,
   WorkspaceInvitationEmail,
 } from '@/components/emails/invitations'
 import {
+  ConnectionNeedsReconnectEmail,
+  DeprecatedModelEmail,
+  MeetingSharedEmail,
   PermissionAccessRequestEmail,
   ScheduleDisabledEmail,
   type SubprocessorChange,
   SubprocessorChangeEmail,
+  TriggerDisabledEmail,
 } from '@/components/emails/notifications'
 import { HelpConfirmationEmail } from '@/components/emails/support'
+import type { TrialRefusal } from '@/lib/billing/trial'
 import type { UpgradeReason } from '@/lib/billing/upgrade-reasons'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import type { WebhookDisableReason } from '@/lib/webhooks/polling/disable-reasons'
 import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
 
 interface WorkspaceInvitation {
@@ -59,6 +70,13 @@ export async function renderExistingAccountEmail(username: string): Promise<stri
   return await render(ExistingAccountEmail({ username }))
 }
 
+export async function renderTwoFactorChangedEmail(
+  username: string,
+  change: TwoFactorChange
+): Promise<string> {
+  return await render(TwoFactorChangedEmail({ username, change }))
+}
+
 export async function renderPasswordResetEmail(
   username: string,
   resetLink: string
@@ -69,13 +87,15 @@ export async function renderPasswordResetEmail(
 export async function renderInvitationEmail(
   inviterName: string,
   organizationName: string,
-  invitationUrl: string
+  invitationUrl: string,
+  expiresAt: Date
 ): Promise<string> {
   return await render(
     InvitationEmail({
       inviterName,
       organizationName,
       inviteLink: invitationUrl,
+      expiresAt,
     })
   )
 }
@@ -85,7 +105,8 @@ export async function renderBatchInvitationEmail(
   organizationName: string,
   organizationRole: 'admin' | 'member',
   workspaceInvitations: WorkspaceInvitation[],
-  acceptUrl: string
+  acceptUrl: string,
+  expiresAt: Date
 ): Promise<string> {
   return await render(
     BatchInvitationEmail({
@@ -94,18 +115,15 @@ export async function renderBatchInvitationEmail(
       organizationRole,
       workspaceInvitations,
       acceptUrl,
+      expiresAt,
     })
   )
 }
 
-export async function renderEnterpriseOwnerInvitationEmail(
-  organizationName: string,
-  inviteLink: string,
-  expiresInDays: number
+export async function renderSubscriptionOfferEmail(
+  params: Parameters<typeof SubscriptionOfferEmail>[0]
 ): Promise<string> {
-  return await render(
-    EnterpriseOwnerInvitationEmail({ organizationName, inviteLink, expiresInDays })
-  )
+  return await render(SubscriptionOfferEmail(params))
 }
 
 export async function renderHelpConfirmationEmail(
@@ -116,7 +134,6 @@ export async function renderHelpConfirmationEmail(
     HelpConfirmationEmail({
       type,
       attachmentCount,
-      submittedDate: new Date(),
     })
   )
 }
@@ -140,17 +157,9 @@ export async function renderUsageThresholdEmail(params: {
   currentUsage: number
   limit: number
   ctaLink: string
+  trialEndsOn?: string
 }): Promise<string> {
-  return await render(
-    UsageThresholdEmail({
-      userName: params.userName,
-      planName: params.planName,
-      percentUsed: params.percentUsed,
-      currentUsage: params.currentUsage,
-      limit: params.limit,
-      ctaLink: params.ctaLink,
-    })
-  )
+  return await render(UsageThresholdEmail(params))
 }
 
 export async function renderUsageLimitReachedEmail(params: {
@@ -160,6 +169,7 @@ export async function renderUsageLimitReachedEmail(params: {
   currentUsage: number
   limit: number
   ctaLink: string
+  trialEndsOn?: string
 }): Promise<string> {
   return await render(UsageLimitReachedEmail(params))
 }
@@ -171,6 +181,14 @@ export async function renderPermissionAccessRequestEmail(params: {
   return await render(PermissionAccessRequestEmail(params))
 }
 
+export async function renderMeetingSharedEmail(params: {
+  ownerName: string
+  meetingTitle: string
+  meetingLink: string
+}): Promise<string> {
+  return await render(MeetingSharedEmail(params))
+}
+
 export async function renderScheduleDisabledEmail(params: {
   recipientName?: string
   resourceName?: string
@@ -179,6 +197,36 @@ export async function renderScheduleDisabledEmail(params: {
   manageLink?: string
 }): Promise<string> {
   return await render(ScheduleDisabledEmail(params))
+}
+
+/** Renders the email telling an owner that a connected account stopped working. */
+export async function renderConnectionNeedsReconnectEmail(params: {
+  recipientName?: string
+  providerName: string
+  connectionName?: string
+  reconnectLink: string
+}): Promise<string> {
+  return await render(ConnectionNeedsReconnectEmail(params))
+}
+
+export async function renderTriggerDisabledEmail(params: {
+  recipientName?: string
+  workflowName?: string
+  reason: WebhookDisableReason
+  failedCount?: number
+  manageLink?: string
+}): Promise<string> {
+  return await render(TriggerDisabledEmail(params))
+}
+
+export async function renderDeprecatedModelEmail(params: {
+  recipientName?: string
+  workflowName: string
+  model: string
+  successor?: string
+  workflowLink?: string
+}): Promise<string> {
+  return await render(DeprecatedModelEmail(params))
 }
 
 export async function renderSubprocessorChangeEmail(params: {
@@ -227,14 +275,36 @@ export async function renderPlanWelcomeEmail(params: {
   planName: string
   userName?: string
   loginLink?: string
+  trial?: { endsOn: string; credits: string }
+  trialRefusal?: TrialRefusal
 }): Promise<string> {
-  return await render(
-    PlanWelcomeEmail({
-      planName: params.planName,
-      userName: params.userName,
-      loginLink: params.loginLink,
-    })
-  )
+  return await render(PlanWelcomeEmail(params))
+}
+
+export async function renderTrialEndingEmail(params: {
+  planName: string
+  userName?: string
+  endsOn: string
+  price: string
+  billingLink: string
+}): Promise<string> {
+  return await render(TrialEndingEmail(params))
+}
+
+export async function renderPlanEndedEmail(params: {
+  planName: string
+  userName?: string
+  upgradeLink: string
+}): Promise<string> {
+  return await render(PlanEndedEmail(params))
+}
+
+export async function renderTrialNotStartedEmail(params: {
+  planName: string
+  userName?: string
+  upgradeLink: string
+}): Promise<string> {
+  return await render(TrialNotStartedEmail(params))
 }
 
 export async function renderWelcomeEmail(userName?: string): Promise<string> {
@@ -267,7 +337,6 @@ export async function renderCreditPurchaseEmail(params: {
       userName: params.userName,
       amount: params.amount,
       newBalance: params.newBalance,
-      purchaseDate: new Date(),
     })
   )
 }
@@ -275,13 +344,15 @@ export async function renderCreditPurchaseEmail(params: {
 export async function renderWorkspaceInvitationEmail(
   inviterName: string,
   workspaceNames: string[],
-  invitationLink: string
+  invitationLink: string,
+  expiresAt: Date
 ): Promise<string> {
   return await render(
     WorkspaceInvitationEmail({
       inviterName,
       workspaceNames,
       invitationLink,
+      expiresAt,
     })
   )
 }

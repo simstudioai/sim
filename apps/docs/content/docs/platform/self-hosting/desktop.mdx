@@ -30,13 +30,13 @@ Install the official Sim desktop app and connect it to your deployment. You do n
 From your installation directory:
 
 ```bash
-bunx sim-setup desktop
+npx sim-setup desktop
 ```
 
 The command reads Compose/Helm configuration, resolves the installer, and prints the download link and server URL. It offers to open the installer in your browser. Use `--no-open` to skip that prompt, or supply the public origin directly:
 
 ```bash
-bunx sim-setup desktop --url https://sim.example.com --no-open
+npx sim-setup desktop --url https://sim.example.com --no-open
 ```
 
 `--url` skips discovery. Without the CLI, open `https://<your-sim-origin>/api/desktop/update/download` in a browser.

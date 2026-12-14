@@ -15,10 +15,11 @@ import { generateRequestId } from '@/lib/core/utils/request'
 import { preprocessExecution } from '@/lib/execution/preprocessing'
 import { RESUME_EXECUTION_JOB_ID_PREFIX } from '@/lib/workflows/executor/enqueue-execution'
 import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
+import { type RunPause, runPauseOf } from '@/lib/workflows/executor/run-pause'
 import { createStreamingResponse } from '@/lib/workflows/streaming/streaming'
 import { executeResumeJob, type ResumeExecutionPayload } from '@/background/resume-execution'
 import { ExecutionSnapshot } from '@/executor/execution/snapshot'
-import type { ExecutionResult } from '@/executor/types'
+import type { ExecutionResult, ExecutionResumer } from '@/executor/types'
 import {
   classifyExecutionError,
   hasExecutionResult,
@@ -53,6 +54,8 @@ export interface ExecuteResumeWorkflowOptions {
   contextId: string
   workspaceId: string
   userId: string
+  /** The caller resuming the run, recorded so operations acting as the run's person can refuse another. */
+  resumedBy: ExecutionResumer
   resumeInput: unknown
   isApiCaller: boolean
   /** `legacy` polls async resumes by job id; `v2` derives the job id from the resume entry so a retried dispatch is deduplicated. */
@@ -87,6 +90,8 @@ export type ResumeWorkflowExecutionResult =
         startTime?: string
         endTime?: string
       }
+      /** Where a run that paused again waits. */
+      paused: RunPause | null
     }
   | {
       kind: 'async'
@@ -165,6 +170,7 @@ export async function executeResumeWorkflow({
   contextId,
   workspaceId,
   userId,
+  resumedBy,
   resumeInput,
   isApiCaller,
   pollingSurface,
@@ -173,7 +179,7 @@ export async function executeResumeWorkflow({
   requestHeaders,
 }: ExecuteResumeWorkflowOptions): Promise<ResumeWorkflowExecutionResult> {
   const requestId = generateRequestId()
-  const pausedExecution = await PauseResumeManager.getPausedExecutionDetail({
+  const pausedExecution = await PauseResumeManager.getPausedExecutionSnapshot({
     workflowId,
     executionId,
   })
@@ -255,7 +261,9 @@ export async function executeResumeWorkflow({
       contextId,
       resumeInput,
       userId,
+      resumedBy,
       allowedPauseKinds: ['human'],
+      allowDueTimePause: true,
     })
     admittedResumeExecutionId = enqueueResult.resumeExecutionId
 
@@ -308,6 +316,7 @@ export async function executeResumeWorkflow({
             onStream,
             onBlockComplete: (blockId, data) =>
               onBlockComplete(blockId, data.output, data.outputBlockId),
+            callerReportsRefusal: true,
             abortSignal,
           }),
       })
@@ -318,7 +327,10 @@ export async function executeResumeWorkflow({
       let result: ExecutionResult
       let runFailure: unknown
       try {
-        result = await PauseResumeManager.startResumeExecution(resumeArgs)
+        result = await PauseResumeManager.startResumeExecution({
+          ...resumeArgs,
+          callerReportsRefusal: true,
+        })
       } catch (error) {
         /**
          * A run that started and then failed carries its partial result: that is the run's
@@ -353,6 +365,8 @@ export async function executeResumeWorkflow({
               endTime: result.metadata.endTime,
             }
           : undefined,
+        paused:
+          runFailure === undefined ? runPauseOf(result, enqueueResult.resumeExecutionId) : null,
       }
     }
 

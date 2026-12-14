@@ -34,7 +34,6 @@ describe('env capability status', () => {
       SANDBOX_PROVIDER: 'daytona',
       DAYTONA_API_KEY: 'daytona-secret',
       DAYTONA_FUNCTION_SNAPSHOT_ID: 'mothership-shell:latest',
-      NEXT_PUBLIC_SANDBOXES_ENABLED: 'true',
     })
 
     expect(status.features.sandbox).toMatchObject({
@@ -45,12 +44,22 @@ describe('env capability status', () => {
     expect(status.features.sandbox.issue?.message).toContain('immutable Daytona snapshot ID')
   })
 
+  it('reports Kubernetes sandboxes on a Trigger.dev deployment as invalid', () => {
+    const status = buildEnvCapabilityStatus({
+      SANDBOX_PROVIDER: 'kubernetes',
+      SANDBOX_K8S_RUNTIME_CLASS: 'gvisor',
+      TRIGGER_DEV_ENABLED: 'true',
+    })
+
+    expect(status.features.sandbox).toMatchObject({ state: 'invalid', providerId: 'kubernetes' })
+    expect(status.features.sandbox.issue?.message).toContain('TRIGGER_DEV_ENABLED')
+  })
+
   it('captures partial and invalid entries without aborting the snapshot', () => {
     const status = buildEnvCapabilityStatus({
       SMTP_HOST: 'localhost',
       TRIGGER_DEV_ENABLED: 'true',
       TRIGGER_PROJECT_ID: 'project',
-      REDIS_URL: 'not-a-url',
       OCR_AZURE_ENDPOINT: 'https://ocr.example.com',
     })
 
@@ -62,7 +71,6 @@ describe('env capability status', () => {
       missingFields: ['SMTP_PORT'],
     })
     expect(status.features.jobs).toMatchObject({ state: 'partial', providerId: 'trigger-dev' })
-    expect(status.features.cache).toMatchObject({ state: 'invalid', providerId: 'redis' })
     expect(status.features.knowledge).toMatchObject({
       state: 'partial',
       providerId: 'azure-mistral',

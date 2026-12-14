@@ -86,5 +86,3 @@ export const customToolOperations = {
     ...ALL_PRINCIPAL_POLICY,
   }),
 } as const
-
-export type CustomToolOperation = (typeof customToolOperations)[keyof typeof customToolOperations]

@@ -7,10 +7,10 @@ import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
  * Where a block comes from: the code registry, or a workflow this workspace
  * deployed as a block.
  */
-export type CatalogBlockSource = 'builtin' | 'custom'
+type CatalogBlockSource = 'builtin' | 'custom'
 
 /** Lifecycle state of a shipped block. */
-export interface CatalogBlockSunset {
+interface CatalogBlockSunset {
   status: 'legacy' | 'deprecated'
   replacedBy?: string
 }
@@ -53,7 +53,7 @@ export interface CatalogBlockSummary {
  * public catalog's `capability=trigger` filter and the Copilot
  * `get_trigger_blocks` tool must agree on it.
  */
-export function isTriggerCapableBlock(block: BlockConfig): boolean {
+function isTriggerCapableBlock(block: BlockConfig): boolean {
   if (block.category === 'triggers') return true
   if (block.triggerAllowed === true) return true
   return block.subBlocks?.some((subBlock) => subBlock.mode === 'trigger') ?? false

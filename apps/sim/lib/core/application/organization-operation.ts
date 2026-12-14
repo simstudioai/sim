@@ -6,7 +6,7 @@ import {
   assertOperationOAuthPolicy,
 } from '@/lib/core/application/operation'
 
-export type OrganizationPrincipal = Extract<
+type OrganizationPrincipal = Extract<
   Principal,
   { kind: 'session' | 'personal_api_key' | 'oauth_access_token' | 'organization_delegated' }
 >

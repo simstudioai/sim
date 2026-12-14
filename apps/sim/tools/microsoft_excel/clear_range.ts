@@ -27,7 +27,8 @@ export const clearRangeTool: ToolConfig<
   name: 'Clear Microsoft Excel Range',
   description: 'Clear the values and/or formatting of a range in a Microsoft Excel worksheet',
   version: '1.0',
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  effect: 'write',
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
 
   oauth: {
     required: true,

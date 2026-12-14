@@ -16,7 +16,7 @@ import { ToastSink } from '@/app/_shell/toast-sink'
 import { useSetMothershipChatEffort } from '@/hooks/queries/mothership-chats'
 import { useMothershipEffortStore } from '@/stores/mothership-effort/store'
 
-const FAILURE_NOTICE = "Couldn't change reasoning effort"
+const FAILURE_NOTICE = 'Failed to change reasoning effort'
 
 interface EffortPickerProps {
   onReady: (pick: (effort: MothershipEffort) => Promise<void>) => void

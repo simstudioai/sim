@@ -1,12 +1,16 @@
 import { createLogger } from '@sim/logger'
 import { toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike, toRecord, toRecordOrNull } from '@sim/utils/object'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
   AttachmentDownloadBudget,
   readAttachmentJson,
   rethrowAttachmentDownloadError,
 } from '@/lib/uploads/utils/attachment-download-budget'
-import type { MicrosoftTeamsAttachment } from '@/tools/microsoft_teams/types'
+import type {
+  MicrosoftTeamsAttachment,
+  MicrosoftTeamsMessageSummary,
+} from '@/tools/microsoft_teams/types'
 import type { ToolFileData } from '@/tools/types'
 
 const logger = createLogger('MicrosoftTeamsUtils')
@@ -220,7 +224,7 @@ async function fetchHostedContents(
   const results: ToolFileData[] = []
   try {
     budget.signal?.throwIfAborted()
-    const response = await fetch(path, {
+    const response = await outboundFetch(path, {
       headers: { Authorization: `Bearer ${accessToken}` },
       signal: budget.signal,
     })
@@ -237,7 +241,7 @@ async function fetchHostedContents(
     for (const item of data.value ?? []) {
       if (!item.id) continue
       budget.signal?.throwIfAborted()
-      const content = await fetch(`${path}/${encodeURIComponent(item.id)}/$value`, {
+      const content = await outboundFetch(`${path}/${encodeURIComponent(item.id)}/$value`, {
         headers: { Authorization: `Bearer ${accessToken}` },
         signal: budget.signal,
       })
@@ -298,7 +302,7 @@ async function downloadReferenceAttachment(
     budget.signal?.throwIfAborted()
     const shareId = `u!${Buffer.from(attachment.contentUrl).toString('base64url')}`
     const path = `https://graph.microsoft.com/v1.0/shares/${shareId}/driveItem`
-    const metadataResponse = await fetch(`${path}?$select=name,size,file`, {
+    const metadataResponse = await outboundFetch(`${path}?$select=name,size,file`, {
       headers: { Authorization: `Bearer ${accessToken}` },
       signal: budget.signal,
     })
@@ -313,7 +317,7 @@ async function downloadReferenceAttachment(
       file?: { mimeType?: string }
     }>(metadataResponse, 'Teams attachment metadata', budget.signal)
     if (item.size !== undefined) budget.assertSize(item.size, 'Teams attachments')
-    const content = await fetch(`${path}/content`, {
+    const content = await outboundFetch(`${path}/content`, {
       headers: { Authorization: `Bearer ${accessToken}` },
       signal: budget.signal,
     })
@@ -371,7 +375,7 @@ function parseMentions(content: string): ParsedMention[] {
 }
 
 async function fetchChatMembers(chatId: string, accessToken: string): Promise<TeamMember[]> {
-  const response = await fetch(
+  const response = await outboundFetch(
     `https://graph.microsoft.com/v1.0/chats/${encodeURIComponent(chatId)}/members`,
     {
       headers: {
@@ -398,7 +402,7 @@ async function fetchChannelMembers(
   channelId: string,
   accessToken: string
 ): Promise<TeamMember[]> {
-  const response = await fetch(
+  const response = await outboundFetch(
     `https://graph.microsoft.com/v1.0/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}/members`,
     {
       headers: {
@@ -555,5 +559,49 @@ export async function resolveMentionsForChannel(
     mentions,
     hasMentions: mentions.length > 0,
     updatedContent,
+  }
+}
+
+/** The display name of a message's sender, "System" for system events, else "Unknown". */
+export function senderName(message: unknown): string {
+  const data = toRecord(message)
+  const displayName = toRecord(toRecord(data.from).user).displayName
+  if (typeof displayName === 'string' && displayName) return displayName
+  if (data.messageType === 'systemEventMessage') return 'System'
+  return 'Unknown'
+}
+
+/** Summarizes raw Graph chatMessage objects, such as a thread's replies. */
+export function summarizeMessages(messages: unknown[]): MicrosoftTeamsMessageSummary[] {
+  return messages.map((message) => {
+    const data = toRecord(message)
+    return {
+      ...extractMessageDetails(data),
+      id: toStringOrNull(data.id) ?? '',
+      content: toStringOrNull(toRecord(data.body).content) || 'No content',
+      sender: senderName(data),
+      timestamp: toStringOrNull(data.createdDateTime) ?? '',
+      messageType: toStringOrNull(data.messageType) || 'message',
+      attachments: extractMessageAttachments(data),
+    }
+  })
+}
+
+/** The replies a channel read expanded onto a root message. */
+export function summarizeReplies(message: unknown): MicrosoftTeamsMessageSummary[] {
+  const replies = toRecord(message).replies
+  return Array.isArray(replies) ? summarizeMessages(replies) : []
+}
+
+/**
+ * A chat or channel member bound by Entra user ID or user principal name, which Graph accepts. A
+ * guest's UPN contains `#EXT#`: Graph takes guests with the `guest` role, and `#` is percent-encoded
+ * to keep it out of the URI fragment. A guest bound by user ID is sent as an owner.
+ */
+export function conversationMember(user: string) {
+  return {
+    '@odata.type': '#microsoft.graph.aadUserConversationMember',
+    roles: [user.toUpperCase().includes('#EXT#') ? 'guest' : 'owner'],
+    'user@odata.bind': `https://graph.microsoft.com/v1.0/users('${user.replaceAll("'", "''").replaceAll('#', '%23')}')`,
   }
 }

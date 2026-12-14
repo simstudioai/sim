@@ -1,9 +1,9 @@
 import { type WorkspaceFileRow, workspaceFiles } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { and, eq, isNull } from 'drizzle-orm'
-import { mapWithConcurrency } from '@/lib/core/utils/concurrency'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { generateWorkspaceFileKey } from '@/lib/uploads/contexts/workspace/file-manager'
 import { copyWorkspaceFileSecretProvenanceInTx } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
@@ -23,7 +23,7 @@ const logger = createLogger('ForkChatFiles')
  * Shared workspace `files/` (`context='workspace'`) is workspace-owned, not
  * chat-owned — both chats reference it in place and it is never copied.
  */
-export const FORKABLE_CHAT_FILE_CONTEXT: StorageContext = 'mothership'
+const FORKABLE_CHAT_FILE_CONTEXT: StorageContext = 'mothership'
 
 /** Max concurrent blob byte-copies during a chat fork. */
 const CHAT_BLOB_COPY_CONCURRENCY = 4

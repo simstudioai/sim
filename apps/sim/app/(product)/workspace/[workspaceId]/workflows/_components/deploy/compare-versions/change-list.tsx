@@ -120,7 +120,7 @@ export function ChangeList({
   if (!summary.hasChanges)
     return (
       <p className={styles.identical} data-type='T060'>
-        These two versions are identical.
+        These versions are identical
       </p>
     )
 

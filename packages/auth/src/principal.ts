@@ -1,4 +1,5 @@
 export type Principal =
+  | AdminPrincipal
   | SessionPrincipal
   | PersonalApiKeyPrincipal
   | OAuthAccessTokenPrincipal
@@ -26,6 +27,18 @@ export type Principal =
  */
 export interface AdminApiKeyPrincipal {
   kind: 'admin_api_key'
+}
+
+/** Platform administration access, separate from workspace ownership. */
+type AdminCredentialAccess = 'read' | 'write'
+
+/** Authenticated platform operator or service, never a fabricated human identity. */
+export interface AdminPrincipal {
+  kind: 'admin'
+  credential:
+    | { kind: 'environment'; humanEmail?: string }
+    | { kind: 'service'; credentialId: string }
+  access: AdminCredentialAccess
 }
 
 /** Verified app-wide ingress authority; installation lookup grants no human access. */
@@ -70,8 +83,9 @@ export interface PersonalApiKeyPrincipal {
 /**
  * A person acting through an OAuth access token a registered client obtained
  * with their consent. The same authorization class as a personal API key — a
- * human subject, governed by their permission group and by the workspace's
- * personal-key policy — narrowed by `scopes` and bounded by `expiresAt`.
+ * human subject, governed by their permission group's OAuth app settings and by
+ * the workspace's personal-key setting — narrowed by `scopes` and bounded by
+ * `expiresAt`.
  */
 export interface OAuthAccessTokenPrincipal {
   kind: 'oauth_access_token'
@@ -289,7 +303,21 @@ export type OrganizationDelegatedPrincipal = OrganizationDelegatedPrincipalBase 
         serviceId: 'slack-search'
         resourceScope: { installationId: string; eventId: string }
       }
+    | {
+        /** A workflow run acting for its person, minted in-process from a bound executor delegation. */
+        serviceId: 'executor'
+        resourceScope: { workflowId: string; workspaceId: string; executionId?: string }
+      }
   )
+
+/** A workflow run's organization authority, acting as the run's person. */
+export type ExecutorOrganizationDelegatedPrincipal = Extract<
+  OrganizationDelegatedPrincipal,
+  { serviceId: 'executor' }
+>
+
+/** How long an executor delegation, workspace or organization, may live. */
+export const EXECUTOR_DELEGATION_TTL_MS = 5 * 60 * 1000
 
 /** Bearer identity established by a currently valid Credential Group invitation. */
 interface CredentialGroupEnrollmentIdentity {
@@ -694,6 +722,7 @@ export function parsePrincipal(value: unknown): WorkflowExecutionPrincipal {
 }
 
 export type PrincipalActor =
+  | Pick<AdminPrincipal, 'kind' | 'credential'>
   | Omit<SlackAppPrincipal, 'receivedAt'>
   | {
       kind: 'resource_delegated'
@@ -805,12 +834,15 @@ export function resolvePrincipalSubject(principal: Principal): PrincipalSubject 
     case 'slack_installation':
     case 'slack_app':
     case 'admin_api_key':
+    case 'admin':
       return null
   }
 }
 
 export function toPrincipalActor(principal: Principal): PrincipalActor {
   switch (principal.kind) {
+    case 'admin':
+      return { kind: principal.kind, credential: { ...principal.credential } }
     case 'slack_app':
       return { kind: principal.kind, appId: principal.appId, appRevision: principal.appRevision }
     case 'slack_installation':
@@ -957,6 +989,15 @@ export function resolvePrincipalAuditAttribution(principal: Principal): Principa
      */
     case 'admin_api_key':
       return { actor, actorId: 'admin-api' }
+    case 'admin':
+      return {
+        actor,
+        actorId: null,
+        actorName:
+          actor.credential.kind === 'service'
+            ? 'Admin service credential'
+            : 'Admin environment credential',
+      }
   }
 }
 
@@ -1000,6 +1041,7 @@ export function resolvePrincipalAttribution(
     case 'slack_installation':
     case 'slack_app':
     case 'admin_api_key':
+    case 'admin':
       throw new PrincipalSubjectUserRequiredError(actor.kind)
   }
 }

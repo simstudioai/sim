@@ -7,6 +7,7 @@ export const createFormTool: ToolConfig<TypeformCreateFormParams, TypeformCreate
   name: 'Typeform Create Form',
   description: 'Create a new form with fields and settings',
   version: '1.0.0',
+  effect: 'write',
   oauth: TYPEFORM_CREDENTIAL_OAUTH,
 
   params: {
@@ -26,7 +27,8 @@ export const createFormTool: ToolConfig<TypeformCreateFormParams, TypeformCreate
       type: 'string',
       required: false,
       visibility: 'user-only',
-      description: 'Form type (default: "form"). Options: "form", "quiz"',
+      description:
+        'Form type: "quiz", "classification", "score", "branching", "classification_branching", or "score_branching" (Typeform default: "quiz")',
     },
     workspaceId: {
       type: 'string',

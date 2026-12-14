@@ -2,8 +2,10 @@ import type {
   RootlyIncidentActionResponse,
   RootlyUnassignIncidentRoleParams,
 } from '@/tools/rootly/types'
+import { rootlyErrorMessage } from '@/tools/rootly/utils'
 import { ROOTLY_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const rootlyUnassignIncidentRoleTool: ToolConfig<
   RootlyUnassignIncidentRoleParams,
@@ -13,6 +15,7 @@ export const rootlyUnassignIncidentRoleTool: ToolConfig<
   name: 'Rootly Unassign Incident Role',
   description: 'Remove an incident role assignment from a user on a Rootly incident.',
   version: '1.0.0',
+  effect: 'write',
   oauth: ROOTLY_CREDENTIAL_OAUTH,
 
   params: {
@@ -44,7 +47,7 @@ export const rootlyUnassignIncidentRoleTool: ToolConfig<
 
   request: {
     url: (params) =>
-      `https://api.rootly.com/v1/incidents/${params.incidentId.trim()}/unassign_role_from_user`,
+      `https://api.rootly.com/v1/incidents/${safeUrlPathSegment(params.incidentId, 'incidentId')}/unassign_role_from_user`,
     method: 'DELETE',
     headers: (params) => ({
       'Content-Type': 'application/vnd.api+json',
@@ -67,7 +70,7 @@ export const rootlyUnassignIncidentRoleTool: ToolConfig<
       return {
         success: false,
         output: { incident: {} as RootlyIncidentActionResponse['output']['incident'] },
-        error: errorData.errors?.[0]?.detail || `HTTP ${response.status}: ${response.statusText}`,
+        error: rootlyErrorMessage(errorData, response),
       }
     }
 

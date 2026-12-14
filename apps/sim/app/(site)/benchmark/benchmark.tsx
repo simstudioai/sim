@@ -85,15 +85,11 @@ export function Benchmark({ organizationId, canPlan, runAsUserId }: BenchmarkPro
           )}
           {benchmarks.isLoading ? (
             <p role='status' className='text-[var(--text-muted)] text-small'>
-              Loading benchmarks…
+              Loading benchmarks...
             </p>
           ) : !benchmarks.data ? null : records.length === 0 ? (
             <div className='rounded-lg border border-[var(--border)] p-5'>
               <p className='text-[var(--text-primary)] text-small'>No benchmarks yet</p>
-              <p className='mt-1 text-[var(--text-muted)] text-small'>
-                Create a benchmark from a workspace to generate a reference, run the planner, and
-                compare results.
-              </p>
             </div>
           ) : (
             <div className='divide-y divide-[var(--border)]'>
@@ -124,7 +120,7 @@ export function Benchmark({ organizationId, canPlan, runAsUserId }: BenchmarkPro
                 onClick={() => benchmarks.fetchNextPage()}
               >
                 {benchmarks.isFetchingNextPage
-                  ? 'Loading…'
+                  ? 'Loading...'
                   : benchmarks.isFetchNextPageError
                     ? 'Retry older benchmarks'
                     : 'Load older benchmarks'}

@@ -9,6 +9,7 @@ export const updateSloTool: InternalToolConfig<UpdateSloParams, UpdateSloRespons
   description:
     'Update a service level objective. Reads the current SLO first and applies only the fields you supply, so anything left blank keeps its stored value.',
   version: '1.0.0',
+  effect: 'write',
   oauth: DATADOG_CREDENTIAL_OAUTH,
 
   params: {
@@ -29,7 +30,7 @@ export const updateSloTool: InternalToolConfig<UpdateSloParams, UpdateSloRespons
       required: false,
       visibility: 'user-or-llm',
       description:
-        'SLO type: "metric" or "monitor". Leave blank to keep the current type. Changing type requires supplying the matching query or monitorIds.',
+        'SLO type: "metric" or "monitor". Leave blank to keep the current type. Changing type requires supplying the matching query or monitorIds. Converting to a "time_slice" SLO is not supported.',
     },
     thresholds: {
       type: 'string',

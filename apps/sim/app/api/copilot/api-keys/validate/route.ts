@@ -28,14 +28,21 @@ import {
 } from '@/lib/billing/core/attribution'
 import { payerHasChatAccess } from '@/lib/billing/core/chat-access'
 import {
-  isFreeRunPayer,
   readMidRunAccountUsageVerdict,
   readMidRunUsageVerdict,
+  runCapEnforcement,
 } from '@/lib/billing/core/mid-run-usage'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import { isEnterprisePlan } from '@/lib/billing/core/subscription'
 import { deriveBillingContext } from '@/lib/billing/core/usage-log'
-import { resolveUsageUpgradePayload, type UsageUpgradePayer } from '@/lib/billing/usage-upgrade'
+import { isPaid } from '@/lib/billing/plan-helpers'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
+import { isTrialingSubscription } from '@/lib/billing/subscriptions/utils'
+import {
+  admittedPayerCard,
+  resolveUsageUpgradePayload,
+  type UsageUpgradePayer,
+} from '@/lib/billing/usage-upgrade'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -58,11 +65,11 @@ import {
   COPILOT_VALIDATION_PURPOSE,
   type CopilotBillingProtocol,
 } from '@/lib/mothership/generated/billing-protocol-v1'
-import { CopilotValidateOutcome } from '@/lib/mothership/generated/trace-attribute-values-v1'
-import { TraceAttr } from '@/lib/mothership/generated/trace-attributes-v1'
-import { TraceSpan } from '@/lib/mothership/generated/trace-spans-v1'
+import { CopilotValidateOutcome } from '@/lib/mothership/observability/trace-attribute-values'
+import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
+import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
 import { checkInternalApiKey } from '@/lib/mothership/request/http'
-import { withIncomingGoSpan } from '@/lib/mothership/request/otel'
+import { withIncomingWorkerSpan } from '@/lib/mothership/request/otel'
 
 const logger = createLogger('CopilotApiKeysValidate')
 
@@ -92,7 +99,7 @@ type AdmissionBillingDecision =
     }
 
 /**
- * Resolves new-turn admission against the versioned Go callback protocol.
+ * Resolves new-turn admission against the versioned worker callback protocol.
  *
  * Markerless self-hosted admission is legacy-v0. A locally resolvable
  * workspace selects its current payer; an absent or opaque workspace preserves
@@ -275,6 +282,7 @@ async function checkAdmissionUsage(admission: AdmissionBillingDecision): Promise
     })
     const billingContext = deriveBillingContext(admission.userId, subscription)
     const usage = await checkServerSideUsageLimits(admission.userId, subscription, billingContext)
+    const policy = billingPolicy(subscription, subscription?.sponsorship)
     return {
       isExceeded: usage.isExceeded,
       currentUsage: usage.currentUsage,
@@ -292,6 +300,16 @@ async function checkAdmissionUsage(admission: AdmissionBillingDecision): Promise
             : {}),
         },
         ...(subscription ? { payerSubscriptionId: subscription.id } : {}),
+        // Staging's meaning, which pods still running it read: a paid plan past its trial.
+        payerBillsOverage:
+          subscription !== null &&
+          isPaid(subscription.plan) &&
+          !isTrialingSubscription(subscription),
+        payerCapEnforcement: policy.capEnforcement,
+        ...(subscription
+          ? { payerPlan: subscription.plan, payerStatus: subscription.status ?? null }
+          : {}),
+        payerSponsorship: policy.sponsorship,
       },
     }
   }
@@ -313,13 +331,13 @@ async function checkAdmissionUsage(admission: AdmissionBillingDecision): Promise
 }
 
 /**
- * Incoming-from-Go: extracts traceparent so this handler's work shows up as
- * a child of the Go-side `sim.validate_api_key` span in the same trace. If
+ * Incoming from the worker: extracts traceparent so this handler's work shows
+ * up as a child of the worker's span in the same trace. If
  * there's no traceparent (manual curl / browser), the helper falls back to a
  * new root span.
  */
 export const POST = withRouteHandler((req: NextRequest) =>
-  withIncomingGoSpan(
+  withIncomingWorkerSpan(
     req.headers,
     TraceSpan.CopilotAuthValidateApiKey,
     {
@@ -431,7 +449,7 @@ export const POST = withRouteHandler((req: NextRequest) =>
           })
           // A continuation, and a worker's periodic re-check of a long run, also reads the
           // original payer's spend through the cached execution usage gate. A read that fails
-          // refuses a free payer, whose spend past the limit is never billed, and admits a paid
+          // refuses a capped payer, whose spend past the limit is never billed, and admits a paid
           // one: the run is already under way, and the next re-check reads again.
           const verdict =
             !blocked?.blocked && purpose === COPILOT_VALIDATION_PURPOSE.continuation && billing
@@ -458,31 +476,33 @@ export const POST = withRouteHandler((req: NextRequest) =>
               { status: 402 }
             )
           }
-          const unreadFreePayer =
+          const unreadCappedPayer =
             verdict?.status === 'unknown' &&
             billing !== null &&
-            isFreeRunPayer(billing.kind === 'attributed' ? billing.attribution : billing.decision)
-          if (verdict?.status === 'exceeded' || unreadFreePayer) {
+            runCapEnforcement(
+              billing.kind === 'attributed' ? billing.attribution : billing.decision
+            ) === 'strict'
+          if (verdict?.status === 'exceeded' || unreadCappedPayer) {
             logger.info('[API VALIDATION] Continuation usage exceeded', {
               userId,
-              unread: unreadFreePayer,
+              unread: unreadCappedPayer,
             })
             span.setAttribute(
               TraceAttr.CopilotValidateOutcome,
               CopilotValidateOutcome.UsageExceeded
             )
             span.setAttribute(TraceAttr.HttpStatusCode, 402)
-            const usageUpgrade = await resolveUsageUpgradePayload(
-              userId,
-              billing?.kind === 'attributed'
-                ? billing.attribution
-                : verdict?.status === 'exceeded'
-                  ? verdict.payer
-                  : billing
-                    ? { billingEntity: billing.decision.billingEntity, payerSubscription: null }
-                    : undefined,
-              verdict?.status === 'exceeded' ? verdict.scope : undefined
-            )
+            const usageUpgrade =
+              verdict?.status === 'exceeded'
+                ? await resolveUsageUpgradePayload(
+                    userId,
+                    billing?.kind === 'attributed' ? billing.attribution : verdict.payer,
+                    verdict.scope
+                  )
+                : admittedPayerCard(
+                    billing?.kind === 'attributed' ? billing.attribution : undefined,
+                    billing?.kind === 'attributed' ? undefined : billing?.decision
+                  )
             return NextResponse.json<ValidateCopilotApiKeyUsageExceeded>(
               {
                 code: COPILOT_USAGE_LIMIT_EXCEEDED_CODE,

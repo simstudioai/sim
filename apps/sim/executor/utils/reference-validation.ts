@@ -47,15 +47,14 @@ export interface EnvVarResolveOptions {
  * - `onMissing: 'keep'` - Unknown patterns pass through (e.g., Grafana's `{{instance}}`)
  * - `deep: false` - Only processes strings by default; set `true` for nested objects
  */
-export const ENV_VAR_RESOLVE_DEFAULTS: Required<
-  Omit<EnvVarResolveOptions, 'missingKeys' | 'onResolved'>
-> = {
-  resolveExactMatch: true,
-  allowEmbedded: true,
-  trimKeys: true,
-  onMissing: 'keep',
-  deep: false,
-} as const
+const ENV_VAR_RESOLVE_DEFAULTS: Required<Omit<EnvVarResolveOptions, 'missingKeys' | 'onResolved'>> =
+  {
+    resolveExactMatch: true,
+    allowEmbedded: true,
+    trimKeys: true,
+    onMissing: 'keep',
+    deep: false,
+  } as const
 
 /**
  * Resolve {{ENV_VAR}} references in values using provided env vars.
@@ -142,15 +141,4 @@ export function createWorkflowVariablePattern(): RegExp {
     `${REFERENCE.START}${REFERENCE.PREFIX.VARIABLE}\\${REFERENCE.PATH_DELIMITER}([^${REFERENCE.START}${REFERENCE.END}]+)${REFERENCE.END}`,
     'g'
   )
-}
-
-/**
- * Collects every string leaf in a nested value — the shared walk for reference/env-token
- * audits over block inputs (lint, deps, and the agent-cli mirrors each carried a copy).
- */
-export function collectStringLeaves(value: unknown, out: string[]): void {
-  if (typeof value === 'string') out.push(value)
-  else if (Array.isArray(value)) for (const item of value) collectStringLeaves(item, out)
-  else if (typeof value === 'object' && value !== null)
-    for (const item of Object.values(value)) collectStringLeaves(item, out)
 }

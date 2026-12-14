@@ -3,7 +3,7 @@ import type {
   SalesforceDeleteLeadResponse,
 } from '@/tools/salesforce/types'
 import { SOBJECT_DELETE_OUTPUT_PROPERTIES } from '@/tools/salesforce/types'
-import { extractErrorMessage, getInstanceUrl, requireId } from '@/tools/salesforce/utils'
+import { extractErrorMessage, getInstanceUrl, idPathSegment } from '@/tools/salesforce/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const salesforceDeleteLeadTool: ToolConfig<
@@ -14,6 +14,7 @@ export const salesforceDeleteLeadTool: ToolConfig<
   name: 'Delete Lead from Salesforce',
   description: 'Delete a lead',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -34,7 +35,7 @@ export const salesforceDeleteLeadTool: ToolConfig<
 
   request: {
     url: (params) => {
-      const leadId = requireId(params.leadId, 'Lead ID')
+      const leadId = idPathSegment(params.leadId, 'Lead ID')
       return `${getInstanceUrl(params.idToken, params.instanceUrl)}/services/data/v59.0/sobjects/Lead/${leadId}`
     },
     method: 'DELETE',

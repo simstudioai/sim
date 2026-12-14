@@ -21,13 +21,14 @@ export const intuneListCompliancePoliciesTool: ToolConfig<
   name: 'Microsoft Intune List Compliance Policies',
   description: 'Read one page of compliance policies from Microsoft Intune',
   version: '1.0.0',
+  effect: 'read',
   oauth: { required: true, provider: 'microsoft-intune' },
   params: {
     ...INTUNE_AUTH_PARAMS,
     ...INTUNE_PAGE_PARAMS,
   },
   request: {
-    url: (params) => buildIntuneCollectionUrl('deviceCompliancePolicies', params),
+    url: (params) => buildIntuneCollectionUrl('deviceManagement/deviceCompliancePolicies', params),
     method: 'GET',
     headers: intuneHeaders,
     redirectPolicy: () => ({ mode: 'standard', sendCredentialsOnCrossOriginRedirect: false }),
@@ -35,7 +36,7 @@ export const intuneListCompliancePoliciesTool: ToolConfig<
   transformResponse: async (response, _params, context) => {
     const page = await readIntunePage(
       response,
-      'deviceCompliancePolicies',
+      'deviceManagement/deviceCompliancePolicies',
       mapIntunePolicy,
       context
     )

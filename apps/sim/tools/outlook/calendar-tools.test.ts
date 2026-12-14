@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { outlookCalendarCreateEventTool } from '@/tools/outlook/calendar_create_event'
 import { outlookCalendarListEventsTool } from '@/tools/outlook/calendar_list_events'
-import { outlookCalendarRespondTool } from '@/tools/outlook/calendar_respond'
 import { outlookCalendarUpdateEventTool } from '@/tools/outlook/calendar_update_event'
 
 describe('outlook calendar tools', () => {
@@ -174,13 +173,6 @@ describe('outlook calendar tools', () => {
     ).toThrow(/calendarView/)
   })
 
-  it('rejects an invalid respond responseType', () => {
-    const url = outlookCalendarRespondTool.request.url as (p: unknown) => string
-    expect(() => url({ accessToken: 't', eventId: 'e1', responseType: 'maybe' })).toThrow(
-      /Invalid responseType/
-    )
-  })
-
   it('requires both window bounds unless paging with a pageToken', () => {
     const url = outlookCalendarListEventsTool.request.url as (p: unknown) => string
     // Paging supplies only the token: the window is already baked into the nextLink.
@@ -191,24 +183,5 @@ describe('outlook calendar tools', () => {
       /startDateTime and endDateTime are required/
     )
     expect(() => url({ accessToken: 't' })).toThrow(/startDateTime and endDateTime are required/)
-  })
-
-  it('sends a stable transactionId so a retried create cannot duplicate the event', () => {
-    const body = outlookCalendarCreateEventTool.request.body as (
-      p: unknown
-    ) => Record<string, unknown>
-    const params = {
-      accessToken: 't',
-      subject: 'Sync',
-      startDateTime: '2025-06-03T10:00:00Z',
-      endDateTime: '2025-06-03T11:00:00Z',
-    }
-    const first = body(params)
-    expect(typeof first.transactionId).toBe('string')
-    expect(first.transactionId).toBeTruthy()
-
-    // Distinct executions must not share an id, or Graph would discard a genuine
-    // second event as a duplicate. (Retries reuse one body, built once per execution.)
-    expect(body(params).transactionId).not.toBe(first.transactionId)
   })
 })

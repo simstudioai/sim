@@ -8,7 +8,6 @@ import {
   useUpdateNodeInternals,
 } from '@xyflow/react'
 import { isEqual } from 'es-toolkit'
-import { usePostHog } from 'posthog-js/react'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
 import { ActionBar } from '@/app/(product)/_components/workspace/workflows/canvas/action-bar/action-bar'
 import { hasBlockAccent } from '@/app/(product)/_components/workspace/workflows/canvas/block-tile/block-tile'
@@ -23,6 +22,7 @@ import {
   ArrowUpDown,
   BLOCK_DIMENSIONS,
   type BlockConfig,
+  BlockType,
   buildCanonicalIndex,
   buildCanonicalIndexForSurface,
   type CardSelector,
@@ -30,6 +30,7 @@ import {
   calculateWorkflowBlockDimensions,
   captureEvent,
   createMcpToolId,
+  describeScheduleDisable,
   estimateSentenceLines,
   formatParameterLabel,
   Globe,
@@ -39,8 +40,10 @@ import {
   getConditionRows,
   getDependsOnFields,
   getDisplayValue,
+  getModelSuccessor,
   getModelSunsetStatus,
   getOperationSubBlockId,
+  getPiModelSuccessor,
   getProviderIdFromServiceId,
   getProviderName,
   getRouterRows,
@@ -95,6 +98,7 @@ import {
   useMcpToolsQuery,
   usePanelEditorStore,
   usePanelStore,
+  usePostHog,
   useReactivateSchedule,
   useReactiveConditions,
   useSandboxes,
@@ -228,6 +232,16 @@ function getBlockSunset(config: BlockConfig, name: string, model: unknown): Bloc
   if (typeof model === 'string') {
     const modelStatus = getModelSunsetStatus(model)
     if (modelStatus === 'deprecated') {
+      const successor =
+        config.type === BlockType.PI ? getPiModelSuccessor(model) : getModelSuccessor(model)
+      if (successor) {
+        return {
+          status: 'deprecated',
+          kind: 'model',
+          tooltip: `${model} was retired and now runs on ${successor}. Click to switch models`,
+          prompt: `The "${name}" block uses "${model}", which the provider has retired; it now runs on "${successor}" instead. Switch the block to "${successor}" or another current equivalent model.`,
+        }
+      }
       return {
         status: 'deprecated',
         kind: 'model',
@@ -672,7 +686,7 @@ export const WorkflowBlock = memo(function WorkflowBlock({
     isDisabled: isWebhookDisabled,
     webhookId,
     reactivateWebhook,
-  } = useWebhookInfo(id, currentWorkflowId)
+  } = useWebhookInfo(id, currentWorkflowId, workspaceId)
 
   const { scheduleInfo, isLoading: isLoadingScheduleInfo } = useScheduleInfo(
     currentWorkflowId,
@@ -1282,6 +1296,11 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       onFixSunset={onFixSunset}
       shouldShowScheduleBadge={shouldShowScheduleBadge}
       scheduleIsDisabled={Boolean(scheduleInfo?.isDisabled)}
+      scheduleDisabledReason={
+        scheduleInfo?.disabledReason
+          ? describeScheduleDisable(scheduleInfo.disabledReason)
+          : undefined
+      }
       onReactivateSchedule={() => {
         if (scheduleInfo?.id) {
           reactivateSchedule(scheduleInfo.id)
@@ -1294,11 +1313,9 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       isWebhookConfigured={isWebhookConfigured}
       isWebhookDisabled={isWebhookDisabled}
       webhookId={webhookId}
-      onReactivateWebhook={() => {
-        if (webhookId) {
-          reactivateWebhook(webhookId)
-        }
-      }}
+      onReactivateWebhook={
+        webhookId && reactivateWebhook ? () => void reactivateWebhook(webhookId) : undefined
+      }
       onSelect={handleClick}
       contentRef={contentRef}
       actionBar={

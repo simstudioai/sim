@@ -3,7 +3,7 @@ import type {
   SalesforceDeleteCaseResponse,
 } from '@/tools/salesforce/types'
 import { SOBJECT_DELETE_OUTPUT_PROPERTIES } from '@/tools/salesforce/types'
-import { extractErrorMessage, getInstanceUrl, requireId } from '@/tools/salesforce/utils'
+import { extractErrorMessage, getInstanceUrl, idPathSegment } from '@/tools/salesforce/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const salesforceDeleteCaseTool: ToolConfig<
@@ -14,6 +14,7 @@ export const salesforceDeleteCaseTool: ToolConfig<
   name: 'Delete Case from Salesforce',
   description: 'Delete a case',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -46,7 +47,7 @@ export const salesforceDeleteCaseTool: ToolConfig<
 
   request: {
     url: (params) => {
-      const caseId = requireId(params.caseId, 'Case ID')
+      const caseId = idPathSegment(params.caseId, 'Case ID')
       return `${getInstanceUrl(params.idToken, params.instanceUrl)}/services/data/v59.0/sobjects/Case/${caseId}`
     },
     method: 'DELETE',

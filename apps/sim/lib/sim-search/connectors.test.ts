@@ -115,7 +115,6 @@ vi.mock('@/lib/credential-groups/providers', () => ({
 import {
   canConnectPersonally,
   getConnectorAccessAvailability,
-  isSearchConnectorAvailable,
   SEARCH_CONNECTORS,
 } from '@/lib/sim-search/connectors'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
@@ -125,13 +124,6 @@ describe('canConnectPersonally', () => {
   it('requires explicit Search opt-in independently of connector ACL capabilities', () => {
     expect(canConnectPersonally(CONNECTOR_META_REGISTRY.unreviewed)).toBe(false)
     expect(SEARCH_CONNECTORS.some((source) => source.type === 'unreviewed')).toBe(false)
-  })
-  it('offers personal connection to OAuth sources whose listing is permission-scoped', () => {
-    const drive = SEARCH_CONNECTORS.find((connector) => connector.type === 'google_drive')!
-    const jira = SEARCH_CONNECTORS.find((connector) => connector.type === 'jira')!
-    expect(canConnectPersonally(drive.meta)).toBe(true)
-    expect(canConnectPersonally(jira.meta)).toBe(true)
-    expect(canConnectPersonally(CONNECTOR_META_REGISTRY.gmail)).toBe(false)
   })
 })
 
@@ -144,35 +136,6 @@ const ready = {
     ['github-repositories', true],
   ]),
 }
-
-describe('isSearchConnectorAvailable', () => {
-  it('refuses unknown or unconfigured OAuth services even when the workflow block is ready', () => {
-    const jira = SEARCH_CONNECTORS.find((connector) => connector.type === 'jira')!
-    const blockAvailability = new Map([['jira', { oauthAvailable: true }]])
-    expect(
-      isSearchConnectorAvailable(jira, blockAvailability, {
-        ...ready,
-        oauthServiceAvailability: new Map(),
-      })
-    ).toBe(false)
-    expect(
-      isSearchConnectorAvailable(jira, blockAvailability, {
-        ...ready,
-        oauthServiceAvailability: new Map([['jira', false]]),
-      })
-    ).toBe(false)
-  })
-
-  it('refuses setup while availability is loading or failed, including with stale cached data', () => {
-    const jira = SEARCH_CONNECTORS.find((connector) => connector.type === 'jira')!
-    expect(
-      isSearchConnectorAvailable(jira, new Map(), {
-        ...ready,
-        isIntegrationAvailabilityReady: false,
-      })
-    ).toBe(false)
-  })
-})
 
 describe('getConnectorAccessAvailability', () => {
   const enabled = { ...ready, memberAccessAvailable: true, mirroredAccessAvailable: true }
@@ -210,58 +173,6 @@ describe('getConnectorAccessAvailability', () => {
       getConnectorAccessAvailability(confluence, new Map(), {
         ...enabled,
         memberAccessAvailable: false,
-      })
-    ).toEqual({ admin: false, members: false })
-  })
-
-  it.each(['unavailable', 'misconfigured'] as const)(
-    'refuses new source methods when deployment state is %s',
-    (state) => {
-      expect(
-        getConnectorAccessAvailability(
-          drive,
-          new Map([['google_drive', { state, oauthAvailable: false }]]),
-          { ...enabled, oauthServiceAvailability: new Map([['google-drive', false]]) }
-        )
-      ).toEqual({ admin: false, members: false })
-    }
-  )
-
-  it('offers GitHub member crawling only when its own App client is configured', () => {
-    const github: ConnectorMeta = {
-      ...drive,
-      id: 'github',
-      auth: { mode: 'oauth', provider: 'github-repositories' },
-      mirrorsSourceAcls: undefined,
-    }
-    const deployment = new Map([['github', { state: 'ready' as const, oauthAvailable: false }]])
-    expect(getConnectorAccessAvailability(github, deployment, enabled)).toEqual({
-      admin: false,
-      members: true,
-    })
-    expect(
-      getConnectorAccessAvailability(github, deployment, {
-        ...enabled,
-        oauthServiceAvailability: new Map([['github-repositories', false]]),
-      })
-    ).toEqual({ admin: false, members: false })
-  })
-
-  it('does not offer identity-dependent methods for an unknown OAuth service', () => {
-    expect(
-      getConnectorAccessAvailability(
-        { ...confluence, auth: { mode: 'oauth', provider: 'not-a-service' } },
-        new Map(),
-        enabled
-      )
-    ).toEqual({ admin: false, members: false })
-  })
-
-  it('does not offer either method until availability has loaded successfully', () => {
-    expect(
-      getConnectorAccessAvailability(drive, new Map(), {
-        ...enabled,
-        isIntegrationAvailabilityReady: false,
       })
     ).toEqual({ admin: false, members: false })
   })

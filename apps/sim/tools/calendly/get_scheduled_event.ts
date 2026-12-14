@@ -14,6 +14,7 @@ export const getScheduledEventTool: ToolConfig<
   name: 'Calendly Get Scheduled Event',
   description: 'Get detailed information about a specific scheduled event',
   version: '1.0.0',
+  effect: 'read',
   oauth: CALENDLY_CREDENTIAL_OAUTH,
 
   params: {
@@ -34,7 +35,7 @@ export const getScheduledEventTool: ToolConfig<
 
   request: {
     url: (params: CalendlyGetScheduledEventParams) => {
-      const uuid = toUuid(params.eventUuid)
+      const uuid = toUuid(params.eventUuid, 'eventUuid')
       return `https://api.calendly.com/scheduled_events/${uuid}`
     },
     method: 'GET',

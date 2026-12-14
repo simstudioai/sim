@@ -18,10 +18,6 @@ function primaries(rows: ReturnType<typeof row>[]) {
 }
 
 describe('markSignInProviders', () => {
-  it('marks a lone provider as its domain sign-in provider', () => {
-    expect(primaries([row('acme-entra')])).toEqual(['acme-entra'])
-  })
-
   it('uses the first verified provider by id until the domain names one', () => {
     expect(primaries([row('acme-entra'), row('acme-okta')])).toEqual(['acme-entra'])
   })

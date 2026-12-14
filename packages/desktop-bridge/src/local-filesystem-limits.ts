@@ -22,7 +22,6 @@
 
 /** Ceiling on an explicit `read` limit, and the value used when it is absent. */
 export const MAX_READ_LINES = 2_000
-export const DEFAULT_READ_LINES = MAX_READ_LINES
 
 /** Ceiling on an explicit `grep` maxResults, and the value used when absent. */
 export const MAX_GREP_RESULTS = 200

@@ -17,7 +17,11 @@ export function loginHref(callbackUrl: string): string {
   return `/login?${new URLSearchParams({ callbackUrl })}`
 }
 
-/** Keeps the landing page visible even when the viewer is signed in. */
+/**
+ * The public homepage, even for a signed-in viewer (Sim Cloud serves the website there;
+ * self-hosted has none and sends the viewer to the app). `/` is answered outside the app
+ * router, so navigate to it with a document navigation, never `router.push`.
+ */
 export const LANDING_HREF = '/?home'
 
 /**
@@ -60,6 +64,8 @@ export function organizationRoutes(organizationId: string) {
     accessRequests: `${root}/access-requests`,
     memberSecrets: `${root}/connect/secrets`,
     simLinks: `${root}/settings/links`,
+    meetings: `${root}/meetings`,
+    meeting: (meetingId: string) => `${root}/meetings/${encodeURIComponent(meetingId)}`,
     people: `${root}/people`,
     person: (memberId: string) => `${root}/people/${encodeURIComponent(memberId)}`,
     organizationSecrets: `${root}/settings/integrations/secrets`,
@@ -104,9 +110,9 @@ export function isAppSurfacePath(pathname: string): boolean {
 }
 
 /**
- * Non-app routes that must never appear in search results: deployed chats, paused-run
- * resume links, invitations, unsubscribe links, shared files, the legacy `/w` redirects,
- * the design playground, and account, self-host, and upgrade utility pages.
+ * Non-app routes that must never appear in search results: deployed chats,
+ * paused-run resume links, invitations, unsubscribe links, shared files, the
+ * legacy `/w` redirects, and account, self-host, and upgrade utility pages.
  */
 const NOINDEX_PATH_ROOTS = [
   '/sim',
@@ -117,7 +123,6 @@ const NOINDEX_PATH_ROOTS = [
   '/unsubscribe',
   '/f',
   '/w',
-  '/playground',
   '/account',
   '/selfhost',
   '/upgrade',

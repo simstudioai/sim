@@ -3,30 +3,36 @@
  * config-boundary dependencies use workspace packages or relative imports.
  */
 
-import {
-  LICENSED_FEATURES,
-  type LicensedFeature,
-  verifyLicenseKey,
-} from '@sim/deployment-config/ee/license-key'
+import { LICENSED_FEATURES, verifyLicenseKey } from '@sim/deployment-config/ee/license-key'
 import { LICENSE_PUBLIC_KEYS } from '@sim/deployment-config/ee/license-public-keys'
 import {
-  hasEnvCapabilityValue,
-  inspectCapability,
-  SANDBOX_CAPABILITY,
+  ENTERPRISE_FEATURE_KEYS,
+  ENTERPRISE_FEATURES,
+  ENTERPRISE_MASTER_ENV_VAR,
+  type EnterpriseFeature,
+  type EnterpriseFeatureState,
+  resolveEnterpriseFeatures,
+} from '@sim/deployment-config/enterprise-features'
+import {
+  isSandboxKindAvailable,
+  knowledgeEmbeddingFamily,
+  LLM_KEY_POOLS,
+  parseAllowedModelProviders,
 } from '@sim/deployment-config/env-capabilities'
 import {
-  isImmutableDaytonaSnapshotRef,
-  isImmutableE2BTemplateRef,
-  isValidSandboxReleaseGeneration,
-} from '@sim/utils/sandbox-references'
+  getRegistrationPolicy,
+  type RegistrationMode,
+  resolveRegistrationMode,
+} from '@sim/deployment-config/registration'
+import { isTruthyEnv } from '@sim/utils/coerce'
+import { isSimHostedHostname } from '@sim/utils/site'
 import { resolveCostMultiplier } from './cost-multiplier'
 import {
-  ENTERPRISE_FEATURE_LEGACY_DEFAULTS,
-  type EnterpriseFeature,
-  resolveEnterpriseEntitlement,
-  resolveSandboxFeatureAvailability,
-} from './enterprise-entitlements'
-import { env, envBoolean, envNumber, getEnv, isFalsy, isTruthy } from './env'
+  readProjectedBoolean,
+  readProjectedEnterpriseFeatures,
+  readProjectedRegistrationMode,
+} from './deployment-projection'
+import { env, envBoolean, envNumber, getEnv } from './env'
 
 /**
  * Is the application running in production mode
@@ -66,9 +72,9 @@ try {
  * production builds, so a self-hosted deployment can never claim to be Sim's
  * hosted environment.
  */
-const forceHosted = !isProd && isTruthy(getEnv('NEXT_PUBLIC_FORCE_HOSTED'))
+const forceHosted = !isProd && isTruthyEnv(getEnv('NEXT_PUBLIC_FORCE_HOSTED'))
 
-export const isHosted = forceHosted || appHostname === 'sim.ai' || appHostname.endsWith('.sim.ai')
+export const isHosted = forceHosted || isSimHostedHostname(appHostname)
 
 /**
  * Are the Chat module's surfaces shown. On by default, so a deployment that
@@ -85,7 +91,7 @@ export const isHosted = forceHosted || appHostname === 'sim.ai' || appHostname.e
  * Read at module scope or inline during render only. Resolving it through
  * `useState`/`useEffect` would render chat surfaces before removing them.
  */
-export const isChatEnabled = !isTruthy(getEnv('NEXT_PUBLIC_CHAT_DISABLED'))
+export const isChatEnabled = !isTruthyEnv(getEnv('NEXT_PUBLIC_CHAT_DISABLED'))
 
 /**
  * Holds tools the catalog marks `requiresApproval` — shell commands, workflow
@@ -95,7 +101,7 @@ export const isChatEnabled = !isTruthy(getEnv('NEXT_PUBLIC_CHAT_DISABLED'))
  * Off by default: turning it on makes the copilot prompt on its most frequently
  * used tools, so it is an opt-in change in how the product feels, not just a
  * safety toggle. With it off nothing is stamped, gated, or persisted, and an
- * approval stamp arriving from Go is cleared on the way to the client.
+ * approval stamp arriving from the worker is cleared on the way to the client.
  *
  * The gate is a property of the lane, not only of the tool. Sim can hold a call
  * for a decision on the dispatch lane, where a streaming context and a decision
@@ -105,37 +111,48 @@ export const isChatEnabled = !isTruthy(getEnv('NEXT_PUBLIC_CHAT_DISABLED'))
  * `toolRequiresApprovalLane`. Any new execution lane has to answer the same
  * question before this flag is turned on.
  */
-export const isCopilotToolPermissionsEnabled = isTruthy(env.COPILOT_TOOL_PERMISSIONS_ENABLED)
+export const isCopilotToolPermissionsEnabled = isTruthyEnv(env.COPILOT_TOOL_PERMISSIONS_ENABLED)
 
 /** Deployment-only opt-in; authenticated resource permissions still apply. */
-export const isMothershipBenchmarkEnabled = isTruthy(env.MOTHERSHIP_BENCHMARK_ENABLED)
+export const isMothershipBenchmarkEnabled = isTruthyEnv(env.MOTHERSHIP_BENCHMARK_ENABLED)
 
 /**
- * Is billing enforcement enabled.
- *
- * Server code reads `BILLING_ENABLED`. Server-only vars never reach browser
- * bundles, so client evaluation reads the `NEXT_PUBLIC_BILLING_ENABLED` twin
- * (via `window.__ENV`, populated by `<PublicEnvScript>`) — reading
- * `env.BILLING_ENABLED` in client code is always `undefined`. Deployments must
- * set both vars together.
+ * Present Sim's Client ID Metadata Document URL as its `client_id` to MCP authorization servers
+ * that support it, instead of registering dynamically. A server that cannot fetch the document
+ * fails sign-in outright, with no fallback to registration, so this defaults on only for Sim Cloud;
+ * self-hosted operators opt in once the app URL is publicly reachable.
  */
-export const isBillingEnabled =
-  typeof window === 'undefined'
-    ? isTruthy(env.BILLING_ENABLED)
-    : isTruthy(getEnv('NEXT_PUBLIC_BILLING_ENABLED'))
+export const isMcpOauthClientMetadataDocumentEnabled =
+  envBoolean(env.MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED) ?? isHosted
+
+/**
+ * A server-only switch: `serverValue` on the server; in the browser, which never
+ * sees server variables, the server's answer from the deployment-shape projection
+ * on `<html>` (`./deployment-projection`), off on a document without one.
+ */
+function resolveServerSwitch(serverValue: unknown, projectedKey: string): boolean {
+  return typeof window === 'undefined'
+    ? isTruthyEnv(serverValue)
+    : (readProjectedBoolean(projectedKey) ?? false)
+}
+
+/**
+ * Is billing enforcement enabled (`BILLING_ENABLED`).
+ */
+export const isBillingEnabled = resolveServerSwitch(env.BILLING_ENABLED, 'billingEnabled')
 
 /**
  * Is email verification enabled
  */
-export const isEmailVerificationEnabled = isTruthy(env.EMAIL_VERIFICATION_ENABLED)
+export const isEmailVerificationEnabled = isTruthyEnv(env.EMAIL_VERIFICATION_ENABLED)
 
 /**
  * Is authentication disabled (for self-hosted deployments behind private networks)
  * This flag is blocked when isHosted is true.
  */
-export const isAuthDisabled = isTruthy(env.DISABLE_AUTH) && !isHosted
+export const isAuthDisabled = isTruthyEnv(env.DISABLE_AUTH) && !isHosted
 
-if (isTruthy(env.DISABLE_AUTH)) {
+if (isTruthyEnv(env.DISABLE_AUTH)) {
   import('@sim/logger')
     .then(({ createLogger }) => {
       const logger = createLogger('EnvFlags')
@@ -172,35 +189,12 @@ export function getEgressAllowedIpRanges(): string | undefined {
   return isHosted ? undefined : env.EGRESS_ALLOWED_IP_RANGES
 }
 
-/**
- * Whether the deprecated `ALLOW_PRIVATE_DATABASE_HOSTS` is set.
- *
- * It stood for a blanket "database and connector tools may reach anything
- * private", so it maps to a policy that vouches for every private address rather
- * than to a range list — a list would silently drop the ranges it never
- * enumerated, CGNAT (`100.64.0.0/10`, where Tailscale lives) among them.
- *
- * Scoped to database hosts, which is all the flag ever governed. Widening it to
- * HTTP destinations would hand every workflow author on an upgrading deployment
- * a route into the internal network they never granted.
- */
-export function isLegacyPrivateDatabaseAccessAllowed(): boolean {
-  return !isHosted && isTruthy(env.ALLOW_PRIVATE_DATABASE_HOSTS)
-}
-
-if (isTruthy(env.ALLOW_PRIVATE_DATABASE_HOSTS)) {
+if (isTruthyEnv(env.ALLOW_PRIVATE_DATABASE_HOSTS)) {
   import('@sim/logger')
     .then(({ createLogger }) => {
-      const logger = createLogger('EnvFlags')
-      if (isHosted) {
-        logger.error(
-          'ALLOW_PRIVATE_DATABASE_HOSTS is set but ignored on hosted environment. Private, reserved, and loopback destinations remain blocked for security.'
-        )
-      } else {
-        logger.warn(
-          'ALLOW_PRIVATE_DATABASE_HOSTS is deprecated. It opens the whole private address space to database and connector tools. Replace it with EGRESS_ALLOWED_HOSTS / EGRESS_ALLOWED_IP_RANGES naming only the destinations you need.'
-        )
-      }
+      createLogger('EnvFlags').error(
+        'ALLOW_PRIVATE_DATABASE_HOSTS was removed and has no effect; allow specific database hostnames with EGRESS_ALLOWED_HOSTS, or a database IP address (including IPv6) with a single-address EGRESS_ALLOWED_IP_RANGES entry'
+      )
     })
     .catch(() => {
       // Fallback during config compilation when logger is unavailable
@@ -228,22 +222,68 @@ if (env.EGRESS_ALLOWED_HOSTS || env.EGRESS_ALLOWED_IP_RANGES) {
     })
 }
 
-/**
- * Is user registration disabled
- */
-export const isRegistrationDisabled = isTruthy(env.DISABLE_REGISTRATION)
+const resolvedRegistrationMode: RegistrationMode =
+  typeof window === 'undefined'
+    ? resolveServerRegistrationMode()
+    : (readProjectedRegistrationMode() ?? 'open')
 
 /**
- * Is email/password authentication enabled (defaults to true)
+ * Who may create an account and whether email/password and email OTP work at all
+ * (`REGISTRATION_MODE`; see `@sim/deployment-config/registration` for the modes).
+ *
+ * The server resolves it from `REGISTRATION_MODE` and the deprecated variables it
+ * replaces, failing closed, and enforces it in `@/lib/auth/auth`. The browser takes
+ * the server's answer from the deployment-shape projection on `<html>`; a document
+ * without one (a bare 404 or `global-error` shell) reads `open`, which only affects
+ * which links render — the server still refuses.
  */
-export const isEmailPasswordEnabled = !isFalsy(env.EMAIL_PASSWORD_SIGNUP_ENABLED)
+export function getRegistrationMode(): RegistrationMode {
+  return resolvedRegistrationMode
+}
+
+function resolveServerRegistrationMode(): RegistrationMode {
+  const { mode, warnings } = resolveRegistrationMode(getEnv)
+  if (warnings.length > 0) {
+    import('@sim/logger')
+      .then(({ createLogger }) => {
+        const logger = createLogger('EnvFlags')
+        for (const warning of warnings) {
+          const details = { ...warning.details, resolvedMode: mode }
+          if (warning.code === 'invalid-mode') logger.error(warning.message, details)
+          else logger.warn(warning.message, details)
+        }
+      })
+      .catch(() => {
+        // Fallback during config compilation when logger is unavailable
+      })
+  }
+  return mode
+}
+
+const registrationPolicy = getRegistrationPolicy(resolvedRegistrationMode)
+
+/**
+ * No self-serve account creation by any method, social included (`closed`,
+ * `closed-no-email`). Sign-in keeps working; SSO just-in-time provisioning and
+ * SCIM still create users.
+ */
+export const isSelfServeRegistrationClosed = registrationPolicy.selfServeRegistrationClosed
+
+/** New accounts may sign up with email/password or email OTP (`open` only). */
+export const isEmailSignupAllowed = registrationPolicy.emailSignupAllowed
+
+/**
+ * Email/password and email OTP work at all, for sign-in as well as signup (every
+ * mode except `no-email` and `closed-no-email`).
+ */
+export const isEmailPasswordAuthEnabled = registrationPolicy.emailPasswordAuthEnabled
 
 /**
  * Is MX-based signup validation enabled (blocks no-MX domains and denylisted shared spam
  * mail backends). Opt-in to avoid adding a DNS dependency or blocking legitimate signups on
  * self-hosted deployments with non-standard mail setups; enable on abuse-targeted deployments.
  */
-export const isSignupMxValidationEnabled = isTruthy(env.SIGNUP_MX_VALIDATION_ENABLED)
+export const isSignupMxValidationEnabled = isTruthyEnv(env.SIGNUP_MX_VALIDATION_ENABLED)
 
 /**
  * Is AWS AppConfig the source of truth for the signup/login gating lists.
@@ -265,35 +305,19 @@ export const isAppConfigEnabled =
  * off there until review lands; a self-hosted deployment pointing at its own
  * (unlisted) Slack app can opt in.
  *
- * Server code reads `SLACK_EXTENDED_SCOPES`. Server-only vars never reach browser
- * bundles, so client evaluation reads the `NEXT_PUBLIC_SLACK_EXTENDED_SCOPES`
- * twin (see {@link isBillingEnabled}) — deployments must set both together. The
- * server value decides the grant; the client value only decides what the credential
- * pickers advertise and treat as missing.
+ * Read from `SLACK_EXTENDED_SCOPES`. The server value decides the grant; the
+ * browser value only decides what the credential pickers advertise and treat as
+ * missing.
  */
-export const isSlackExtendedScopesEnabled =
-  typeof window === 'undefined'
-    ? isTruthy(env.SLACK_EXTENDED_SCOPES)
-    : isTruthy(getEnv('NEXT_PUBLIC_SLACK_EXTENDED_SCOPES'))
+export const isSlackExtendedScopesEnabled = resolveServerSwitch(
+  env.SLACK_EXTENDED_SCOPES,
+  'slackExtendedScopes'
+)
 
 /**
  * Is Trigger.dev enabled for async job processing
  */
-export const isTriggerDevEnabled = isTruthy(env.TRIGGER_DEV_ENABLED)
-
-/**
- * Turns on the whole enterprise suite for a deployment that does not run
- * billing. Individual feature flags below still win where they are set, so an
- * operator can enable everything and then switch one feature back off.
- *
- * Server code reads `ENTERPRISE_ENABLED`; the browser reads the
- * `NEXT_PUBLIC_ENTERPRISE_ENABLED` twin (see {@link isBillingEnabled}).
- * Deployments must set both together.
- */
-const isEnterpriseEnabled =
-  typeof window === 'undefined'
-    ? isTruthy(env.ENTERPRISE_ENABLED)
-    : isTruthy(getEnv('NEXT_PUBLIC_ENTERPRISE_ENABLED'))
+export const isTriggerDevEnabled = isTruthyEnv(env.TRIGGER_DEV_ENABLED)
 
 /**
  * The deployment's Sim Enterprise license, checked once at load on the server
@@ -313,61 +337,66 @@ const licensedFeatures: ReadonlySet<string> = new Set(
 
 const LICENSED_ENTERPRISE_FEATURES: ReadonlySet<string> = new Set(LICENSED_FEATURES)
 
-function isLicensedFeature(
-  feature: EnterpriseFeature
-): feature is EnterpriseFeature & LicensedFeature {
-  return LICENSED_ENTERPRISE_FEATURES.has(feature)
-}
+/** Each licensed enterprise feature, keyed by the server variable that sets it. */
+const LICENSED_FEATURE_BY_ENV_VAR: ReadonlyMap<string, EnterpriseFeature> = new Map(
+  ENTERPRISE_FEATURE_KEYS.filter((feature) => LICENSED_ENTERPRISE_FEATURES.has(feature)).map(
+    (feature) => [ENTERPRISE_FEATURES[feature].envVar, feature]
+  )
+)
 
 /**
- * Reads a feature's own flag as a tri-state, picking the server var or its
- * browser twin for the current runtime. `undefined` means the operator left it
- * unset, which is what lets the master switch and legacy default apply. A
- * server-only feature passes a `null` twin.
+ * Reads one enterprise feature's own flag on the server. Without billing, a
+ * licensed feature resolves to whether {@link deploymentLicense} grants it, which
+ * its flag can switch off but never on; every other feature reads its flag as-is.
  */
-function explicitEnterpriseFlag(
-  serverValue: boolean | string | undefined,
-  clientKey: string | null
-): boolean | undefined {
-  if (typeof window === 'undefined') return envBoolean(serverValue)
-  return clientKey ? envBoolean(getEnv(clientKey)) : undefined
+function readServerEnterpriseFlag(envVar: string): boolean | undefined {
+  const explicit = envBoolean(getEnv(envVar))
+  const licensedFeature = LICENSED_FEATURE_BY_ENV_VAR.get(envVar)
+  if (isBillingEnabled || isHosted || !licensedFeature) return explicit
+  return licensedFeatures.has(licensedFeature) && (explicit ?? true)
 }
 
 /**
- * Resolves one enterprise feature for this deployment.
+ * Every enterprise feature, resolved once for this runtime.
  *
- * When billing runs, subscription plans decide entitlement and these flags are
- * only explicit overrides — so an unset flag stays `false` and never widens
- * access on Sim Cloud. When billing is off there is no plan to consult: a
- * licensed feature needs {@link deploymentLicense} to grant it, and every other
- * feature falls through the master switch to its legacy default (see
- * {@link ENTERPRISE_FEATURE_LEGACY_DEFAULTS}).
+ * The server resolves the registry in `@sim/deployment-config/enterprise-features`
+ * against its own environment: each feature is one server variable, plus the
+ * `ENTERPRISE_ENABLED` master switch. With billing on, plans decide entitlement and
+ * an unset flag stays off; with billing off, a licensed feature follows the license
+ * key and an unset flag otherwise falls through the master switch to the feature's
+ * documented self-hosted default.
+ *
+ * The browser never reads those variables. It takes the server's answer from the
+ * deployment-shape projection on `<html>` (`./deployment-projection`), present from
+ * the first byte the browser parses, so module-scope reads such as the better-auth
+ * client's plugin list agree with the server. A document without the projection (a
+ * bare 404 or `global-error` shell) falls back to the registry's defaults with
+ * nothing configured.
  */
-function enterpriseFeatureEnabled(
-  feature: EnterpriseFeature,
-  serverValue: boolean | string | undefined,
-  clientKey: string | null
-): boolean {
-  const explicit = explicitEnterpriseFlag(serverValue, clientKey)
-  if (isBillingEnabled) return explicit ?? false
-  if (typeof window === 'undefined' && isLicensedFeature(feature)) {
-    return licensedFeatures.has(feature) && (explicit ?? true)
-  }
-  return resolveEnterpriseEntitlement({
-    explicit,
-    masterEnabled: isEnterpriseEnabled,
-    legacyDefault: ENTERPRISE_FEATURE_LEGACY_DEFAULTS[feature],
+const enterpriseFeatures: EnterpriseFeatureState =
+  typeof window === 'undefined'
+    ? resolveEnterpriseFeatures({
+        readFlag: readServerEnterpriseFlag,
+        billingEnabled: isBillingEnabled,
+        hosted: isHosted,
+        masterEnabled: isTruthyEnv(getEnv(ENTERPRISE_MASTER_ENV_VAR)),
+      })
+    : resolveBrowserEnterpriseFeatures()
+
+function resolveBrowserEnterpriseFeatures(): EnterpriseFeatureState {
+  const defaults = resolveEnterpriseFeatures({
+    readFlag: () => undefined,
+    billingEnabled: isBillingEnabled,
+    hosted: isHosted,
+    masterEnabled: false,
   })
+  return readProjectedEnterpriseFeatures(defaults)
 }
 
 /**
  * Is SSO enabled for enterprise authentication
  */
-export const isSsoEnabled = enterpriseFeatureEnabled(
-  'sso',
-  env.SSO_ENABLED,
-  'NEXT_PUBLIC_SSO_ENABLED'
-)
+export const isSsoEnabled = enterpriseFeatures.sso
 
 /**
  * Is SCIM directory provisioning enabled.
@@ -377,9 +406,7 @@ export const isSsoEnabled = enterpriseFeatureEnabled(
  * alike. A connection whose organization loses the entitlement stops
  * authenticating rather than continuing to accept directory writes.
  */
-export const isScimEnabled = isHosted
-  ? (explicitEnterpriseFlag(env.SCIM_ENABLED, 'NEXT_PUBLIC_SCIM_ENABLED') ?? true)
-  : enterpriseFeatureEnabled('scim', env.SCIM_ENABLED, 'NEXT_PUBLIC_SCIM_ENABLED')
+export const isScimEnabled = enterpriseFeatures.scim
 
 /**
  * Is organization usage monitoring enabled.
@@ -388,72 +415,37 @@ export const isScimEnabled = isHosted
  * answer the same question — a section visible but rejected (or reachable but
  * hidden) is exactly what this pairing exists to prevent.
  */
-export const isUsageMonitoringEnabled = enterpriseFeatureEnabled(
-  'usageMonitoring',
-  env.USAGE_MONITORING_ENABLED,
-  'NEXT_PUBLIC_USAGE_MONITORING_ENABLED'
-)
+export const isUsageMonitoringEnabled = enterpriseFeatures.usageMonitoring
 
 /**
  * Is access control (permission groups) enabled.
  * Required for permission-group enforcement to run at all off-hosted.
  */
-export const isAccessControlEnabled = enterpriseFeatureEnabled(
-  'accessControl',
-  env.ACCESS_CONTROL_ENABLED,
-  'NEXT_PUBLIC_ACCESS_CONTROL_ENABLED'
-)
+export const isAccessControlEnabled = enterpriseFeatures.accessControl
 
 /**
- * Is organizations enabled.
- * True if billing is enabled (orgs come with billing), OR resolved on for this
- * deployment, OR if access control is enabled (access control requires
+ * Is organizations enabled: always with billing (orgs come with billing), when
+ * configured on, and whenever access control is on (access control requires
  * organizations).
- *
- * Each term resolves through its `NEXT_PUBLIC_*` twin in the browser (see
- * {@link isBillingEnabled}), so client code — e.g. the better-auth
- * `organizationClient` plugin registration — sees the same value as the server.
  */
-export const isOrganizationsEnabled =
-  isBillingEnabled ||
-  enterpriseFeatureEnabled(
-    'organizations',
-    env.ORGANIZATIONS_ENABLED,
-    'NEXT_PUBLIC_ORGANIZATIONS_ENABLED'
-  ) ||
-  isAccessControlEnabled
+export const isOrganizationsEnabled = enterpriseFeatures.organizations
 
 /**
- * Is inbox (Sim Mailer) enabled
+ * Is inbox (Sim Mailer) enabled. On by default without billing; usable only with
+ * `COPILOT_API_KEY`, which the inbox gates check separately.
  */
-export const isInboxEnabled = enterpriseFeatureEnabled(
-  'inbox',
-  env.INBOX_ENABLED,
-  'NEXT_PUBLIC_INBOX_ENABLED'
-)
+export const isInboxEnabled = enterpriseFeatures.inbox
 
 /**
  * Whether deployment configuration entitles custom Function sandboxes.
  *
  * With billing enabled this is an explicit plan-gate override. Without billing,
- * either the Enterprise master switch or the Sandbox-specific server/client pair
- * enables the feature. Provider readiness is applied separately by
- * {@link isSandboxesEnabled} so entitlement can never advertise a missing runtime.
+ * either the Enterprise master switch or `SANDBOXES_ENABLED` enables it. Provider
+ * readiness is applied separately by {@link isSandboxesEnabled} so entitlement can
+ * never advertise a missing runtime. Server-only in meaning: the browser's
+ * projection carries the combined availability, not the entitlement alone.
  */
-export const isSandboxDeploymentEntitled = enterpriseFeatureEnabled(
-  'sandboxes',
-  env.SANDBOXES_ENABLED,
-  'NEXT_PUBLIC_SANDBOXES_ENABLED'
-)
-
-/**
- * Is whitelabeling enabled
- */
-export const isWhitelabelingEnabled = enterpriseFeatureEnabled(
-  'whitelabeling',
-  env.WHITELABELING_ENABLED,
-  'NEXT_PUBLIC_WHITELABELING_ENABLED'
-)
+export const isSandboxDeploymentEntitled = enterpriseFeatures.sandboxes
 
 /**
  * Is audit log reading enabled.
@@ -461,140 +453,78 @@ export const isWhitelabelingEnabled = enterpriseFeatureEnabled(
  * Off-hosted this replaces the enterprise-subscription check that audit access
  * used to require, which no billing-free deployment could ever satisfy.
  */
-export const isAuditLogsEnabled = enterpriseFeatureEnabled(
-  'auditLogs',
-  env.AUDIT_LOGS_ENABLED,
-  'NEXT_PUBLIC_AUDIT_LOGS_ENABLED'
-)
+export const isAuditLogsEnabled = enterpriseFeatures.auditLogs
 
-export const isCustomBlocksEnabled = enterpriseFeatureEnabled(
-  'customBlocks',
-  env.CUSTOM_BLOCKS_ENABLED,
-  'NEXT_PUBLIC_CUSTOM_BLOCKS_ENABLED'
-)
+export const isCustomBlocksEnabled = enterpriseFeatures.customBlocks
 
 /**
  * Is retention *deletion* enabled.
  *
  * Configuring retention has always been possible with billing off; this flag
  * governs whether the cleanup pass actually expires data. Opt-in on purpose —
- * see the note on `dataRetention` in {@link ENTERPRISE_FEATURE_LEGACY_DEFAULTS}.
+ * see the note on `dataRetention` in the enterprise feature registry.
  */
-export const isDataRetentionEnabled = enterpriseFeatureEnabled(
-  'dataRetention',
-  env.DATA_RETENTION_ENABLED,
-  'NEXT_PUBLIC_DATA_RETENTION_ENABLED'
-)
+export const isDataRetentionEnabled = enterpriseFeatures.dataRetention
 
 /**
  * Is data drains enabled
  */
-export const isDataDrainsEnabled = enterpriseFeatureEnabled(
-  'dataDrains',
-  env.DATA_DRAINS_ENABLED,
-  'NEXT_PUBLIC_DATA_DRAINS_ENABLED'
-)
+export const isDataDrainsEnabled = enterpriseFeatures.dataDrains
 
 /**
  * Are organization session policies enabled
  */
-export const isSessionPoliciesEnabled = enterpriseFeatureEnabled(
-  'sessionPolicies',
-  env.SESSION_POLICIES_ENABLED,
-  'NEXT_PUBLIC_SESSION_POLICIES_ENABLED'
-)
+export const isSessionPoliciesEnabled = enterpriseFeatures.sessionPolicies
 
 /**
  * Are Credential Groups (managed connected accounts) enabled on a deployment
- * without billing. Server-only: the browser learns availability from the
- * credential-groups routes, so there is no `NEXT_PUBLIC_` twin.
+ * without billing.
  */
-export const isCredentialGroupsEnabled = enterpriseFeatureEnabled(
-  'credentialGroups',
-  env.CREDENTIAL_GROUPS,
-  null
-)
+export const isCredentialGroupsEnabled = enterpriseFeatures.credentialGroups
 
 /**
  * Is workspace forking enabled
  */
-export const isForkingEnabled = enterpriseFeatureEnabled(
-  'forking',
-  env.FORKING_ENABLED,
-  'NEXT_PUBLIC_FORKING_ENABLED'
-)
+export const isForkingEnabled = enterpriseFeatures.forking
 
 /**
- * The selected remote sandbox provider (`SANDBOX_PROVIDER`), defaulting to E2B.
- * Availability below is derived from THIS provider's credentials, so a
- * Daytona-only deployment (E2B unset) still enables remote execution.
- */
-const sandboxProvider = inspectCapability(SANDBOX_CAPABILITY, env).providerId
-
-/**
- * Whether remote code/shell execution is available with the selected provider.
+ * Whether remote code/shell execution is available with the selected provider
+ * (`SANDBOX_PROVIDER`, defaulting to E2B). Availability comes from THAT
+ * provider's declared requirements, so a Daytona-only deployment (E2B unset)
+ * still enables remote execution.
+ * The browser cannot inspect provider credentials, so it reads this answer from
+ * the deployment-shape projection (`remoteCodeEnabled`).
  *
- * Both providers require their credential and dedicated Function base. The old
+ * Every provider requires its credential and dedicated Function base. The old
  * Mothership shell template/snapshot names are intentionally not fallbacks: a
  * deployment must build and configure the Function-owned image before exposing
  * the runtime.
- *
- * The browser cannot inspect provider credentials, so
- * `NEXT_PUBLIC_SANDBOXES_ENABLED` is its readiness projection. Set the public
- * value only after this server-side check succeeds; `npx sim-setup doctor`
- * reports mismatches in either direction.
  */
-export const isRemoteSandboxEnabled =
-  sandboxProvider === 'daytona'
-    ? hasEnvCapabilityValue(env, 'DAYTONA_API_KEY') &&
-      Boolean(
-        env.DAYTONA_FUNCTION_SNAPSHOT_ID &&
-          isImmutableDaytonaSnapshotRef(env.DAYTONA_FUNCTION_SNAPSHOT_ID)
-      )
-    : sandboxProvider === 'e2b'
-      ? isTruthy(env.E2B_ENABLED) &&
-        hasEnvCapabilityValue(env, 'E2B_API_KEY') &&
-        Boolean(
-          env.E2B_FUNCTION_TEMPLATE_ID && isImmutableE2BTemplateRef(env.E2B_FUNCTION_TEMPLATE_ID)
-        ) &&
-        Boolean(
-          env.E2B_FUNCTION_TEMPLATE_GENERATION &&
-            isValidSandboxReleaseGeneration(env.E2B_FUNCTION_TEMPLATE_GENERATION)
-        )
-      : false
+export const isRemoteSandboxEnabled = resolveServerSwitch(
+  isSandboxKindAvailable(env, 'function'),
+  'remoteCodeEnabled'
+)
 
 /**
  * Whether the complete custom-Sandbox feature is available on this deployment.
  *
  * Billing supplies hosted entitlement, while billing-free deployments require
- * the Enterprise pair or the Sandbox-specific pair. Both modes additionally
- * require a configured remote Function provider. The public flag projects that
- * provider readiness into the browser; the server always verifies credentials
- * and the immutable Function base directly.
+ * `ENTERPRISE_ENABLED` or `SANDBOXES_ENABLED`. Both modes additionally require a
+ * configured remote Function provider. The server verifies credentials and the
+ * immutable Function base directly; the browser reads the server's combined
+ * answer, which is the deployment shape's `sandboxes` feature.
  */
-export const isSandboxesEnabled = resolveSandboxFeatureAvailability({
-  billingEnabled: isBillingEnabled,
-  deploymentEntitled: isSandboxDeploymentEntitled,
-  remoteProviderEnabled:
-    typeof window === 'undefined'
-      ? isRemoteSandboxEnabled
-      : isTruthy(getEnv('NEXT_PUBLIC_SANDBOXES_ENABLED')),
-})
+export const isSandboxesEnabled =
+  typeof window === 'undefined'
+    ? isRemoteSandboxEnabled && (isBillingEnabled || isSandboxDeploymentEntitled)
+    : enterpriseFeatures.sandboxes
 
 /**
  * Whether the selected provider can serve Mothership's own code image.
  * This is intentionally independent of {@link isRemoteSandboxEnabled}: the
  * Function and Mothership images have separate release and rollout lifecycles.
  */
-export const isMothershipSandboxEnabled =
-  sandboxProvider === 'daytona'
-    ? hasEnvCapabilityValue(env, 'DAYTONA_API_KEY') &&
-      hasEnvCapabilityValue(env, 'DAYTONA_SHELL_SNAPSHOT_ID')
-    : sandboxProvider === 'e2b'
-      ? isTruthy(env.E2B_ENABLED) &&
-        hasEnvCapabilityValue(env, 'E2B_API_KEY') &&
-        hasEnvCapabilityValue(env, 'MOTHERSHIP_E2B_TEMPLATE_ID')
-      : false
+export const isMothershipSandboxEnabled = isSandboxKindAvailable(env, 'mothership')
 
 /**
  * Whether the document-generation sandbox is available with the selected
@@ -608,15 +538,7 @@ export const isMothershipSandboxEnabled =
  * unavailable). Drives both the Sim compile backend and the `docCompiler` flag
  * sent to the copilot file subagent so the agent's output and compiler agree.
  */
-export const isDocSandboxEnabled =
-  sandboxProvider === 'daytona'
-    ? hasEnvCapabilityValue(env, 'DAYTONA_API_KEY') &&
-      hasEnvCapabilityValue(env, 'DAYTONA_DOC_SNAPSHOT_ID')
-    : sandboxProvider === 'e2b'
-      ? isTruthy(env.E2B_ENABLED) &&
-        hasEnvCapabilityValue(env, 'E2B_API_KEY') &&
-        hasEnvCapabilityValue(env, 'MOTHERSHIP_E2B_DOC_TEMPLATE_ID')
-      : false
+export const isDocSandboxEnabled = isSandboxKindAvailable(env, 'doc')
 
 /**
  * Whether Ollama is configured (OLLAMA_URL is set).
@@ -627,75 +549,155 @@ export const isDocSandboxEnabled =
 export const isOllamaConfigured = Boolean(env.OLLAMA_URL)
 
 /**
- * Whether Azure OpenAI / Azure Anthropic credentials are pre-configured at the server level
- * (via AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_ANTHROPIC_ENDPOINT, etc.).
- * When true, the endpoint, API key, and API version fields are hidden in the Agent block UI.
- * Set NEXT_PUBLIC_AZURE_CONFIGURED=true in self-hosted deployments on Azure.
+ * Logs, once per server process, that a deprecated `NEXT_PUBLIC_*` setting is set. These
+ * settings are read on the server only now, so the browser stays silent about them.
  */
-export const isAzureConfigured = isTruthy(getEnv('NEXT_PUBLIC_AZURE_CONFIGURED'))
+function warnDeprecatedSetting(name: string, guidance: string): void {
+  if (typeof window !== 'undefined' || !isTruthyEnv(getEnv(name))) return
+  import('@sim/logger')
+    .then(({ createLogger }) => {
+      createLogger('EnvFlags').warn(`${name} is deprecated and will be removed. ${guidance}`)
+    })
+    .catch(() => {
+      // Fallback during config compilation when logger is unavailable
+    })
+}
 
 /**
- * Whether a Cohere API key is pre-configured server-side for the Knowledge block reranker
- * (`COHERE_API_KEY` or `COHERE_API_KEY_1/2/3`). When true, the Cohere API Key field is hidden
- * in the Knowledge block UI.
- * Set NEXT_PUBLIC_COHERE_CONFIGURED=true in self-hosted deployments that ship a Cohere key.
+ * Whether a self-hosted deployment supplies Azure for its blocks. The Agent block's Azure endpoint,
+ * key, and version fields serve both Azure families, so they are hidden only when the server holds
+ * an endpoint and an API key for both: `AZURE_OPENAI_ENDPOINT` + `AZURE_OPENAI_API_KEY` and
+ * `AZURE_ANTHROPIC_ENDPOINT` + `AZURE_ANTHROPIC_API_KEY` (the API versions have defaults). Hiding
+ * them with only one family configured would strand the other family's blocks without the fields
+ * they need. Not derived on hosted Sim, whose Azure credentials serve Sim's own features. The
+ * deprecated `NEXT_PUBLIC_AZURE_CONFIGURED` still turns it on.
  */
-export const isCohereConfigured = isTruthy(getEnv('NEXT_PUBLIC_COHERE_CONFIGURED'))
+export const isAzureConfigured = resolveServerSwitch(
+  (!isHosted &&
+    Boolean(env.AZURE_OPENAI_ENDPOINT && env.AZURE_OPENAI_API_KEY) &&
+    Boolean(env.AZURE_ANTHROPIC_ENDPOINT && env.AZURE_ANTHROPIC_API_KEY)) ||
+    isTruthyEnv(getEnv('NEXT_PUBLIC_AZURE_CONFIGURED')),
+  'azureConfigured'
+)
+
+warnDeprecatedSetting(
+  'NEXT_PUBLIC_AZURE_CONFIGURED',
+  'Sim hides the Azure fields on its own once AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_ANTHROPIC_ENDPOINT and AZURE_ANTHROPIC_API_KEY are all set; keep it only to hide them with one Azure family configured.'
+)
 
 /**
- * Are invitations disabled globally
- * When true, workspace invitations are disabled for all users
+ * Whether the server holds a Cohere API key for the Knowledge block reranker (`COHERE_API_KEY`
+ * or `COHERE_API_KEY_1/2/3`). When true, the Cohere API Key field is hidden in the Knowledge
+ * block UI. The deprecated `NEXT_PUBLIC_COHERE_CONFIGURED` still turns it on.
  */
-export const isInvitationsDisabled = isTruthy(env.DISABLE_INVITATIONS)
+export const isCohereConfigured = resolveServerSwitch(
+  [...LLM_KEY_POOLS.cohere.keys, LLM_KEY_POOLS.cohere.fallbackKey].some((key) =>
+    Boolean(env[key])
+  ) || isTruthyEnv(getEnv('NEXT_PUBLIC_COHERE_CONFIGURED')),
+  'cohereConfigured'
+)
+
+warnDeprecatedSetting(
+  'NEXT_PUBLIC_COHERE_CONFIGURED',
+  'Sim now detects Cohere from COHERE_API_KEY or COHERE_API_KEY_1/2/3; remove it.'
+)
 
 /**
- * The browser-visible switch that hides the invitation UI. Client code reads it, folded together
- * with {@link isInvitationsDisabled}, as `invitationsDisabled` on the deployment shape.
+ * Whether a Bedrock call made without AWS access keys or a saved AWS credential may sign with
+ * this deployment's own AWS credentials (its IAM role, IRSA, task role, or environment keys).
+ * The one rule for every such call: Agent and other model blocks, provider fallbacks, Copilot,
+ * the API, the Embeddings block, and knowledge-base embeddings on a Bedrock model.
+ *
+ * Never on hosted Sim, whose AWS credentials are Sim's own. On a self-hosted deployment, on when
+ * `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` is true or the deprecated
+ * `NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS` is; off otherwise. The browser reads the server's
+ * answer to hide the Bedrock key fields while they are empty.
  */
-export const isInvitationUiDisabled = isTruthy(getEnv('NEXT_PUBLIC_DISABLE_INVITATIONS'))
+export const isBedrockDeploymentCredentialsEnabled = resolveServerSwitch(
+  !isHosted &&
+    (isTruthyEnv(env.BEDROCK_USE_DEPLOYMENT_CREDENTIALS) ||
+      isTruthyEnv(getEnv('NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS'))),
+  'bedrockDeploymentCredentials'
+)
+
+warnDeprecatedSetting(
+  'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+  'Set BEDROCK_USE_DEPLOYMENT_CREDENTIALS=true instead.'
+)
 
 /**
- * Is public API access disabled globally
- * When true, the public API toggle is hidden and public API access is blocked
+ * A self-hosted deployment whose own configuration runs Bedrock without keys (a Titan
+ * knowledge-base model, or a Bedrock `DEFAULT_MODEL`) but does not lend its AWS credentials gets
+ * those calls refused, so say which setting is missing once at startup instead of only in
+ * per-call errors.
  */
-export const isPublicApiDisabled = isTruthy(env.DISABLE_PUBLIC_API)
+if (
+  typeof window === 'undefined' &&
+  !isHosted &&
+  !isBedrockDeploymentCredentialsEnabled &&
+  (knowledgeEmbeddingFamily(env) === 'bedrock' ||
+    env.DEFAULT_MODEL?.trim().toLowerCase().startsWith('bedrock/'))
+) {
+  import('@sim/logger')
+    .then(({ createLogger }) => {
+      createLogger('EnvFlags').warn(
+        'KB_EMBEDDING_MODEL or DEFAULT_MODEL runs on Bedrock, but BEDROCK_USE_DEPLOYMENT_CREDENTIALS is not true, so those Bedrock calls are refused. Set BEDROCK_USE_DEPLOYMENT_CREDENTIALS=true to let them use the deployment AWS credentials.'
+      )
+    })
+    .catch(() => {
+      // Fallback during config compilation when logger is unavailable
+    })
+}
+
+/**
+ * Are workspace invitations disabled for every user (`DISABLE_INVITATIONS`).
+ */
+export const isInvitationsDisabled = resolveServerSwitch(
+  env.DISABLE_INVITATIONS,
+  'invitationsDisabled'
+)
+
+/**
+ * Is public API access disabled for every workspace (`DISABLE_PUBLIC_API`): the
+ * public API toggle is hidden and public API access is blocked.
+ */
+export const isPublicApiDisabled = resolveServerSwitch(env.DISABLE_PUBLIC_API, 'publicApiDisabled')
+
+/**
+ * Can the selected sandbox provider run Pi's cloud modes (Plan, Create PR, Update PR, Review
+ * Code); they stay hidden without it. Projected to the browser as `e2bEnabled`.
+ */
+export const isPiCloudEnabled = resolveServerSwitch(isSandboxKindAvailable(env, 'pi'), 'e2bEnabled')
 
 /**
  * Is Google OAuth login disabled
  * When true, the Google OAuth login button is hidden even when credentials are configured
  */
-export const isGoogleAuthDisabled = isTruthy(env.DISABLE_GOOGLE_AUTH)
+export const isGoogleAuthDisabled = isTruthyEnv(env.DISABLE_GOOGLE_AUTH)
 
 /**
  * Is GitHub OAuth login disabled
  * When true, the GitHub OAuth login button is hidden even when credentials are configured
  */
-export const isGithubAuthDisabled = isTruthy(env.DISABLE_GITHUB_AUTH)
+export const isGithubAuthDisabled = isTruthyEnv(env.DISABLE_GITHUB_AUTH)
 
 /**
  * Is Microsoft OAuth login disabled
  * When true, the Microsoft OAuth login button is hidden even when credentials are configured
  */
-export const isMicrosoftAuthDisabled = isTruthy(env.DISABLE_MICROSOFT_AUTH)
-
-/**
- * Is email/password signup disabled
- * When true, new registrations via email/password are blocked at the server level.
- * Existing users can still sign in with email/password.
- */
-export const isEmailSignupDisabled = isTruthy(env.DISABLE_EMAIL_SIGNUP)
+export const isMicrosoftAuthDisabled = isTruthyEnv(env.DISABLE_MICROSOFT_AUTH)
 
 /**
  * Is React Grab enabled for UI element debugging
  * When true and in development mode, enables React Grab for copying UI element context to clipboard
  */
-export const isReactGrabEnabled = isDev && isTruthy(env.REACT_GRAB_ENABLED)
+export const isReactGrabEnabled = isDev && isTruthyEnv(env.REACT_GRAB_ENABLED)
 
 /**
  * Is React Scan enabled for performance debugging
  * When true and in development mode, enables React Scan for detecting render performance issues
  */
-export const isReactScanEnabled = isDev && isTruthy(env.REACT_SCAN_ENABLED)
+export const isReactScanEnabled = isDev && isTruthyEnv(env.REACT_SCAN_ENABLED)
 
 /**
  * Returns the parsed allowlist of integration block types from the environment variable.
@@ -731,6 +733,15 @@ export function getBlacklistedProvidersFromEnv(): string[] {
   return env.BLACKLISTED_PROVIDERS.split(',')
     .map((p) => p.trim().toLowerCase())
     .filter(Boolean)
+}
+
+/**
+ * The model provider ids `ALLOWED_MODEL_PROVIDERS` limits the deployment to, or `null` when it is
+ * unset or empty (every provider allowed). Read it through `isModelProviderHidden`
+ * (`@/lib/core/config/model-providers`), which also applies `BLACKLISTED_PROVIDERS`.
+ */
+export function getAllowedModelProvidersFromEnv(): string[] | null {
+  return parseAllowedModelProviders(env.ALLOWED_MODEL_PROVIDERS)
 }
 
 /**
@@ -773,5 +784,3 @@ export function getAllowedMcpDomainsFromEnv(): string[] | null {
 export function getCostMultiplier(): number {
   return resolveCostMultiplier(env.COST_MULTIPLIER, isProd)
 }
-
-/** Backend selector. Kept independent of enterprise entitlement overrides. */

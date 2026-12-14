@@ -6,9 +6,9 @@ import {
 } from '@/lib/api/contracts/workspaces'
 import { workspaceUsageKeys } from '@/hooks/queries/utils/workspace-usage-keys'
 
-export const WORKSPACE_USAGE_GATE_STALE_TIME = 30 * 1000
+const WORKSPACE_USAGE_GATE_STALE_TIME = 30 * 1000
 
-export function fetchWorkspaceUsageGate(
+function fetchWorkspaceUsageGate(
   workspaceId: string,
   signal?: AbortSignal
 ): Promise<WorkspaceUsageGate> {

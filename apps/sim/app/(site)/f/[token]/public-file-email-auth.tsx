@@ -41,7 +41,7 @@ export function PublicFileEmailAuth({ token }: PublicFileEmailAuthProps) {
   const sendCode = async () => {
     if (requestOtp.isPending || verifyOtp.isPending) return
     if (!quickValidateEmail(normalizeEmail(email)).isValid) {
-      setError('Please enter a valid email address.')
+      setError('Enter a valid email address.')
       return
     }
     setError(null)
@@ -84,8 +84,8 @@ export function PublicFileEmailAuth({ token }: PublicFileEmailAuthProps) {
       title={sent ? 'Verify your email' : 'Email verification'}
       subtitle={
         sent
-          ? `A verification code has been sent to ${email}`
-          : 'This file requires email verification'
+          ? `We sent a verification code to ${email}`
+          : 'Enter your email to get a verification code'
       }
     >
       {!sent ? (
@@ -114,7 +114,7 @@ export function PublicFileEmailAuth({ token }: PublicFileEmailAuthProps) {
           <AuthSubmitButton
             disabled={!email.trim()}
             loading={requestOtp.isPending}
-            loadingLabel='Sending code…'
+            loadingLabel='Sending code...'
           >
             Continue
           </AuthSubmitButton>
@@ -142,7 +142,7 @@ export function PublicFileEmailAuth({ token }: PublicFileEmailAuthProps) {
           resending={requestOtp.isPending}
           countdown={countdown}
           error={error}
-          help="Enter the six-digit code to verify your access. If you don't see it in your inbox, check your spam folder."
+          help="Check your spam folder if you don't see it."
         />
       )}
     </PublicFileAuthShell>

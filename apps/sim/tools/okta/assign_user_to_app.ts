@@ -8,6 +8,7 @@ import type {
 import { oktaHeaders, throwOktaError } from '@/tools/okta/utils'
 import { OKTA_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('OktaAssignUserToApp')
 
@@ -20,6 +21,7 @@ export const oktaAssignUserToAppTool: ToolConfig<
   description:
     'Assign a user to an Okta application, granting them access to it. Applications that require credentials also need the username the user signs in with.',
   version: '1.0.0',
+  effect: 'write',
   oauth: OKTA_CREDENTIAL_OAUTH,
 
   params: {
@@ -65,7 +67,7 @@ export const oktaAssignUserToAppTool: ToolConfig<
   request: {
     url: (params) => {
       const domain = validateOktaDomain(params.domain)
-      return `https://${domain}/api/v1/apps/${encodeURIComponent(params.appId.trim())}/users`
+      return `https://${domain}/api/v1/apps/${safeUrlPathSegment(params.appId, 'appId')}/users`
     },
     method: 'POST',
     headers: (params) => oktaHeaders(params.apiKey),

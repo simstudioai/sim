@@ -4,6 +4,7 @@ import type {
   HubSpotDeleteLineItemResponse,
 } from '@/tools/hubspot/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('HubSpotDeleteLineItem')
 
@@ -15,6 +16,7 @@ export const hubspotDeleteLineItemTool: ToolConfig<
   name: 'Delete Line Item from HubSpot',
   description: 'Archive a line item in HubSpot by ID (moves it to the recycling bin)',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -37,7 +39,8 @@ export const hubspotDeleteLineItemTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `https://api.hubapi.com/crm/v3/objects/line_items/${params.lineItemId.trim()}`,
+    url: (params) =>
+      `https://api.hubapi.com/crm/v3/objects/line_items/${safeUrlPathSegment(params.lineItemId, 'lineItemId')}`,
     method: 'DELETE',
     headers: (params) => {
       if (!params.accessToken) {

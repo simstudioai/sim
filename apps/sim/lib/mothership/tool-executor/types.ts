@@ -1,18 +1,24 @@
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import type { WorkspaceSearchFilters } from '@/lib/knowledge/search/filters'
 import type { CopilotResourceAdmission } from '@/lib/mothership/auth/application-delegation'
+import type { ChatPolicy } from '@/lib/mothership/generated/chat-policy'
 import type { MothershipResourceUpdate } from '@/lib/mothership/resources/types'
 import type { SecretMountPolicy } from '@/lib/mothership/secret-mount-policy'
+import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
 import type { ExecutorDelegationOrigin } from '@/executor/types'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 export interface ToolExecutionContext {
   /** Trusted server-selected benchmark policy; never populated from model tool arguments. */
   benchmark?: 'plan' | 'tool-free' | 'distill' | 'reconstruct' | 'resolve'
+  /** What the turn's chat may do, read from the chat as the turn starts; null for an ordinary chat. */
+  chatPolicy?: ChatPolicy | null
   /** Worker endpoint chosen at turn admission; retained for cost delivery. */
   mothershipBaseURL?: string
   /** Trusted entry point for Search metering; never read from model arguments. */
   searchSurface?: 'copilot' | 'slack'
+  /** Trusted: the person's use this turn counts as; see the lifecycle options. */
+  memberActivitySurface?: MemberActivitySurface
   mcpBlockId?: string
   executorDelegationOrigin?: ExecutorDelegationOrigin
   userId: string
@@ -117,9 +123,3 @@ export type ToolHandler = (
   params: Record<string, unknown>,
   context: ToolExecutionContext
 ) => Promise<ToolExecutionResult>
-
-export interface ToolCallDescriptor {
-  toolCallId: string
-  toolId: string
-  params: Record<string, unknown>
-}

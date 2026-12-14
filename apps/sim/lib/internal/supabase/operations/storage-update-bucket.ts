@@ -1,11 +1,12 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { filterUndefined } from '@sim/utils/object'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { InternalToolOperationImplementation } from '@/lib/internal/tool-operations/types'
 import type {
   SupabaseStorageUpdateBucketParams,
   SupabaseStorageUpdateBucketResponse,
 } from '@/tools/supabase/types'
-import { encodeStorageSegment, supabaseBaseUrl } from '@/tools/supabase/utils'
+import { encodeStorageSegment, supabaseAuthHeaders, supabaseBaseUrl } from '@/tools/supabase/utils'
 
 export const executeStorageUpdateBucketOperation: InternalToolOperationImplementation<
   SupabaseStorageUpdateBucketParams
@@ -17,8 +18,7 @@ export const executeStorageUpdateBucketOperation: InternalToolOperationImplement
     const baseUrl = supabaseBaseUrl(params.projectId)
     const bucket = encodeStorageSegment(params.bucket)
     const headers = {
-      apikey: params.apiKey,
-      Authorization: `Bearer ${params.apiKey}`,
+      ...supabaseAuthHeaders(params.apiKey),
       'Content-Type': 'application/json',
     }
     const hasValue = (value: unknown): boolean =>
@@ -43,7 +43,7 @@ export const executeStorageUpdateBucketOperation: InternalToolOperationImplement
     })
 
     if (Object.keys(payload).length === 0) {
-      const currentResponse = await fetch(`${baseUrl}/storage/v1/bucket/${bucket}`, {
+      const currentResponse = await outboundFetch(`${baseUrl}/storage/v1/bucket/${bucket}`, {
         method: 'GET',
         headers,
         redirect: 'error',
@@ -65,7 +65,7 @@ export const executeStorageUpdateBucketOperation: InternalToolOperationImplement
       }
     }
 
-    const updateResponse = await fetch(`${baseUrl}/storage/v1/bucket/${bucket}`, {
+    const updateResponse = await outboundFetch(`${baseUrl}/storage/v1/bucket/${bucket}`, {
       method: 'PUT',
       headers,
       body: JSON.stringify(payload),

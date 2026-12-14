@@ -4,6 +4,7 @@ import type {
 } from '@/tools/elasticsearch/types'
 import { buildAuthHeaders, buildBaseUrl } from '@/tools/elasticsearch/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const getIndexTool: ToolConfig<ElasticsearchGetIndexParams, ElasticsearchIndexInfoResponse> =
   {
@@ -11,6 +12,7 @@ export const getIndexTool: ToolConfig<ElasticsearchGetIndexParams, Elasticsearch
     name: 'Elasticsearch Get Index',
     description: 'Retrieve index information including settings, mappings, and aliases.',
     version: '1.0.0',
+    effect: 'read',
 
     params: {
       deploymentType: {
@@ -64,7 +66,7 @@ export const getIndexTool: ToolConfig<ElasticsearchGetIndexParams, Elasticsearch
     request: {
       url: (params) => {
         const baseUrl = buildBaseUrl(params)
-        return `${baseUrl}/${encodeURIComponent(params.index)}`
+        return `${baseUrl}/${safeUrlPathSegment(params.index, 'index', { allowSeparators: true })}`
       },
       method: 'GET',
       headers: (params) => buildAuthHeaders(params),

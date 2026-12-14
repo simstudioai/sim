@@ -5,6 +5,7 @@ import {
   mondayHeaders,
   sanitizeEnum,
   sanitizeNumericId,
+  toGraphqlJsonArg,
 } from '@/tools/monday/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -53,6 +54,7 @@ export const mondayCreateColumnTool: ToolConfig<
   name: 'Monday Create Column',
   description: 'Create a new column on a Monday.com board',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -112,7 +114,7 @@ export const mondayCreateColumnTool: ToolConfig<
         args.push(`description: ${JSON.stringify(params.columnDescription)}`)
       }
       if (params.columnDefaults) {
-        args.push(`defaults: ${JSON.stringify(params.columnDefaults)}`)
+        args.push(`defaults: ${toGraphqlJsonArg(params.columnDefaults)}`)
       }
       return {
         query: `mutation { create_column(${args.join(', ')}) { id title type } }`,

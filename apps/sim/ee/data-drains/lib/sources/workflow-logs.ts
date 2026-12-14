@@ -1,6 +1,6 @@
 import { workflowExecutionLogs } from '@sim/db/schema'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { and, inArray, isNotNull } from 'drizzle-orm'
-import { mapWithConcurrency } from '@/lib/core/utils/concurrency'
 import { materializeExecutionDataForDisplay } from '@/lib/logs/execution/trace-store'
 import { DATA_DRAIN_LIMITS } from '@/ee/data-drains/lib/limits'
 import {

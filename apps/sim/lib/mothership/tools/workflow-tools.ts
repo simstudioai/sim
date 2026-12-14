@@ -81,7 +81,7 @@ export const COPILOT_WORKFLOW_TOOL_BINDING_ERRORS = {
   },
 } as const
 
-export type CopilotWorkflowToolBindingError =
+type CopilotWorkflowToolBindingError =
   (typeof COPILOT_WORKFLOW_TOOL_BINDING_ERRORS)[keyof typeof COPILOT_WORKFLOW_TOOL_BINDING_ERRORS]
 
 export type CopilotWorkflowToolBindingResult =

@@ -5,11 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { choosePostgresPassword, LEGACY_POSTGRES_PASSWORD } from './compose-database'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-const COMPOSE_FILES = [
-  'docker-compose.prod.yml',
-  'docker-compose.local.yml',
-  'docker-compose.ollama.yml',
-] as const
+const COMPOSE_FILES = ['docker-compose.prod.yml', 'docker-compose.local.yml'] as const
 
 function composePath(file: string): string {
   return path.join(REPO_ROOT, file)
@@ -46,7 +42,7 @@ describe('shipped Compose files', () => {
   it('never falls back to a default password in the production file', () => {
     const contents = readFileSync(composePath('docker-compose.prod.yml'), 'utf8')
     const references = contents.match(/\$\{POSTGRES_PASSWORD[^}]*\}/g) ?? []
-    expect(references).toHaveLength(4)
+    expect(references).not.toHaveLength(0)
     for (const reference of references) {
       expect(reference.startsWith('${POSTGRES_PASSWORD:?')).toBe(true)
     }

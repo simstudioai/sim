@@ -1,7 +1,15 @@
 import { ZendeskIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { withSavedCredential } from '@/blocks/utils'
+import {
+  blockFieldOrToolArg,
+  failToolCallOnError,
+  mapperOperation,
+  parseOptionalBooleanInput,
+  toolCallArg,
+  withSavedCredential,
+} from '@/blocks/utils'
+import { parseZendeskFields } from '@/tools/zendesk/types'
 import { getTrigger } from '@/triggers'
 
 export const ZendeskBlock: BlockConfig = {
@@ -12,7 +20,7 @@ export const ZendeskBlock: BlockConfig = {
   description: 'Manage support tickets, users, and organizations in Zendesk',
   triggerAllowed: true,
   longDescription:
-    'Read, create, update, or delete tickets, users, and organizations, including supported bulk operations. Merge tickets, autocomplete organizations, search records, or count search results. Ticket events can start workflows.',
+    'Read, create, update, or delete tickets, users, and organizations, including supported bulk operations. Read ticket comments and history, add internal notes or public replies, and add or remove tags. Merge tickets, list views, macros, groups, and ticket fields, search records or Help Center articles, or count search results. Ticket events can start workflows.',
   docsLink: 'https://docs.sim.ai/integrations/zendesk',
   authMode: AuthMode.ApiKey,
   category: 'tools',
@@ -99,6 +107,45 @@ export const ZendeskBlock: BlockConfig = {
           { text: 'records matching', field: 'query', core: true },
         ],
         search_count: [{ text: 'Count records matching', field: 'query', core: true }],
+        get_ticket_comments: [{ text: 'List comments on ticket', field: 'ticketId', core: true }],
+        add_ticket_comment: [
+          { text: 'Comment on ticket', field: 'ticketId', core: true },
+          { text: ', visibility', field: 'commentVisibility' },
+        ],
+        add_ticket_tags: [
+          { text: 'Add tags', field: 'ticketTags', core: true },
+          { text: 'to ticket', field: 'ticketId', core: true },
+        ],
+        remove_ticket_tags: [
+          { text: 'Remove tags', field: 'ticketTags', core: true },
+          { text: 'from ticket', field: 'ticketId', core: true },
+        ],
+        get_ticket_audits: [{ text: 'List updates to ticket', field: 'ticketId', core: true }],
+        get_ticket_metrics: [{ text: 'Fetch metrics for ticket', field: 'ticketId', core: true }],
+        get_views: ['List views'],
+        get_view_tickets: [{ text: 'List tickets in view', field: 'viewId', core: true }],
+        get_macros: ['List macros'],
+        preview_macro: [
+          { text: 'Preview macro', field: 'macroId', core: true },
+          { text: 'on ticket', field: 'ticketId', core: true },
+        ],
+        get_groups: ['List groups'],
+        get_group_users: [{ text: 'List users in group', field: 'memberGroupId', core: true }],
+        get_ticket_fields: ['List ticket fields'],
+        get_user_tickets: [
+          { text: 'List tickets for user', field: 'userId', core: true },
+          { text: ', relation', field: 'ticketRelation' },
+        ],
+        create_or_update_user: [
+          { text: 'Create or update user', field: 'name', core: true },
+          { text: 'with email', field: 'upsertEmail' },
+        ],
+        get_organization_users: [
+          { text: 'List users in organization', field: 'organizationId', core: true },
+        ],
+        get_job_status: [{ text: 'Check job', field: 'jobStatusId', core: true }],
+        search_articles: ['Search Help Center articles', { text: 'for', field: 'articleQuery' }],
+        get_article: [{ text: 'Fetch Help Center article', field: 'articleId', core: true }],
       },
     },
   },
@@ -134,6 +181,25 @@ export const ZendeskBlock: BlockConfig = {
         { label: 'Delete Organization', id: 'delete_organization' },
         { label: 'Search', id: 'search' },
         { label: 'Search Count', id: 'search_count' },
+        { label: 'Get Ticket Comments', id: 'get_ticket_comments' },
+        { label: 'Add Ticket Comment', id: 'add_ticket_comment' },
+        { label: 'Add Ticket Tags', id: 'add_ticket_tags' },
+        { label: 'Remove Ticket Tags', id: 'remove_ticket_tags' },
+        { label: 'Get Ticket Audits', id: 'get_ticket_audits' },
+        { label: 'Get Ticket Metrics', id: 'get_ticket_metrics' },
+        { label: 'Get Views', id: 'get_views' },
+        { label: 'Get View Tickets', id: 'get_view_tickets' },
+        { label: 'Get Macros', id: 'get_macros' },
+        { label: 'Preview Macro', id: 'preview_macro' },
+        { label: 'Get Groups', id: 'get_groups' },
+        { label: 'Get Group Users', id: 'get_group_users' },
+        { label: 'Get Ticket Fields', id: 'get_ticket_fields' },
+        { label: 'Get User Tickets', id: 'get_user_tickets' },
+        { label: 'Create or Update User', id: 'create_or_update_user' },
+        { label: 'Get Organization Users', id: 'get_organization_users' },
+        { label: 'Get Job Status', id: 'get_job_status' },
+        { label: 'Search Help Center Articles', id: 'search_articles' },
+        { label: 'Get Help Center Article', id: 'get_article' },
       ],
       value: () => 'get_tickets',
     },
@@ -170,7 +236,18 @@ export const ZendeskBlock: BlockConfig = {
       required: true,
       condition: {
         field: 'operation',
-        value: ['get_ticket', 'update_ticket', 'delete_ticket'],
+        value: [
+          'get_ticket',
+          'update_ticket',
+          'delete_ticket',
+          'get_ticket_comments',
+          'add_ticket_comment',
+          'add_ticket_tags',
+          'remove_ticket_tags',
+          'get_ticket_audits',
+          'get_ticket_metrics',
+          'preview_macro',
+        ],
       },
     },
     {
@@ -206,7 +283,7 @@ Return ONLY the subject line - no explanations.`,
       },
       condition: {
         field: 'operation',
-        value: ['create_ticket', 'update_ticket'],
+        value: ['create_ticket'],
       },
       wandConfig: {
         enabled: true,
@@ -227,13 +304,39 @@ Return ONLY the description text - no explanations.`,
       },
     },
     {
+      id: 'comment',
+      title: 'Comment',
+      type: 'long-input',
+      placeholder: 'Comment to add to the ticket',
+      condition: {
+        field: 'operation',
+        value: ['update_ticket'],
+      },
+    },
+    {
+      id: 'commentPublic',
+      title: 'Comment Visibility',
+      type: 'dropdown',
+      options: [
+        { label: 'Ticket default', id: '' },
+        { label: 'Public reply', id: 'true' },
+        { label: 'Internal note', id: 'false' },
+      ],
+      value: () => '',
+      condition: {
+        field: 'operation',
+        value: ['update_ticket'],
+      },
+      mode: 'advanced',
+    },
+    {
       id: 'status',
       title: 'Status',
       type: 'short-input',
       placeholder: 'Status (new, open, pending, hold, solved, closed)',
       condition: {
         field: 'operation',
-        value: ['get_tickets', 'create_ticket', 'update_ticket'],
+        value: ['get_tickets', 'create_ticket', 'update_ticket', 'update_tickets_bulk'],
       },
       mode: 'advanced',
     },
@@ -244,7 +347,7 @@ Return ONLY the description text - no explanations.`,
       placeholder: 'Priority (low, normal, high, urgent)',
       condition: {
         field: 'operation',
-        value: ['get_tickets', 'create_ticket', 'update_ticket'],
+        value: ['get_tickets', 'create_ticket', 'update_ticket', 'update_tickets_bulk'],
       },
       mode: 'advanced',
     },
@@ -266,7 +369,15 @@ Return ONLY the description text - no explanations.`,
       placeholder: 'Comma-separated tags',
       condition: {
         field: 'operation',
-        value: ['create_ticket', 'update_ticket'],
+        value: [
+          'create_ticket',
+          'update_ticket',
+          'update_tickets_bulk',
+          'create_user',
+          'update_user',
+          'create_organization',
+          'update_organization',
+        ],
       },
       mode: 'advanced',
     },
@@ -277,7 +388,18 @@ Return ONLY the description text - no explanations.`,
       placeholder: 'User ID to assign ticket to',
       condition: {
         field: 'operation',
-        value: ['get_tickets', 'create_ticket', 'update_ticket'],
+        value: ['get_tickets', 'create_ticket', 'update_ticket', 'update_tickets_bulk'],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'requesterId',
+      title: 'Requester ID',
+      type: 'short-input',
+      placeholder: 'User ID of the requester',
+      condition: {
+        field: 'operation',
+        value: ['create_ticket'],
       },
       mode: 'advanced',
     },
@@ -288,7 +410,7 @@ Return ONLY the description text - no explanations.`,
       placeholder: 'Group ID',
       condition: {
         field: 'operation',
-        value: ['create_ticket', 'update_ticket'],
+        value: ['create_ticket', 'update_ticket', 'update_tickets_bulk'],
       },
       mode: 'advanced',
     },
@@ -296,24 +418,24 @@ Return ONLY the description text - no explanations.`,
       id: 'customFields',
       title: 'Custom Fields',
       type: 'long-input',
-      placeholder: 'JSON object with custom fields',
+      placeholder: '{"123456": "enterprise"}',
       condition: {
         field: 'operation',
         value: ['create_ticket', 'update_ticket'],
       },
       wandConfig: {
         enabled: true,
-        prompt: `Generate a JSON object for Zendesk custom fields based on the user's description.
-Custom fields use numeric IDs and can have various value types.
-Format: {"id": field_id, "value": "field_value"}
+        prompt: `Generate a JSON object for Zendesk custom ticket fields based on the user's description.
+Each key is a numeric custom field ID and each value is the value to set.
+Format: {"field_id": "field_value"}
 
 Examples:
 - "set product to Enterprise and region to EMEA" ->
-  [{"id": 123456, "value": "enterprise"}, {"id": 789012, "value": "emea"}]
+  {"123456": "enterprise", "789012": "emea"}
 - "mark as VIP customer with priority support" ->
-  [{"id": 111111, "value": true}, {"id": 222222, "value": "priority"}]
+  {"111111": true, "222222": "priority"}
 
-Return ONLY the JSON array - no explanations.`,
+Return ONLY the JSON object - no explanations.`,
         placeholder: 'Describe the custom field values to set...',
         generationType: 'json-object',
       },
@@ -327,7 +449,7 @@ Return ONLY the JSON array - no explanations.`,
       required: true,
       condition: {
         field: 'operation',
-        value: ['create_tickets_bulk', 'update_tickets_bulk'],
+        value: ['create_tickets_bulk'],
       },
       wandConfig: {
         enabled: true,
@@ -345,8 +467,19 @@ Example structure:
 ]
 
 Return ONLY the JSON array - no explanations.`,
-        placeholder: 'Describe the tickets to create or update...',
+        placeholder: 'Describe the tickets to create...',
         generationType: 'json-object',
+      },
+    },
+    {
+      id: 'ticketIds',
+      title: 'Ticket IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated ticket IDs (max 100, e.g., 111, 222)',
+      required: true,
+      condition: {
+        field: 'operation',
+        value: ['update_tickets_bulk'],
       },
     },
     {
@@ -371,6 +504,16 @@ Return ONLY the JSON array - no explanations.`,
         value: ['merge_tickets'],
       },
     },
+    {
+      id: 'targetComment',
+      title: 'Merge Comment',
+      type: 'long-input',
+      placeholder: 'Reason for the merge, added to the target ticket',
+      condition: {
+        field: 'operation',
+        value: ['merge_tickets'],
+      },
+    },
     // User fields
     {
       id: 'userId',
@@ -380,7 +523,7 @@ Return ONLY the JSON array - no explanations.`,
       required: true,
       condition: {
         field: 'operation',
-        value: ['get_user', 'update_user', 'delete_user'],
+        value: ['get_user', 'update_user', 'delete_user', 'get_user_tickets'],
       },
     },
     {
@@ -390,11 +533,11 @@ Return ONLY the JSON array - no explanations.`,
       placeholder: 'User name',
       required: {
         field: 'operation',
-        value: ['create_user'],
+        value: ['create_user', 'create_or_update_user'],
       },
       condition: {
         field: 'operation',
-        value: ['create_user', 'update_user'],
+        value: ['create_user', 'update_user', 'create_or_update_user'],
       },
     },
     {
@@ -405,6 +548,28 @@ Return ONLY the JSON array - no explanations.`,
       condition: {
         field: 'operation',
         value: ['create_user', 'update_user'],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'role',
+      title: 'Role',
+      type: 'short-input',
+      placeholder: 'end-user, agent, or admin',
+      condition: {
+        field: 'operation',
+        value: ['get_users', 'create_user', 'update_user'],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'phone',
+      title: 'Phone',
+      type: 'short-input',
+      placeholder: '+15551234567',
+      condition: {
+        field: 'operation',
+        value: ['create_user', 'update_user', 'create_or_update_user'],
       },
       mode: 'advanced',
     },
@@ -446,7 +611,7 @@ Return ONLY the JSON array - no explanations.`,
       placeholder: 'Organization ID',
       required: {
         field: 'operation',
-        value: ['get_organization', 'delete_organization'],
+        value: ['get_organization', 'delete_organization', 'get_organization_users'],
       },
       condition: {
         field: 'operation',
@@ -458,6 +623,8 @@ Return ONLY the JSON array - no explanations.`,
           'update_organization',
           'create_user',
           'update_user',
+          'create_or_update_user',
+          'get_organization_users',
         ],
       },
     },
@@ -468,12 +635,45 @@ Return ONLY the JSON array - no explanations.`,
       placeholder: 'Organization name',
       required: {
         field: 'operation',
-        value: ['autocomplete_organizations'],
+        value: ['autocomplete_organizations', 'create_organization'],
       },
       condition: {
         field: 'operation',
         value: ['autocomplete_organizations', 'create_organization', 'update_organization'],
       },
+    },
+    {
+      id: 'domainNames',
+      title: 'Domain Names',
+      type: 'short-input',
+      placeholder: 'Comma-separated domains (e.g., acme.com, acme.io)',
+      condition: {
+        field: 'operation',
+        value: ['create_organization', 'update_organization'],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'details',
+      title: 'Details',
+      type: 'long-input',
+      placeholder: 'Details about the organization',
+      condition: {
+        field: 'operation',
+        value: ['create_organization', 'update_organization'],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'notes',
+      title: 'Notes',
+      type: 'long-input',
+      placeholder: 'Notes about the organization',
+      condition: {
+        field: 'operation',
+        value: ['create_organization', 'update_organization'],
+      },
+      mode: 'advanced',
     },
     {
       id: 'organizations',
@@ -523,7 +723,7 @@ Return ONLY the JSON array - no explanations.`,
         enabled: true,
         prompt: `Generate a Zendesk search query based on the user's description.
 Use Zendesk search syntax for precise results:
-- type:ticket, type:user, type:organization - filter by type
+- type:ticket, type:user, type:organization - filter by type (Search ignores type: and uses Resource Type)
 - status:open, status:pending, status:solved - ticket status
 - priority:urgent, priority:high - ticket priority
 - assignee:name - assigned to specific agent
@@ -557,6 +757,17 @@ Return ONLY the search query - no explanations.`,
       },
     },
     {
+      id: 'externalId',
+      title: 'External ID',
+      type: 'short-input',
+      placeholder: 'External ID from your system',
+      condition: {
+        field: 'operation',
+        value: ['search_users'],
+      },
+      mode: 'advanced',
+    },
+    {
       id: 'sort',
       title: 'Sort',
       type: 'dropdown',
@@ -574,12 +785,302 @@ Return ONLY the search query - no explanations.`,
       },
       mode: 'advanced',
     },
+    {
+      id: 'commentBody',
+      title: 'Comment',
+      type: 'long-input',
+      placeholder: 'Comment to add to the ticket',
+      required: true,
+      condition: { field: 'operation', value: ['add_ticket_comment'] },
+    },
+    {
+      id: 'commentVisibility',
+      title: 'Visibility',
+      type: 'dropdown',
+      options: [
+        { label: 'Internal note', id: 'internal' },
+        { label: 'Public reply', id: 'public' },
+      ],
+      value: () => 'internal',
+      description: 'A public reply is visible to the requester and can email them',
+      condition: { field: 'operation', value: ['add_ticket_comment'] },
+    },
+    {
+      id: 'commentSort',
+      title: 'Sort',
+      type: 'dropdown',
+      options: [
+        { label: 'Default (oldest first)', id: '' },
+        { label: 'Oldest first', id: 'created_at' },
+        { label: 'Newest first', id: '-created_at' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['get_ticket_comments'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'ticketTags',
+      title: 'Tags',
+      type: 'short-input',
+      placeholder: 'Comma-separated tags (e.g., billing, urgent)',
+      required: true,
+      condition: { field: 'operation', value: ['add_ticket_tags', 'remove_ticket_tags'] },
+    },
+    {
+      id: 'targetCommentPublic',
+      title: 'Merge Comment Visibility',
+      type: 'dropdown',
+      options: [
+        { label: 'Default (public reply)', id: '' },
+        { label: 'Public reply', id: 'true' },
+        { label: 'Internal note', id: 'false' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['merge_tickets'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'jobStatusId',
+      title: 'Job ID',
+      type: 'short-input',
+      placeholder: 'Job ID from a bulk or merge operation',
+      required: true,
+      condition: { field: 'operation', value: ['get_job_status'] },
+    },
+    {
+      id: 'viewId',
+      title: 'View ID',
+      type: 'short-input',
+      placeholder: 'View ID, or incoming, my, my_groups',
+      required: true,
+      condition: { field: 'operation', value: ['get_view_tickets'] },
+    },
+    {
+      id: 'viewActive',
+      title: 'Status',
+      type: 'dropdown',
+      options: [
+        { label: 'All views', id: '' },
+        { label: 'Active', id: 'true' },
+        { label: 'Inactive', id: 'false' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['get_views'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'viewAccess',
+      title: 'Access',
+      type: 'dropdown',
+      options: [
+        { label: 'Any access', id: '' },
+        { label: 'Personal', id: 'personal' },
+        { label: 'Shared', id: 'shared' },
+        { label: 'Account', id: 'account' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['get_views'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'macroId',
+      title: 'Macro ID',
+      type: 'short-input',
+      placeholder: 'Macro ID',
+      required: true,
+      condition: { field: 'operation', value: ['preview_macro'] },
+    },
+    {
+      id: 'macroActive',
+      title: 'Status',
+      type: 'dropdown',
+      options: [
+        { label: 'All macros', id: '' },
+        { label: 'Active', id: 'true' },
+        { label: 'Inactive', id: 'false' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['get_macros'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'macroAccess',
+      title: 'Access',
+      type: 'dropdown',
+      options: [
+        { label: 'Any access', id: '' },
+        { label: 'Personal', id: 'personal' },
+        { label: 'Agents (admins only)', id: 'agents' },
+        { label: 'Shared', id: 'shared' },
+        { label: 'Account', id: 'account' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['get_macros'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'memberGroupId',
+      title: 'Group ID',
+      type: 'short-input',
+      placeholder: 'Group ID',
+      required: true,
+      condition: { field: 'operation', value: ['get_group_users'] },
+    },
+    {
+      id: 'ticketRelation',
+      title: 'Relation',
+      type: 'dropdown',
+      options: [
+        { label: 'Default (requested)', id: '' },
+        { label: 'Requested', id: 'requested' },
+        { label: 'Assigned', id: 'assigned' },
+        { label: 'Copied on', id: 'ccd' },
+        { label: 'Followed', id: 'followed' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['get_user_tickets'] },
+    },
+    {
+      id: 'upsertEmail',
+      title: 'Email',
+      type: 'short-input',
+      placeholder: 'User email (required without an external ID)',
+      condition: { field: 'operation', value: ['create_or_update_user'] },
+    },
+    {
+      id: 'upsertExternalId',
+      title: 'External ID',
+      type: 'short-input',
+      placeholder: 'ID from your system (required without an email)',
+      condition: { field: 'operation', value: ['create_or_update_user'] },
+    },
+    {
+      id: 'skipVerifyEmail',
+      title: 'Verification Email',
+      type: 'dropdown',
+      options: [
+        { label: 'Default', id: '' },
+        { label: 'Do not send', id: 'true' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['create_or_update_user'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'verified',
+      title: 'Verified',
+      type: 'dropdown',
+      options: [
+        { label: 'Default', id: '' },
+        { label: 'Verified', id: 'true' },
+        { label: 'Not verified', id: 'false' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['create_user', 'update_user'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'permissionSet',
+      title: 'Custom Role ID',
+      type: 'short-input',
+      placeholder: 'Custom role ID (Enterprise plans)',
+      condition: { field: 'operation', value: ['get_users'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'userFields',
+      title: 'Custom User Fields',
+      type: 'long-input',
+      placeholder: '{"plan": "enterprise"}',
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a JSON object of Zendesk custom user fields based on the user's description.
+Each key is the field key set in Zendesk and each value is the value to set.
+
+Example: {"plan": "enterprise", "renewal_date": "2026-01-31"}
+
+Return ONLY the JSON object - no explanations.`,
+        placeholder: 'Describe the custom field values to set...',
+        generationType: 'json-object',
+      },
+      condition: {
+        field: 'operation',
+        value: ['create_user', 'update_user', 'create_or_update_user'],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'organizationFields',
+      title: 'Custom Organization Fields',
+      type: 'long-input',
+      placeholder: '{"plan": "enterprise"}',
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a JSON object of Zendesk custom organization fields based on the user's description.
+Each key is the field key set in Zendesk and each value is the value to set.
+
+Example: {"plan": "enterprise", "renewal_date": "2026-01-31"}
+
+Return ONLY the JSON object - no explanations.`,
+        placeholder: 'Describe the custom field values to set...',
+        generationType: 'json-object',
+      },
+      condition: { field: 'operation', value: ['create_organization', 'update_organization'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'articleQuery',
+      title: 'Search Text',
+      type: 'short-input',
+      placeholder: 'Text to search for (optional with a category, section, or label)',
+      condition: { field: 'operation', value: ['search_articles'] },
+    },
+    {
+      id: 'articleId',
+      title: 'Article ID',
+      type: 'short-input',
+      placeholder: 'Article ID',
+      required: true,
+      condition: { field: 'operation', value: ['get_article'] },
+    },
+    {
+      id: 'articleLocale',
+      title: 'Locale',
+      type: 'short-input',
+      placeholder: 'Locale (e.g., en-us)',
+      condition: { field: 'operation', value: ['search_articles', 'get_article'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'articleCategoryIds',
+      title: 'Category IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated category IDs',
+      condition: { field: 'operation', value: ['search_articles'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'articleSectionIds',
+      title: 'Section IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated section IDs',
+      condition: { field: 'operation', value: ['search_articles'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'articleLabels',
+      title: 'Labels',
+      type: 'short-input',
+      placeholder: 'Comma-separated labels',
+      condition: { field: 'operation', value: ['search_articles'] },
+      mode: 'advanced',
+    },
     // Pagination fields
     {
       id: 'perPage',
       title: 'Per Page',
       type: 'short-input',
-      placeholder: 'Results per page (default: 100, max: 100)',
+      placeholder: 'Results per page (max: 100)',
       condition: {
         field: 'operation',
         value: [
@@ -589,6 +1090,17 @@ Return ONLY the search query - no explanations.`,
           'search_users',
           'autocomplete_organizations',
           'search',
+          'search_articles',
+          'get_ticket_comments',
+          'get_ticket_audits',
+          'get_views',
+          'get_view_tickets',
+          'get_macros',
+          'get_groups',
+          'get_group_users',
+          'get_ticket_fields',
+          'get_user_tickets',
+          'get_organization_users',
         ],
       },
       mode: 'advanced',
@@ -601,7 +1113,22 @@ Return ONLY the search query - no explanations.`,
       description: 'Cursor value from a previous response to fetch the next page of results',
       condition: {
         field: 'operation',
-        value: ['get_tickets', 'get_users', 'get_organizations', 'search'],
+        value: [
+          'get_tickets',
+          'get_users',
+          'get_organizations',
+          'search',
+          'get_ticket_comments',
+          'get_ticket_audits',
+          'get_views',
+          'get_view_tickets',
+          'get_macros',
+          'get_groups',
+          'get_group_users',
+          'get_ticket_fields',
+          'get_user_tickets',
+          'get_organization_users',
+        ],
       },
       mode: 'advanced',
     },
@@ -613,7 +1140,7 @@ Return ONLY the search query - no explanations.`,
       description: 'Page number for offset-based pagination',
       condition: {
         field: 'operation',
-        value: ['search_users', 'autocomplete_organizations'],
+        value: ['search_users', 'autocomplete_organizations', 'search_articles'],
       },
       mode: 'advanced',
     },
@@ -651,6 +1178,25 @@ Return ONLY the search query - no explanations.`,
       'zendesk_delete_organization',
       'zendesk_search',
       'zendesk_search_count',
+      'zendesk_get_ticket_comments',
+      'zendesk_add_ticket_comment',
+      'zendesk_add_ticket_tags',
+      'zendesk_remove_ticket_tags',
+      'zendesk_get_ticket_audits',
+      'zendesk_get_ticket_metrics',
+      'zendesk_get_views',
+      'zendesk_get_view_tickets',
+      'zendesk_get_macros',
+      'zendesk_preview_macro',
+      'zendesk_get_groups',
+      'zendesk_get_group_users',
+      'zendesk_get_ticket_fields',
+      'zendesk_get_user_tickets',
+      'zendesk_create_or_update_user',
+      'zendesk_get_organization_users',
+      'zendesk_get_job_status',
+      'zendesk_search_articles',
+      'zendesk_get_article',
     ],
     config: {
       tool: (params) => {
@@ -707,28 +1253,102 @@ Return ONLY the search query - no explanations.`,
             return 'zendesk_search'
           case 'search_count':
             return 'zendesk_search_count'
+          case 'get_ticket_comments':
+            return 'zendesk_get_ticket_comments'
+          case 'add_ticket_comment':
+            return 'zendesk_add_ticket_comment'
+          case 'add_ticket_tags':
+            return 'zendesk_add_ticket_tags'
+          case 'remove_ticket_tags':
+            return 'zendesk_remove_ticket_tags'
+          case 'get_ticket_audits':
+            return 'zendesk_get_ticket_audits'
+          case 'get_ticket_metrics':
+            return 'zendesk_get_ticket_metrics'
+          case 'get_views':
+            return 'zendesk_get_views'
+          case 'get_view_tickets':
+            return 'zendesk_get_view_tickets'
+          case 'get_macros':
+            return 'zendesk_get_macros'
+          case 'preview_macro':
+            return 'zendesk_preview_macro'
+          case 'get_groups':
+            return 'zendesk_get_groups'
+          case 'get_group_users':
+            return 'zendesk_get_group_users'
+          case 'get_ticket_fields':
+            return 'zendesk_get_ticket_fields'
+          case 'get_user_tickets':
+            return 'zendesk_get_user_tickets'
+          case 'create_or_update_user':
+            return 'zendesk_create_or_update_user'
+          case 'get_organization_users':
+            return 'zendesk_get_organization_users'
+          case 'get_job_status':
+            return 'zendesk_get_job_status'
+          case 'search_articles':
+            return 'zendesk_search_articles'
+          case 'get_article':
+            return 'zendesk_get_article'
           default:
             throw new Error(`Unknown operation: ${params.operation}`)
         }
       },
-      params: (params) => {
-        const { apiToken, operation, ...rest } = params
-        const cleanParams: Record<string, any> = { apiToken }
-
-        // Special mapping for autocomplete_organizations
-        if (operation === 'autocomplete_organizations' && params.organizationName) {
-          cleanParams.name = params.organizationName
-        }
+      params: (params, context) => {
+        const {
+          apiToken,
+          organizationName,
+          commentPublic,
+          userFields,
+          organizationFields,
+          ...rest
+        } = params
+        const cleanParams: Record<string, unknown> = { apiToken }
 
         Object.entries(rest).forEach(([key, value]) => {
           if (value !== undefined && value !== null && value !== '') {
-            // Skip organizationName for autocomplete_organizations as it's mapped to 'name'
-            if (operation === 'autocomplete_organizations' && key === 'organizationName') {
-              return
-            }
             cleanParams[key] = value
           }
         })
+
+        // Organization tools take `name`; the block's `name` field belongs to users.
+        const selectedOperation = mapperOperation(params, context)
+        if (
+          selectedOperation === 'autocomplete_organizations' ||
+          selectedOperation === 'create_organization' ||
+          selectedOperation === 'update_organization'
+        ) {
+          cleanParams.name = organizationName || toolCallArg(context, rest.name) || undefined
+        }
+
+        // A filled user or organization field replaces `customFields`. When it is blank, a ticket
+        // `customFields` value left in the block is still sent, so saved workflows do not change.
+        const filled = (value: unknown) =>
+          typeof value === 'string' && !value.trim() ? undefined : value
+        const fieldsByOperation: Record<string, unknown> = {
+          create_user: userFields,
+          update_user: userFields,
+          create_organization: organizationFields,
+          update_organization: organizationFields,
+        }
+        const customFields = filled(fieldsByOperation[selectedOperation])
+        if (customFields) {
+          cleanParams.customFields = failToolCallOnError(context, () =>
+            JSON.stringify(parseZendeskFields(customFields))
+          )
+        }
+
+        // The saved values these names hold on the canvas belong to other operations.
+        if (selectedOperation === 'create_or_update_user') {
+          const field = (blockValue: unknown, toolValue: unknown) =>
+            blockFieldOrToolArg(context, blockValue, toolValue) || undefined
+          cleanParams.userEmail = field(rest.upsertEmail, rest.userEmail)
+          cleanParams.externalId = field(rest.upsertExternalId, rest.externalId)
+          cleanParams.customFields = field(filled(userFields), rest.customFields)
+        }
+
+        cleanParams.commentPublic = parseOptionalBooleanInput(commentPublic)
         return cleanParams
       },
     },
@@ -742,18 +1362,27 @@ Return ONLY the search query - no explanations.`,
   },
   outputs: {
     // Ticket operations - list
-    tickets: { type: 'json', description: 'Array of ticket objects (get_tickets)' },
+    tickets: {
+      type: 'json',
+      description: 'Array of ticket objects (get_tickets, get_view_tickets, get_user_tickets)',
+    },
     // Ticket operations - single
     ticket: {
       type: 'json',
-      description: 'Single ticket object (get_ticket, create_ticket, update_ticket)',
+      description:
+        'Single ticket object (get_ticket, create_ticket, update_ticket, add_ticket_comment)',
     },
     // User operations - list
-    users: { type: 'json', description: 'Array of user objects (get_users, search_users)' },
+    users: {
+      type: 'json',
+      description:
+        'Array of user objects (get_users, search_users, get_group_users, get_organization_users)',
+    },
     // User operations - single
     user: {
       type: 'json',
-      description: 'Single user object (get_user, get_current_user, create_user, update_user)',
+      description:
+        'Single user object (get_user, get_current_user, create_user, update_user, create_or_update_user)',
     },
     // Organization operations - list
     organizations: {
@@ -775,6 +1404,81 @@ Return ONLY the search query - no explanations.`,
       description:
         'Job status for async operations (create_tickets_bulk, update_tickets_bulk, merge_tickets, create_users_bulk, update_users_bulk, create_organizations_bulk)',
     },
+    job_status: {
+      type: 'json',
+      description:
+        'Job status (id, url, status, job_type, total, progress, message, results) for bulk and merge operations',
+    },
+    job_id: { type: 'string', description: 'Background job ID for bulk and merge operations' },
+    ticket_id: {
+      type: 'any',
+      description:
+        'Ticket ID: a number from get, create, and update ticket; a string from delete ticket',
+    },
+    target_ticket_id: {
+      type: 'string',
+      description: 'Ticket the source tickets were merged into (merge_tickets)',
+    },
+    user_id: {
+      type: 'any',
+      description:
+        'User ID: a number from get, current, create, and update user; a string from delete user',
+    },
+    organization_id: {
+      type: 'any',
+      description:
+        'Organization ID: a number from get, create, and update organization; a string from delete organization',
+    },
+    comments: {
+      type: 'json',
+      description:
+        'Ticket comments [{id, type, author_id, body, html_body, public, created_at, attachments}] (get_ticket_comments)',
+    },
+    audit_id: {
+      type: 'number',
+      description: 'Audit that recorded the comment (add_ticket_comment)',
+    },
+    tags: {
+      type: 'json',
+      description: 'Tags on the ticket after the change (add_ticket_tags, remove_ticket_tags)',
+    },
+    audits: {
+      type: 'json',
+      description:
+        'Ticket updates [{id, ticket_id, author_id, created_at, via, events}] (get_ticket_audits)',
+    },
+    ticket_metric: {
+      type: 'json',
+      description:
+        'Ticket metrics (replies, reopens, reply_time_in_minutes, full_resolution_time_in_minutes, solved_at) (get_ticket_metrics)',
+    },
+    views: {
+      type: 'json',
+      description: 'Views [{id, title, description, active, conditions}] (get_views)',
+    },
+    macros: {
+      type: 'json',
+      description: 'Macros [{id, title, description, active, actions}] (get_macros)',
+    },
+    macro_preview: {
+      type: 'json',
+      description: 'The ticket as it would be after the macro (preview_macro)',
+    },
+    groups: { type: 'json', description: 'Groups [{id, name, description}] (get_groups)' },
+    ticket_fields: {
+      type: 'json',
+      description:
+        'Ticket fields [{id, type, title, required, custom_field_options}] (get_ticket_fields)',
+    },
+    articles: {
+      type: 'json',
+      description:
+        'Help Center articles without their body [{id, title, html_url, snippet}] (search_articles)',
+    },
+    article: {
+      type: 'json',
+      description: 'Help Center article (id, title, body, html_url, locale) (get_article)',
+    },
     // Delete operations
     deleted: {
       type: 'boolean',
@@ -783,10 +1487,14 @@ Return ONLY the search query - no explanations.`,
     // Cursor-based pagination (shared across list operations)
     paging: {
       type: 'json',
-      description: 'Cursor-based pagination information (after_cursor, has_more)',
+      description:
+        'Pagination information (after_cursor, has_more, next_page); search_users, autocomplete_organizations, and search_articles page by number, so after_cursor is null there',
     },
     // Metadata (shared across all operations)
-    metadata: { type: 'json', description: 'Operation metadata including operation type' },
+    metadata: {
+      type: 'json',
+      description: 'List metadata (total_returned, has_more)',
+    },
   },
 
   triggers: {

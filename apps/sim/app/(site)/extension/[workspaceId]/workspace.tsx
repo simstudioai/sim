@@ -14,7 +14,6 @@ import { ExtensionChat } from '@/app/(site)/extension/[workspaceId]/chat'
 import ExtensionLoading from '@/app/(site)/extension/loading'
 import { ExtensionSessionExpired } from '@/app/(site)/extension/providers'
 import { PermissionAccessBoundary } from '@/ee/access-requests/components/permission-access-boundary'
-import { BrandingProvider } from '@/ee/whitelabeling/components/branding-provider'
 import {
   useWorkspaceHostContextQuery,
   WORKSPACE_HOST_CONTEXT_STALE_TIME,
@@ -50,35 +49,30 @@ export function ExtensionWorkspace({ workspaceId, organizationId }: ExtensionWor
   if (data.deployment?.chatEnabled === false) {
     return (
       <main className='flex h-dvh items-center justify-center bg-[var(--bg)] p-6 text-[var(--text-muted)] text-small'>
-        Chat is not enabled for this Sim deployment.
+        Chat is not enabled.
       </main>
     )
   }
   return (
     <WorkspaceHostProvider workspaceId={workspaceId} initialContext={data}>
-      <BrandingProvider
-        hostOrganizationId={data.hostOrganizationId}
-        viewerIsHostOrganizationMember={data.viewer.isHostOrganizationMember}
-      >
-        <WorkspacePermissionsProvider workspaceId={workspaceId}>
-          <SettingsLoader />
-          <ProviderModelsLoader workspaceId={workspaceId} />
-          <CustomBlocksLoader />
-          <BlockVisibilityLoader workspaceId={workspaceId} />
-          <WorkspaceScopeSync />
-          <PermissionAccessBoundary
-            configKey='hideCopilot'
-            navigationAction={<ChipLink href='/extension'>Back to chat</ChipLink>}
-          >
-            <ExtensionChat
-              workspaceId={workspaceId}
-              organizationId={organizationId}
-              workspaceName={data.workspace.name}
-            />
-          </PermissionAccessBoundary>
-          <ChatPlanModal />
-        </WorkspacePermissionsProvider>
-      </BrandingProvider>
+      <WorkspacePermissionsProvider workspaceId={workspaceId}>
+        <SettingsLoader />
+        <ProviderModelsLoader workspaceId={workspaceId} />
+        <CustomBlocksLoader />
+        <BlockVisibilityLoader workspaceId={workspaceId} />
+        <WorkspaceScopeSync />
+        <PermissionAccessBoundary
+          configKey='hideCopilot'
+          navigationAction={<ChipLink href='/extension'>Back to chat</ChipLink>}
+        >
+          <ExtensionChat
+            workspaceId={workspaceId}
+            organizationId={organizationId}
+            workspaceName={data.workspace.name}
+          />
+        </PermissionAccessBoundary>
+        <ChatPlanModal />
+      </WorkspacePermissionsProvider>
     </WorkspaceHostProvider>
   )
 }

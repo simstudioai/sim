@@ -5,13 +5,11 @@ import {
   inlineImageSourceSchema,
 } from '@/lib/mothership/chat/inline-image-reference'
 
-export const inlineChatImageParamsSchema = z.object({
+const inlineChatImageParamsSchema = z.object({
   chatId: inlineImageRequestIdSchema,
   requestId: inlineImageRequestIdSchema,
 })
-export type InlineChatImageParams = z.output<typeof inlineChatImageParamsSchema>
-export const inlineChatImageQuerySchema = z.object({ path: inlineImageSourceSchema })
-export type InlineChatImageQuery = z.output<typeof inlineChatImageQuerySchema>
+const inlineChatImageQuerySchema = z.object({ path: inlineImageSourceSchema })
 export const getInlineChatImageContract = defineRouteContract({
   method: 'GET',
   path: '/api/mothership/chats/[chatId]/images/[requestId]',

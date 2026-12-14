@@ -3,7 +3,7 @@ import { isFileParserError } from '@/lib/file-parsers/errors'
 import { ArchiveIntegrityError, ZipBombError } from '@/lib/file-parsers/ooxml-limits'
 import { getFileExtension } from '@/lib/uploads/utils/file'
 
-export const DOCUMENT_PROCESSING_FAILURE_CODES = [
+const DOCUMENT_PROCESSING_FAILURE_CODES = [
   'archive_safety_limit',
   'encrypted_file',
   'no_extractable_text',
@@ -100,13 +100,20 @@ export function isPermanentDocumentProcessingError(
  * futile, but a rejection alone does not prove that the source file is corrupt:
  * the provider's model or configuration may need to change instead. Preserve a
  * separate terminal outcome and allow an explicit retry after remediation.
+ *
+ * `ocr_credentials_rejected` marks the provider refusing the workspace's or
+ * organization's own Mistral key (401, 402, 403). Only the customer can fix the
+ * key or its billing, so retrying would only spend attempts and raise alerts.
  */
 export class OcrRequestRejectedError extends Error {
-  readonly code = 'ocr_request_rejected'
-
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly code: 'ocr_request_rejected' | 'ocr_credentials_rejected' = 'ocr_request_rejected'
+  ) {
     super(
-      `The OCR provider rejected this file (HTTP ${status}). Re-export it as a valid PDF or image and retry. If the file opens correctly, check the OCR provider and model configuration before retrying.`
+      code === 'ocr_credentials_rejected'
+        ? `Mistral refused the Mistral API key saved for this workspace or its organization (HTTP ${status}). Check that the key is valid and its Mistral account has credit, then retry.`
+        : `The OCR provider rejected this file (HTTP ${status}). Re-export it as a valid PDF or image and retry. If the file opens correctly, check the OCR provider and model configuration before retrying.`
     )
     this.name = 'OcrRequestRejectedError'
   }

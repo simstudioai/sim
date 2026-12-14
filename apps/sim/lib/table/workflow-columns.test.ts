@@ -79,6 +79,7 @@ import {
 
 const { mockRunsCancel, mockRunsList } = triggerSdkMockFns
 const mockUpdateRow = tableRowsServiceMockFns.mockUpdateRow
+const mockWriteRowExecutionsPatches = tableRowsServiceMockFns.mockWriteRowExecutionsPatches
 
 const mockResolveBillingAttribution = billingAttributionMockFns.mockResolveBillingAttribution
 const mockResolveSystemBillingAttribution =
@@ -291,6 +292,7 @@ describe('cancelWorkflowGroupRuns deletion races', () => {
 
   it('ignores a row deleted after its in-flight execution was selected', async () => {
     queueTableRows(schemaMock.tableRowExecutions, [inFlightExecution])
+    mockWriteRowExecutionsPatches.mockRejectedValueOnce(new Error('batch write failed'))
     mockUpdateRow.mockRejectedValueOnce(new TableRowNotFoundError())
 
     await expect(cancelWorkflowGroupRuns(table.id)).resolves.toBe(1)
@@ -300,9 +302,41 @@ describe('cancelWorkflowGroupRuns deletion races', () => {
   it('rethrows unrelated cancellation write failures', async () => {
     const error = new Error('database unavailable')
     queueTableRows(schemaMock.tableRowExecutions, [inFlightExecution])
+    mockWriteRowExecutionsPatches.mockRejectedValueOnce(new Error('batch write failed'))
     mockUpdateRow.mockRejectedValueOnce(error)
 
     await expect(cancelWorkflowGroupRuns(table.id)).rejects.toBe(error)
+  })
+
+  it('still marks every other in-flight row cancelled when the batch and one row write fail', async () => {
+    const error = new Error('database unavailable')
+    const executions = Array.from({ length: 12 }, (_, index) => ({
+      ...inFlightExecution,
+      rowId: `row${index + 1}`,
+      executionId: `execution-${index + 1}`,
+    }))
+    queueTableRows(schemaMock.tableRowExecutions, executions)
+    mockWriteRowExecutionsPatches.mockRejectedValueOnce(new Error('batch write failed'))
+    mockUpdateRow.mockRejectedValueOnce(error)
+
+    await expect(cancelWorkflowGroupRuns(table.id)).rejects.toBe(error)
+    expect(mockUpdateRow).toHaveBeenCalledTimes(12)
+  })
+
+  it('still writes every other tombstone when one insert fails', async () => {
+    const groups = Array.from({ length: 12 }, (_, index) => makeGroup({ id: `g${index}` }))
+    const wideTable = makeTable(groups)
+    mockGetTableById.mockResolvedValue(wideTable)
+    mockListActiveDispatches.mockResolvedValueOnce([
+      { id: 'dispatch-1', scope: { groupIds: groups.map((g) => g.id), rowIds: ['row1'] } },
+    ])
+    const error = new Error('database unavailable')
+    dbChainMockFns.onConflictDoNothing.mockRejectedValueOnce(error).mockRejectedValueOnce(error)
+    const callsBefore = dbChainMockFns.onConflictDoNothing.mock.calls.length
+
+    await expect(cancelWorkflowGroupRuns(wideTable.id, 'row1')).rejects.toBe(error)
+    // The batched insert fails, then each tombstone is written on its own and only one fails.
+    expect(dbChainMockFns.onConflictDoNothing.mock.calls.length - callsBefore).toBe(1 + 12)
   })
 
   it('ignores a tombstone foreign-key failure caused by a deleted row', async () => {

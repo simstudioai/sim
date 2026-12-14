@@ -1,7 +1,12 @@
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { JiraCreateIssueLinkParams, JiraCreateIssueLinkResponse } from '@/tools/jira/types'
 import { SUCCESS_OUTPUT, TIMESTAMP_OUTPUT } from '@/tools/jira/types'
 import { getJiraCloudId, toAdf } from '@/tools/jira/utils'
 import type { ToolConfig } from '@/tools/types'
+
+function buildLinkTypesUrl(cloudId: string): string {
+  return `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/issueLinkType`
+}
 
 export const jiraCreateIssueLinkTool: ToolConfig<
   JiraCreateIssueLinkParams,
@@ -11,6 +16,7 @@ export const jiraCreateIssueLinkTool: ToolConfig<
   name: 'Jira Create Issue Link',
   description: 'Create a link relationship between two Jira issues',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -64,9 +70,10 @@ export const jiraCreateIssueLinkTool: ToolConfig<
   },
 
   request: {
-    url: (_params: JiraCreateIssueLinkParams) => {
-      return 'https://api.atlassian.com/oauth/token/accessible-resources'
-    },
+    url: (params: JiraCreateIssueLinkParams) =>
+      params.cloudId
+        ? buildLinkTypesUrl(params.cloudId)
+        : 'https://api.atlassian.com/oauth/token/accessible-resources',
     method: () => 'GET',
     headers: (params: JiraCreateIssueLinkParams) => {
       return {
@@ -78,16 +85,15 @@ export const jiraCreateIssueLinkTool: ToolConfig<
     body: () => undefined as any,
   },
 
-  transformResponse: async (_response: Response, params?: JiraCreateIssueLinkParams) => {
+  transformResponse: async (response: Response, params?: JiraCreateIssueLinkParams) => {
     const cloudId = params?.cloudId || (await getJiraCloudId(params!.domain, params!.accessToken))
 
-    const typesResp = await fetch(
-      `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/issueLinkType`,
-      {
-        method: 'GET',
-        headers: { Accept: 'application/json', Authorization: `Bearer ${params!.accessToken}` },
-      }
-    )
+    const typesResp = params?.cloudId
+      ? response
+      : await outboundFetch(buildLinkTypesUrl(cloudId), {
+          method: 'GET',
+          headers: { Accept: 'application/json', Authorization: `Bearer ${params!.accessToken}` },
+        })
     if (!typesResp.ok) {
       throw new Error(`Failed to fetch issue link types (${typesResp.status})`)
     }
@@ -115,7 +121,7 @@ export const jiraCreateIssueLinkTool: ToolConfig<
     }
 
     const linkUrl = `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/issueLink`
-    const linkResponse = await fetch(linkUrl, {
+    const linkResponse = await outboundFetch(linkUrl, {
       method: 'POST',
       headers: {
         Accept: 'application/json',

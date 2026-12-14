@@ -12,11 +12,6 @@ import {
 } from '@/lib/integrations/availability'
 import type { OAuthServiceMetadata } from '@/lib/oauth/types'
 
-export type {
-  IntegrationAvailability,
-  IntegrationAvailabilityState,
-} from '@/lib/integrations/availability'
-
 let integrationAvailabilityByType: ReadonlyMap<string, IntegrationAvailability> | null = null
 const oauthServiceAvailability = new Map<string, boolean>()
 

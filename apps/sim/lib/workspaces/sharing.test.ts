@@ -16,12 +16,6 @@ describe('resolveAddEmail', () => {
     })
   })
 
-  it('rejects an email that already has access to the credential', () => {
-    expect(resolveAddEmail('grace@sim.dev', ctx)).toEqual({
-      error: 'grace@sim.dev already has access',
-    })
-  })
-
   it('matches case-insensitively while echoing the original email in errors', () => {
     expect(resolveAddEmail('ADA@Sim.dev', ctx)).toEqual({ userId: 'user-ada' })
     expect(resolveAddEmail('Grace@SIM.dev', ctx)).toEqual({

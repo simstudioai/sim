@@ -1,8 +1,8 @@
 import { isPlainRecord } from '@sim/utils/object'
+import type { CanonicalModeOverrides } from '@sim/workflow-code/catalog/canonical-index'
 import { useSubBlockValue } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { resolvePreviewContextValue } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/utils'
 import { resolveMcpBlockConfig } from '@/lib/mcp/workflow-config'
-import type { CanonicalModeOverrides } from '@/lib/workflows/subblocks/visibility'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 
 interface UseMcpBlockConfigProps {

@@ -24,6 +24,7 @@ export const tableQueryRowsV2Tool: InternalToolConfig<TableRowQueryV2Params, Tab
       'a page can end early at the byte budget: a non-null nextCursor means more rows exist — pass it back ' +
       'as cursor to continue; never infer completion from page size.',
     version: '1.0.0',
+    effect: 'read',
 
     /**
      * Without this the model never sees the table's real column names and has
@@ -110,6 +111,7 @@ export const tableQueryRowsV2Tool: InternalToolConfig<TableRowQueryV2Params, Tab
       limit: { type: 'number', description: 'Limit used in the query' },
       nextCursor: {
         type: 'string',
+        nullable: true,
         description: 'Cursor to fetch the next page, or null on the last page',
       },
     },

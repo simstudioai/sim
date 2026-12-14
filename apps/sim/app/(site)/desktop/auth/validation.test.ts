@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildDesktopAuthPath,
   buildLoopbackUrl,
   isValidHandoffState,
   parseLoopbackPort,
@@ -40,11 +39,6 @@ describe('parseLoopbackPort', () => {
 
 describe('URL builders', () => {
   const state = 's'.repeat(32)
-
-  it('rebuilds the landing path from validated params only', () => {
-    expect(buildDesktopAuthPath(state, 54321)).toBe(`/desktop/auth?state=${state}&port=54321`)
-    expect(buildDesktopAuthPath(state, null)).toBe(`/desktop/auth?state=${state}`)
-  })
 
   it('builds the loopback callback URL on the 127.0.0.1 IP literal', () => {
     expect(buildLoopbackUrl('tok123456', state, 54321)).toBe(

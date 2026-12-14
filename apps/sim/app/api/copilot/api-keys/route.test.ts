@@ -14,7 +14,6 @@ const { mockFetch } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/mothership/constants', () => ({
-  SIM_AGENT_API_URL_DEFAULT: 'https://agent.sim.example.com',
   SIM_AGENT_API_URL: 'https://agent.sim.example.com',
   COPILOT_MODES: ['ask', 'build', 'plan'] as const,
   COPILOT_REQUEST_MODES: ['ask', 'build', 'plan', 'agent'] as const,
@@ -26,7 +25,7 @@ import { GET } from '@/app/api/copilot/api-keys/route'
 
 const mockGetMothershipBaseURL = mothershipAgentUrlMockFns.mockGetMothershipBaseURL
 
-// `fetchGo` reads `response.status` and `response.headers.get('content-length')`
+// `fetchWorker` reads `response.status` and `response.headers.get('content-length')`
 // to stamp span attributes, so mock responses need both fields or the call
 // path throws before the route handler sees the body.
 function buildMockResponse(init: {

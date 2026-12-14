@@ -68,5 +68,3 @@ export const secretOperations = {
     delegatedServices: ['copilot'],
   }),
 } as const
-
-export type SecretOperation = (typeof secretOperations)[keyof typeof secretOperations]

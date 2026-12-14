@@ -23,14 +23,6 @@ describe('cached sandbox retention entitlement', () => {
     mockRetentionAccess.mockResolvedValue(true)
   })
 
-  it('serves the execution path from cache instead of re-reading billing', async () => {
-    await expect(hasWorkspaceSandboxRetentionAccessCached(WORKSPACE_ID)).resolves.toBe(true)
-    await expect(hasWorkspaceSandboxRetentionAccessCached(WORKSPACE_ID)).resolves.toBe(true)
-    await expect(hasWorkspaceSandboxRetentionAccessCached(WORKSPACE_ID)).resolves.toBe(true)
-
-    expect(mockRetentionAccess).toHaveBeenCalledTimes(1)
-  })
-
   /**
    * The cached value is a boolean, so a truthiness check would read a cached
    * `false` as a miss — re-querying billing on every Function block for

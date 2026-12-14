@@ -4,6 +4,7 @@ import type { OktaDeleteUserParams, OktaDeleteUserResponse } from '@/tools/okta/
 import { isOktaFlagEnabled, oktaHeaders, throwOktaError } from '@/tools/okta/utils'
 import { OKTA_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('OktaDeleteUser')
 
@@ -13,6 +14,7 @@ export const oktaDeleteUserTool: ToolConfig<OktaDeleteUserParams, OktaDeleteUser
   description:
     'Permanently delete a user from your Okta organization. Can only be performed on DEPROVISIONED users. If the user is active, this will first deactivate them and a second call is needed to delete.',
   version: '1.0.0',
+  effect: 'write',
   oauth: OKTA_CREDENTIAL_OAUTH,
 
   params: {
@@ -46,7 +48,7 @@ export const oktaDeleteUserTool: ToolConfig<OktaDeleteUserParams, OktaDeleteUser
     url: (params) => {
       const domain = validateOktaDomain(params.domain)
       const sendEmail = isOktaFlagEnabled(params.sendEmail)
-      return `https://${domain}/api/v1/users/${encodeURIComponent(params.userId.trim())}?sendEmail=${sendEmail}`
+      return `https://${domain}/api/v1/users/${safeUrlPathSegment(params.userId, 'userId')}?sendEmail=${sendEmail}`
     },
     method: 'DELETE',
     headers: (params) => oktaHeaders(params.apiKey),

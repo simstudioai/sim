@@ -1,4 +1,5 @@
 import type { DelegatedPrincipal, OAuthAccessTokenPrincipal } from '@sim/auth/principal'
+import { queueTableRows, schemaMock } from '@sim/testing'
 import {
   createPersonalApiKeyPrincipal,
   createSessionPrincipal,
@@ -666,6 +667,37 @@ describe('authorizeWorkspaceOperation OAuth access token policy', () => {
       })
     }
   )
+
+  it('admits an OAuth token while the group withholds only personal API keys', async () => {
+    resolveGroupConfigMock.mockResolvedValue({
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      disablePersonalApiKeys: true,
+    })
+    await expect(
+      authorizeWorkspaceOperation(token({ clientId: 'partner-app' }), readOperation, context)
+    ).resolves.toBeUndefined()
+  })
+
+  it('refuses an existing token once its app leaves the allowed apps', async () => {
+    const existingToken = token({ clientId: 'partner-app' })
+    resolveGroupConfigMock.mockResolvedValue({
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      allowedOAuthApps: ['https://partner.example'],
+    })
+    queueTableRows(schemaMock.oauthClient, [{ redirectUris: ['https://partner.example/cb'] }])
+    await expect(
+      authorizeWorkspaceOperation(existingToken, readOperation, context)
+    ).resolves.toBeUndefined()
+
+    resolveGroupConfigMock.mockResolvedValue({
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      allowedOAuthApps: ['claude'],
+    })
+    queueTableRows(schemaMock.oauthClient, [{ redirectUris: ['https://partner.example/cb'] }])
+    await expect(
+      authorizeWorkspaceOperation(existingToken, readOperation, context)
+    ).rejects.toMatchObject({ capability: 'oauth_apps.client' })
+  })
 
   it('restricts the OAuth token only in the workspace whose group withholds apps', async () => {
     resolveGroupConfigMock.mockImplementation(async (_userId: string, workspaceId: string) => ({

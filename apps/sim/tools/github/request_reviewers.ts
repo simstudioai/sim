@@ -1,3 +1,4 @@
+import { githubPathSegment, githubRepoPath } from '@/tools/github/request-path'
 import type { RequestReviewersParams, ReviewersResponse } from '@/tools/github/types'
 import { GITHUB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -7,6 +8,7 @@ export const requestReviewersTool: ToolConfig<RequestReviewersParams, ReviewersR
   name: 'GitHub Request Reviewers',
   description: 'Request reviewers for a pull request',
   version: '1.0.0',
+  effect: 'write',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -51,7 +53,7 @@ export const requestReviewersTool: ToolConfig<RequestReviewersParams, ReviewersR
 
   request: {
     url: (params) =>
-      `https://api.github.com/repos/${params.owner}/${params.repo}/pulls/${params.pullNumber}/requested_reviewers`,
+      `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/pulls/${githubPathSegment(params.pullNumber, 'pullNumber')}/requested_reviewers`,
     method: 'POST',
     headers: (params) => ({
       Accept: 'application/vnd.github.v3+json',
@@ -157,6 +159,7 @@ export const requestReviewersV2Tool: ToolConfig = {
   name: requestReviewersTool.name,
   description: requestReviewersTool.description,
   version: '2.0.0',
+  effect: 'write',
   params: requestReviewersTool.params,
   request: requestReviewersTool.request,
   oauth: requestReviewersTool.oauth,

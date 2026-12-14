@@ -5,12 +5,14 @@ import type { ThemeProviderProps } from 'next-themes'
 import { ThemeProvider as NextThemesProvider } from 'next-themes'
 
 /**
- * First path segments whose pages pin the light token layer in their own shell — `(auth)`, the chat interfaces, the public
- * file view, the pages reached from an email, and the `AuthShell` handoffs for
- * the CLI and credential groups. Segments, not prefixes: they are matched by
- * set membership, so `f` covers `/f/<token>` and needs no trailing slash.
+ * First path segments whose pages pin the light token layer in their own
+ * shell — `(auth)`, the chat interfaces, the public file view, the pages
+ * reached from an email, and the `AuthShell` handoffs for the CLI, credential
+ * groups, enterprise claims and GitHub knowledge setup. Segments, not
+ * prefixes: they are matched by set membership, so `f` covers `/f/<token>` and
+ * needs no trailing slash.
  */
-const LIGHT_PAGE_SEGMENTS = [
+const LIGHT_SEGMENTS = [
   'login',
   'signup',
   'reset-password',
@@ -26,6 +28,8 @@ const LIGHT_PAGE_SEGMENTS = [
   'cli',
   'credential-groups',
   'marketplace',
+  'enterprise',
+  'knowledge',
 ] as const
 
 /**
@@ -37,7 +41,7 @@ const LIGHT_PAGE_SEGMENTS = [
  * anything portalled to `<body>` such as the cookie consent banner — matches
  * the page it sits on instead of contradicting it.
  */
-const LIGHT_MODE_SEGMENTS: ReadonlySet<string> = new Set(LIGHT_PAGE_SEGMENTS)
+const LIGHT_MODE_SEGMENTS: ReadonlySet<string> = new Set(LIGHT_SEGMENTS)
 
 export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
   const pathname = usePathname()

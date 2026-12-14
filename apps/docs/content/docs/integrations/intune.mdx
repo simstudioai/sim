@@ -40,7 +40,7 @@ Sim requests these scopes when someone connects a Microsoft Intune account. For 
 
 ## Use the block [#usage-instructions]
 
-Read managed device and detected application inventories, inspect compliance policy status and device configuration metadata, and request device sync, restart, remote lock, or retirement. Uses Microsoft Graph v1.0 with a work or school account, or a Microsoft app credential with application permissions, and an active Intune tenant license. Remote actions depend on device platform and on the connected administrator’s Intune permissions or the app’s application permissions.
+Read managed device, detected application, and managed app inventories, inspect compliance policy status and device configuration metadata, and request device sync, restart, remote lock, retirement, or a factory reset wipe. Uses Microsoft Graph v1.0 with a work or school account, or a Microsoft app credential with application permissions, and an active Intune tenant license. Remote actions depend on device platform and on the connected administrator’s Intune permissions or the app’s application permissions.
 
 ## Actions
 
@@ -307,6 +307,41 @@ Read one page of managed devices that have a detected application installed
 
 </ReferenceDetails>
 
+### Microsoft Intune List Managed Apps
+
+Read one page of the apps an organization manages and deploys through Microsoft Intune
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `top` | number | No | Requested page size from 1 to 1000 \(default: 100\); ignored with nextLink |
+| `nextLink` | string | No | The nextLink from the previous response for this same operation and resource |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `nextLink` | string | Continuation URL for the next page; null when this is the final page |
+| `managedApps` | array | List Managed Apps |
+|   ↳ `id` | string | Intune app ID |
+|   ↳ `displayName` | string | App name set by the administrator |
+|   ↳ `description` | string | App description |
+|   ↳ `publisher` | string | App publisher |
+|   ↳ `developer` | string | App developer |
+|   ↳ `owner` | string | App owner |
+|   ↳ `isFeatured` | boolean | Whether an administrator marked the app as featured |
+|   ↳ `publishingState` | string | notPublished, processing, or published; only published apps can be assigned |
+|   ↳ `createdDateTime` | string | Creation time |
+|   ↳ `lastModifiedDateTime` | string | Last modification time |
+|   ↳ `informationUrl` | string | More information URL |
+|   ↳ `privacyInformationUrl` | string | Privacy statement URL |
+|   ↳ `odataType` | string | Graph @odata.type naming the app type, such as #microsoft.graph.win32LobApp or #microsoft.graph.iosStoreApp |
+
+</ReferenceDetails>
+
 ### Microsoft Intune List Compliance Policies
 
 Read one page of compliance policies from Microsoft Intune
@@ -530,6 +565,32 @@ Retire a device after explicit confirmation, removing company data and managemen
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `accepted` | boolean | Microsoft Intune accepted the request; device completion is asynchronous |
+
+</ReferenceDetails>
+
+### Microsoft Intune Wipe Device
+
+Factory reset a device after explicit confirmation, erasing its data and settings. This cannot be undone
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `managedDeviceId` | string | Yes | Intune managed device ID \(not the Microsoft Entra device ID\) |
+| `confirmAction` | boolean | Yes | Explicit user confirmation to erase this device |
+| `keepEnrollmentData` | boolean | No | Keep the device enrolled in Intune after the wipe \(Windows\) |
+| `keepUserData` | boolean | No | Keep user data and accounts while removing policies and settings \(Windows\) |
+| `persistEsimDataPlan` | boolean | No | Keep the eSIM cellular data plan on the device |
+| `macOsUnlockCode` | string | No | Six-digit recovery PIN for a Mac; required for Macs without a T2 chip |
+| `obliterationBehavior` | string | No | Fallback erase on Apple silicon or T2 Macs when Erase All Content and Settings fails: default, doNotObliterate, obliterateWithWarning, or always |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Microsoft Intune accepted the request; the wipe runs when the device checks in |
 
 </ReferenceDetails>
 

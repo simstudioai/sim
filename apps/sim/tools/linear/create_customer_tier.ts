@@ -14,6 +14,7 @@ export const linearCreateCustomerTierTool: ToolConfig<
   name: 'Linear Create Customer Tier',
   description: 'Create a new customer tier in Linear',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -86,7 +87,7 @@ export const linearCreateCustomerTierTool: ToolConfig<
           mutation CustomerTierCreate($input: CustomerTierCreateInput!) {
             customerTierCreate(input: $input) {
               success
-              customerTier {
+              tier {
                 id
                 name
                 displayName
@@ -129,7 +130,7 @@ export const linearCreateCustomerTierTool: ToolConfig<
     return {
       success: true,
       output: {
-        customerTier: result.customerTier,
+        customerTier: result.tier,
       },
     }
   },

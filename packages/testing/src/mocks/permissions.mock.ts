@@ -62,8 +62,6 @@ export const permissionsMockFns = {
   mockGetUserEntityPermissions: vi.fn(),
   mockGetUsersWithPermissions: vi.fn(),
   mockGetWorkspaceMemberProfiles: vi.fn(),
-  mockGetWorkspacePermissionsForAuthorizedViewer: vi.fn(),
-  mockGetWorkspacePermissionsForViewer: vi.fn(),
   mockHasWorkspaceAdminAccess: vi.fn(),
   mockIsOrganizationAdminOrOwner: vi.fn(),
 }
@@ -89,9 +87,6 @@ export const permissionsMock = {
   getUserEntityPermissions: permissionsMockFns.mockGetUserEntityPermissions,
   getUsersWithPermissions: permissionsMockFns.mockGetUsersWithPermissions,
   getWorkspaceMemberProfiles: permissionsMockFns.mockGetWorkspaceMemberProfiles,
-  getWorkspacePermissionsForAuthorizedViewer:
-    permissionsMockFns.mockGetWorkspacePermissionsForAuthorizedViewer,
-  getWorkspacePermissionsForViewer: permissionsMockFns.mockGetWorkspacePermissionsForViewer,
   hasWorkspaceAdminAccess: permissionsMockFns.mockHasWorkspaceAdminAccess,
   isOrganizationAdminOrOwner: permissionsMockFns.mockIsOrganizationAdminOrOwner,
 }

@@ -1,7 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   getSearchActivityContract,
+  type RecordSearchOpenBody,
+  recordSearchOpenContract,
   type SearchActivityQuery,
 } from '@/lib/api/contracts/knowledge/search-activity'
 
@@ -39,5 +41,20 @@ export function useSearchActivity(
       }),
     enabled: Boolean(organizationId && userId) && enabled,
     staleTime: SEARCH_ACTIVITY_STALE_TIME,
+  })
+}
+
+interface RecordSearchOpenVariables extends RecordSearchOpenBody {
+  organizationId: string
+}
+
+/**
+ * Counts an opened Search result toward its integration. No client query reads these counts, so
+ * there is nothing to invalidate.
+ */
+export function useRecordSearchOpen() {
+  return useMutation({
+    mutationFn: ({ organizationId, ...body }: RecordSearchOpenVariables) =>
+      requestJson(recordSearchOpenContract, { params: { id: organizationId }, body }),
   })
 }

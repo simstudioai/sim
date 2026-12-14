@@ -18,6 +18,14 @@
       "types": "./src/env-capabilities.ts",
       "default": "./src/env-capabilities.ts"
     },
+    "./deployment-settings": {
+      "types": "./src/deployment-settings.ts",
+      "default": "./src/deployment-settings.ts"
+    },
+    "./enterprise-features": {
+      "types": "./src/enterprise-features.ts",
+      "default": "./src/enterprise-features.ts"
+    },
     "./integration-claims": {
       "types": "./src/integration-claims.ts",
       "default": "./src/integration-claims.ts"
@@ -39,6 +47,10 @@
       "default": "./src/integration-totals.ts"
     },
     "./integrations.json": "./src/integrations.json",
+    "./registration": {
+      "types": "./src/registration.ts",
+      "default": "./src/registration.ts"
+    },
     "./service-account-metadata": {
       "types": "./src/service-account-metadata.ts",
       "default": "./src/service-account-metadata.ts"

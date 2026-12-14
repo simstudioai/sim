@@ -86,7 +86,7 @@ export const internalKnowledgeSessionOrExecutorAuth = createInternalSessionOrExe
   audience: KNOWLEDGE_DELEGATION_AUDIENCE,
 })
 
-export const KNOWLEDGE_BASE_NOT_FOUND_MESSAGE = 'Knowledge base not found'
+const KNOWLEDGE_BASE_NOT_FOUND_MESSAGE = 'Knowledge base not found'
 
 /**
  * Conceals a knowledge-base-scoped internal policy the way the v2 knowledge

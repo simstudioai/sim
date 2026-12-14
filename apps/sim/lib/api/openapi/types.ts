@@ -31,7 +31,7 @@ export type OpenApiSecurityScheme =
       }
     }
 
-export interface OpenApiInfo {
+interface OpenApiInfo {
   title: string
   description: string
   version: string
@@ -46,12 +46,12 @@ export interface OpenApiInfo {
   }
 }
 
-export interface OpenApiServer {
+interface OpenApiServer {
   url: string
   description: string
 }
 
-export interface OpenApiTag {
+interface OpenApiTag {
   name: string
   description: string
 }
@@ -83,6 +83,12 @@ export interface OpenApiSuccessMetadata {
   description: string
   headers?: readonly string[]
   contentTypes?: readonly [string, ...string[]]
+  /**
+   * A conditional read's `304 Not Modified`: the bodiless answer to an `If-None-Match` that names
+   * the current entity tag. Documented beside the success status rather than in the contract,
+   * which validates only the bodies a route sends.
+   */
+  notModified?: { description: string; headers?: readonly string[] }
 }
 
 export interface OpenApiStatusSuccessMetadata {
@@ -91,7 +97,7 @@ export interface OpenApiStatusSuccessMetadata {
   additionalContentTypes?: readonly [string, ...string[]]
 }
 
-export type OpenApiOperationSuccess =
+type OpenApiOperationSuccess =
   | OpenApiSuccessMetadata
   | {
       byStatus: Readonly<Record<number, OpenApiStatusSuccessMetadata>>
@@ -119,7 +125,7 @@ type PresentSchema<Key extends string, Schema> = Schema extends ApiSchema
 type DocumentedResponseSchema<C extends AnyApiRouteContract> =
   C['response'] extends JsonResponseMode<infer Schema> ? { response: Schema } : { response?: never }
 
-export interface OpenApiRequestBodySchema {
+interface OpenApiRequestBodySchema {
   schema: ApiSchema
   contentTypes: readonly [string, ...string[]]
 }

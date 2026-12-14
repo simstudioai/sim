@@ -64,6 +64,8 @@ interface ChatSurfaceContextValue {
   chatId?: string
   /** Id of the user interacting with this surface. */
   userId?: string
+  /** Replies can only be copied: nothing keeps or moves their text outside this chat. */
+  copyOnly?: boolean
   onViewSources?: (messageId: string, requestId?: string) => void
   onNavigateToChat?: (chatId: string) => void
   /** Opens a workspace resource referenced from rendered message content. */
@@ -78,6 +80,7 @@ interface ChatSurfaceProviderProps {
   SearchConnectionComponent?: ComponentType<SearchIntegrationConnectionProps>
   chatId?: string
   userId?: string
+  copyOnly?: boolean
   onViewSources?: (messageId: string, requestId?: string) => void
   onNavigateToChat?: (chatId: string) => void
   onWorkspaceResourceSelect?: (resource: WorkspaceResourceRef) => void
@@ -93,6 +96,7 @@ export function ChatSurfaceProvider({
   SearchConnectionComponent,
   chatId,
   userId,
+  copyOnly,
   onWorkspaceResourceSelect,
   onViewSources,
   onNavigateToChat,
@@ -128,6 +132,7 @@ export function ChatSurfaceProvider({
       SearchConnectionComponent,
       chatId,
       userId,
+      copyOnly,
       onWorkspaceResourceSelect: stableOnWorkspaceResourceSelect,
     }),
     [
@@ -138,6 +143,7 @@ export function ChatSurfaceProvider({
       SearchConnectionComponent,
       chatId,
       userId,
+      copyOnly,
       stableOnWorkspaceResourceSelect,
     ]
   )

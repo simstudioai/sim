@@ -19,7 +19,7 @@ import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
  * same way.
  */
 
-export interface ScimAdminContext {
+interface ScimAdminContext {
   organizationId: string
   actorUserId: string
 }
@@ -31,7 +31,7 @@ export interface ScimAdminUseCaseArgs<I> {
   request?: OrchestrationRequestContext
 }
 
-export interface ScimAdminUseCaseResultArgs<I, R> extends ScimAdminUseCaseArgs<I> {
+interface ScimAdminUseCaseResultArgs<I, R> extends ScimAdminUseCaseArgs<I> {
   result: R
 }
 

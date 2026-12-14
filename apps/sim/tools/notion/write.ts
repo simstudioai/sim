@@ -1,4 +1,5 @@
 import type { NotionResponse, NotionWriteParams } from '@/tools/notion/types'
+import { toNotionRichText } from '@/tools/notion/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const notionWriteTool: ToolConfig<NotionWriteParams, NotionResponse> = {
@@ -6,6 +7,7 @@ export const notionWriteTool: ToolConfig<NotionWriteParams, NotionResponse> = {
   name: 'Notion Content Appender',
   description: 'Append content to a Notion page',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -56,14 +58,7 @@ export const notionWriteTool: ToolConfig<NotionWriteParams, NotionResponse> = {
           object: 'block',
           type: 'paragraph',
           paragraph: {
-            rich_text: [
-              {
-                type: 'text',
-                text: {
-                  content: params.content,
-                },
-              },
-            ],
+            rich_text: toNotionRichText(params.content),
           },
         },
       ],
@@ -101,6 +96,7 @@ export const notionWriteV2Tool: ToolConfig<NotionWriteParams, NotionWriteV2Respo
   name: 'Notion Content Appender',
   description: 'Append content to a Notion page',
   version: '2.0.0',
+  effect: 'write',
   oauth: notionWriteTool.oauth,
   params: notionWriteTool.params,
   request: notionWriteTool.request,

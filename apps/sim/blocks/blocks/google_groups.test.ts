@@ -33,14 +33,12 @@ describe('GoogleGroupsBlock update settings', () => {
       expect(mapped).toHaveProperty(key, undefined)
     }
   })
+})
 
-  it('forwards a chosen setting as a string', () => {
-    const mapped = mapParams({
-      operation: 'update_settings',
-      oauthCredential: 'cred-1',
-      groupEmail: 'team@example.com',
-      whoCanJoin: 'INVITED_CAN_JOIN',
-    })
-    expect(mapped.whoCanJoin).toBe('INVITED_CAN_JOIN')
+describe('GoogleGroupsBlock agent tool calls', () => {
+  it('keeps the model orderBy on list_groups when no sort order is chosen', () => {
+    const inputs = { customer: 'my_customer', orderBy: 'email' }
+    const mapped = GoogleGroupsBlock.tools.config?.params?.(inputs, { operation: 'list_groups' })
+    expect({ ...inputs, ...mapped }.orderBy).toBe('email')
   })
 })

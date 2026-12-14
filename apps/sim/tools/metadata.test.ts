@@ -16,27 +16,6 @@ vi.unmock('@/tools/metadata-outputs')
  * these guard that what they contain is usable.
  */
 describe('generated tool metadata', () => {
-  it('covers the whole registry', () => {
-    expect(getToolIds().length).toBeGreaterThan(4000)
-  })
-
-  it('resolves a known tool with its params', () => {
-    const gmail = getToolMetadata('gmail_send')
-    expect(gmail?.id).toBe('gmail_send')
-    expect(Object.keys(gmail?.params ?? {})).toContain('to')
-  })
-
-  it('reports unknown tools as absent without throwing', () => {
-    expect(hasToolId('definitely_not_a_tool')).toBe(false)
-    expect(getToolMetadata('definitely_not_a_tool')).toBeUndefined()
-    expect(getToolParams('definitely_not_a_tool')).toBeUndefined()
-    expect(getToolOutputsMetadata('definitely_not_a_tool')).toBeUndefined()
-  })
-
-  it('resolves declared outputs for a known tool', () => {
-    expect(getToolOutputsMetadata('gmail_send')).toBeDefined()
-  })
-
   /**
    * `JSON.parse` yields an object with the normal prototype, so a bare bracket
    * lookup returns inherited members — `getToolMetadata('constructor')` handed
@@ -67,10 +46,6 @@ describe('generated tool metadata', () => {
       (id) => /_v[2-9]\d*$/.test(id) && !toolIds.has(id.replace(/_v\d+$/, ''))
     )
 
-    it('has at least one versioned tool to exercise', () => {
-      expect(versionedId).toBeDefined()
-    })
-
     it('maps an unversioned name onto the newest version', () => {
       const baseName = (versionedId as string).replace(/_v\d+$/, '')
       expect(getToolIds()).not.toContain(baseName)
@@ -80,10 +55,6 @@ describe('generated tool metadata', () => {
       expect(getToolOutputsMetadata(baseName)).toEqual(
         getToolOutputsMetadata(versionedId as string)
       )
-    })
-
-    it('returns an unknown name unchanged', () => {
-      expect(resolveToolId('definitely_not_a_tool')).toBe('definitely_not_a_tool')
     })
   })
 

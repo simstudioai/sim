@@ -14,7 +14,6 @@ import {
 import {
   storedAccessRequestDecisionSchema,
   storedAccessRequestPolicyChangeSchema,
-  storedAccessRequestPolicyValueSchema,
   storedAccessRequestTargetSchema,
 } from '@/ee/access-requests/lib/schemas'
 import {
@@ -31,7 +30,7 @@ export const ACCESS_REQUEST_STATUSES = [
 ] as const
 
 const ACCESS_REQUEST_PAGE_SIZE = 50
-export const ACCESS_REQUEST_MAX_PAGE_SIZE = 100
+const ACCESS_REQUEST_MAX_PAGE_SIZE = 100
 
 const requestIdSchema = z
   .string()
@@ -46,10 +45,10 @@ const usageLimitSchema = z
   .positive()
   .max(Number.MAX_SAFE_INTEGER)
 
-export const accessRequestTargetSchema = storedAccessRequestTargetSchema
+const accessRequestTargetSchema = storedAccessRequestTargetSchema
 export type AccessRequestTarget = z.output<typeof accessRequestTargetSchema>
 
-export const accessRequestScopeSchema = z.discriminatedUnion('kind', [
+const accessRequestScopeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('workspace'), workspaceId: workspaceIdSchema }).strict(),
   z.object({ kind: z.literal('organization'), organizationId: organizationIdSchema }).strict(),
 ]) satisfies z.ZodType<DomainAccessRequestScope>
@@ -73,7 +72,7 @@ const discoveryShape = {
   state: z.enum(['allowed', 'requestable', 'unavailable']).optional(),
 }
 
-export const discoverAccessRequestsQuerySchema = z.discriminatedUnion('kind', [
+const discoverAccessRequestsQuerySchema = z.discriminatedUnion('kind', [
   z
     .object({ kind: z.literal('workspace'), workspaceId: workspaceIdSchema, ...discoveryShape })
     .strict(),
@@ -86,9 +85,8 @@ export const discoverAccessRequestsQuerySchema = z.discriminatedUnion('kind', [
     .strict(),
 ])
 export type DiscoverAccessRequestsQuery = z.input<typeof discoverAccessRequestsQuerySchema>
-export type ParsedDiscoverAccessRequestsQuery = z.output<typeof discoverAccessRequestsQuerySchema>
 
-export const listMyAccessRequestsQuerySchema = z.discriminatedUnion('kind', [
+const listMyAccessRequestsQuerySchema = z.discriminatedUnion('kind', [
   z
     .object({
       kind: z.literal('workspace'),
@@ -106,7 +104,6 @@ export const listMyAccessRequestsQuerySchema = z.discriminatedUnion('kind', [
     })
     .strict(),
 ])
-export type ListMyAccessRequestsQuery = z.input<typeof listMyAccessRequestsQuerySchema>
 
 export const createAccessRequestBodySchema = z
   .object({
@@ -118,23 +115,16 @@ export const createAccessRequestBodySchema = z
 export type CreateAccessRequestBody = z.input<typeof createAccessRequestBodySchema>
 
 export const accessRequestParamsSchema = z.object({ requestId: requestIdSchema })
-export type AccessRequestParams = z.input<typeof accessRequestParamsSchema>
 
-export const cancelAccessRequestBodySchema = z.object({ scope: accessRequestScopeSchema }).strict()
-export type CancelAccessRequestBody = z.input<typeof cancelAccessRequestBodySchema>
+const cancelAccessRequestBodySchema = z.object({ scope: accessRequestScopeSchema }).strict()
 
-export const organizationAccessRequestParamsSchema = z.object({
+const organizationAccessRequestParamsSchema = z.object({
   id: organizationIdSchema,
 })
-export type OrganizationAccessRequestParams = z.input<typeof organizationAccessRequestParamsSchema>
 
-export const organizationAccessRequestDetailParamsSchema =
-  organizationAccessRequestParamsSchema.extend({
-    requestId: requestIdSchema,
-  })
-export type OrganizationAccessRequestDetailParams = z.input<
-  typeof organizationAccessRequestDetailParamsSchema
->
+const organizationAccessRequestDetailParamsSchema = organizationAccessRequestParamsSchema.extend({
+  requestId: requestIdSchema,
+})
 
 export const listOrganizationAccessRequestsQuerySchema = z
   .object({
@@ -143,9 +133,6 @@ export const listOrganizationAccessRequestsQuerySchema = z
     status: z.enum(ACCESS_REQUEST_STATUSES).optional(),
   })
   .strict()
-export type ListOrganizationAccessRequestsQuery = z.input<
-  typeof listOrganizationAccessRequestsQuerySchema
->
 
 export const resolveAccessRequestBodySchema = z.discriminatedUnion('action', [
   z
@@ -171,8 +158,6 @@ export const resolveAccessRequestBodySchema = z.discriminatedUnion('action', [
 export type ResolveAccessRequestBody = z.input<typeof resolveAccessRequestBodySchema>
 
 export const accessRequestSettingsSchema = z.object({ allowRequests: z.boolean() }).strict()
-export type AccessRequestSettings = z.output<typeof accessRequestSettingsSchema>
-export type UpdateAccessRequestSettingsBody = z.input<typeof accessRequestSettingsSchema>
 
 export const accessRequestRecordSchema = z.object({
   id: requestIdSchema.describe('Access request identifier.'),
@@ -230,30 +215,24 @@ export const accessRequestDiscoveryEntrySchema = z.object({
 })
 export type AccessRequestDiscoveryEntry = z.output<typeof accessRequestDiscoveryEntrySchema>
 
-export const discoverAccessRequestsResponseSchema = z.object({
+const discoverAccessRequestsResponseSchema = z.object({
   enabled: z.boolean(),
   organizationId: organizationIdSchema.nullable(),
   entries: z.array(accessRequestDiscoveryEntrySchema).max(ACCESS_REQUEST_MAX_PAGE_SIZE),
   total: z.number().int().nonnegative(),
   hasMore: z.boolean(),
 })
-export type DiscoverAccessRequestsResponse = z.output<typeof discoverAccessRequestsResponseSchema>
 
-export const accessRequestListResponseSchema = z.object({
+const accessRequestListResponseSchema = z.object({
   requests: z.array(accessRequestRecordSchema).max(ACCESS_REQUEST_MAX_PAGE_SIZE),
   total: z.number().int().nonnegative(),
   hasMore: z.boolean(),
 })
-export type AccessRequestListResponse = z.output<typeof accessRequestListResponseSchema>
 
-export const accessRequestResponseSchema = z.object({ request: accessRequestRecordSchema })
-export type AccessRequestResponse = z.output<typeof accessRequestResponseSchema>
+const accessRequestResponseSchema = z.object({ request: accessRequestRecordSchema })
 
-export const accessRequestPolicyValueSchema = storedAccessRequestPolicyValueSchema
-export const accessRequestPolicyChangeSchema = storedAccessRequestPolicyChangeSchema
+const accessRequestPolicyChangeSchema = storedAccessRequestPolicyChangeSchema
 export type AccessRequestPolicyChange = z.output<typeof accessRequestPolicyChangeSchema>
-export const accessRequestDecisionSchema = storedAccessRequestDecisionSchema
-export type AccessRequestDecision = z.output<typeof accessRequestDecisionSchema>
 
 const previewShape = {
   newLimitCredits: z

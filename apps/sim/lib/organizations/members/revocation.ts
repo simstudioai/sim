@@ -1,9 +1,7 @@
-import { apiKey, organization, session as sessionTable } from '@sim/db/schema'
-import { and, eq, isNull, ne, sql } from 'drizzle-orm'
-import {
-  invalidateMembershipCache,
-  invalidateSecurityPolicyVersionCache,
-} from '@/lib/auth/security-policy'
+import { db } from '@sim/db'
+import { apiKey, session as sessionTable } from '@sim/db/schema'
+import { and, eq, isNull, ne } from 'drizzle-orm'
+import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import type { DbOrTx } from '@/lib/db/types'
 
 /**
@@ -20,12 +18,8 @@ export interface RevokeSessionsResult {
 }
 
 /**
- * Deletes a user's sessions and forces cached session cookies in the
- * organization to re-read the database.
- *
- * Both halves commit together. Deleting sessions without bumping the version
- * would leave the signed cookie cache authenticating a deleted session for up
- * to five minutes, which is precisely the window a revocation exists to close.
+ * Deletes a user's sessions. Every session read checks the session row, so the
+ * next request on a deleted session is refused.
  *
  * Impersonation sessions are spared: they are platform support tooling, not the
  * member's own access.
@@ -34,7 +28,6 @@ export async function revokeUserSessionsTx(
   tx: DbOrTx,
   params: {
     userId: string
-    organizationId: string
     spareSessionToken?: string
     spareSessionId?: string
   }
@@ -51,26 +44,24 @@ export async function revokeUserSessionsTx(
     )
     .returning({ id: sessionTable.id })
 
-  await tx
-    .update(organization)
-    .set({ securityPolicyVersion: sql`${organization.securityPolicyVersion} + 1` })
-    .where(eq(organization.id, params.organizationId))
-
   return { revoked: deleted.length }
 }
 
 /**
- * Drops the caches that make a revocation visible to the next request.
- *
- * Separate from the transaction on purpose: an in-process cache cleared before
- * the commit lands would be repopulated with the pre-commit answer.
+ * Ends every session a user holds, sparing impersonation sessions. With `revokeOAuthGrants`, the
+ * user's OAuth grants end in the same transaction, so a connected app cannot outlive the sessions
+ * it was authorized from.
  */
-export function invalidateAfterSessionRevocation(params: {
-  userId: string
-  organizationId: string
-}): void {
-  invalidateSecurityPolicyVersionCache(params.organizationId)
-  invalidateMembershipCache(params.userId)
+export async function revokeAllUserSessions(
+  userId: string,
+  options: { revokeOAuthGrants?: boolean } = {}
+): Promise<RevokeSessionsResult> {
+  return db.transaction(async (tx) => {
+    const result = await revokeUserSessionsTx(tx, { userId })
+    /** After the sessions: a grant issued concurrently then fails its session reference. */
+    if (options.revokeOAuthGrants) await revokeUserOAuthGrants(userId, tx)
+    return result
+  })
 }
 
 /**

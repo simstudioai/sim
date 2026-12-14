@@ -4,7 +4,7 @@ import type {
   WorkflowExecutionPrincipal,
 } from '@sim/auth/principal'
 
-export function normalizeWebhookPrincipalProvider(provider: string): string {
+function normalizeWebhookPrincipalProvider(provider: string): string {
   if (!provider.trim()) throw new Error('Webhook execution provider must not be empty')
   return provider === 'slack_app' ? 'slack' : provider
 }

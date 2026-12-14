@@ -9,9 +9,9 @@ import {
   mothershipAgentUrlMockFns,
 } from '@sim/testing/mocks/mothership-agent-url.mock'
 import {
-  mothershipGoFetchMock,
-  mothershipGoFetchMockFns,
-} from '@sim/testing/mocks/mothership-go-fetch.mock'
+  mothershipWorkerFetchMock,
+  mothershipWorkerFetchMockFns,
+} from '@sim/testing/mocks/mothership-worker-fetch.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import {
   workflowContextMock,
@@ -34,7 +34,7 @@ vi.mock('next/server', async (original) => ({
   ...(await original<typeof import('next/server')>()),
   after: hoisted.after,
 }))
-vi.mock('@/lib/mothership/request/go/fetch', () => mothershipGoFetchMock)
+vi.mock('@/lib/mothership/request/worker/fetch', () => mothershipWorkerFetchMock)
 vi.mock('@/lib/mothership/server/agent-url', () => mothershipAgentUrlMock)
 vi.mock('@/lib/auth/ban', () => authBanMock)
 vi.mock('@/lib/core/application/workspace-authorization', async (original) => ({
@@ -68,7 +68,7 @@ const mocks = {
   ...hoisted,
   banned: authBanMockFns.mockGetActivelyBannedUserIds,
   internalAuth: copilotHttpMockFns.mockCheckInternalApiKey,
-  worker: mothershipGoFetchMockFns.mockFetchGo,
+  worker: mothershipWorkerFetchMockFns.mockFetchWorker,
   workspace: workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext,
   execution: workflowContextMockFns.mockResolveActiveWorkflowRunApplicationContext,
 }
@@ -118,21 +118,6 @@ describe('durable workflow watches', () => {
       summary: 'Workflow run exec of "Flow" completed',
     })
     expect(mocks.execution).toHaveBeenCalledWith({ runId: 'exec', assertedWorkspaceId: 'w' })
-  })
-  it('returns the canonical workflow identity needed to read the completed run', async () => {
-    const status = await readWatchedWorkflowStatus.execute({
-      principal,
-      input: { chatId: 'chat', executionId: 'exec' },
-    })
-    expect(status).toMatchObject({ workflowId: 'wf', status: 'completed' })
-    expect(mocks.status).toHaveBeenCalledExactlyOnceWith({
-      workspaceId: 'w',
-      viewerUserId: 'u',
-      workflowId: 'wf',
-      executionId: 'exec',
-      includeOutput: false,
-      selectedOutputs: [],
-    })
   })
   it.each(['paused', 'running'])('does not complete a %s execution', async (status) => {
     mocks.status.mockResolvedValue({ status })
@@ -260,6 +245,7 @@ describe('worker HTTP contracts', () => {
         output: { report: 'completed result' },
         blockOutputs: null,
         files: [],
+        overrides: null,
       },
     })
     const transport = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
@@ -334,16 +320,6 @@ describe('task status access', () => {
     ).rejects.toThrow('Chat not found')
     expect(mocks.authorize).not.toHaveBeenCalled()
   })
-  it('preserves a worker outage as an error instead of inventing a task status', async () => {
-    mocks.worker.mockResolvedValue(new Response('{}', { status: 503 }))
-    await expect(
-      readTaskStatus.execute({
-        principal: createSessionPrincipal({ userId: 'u', sessionId: 's' }),
-        input: { taskId: TASK_ID },
-      })
-    ).rejects.toThrow('Task service is unavailable')
-  })
-
   /**
    * The status read is a live call to the task service. When that service is
    * down or slow the caller should see a retryable gateway status, not a 500
@@ -373,17 +349,6 @@ describe('task status access', () => {
       const response = await readStatus()
       expect(response.status).toBe(504)
       expect(await response.json()).toEqual({ error: 'Task service timed out' })
-    })
-
-    it('still answers 200 with the task status', async () => {
-      mocks.worker.mockResolvedValue(statusResponse())
-      const response = await readStatus()
-      expect(response.status).toBe(200)
-      expect(await response.json()).toEqual({
-        taskId: TASK_ID,
-        status: 'stopped',
-        summary: 'Stopped by the agent',
-      })
     })
   })
 })

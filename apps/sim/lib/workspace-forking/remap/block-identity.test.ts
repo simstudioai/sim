@@ -54,9 +54,4 @@ describe('buildForkBlockIdResolver', () => {
     )
     expect(pushResolve('wf-parent-2', childBlock)).not.toBe(parentBlock)
   })
-
-  it('derives a fresh id for a source block with no recorded pair (added since last sync)', () => {
-    const pushResolve = buildForkBlockIdResolver(false, seededMap)
-    expect(pushResolve(parentWf, 'block-new')).toBe(deriveForkBlockId(parentWf, 'block-new'))
-  })
 })

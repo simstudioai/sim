@@ -1,20 +1,23 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AuthStack } from '@sim/emcn-auth/stack'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { normalizeEmail } from '@sim/utils/string'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two-factor'
 import { requestJson } from '@/lib/api/client/request'
 import { forgetPasswordContract } from '@/lib/api/contracts'
 import { client } from '@/lib/auth/client'
-import { getEnv, isFalsy } from '@/lib/core/config/env'
-import { isSsoEnabled } from '@/lib/core/config/env-flags'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
-import { DEFAULT_POST_AUTH_ROUTE, POST_AUTH_REDIRECT_STORAGE_KEY } from '@/app/(auth)/auth-redirect'
+import {
+  DEFAULT_POST_AUTH_ROUTE,
+  isCredentialGroupConnectCallback,
+  POST_AUTH_REDIRECT_STORAGE_KEY,
+} from '@/app/(auth)/auth-redirect'
 import {
   AuthDivider,
   AuthEmailInput,
@@ -42,7 +45,7 @@ const validateEmailField = (emailValue: string): string[] => {
 
   const validation = quickValidateEmail(normalizeEmail(emailValue))
   if (!validation.isValid) {
-    errors.push(validation.reason || 'Please enter a valid email address.')
+    errors.push(validation.reason || 'Enter a valid email address.')
   }
 
   return errors
@@ -79,15 +82,33 @@ export default function LoginPage({
   githubAvailable,
   googleAvailable,
   microsoftAvailable,
+  emailPasswordEnabled,
+  ssoEnabled,
 }: {
   githubAvailable: boolean
   googleAvailable: boolean
   microsoftAvailable: boolean
+  /** Whether `REGISTRATION_MODE` leaves email/password and email OTP sign-in on. */
+  emailPasswordEnabled: boolean
+  /** Whether SAML/OIDC single sign-on is enabled for this deployment. */
+  ssoEnabled: boolean
 }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   useCaptureWhenReady('login_page_viewed', {})
   const [isLoading, setIsLoading] = useState(false)
+
+  /**
+   * A sign-in that leaves for the two-factor page keeps the form busy, and Back can restore this
+   * page from the back-forward cache in that state; a restored page starts idle again.
+   */
+  useEffect(() => {
+    const resetOnRestore = (event: PageTransitionEvent) => {
+      if (event.persisted) setIsLoading(false)
+    }
+    window.addEventListener('pageshow', resetOnRestore)
+    return () => window.removeEventListener('pageshow', resetOnRestore)
+  }, [])
   const [password, setPassword] = useState('')
   const [passwordErrors, setPasswordErrors] = useState<string[]>([])
   const [showValidationError, setShowValidationError] = useState(false)
@@ -101,6 +122,10 @@ export default function LoginPage({
     logger.warn('Invalid callback URL detected and blocked:', { url: callbackUrlParam })
   }
   const callbackUrl = isValidCallbackUrl ? callbackUrlParam! : DEFAULT_POST_AUTH_ROUTE
+  /** Invitees connecting accounts mostly arrive from a link; Google and Microsoft come first. */
+  const connectFlow =
+    isValidCallbackUrl &&
+    isCredentialGroupConnectCallback(callbackUrl, new URL(getBaseUrl()).origin)
 
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false)
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState('')
@@ -115,7 +140,7 @@ export default function LoginPage({
   const [showEmailValidationError, setShowEmailValidationError] = useState(false)
   const [resetSuccessMessage, setResetSuccessMessage] = useState<string | null>(() =>
     searchParams?.get('resetSuccess') === 'true'
-      ? 'Password reset successful. Please sign in with your new password.'
+      ? 'Password reset. Sign in with your new password.'
       : null
   )
 
@@ -168,6 +193,8 @@ export default function LoginPage({
       return
     }
 
+    /** Set when the page is leaving, so the button stays busy until the next document loads. */
+    let navigatingAway = false
     try {
       const safeCallbackUrl = callbackUrl
       let errorHandled = false
@@ -189,11 +216,12 @@ export default function LoginPage({
             }
 
             /**
-             * A policy refusal explains itself — an organization requiring single sign-on, or a
-             * suspended account. It belongs in the form-level slot: the password is not what is
-             * wrong, so marking that field would send the person to reset a password that is fine.
+             * A policy refusal explains itself — an organization requiring single sign-on, a
+             * suspended account, or too many attempts. It belongs in the form-level slot: the
+             * password is not what is wrong, so marking that field would send the person to reset a
+             * password that is fine.
              */
-            if (ctx.error.status === 403 && ctx.error.message) {
+            if ((ctx.error.status === 403 || ctx.error.status === 429) && ctx.error.message) {
               errorHandled = true
               setResetSuccessMessage(null)
               setPasswordErrors([])
@@ -203,46 +231,18 @@ export default function LoginPage({
             }
 
             errorHandled = true
-            const errorMessage: string[] = ['Invalid email or password']
-
-            if (
-              ctx.error.code?.includes('BAD_REQUEST') ||
-              ctx.error.message?.includes('Email and password sign in is not enabled')
-            ) {
-              errorMessage.push('Email sign in is currently disabled.')
-            } else if (
-              ctx.error.code?.includes('INVALID_CREDENTIALS') ||
-              ctx.error.message?.includes('invalid password')
-            ) {
-              errorMessage.push('Invalid email or password. Please try again.')
-            } else if (
-              ctx.error.code?.includes('USER_NOT_FOUND') ||
-              ctx.error.message?.includes('not found')
-            ) {
-              errorMessage.push('No account found with this email. Please sign up first.')
-            } else if (ctx.error.code?.includes('MISSING_CREDENTIALS')) {
-              errorMessage.push('Please enter both email and password.')
-            } else if (ctx.error.code?.includes('EMAIL_PASSWORD_DISABLED')) {
-              errorMessage.push('Email and password login is disabled.')
-            } else if (ctx.error.code?.includes('FAILED_TO_CREATE_SESSION')) {
-              errorMessage.push('Failed to create session. Please try again later.')
-            } else if (ctx.error.code?.includes('too many attempts')) {
-              errorMessage.push(
-                'Too many login attempts. Please try again later or reset your password.'
-              )
-            } else if (ctx.error.code?.includes('account locked')) {
-              errorMessage.push(
-                'Your account has been locked for security. Please reset your password.'
-              )
-            } else if (ctx.error.code?.includes('network')) {
-              errorMessage.push('Network error. Please check your connection and try again.')
-            } else if (ctx.error.message?.includes('rate limit')) {
-              errorMessage.push('Too many requests. Please wait a moment before trying again.')
-            }
-
             setResetSuccessMessage(null)
-            setPasswordErrors(errorMessage)
-            setShowValidationError(true)
+            if (ctx.error.code === 'INVALID_EMAIL_OR_PASSWORD') {
+              setPasswordErrors(['Invalid email or password'])
+              setShowValidationError(true)
+            } else if (ctx.error.code === 'INVALID_EMAIL') {
+              setEmailErrors(['Enter a valid email address.'])
+              setShowEmailValidationError(true)
+            } else if (ctx.error.code === 'EMAIL_PASSWORD_DISABLED') {
+              setPolicyError('Email and password sign-in is disabled.')
+            } else {
+              setPolicyError('Failed to sign in. Try again later.')
+            }
           },
         }
       )
@@ -251,7 +251,7 @@ export default function LoginPage({
         // Show error if not already handled by onError callback
         if (!errorHandled) {
           setResetSuccessMessage(null)
-          const errorMessage = result?.error?.message || 'Login failed. Please try again.'
+          const errorMessage = result?.error?.message || 'Failed to sign in. Try again.'
           setPasswordErrors([errorMessage])
           setShowValidationError(true)
         }
@@ -262,8 +262,16 @@ export default function LoginPage({
       // Clear reset success message on successful login
       setResetSuccessMessage(null)
 
+      const twoFactorChallenge = readTwoFactorChallenge(result.data)
+      if (twoFactorChallenge) {
+        navigatingAway = true
+        window.location.href = buildTwoFactorPagePath(safeCallbackUrl, twoFactorChallenge)
+        return
+      }
+
       // better-auth's redirect plugin has already started this navigation; assigning it again
-      // cancels that request mid-flight.
+      // cancels that request mid-flight. Otherwise a document navigation, like signup's, lets the
+      // workspace shell initialize its own theme store.
       if (!result.data.redirect) window.location.href = safeCallbackUrl
     } catch (err: any) {
       if (err.message?.includes('not verified') || err.code?.includes('EMAIL_NOT_VERIFIED')) {
@@ -272,8 +280,10 @@ export default function LoginPage({
       }
 
       logger.error('Uncaught login error:', err)
+      setResetSuccessMessage(null)
+      setPolicyError('Could not connect. Check your connection and try again.')
     } finally {
-      setIsLoading(false)
+      if (!navigatingAway) setIsLoading(false)
     }
   }
 
@@ -282,7 +292,7 @@ export default function LoginPage({
     if (!forgotPasswordEmail) {
       setResetStatus({
         type: 'error',
-        message: 'Please enter your email address',
+        message: 'Enter your email address',
       })
       return
     }
@@ -291,7 +301,7 @@ export default function LoginPage({
     if (!emailValidation.isValid) {
       setResetStatus({
         type: 'error',
-        message: 'Please enter a valid email address',
+        message: 'Enter a valid email address',
       })
       return
     }
@@ -314,9 +324,9 @@ export default function LoginPage({
           errorMessage.includes('Invalid body parameters') ||
           errorMessage.includes('invalid email')
         ) {
-          errorMessage = 'Please enter a valid email address'
+          errorMessage = 'Enter a valid email address'
         } else if (errorMessage.includes('Email is required')) {
-          errorMessage = 'Please enter your email address'
+          errorMessage = 'Enter your email address'
         } else if (
           errorMessage.includes('user not found') ||
           errorMessage.includes('User not found')
@@ -346,23 +356,33 @@ export default function LoginPage({
     }
   }
 
-  const ssoEnabled = isSsoEnabled
-  const emailEnabled = !isFalsy(getEnv('NEXT_PUBLIC_EMAIL_PASSWORD_SIGNUP_ENABLED'))
   const hasSocial = githubAvailable || googleAvailable || microsoftAvailable
-  const hasOnlySSO = ssoEnabled && !emailEnabled && !hasSocial
+  const hasOnlySSO = ssoEnabled && !emailPasswordEnabled && !hasSocial
   const showTopSSO = hasOnlySSO
   const showBottomSection = hasSocial || (ssoEnabled && !hasOnlySSO)
-  const showDivider = (emailEnabled || showTopSSO) && showBottomSection
+  const showDivider = (emailPasswordEnabled || showTopSSO) && showBottomSection
 
   const emailFieldErrors = showEmailValidationError && emailErrors.length > 0 ? emailErrors : []
   const passwordFieldErrors = showValidationError && passwordErrors.length > 0 ? passwordErrors : []
   const canSubmit = email.trim().length > 0 && password.length > 0
 
-  if (!emailEnabled && !ssoEnabled && !hasSocial)
+  const socialButtons = (
+    <SocialLoginButtons
+      view='login'
+      googleAvailable={googleAvailable}
+      githubAvailable={githubAvailable}
+      microsoftAvailable={microsoftAvailable}
+      callbackURL={callbackUrl}
+      ssoEnabled={ssoEnabled && !hasOnlySSO}
+      disabled={isLoading}
+    />
+  )
+
+  if (!emailPasswordEnabled && !ssoEnabled && !hasSocial)
     return (
       <AuthHeader
         title='Sign-in is unavailable'
-        description='No sign-in methods are available on this deployment. Ask your administrator to enable a sign-in method.'
+        description='Ask your admin to enable a sign-in method.'
       />
     )
 
@@ -371,7 +391,7 @@ export default function LoginPage({
       <AuthStack>
         <AuthHeader
           title='Reset your password'
-          description='Enter your email and we’ll send you a reset link if an account exists.'
+          description='We’ll send you a reset link if an account exists.'
         />
         <form
           className='au:flex au:flex-col au:gap-5'
@@ -399,7 +419,7 @@ export default function LoginPage({
           )}
           <AuthSubmitButton
             loading={isSubmittingReset}
-            loadingLabel='Sending…'
+            loadingLabel='Sending...'
             disabled={!forgotPasswordEmail.trim()}
           >
             Send reset link
@@ -420,13 +440,24 @@ export default function LoginPage({
   return (
     <>
       <div className='au:flex au:flex-col au:gap-[var(--auth-group-gap)]'>
-        <AuthHeader title='Sign in' description='Welcome back to Sim.' />
+        {connectFlow ? (
+          <AuthHeader title='Sign in to connect your account' />
+        ) : (
+          <AuthHeader title='Sign in' />
+        )}
+
+        {connectFlow && showBottomSection && socialButtons}
+        {connectFlow && showDivider && (
+          <AuthDivider
+            label={emailPasswordEnabled ? 'Or sign in with email' : 'Or continue with'}
+          />
+        )}
 
         {showTopSSO && (
           <SSOLoginButton callbackURL={callbackUrl} variant='primary' disabled={isLoading} />
         )}
 
-        {emailEnabled && (
+        {emailPasswordEnabled && (
           <form onSubmit={onSubmit} className='au:flex au:flex-col au:gap-[var(--auth-group-gap)]'>
             <div className='au:flex au:flex-col au:gap-5'>
               <AuthField htmlFor='email' label='Email' errors={emailFieldErrors}>
@@ -485,25 +516,19 @@ export default function LoginPage({
               </AuthFormMessage>
             )}
 
-            <AuthSubmitButton loading={isLoading} loadingLabel='Signing in…' disabled={!canSubmit}>
+            <AuthSubmitButton
+              loading={isLoading}
+              loadingLabel='Signing in...'
+              disabled={!canSubmit}
+            >
               Sign in
             </AuthSubmitButton>
           </form>
         )}
 
-        {showDivider && <AuthDivider label='Or continue with' />}
+        {!connectFlow && showDivider && <AuthDivider label='Or continue with' />}
 
-        {showBottomSection && (
-          <SocialLoginButtons
-            view='login'
-            googleAvailable={googleAvailable}
-            githubAvailable={githubAvailable}
-            microsoftAvailable={microsoftAvailable}
-            callbackURL={callbackUrl}
-            ssoEnabled={ssoEnabled && !hasOnlySSO}
-            disabled={isLoading}
-          />
-        )}
+        {!connectFlow && showBottomSection && socialButtons}
 
         <AuthLegalFooter action='signing in' />
       </div>

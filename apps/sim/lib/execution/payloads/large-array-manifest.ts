@@ -13,15 +13,11 @@ import { materializeLargeValueRef, storeLargeValue } from '@/lib/execution/paylo
 export {
   isLargeArrayManifest,
   LARGE_ARRAY_MANIFEST_MARKER,
-  LARGE_ARRAY_MANIFEST_PREVIEW_MAX_BYTES,
   LARGE_ARRAY_MANIFEST_VERSION,
   type LargeArrayManifest,
-  type LargeArrayManifestChunk,
 } from '@/lib/execution/payloads/large-array-manifest-metadata'
 
-export const LARGE_ARRAY_MANIFEST_CHUNK_TARGET_BYTES = Math.floor(
-  MAX_INLINE_MATERIALIZATION_BYTES / 2
-)
+const LARGE_ARRAY_MANIFEST_CHUNK_TARGET_BYTES = Math.floor(MAX_INLINE_MATERIALIZATION_BYTES / 2)
 const LARGE_ARRAY_MANIFEST_JSON_SERIALIZATION_ERROR =
   'Large array manifest chunks must be JSON-serializable.'
 

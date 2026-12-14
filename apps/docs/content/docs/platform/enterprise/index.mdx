@@ -3,7 +3,7 @@ title: Enterprise
 description: Configure organization access, provisioning, security, and operations
 ---
 
-Sim Enterprise adds controls for organization access, member provisioning, security, operations, and branding. On Sim Cloud, these features require an Enterprise subscription. Organization owners and admins manage organization controls in **Settings → Organization**.
+Sim Enterprise adds controls for organization access, member provisioning, security, and operations. On Sim Cloud, these features require an Enterprise subscription. Organization owners and admins manage organization controls in **Settings → Organization**.
 
 | Feature | Use it to |
 | --- | --- |
@@ -19,7 +19,6 @@ Sim Enterprise adds controls for organization access, member provisioning, secur
 | [Data drains](/platform/enterprise/data-drains) | Export logs and Chat records to your own destination |
 | [Custom blocks](/platform/enterprise/custom-blocks) | Share a workflow as a block across the organization |
 | [Workspace forks](/platform/enterprise/forks) | Copy a workspace and sync deployed workflow changes |
-| [White-labeling](/platform/enterprise/whitelabeling) | Configure organization branding |
 
 ## Self-hosted setup
 
@@ -29,6 +28,6 @@ On a self-hosted deployment with billing disabled, the licensed features need a 
 SIM_LICENSE_KEY=sim_ee_v1.…
 ```
 
-Custom blocks, workspace forks and organizations are open source and turn on with `ENTERPRISE_ENABLED=true` and `NEXT_PUBLIC_ENTERPRISE_ENABLED=true`. Most enterprise settings also need an organization that owns the workspace. Choose one instance-wide organization or provision separate organizations through the Admin API.
+Custom blocks, workspace forks and organizations are open source and turn on with `ENTERPRISE_ENABLED=true`. Most enterprise settings also need an organization that owns the workspace. Choose one instance-wide organization or provision separate organizations through the Admin API.
 
 See [Self-hosted enterprise](/platform/enterprise/self-hosted) for flags, organization setup, background schedules, and Admin API examples. Once enabled, configure features through the same Settings UI as Sim Cloud.

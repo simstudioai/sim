@@ -19,6 +19,35 @@ const MIN_HEIGHT = 600
 const WINDOW_TITLE = 'Sim'
 const BOUNDS_SAVE_DELAY_MS = 400
 const ROUTE_SAVE_DELAY_MS = 500
+/** The events Electron's own per-window `visibilityChanged` listener subscribes to. */
+const VISIBILITY_EVENTS = ['show', 'hide', 'minimize', 'maximize', 'restore'] as const
+
+/** Saved bounds are the window's normal size; the flags say how it was last shown over them. */
+interface SavedWindowBounds extends WindowBounds {
+  maximized?: boolean
+  fullScreen?: boolean
+}
+
+/**
+ * Makes Electron's own per-window visibility listener skip a destroyed window.
+ * macOS can deliver a window's `show` (an occlusion change) after the window
+ * has been destroyed, as when the app quits just as its first window appears;
+ * that listener then reads `isVisible()` from the dead window and throws
+ * "Object has been destroyed" as an uncaught main-process exception during
+ * shutdown. Call it from `browser-window-created`, which Electron emits right
+ * after subscribing that listener, so it is the only one on these events.
+ */
+export function guardVisibilityListenersAfterDestroy(win: BrowserWindow): void {
+  const emitter: NodeJS.EventEmitter = win
+  for (const event of VISIBILITY_EVENTS) {
+    for (const listener of emitter.listeners(event) as ((...args: unknown[]) => void)[]) {
+      emitter.removeListener(event, listener)
+      emitter.on(event, (...args: unknown[]) => {
+        if (!win.isDestroyed()) listener.apply(win, args)
+      })
+    }
+  }
+}
 
 /**
  * The permission matrix: sanitized clipboard writes and microphone access for
@@ -131,7 +160,7 @@ export function setupPermissionHandlers(session: Session, getAppOrigin: () => st
  * Drops persisted bounds that are malformed or implausibly small so a bad
  * settings file can never produce an unusable window.
  */
-export function sanitizeBounds(bounds: WindowBounds | undefined): WindowBounds | undefined {
+function sanitizeBounds(bounds: WindowBounds | undefined): WindowBounds | undefined {
   if (!bounds) {
     return undefined
   }
@@ -172,9 +201,9 @@ export function fitBoundsToWorkArea(bounds: WindowBounds, workArea: Rectangle): 
 export function handleWillPreventUnload(
   win: BrowserWindow,
   event: Event,
-  committedRelaunchPending: boolean
+  exitCommitted: boolean
 ): void {
-  if (committedRelaunchPending) {
+  if (exitCommitted) {
     event.preventDefault()
     return
   }
@@ -191,6 +220,20 @@ export function handleWillPreventUnload(
   }
 }
 
+/**
+ * Points the native caption (and Electron-drawn menus) at Sim's own theme
+ * choice on Windows. Only the user's app-wide *preference* (`sim-theme`) may
+ * drive this, never the resolved theme or a page's own theme: `themeSource` is
+ * process-wide and also pins `prefers-color-scheme`, so a forced-light page in
+ * one window would repaint every window, and pinning a resolved "light" would
+ * freeze a Sim set to follow the system. A sender that reports no preference
+ * leaves the OS default in place.
+ */
+function syncNativeThemeSource(preference: unknown): void {
+  if (preference !== 'system' && preference !== 'dark' && preference !== 'light') return
+  if (nativeTheme.themeSource !== preference) nativeTheme.themeSource = preference
+}
+
 export interface CreateMainWindowDeps {
   config: ConfigStore
   events: EventRecorder
@@ -199,8 +242,11 @@ export interface CreateMainWindowDeps {
   preloadPath: string
   isPackaged: boolean
   onClosed: () => void
-  /** A committed process restart must not be cancelled by a renderer's beforeunload handler. */
-  isCommittedRelaunchPending: () => boolean
+  /**
+   * A committed restart, or a quit the user already confirmed over unsaved work, must not be
+   * cancelled or asked about again by a renderer's beforeunload handler.
+   */
+  isExitCommitted: () => boolean
   onFullScreenChange?: (isFullScreen: boolean) => void
   /**
    * Restores the persisted screen position for the first window. Secondary
@@ -208,8 +254,18 @@ export interface CreateMainWindowDeps {
    * window at the exact same coordinates.
    */
   restorePosition?: boolean
+  /**
+   * Opens the window without showing it or taking focus, as when the OS opens Sim at login:
+   * kept hidden (the tray reopens it) or minimized.
+   */
+  background?: 'hidden' | 'minimized'
   /** Injectable for platform-specific window behavior tests. */
   platform?: NodeJS.Platform
+  /**
+   * Window icon for Windows runs that have no packaged executable icon to
+   * inherit; packaged builds omit it.
+   */
+  icon?: string
 }
 
 /**
@@ -218,7 +274,8 @@ export interface CreateMainWindowDeps {
  * last-route tracking for relaunch restore.
  */
 export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
-  const bounds = sanitizeBounds(deps.config.get('windowBounds'))
+  const saved: SavedWindowBounds | undefined = deps.config.get('windowBounds')
+  const bounds = sanitizeBounds(saved)
   const restorePosition = deps.restorePosition ?? true
   let restoredBounds = bounds
   if (restorePosition && bounds?.x !== undefined && bounds.y !== undefined) {
@@ -247,6 +304,11 @@ export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
           titleBarOverlay: true,
         }
       : {}),
+    // Windows keeps its native frame; the menu bar stays out of the page's
+    // space until Alt reveals it.
+    ...(platform === 'win32'
+      ? { autoHideMenuBar: true, ...(deps.icon ? { icon: deps.icon } : {}) }
+      : {}),
     show: false,
     backgroundColor: backgroundColorFor(
       deps.config.get('themeBackground'),
@@ -255,12 +317,30 @@ export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
     webPreferences: createSecureWebPreferences(deps.partition, deps.preloadPath, deps.isPackaged),
   })
 
+  const restoreMaximized = restorePosition && saved?.maximized === true
+  const restoreFullScreen = restorePosition && saved?.fullScreen === true
+  // Maximizing shows the window, so a background window takes its saved state when first shown.
+  const restoreSavedState = () => {
+    if (restoreMaximized) win.maximize()
+    if (restoreFullScreen) win.setFullScreen(true)
+  }
   win.once('ready-to-show', () => {
+    if (deps.background === 'hidden') {
+      win.once('show', restoreSavedState)
+      return
+    }
+    if (deps.background === 'minimized') {
+      win.once('restore', restoreSavedState)
+      win.minimize()
+      return
+    }
+    if (restoreMaximized) win.maximize()
     win.show()
+    if (restoreFullScreen) win.setFullScreen(true)
   })
 
   attachShellTheme(win)
-  win.webContents.ipc.on('shell:app-theme', (event, theme: unknown) => {
+  win.webContents.ipc.on('shell:app-theme', (event, theme: unknown, preference: unknown) => {
     if (
       event.sender !== win.webContents ||
       event.senderFrame !== win.webContents.mainFrame ||
@@ -270,27 +350,38 @@ export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
       return
     deps.config.set('themeBackground', theme)
     setShellTheme(theme)
+    if (platform === 'win32') syncNativeThemeSource(preference)
   })
 
   let boundsTimer: NodeJS.Timeout | undefined
   const persistBounds = () => {
     clearTimeout(boundsTimer)
     boundsTimer = setTimeout(() => {
-      if (win.isDestroyed() || win.isFullScreen() || win.isMaximized()) {
-        return
+      if (win.isDestroyed()) return
+      const maximized = win.isMaximized()
+      const fullScreen = win.isFullScreen()
+      // Normal bounds hold the size a maximized or full-screen window restores to.
+      const next: SavedWindowBounds = {
+        ...win.getNormalBounds(),
+        ...(maximized ? { maximized } : {}),
+        ...(fullScreen ? { fullScreen } : {}),
       }
-      deps.config.set('windowBounds', win.getNormalBounds())
+      deps.config.set('windowBounds', next)
     }, BOUNDS_SAVE_DELAY_MS)
   }
   win.on('resize', persistBounds)
   win.on('move', persistBounds)
+  win.on('maximize', persistBounds)
+  win.on('unmaximize', persistBounds)
   win.on('enter-full-screen', () => {
+    persistBounds()
     if (platform === 'darwin') {
       win.setTitle('')
     }
     deps.onFullScreenChange?.(true)
   })
   win.on('leave-full-screen', () => {
+    persistBounds()
     if (platform === 'darwin') {
       win.setTitle(WINDOW_TITLE)
     }
@@ -304,7 +395,7 @@ export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
   })
 
   win.webContents.on('will-prevent-unload', (event) => {
-    handleWillPreventUnload(win, event, deps.isCommittedRelaunchPending())
+    handleWillPreventUnload(win, event, deps.isExitCommitted())
   })
 
   let recoveryDialog: 'crash' | 'hang' | null = null

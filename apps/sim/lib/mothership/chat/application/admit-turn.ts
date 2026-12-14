@@ -3,7 +3,6 @@ import { copilotChats, idempotencyKey } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { and, eq, isNull, sql } from 'drizzle-orm'
-import type { z } from 'zod'
 import { defineWorkspaceOperation } from '@/lib/core/application'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -15,6 +14,7 @@ import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/a
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { ChatSendSupersededError } from '@/lib/mothership/chat/application/send-superseded'
 import { withChatEffortChoice } from '@/lib/mothership/chat/intent'
+import { notAboutMeeting } from '@/lib/mothership/chat/kind'
 import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
 import { authorizeOrganizationChat } from '@/lib/mothership/chat/organization-chats'
 import {
@@ -23,7 +23,10 @@ import {
 } from '@/lib/mothership/chat/persisted-message'
 import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import type { MothershipEffort } from '@/lib/mothership/model-options'
-import { StreamRecoveryConfigSchema } from '@/lib/mothership/request/lifecycle/recovery-config'
+import {
+  persistedStreamRecoveryConfig,
+  type StreamRecoveryConfigInput,
+} from '@/lib/mothership/request/lifecycle/recovery-config'
 import {
   assertChatStreamLease,
   type ChatStreamLease,
@@ -35,7 +38,7 @@ interface AdmitTurnInput {
   executionId: string
   requestId: string
   message: UserMessageParams
-  recovery: z.input<typeof StreamRecoveryConfigSchema>
+  recovery: StreamRecoveryConfigInput
   lease: ChatStreamLease
   sendClaim: { normalizedKey: string; claimToken: string }
   notifyWorkspaceStatus: boolean
@@ -68,7 +71,8 @@ interface TurnChat {
 /**
  * Makes an admitted turn its chat's current conversation, inside the admission's transaction:
  * the chat's conversation mode follows the turn's, and a send's effort pick stays as the chat's
- * choice. A chat deleted or moved since its context was resolved is `not_found`.
+ * choice. A chat deleted or moved since its context was resolved is `not_found`, and so is a chat
+ * about a meeting for any turn but an Assistant one: it never leaves Assistant mode.
  */
 export async function moveChatToTurn(
   tx: DbTransaction,
@@ -94,7 +98,8 @@ export async function moveChatToTurn(
         chat.organizationId
           ? eq(copilotChats.organizationId, chat.organizationId)
           : isNull(copilotChats.organizationId),
-        isNull(copilotChats.deletedAt)
+        isNull(copilotChats.deletedAt),
+        turn.mode === 'assistant' ? undefined : notAboutMeeting()
       )
     )
     .returning({ model: copilotChats.model })
@@ -123,7 +128,7 @@ export const admitChatTurn = defineAuthorizedChatUseCase({
   authorizationOptions: {},
   async execute({ principal, context, input }) {
     const { userId, workspaceId, organizationId, chatId } = context
-    const recovery = StreamRecoveryConfigSchema.parse(input.recovery)
+    const recovery = persistedStreamRecoveryConfig(input.recovery)
     const request = recovery.request
     if (
       request.userId !== userId ||

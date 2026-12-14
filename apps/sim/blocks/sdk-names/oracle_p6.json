@@ -1,0 +1,17 @@
+{
+  "namespace": "oracleP6",
+  "methods": {
+    "oracle_p6_create_objects": "createObjects",
+    "oracle_p6_delete_object": "deleteObject",
+    "oracle_p6_list_activities": "listActivities",
+    "oracle_p6_list_projects": "listProjects",
+    "oracle_p6_query_objects": "queryObjects",
+    "oracle_p6_schedule_project": "scheduleProject",
+    "oracle_p6_update_objects": "updateObjects"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import { parseReadTarget } from '@/lib/mothership/tools/client/read-target'
-import { getBlock, getLatestBlock } from '@/blocks/registry'
-import type { BlockConfig } from '@/blocks/types'
+import { getBlockDisplay, getLatestBlockDisplay } from '@/blocks/display'
+import type { BlockDisplay } from '@/blocks/types'
 
 /**
  * Resolves the block a copilot `read` call targets when the path references a
@@ -9,8 +9,8 @@ import type { BlockConfig } from '@/blocks/types'
  * undefined for every other path, leaving generic read-target labeling
  * untouched.
  */
-export function getReadTargetBlock(path: string | undefined): BlockConfig | undefined {
+export function getReadTargetBlock(path: string | undefined): BlockDisplay | undefined {
   const target = parseReadTarget(path)
   if (!target) return undefined
-  return target.kind === 'block' ? getBlock(target.type) : getLatestBlock(target.type)
+  return target.kind === 'block' ? getBlockDisplay(target.type) : getLatestBlockDisplay(target.type)
 }

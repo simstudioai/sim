@@ -13,7 +13,7 @@ export function stripLegacyToolCallContent(
   return calls.map(({ input: _input, output: _output, error: _error, ...call }) => call)
 }
 
-export function stripProviderTimingContent(
+function stripProviderTimingContent(
   providerTiming: NonNullable<TraceSpan['providerTiming']>
 ): NonNullable<TraceSpan['providerTiming']> {
   return {

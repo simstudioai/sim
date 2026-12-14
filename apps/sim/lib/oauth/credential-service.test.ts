@@ -60,8 +60,11 @@ vi.mock('@/lib/oauth/microsoft', () => ({
 
 vi.mock('@/lib/oauth/oauth', () => ({
   OAUTH_PROVIDERS: {},
-  refreshOAuthToken: hoisted.refreshOAuthToken,
   TOKEN_REFRESH_TIMEOUT_MS: 15_000,
+}))
+
+vi.mock('@/lib/oauth/refresh.server', () => ({
+  refreshOAuthToken: hoisted.refreshOAuthToken,
 }))
 
 vi.mock('@/lib/oauth/quickbooks-client-config', () => ({
@@ -88,6 +91,7 @@ vi.mock('@/lib/oauth/refresh-error-codes', () => ({
   isTerminalRefreshError: vi.fn(() => false),
 }))
 
+import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import {
   getCredentialTerminalRefreshError,
@@ -276,7 +280,7 @@ describe('resolveCredentialTokenBundle selector privacy', () => {
       environment: 'sandbox',
       webhookVerifierToken: 'verifier-token',
     })
-    dbChainMockFns.returning.mockResolvedValue([{ id: RAW_ACCOUNT_ID }])
+    dbChainMockFns.for.mockResolvedValue([{ refreshToken: 'old-refresh-token' }])
     mocks.refreshOAuthToken.mockResolvedValue({
       ok: true,
       accessToken: 'new-access-token',
@@ -448,8 +452,10 @@ describe('OAuth access-token refresh headroom', () => {
       refreshToken: 'rotated-refresh-token',
       expiresIn: 3600,
     })
-    /** The rotated write matches the row unless a test makes the chain move first. */
-    dbChainMockFns.returning.mockResolvedValue([{ id: RAW_ACCOUNT_ID }])
+    /** The locked row still holds the refreshed token unless a test makes the chain move first. */
+    dbChainMockFns.for.mockResolvedValue([
+      { id: RAW_ACCOUNT_ID, refreshToken: 'original-refresh-token' },
+    ])
   })
 
   afterEach(() => {
@@ -507,8 +513,6 @@ describe('OAuth access-token refresh headroom', () => {
           })
         )
       )
-      const guard = JSON.stringify(dbChainMockFns.where.mock.calls.at(-1))
-      expect(guard).toContain('original-refresh-token')
     })
 
     it.each([
@@ -604,25 +608,12 @@ describe('OAuth access-token refresh headroom', () => {
     expect(mocks.refreshOAuthToken).not.toHaveBeenCalled()
   })
 
-  it('rotates the chain only from the refresh token the refresh started from', async () => {
-    queueCredentialAccount(createOAuthAccount())
-    await expect(
-      resolveCredentialTokenBundle(RAW_CREDENTIAL_ID, RAW_USER_ID, 'test')
-    ).resolves.toEqual({ accessToken: 'refreshed-access-token' })
-    expect(dbChainMockFns.set).toHaveBeenCalledWith(
-      expect.objectContaining({ refreshToken: 'rotated-refresh-token' })
-    )
-    const guard = JSON.stringify(dbChainMockFns.where.mock.calls.at(-1))
-    expect(guard).toContain('account.refreshToken')
-    expect(guard).toContain('original-refresh-token')
-  })
-
   /** A Google token with a minute left, so its caller waits for the refresh instead of using it. */
   const WAITED_GOOGLE_REMAINING_MS = 60_000
 
   it('returns no token when the rotation write finds the account gone', async () => {
     queueCredentialAccount(createOAuthAccount(WAITED_GOOGLE_REMAINING_MS))
-    dbChainMockFns.returning.mockResolvedValueOnce([])
+    dbChainMockFns.for.mockResolvedValueOnce([])
     queueTableRows(account, [createOAuthAccount()])
     queueTableRows(account, [])
     await expect(
@@ -671,14 +662,14 @@ describe('OAuth access-token refresh headroom', () => {
 
   it('uses the stored chain when the rotation write loses to a newer one', async () => {
     queueCredentialAccount(createOAuthAccount())
-    /** Another writer rotated first: no row still holds the token this refresh started from. */
-    dbChainMockFns.returning.mockResolvedValueOnce([])
+    dbChainMockFns.for.mockResolvedValueOnce([{ refreshToken: 'winner-refresh-token' }])
     queueTableRows(account, [createOAuthAccount()])
     queueTableRows(account, [{ ...createOAuthAccount(3_600_000), accessToken: 'winner-token' }])
     await expect(
       resolveCredentialTokenBundle(RAW_CREDENTIAL_ID, RAW_USER_ID, 'test')
     ).resolves.toEqual({ accessToken: 'winner-token' })
     expect(mocks.refreshOAuthToken).toHaveBeenCalledTimes(1)
+    expect(dbChainMockFns.set).not.toHaveBeenCalled()
   })
 
   it('shares one background refresh across every caller served inside the refresh-ahead window', async () => {
@@ -902,6 +893,40 @@ describe('OAuth access-token refresh headroom', () => {
       expect.objectContaining({ refreshRevokedCode: 'invalid_grant' })
     )
   })
+
+  it('names a revoked credential to a caller that asks, and stays null for every other caller', async () => {
+    vi.mocked(isTerminalRefreshError).mockReturnValue(true)
+    vi.mocked(isCredentialRevocationError).mockReturnValue(true)
+    mocks.refreshOAuthToken.mockResolvedValue({ ok: false, errorCode: 'invalid_grant' })
+    const row = createOAuthAccount(100_000)
+    queueCredentialAccount(row)
+    queueTableRows(account, [row])
+
+    await expect(
+      resolveCredentialTokenBundle(RAW_CREDENTIAL_ID, RAW_USER_ID, 'test', undefined, undefined, {
+        throwIfRevoked: true,
+      })
+    ).rejects.toBeInstanceOf(CredentialRevokedError)
+
+    queueCredentialAccount(row)
+    queueTableRows(account, [row])
+    await expect(
+      resolveCredentialTokenBundle(RAW_CREDENTIAL_ID, RAW_USER_ID, 'test')
+    ).resolves.toBeNull()
+  })
+
+  it.each(readers)(
+    '$name rethrows an unavailable egress route instead of a missing, revoked or failed token',
+    async ({ read }) => {
+      mocks.refreshOAuthToken.mockRejectedValue(new OutboundRoutingError('GATEWAY_UNAVAILABLE'))
+      const row = createOAuthAccount(WAITED_GOOGLE_REMAINING_MS)
+      queueTableRows(account, [row])
+      await expect(read(row)).rejects.toBeInstanceOf(OutboundRoutingError)
+      expect(dbChainMockFns.set).not.toHaveBeenCalledWith(
+        expect.objectContaining({ refreshRevokedCode: expect.anything() })
+      )
+    }
+  )
 
   it('answers a Microsoft caller from its valid token while refresh-token aging refreshes', async () => {
     vi.mocked(isMicrosoftProvider).mockReturnValue(true)

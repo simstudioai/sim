@@ -1,10 +1,16 @@
-import { LANDING_SLUG_BY_DOCS_SLUG } from '@sim/deployment-config/integration-docs'
 import { createLogger } from '@sim/logger'
-import { SIM_DOCS_URL } from '@sim/utils/site'
 import { getSessionCookie } from 'better-auth/cookies'
 import { type NextRequest, NextResponse } from 'next/server'
 import { resolveSimMcpHostPath } from '@/lib/api/mcp/host-routing'
 import { SIM_MCP_ROUTE_PATH } from '@/lib/api/mcp/urls'
+import {
+  dropSignInCookies,
+  foreignSessionMutationResponse,
+  getRequestHost,
+  isApprovedOrigin,
+  isForeignMutation,
+  isForeignSessionMutation,
+} from '@/lib/core/security/csrf'
 import { getBrowserExtensionOrigins } from '@/lib/core/security/extension'
 import { isAuthSurfacePath } from '@/lib/navigation/auth-surfaces'
 import { APP_ENTRY_PATH, isAppSurfacePath, isNoindexPath, loginHref } from '@/lib/navigation/paths'
@@ -108,6 +114,19 @@ function isEmbedPath(pathname: string): boolean {
   return true
 }
 
+/**
+ * Public endpoints that other sites' pages may post to: chat embeds, webhook triggers, and SAML
+ * responses from an identity provider. None needs the visitor's sign-in, except a protected chat,
+ * which answers such a post as signed out.
+ */
+function acceptsForeignPosts(pathname: string): boolean {
+  return (
+    isEmbedPath(pathname) ||
+    pathname.startsWith('/api/webhooks/trigger/') ||
+    pathname.startsWith('/api/auth/sso/saml2/')
+  )
+}
+
 interface CorsRule {
   match: (pathname: string) => boolean
   policy: (request: NextRequest) => CorsPolicy
@@ -147,7 +166,7 @@ const CORS_RULES: readonly CorsRule[] = [
       const requestOrigin = request.headers.get('origin')
       return {
         origin: requestOrigin || '*',
-        credentials: !!requestOrigin,
+        credentials: requestOrigin !== null && isApprovedOrigin(request, requestOrigin),
         methods: 'GET, POST, PUT, OPTIONS',
         headers: 'Content-Type, X-Requested-With',
       }
@@ -235,7 +254,11 @@ const SUSPICIOUS_UA_PATTERNS = [
 ] as const
 
 /**
- * Resolves legacy homepage aliases and authentication-based root redirects.
+ * Resolves legacy homepage aliases and authentication-based root redirects. A session cookie is
+ * only a hint, so a signed-in visitor goes to the app entry, which validates the session. Hosted
+ * deployments answer an anonymous `/` (and `/?home`, the homepage for signed-in visitors) from the
+ * public website through the root route handler; self-hosted deployments have no website and go
+ * straight to sign-in.
  */
 function handleRootPathRedirects(
   request: NextRequest,
@@ -249,16 +272,14 @@ function handleRootPathRedirects(
     return NextResponse.redirect(destination, 308)
   }
 
-  if (url.pathname !== '/' || url.searchParams.has('home')) {
-    return null
-  }
-
-  if (hasActiveSession) {
-    return NextResponse.redirect(new URL(APP_ENTRY_PATH, request.url))
-  }
+  if (url.pathname !== '/') return null
 
   if (!isHosted) {
-    return NextResponse.redirect(new URL('/login', request.url))
+    return NextResponse.redirect(new URL(hasActiveSession ? APP_ENTRY_PATH : '/login', request.url))
+  }
+
+  if (hasActiveSession && !url.searchParams.has('home')) {
+    return NextResponse.redirect(new URL(APP_ENTRY_PATH, request.url))
   }
 
   return null
@@ -344,27 +365,6 @@ function handleSecurityFiltering(request: NextRequest): NextResponse | null {
   return null
 }
 
-/** Docs slug for each old public catalog slug (`azure-ad` → `microsoft_ad`). */
-const DOCS_SLUG_BY_CATALOG_SLUG: ReadonlyMap<string, string> = new Map(
-  [...LANDING_SLUG_BY_DOCS_SLUG].map(([docsSlug, catalogSlug]) => [catalogSlug, docsSlug])
-)
-
-/**
- * The integrations catalog lives in the docs now. Old `/integrations` links, by catalog slug
- * (`google-drive`) or docs slug (`google_drive`), redirect to the matching docs page; an unknown
- * slug falls through to a 404.
- */
-function handleIntegrationCatalogRedirect(request: NextRequest): NextResponse | null {
-  const match = /^\/integrations(?:\/([^/]+))?\/?$/.exec(request.nextUrl.pathname)
-  if (!match) return null
-  const slug = match[1]
-  if (!slug) return NextResponse.redirect(`${SIM_DOCS_URL}/integrations`, 308)
-  const docsSlug =
-    DOCS_SLUG_BY_CATALOG_SLUG.get(slug) ?? (LANDING_SLUG_BY_DOCS_SLUG.has(slug) ? slug : null)
-  if (!docsSlug) return null
-  return NextResponse.redirect(`${SIM_DOCS_URL}/integrations/${docsSlug}`, 308)
-}
-
 export function proxy(request: NextRequest) {
   const url = request.nextUrl
 
@@ -385,7 +385,21 @@ export function proxy(request: NextRequest) {
     if (request.method === 'OPTIONS') {
       return buildPreflightResponse(policy)
     }
-    const response = NextResponse.next()
+    const isPublic = acceptsForeignPosts(url.pathname)
+    if (!isPublic && isForeignSessionMutation(request)) {
+      logger.warn('Refused a session request from an unapproved origin', {
+        method: request.method,
+        path: url.pathname,
+        origin: request.headers.get('origin'),
+        fetchSite: request.headers.get('sec-fetch-site'),
+      })
+      const refused = foreignSessionMutationResponse()
+      applyCorsHeaders(refused, policy)
+      return refused
+    }
+    const isAnonymous = isPublic && isForeignMutation(request)
+    if (isAnonymous) dropSignInCookies(request)
+    const response = NextResponse.next(isAnonymous ? { request } : undefined)
     applyCorsHeaders(response, policy)
     return response
   }
@@ -395,10 +409,16 @@ export function proxy(request: NextRequest) {
 
   const redirect = handleRootPathRedirects(request, hasActiveSession)
   if (redirect) {
-    // `/` answers differently per session cookie, so no shared cache may keep it.
-    redirect.headers.set('Cache-Control', 'private, no-store')
-    redirect.headers.set('Vary', 'Cookie')
+    if (url.pathname === '/') {
+      redirect.headers.set('Cache-Control', 'private, no-store')
+      redirect.headers.set('Vary', 'Cookie')
+    }
     return applyIndexingPolicy(request, redirect)
+  }
+
+  /** The root route handler sets its own headers for the website's HTML or its fallback. */
+  if (url.pathname === '/') {
+    return applyIndexingPolicy(request, handleSecurityFiltering(request) ?? NextResponse.next())
   }
 
   if (url.pathname === '/login' || url.pathname === '/signup') {
@@ -460,9 +480,6 @@ export function proxy(request: NextRequest) {
     return applyIndexingPolicy(request, response)
   }
 
-  const catalogRedirect = handleIntegrationCatalogRedirect(request)
-  if (catalogRedirect) return applyIndexingPolicy(request, catalogRedirect)
-
   const invitationRedirect = handleInvitationRedirects(request, hasActiveSession)
   if (invitationRedirect) return applyIndexingPolicy(request, invitationRedirect)
 
@@ -478,24 +495,19 @@ export function proxy(request: NextRequest) {
 }
 
 /**
- * Keeps non-production sim.ai deployments, the marketing pages of self-hosted
- * deployments, and app and utility surfaces on every deployment, out of search
- * results. A self-hosted copy of the marketing site carries whatever facts its
- * build shipped with, so only sim.ai may be indexed for them. Applies to
- * redirects too, so a signed-out crawler bounced from `/workspace/*` to `/login`
- * sees the directive.
+ * Keeps non-production sim.ai deployments, and app and utility surfaces on
+ * every deployment, out of search results. Applies to redirects too, so a
+ * signed-out crawler bounced from `/workspace/*` to `/login` sees the directive.
  *
  * `noindex` rather than a robots.txt `Disallow` is deliberate: a disallowed URL
  * can still be indexed when linked externally, and blocking the crawl stops
  * search engines from ever seeing the directive that removes pages already in
  * the index. robots.txt is excluded from this proxy's matcher so it keeps
- * serving the crawlable rules this header depends on.
+ * serving the crawlable rules this header depends on (on Sim Cloud the public
+ * website answers it).
  */
 function applyIndexingPolicy(request: NextRequest, response: NextResponse): NextResponse {
-  const host =
-    request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
-    request.headers.get('host') ||
-    request.nextUrl.host
+  const host = getRequestHost(request)
 
   const { pathname } = request.nextUrl
   if (isNonCanonicalSimHost(host) || isNoindexPath(pathname) || isAuthSurfacePath(pathname)) {
@@ -507,7 +519,7 @@ function applyIndexingPolicy(request: NextRequest, response: NextResponse): Next
 
 export const config = {
   matcher: [
-    '/', // Root path: session redirect, or the public homepage
+    '/', // Session hint and self-hosted sign-in redirects; the root route serves the rest
     '/w', // Legacy /w redirect
     '/w/:path*', // Legacy /w/* redirects
     '/workspace/:path*', // New workspace routes
@@ -517,10 +529,12 @@ export const config = {
     '/login',
     '/signup',
     '/invite/:path*', // Match invitation routes
-    // Runtime CORS. The desktop's raw upload routes and the realtime relay's document persists are
-    // left out: running the proxy makes Next buffer the body, cutting it off at its 10 MB proxy
-    // limit, and those bodies are whole files or document snapshots.
-    '/api/((?!desktop/tool/(?:import|file)$|internal/file-doc/persist$|internal/project-file-doc/[^/]+/[^/]+/persist$).*)',
-    '/((?!api/|api$|_next/static|_next/image|ingest|favicon.ico|logo/|static/|social/|enterprise/|favicon/|twitter/|robots.txt).*)',
+    // Runtime CORS. The desktop's raw upload routes, the realtime relay's document persists and a
+    // workspace source apply or plan are left out: running the proxy makes Next buffer the body,
+    // cutting it off at its 10 MB proxy limit, and those bodies are whole files, document
+    // snapshots or a workspace's source (each route caps its own body).
+    '/api/((?!desktop/tool/(?:import|file)$|internal/file-doc/persist$|internal/project-file-doc/[^/]+/[^/]+/persist$|v2/workspaces/[^/]+/source(?:/plan)?$).*)',
+    // Static public assets; Next's image optimizer fetches them without a User-Agent.
+    '/((?!api/|api$|_next/static|_next/image|ingest|favicon.ico|apple-touch-icon.png|logo/|static/|favicon/|robots.txt).*)',
   ],
 }

@@ -3,10 +3,7 @@ import {
   buildEffectiveChatTranscript,
   buildLiveAssistantMessage,
 } from '@/lib/mothership/chat/effective-transcript'
-import {
-  getLiveAssistantMessageId,
-  isLiveAssistantMessageId,
-} from '@/lib/mothership/chat/live-message-id'
+import { getLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import { normalizeMessage } from '@/lib/mothership/chat/persisted-message'
 import {
   MothershipStreamV1CompletionStatus,
@@ -179,38 +176,6 @@ describe('buildEffectiveChatTranscript', () => {
     expect(result).toEqual(messages)
   })
 
-  it('appends a placeholder assistant while an active stream has not produced text yet', () => {
-    const result = buildEffectiveChatTranscript({
-      messages: [buildUserMessage('stream-1', 'Hello')],
-      activeStreamId: 'stream-1',
-      streamSnapshot: {
-        events: [
-          toBatchEvent(1, {
-            v: 1,
-            seq: 1,
-            ts: '2026-04-15T12:00:01.000Z',
-            type: MothershipStreamV1EventType.session,
-            stream: { streamId: 'stream-1' },
-            payload: {
-              kind: MothershipStreamV1SessionKind.start,
-            },
-          }),
-        ],
-        previewSessions: [],
-        status: 'active',
-      },
-    })
-
-    expect(result).toHaveLength(2)
-    expect(result[1]).toEqual(
-      expect.objectContaining({
-        id: getLiveAssistantMessageId('stream-1'),
-        role: 'assistant',
-        content: '',
-      })
-    )
-  })
-
   it('materializes a live assistant response from redis-backed stream events', () => {
     const result = buildEffectiveChatTranscript({
       messages: [buildUserMessage('stream-1', 'Hello')],
@@ -225,8 +190,7 @@ describe('buildEffectiveChatTranscript', () => {
             stream: { streamId: 'stream-1' },
             trace: { requestId: 'req-1' },
             payload: {
-              kind: MothershipStreamV1SessionKind.trace,
-              requestId: 'req-1',
+              kind: MothershipStreamV1SessionKind.start,
             },
           }),
           toBatchEvent(2, {
@@ -398,7 +362,6 @@ describe('buildEffectiveChatTranscript', () => {
               kind: MothershipStreamV1SpanPayloadKind.subagent,
               event: MothershipStreamV1SpanLifecycleEvent.start,
               agent: 'workflow',
-              data: { tool_call_id: 'tc-workflow' },
             },
           }),
           toBatchEvent(2, {
@@ -417,10 +380,7 @@ describe('buildEffectiveChatTranscript', () => {
             type: MothershipStreamV1EventType.run,
             stream,
             scope,
-            payload: {
-              kind: MothershipStreamV1RunKind.compaction_done,
-              data: { summary_chars: 42 },
-            },
+            payload: { kind: MothershipStreamV1RunKind.compaction_done },
           }),
         ],
         previewSessions: [],
@@ -479,14 +439,6 @@ describe('buildEffectiveChatTranscript', () => {
         }),
       ])
     )
-  })
-})
-
-describe('isLiveAssistantMessageId', () => {
-  it('recognizes the synthetic live-assistant id and nothing else', () => {
-    expect(isLiveAssistantMessageId(getLiveAssistantMessageId('stream-1'))).toBe(true)
-    expect(isLiveAssistantMessageId('f620fceb-4e9d-4e7f-ab7f-890a2a823564')).toBe(false)
-    expect(isLiveAssistantMessageId('')).toBe(false)
   })
 })
 

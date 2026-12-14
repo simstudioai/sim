@@ -1,8 +1,10 @@
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   assertExcelSuccess,
   EXCEL_RANGE_OUTPUTS,
+  EXCEL_RETRY_CONFIG,
   EXCEL_VALUES_OUTPUT,
   EXCEL_WORKBOOK_PARAMS,
   excelHeaders,
@@ -18,9 +20,9 @@ import type {
 import {
   buildWorksheetRangeUrl,
   escapeODataString,
+  formatExcelGraphErrorText,
   getItemBasePath,
   getSpreadsheetWebUrl,
-  parseGraphErrorMessage,
   trimTrailingEmptyRowsAndColumns,
 } from '@/tools/microsoft_excel/utils'
 import type { ToolConfig, ToolResponseContext } from '@/tools/types'
@@ -44,20 +46,13 @@ function unquoteSheetName(sheetName: string): string {
     : sheetName
 }
 
-const EXCEL_RETRY_CONFIG = {
-  enabled: true,
-  maxRetries: 3,
-  initialDelayMs: 500,
-  maxDelayMs: 30000,
-  retryIdempotentOnly: true,
-} as const
-
 export const readTool: ToolConfig<MicrosoftExcelToolParams, MicrosoftExcelReadResponse> = {
   id: 'microsoft_excel_read',
   name: 'Read from Microsoft Excel',
   description: 'Read data from a Microsoft Excel spreadsheet',
   version: '1.0',
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  effect: 'read',
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
 
   oauth: {
     required: true,
@@ -147,7 +142,7 @@ export const readTool: ToolConfig<MicrosoftExcelToolParams, MicrosoftExcelReadRe
       const basePath = getItemBasePath(spreadsheetId, driveId)
       const rangeUrl = `${basePath}/workbook/worksheets('${encodeURIComponent(escapeODataString(firstSheetName))}')/${usedRangePath(params?.valuesOnly)}`
 
-      const rangeResp = await fetch(rangeUrl, {
+      const rangeResp = await outboundFetch(rangeUrl, {
         headers: excelHeaders({ accessToken, sessionId: params?.sessionId }),
         signal: context?.signal,
       })
@@ -158,7 +153,7 @@ export const readTool: ToolConfig<MicrosoftExcelToolParams, MicrosoftExcelReadRe
           label: 'Excel error',
           signal: context?.signal,
         })
-        const detail = parseGraphErrorMessage(rangeResp.status, rangeResp.statusText, errorText)
+        const detail = formatExcelGraphErrorText(rangeResp.status, rangeResp.statusText, errorText)
         throw new Error(
           `Failed to read worksheet "${firstSheetName}": ${detail}. Provide a range like "Sheet1!A1:B2" or just the sheet name to read the whole sheet.`
         )
@@ -258,8 +253,9 @@ export const readV2Tool: ToolConfig<MicrosoftExcelV2ToolParams, MicrosoftExcelV2
   name: 'Read from Microsoft Excel V2',
   description: 'Read data from a specific sheet in a Microsoft Excel spreadsheet',
   version: '2.0.0',
-  assistant: { effect: 'read', version: 1 },
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  effect: 'read',
+  assistant: { version: 1 },
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
 
   oauth: {
     required: true,

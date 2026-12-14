@@ -4,7 +4,7 @@ import type {
   SalesforceDeleteContactResponse,
 } from '@/tools/salesforce/types'
 import { SOBJECT_DELETE_OUTPUT_PROPERTIES } from '@/tools/salesforce/types'
-import { extractErrorMessage, getInstanceUrl, requireId } from '@/tools/salesforce/utils'
+import { extractErrorMessage, getInstanceUrl, idPathSegment } from '@/tools/salesforce/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('SalesforceContacts')
@@ -17,6 +17,7 @@ export const salesforceDeleteContactTool: ToolConfig<
   name: 'Delete Contact from Salesforce',
   description: 'Delete a contact from Salesforce CRM',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: { required: true, provider: 'salesforce' },
 
@@ -35,7 +36,7 @@ export const salesforceDeleteContactTool: ToolConfig<
   request: {
     url: (params) => {
       const instanceUrl = getInstanceUrl(params.idToken, params.instanceUrl)
-      const contactId = requireId(params.contactId, 'Contact ID')
+      const contactId = idPathSegment(params.contactId, 'Contact ID')
       return `${instanceUrl}/services/data/v59.0/sobjects/Contact/${contactId}`
     },
     method: 'DELETE',

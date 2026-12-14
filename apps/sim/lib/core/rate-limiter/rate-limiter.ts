@@ -33,10 +33,19 @@ export interface RateLimitStatus {
 }
 
 export class RateLimiter {
-  private storage: RateLimitStorageAdapter
+  private readonly injectedStorage: RateLimitStorageAdapter | undefined
 
   constructor(storage?: RateLimitStorageAdapter) {
-    this.storage = storage ?? createStorageAdapter()
+    this.injectedStorage = storage
+  }
+
+  /**
+   * Resolved on each use, never in the constructor: route modules build a
+   * limiter at module scope, which `next build` evaluates without REDIS_URL,
+   * and the factory's cached adapter follows Redis reconnects.
+   */
+  private get storage(): RateLimitStorageAdapter {
+    return this.injectedStorage ?? createStorageAdapter()
   }
 
   private getRateLimitKey(userId: string, subscription: SubscriptionInfo | null): string {
@@ -246,6 +255,15 @@ export class RateLimiter {
       remaining: result.tokensRemaining,
       resetAt: result.resetAt,
       retryAfterMs: result.retryAfterMs,
+    }
+  }
+
+  /** Empties a {@link checkRateLimitDirect} bucket. Never throws: a bucket left in place refills. */
+  async resetRateLimitDirect(storageKey: string): Promise<void> {
+    try {
+      await this.storage.resetBucket(storageKey)
+    } catch (error) {
+      logger.error('Failed to reset rate limit', { error: toError(error).message, storageKey })
     }
   }
 

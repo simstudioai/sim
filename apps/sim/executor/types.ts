@@ -11,6 +11,7 @@ import type {
   ParentIteration,
   PiiBlockOutputRedaction,
   SerializableExecutionState,
+  SideEffectPolicy,
 } from '@/executor/execution/types'
 import type {
   ResolvedSecretTraceProvenanceV1,
@@ -81,10 +82,20 @@ export type ResumeStatus = 'paused' | 'resumed' | 'failed' | 'queued' | 'resumin
 export interface PausePoint {
   contextId: string
   blockId?: string
+  /**
+   * The paused block's name as the run executed it, recorded when the pause is captured.
+   * Points persisted before names were recorded lack it; readers name those from the run's
+   * deployment version instead of the execution snapshot.
+   */
+  blockName?: string
   response: any
   registeredAt: string
   resumeStatus: ResumeStatus
+  /** The caller who resumed this point, recorded when the resume is admitted. */
+  resumedBy?: ExecutionResumer
   automaticResumeWaitingReason?: string
+  /** A copy of the waiting reason when Sim wrote it; readers return the reason only if they match. */
+  automaticResumeWaitingMessage?: string
   snapshotReady: boolean
   parallelScope?: ParallelPauseScope
   loopScope?: LoopPauseScope
@@ -107,6 +118,13 @@ export interface PausePoint {
   display?: unknown
   /** Fields a human pause asks the resumer to fill, without their default values. */
   inputFields?: PauseInputField[] | null
+  /**
+   * Default values of {@link inputFields} by field name, kept only where the block configures
+   * the default as a literal (no `<block.output>`, `<variable.name>`, or `{{ENV_VAR}}`
+   * reference), so each is the value anyone reading the workflow already sees in its editor.
+   * Scrubbed on their own; null when no field has a literal default or scrubbing is unprovable.
+   */
+  inputDefaults?: Record<string, unknown> | null
 }
 
 export interface PauseInputField {
@@ -252,6 +270,8 @@ export interface NormalizedBlockOutput {
   status?: number
   headers?: Record<string, string>
   error?: string
+  /** A failed Function's thrown message alone, without the line and code `error` leads with. */
+  errorMessage?: string
   childTraceSpans?: TraceSpan[]
   childWorkflowName?: string
   _pauseMetadata?: PauseMetadata
@@ -263,8 +283,6 @@ export const EXECUTION_CONTROL_OUTPUT_FIELD_NAMES = [
   'selectedRoute',
   '_pauseMetadata',
 ] as const
-
-export type ExecutionControlOutputFieldName = (typeof EXECUTION_CONTROL_OUTPUT_FIELD_NAMES)[number]
 
 /** Start block output key that carries trusted, server-injected run metadata. */
 export const START_BLOCK_METADATA_FIELD = 'metadata'
@@ -422,6 +440,11 @@ export interface BlockState {
   executionTime: number
   /** Encrypted candidates active in this block call. Consumers filter them to the selected value. */
   resolvedSecretTraceProvenance?: ResolvedSecretTraceProvenanceV1
+  /**
+   * A dry run answered this block, or a call it made, with a placeholder, so its output may hold
+   * made-up values; a later dry run never replays it as a recorded output (`run.mocksFrom`).
+   */
+  answeredWithPlaceholder?: true
 }
 
 /**
@@ -437,12 +460,25 @@ export interface ExecutorDelegationOrigin {
   executionId?: string
   principal?: WorkflowExecutionPrincipal
   currentWorkflow?: WorkflowExecutionAuthority
+  /** Who resumed this run from a pause; absent for a run never resumed, or resumed on a timer. */
+  resumedBy?: ExecutionResumer
+}
+
+/**
+ * The caller who resumed a paused run: their Sim user, or `null` for a caller acting for no
+ * person (a workspace API key). Operations that act as the run's person refuse a run resumed by
+ * anyone else, so a resume cannot steer them as the person who started it.
+ */
+export interface ExecutionResumer {
+  subjectUserId: string | null
 }
 
 export interface ExecutionContext {
   workflowId: string
   /** Set during a workflow test run; Agent tool calls consult it before calling the tool. */
   testHooks?: ExecutionTestHooks
+  /** Set during a dry run or workflow test; inherited by every child execution. */
+  sideEffects?: SideEffectPolicy
   workspaceId?: string
   executionId?: string
   largeValueExecutionIds?: string[]
@@ -461,6 +497,8 @@ export interface ExecutionContext {
   /** Trusted source block for saved MCP operation restrictions. */
   mcpBlockId?: string
   isDeployedContext?: boolean
+  /** Set on a run another workflow called (Workflow or custom block), which has no resume path. */
+  isChildExecution?: boolean
   enforceCredentialAccess?: boolean
   copilotToolExecution?: boolean
   /** In-flight block-output PII redaction policy (resolved `blockOutputs` stage). */
@@ -699,6 +737,13 @@ export interface ExecutionContext {
 /** A run's running model spend, and when its usage limit may next be read after a read failed. */
 export interface UnrecordedModelCost {
   total: number
+  /**
+   * The spend hold this spend is held under for a capped payer: the id of the run whose log
+   * records it, which releases the hold.
+   */
+  spendHoldId?: string
+  /** The worst cases of the run's model calls under way, held until each one settles. */
+  heldCallCost?: number
   readDeferredUntil?: number
   /** Agent turns whose journaled spend `total` already holds. */
   countedTurnIds?: Set<string>

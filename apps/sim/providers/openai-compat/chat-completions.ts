@@ -27,6 +27,7 @@ import {
 } from '@/providers/openai-compat/assistant-history'
 import { getChatCompletionConversationUsage } from '@/providers/openai-compat/conversation-usage'
 import { createOpenAICompatibleAgentEventStream } from '@/providers/openai-compat/stream-events'
+import { createChatCompletionUsageMeter } from '@/providers/openai-compat/usage-meter'
 import { executeProviderTool } from '@/providers/runtime-context'
 import { createSettledAgentEventStream } from '@/providers/stream-events'
 import { createStreamingExecution } from '@/providers/streaming-execution'
@@ -46,7 +47,6 @@ import type {
 } from '@/providers/types'
 import { ProviderError } from '@/providers/types'
 import {
-  calculateCost,
   checkForForcedToolUsageOpenAI,
   isFunctionToolCall,
   prepareToolExecution,
@@ -56,10 +56,28 @@ import {
 
 export type ChatCompletionPayload = ChatCompletionCreateParamsNonStreaming & {
   provider?: { require_parameters?: boolean }
+  /** MiniMax: return thinking on `reasoning_content` instead of `<think>` tags in `content`. */
+  reasoning_split?: boolean
+  /** Alibaba Model Studio: switches a hybrid Qwen model's thinking mode on or off. */
+  enable_thinking?: boolean
 }
 
+type ChatCompletionRequestFields = Pick<
+  ChatCompletionPayload,
+  'reasoning_effort' | 'reasoning_split' | 'enable_thinking'
+>
+
 interface ChatCompletionExecutionConfig {
-  providerId: 'baseten' | 'together' | 'fireworks' | 'openrouter' | 'nebius' | 'thinkingmachines'
+  providerId:
+    | 'baseten'
+    | 'together'
+    | 'fireworks'
+    | 'openrouter'
+    | 'nebius'
+    | 'thinkingmachines'
+    | 'minimax'
+    | 'alibaba'
+    | 'vercel-ai-gateway'
   providerName: string
   client: OpenAI
   requestedModel: string
@@ -74,8 +92,22 @@ interface ChatCompletionExecutionConfig {
   ) => Promise<ChatCompletionMessageParam[]>
   reasoningFields: readonly OpenAICompatReasoningField[]
   preserveReasoningDetails?: boolean
-  /** Together and OpenRouter account for the pending turn when their tool loop reaches its cap. */
+  /** Records the pending turn's usage in conversation history when the tool loop hits its cap. */
   recordPendingUsage?: boolean
+  /**
+   * Vendor fields sent on every model call of the request, the final ones included. A function
+   * receives whether the call streams, for hosts whose fields differ between the two.
+   */
+  requestFields?:
+    | ChatCompletionRequestFields
+    | ((call: { stream: boolean }) => ChatCompletionRequestFields)
+}
+
+function resolveRequestFields(
+  requestFields: ChatCompletionExecutionConfig['requestFields'],
+  stream: boolean
+): ChatCompletionRequestFields | undefined {
+  return typeof requestFields === 'function' ? requestFields({ stream }) : requestFields
 }
 
 /** Runs the shared Chat Completions request, tool loop and settled-stream lifecycle. */
@@ -150,6 +182,7 @@ export async function executeChatCompletionRequest(
     if (request.stream && (!tools || tools.length === 0 || !hasActiveTools)) {
       const streamingParams: ChatCompletionCreateParamsStreaming = {
         ...payload,
+        ...resolveRequestFields(config.requestFields, true),
         stream: true,
         stream_options: { include_usage: true },
       }
@@ -172,22 +205,10 @@ export async function executeChatCompletionRequest(
             providerName,
             onComplete: ({ content, usage }) => {
               output.content = content
-              output.tokens = {
-                input: usage.prompt_tokens,
-                output: usage.completion_tokens,
-                total: usage.total_tokens,
-              }
-
-              const costResult = calculateCost(
-                reportedModel,
-                usage.prompt_tokens,
-                usage.completion_tokens
-              )
-              output.cost = {
-                input: costResult.input,
-                output: costResult.output,
-                total: costResult.total,
-              }
+              const streamUsage = createChatCompletionUsageMeter(reportedModel)
+              streamUsage.record(usage)
+              output.tokens = { ...streamUsage.tokens }
+              output.cost = streamUsage.cost()
 
               finalizeTiming()
             },
@@ -197,6 +218,7 @@ export async function executeChatCompletionRequest(
       return streamingResult
     }
 
+    Object.assign(payload, resolveRequestFields(config.requestFields, false))
     const initialCallTime = Date.now()
     const originalToolChoice = payload.tool_choice
     const forcedTools = preparedTools?.forcedTools || []
@@ -217,11 +239,8 @@ export async function executeChatCompletionRequest(
     const firstResponseTime = Date.now() - initialCallTime
 
     let content = currentResponse.choices[0]?.message?.content || ''
-    const tokens = {
-      input: currentResponse.usage?.prompt_tokens || 0,
-      output: currentResponse.usage?.completion_tokens || 0,
-      total: currentResponse.usage?.total_tokens || 0,
-    }
+    const usageMeter = createChatCompletionUsageMeter(reportedModel)
+    usageMeter.record(currentResponse.usage)
     const toolCalls: FunctionCallResponse[] = []
     const toolResults: Record<string, unknown>[] = []
     const currentMessages = [...formattedMessages]
@@ -486,11 +505,7 @@ export async function executeChatCompletionRequest(
       if (currentResponse.choices[0]?.message?.content) {
         content = currentResponse.choices[0].message.content
       }
-      if (currentResponse.usage) {
-        tokens.input += currentResponse.usage.prompt_tokens || 0
-        tokens.output += currentResponse.usage.completion_tokens || 0
-        tokens.total += currentResponse.usage.total_tokens || 0
-      }
+      usageMeter.record(currentResponse.usage)
       iterationCount++
     }
 
@@ -552,11 +567,7 @@ export async function executeChatCompletionRequest(
         if (finalResponse.choices[0]?.message?.content) {
           content = finalResponse.choices[0].message.content
         }
-        if (finalResponse.usage) {
-          tokens.input += finalResponse.usage.prompt_tokens || 0
-          tokens.output += finalResponse.usage.completion_tokens || 0
-          tokens.total += finalResponse.usage.total_tokens || 0
-        }
+        usageMeter.record(finalResponse.usage)
 
         enrichLastModelSegmentFromChatCompletions(
           timeSegments,
@@ -571,6 +582,7 @@ export async function executeChatCompletionRequest(
       const finalPayload: ChatCompletionPayload = {
         model: payload.model,
         messages: [...currentMessages],
+        ...resolveRequestFields(config.requestFields, false),
       }
       if (payload.temperature !== undefined) {
         finalPayload.temperature = payload.temperature
@@ -614,11 +626,7 @@ export async function executeChatCompletionRequest(
       if (finalResponse.choices[0]?.message?.content) {
         content = finalResponse.choices[0].message.content
       }
-      if (finalResponse.usage) {
-        tokens.input += finalResponse.usage.prompt_tokens || 0
-        tokens.output += finalResponse.usage.completion_tokens || 0
-        tokens.total += finalResponse.usage.total_tokens || 0
-      }
+      usageMeter.record(finalResponse.usage)
 
       enrichLastModelSegmentFromChatCompletions(
         timeSegments,
@@ -629,14 +637,7 @@ export async function executeChatCompletionRequest(
     }
 
     if (request.stream) {
-      const accumulatedCost = calculateCost(reportedModel, tokens.input, tokens.output)
-      const toolCost = sumToolCosts(toolResults)
-      const finalCost = {
-        input: accumulatedCost.input,
-        output: accumulatedCost.output,
-        toolCost: toolCost || undefined,
-        total: accumulatedCost.total + toolCost,
-      }
+      const finalCost = usageMeter.cost(sumToolCosts(toolResults))
 
       const streamingResult = createStreamingExecution({
         model: reportedModel,
@@ -650,13 +651,13 @@ export async function executeChatCompletionRequest(
           iterations: timeSegments.filter((segment) => segment.type === 'model').length,
           timeSegments,
         },
-        initialTokens: { input: tokens.input, output: tokens.output, total: tokens.total },
+        initialTokens: { ...usageMeter.tokens },
         initialCost: finalCost,
         toolCalls: toolCalls.length > 0 ? { list: toolCalls, count: toolCalls.length } : undefined,
         streamFormat: 'agent-events-v1',
         createStream: ({ output, finalizeTiming }) => {
           output.content = content
-          output.tokens = { input: tokens.input, output: tokens.output, total: tokens.total }
+          output.tokens = { ...usageMeter.tokens }
           output.cost = finalCost
           finalizeTiming()
           return createSettledAgentEventStream(content)
@@ -673,7 +674,8 @@ export async function executeChatCompletionRequest(
     return {
       content,
       model: reportedModel,
-      tokens,
+      tokens: { ...usageMeter.tokens },
+      cost: usageMeter.cost(),
       toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
       toolResults: toolResults.length > 0 ? toolResults : undefined,
       timing: {

@@ -5,7 +5,6 @@ import { requestJson } from '@/lib/api/client/request'
 import {
   getOrganizationDataRetentionContract,
   type OrganizationDataRetention,
-  type OrganizationRetentionValues,
   type UpdateOrganizationDataRetentionBody,
   updateOrganizationDataRetentionContract,
 } from '@/lib/api/contracts/organization'
@@ -14,7 +13,6 @@ import {
   dataRetentionKeys,
 } from '@/hooks/queries/utils/data-retention-keys'
 
-export type RetentionValues = OrganizationRetentionValues
 export type DataRetentionResponse = OrganizationDataRetention
 
 async function fetchDataRetention(

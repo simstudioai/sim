@@ -1,5 +1,5 @@
 import type { GetDomainParams, GetDomainResult } from '@/tools/mailgun/types'
-import { getMailgunApiBaseUrl } from '@/tools/mailgun/utils'
+import { getMailgunApiBaseUrl, mailgunPathSegment } from '@/tools/mailgun/utils'
 import { MAILGUN_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -8,6 +8,7 @@ export const mailgunGetDomainTool: ToolConfig<GetDomainParams, GetDomainResult> 
   name: 'Mailgun Get Domain',
   description: 'Get details of a specific domain',
   version: '1.0.0',
+  effect: 'read',
   oauth: MAILGUN_CREDENTIAL_OAUTH,
 
   params: {
@@ -32,7 +33,8 @@ export const mailgunGetDomainTool: ToolConfig<GetDomainParams, GetDomainResult> 
   },
 
   request: {
-    url: (params) => `${getMailgunApiBaseUrl(params.region)}/domains/${params.domain}`,
+    url: (params) =>
+      `${getMailgunApiBaseUrl(params.region)}/domains/${mailgunPathSegment(params.domain, 'domain')}`,
     method: 'GET',
     headers: (params) => ({
       Authorization: `Basic ${Buffer.from(`api:${params.apiKey}`).toString('base64')}`,

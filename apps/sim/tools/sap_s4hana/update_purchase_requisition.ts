@@ -11,6 +11,7 @@ export const updatePurchaseRequisitionTool: InternalToolConfig<
   description:
     'Update fields on an A_PurchaseRequisitionHeader entity in SAP S/4HANA Cloud (API_PURCHASEREQ_PROCESS_SRV; deprecated since S/4HANA 2402, successor is API_PURCHASEREQUISITION_2 OData v4). Uses HTTP MERGE (OData v2 partial update) — only the fields you provide are written; existing values are preserved. Header-only — deep updates across navigations are not supported (SAP KBA 2833338); use the A_PurchaseReqnItem entity directly to modify items. If-Match defaults to a wildcard - for safe concurrent updates pass the ETag from a prior GET to avoid lost updates.',
   version: '1.0.0',
+  effect: 'write',
   params: {
     subdomain: {
       type: 'string',
@@ -115,33 +116,26 @@ export const updatePurchaseRequisitionTool: InternalToolConfig<
     data: {
       type: 'json',
       description:
-        'Null on 204 success, or OData v2 envelope with updated A_PurchaseRequisitionHeader at output.data.d',
+        'Null on 204 No Content (the usual response), or the updated A_PurchaseRequisitionHeader entity when SAP returns one',
       properties: {
-        d: {
-          type: 'json',
-          description: 'Updated A_PurchaseRequisitionHeader entity (if returned)',
+        PurchaseRequisition: {
+          type: 'string',
+          description: 'Purchase requisition number',
+        },
+        PurchaseRequisitionType: {
+          type: 'string',
+          description: 'PR document type',
           optional: true,
-          properties: {
-            PurchaseRequisition: {
-              type: 'string',
-              description: 'Purchase requisition number',
-            },
-            PurchaseRequisitionType: {
-              type: 'string',
-              description: 'PR document type',
-              optional: true,
-            },
-            PurReqnDescription: {
-              type: 'string',
-              description: 'Purchase requisition description',
-              optional: true,
-            },
-            SourceDetermination: {
-              type: 'string',
-              description: 'Source-of-supply determination flag',
-              optional: true,
-            },
-          },
+        },
+        PurReqnDescription: {
+          type: 'string',
+          description: 'Purchase requisition description',
+          optional: true,
+        },
+        SourceDetermination: {
+          type: 'boolean',
+          description: 'Source-of-supply determination flag',
+          optional: true,
         },
       },
     },

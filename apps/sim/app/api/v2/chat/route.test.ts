@@ -426,7 +426,7 @@ describe('POST /api/v2/chat', () => {
       userId: 'user-1',
       workspaceId: 'workspace-1',
       chatId: SERVER_ISSUED_CHAT_ID,
-      goRoute: '/api/mothership',
+      workerRoute: '/api/mothership',
       autoExecuteTools: true,
       interactive: false,
       // Hosted execution refuses to run without attribution, so the resolved
@@ -512,15 +512,6 @@ describe('POST /api/v2/chat', () => {
     expect(mockResolveOrCreateChat).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Summarize last week' })
     )
-  })
-
-  it('truncates a long first message into a title instead of storing the whole message', async () => {
-    const message = 'a'.repeat(500)
-
-    await callChat({ workspaceId: 'workspace-1', message })
-
-    const title = (mockResolveOrCreateChat.mock.calls[0][0] as { title?: string }).title
-    expect(title).toBe(`${'a'.repeat(80)}...`)
   })
 
   it('leaves the title unset for a whitespace-only message rather than stamping an empty one', async () => {

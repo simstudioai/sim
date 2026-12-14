@@ -13,8 +13,8 @@ import {
 import { useWorkspaceCredential } from '@/hooks/queries/credentials'
 import { oauthCredentialKeys } from '@/hooks/queries/utils/oauth-credential-keys'
 
-export const OAUTH_CREDENTIAL_LIST_STALE_TIME = 60 * 1000
-export const OAUTH_CREDENTIAL_DETAIL_STALE_TIME = 60 * 1000
+const OAUTH_CREDENTIAL_LIST_STALE_TIME = 60 * 1000
+const OAUTH_CREDENTIAL_DETAIL_STALE_TIME = 60 * 1000
 
 interface FetchOAuthCredentialsParams {
   providerId: string

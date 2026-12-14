@@ -47,6 +47,11 @@ export interface IntegrationAccessPolicy {
   /** Deployment availability by lowercased block type, projected through the viewer's visibility. */
   availability: ReadonlyMap<string, IntegrationAvailabilityResponse>
   credentialGroupsEnabled: boolean
+  /**
+   * Organization Search is on for the workspace's organization and open to the viewer. This only
+   * hides the block; its use cases still refuse an organization without Search on the server.
+   */
+  organizationSearchEnabled: boolean
   groupConfig?: PermissionGroupConfig | null
 }
 
@@ -56,6 +61,7 @@ interface IntegrationAccessPolicyInput {
   availability: readonly IntegrationAvailabilityResponse[]
   visibility: BlockVisibilityState | null
   credentialGroupsEnabled: boolean
+  organizationSearchEnabled: boolean
   groupConfig?: PermissionGroupConfig | null
 }
 
@@ -65,6 +71,7 @@ export function createIntegrationAccessPolicy({
   availability,
   visibility,
   credentialGroupsEnabled,
+  organizationSearchEnabled,
   groupConfig,
 }: IntegrationAccessPolicyInput): IntegrationAccessPolicy {
   return {
@@ -77,6 +84,7 @@ export function createIntegrationAccessPolicy({
       ])
     ),
     credentialGroupsEnabled,
+    organizationSearchEnabled,
     groupConfig,
   }
 }
@@ -99,6 +107,10 @@ export function resolveIntegrationAccess(
 ): IntegrationAccess {
   const normalizedBlockType = blockType.toLowerCase()
   if (normalizedBlockType === 'credential_group' && !policy.credentialGroupsEnabled) {
+    return 'denied'
+  }
+  // Organization Search runs only in an organization that has Search, for one of its members.
+  if (normalizedBlockType === 'organization' && !policy.organizationSearchEnabled) {
     return 'denied'
   }
   const state = policy.availability.get(normalizedBlockType)?.state

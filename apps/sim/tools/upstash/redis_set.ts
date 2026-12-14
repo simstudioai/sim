@@ -1,6 +1,7 @@
 import { UPSTASH_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import type { UpstashRedisSetParams, UpstashRedisSetResponse } from '@/tools/upstash/types'
+import { upstashInteger, upstashPathSegment } from '@/tools/upstash/utils'
 
 export const upstashRedisSetTool: ToolConfig<UpstashRedisSetParams, UpstashRedisSetResponse> = {
   id: 'upstash_redis_set',
@@ -8,6 +9,7 @@ export const upstashRedisSetTool: ToolConfig<UpstashRedisSetParams, UpstashRedis
   description:
     'Set the value of a key in Upstash Redis with an optional expiration time in seconds.',
   version: '1.0.0',
+  effect: 'write',
   oauth: UPSTASH_CREDENTIAL_OAUTH,
 
   params: {
@@ -45,9 +47,9 @@ export const upstashRedisSetTool: ToolConfig<UpstashRedisSetParams, UpstashRedis
 
   request: {
     url: (params) => {
-      const base = `${params.restUrl}/set/${encodeURIComponent(params.key)}`
+      const base = `${params.restUrl}/set/${upstashPathSegment(params.key, 'key')}`
       if (params.ex) {
-        return `${base}?EX=${params.ex}`
+        return `${base}?EX=${upstashInteger(params.ex, 'ex')}`
       }
       return base
     },

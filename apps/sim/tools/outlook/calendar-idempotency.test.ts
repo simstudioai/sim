@@ -70,18 +70,6 @@ describe('outlook_calendar_create_event transactionId', () => {
     expect(String(body.transactionId).length).toBeLessThanOrEqual(GRAPH_TRANSACTION_ID_MAX_LENGTH)
   })
 
-  it('leaves the rest of the event body intact', () => {
-    const body = buildBody(tool, {
-      ...eventParams(),
-      location: 'Room 1',
-      _context: { ...CONTEXT },
-    })
-
-    expect(body.subject).toBe('Standup')
-    expect(body.location).toEqual({ displayName: 'Room 1' })
-    expect(body.start).toEqual({ dateTime: '2026-06-03T10:00:00', timeZone: 'UTC' })
-  })
-
   it('falls back to a fresh transactionId and warns when the execution identity is incomplete', () => {
     const incomplete = { executionId: 'exec-1' }
     const first = buildBody(tool, { ...eventParams(), _context: { ...incomplete } })

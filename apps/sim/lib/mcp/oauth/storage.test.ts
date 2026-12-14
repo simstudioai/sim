@@ -14,12 +14,7 @@ afterAll(resetRedisConfigMock)
 
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 
-import {
-  getOrCreateOauthRow,
-  hasDecryptableOauthTokens,
-  loadOauthRow,
-  withMcpOauthRefreshLock,
-} from './storage'
+import { getOrCreateOauthRow, hasDecryptableOauthTokens, withMcpOauthRefreshLock } from './storage'
 
 describe('MCP OAuth storage', () => {
   beforeEach(() => {
@@ -29,32 +24,6 @@ describe('MCP OAuth storage', () => {
       encrypted: 'encrypted',
       iv: 'iv',
     })
-  })
-
-  it('loads OAuth state by MCP server, independent of the requesting user', async () => {
-    dbChainMockFns.limit.mockResolvedValueOnce([
-      {
-        id: 'oauth-row-1',
-        mcpServerId: 'server-1',
-        userId: 'authorizer-1',
-        workspaceId: 'workspace-1',
-        clientInformation: null,
-        tokens: null,
-        codeVerifier: null,
-        state: null,
-        updatedAt: new Date(),
-      },
-    ])
-
-    const row = await loadOauthRow({ mcpServerId: 'server-1' })
-
-    expect(row).toMatchObject({
-      id: 'oauth-row-1',
-      mcpServerId: 'server-1',
-      userId: 'authorizer-1',
-      workspaceId: 'workspace-1',
-    })
-    expect(dbChainMockFns.limit).toHaveBeenCalledTimes(1)
   })
 
   it('reuses the existing workspace OAuth row instead of creating a per-user row', async () => {

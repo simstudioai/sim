@@ -1,8 +1,8 @@
+import type { CanonicalModeOverrides } from '@sim/workflow-code/catalog/canonical-index'
 import {
   type ForkRemapKind,
   scanWorkflowReferences,
 } from '@/lib/workflows/references/remap-references'
-import type { CanonicalModeOverrides } from '@/lib/workflows/subblocks/visibility'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 /** A block reduced to what the reference scanner reads (incl. canonical context for detection). */
@@ -22,10 +22,7 @@ interface ScannerBlock {
  * of being cleared). The resolver is irrelevant here (every reference is detected regardless
  * of mapping), so a null resolver is passed.
  */
-export function collectReferencedResourceIds(
-  blocks: ScannerBlock[],
-  kind: ForkRemapKind
-): Set<string> {
+function collectReferencedResourceIds(blocks: ScannerBlock[], kind: ForkRemapKind): Set<string> {
   const ids = new Set<string>()
   for (const reference of scanWorkflowReferences(blocks, () => null).references) {
     if (reference.kind === kind) ids.add(reference.sourceId)

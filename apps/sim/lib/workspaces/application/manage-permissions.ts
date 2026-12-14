@@ -19,9 +19,9 @@ import {
 import { readTeammatePage } from '@/lib/workspaces/permissions/roster'
 import {
   getEffectiveWorkspacePermission,
-  getWorkspacePermissionsForViewer,
   getWorkspaceWithOwner,
 } from '@/lib/workspaces/permissions/utils'
+import { getWorkspacePermissionsForViewer } from '@/lib/workspaces/permissions/viewer'
 import { getPublicWorkspaceMember } from '@/lib/workspaces/public-queries'
 
 export interface ReadWorkspacePermissionsInput {

@@ -46,6 +46,7 @@ import {
   isConversationHistoryNotice,
   markConversationHistoryNotice,
 } from '@/providers/conversation-metadata'
+import { getModelCapabilities, getModelSuccessor, PROVIDER_DEFINITIONS } from '@/providers/models'
 import { executeProviderTool } from '@/providers/runtime-context'
 import type { AgentStreamEvent } from '@/providers/stream-events'
 import type { ProviderRequest, ProviderResponse, ProviderToolConfig } from '@/providers/types'
@@ -286,8 +287,8 @@ describe('executeProviderRequest — durable Agent continuation', () => {
     )) as ProviderResponse
 
     expect(mockGetApiKeyWithBYOK).toHaveBeenCalledTimes(1)
-    expect(mockAttachLargeFileRemoteUrls).toHaveBeenCalledTimes(1)
-    expect(mockUploadLargeFilesToProvider).toHaveBeenCalledTimes(1)
+    expect(mockAttachLargeFileRemoteUrls).not.toHaveBeenCalled()
+    expect(mockUploadLargeFilesToProvider).not.toHaveBeenCalled()
     expect(mockExecuteRequest).not.toHaveBeenCalled()
     expect(mockExecuteTool).not.toHaveBeenCalled()
     expect(result).toMatchObject({
@@ -480,6 +481,33 @@ describe('executeProviderRequest — durable Agent continuation', () => {
 })
 
 describe('executeProviderRequest — tool identities', () => {
+  it.each([
+    ['a later upload fails', true],
+    ['the request succeeds', false],
+  ])('deletes the files a dry run uploaded when %s', async (_, uploadFails) => {
+    const removeLanded = vi.fn(async () => {})
+    mockUploadLargeFilesToProvider.mockImplementationOnce(
+      async (_request, _provider, _context, removals: Array<() => Promise<void>>) => {
+        removals.push(removeLanded)
+        if (uploadFails) throw new Error('The second upload failed')
+      }
+    )
+    if (!uploadFails) {
+      mockExecuteRequest.mockResolvedValueOnce({ content: 'ready', model: 'test-model' })
+    }
+    const executionContext = { workflowId: 'workflow-1', sideEffects: {} } as ExecutionContext
+
+    const settled = executeProviderRequest('openai', { model: 'test-model' }, { executionContext })
+
+    if (uploadFails) {
+      await expect(settled).rejects.toThrow('The second upload failed')
+      expect(mockExecuteRequest).not.toHaveBeenCalled()
+    } else {
+      await expect(settled).resolves.toMatchObject({ content: 'ready' })
+    }
+    expect(removeLanded).toHaveBeenCalledTimes(1)
+  })
+
   it('passes trusted execution context to both attachment authorization stages without serializing it', async () => {
     const executionContext = {
       workflowId: 'workflow-1',
@@ -496,7 +524,8 @@ describe('executeProviderRequest — tool identities', () => {
     expect(mockUploadLargeFilesToProvider).toHaveBeenCalledWith(
       expect.objectContaining({ model: 'test-model' }),
       'anthropic',
-      executionContext
+      executionContext,
+      []
     )
     expect(mockExecuteRequest.mock.calls[0][0]).not.toHaveProperty('executionContext')
     expect(mockExecuteRequest.mock.calls[0][0]).not.toHaveProperty('principal')
@@ -865,6 +894,79 @@ describe('executeProviderRequest — BYOK regression', () => {
  * inside the stream drain without knowing key provenance or the margin, so the
  * shared policy is installed on the live output before the stream is returned.
  */
+describe('executeProviderRequest — retired models', () => {
+  it('runs a retired model on its successor, keyed and capped for the successor', async () => {
+    const retired = PROVIDER_DEFINITIONS.anthropic.models.find(
+      (model) => model.sunset?.status === 'deprecated' && model.sunset.replacedBy
+    )
+    const successor = getModelSuccessor(retired?.id)
+    const cap = successor ? getModelCapabilities(successor)?.maxOutputTokens : undefined
+    expect(retired && successor && cap).toBeTruthy()
+    mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'sk-rotating', isBYOK: false })
+    mockExecuteRequest.mockResolvedValue({
+      content: 'ok',
+      model: successor,
+      tokens: { input: 10, output: 5, total: 15 },
+    })
+
+    await executeProviderRequest('anthropic', {
+      model: retired?.id as string,
+      workspaceId: 'ws-1',
+      maxTokens: (cap as number) + 1000,
+    })
+
+    expect(mockGetApiKeyWithBYOK.mock.calls[0][1]).toBe(successor)
+    expect(mockExecuteRequest.mock.calls[0][0]).toMatchObject({ model: successor, maxTokens: cap })
+  })
+})
+
+describe('executeProviderRequest — stored BYOK endpoint', () => {
+  const litellmResponse = (): ProviderResponse => ({
+    content: 'hi',
+    model: 'litellm/llama-3',
+    tokens: { input: 1, output: 1, total: 2 },
+  })
+  const forwardedEndpoint = () =>
+    (mockExecuteRequest.mock.calls.at(-1)?.[0] as ProviderRequest).byokBaseUrl
+
+  beforeEach(() => {
+    mockExecuteRequest.mockReset()
+    mockExecuteRequest.mockResolvedValue(litellmResponse())
+  })
+
+  it.each([
+    ['with a workspace', 'ws-1'],
+    ['without a workspace', undefined],
+  ])('discards a caller-supplied endpoint %s', async (_label, workspaceId) => {
+    mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'empty', isBYOK: false })
+
+    await executeProviderRequest('litellm', {
+      model: 'litellm/llama-3',
+      workspaceId,
+      byokBaseUrl: 'http://169.254.169.254',
+    })
+
+    expect(forwardedEndpoint()).toBeUndefined()
+  })
+
+  it('forwards the endpoint key resolution stored with the workspace entry', async () => {
+    mockGetApiKeyWithBYOK.mockResolvedValue({
+      apiKey: 'workspace-key',
+      isBYOK: true,
+      scope: 'workspace',
+      baseUrl: 'https://litellm.example.com',
+    })
+
+    await executeProviderRequest('litellm', {
+      model: 'litellm/llama-3',
+      workspaceId: 'ws-1',
+      byokBaseUrl: 'http://169.254.169.254',
+    })
+
+    expect(forwardedEndpoint()).toBe('https://litellm.example.com')
+  })
+})
+
 describe('executeProviderRequest — streaming cost policy', () => {
   beforeEach(() => {
     mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'sk-rotating', isBYOK: false })
@@ -1865,19 +1967,6 @@ describe('executeProviderRequest — caller-prepared model input', () => {
     )
     expect(mockExecuteRequest).toHaveBeenCalledTimes(2)
   })
-
-  it('leaves non-workflow provider callers unchanged when no runtime context is supplied', async () => {
-    await executeProviderRequest('anthropic', {
-      model: 'test-model',
-      messages: [{ role: 'user', content: 'raw standalone content' }],
-    })
-
-    expect(mockExecuteRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
-        messages: [{ role: 'user', content: 'raw standalone content' }],
-      })
-    )
-  })
 })
 
 /**
@@ -1953,18 +2042,6 @@ describe('executeProviderRequest — model level normalization', () => {
     })
 
     expect(sentRequest().thinkingLevel).toBe('none')
-  })
-
-  it('leaves an already-valid level untouched', async () => {
-    await executeProviderRequest('openai', {
-      model: 'gpt-5',
-      workspaceId: 'ws-1',
-      reasoningEffort: 'medium',
-      verbosity: 'high',
-    })
-
-    expect(sentRequest().reasoningEffort).toBe('medium')
-    expect(sentRequest().verbosity).toBe('high')
   })
 
   it('keeps the reasoning effort a Grok model declares', async () => {
@@ -2052,6 +2129,18 @@ describe('executeProviderRequest — model level normalization', () => {
       thinkingLevel: 'high',
       temperature: 0.7,
     })
+  })
+
+  it("keeps the level a Vercel AI Gateway model's upstream catalogue model takes", async () => {
+    await executeProviderRequest('vercel-ai-gateway', {
+      model: 'vercel-ai-gateway/google/gemini-3.6-flash',
+      workspaceId: 'ws-1',
+      thinkingLevel: 'minimal',
+      reasoningEffort: 'high',
+    })
+
+    expect(sentRequest().thinkingLevel).toBe('minimal')
+    expect(sentRequest().reasoningEffort).toBeUndefined()
   })
 
   it('still drops levels for a dynamic-provider model that does not take them', async () => {

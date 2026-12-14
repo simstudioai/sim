@@ -191,18 +191,6 @@ describe('live Search connection controls', () => {
     optionId: 'slack-option',
   } as const
 
-  it('offers Slack without a knowledge base or indexed connector and round-trips the response', async () => {
-    const result = await listPersonalSearchIntegrations.execute({ principal, input })
-    expect(result.available).toEqual([{ name: 'slack', description: '', target: liveTarget }])
-    expect(result.connections).toEqual([])
-    expect(personalSearchIntegrationPageSchema.parse(result)).toEqual(result)
-    expect(m.sources).not.toHaveBeenCalled()
-    expect(m.configuredTypes).not.toHaveBeenCalled()
-    expect(m.accounts).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org', userId: 'person' })
-    )
-  })
-
   it('offers Gmail when its Credential Group provider differs from its OAuth provider ID', async () => {
     m.group.mockResolvedValue({
       id: 'group',

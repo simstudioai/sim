@@ -3,7 +3,7 @@ import { createSortParams } from '@/lib/url-state'
 import type { ResourceListPreferenceConfig } from '@/stores/resource-list-preferences'
 
 /** Sortable knowledge base columns, matching the `Resource.Options` sort menu. */
-export const KNOWLEDGE_SORT_COLUMNS = [
+const KNOWLEDGE_SORT_COLUMNS = [
   'name',
   'documents',
   'tokens',

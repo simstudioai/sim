@@ -1,7 +1,10 @@
+import { isEmbeddingProviderAllowed } from '@sim/deployment-config/env-capabilities'
 import { createLogger } from '@sim/logger'
 import { parseRetryAfter } from '@sim/utils/retry'
 import { z } from 'zod'
 import { env } from '@/lib/core/config/env'
+import { getAllowedModelProvidersFromEnv } from '@/lib/core/config/env-flags'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { ProviderCapacityDeferredError } from '@/lib/core/rate-limiter/provider-capacity-error'
 import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { EmbeddingConfigurationError } from '@/lib/embeddings/configuration-error'
@@ -91,11 +94,14 @@ export function resolveImageExtractionModel(): string {
 
 /**
  * The workspace's Gemini key, then the deployment's, exactly as knowledge
- * embeddings resolve; `null` when neither exists.
+ * embeddings resolve; `null` when neither exists, or when
+ * `ALLOWED_MODEL_PROVIDERS` leaves Google out, which keeps every Gemini media
+ * read (knowledge-base images, Copilot audio and video) off the deployment.
  */
 export async function resolveGeminiImageKey(
   workspaceId: string | null | undefined
 ): Promise<{ apiKey: string; isBYOK: boolean } | null> {
+  if (!isEmbeddingProviderAllowed('gemini', getAllowedModelProvidersFromEnv())) return null
   try {
     return await resolveProviderKey('gemini', workspaceId)
   } catch (error) {
@@ -219,7 +225,7 @@ export async function requestGeminiImageExtraction(input: {
   maxOutputTokens: number
   signal: AbortSignal
 }): Promise<GeminiImageExtractionResponse> {
-  const response = await fetch(
+  const response = await outboundFetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(input.model)}:generateContent`,
     {
       method: 'POST',

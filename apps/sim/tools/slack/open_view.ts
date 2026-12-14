@@ -8,6 +8,7 @@ export const slackOpenViewTool: ToolConfig<SlackOpenViewParams, SlackOpenViewRes
   description:
     'Open a modal view in Slack using a trigger_id from an interaction payload. Used to display forms, confirmations, and other interactive modals.',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -37,10 +38,10 @@ export const slackOpenViewTool: ToolConfig<SlackOpenViewParams, SlackOpenViewRes
     },
     triggerId: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-or-llm',
       description:
-        'Exchange a trigger to post to the user. Obtained from an interaction payload (e.g., slash command, button click)',
+        'Exchange a trigger to post to the user. Obtained from an interaction payload (e.g., slash command, button click). Provide this or interactivityPointer.',
     },
     interactivityPointer: {
       type: 'string',
@@ -75,6 +76,10 @@ export const slackOpenViewTool: ToolConfig<SlackOpenViewParams, SlackOpenViewRes
 
       if (params.interactivityPointer) {
         body.interactivity_pointer = params.interactivityPointer.trim()
+      }
+
+      if (!body.trigger_id && !body.interactivity_pointer) {
+        throw new Error('Provide a Trigger ID or an Interactivity Pointer')
       }
 
       return body

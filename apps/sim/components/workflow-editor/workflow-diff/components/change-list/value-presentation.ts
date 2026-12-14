@@ -15,7 +15,7 @@ export type SubBlockPresentationKind =
   | 'json'
   | 'display'
 
-export interface StructuredValueRow {
+interface StructuredValueRow {
   /** Unmasked comparison identity; never use this value as a React key or render it. */
   key: string
   cells: Record<string, unknown>

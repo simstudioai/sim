@@ -3,6 +3,7 @@ import { isRecordLike, omit } from '@sim/utils/object'
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { persistedContentBlockSchema } from '@/lib/api/contracts/copilot-messages'
 import { assertKnownSizeWithinLimit } from '@/lib/core/utils/stream-limits'
+import { notAboutMeeting } from '@/lib/mothership/chat/kind'
 import { stripToolResultOutput } from '@/lib/mothership/chat/persisted-message'
 import { DATA_DRAIN_LIMITS } from '@/ee/data-drains/lib/limits'
 import {
@@ -22,6 +23,8 @@ import type { Cursor, DrainSource, SourcePageInput } from '@/ee/data-drains/lib/
  * The transcript no longer lives on `copilot_chats.messages` — it is assembled
  * per page from the normalized `copilot_messages` table, so `messages` is the
  * ordered list of message `content` objects rather than the DB column.
+ *
+ * A chat about a meeting can quote what only its participants may read, so it is never exported.
  *
  * External conversation bindings are internal routing metadata and are not
  * exported.
@@ -79,6 +82,7 @@ async function* pages(input: SourcePageInput): AsyncIterable<CopilotChatRow[]> {
             eq(copilotChats.organizationId, input.organizationId)
           )
         ),
+        notAboutMeeting(),
         timeCursorStabilityBound(copilotChats.createdAt),
         cursorClause
       ),

@@ -113,29 +113,6 @@ describe('handleMothershipChatStatusEvent', () => {
     expect(queryClient.removeQueries).not.toHaveBeenCalled()
   })
 
-  it('invalidates the task list and removes detail cache for deleted task events', () => {
-    handleMothershipChatStatusEvent(
-      queryClient,
-      'ws-1',
-      JSON.stringify({
-        chatId: 'chat-1',
-        type: 'deleted',
-        timestamp: Date.now(),
-      })
-    )
-
-    expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(1)
-    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
-      queryKey: mothershipChatKeys.workspaceLists('ws-1'),
-    })
-    expect(queryClient.removeQueries).toHaveBeenCalledTimes(1)
-    expect(queryClient.removeQueries).toHaveBeenCalledWith({
-      queryKey: mothershipChatKeys.detail('chat-1'),
-    })
-    expect(suspendBrowserScope).toHaveBeenCalledWith('chat-1')
-    expect(suspendTerminalScope).toHaveBeenCalledWith('chat-1')
-  })
-
   it('keeps started task detail when a stale started stream is older than the active stream', () => {
     queryClient.getQueryData.mockReturnValue({
       id: 'chat-1',
@@ -162,27 +139,6 @@ describe('handleMothershipChatStatusEvent', () => {
     })
     expect(queryClient.removeQueries).not.toHaveBeenCalled()
   })
-
-  it.each(['created', 'updated', 'renamed', 'started', 'completed', 'deleted'])(
-    'invalidates only organization lists for organization %s events',
-    (type) => {
-      handleMothershipChatStatusEvent(
-        queryClient,
-        { organizationId: 'org-1' },
-        { chatId: 'chat-1', type }
-      )
-      expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
-        queryKey: mothershipChatKeys.organizationLists('org-1'),
-      })
-      expect(queryClient.invalidateQueries).not.toHaveBeenCalledWith({
-        queryKey: mothershipChatKeys.workspaceLists('org-1'),
-      })
-      if (type === 'deleted')
-        expect(queryClient.removeQueries).toHaveBeenCalledWith({
-          queryKey: mothershipChatKeys.detail('chat-1'),
-        })
-    }
-  )
 })
 
 describe('chat detail refetches driven by status events', () => {

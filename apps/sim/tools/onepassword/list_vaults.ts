@@ -12,6 +12,7 @@ export const listVaultsTool: InternalToolConfig<
   name: '1Password List Vaults',
   description: 'List all vaults accessible by the Connect token or Service Account',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     connectionMode: {
@@ -94,7 +95,7 @@ export const listVaultsTool: InternalToolConfig<
           items: { type: 'number', description: 'Number of items in the vault' },
           type: {
             type: 'string',
-            description: 'Vault type (USER_CREATED, PERSONAL, or EVERYONE)',
+            description: 'Vault type (USER_CREATED, PERSONAL, EVERYONE, TRANSFER, or UNSUPPORTED)',
           },
           createdAt: { type: 'string', description: 'Creation timestamp', optional: true },
           updatedAt: { type: 'string', description: 'Last update timestamp', optional: true },

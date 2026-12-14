@@ -1,5 +1,4 @@
-import type { rateLimitBucket } from '@sim/db/schema'
-import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
+import { resetDbChainMock } from '@sim/testing'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -17,7 +16,6 @@ vi.mock('@/lib/core/rate-limiter/storage/factory', () => ({
 }))
 
 import { waitForProviderAdmission } from '@/lib/core/rate-limiter/provider-admission'
-import { DbTokenBucket } from '@/lib/core/rate-limiter/storage/db-token-bucket'
 import { retryWithExponentialBackoff } from '@/lib/knowledge/documents/utils'
 
 const INPUT = {
@@ -35,6 +33,8 @@ describe('provider admission', () => {
     setEnv({
       KB_CONFIG_RERANK_REQUESTS_PER_MINUTE: undefined,
       KB_CONFIG_HOSTED_RERANK_REQUESTS_PER_MINUTE: undefined,
+      KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE: undefined,
+      KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE: undefined,
     })
     getCooldownUntil.mockResolvedValue(null)
     consumeTokens.mockResolvedValue({ allowed: true, tokensRemaining: 1, resetAt: new Date() })
@@ -55,7 +55,7 @@ describe('provider admission', () => {
       ])
       expect(reservations[0].cost).toBe(50)
       /** Enough burst for every concurrent document to start a batch; the rate still governs throughput. */
-      expect(reservations[1].config).toMatchObject({ maxTokens: 64, refillRate: 10 })
+      expect(reservations[1].config).toMatchObject({ maxTokens: 64, refillRate: 5_000 / 60 })
       expect(options.cooldownKeys).toHaveLength(2)
     }
   })
@@ -110,6 +110,36 @@ describe('provider admission', () => {
     ])
   })
 
+  it.each(['openai', 'bedrock', 'ollama'])(
+    'lets an explicit env budget override the %s embedding default',
+    async (providerId) => {
+      setEnv({
+        KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE: '120',
+        KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE: '6000',
+      })
+      await waitForProviderAdmission({ ...INPUT, providerId })
+      expect(consumeTokens.mock.calls[0][0]).toMatchObject([
+        {
+          key: `provider:embedding:${providerId}:hashed-credential:tokens`,
+          config: { maxTokens: 6_000, refillRate: 100 },
+        },
+        {
+          key: `provider:embedding:${providerId}:hashed-credential:requests`,
+          config: { maxTokens: 64, refillRate: 2 },
+        },
+      ])
+    }
+  )
+
+  /** A request that fans out into several provider calls must spend one request per call. */
+  it('charges a fan-out in full even when it is wider than the burst', async () => {
+    setEnv({ KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE: '1' })
+    await waitForProviderAdmission({ ...INPUT, requestCost: 8 })
+    const requests = consumeTokens.mock.calls[0][0][1]
+    expect(requests.cost).toBe(8)
+    expect(requests.config).toMatchObject({ maxTokens: 8, refillRate: 1 / 60 })
+  })
+
   it('caps the hosted burst when the configured minute budget is smaller', async () => {
     setEnv({ KB_CONFIG_HOSTED_RERANK_REQUESTS_PER_MINUTE: '1' })
     await waitForProviderAdmission({
@@ -141,7 +171,7 @@ describe('provider admission', () => {
   )
 
   it.each([
-    { operation: 'embedding', providerId: 'openai', maxTokens: 64, refillRate: 10 },
+    { operation: 'embedding', providerId: 'openai', maxTokens: 64, refillRate: 5_000 / 60 },
     { operation: 'ocr', providerId: 'mistral', maxTokens: 2, refillRate: 1 },
     { operation: 'rerank', providerId: 'another-provider', maxTokens: 2, refillRate: 1 },
   ] as const)('preserves the $operation budget for $providerId', async (fixture) => {
@@ -157,48 +187,6 @@ describe('provider admission', () => {
       maxTokens: fixture.maxTokens,
       refillRate: fixture.refillRate,
     })
-  })
-
-  it('sustains 600 hosted reranks per minute through the real bucket refill calculation', async () => {
-    const input = {
-      ...INPUT,
-      operation: 'rerank' as const,
-      providerId: 'cohere',
-      isHostedCredential: true,
-      maxWaitMs: 1,
-    }
-    let stored: { key: string; tokens: string; lastRefillAt: Date } | undefined
-    dbChainMockFns.values.mockImplementation((row) => {
-      stored ??= { ...(row as typeof rateLimitBucket.$inferSelect) }
-      return { onConflictDoNothing: vi.fn().mockResolvedValue(undefined) }
-    })
-    dbChainMockFns.limit.mockImplementation(async () => [stored])
-    dbChainMockFns.set.mockImplementation((values) => {
-      Object.assign(stored!, values)
-      return { where: vi.fn().mockResolvedValue(undefined) }
-    })
-    const bucket = new DbTokenBucket()
-    /** The single-dimension refill arithmetic the atomic statement mirrors in SQL. */
-    consumeTokens.mockImplementation(async ([reservation]) => {
-      const result = await bucket.consumeTokens(
-        reservation.key,
-        reservation.cost,
-        reservation.config
-      )
-      return { allowed: result.allowed, retryAfterMs: result.retryAfterMs ?? 0 }
-    })
-
-    for (let request = 0; request < 16; request++) await waitForProviderAdmission(input)
-    await expect(waitForProviderAdmission(input)).rejects.toMatchObject({ retryAfterMs: 1000 })
-    for (let second = 0; second < 60; second++) {
-      await vi.advanceTimersByTimeAsync(1000)
-      for (let request = 0; request < 10; request++) await waitForProviderAdmission(input)
-      await expect(waitForProviderAdmission(input)).rejects.toMatchObject({ retryAfterMs: 1000 })
-    }
-    expect(stored?.tokens).toBe('0')
-    expect(new Set(consumeTokens.mock.calls.map(([reservations]) => reservations[0].key))).toEqual(
-      new Set(['provider:rerank:cohere:hashed-credential:requests'])
-    )
   })
 
   it('stops waiting immediately when the caller aborts', async () => {
@@ -229,16 +217,19 @@ describe('provider admission', () => {
     await waitForProviderAdmission({ ...INPUT, bulk: true })
     const [reservations, options] = consumeTokens.mock.calls[0]
     expect(reservations).toMatchObject([
-      { key: 'provider:embedding:openai:hashed-credential:tokens', config: { maxTokens: 600_000 } },
+      {
+        key: 'provider:embedding:openai:hashed-credential:tokens',
+        config: { maxTokens: 1_000_000 },
+      },
       { key: 'provider:embedding:openai:hashed-credential:requests', config: { maxTokens: 64 } },
       {
         key: 'provider:embedding:openai:hashed-credential:bulk:tokens',
         cost: 50,
-        config: { maxTokens: 540_000, refillRate: 9_000 },
+        config: { maxTokens: 900_000, refillRate: 15_000 },
       },
       {
         key: 'provider:embedding:openai:hashed-credential:bulk:requests',
-        config: { maxTokens: 57, refillRate: 9 },
+        config: { maxTokens: 57, refillRate: 75 },
       },
     ])
     expect(options.cooldownKeys).toEqual([
@@ -303,8 +294,8 @@ describe('provider admission', () => {
     })
     expect(consumeTokens).not.toHaveBeenCalled()
   })
-  it('does not interpret a failed rate_limit_bucket query as a reason to retry provider work', async () => {
-    consumeTokens.mockRejectedValue(new Error('rate_limit_bucket database unavailable'))
+  it('does not interpret a failed rate-limit storage call as a reason to retry provider work', async () => {
+    consumeTokens.mockRejectedValue(new Error('rate-limit storage unavailable'))
     const operation = vi.fn(() => waitForProviderAdmission(INPUT))
     await expect(retryWithExponentialBackoff(operation, { maxRetries: 3 })).rejects.toMatchObject({
       retryable: false,

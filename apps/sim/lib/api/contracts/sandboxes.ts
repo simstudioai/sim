@@ -26,7 +26,7 @@ export const sandboxBuildStatusSchema = z.enum(['pending', 'building', 'ready', 
  * have no build to report, so the UI swaps the build-status chip for a note
  * about the per-execution install cost.
  */
-export const sandboxStrategySchema = z.enum(['prebuilt', 'runtime'])
+const sandboxStrategySchema = z.enum(['prebuilt', 'runtime'])
 
 /**
  * A structural payload guard, NOT the product limit.
@@ -53,7 +53,7 @@ export const sandboxNameSchema = z
   .min(1, 'Name is required')
   .max(64, 'Name must be 64 characters or fewer')
 
-export const sandboxSchema = z.object({
+const sandboxSchema = z.object({
   id: z.string(),
   name: z.string(),
   language: sandboxLanguageSchema,
@@ -76,7 +76,7 @@ export const sandboxSchema = z.object({
 export type Sandbox = z.output<typeof sandboxSchema>
 
 /** A dependency or system-package line the server refused, addressed to its submitted row. */
-export const sandboxDependencyIssueSchema = z.object({
+const sandboxDependencyIssueSchema = z.object({
   line: z.number().int().positive(),
   value: z.string(),
   reason: z.string(),
@@ -84,11 +84,9 @@ export const sandboxDependencyIssueSchema = z.object({
 
 export type SandboxDependencyIssue = z.output<typeof sandboxDependencyIssueSchema>
 
-export const sandboxIssueFieldSchema = z.enum(['dependencies', 'systemPackages'])
+const sandboxIssueFieldSchema = z.enum(['dependencies', 'systemPackages'])
 
-export type SandboxIssueField = z.output<typeof sandboxIssueFieldSchema>
-
-export const sandboxValidationErrorSchema = z.object({
+const sandboxValidationErrorSchema = z.object({
   error: z.string(),
   issueField: sandboxIssueFieldSchema,
   issues: z.array(sandboxDependencyIssueSchema),
@@ -105,7 +103,7 @@ const sandboxResourceParamsSchema = z.object({
   sandboxId: z.string().min(1, 'sandboxId is required'),
 })
 
-export const createSandboxBodySchema = z.object({
+const createSandboxBodySchema = z.object({
   name: sandboxNameSchema,
   language: sandboxLanguageSchema,
   /** One entry per submitted line, comments and blanks included, so rejections keep their row. */
@@ -116,7 +114,7 @@ export const createSandboxBodySchema = z.object({
 
 export type CreateSandboxBody = z.input<typeof createSandboxBodySchema>
 
-export const updateSandboxBodySchema = z
+const updateSandboxBodySchema = z
   .object({
     name: sandboxNameSchema.optional(),
     language: sandboxLanguageSchema.optional(),

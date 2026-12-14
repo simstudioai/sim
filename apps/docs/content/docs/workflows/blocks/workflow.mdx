@@ -42,6 +42,10 @@ Child workflows use their own configured blocks and tools. Workspace credentials
 
 A child failure raises an error in the parent. Connect the Workflow block's error port to recover; a normal downstream step is not a failure handler.
 
+## Approvals and async waits
+
+A child can't pause yet. If it reaches a Human block or a Wait block with **Async** on, the Workflow block fails with an error naming the child and that block, so the parent never carries on as if the child had finished. Put approvals and async waits in the parent workflow. A Wait block with **Async** off works as usual in a child. Custom blocks fail the same way, without naming the source workflow's blocks.
+
 ## Drafts and deployments
 
 | Badge | Meaning |

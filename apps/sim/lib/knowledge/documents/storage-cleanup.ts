@@ -11,7 +11,10 @@ import {
   sameResourceScope,
 } from '@/lib/core/resource-scope'
 import type { DbOrTx } from '@/lib/db/types'
-import { checkpointIo } from '@/lib/knowledge/documents/processing-checkpoint-io'
+import {
+  checkpointIo,
+  isMissingStorageObject,
+} from '@/lib/knowledge/documents/processing-checkpoint-io'
 import { KNOWLEDGE_STORAGE_CLEANUP_EVENT } from '@/lib/knowledge/documents/storage-cleanup-event'
 import { deleteFile } from '@/lib/uploads/core/storage-service'
 import { deleteFileMetadataByIdentity, getFileMetadataByKeys } from '@/lib/uploads/server/metadata'
@@ -145,15 +148,6 @@ export async function enqueueKnowledgeStorageCleanup(
   return eventIds
 }
 
-function isMissingObject(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false
-  return (
-    ('code' in error && (error.code === 'ENOENT' || error.code === 'NoSuchKey')) ||
-    ('name' in error && error.name === 'NoSuchKey') ||
-    ('statusCode' in error && error.statusCode === 404)
-  )
-}
-
 /**
  * Keep the active binding locked until deletion finishes: registration/restoration
  * and document creation lock this same row. Failed I/O rolls back the tombstone,
@@ -218,7 +212,7 @@ export const cleanupKnowledgeStorage: OutboxHandler = async (rawPayload, context
         await deleteFile({ key: payload.key, context: 'knowledge-base', signal })
       } catch (error) {
         signal.throwIfAborted()
-        if (!isMissingObject(error)) throw error
+        if (!isMissingStorageObject(error)) throw error
       }
     }
     signal.throwIfAborted()

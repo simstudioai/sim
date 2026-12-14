@@ -160,7 +160,7 @@ export interface SourceConfigRejection {
 }
 
 /** The knowledge base a connector operation targets, already authorized by the caller. */
-export interface ConnectorKnowledgeBase {
+interface ConnectorKnowledgeBase {
   id: string
   name: string
   workspaceId: string | null
@@ -363,6 +363,7 @@ export async function performCreateKnowledgeConnector(
   if (accessToken !== null) {
     const validationContext = {
       ...tokenContext,
+      isSearchIndex: kb.isSearchIndex === true,
       mirrorsSourceAcls: accessMode === 'admin',
       ...(accessMode === 'members' ? PER_MEMBER_LISTING_CONTEXT : {}),
     }

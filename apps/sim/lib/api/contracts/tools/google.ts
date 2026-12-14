@@ -1,26 +1,26 @@
 import { z } from 'zod'
-import type { ContractBodyInput, ContractJsonResponse } from '@/lib/api/contracts/types'
+import type { ContractBodyInput } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { RawFileInputArraySchema } from '@/lib/uploads/utils/file-schemas'
 
-export const googleAccessTokenSchema = z.string().min(1, 'Access token is required')
-export const gmailMessageIdSchema = z.string().min(1, 'Message ID is required')
+const googleAccessTokenSchema = z.string().min(1, 'Access token is required')
+const gmailMessageIdSchema = z.string().min(1, 'Message ID is required')
 
-export const gmailMessageBodySchema = z.object({
+const gmailMessageBodySchema = z.object({
   accessToken: googleAccessTokenSchema,
   messageId: gmailMessageIdSchema,
 })
 
-export const gmailLabelBodySchema = gmailMessageBodySchema.extend({
+const gmailLabelBodySchema = gmailMessageBodySchema.extend({
   labelIds: z.string().min(1, 'At least one label ID is required'),
 })
 
-export const gmailMoveBodySchema = gmailMessageBodySchema.extend({
+const gmailMoveBodySchema = gmailMessageBodySchema.extend({
   addLabelIds: z.string().min(1, 'At least one label to add is required'),
   removeLabelIds: z.string().optional().nullable(),
 })
 
-export const gmailMailBodySchema = z.object({
+const gmailMailBodySchema = z.object({
   accessToken: googleAccessTokenSchema,
   to: z.string().min(1, 'Recipient email is required'),
   subject: z.string().optional().nullable(),
@@ -34,7 +34,7 @@ export const gmailMailBodySchema = z.object({
   attachments: RawFileInputArraySchema.optional().nullable(),
 })
 
-export const gmailEditDraftBodySchema = gmailMailBodySchema.extend({
+const gmailEditDraftBodySchema = gmailMailBodySchema.extend({
   draftId: z.string().min(1, 'Draft ID is required'),
 })
 
@@ -128,15 +128,3 @@ export type GmailMoveBody = ContractBodyInput<typeof gmailMoveContract>
 export type GmailRemoveLabelBody = ContractBodyInput<typeof gmailRemoveLabelContract>
 export type GmailSendBody = ContractBodyInput<typeof gmailSendContract>
 export type GmailUnarchiveBody = ContractBodyInput<typeof gmailUnarchiveContract>
-
-export type GmailAddLabelResponse = ContractJsonResponse<typeof gmailAddLabelContract>
-export type GmailArchiveResponse = ContractJsonResponse<typeof gmailArchiveContract>
-export type GmailDeleteResponse = ContractJsonResponse<typeof gmailDeleteContract>
-export type GmailDraftResponse = ContractJsonResponse<typeof gmailDraftContract>
-export type GmailEditDraftResponse = ContractJsonResponse<typeof gmailEditDraftContract>
-export type GmailMarkReadResponse = ContractJsonResponse<typeof gmailMarkReadContract>
-export type GmailMarkUnreadResponse = ContractJsonResponse<typeof gmailMarkUnreadContract>
-export type GmailMoveResponse = ContractJsonResponse<typeof gmailMoveContract>
-export type GmailRemoveLabelResponse = ContractJsonResponse<typeof gmailRemoveLabelContract>
-export type GmailSendResponse = ContractJsonResponse<typeof gmailSendContract>
-export type GmailUnarchiveResponse = ContractJsonResponse<typeof gmailUnarchiveContract>

@@ -1,13 +1,14 @@
 import path from 'node:path'
-import { SIM_SITE_URL } from '@sim/utils/site'
+import { INTEGRATION_DOCS_PATHS } from '@sim/deployment-config/integration-docs'
+import { isTruthyEnv } from '@sim/utils/coerce'
+import { SIM_DOCS_URL, SIM_SITE_URL } from '@sim/utils/site'
 import type { NextConfig } from 'next'
-import { env, isTruthy } from './lib/core/config/env'
+import { env } from './lib/core/config/env'
 import { isDev } from './lib/core/config/env-flags'
 import {
   FILE_DELIVERY_CSP_PATH_PATTERN,
   getChatEmbedCSPPolicy,
   getMainCSPPolicy,
-  getWorkflowExecutionCSPPolicy,
 } from './lib/core/security/csp'
 
 /**
@@ -18,7 +19,7 @@ import {
  */
 function platformFixturesBuildValue(): '1' | '' {
   if (process.env.SIM_PLATFORM_FIXTURES !== '1') return ''
-  if (isTruthy(env.DOCKER_BUILD)) {
+  if (isTruthyEnv(env.DOCKER_BUILD)) {
     throw new Error(
       'SIM_PLATFORM_FIXTURES=1 builds example data that renders with no sign-in; a production image cannot carry it'
     )
@@ -34,13 +35,13 @@ const nextConfig: NextConfig = {
   // Safe here since this repo's source is already fully public on GitHub -
   // no additional exposure versus Next's default (disabled to avoid leaking
   // source on the client).
-  productionBrowserSourceMaps: true,
+  productionBrowserSourceMaps: !isTruthyEnv(env.NEXT_BUILD_SKIP_SOURCE_MAPS),
   turbopack: {
     root: path.join(import.meta.dirname, '../..'),
   },
   images: {
     formats: ['image/avif', 'image/webp'],
-    /** Allowed `quality` values for next/image: the app-wide default only. */
+    /** Allowed `quality` values for next/image; 75 is the app-wide default. */
     qualities: [75],
     remotePatterns: [
       {
@@ -69,42 +70,12 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'lh3.googleusercontent.com',
       },
-      // Brand logo domain if configured
-      ...(process.env.NEXT_PUBLIC_BRAND_LOGO_URL
-        ? (() => {
-            try {
-              return [
-                {
-                  protocol: 'https' as const,
-                  hostname: new URL(process.env.NEXT_PUBLIC_BRAND_LOGO_URL!).hostname,
-                },
-              ]
-            } catch {
-              return []
-            }
-          })()
-        : []),
-      // Brand favicon domain if configured
-      ...(process.env.NEXT_PUBLIC_BRAND_FAVICON_URL
-        ? (() => {
-            try {
-              return [
-                {
-                  protocol: 'https' as const,
-                  hostname: new URL(process.env.NEXT_PUBLIC_BRAND_FAVICON_URL!).hostname,
-                },
-              ]
-            } catch {
-              return []
-            }
-          })()
-        : []),
     ],
   },
   typescript: {
-    ignoreBuildErrors: isTruthy(env.DOCKER_BUILD) || isTruthy(env.NEXT_BUILD_SKIP_TYPE_CHECK),
+    ignoreBuildErrors: isTruthyEnv(env.DOCKER_BUILD) || isTruthyEnv(env.NEXT_BUILD_SKIP_TYPE_CHECK),
   },
-  output: isTruthy(env.DOCKER_BUILD) ? 'standalone' : undefined,
+  output: isTruthyEnv(env.DOCKER_BUILD) ? 'standalone' : undefined,
   serverExternalPackages: [
     '@1password/sdk',
     'ws',
@@ -112,6 +83,7 @@ const nextConfig: NextConfig = {
     '@e2b/code-interpreter',
     'e2b',
     '@daytona/sdk',
+    '@kubernetes/client-node',
     '@earendil-works/pi-ai',
     '@earendil-works/pi-coding-agent',
     /**
@@ -182,15 +154,8 @@ const nextConfig: NextConfig = {
      * 5.4x faster restarts and ~1.9x less memory. Cold compile with an empty
      * cache is unchanged (~32s either way) — the cache only pays back on restart.
      *
-     * This is deliberately NOT the same decision as `turbopackFileSystemCacheForBuild`
-     * below. That one is measured-harmful for `next build`; this one is
-     * measured-beneficial for `next dev`. It was previously `false`, but that was
-     * incidental — it was introduced by a landing-page redesign (#5408) whose
-     * description never mentions Turbopack, caching, or dev performance, and it
-     * is not covered by the #6078 build A/B cited below.
-     *
      * The cache is unbounded on disk (an abandoned one reached 78 GB here), so
-     * `scripts/prune-turbopack-cache.ts` is chained into every `dev` script to cap it.
+     * `scripts/prune-turbopack-cache.mts` is chained into every `dev` script to cap it.
      * A *corrupted* cache can abort Turbopack outright ("Cache corruption
      * detected: checksum mismatch") rather than falling back — it depends whether
      * the damaged region is read. `bun run dev:clean` and restart is the fix.
@@ -203,16 +168,8 @@ const nextConfig: NextConfig = {
      */
     turbopackFileSystemCacheForDev: true,
     /**
-     * Turbopack's persistent build cache (beta) stays off — it is a net loss at
-     * this app's size. A controlled A/B on a byte-identical module graph (PR
-     * #6078) measured compile at 113s with it off, 162s cold with it on, and 360s
-     * warm: the cache made the same build 3.2x slower. It also grew 5.1 GB ->
-     * 12 GB across two runs of an unchanged tree, so a cache degrades the longer
-     * it lives. Restoring across commits is separately undocumented-as-supported
-     * (vercel/next.js#87283 reports stale HTML from a cache built elsewhere).
-     *
-     * The explicit pin is load-bearing: 16.3.0 flipped this default to true for
-     * stable (vercel/next.js#94616), so dropping it re-enables the slower cache.
+     * Off, explicitly: Next enables it by default, and a CI build compiles code its cache has
+     * never seen, so it only pays for writing the cache back (15-37s) on a disk that is discarded.
      */
     turbopackFileSystemCacheForBuild: false,
     /**
@@ -242,7 +199,6 @@ const nextConfig: NextConfig = {
       '@radix-ui/react-dropdown-menu',
       '@radix-ui/react-popover',
       '@radix-ui/react-select',
-      '@radix-ui/react-tabs',
       '@radix-ui/react-checkbox',
       '@radix-ui/react-switch',
       '@radix-ui/react-slider',
@@ -307,10 +263,6 @@ const nextConfig: NextConfig = {
         headers: [
           { key: 'Cross-Origin-Embedder-Policy', value: 'unsafe-none' },
           { key: 'Cross-Origin-Opener-Policy', value: 'unsafe-none' },
-          {
-            key: 'Content-Security-Policy',
-            value: getWorkflowExecutionCSPPolicy(),
-          },
         ],
       },
       {
@@ -318,20 +270,16 @@ const nextConfig: NextConfig = {
         headers: [
           { key: 'Cross-Origin-Embedder-Policy', value: 'unsafe-none' },
           { key: 'Cross-Origin-Opener-Policy', value: 'unsafe-none' },
-          {
-            key: 'Content-Security-Policy',
-            value: getWorkflowExecutionCSPPolicy(),
-          },
         ],
       },
       {
-        // Exclude Vercel internal resources and static assets from strict COOP, Google Drive Picker
-        // and the /demo Cal.com booking embed to prevent 'refused to connect' / slow-load issues.
+        // Exclude Vercel internal resources and static assets from strict COOP, and Google Drive
+        // Picker to prevent 'refused to connect' / slow-load issues.
         // The pages an OAuth popup can land on are excluded too: `same-origin` would disown the
         // popup from its opener, leaving it not reliably script-closable and reporting `closed`
         // for a live window.
         source:
-          '/((?!_next|_vercel|api|favicon.ico|w/.*|workspace|api/tools/drive|demo|oauth-error|oauth/chat-complete).*)',
+          '/((?!_next|_vercel|api|favicon.ico|w/.*|workspace|api/tools/drive|oauth-error|oauth/chat-complete).*)',
         headers: [
           {
             key: 'Cross-Origin-Opener-Policy',
@@ -342,9 +290,12 @@ const nextConfig: NextConfig = {
       {
         // COEP stays on by default - a new route is cross-origin isolated unless
         // it is named here. The exemptions are the app surfaces that embed
-        // credentialed third parties (Drive Picker, Vercel resources). The
-        // trailing `|$` exempts the root path, which serves the public homepage.
-        source: '/((?!_next|_vercel|api|favicon.ico|w/.*|workspace/.*|api/tools/drive|$).*)',
+        // credentialed third parties (Drive Picker, Vercel resources), the
+        // enterprise claim and GitHub knowledge setup pages (which kept the
+        // exemption the marketing segments they share gave them), and the root
+        // path (the trailing `|$`), which serves the public website's HTML.
+        source:
+          '/((?!_next|_vercel|api|favicon.ico|w/.*|workspace/.*|api/tools/drive|enterprise|knowledge|$).*)',
         headers: [
           {
             key: 'Cross-Origin-Embedder-Policy',
@@ -353,8 +304,8 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // For main app routes, Google Drive Picker, the OAuth popup pages,
-        // and Vercel resources - use permissive policies. The popup pages match their opener's
+        // For main app routes, Google Drive Picker, the OAuth popup pages, and Vercel resources -
+        // use permissive policies. The popup pages match their opener's
         // value so the two stay in one browsing-context group.
         source:
           '/(w/.*|workspace.*|api/tools/drive|oauth-error|oauth/chat-complete|_next/.*|_vercel/.*)',
@@ -416,7 +367,7 @@ const nextConfig: NextConfig = {
         ],
       },
       // Apply security headers to routes not handled by middleware runtime CSP
-      // Middleware handles: /, /login, /signup, /workspace/*
+      // Middleware handles /login, /signup and /workspace/*; the root route sets its own headers
       // Exclude chat routes which have their own permissive embed headers
       {
         source: '/((?!workspace|chat|extension(?:/|$)|login|signup|$).*)',
@@ -568,101 +519,95 @@ const nextConfig: NextConfig = {
     /** Bare `/o` names no organization, so it resolves like the app entry. */
     redirects.push({ source: '/o', destination: '/home', permanent: false })
 
-    // Legacy integration slug: the incident.io block's display name was fixed
-    // from `incidentio` to `incident.io`, which moved its catalog slug. The
-    // proxy then sends the catalog slug on to its docs page.
-    redirects.push({
-      source: '/integrations/incidentio',
-      destination: '/integrations/incident-io',
-      permanent: true,
-    })
-
     /**
-     * Legacy integration slug: the SAP block's display name was fixed from
-     * `SAP S/4HANA` to `SAP S4HANA`, which moved its catalog slug.
-     */
-    redirects.push({
-      source: '/integrations/sap-s-4hana',
-      destination: '/integrations/sap-s4hana',
-      permanent: true,
-    })
-
-    /**
-     * Legacy integration slug: the Cal.com block's display name briefly
-     * shipped as `CalCom` before being fixed to `Cal Com`/`Cal.com`, which
-     * moved its catalog slug from `calcom` to `cal-com`.
-     */
-    redirects.push({
-      source: '/integrations/calcom',
-      destination: '/integrations/cal-com',
-      permanent: true,
-    })
-
-    /**
-     * Stray crawler/artifact URLs picked up in an external SEO audit — no
-     * page ever existed at these paths, but they were indexed or linked
-     * somewhere with junk characters/casing. Send them home instead of 404.
-     * The public site's own retired URLs live in its redirect ledger.
+     * Model pages moved to the docs at the same paths, generated from the
+     * catalog by `scripts/generate-model-docs.ts`. Pages that changed on the
+     * way get their own rules ahead of the wildcard (first match wins), so
+     * every indexed URL lands on its page in one hop: the interactive pricing
+     * calculator and token counter became reference pages, and the
+     * gpt-5-vs-claude-sonnet-4-5 comparison lands on GPT-5's own page, since
+     * both models are retired and their comparisons were dropped.
      */
     redirects.push(
       {
-        source: '/$',
-        destination: '/',
+        source: '/models/pricing-calculator',
+        destination: `${SIM_DOCS_URL}/models/pricing`,
         permanent: true,
       },
       {
-        source: '/&',
-        destination: '/',
+        source: '/models/token-counter',
+        destination: `${SIM_DOCS_URL}/models/tokens`,
         permanent: true,
       },
       {
-        source: '/homepage',
-        destination: '/',
+        source: '/models/compare/gpt-5-vs-claude-sonnet-4-5',
+        destination: `${SIM_DOCS_URL}/models/openai/gpt-5`,
         permanent: true,
       },
       {
-        source: '/logo',
-        destination: '/',
+        source: '/models',
+        destination: `${SIM_DOCS_URL}/models`,
         permanent: true,
       },
       {
-        source: '/en-US',
-        destination: '/',
+        source: '/models/:path*',
+        destination: `${SIM_DOCS_URL}/models/:path*`,
         permanent: true,
       }
     )
 
     /**
-     * Indexed 404s from an external SEO audit. The capability paths read as
-     * tool/feature pages and map to the integrations catalog; the rest have no
-     * closer successor than the homepage.
-     *
-     * `/security` is deliberately excluded: security.txt advertises it as the
-     * RFC 9116 `Policy` URI, so a permanent redirect to marketing would both
-     * mislead that link and shadow a real policy page added later.
+     * The website's integration pages moved to the docs, which document every integration from the
+     * same catalog. Each address the website answered, by catalog slug, docs slug or retired slug,
+     * lands on its page in one hop; anything else under `/integrations` lands on the docs index.
      */
     redirects.push(
-      ...['read', 'research', 'scrape'].map((slug) => ({
-        source: `/${slug}`,
-        destination: '/integrations',
+      {
+        source: '/integrations',
+        destination: `${SIM_DOCS_URL}/integrations`,
+        permanent: true,
+      },
+      ...Array.from(INTEGRATION_DOCS_PATHS, ([slug, docsPath]) => ({
+        source: `/integrations/${slug}`,
+        destination: `${SIM_DOCS_URL}${docsPath}`,
         permanent: true,
       })),
-      ...['actions', 'crawl', 'fast'].map((slug) => ({
-        source: `/${slug}`,
-        destination: '/',
+      {
+        source: '/integrations/:path*',
+        destination: `${SIM_DOCS_URL}/integrations`,
         permanent: true,
-      }))
+      }
     )
 
     return redirects
   },
   async rewrites() {
-    return [
-      {
-        source: '/favicon.ico',
-        destination: '/icon.svg',
-      },
-    ]
+    return {
+      afterFiles: [
+        {
+          source: '/favicon.ico',
+          destination: '/icon.svg',
+        },
+      ],
+      /**
+       * Runs only once no page, route or file matched. On Sim Cloud the load balancer sends the
+       * public website's known paths to the website and everything else here, so a mistyped
+       * website address lands on a path the platform has no page for: on a Sim Cloud host
+       * (`sim.ai` and its subdomains, as `isHosted` reads them; Next matches the `Host` header,
+       * lowercased and without its port, anchored) it gets the website's 404 page from
+       * `app/website-not-found/route.ts`. Other hosts keep the platform's not-found page, and so
+       * do `/api` (programs expect the platform's answer), `/_next` (stale build assets) and the
+       * signed-in app's surfaces (`/home`, `/workspace`, `/o`, as `isAppSurfacePath` lists them).
+       * Headers set above and in `proxy.ts` for the original path still apply to the response.
+       */
+      fallback: [
+        {
+          source: '/:path((?!(?:api|_next|home|workspace|o)(?:/|$)).*)',
+          has: [{ type: 'host', value: '(?:[a-z0-9-]+\\.)*sim\\.ai' }],
+          destination: '/website-not-found',
+        },
+      ],
+    }
   },
 }
 

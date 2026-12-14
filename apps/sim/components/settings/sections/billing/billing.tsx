@@ -26,7 +26,7 @@ import { CreditUsageSection } from '@/components/settings/sections/billing/compo
 import { UsageLimitField } from '@/components/settings/sections/billing/components/usage-limit-field/usage-limit-field'
 import { useSession, useSubscription } from '@/lib/auth/client'
 import { ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
-import { CREDIT_MULTIPLIER, formatCreditCost } from '@/lib/billing/credits/conversion'
+import { formatCreditCost } from '@/lib/billing/credits/conversion'
 import { formatInvoiceAmount, getInvoiceStatusBadge } from '@/lib/billing/invoices'
 import {
   getCoveredUsage,
@@ -35,10 +35,9 @@ import {
   isOnDemandOffDisabled,
 } from '@/lib/billing/on-demand'
 import {
+  formatMonthlyPlanPrice,
   getDisplayPlanName,
-  getPlanTierCredits,
   getPlanTierDollars,
-  getPlanWeeklyRefreshDollars,
   isEnterprise,
   isFree,
   isPaid,
@@ -47,8 +46,10 @@ import {
 } from '@/lib/billing/plan-helpers'
 import { getSubscriptionPermissions } from '@/lib/billing/subscription-permissions'
 import {
+  getSubscriptionWeeklyRefreshDollars,
   hasPaidSubscriptionStatus,
   hasUsableSubscriptionAccess,
+  isTrialingSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -58,6 +59,7 @@ import {
   useUpdateGeneralSetting,
 } from '@/hooks/queries/general-settings'
 import {
+  useEndProTrial,
   useInvoices,
   useOpenBillingPortal,
   useSubscriptionData,
@@ -65,6 +67,12 @@ import {
 } from '@/hooks/queries/subscription'
 
 const logger = createLogger('Billing')
+
+function getPeriodEndLabel(isCancelledAtPeriodEnd: boolean, isTrialing: boolean): string {
+  if (isCancelledAtPeriodEnd) return 'Access until'
+  if (isTrialing) return 'Free trial ends'
+  return 'Next billing date'
+}
 
 /** The signed-in user's personal plan, usage, and invoices. */
 export function Billing() {
@@ -89,6 +97,7 @@ export function Billing() {
   const { data: session } = useSession()
   const betterAuthSubscription = useSubscription()
   const openBillingPortal = useOpenBillingPortal()
+  const endProTrial = useEndProTrial()
 
   const upgradeWorkspaceId = subscriptionData?.data?.upgradeWorkspaceId
   const upgradeHref = upgradeWorkspaceId ? buildUpgradeHref() : null
@@ -123,7 +132,7 @@ export function Billing() {
    */
   const { data: invoicesData } = useInvoices({ context: 'user' })
 
-  const planIncludedAmount = getPlanTierCredits(subscription.plan) / CREDIT_MULTIPLIER
+  const planIncludedAmount = subscriptionData?.data?.includedUsage ?? 0
   const effectiveUsageLimit = usage.limit
   const effectiveCurrentUsage = usage.current
 
@@ -156,6 +165,10 @@ export function Billing() {
     covered,
   })
 
+  const hasUsablePaidAccess = subscription.isPaid
+    ? hasUsableSubscriptionAccess(subscription.status, isBlocked)
+    : false
+
   const permissions = getSubscriptionPermissions(
     {
       isFree: subscription.isFree,
@@ -164,15 +177,20 @@ export function Billing() {
       isEnterprise: subscription.isEnterprise,
       isPaid: subscription.isPaid,
       isOrgScoped: false,
+      isEnterpriseSelfServe: false,
+      hasUsableAccess: hasUsablePaidAccess,
       plan: subscription.plan,
       status: subscription.status,
     },
     { isTeamAdmin: true, userRole: 'owner' }
   )
 
-  const hasUsablePaidAccess = subscription.isPaid
-    ? hasUsableSubscriptionAccess(subscription.status, isBlocked)
-    : false
+  /** A failed payment or an open dispute pauses the plan's usage. */
+  const hasPaymentProblem = subscription.isPaid && !hasUsablePaidAccess
+  const paymentProblemLabel =
+    subscriptionData?.data?.billingBlockedReason === 'dispute'
+      ? 'Usage is paused while a payment dispute is open. Contact support to resolve it'
+      : 'Payment failed. Update your payment method to resume usage'
 
   const isTogglingOnDemand = updateUserLimit.isPending
 
@@ -198,7 +216,7 @@ export function Billing() {
   }
 
   const handleOpenBillingPortal = () => {
-    if (!permissions.canEditUsageLimit) {
+    if (!permissions.canManageBilling) {
       toast.error("Can't manage payment method", {
         description: 'Only organization admins can manage billing.',
       })
@@ -213,7 +231,7 @@ export function Billing() {
   }
 
   const handleCancelSubscription = async () => {
-    if (!permissions.canEditUsageLimit) {
+    if (!permissions.canManageBilling) {
       toast.error("Can't cancel subscription", {
         description: 'Only organization admins can cancel the subscription.',
       })
@@ -235,7 +253,7 @@ export function Billing() {
   }
 
   const handleRestoreSubscription = async () => {
-    if (!permissions.canEditUsageLimit) {
+    if (!permissions.canManageBilling) {
       toast.error("Can't restore subscription", {
         description: 'Only organization admins can restore the subscription.',
       })
@@ -277,12 +295,13 @@ export function Billing() {
       : 'Billed through AWS Marketplace'
     : subscription.isEnterprise
       ? 'Custom pricing'
-      : `$${getPlanTierDollars(subscription.plan)} per user/month, ${billingPeriod}`
+      : `${formatMonthlyPlanPrice(getPlanTierDollars(subscription.plan), subscriptionData.data.billingInterval === 'year')}/month, ${billingPeriod}`
 
   const periodEnd = subscriptionData.data.periodEnd ?? null
   const isCancelledAtPeriodEnd = subscriptionData.data.cancelAtPeriodEnd === true
 
-  const weeklyRefreshDollars = getPlanWeeklyRefreshDollars(subscription.plan)
+  const isTrialing = isTrialingSubscription(subscription)
+  const weeklyRefreshDollars = getSubscriptionWeeklyRefreshDollars(subscription)
 
   const invoices = (invoicesData?.invoices ?? []).map((invoice) => ({
     id: invoice.id,
@@ -293,10 +312,10 @@ export function Billing() {
     url: invoice.hostedInvoiceUrl ?? invoice.invoicePdf,
   }))
 
-  const canManageBilling = permissions.canEditUsageLimit
+  const canManageBilling = permissions.canManageBilling
   const canExplorePlans = permissions.showUpgradePlans
   const showUsageLimit = subscription.isPaid && !subscription.isEnterprise
-  const showOnDemand = hasUsablePaidAccess && !subscription.isEnterprise
+  const showOnDemand = hasUsablePaidAccess && !subscription.isEnterprise && !isTrialing
 
   const explorePlansLabel = 'Explore personal plans'
 
@@ -336,7 +355,7 @@ export function Billing() {
       {showUsageLimit && (
         <UsageLimitField
           currentLimit={usage.limit}
-          minimumLimit={getPlanTierDollars(subscription.plan)}
+          minimumLimit={planIncludedAmount}
           canEdit={permissions.canEditUsageLimit}
           context='user'
         />
@@ -359,18 +378,14 @@ export function Billing() {
                   </span>
                 </Tooltip.Trigger>
                 <Tooltip.Content className='max-w-[260px]'>
-                  <p>
-                    {
-                      "Your usage is above your plan's included amount, so on-demand can't be turned off yet. It turns off once usage drops below it — at the latest when your billing period resets."
-                    }
-                  </p>
+                  <p>{"Can't be turned off until your usage is back within your plan."}</p>
                 </Tooltip.Content>
               </Tooltip.Root>
             ) : (
               <Switch
                 id='on-demand-usage'
                 checked={isOnDemandActive}
-                disabled={isTogglingOnDemand || !canManageBilling}
+                disabled={isTogglingOnDemand || !permissions.canEditUsageLimit}
                 onCheckedChange={handleToggleOnDemand}
               />
             )}
@@ -405,11 +420,33 @@ export function Billing() {
             {periodEnd && (
               <div className='flex items-center justify-between'>
                 <span className='text-[var(--text-body)] text-small'>
-                  {isCancelledAtPeriodEnd ? 'Access until' : 'Next billing date'}
+                  {getPeriodEndLabel(isCancelledAtPeriodEnd, isTrialing)}
                 </span>
                 <span className='text-[var(--text-muted)] text-small'>
                   {new Date(periodEnd).toLocaleDateString()}
                 </span>
+              </div>
+            )}
+
+            {isTrialing && canManageBilling && !isCancelledAtPeriodEnd && (
+              <div className='flex items-center justify-between'>
+                <span className='text-[var(--text-body)] text-small'>
+                  End the trial and start paying today
+                </span>
+                <Chip
+                  disabled={endProTrial.isPending}
+                  onClick={() =>
+                    endProTrial.mutate(undefined, {
+                      onSuccess: () => toast.success('Your paid plan has started'),
+                      onError: (error) =>
+                        toast.error("Couldn't start your paid plan", {
+                          description: getErrorMessage(error, 'Please try again.'),
+                        }),
+                    })
+                  }
+                >
+                  Start paid plan
+                </Chip>
               </div>
             )}
 
@@ -423,8 +460,11 @@ export function Billing() {
             )}
 
             <div className='flex items-center justify-between'>
-              <span className='text-[var(--text-body)] text-small'>Payment method</span>
+              <span className='text-[var(--text-body)] text-small'>
+                {hasPaymentProblem ? paymentProblemLabel : 'Payment method'}
+              </span>
               <Chip
+                variant={hasPaymentProblem ? 'primary' : undefined}
                 disabled={!canManageBilling || openBillingPortal.isPending}
                 onClick={handleOpenBillingPortal}
               >

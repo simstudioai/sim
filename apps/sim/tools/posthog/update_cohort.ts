@@ -1,5 +1,5 @@
 import { getErrorMessage } from '@sim/utils/errors'
-import { getPostHogAppBaseUrl } from '@/tools/posthog/utils'
+import { getPostHogAppBaseUrl, postHogPathSegment } from '@/tools/posthog/utils'
 import type { ToolConfig } from '@/tools/types'
 
 interface PostHogUpdateCohortParams {
@@ -42,6 +42,7 @@ export const updateCohortTool: ToolConfig<PostHogUpdateCohortParams, PostHogUpda
     description:
       'Update an existing cohort in PostHog. Can modify name, description, filters, query, static membership, and deleted status.',
     version: '1.0.0',
+    effect: 'write',
     errorExtractor: 'posthog-errors',
 
     params: {
@@ -124,7 +125,7 @@ export const updateCohortTool: ToolConfig<PostHogUpdateCohortParams, PostHogUpda
     request: {
       url: (params) => {
         const baseUrl = getPostHogAppBaseUrl(params.region, params.host)
-        return `${baseUrl}/api/projects/${params.projectId}/cohorts/${params.cohortId}/`
+        return `${baseUrl}/api/projects/${postHogPathSegment(params.projectId, 'projectId')}/cohorts/${postHogPathSegment(params.cohortId, 'cohortId')}/`
       },
       method: 'PATCH',
       headers: (params) => ({

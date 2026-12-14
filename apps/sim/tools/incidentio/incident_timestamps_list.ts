@@ -13,6 +13,7 @@ export const incidentTimestampsListTool: ToolConfig<
   name: 'List Incident Timestamps',
   description: 'List all incident timestamp definitions in incident.io',
   version: '1.0.0',
+  effect: 'read',
   oauth: INCIDENTIO_CREDENTIAL_OAUTH,
 
   params: {
@@ -54,8 +55,16 @@ export const incidentTimestampsListTool: ToolConfig<
           id: { type: 'string', description: 'The timestamp ID' },
           name: { type: 'string', description: 'The timestamp name' },
           rank: { type: 'number', description: 'The rank/order of the timestamp' },
-          created_at: { type: 'string', description: 'When the timestamp was created' },
-          updated_at: { type: 'string', description: 'When the timestamp was last updated' },
+          created_at: {
+            type: 'string',
+            description: 'Not returned by the incident.io API; always empty',
+            optional: true,
+          },
+          updated_at: {
+            type: 'string',
+            description: 'Not returned by the incident.io API; always empty',
+            optional: true,
+          },
         },
       },
     },

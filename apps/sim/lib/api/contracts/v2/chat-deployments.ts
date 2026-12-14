@@ -42,10 +42,10 @@ import { formatInternalOutputSelector } from '@/lib/workflows/streaming/output-s
  *    internal editor name it, but no v2 path takes one.
  */
 
-export const V2_CHAT_DEPLOYMENT_TITLE_MAX = 200
-export const V2_CHAT_DEPLOYMENT_DESCRIPTION_MAX = 2000
-export const V2_CHAT_DEPLOYMENT_ALLOWED_EMAILS_MAX = 500
-export const V2_CHAT_DEPLOYMENT_OUTPUT_CONFIGS_MAX = 100
+const V2_CHAT_DEPLOYMENT_TITLE_MAX = 200
+const V2_CHAT_DEPLOYMENT_DESCRIPTION_MAX = 2000
+const V2_CHAT_DEPLOYMENT_ALLOWED_EMAILS_MAX = 500
+const V2_CHAT_DEPLOYMENT_OUTPUT_CONFIGS_MAX = 100
 
 /**
  * Strict on the nested object, not only on the body: `.strict()` binds one
@@ -103,7 +103,7 @@ export const V2_CHAT_DEPLOYMENT_CUSTOMIZATION_KEYS = [
  * publishable, and a key this surface does not declare is dropped rather than
  * rejected.
  */
-export const v2StoredChatDeploymentCustomizationsSchema = z
+const v2StoredChatDeploymentCustomizationsSchema = z
   .object({
     primaryColor: z.string().optional().describe('CSS color used for the chat accent.'),
     welcomeMessage: z.string().optional().describe('First message shown to a visitor.'),
@@ -115,7 +115,7 @@ export const v2StoredChatDeploymentCustomizationsSchema = z
     description: 'Presentation overrides currently stored on the deployed chat.',
   })
 
-export const v2ChatDeploymentOutputConfigSchema = z
+const v2ChatDeploymentOutputConfigSchema = z
   .object({
     workflowId: z
       .string()
@@ -153,7 +153,7 @@ export const v2ChatDeploymentOutputConfigSchema = z
  * requiring one on the way out would `500` every read of a deployment the
  * create path legitimately wrote.
  */
-export const v2StoredChatDeploymentOutputConfigSchema = z
+const v2StoredChatDeploymentOutputConfigSchema = z
   .object({
     workflowId: z
       .string()
@@ -262,10 +262,9 @@ export const v2ChatDeploymentListItemSchema = v2ChatDeploymentSchema
   })
 export type V2ChatDeploymentListItem = z.output<typeof v2ChatDeploymentListItemSchema>
 
-export const v2ChatDeploymentSortFields = ['identifier', 'createdAt', 'updatedAt'] as const
-export type V2ChatDeploymentSortBy = (typeof v2ChatDeploymentSortFields)[number]
+const v2ChatDeploymentSortFields = ['identifier', 'createdAt', 'updatedAt'] as const
 
-export const v2ListChatDeploymentsQuerySchema = z
+const v2ListChatDeploymentsQuerySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace whose chat deployments to list.'),
     workflowId: workflowIdSchema.optional().describe('Restrict to deployments of one workflow.'),
@@ -281,7 +280,6 @@ export const v2ListChatDeploymentsQuerySchema = z
     title: 'List chat deployments query',
     description: 'Workspace scope, filters, ordering, and pagination for chat deployments.',
   })
-export type V2ListChatDeploymentsQuery = z.output<typeof v2ListChatDeploymentsQuerySchema>
 
 const chatIdentifierSchema = z
   .string()
@@ -423,9 +421,8 @@ export const v2ReplaceChatDeploymentBodySchema = z
     description: "The complete desired state of a workflow's chat.",
     examples: [{ identifier: 'support', title: 'Support chat' }],
   })
-export type V2ReplaceChatDeploymentBody = z.input<typeof v2ReplaceChatDeploymentBodySchema>
 
-export const v2DeleteChatDeploymentDataSchema = z
+const v2DeleteChatDeploymentDataSchema = z
   .object({
     id: z.string().describe('Identifier of the removed chat deployment.'),
     deleted: z.literal(true).describe('Whether the deployment was removed.'),
@@ -435,7 +432,6 @@ export const v2DeleteChatDeploymentDataSchema = z
     title: 'Delete chat deployment result',
     description: 'Chat deployment removal acknowledgement.',
   })
-export type V2DeleteChatDeploymentData = z.output<typeof v2DeleteChatDeploymentDataSchema>
 
 /**
  * The cross-parent discovery collection.

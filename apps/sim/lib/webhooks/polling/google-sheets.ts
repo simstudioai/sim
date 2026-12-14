@@ -1,6 +1,7 @@
 import type { Logger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { pollingIdempotency } from '@/lib/core/idempotency/service'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { readCanonicalTriggerValue } from '@/lib/webhooks/polling/canonical'
 import {
   getProviderConfig,
@@ -9,11 +10,14 @@ import {
   type PollWebhookContext,
 } from '@/lib/webhooks/polling/types'
 import {
+  isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
-  PollAdmissionRefusedError,
+  PollFetchError,
+  readPollRetryAfterMs,
+  recordPollSourceFailure,
   resolveOAuthCredential,
-  skipAdmissionRefusedPoll,
+  skipUncountedPollFailure,
   throwIfAdmissionRefused,
   updateWebhookProviderConfig,
 } from '@/lib/webhooks/polling/utils'
@@ -23,6 +27,9 @@ const MAX_ROWS_PER_POLL = 100
 
 /** Maximum number of leading rows to scan when auto-detecting the header row. */
 const HEADER_SCAN_ROWS = 10
+
+/** Columns A-Z: header rows were read only this far before they were read in full. */
+const LEGACY_HEADER_COLUMNS = 26
 
 type ValueRenderOption = 'FORMATTED_VALUE' | 'UNFORMATTED_VALUE' | 'FORMULA'
 type DateTimeRenderOption = 'SERIAL_NUMBER' | 'FORMATTED_STRING'
@@ -58,6 +65,7 @@ export const googleSheetsPollingHandler: PollingProviderHandler = {
   async pollWebhook(ctx: PollWebhookContext): Promise<PollOutcome> {
     const { webhookData, workflowData, requestId, logger } = ctx
     const webhookId = webhookData.id
+    const pollStartedAt = Date.now()
 
     try {
       const accessToken = await resolveOAuthCredential(webhookData, 'google-sheets', requestId)
@@ -226,11 +234,15 @@ export const googleSheetsPollingHandler: PollingProviderHandler = {
       )
       return 'success'
     } catch (error) {
-      if (error instanceof PollAdmissionRefusedError) {
-        return skipAdmissionRefusedPoll(logger, webhookId)
-      }
-      logger.error(`Error processing Google Sheets webhook ${webhookId}:`, error)
-      await markWebhookFailed(webhookId, logger)
+      const skipped = skipUncountedPollFailure(error, logger, webhookId)
+      if (skipped) return skipped
+      await recordPollSourceFailure(
+        webhookData,
+        pollStartedAt,
+        error,
+        `Error processing Google Sheets webhook ${webhookId}:`,
+        logger
+      )
       return 'failure'
     }
   },
@@ -259,7 +271,7 @@ async function getDriveFileModifiedTime(
   fileId: string
 ): Promise<string | undefined> {
   try {
-    const response = await fetch(
+    const response = await outboundFetch(
       `https://www.googleapis.com/drive/v3/files/${fileId}?fields=modifiedTime`,
       { headers: { Authorization: `Bearer ${accessToken}` } }
     )
@@ -272,13 +284,14 @@ async function getDriveFileModifiedTime(
 }
 
 /**
- * Fetches the sheet (A:Z) and returns the row count, auto-detected headers,
- * and the 1-indexed header row number in a single API call.
+ * Reads the row count, the auto-detected headers, and the 1-indexed header row number in a single
+ * `values:batchGet` call (one request against the per-user read quota).
  *
- * The Sheets API omits trailing empty rows, so `rows.length` equals the last
- * non-empty row in columns A–Z. Header detection scans the first
- * {@link HEADER_SCAN_ROWS} rows for the first non-empty row. Returns
- * `headerRowIndex = 0` when no header is found within the scan window.
+ * The row count and the header row come from columns A–Z: the Sheets API omits trailing empty
+ * rows, so `rows.length` is the last non-empty row there. Header detection scans the first
+ * {@link HEADER_SCAN_ROWS} rows for the first non-empty one and returns `headerRowIndex = 0` when
+ * none is found. The header cells themselves come from the full width of those first rows, so a
+ * sheet wider than column Z keeps the names of its later columns.
  */
 async function fetchSheetState(
   accessToken: string,
@@ -287,16 +300,17 @@ async function fetchSheetState(
   valueRenderOption: ValueRenderOption,
   dateTimeRenderOption: DateTimeRenderOption
 ): Promise<{ rowCount: number; headers: string[]; headerRowIndex: number }> {
-  const encodedSheet = encodeURIComponent(sheetName)
   const params = new URLSearchParams({
     majorDimension: 'ROWS',
-    fields: 'values',
+    fields: 'valueRanges.values',
     valueRenderOption,
     dateTimeRenderOption,
   })
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodedSheet}!A:Z?${params.toString()}`
+  params.append('ranges', sheetRange(sheetName, 'A:Z'))
+  params.append('ranges', sheetRange(sheetName, `1:${HEADER_SCAN_ROWS}`))
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values:batchGet?${params.toString()}`
 
-  const response = await fetch(url, {
+  const response = await outboundFetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   })
 
@@ -304,8 +318,10 @@ async function fetchSheetState(
     const status = response.status
     const errorData = await response.json().catch(() => ({}))
     if (status === 403 || status === 429) {
-      throw new Error(
-        `Sheets API rate limit (${status}) — skipping to retry next poll cycle: ${JSON.stringify(errorData)}`
+      throw new PollFetchError(
+        `Sheets API error ${status}: ${JSON.stringify(errorData)}`,
+        status,
+        readPollRetryAfterMs(response.headers.get('retry-after'), '')
       )
     }
     throw new Error(
@@ -314,7 +330,9 @@ async function fetchSheetState(
   }
 
   const data = await response.json()
-  const rows = (data.values as string[][] | undefined) ?? []
+  const valueRanges = (data.valueRanges as { values?: string[][] }[] | undefined) ?? []
+  const rows = valueRanges[0]?.values ?? []
+  const leadingRows = valueRanges[1]?.values ?? []
   const rowCount = rows.length
 
   let headers: string[] = []
@@ -322,13 +340,26 @@ async function fetchSheetState(
   for (let i = 0; i < Math.min(rows.length, HEADER_SCAN_ROWS); i++) {
     const row = rows[i]
     if (row?.some((cell) => cell !== '')) {
-      headers = row
+      headers = leadingRows[i] ?? row
       headerRowIndex = i + 1
       break
     }
   }
 
   return { rowCount, headers, headerRowIndex }
+}
+
+/**
+ * An A1 range on the named sheet. The title is quoted (with any `'` doubled): Sheets requires
+ * quotes for titles with spaces or special characters and accepts them on any title. A name
+ * typed already quoted is used as given.
+ */
+function sheetRange(sheetName: string, cells: string): string {
+  const quoted =
+    sheetName.length > 1 && sheetName.startsWith("'") && sheetName.endsWith("'")
+      ? sheetName
+      : `'${sheetName.replace(/'/g, "''")}'`
+  return `${quoted}!${cells}`
 }
 
 async function fetchRowRange(
@@ -340,15 +371,14 @@ async function fetchRowRange(
   valueRenderOption: ValueRenderOption,
   dateTimeRenderOption: DateTimeRenderOption
 ): Promise<string[][]> {
-  const encodedSheet = encodeURIComponent(sheetName)
   const params = new URLSearchParams({
     fields: 'values',
     valueRenderOption,
     dateTimeRenderOption,
   })
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodedSheet}!${startRow}:${endRow}?${params.toString()}`
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(sheetRange(sheetName, `${startRow}:${endRow}`))}?${params.toString()}`
 
-  const response = await fetch(url, {
+  const response = await outboundFetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   })
 
@@ -356,8 +386,10 @@ async function fetchRowRange(
     const status = response.status
     const errorData = await response.json().catch(() => ({}))
     if (status === 403 || status === 429) {
-      throw new Error(
-        `Sheets API rate limit (${status}) — skipping to retry next poll cycle: ${JSON.stringify(errorData)}`
+      throw new PollFetchError(
+        `Sheets API error ${status}: ${JSON.stringify(errorData)}`,
+        status,
+        readPollRetryAfterMs(response.headers.get('retry-after'), '')
       )
     }
     throw new Error(
@@ -407,6 +439,11 @@ async function processRows(
             for (let j = headers.length; j < row.length; j++) {
               mappedRow[`Column ${j + 1}`] = row[j] ?? ''
             }
+            // Headers used to stop at column Z, so saved references to later columns read `Column N`.
+            for (let j = LEGACY_HEADER_COLUMNS; j < headers.length; j++) {
+              const legacyKey = `Column ${j + 1}`
+              if (headers[j]) mappedRow[legacyKey] = row[j] ?? ''
+            }
           }
 
           const payload: GoogleSheetsWebhookPayload = {
@@ -443,7 +480,7 @@ async function processRows(
       logger.info(`Successfully processed row ${rowNumber} for webhook ${webhookData.id}`)
       processedCount++
     } catch (error) {
-      if (error instanceof PollAdmissionRefusedError && processedCount === 0) throw error
+      if (isUncountedPollFailure(error) && processedCount === 0) throw error
       const errorMessage = getErrorMessage(error, 'Unknown error')
       logger.error(`Error processing row ${rowNumber}:`, errorMessage)
       failedCount++

@@ -166,7 +166,7 @@ export async function failUndispatchedDocumentProcessing({
 }
 
 /** Log line every dispatch-failure unwind shares, so one query finds them all. */
-export const PROCESSING_DISPATCH_FAILURE_MESSAGE = 'Knowledge document processing dispatch failed'
+const PROCESSING_DISPATCH_FAILURE_MESSAGE = 'Knowledge document processing dispatch failed'
 
 /** `processing_error` is displayed verbatim, so a provider stack trace is trimmed. */
 const DISPATCH_FAILURE_MESSAGE_MAX_LENGTH = 500

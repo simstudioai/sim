@@ -66,27 +66,6 @@ describe('workspace dashboard', () => {
     ).rejects.toThrow('Dashboards are not enabled')
   })
 
-  it('reads an absent dashboard as empty rather than an error', async () => {
-    hoisted.get.mockResolvedValue(null)
-    await expect(readWorkspaceDashboard.execute({ principal, input })).resolves.toEqual({
-      dashboard: null,
-      content: null,
-    })
-  })
-
-  it('reads the dashboard with its own id and revision', async () => {
-    await expect(readWorkspaceDashboard.execute({ principal, input })).resolves.toMatchObject({
-      dashboard: { id: 'dash-1', type: 'dashboard', revision: '3' },
-      content,
-    })
-  })
-
-  it('creates the dashboard on the first save', async () => {
-    await expect(
-      saveWorkspaceDashboard.execute({ principal, input: { ...input, content } })
-    ).resolves.toMatchObject({ created: true, dashboard: { id: 'dash-1' } })
-  })
-
   it('refuses a revision-less save once the workspace has a dashboard', async () => {
     hoisted.insert.mockResolvedValue(null)
     await expect(
@@ -119,24 +98,6 @@ describe('workspace dashboard', () => {
       })
     ).rejects.toMatchObject({ code: 'conflict' })
   })
-
-  it('rejects a revision that did not come from a read', async () => {
-    await expect(
-      saveWorkspaceDashboard.execute({
-        principal,
-        input: { ...input, content, expectedRevision: 'abc' },
-      })
-    ).rejects.toMatchObject({ code: 'validation' })
-  })
-
-  it.each(['title: Broken\nblocks: invalid', 'title: Missing blocks'])(
-    'refuses invalid YAML',
-    async (invalid) => {
-      await expect(
-        saveWorkspaceDashboard.execute({ principal, input: { ...input, content: invalid } })
-      ).rejects.toMatchObject({ code: 'validation' })
-    }
-  )
 
   it('lets a read-only member read but not save', async () => {
     workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue('read')

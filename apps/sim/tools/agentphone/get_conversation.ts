@@ -5,6 +5,7 @@ import type {
 } from '@/tools/agentphone/types'
 import { AGENTPHONE_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const agentphoneGetConversationTool: ToolConfig<
   AgentPhoneGetConversationParams,
@@ -14,6 +15,7 @@ export const agentphoneGetConversationTool: ToolConfig<
   name: 'Get Conversation',
   description: 'Get a conversation along with its recent messages',
   version: '1.0.0',
+  effect: 'read',
   oauth: AGENTPHONE_CREDENTIAL_OAUTH,
 
   params: {
@@ -44,7 +46,7 @@ export const agentphoneGetConversationTool: ToolConfig<
         query.set('message_limit', String(params.messageLimit))
       }
       const qs = query.toString()
-      return `https://api.agentphone.to/v1/conversations/${params.conversationId.trim()}${qs ? `?${qs}` : ''}`
+      return `https://api.agentphone.to/v1/conversations/${safeUrlPathSegment(params.conversationId, 'conversationId')}${qs ? `?${qs}` : ''}`
     },
     method: 'GET',
     headers: (params) => ({

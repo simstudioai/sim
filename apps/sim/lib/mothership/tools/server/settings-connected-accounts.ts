@@ -8,11 +8,13 @@ import {
   ensureOrganizationAccountsBodySchema,
   inviteOrganizationAccountPeopleBodySchema,
   listOrganizationAccountPeopleQuerySchema,
+  searchOrganizationAccountWorkspacesQuerySchema,
   startOrganizationAccountConnectionBodySchema,
   updateOrganizationAccountWorkspaceAccessBodySchema,
 } from '@/lib/api/contracts/organization-accounts'
 import {
   getOrganizationAccountWorkspaceAccess,
+  searchOrganizationAccountWorkspaces,
   updateOrganizationAccountWorkspaceAccess,
 } from '@/lib/credential-groups/application/organization-access'
 import {
@@ -138,6 +140,15 @@ export const connectedAccountSettingsActions = {
       principal: context.principal,
       input: { organizationId: settingsOrganizationId(context) },
     })
+  ),
+  search_workspaces: settingsOperation(
+    'read',
+    searchOrganizationAccountWorkspacesQuerySchema,
+    (context, input) =>
+      searchOrganizationAccountWorkspaces.execute({
+        principal: context.principal,
+        input: { ...input, organizationId: settingsOrganizationId(context) },
+      })
   ),
   set_workspace_access: settingsOperation(
     'write',

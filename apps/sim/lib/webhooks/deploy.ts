@@ -4,15 +4,24 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { omit, toRecord } from '@sim/utils/object'
+import { buildCanonicalIndex, isCanonicalPair } from '@sim/workflow-code/catalog/canonical-index'
+import { SYSTEM_SUBBLOCK_IDS } from '@sim/workflow-types/blocks'
 import { and, asc, eq, inArray, isNull, ne, or } from 'drizzle-orm'
 import type { NextRequest } from 'next/server'
 import { isSlackExtendedScopesEnabled } from '@/lib/core/config/env-flags'
+import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
+import {
+  EGRESS_UNAVAILABLE_MESSAGE,
+  isUnavailableFailure,
+  statusForOrchestrationError,
+} from '@/lib/core/orchestration/types'
 import { getProviderIdFromServiceId } from '@/lib/oauth'
 import {
   getSlackBotCredential,
   refreshAccessTokenIfNeeded,
   resolveOAuthAccountId,
 } from '@/lib/oauth/credential-service'
+import { getServiceAccountProviderForProviderId } from '@/lib/oauth/utils'
 import { WebhookPathClaimConflictError } from '@/lib/webhooks/path-claims'
 import { PendingWebhookVerificationTracker } from '@/lib/webhooks/pending-verification'
 import {
@@ -42,15 +51,12 @@ import {
   isDeploymentVersionProtectedByCurrentOperation,
 } from '@/lib/workflows/persistence/deployment-operations'
 import {
-  buildCanonicalIndex,
   buildSubBlockValues,
-  isCanonicalPair,
   resolveActiveCanonicalValue,
 } from '@/lib/workflows/subblocks/visibility'
 import type { SubBlockConfig } from '@/blocks/types'
 import type { BlockState } from '@/stores/workflows/workflow/types'
 import { getTrigger, isTriggerValid } from '@/triggers'
-import { SYSTEM_SUBBLOCK_IDS } from '@/triggers/constants'
 import { SIM_SUBSCRIBED_EVENTS, slackEventById } from '@/triggers/slack/shared'
 import { resolveBlockTriggerId } from '@/triggers/webhook-url'
 
@@ -71,6 +77,7 @@ interface BuiltProviderConfig {
   missingFields: string[]
   credentialReference?: string
   credentialServiceId?: string
+  credentialKind?: SubBlockConfig['credentialKind']
   triggerPath: string
 }
 
@@ -313,29 +320,39 @@ export function buildProviderConfig(
     missingFields,
     credentialReference,
     credentialServiceId: credentialConfig?.serviceId,
+    credentialKind: credentialConfig?.credentialKind,
     triggerPath,
   }
 }
 
 /**
  * Resolves a trigger credential reference to its canonical platform credential ID while enforcing
- * that the credential belongs to the deployed workflow's workspace and OAuth provider.
+ * that the credential belongs to the deployed workflow's workspace and provider. A trigger whose
+ * credential field sets `credentialKind: 'service-account'` takes only the service's saved
+ * service-account credentials; every other trigger takes only OAuth ones.
  *
  * Exported for unit testing the service-to-provider boundary; not part of the public deploy API.
  */
 export async function resolveTriggerCredentialId(
   credentialReference: string,
   workspaceId: string,
-  serviceId: string
+  serviceId: string,
+  credentialKind?: SubBlockConfig['credentialKind']
 ): Promise<string | null> {
-  const providerId = getProviderIdFromServiceId(serviceId)
+  const usesServiceAccount = credentialKind === 'service-account'
+  const oauthProviderId = getProviderIdFromServiceId(serviceId)
+  const providerId = usesServiceAccount
+    ? getServiceAccountProviderForProviderId(oauthProviderId)
+    : oauthProviderId
+  if (!providerId) return null
+
   const [resolvedCredential] = await db
     .select({ id: credential.id })
     .from(credential)
     .where(
       and(
         eq(credential.workspaceId, workspaceId),
-        eq(credential.type, 'oauth'),
+        eq(credential.type, usesServiceAccount ? 'service_account' : 'oauth'),
         eq(credential.providerId, providerId),
         or(eq(credential.id, credentialReference), eq(credential.accountId, credentialReference))
       )
@@ -360,8 +377,23 @@ export async function resolveWebhookConfigForBlock(input: {
   if (!triggerId || !isTriggerValid(triggerId)) return null
 
   const triggerDef = getTrigger(triggerId)
-  const { providerConfig, missingFields, credentialReference, credentialServiceId, triggerPath } =
-    buildProviderConfig(input.block, triggerId, triggerDef)
+  const {
+    providerConfig,
+    missingFields,
+    credentialReference,
+    credentialServiceId,
+    credentialKind,
+    triggerPath,
+  } = buildProviderConfig(input.block, triggerId, triggerDef)
+  /** Deploys also run from the outbox with no request scope, so `auth.test` takes the workflow's own. */
+  const workflowWorkspaceId =
+    typeof input.workflow.workspaceId === 'string' ? input.workflow.workspaceId : null
+  const verifySlackBotToken = (botToken: string) =>
+    workflowWorkspaceId
+      ? withResourceOutboundScope({ workspaceId: workflowWorkspaceId }, () =>
+          fetchSlackTeamId(botToken)
+        )
+      : fetchSlackTeamId(botToken)
 
   if (missingFields.length > 0) {
     return {
@@ -402,7 +434,8 @@ export async function resolveWebhookConfigForBlock(input: {
       (await resolveTriggerCredentialId(
         credentialReference,
         workflowWorkspaceId,
-        credentialServiceId
+        credentialServiceId,
+        credentialKind
       )) ?? undefined
     if (!credentialId) {
       return {
@@ -494,12 +527,13 @@ export async function resolveWebhookConfigForBlock(input: {
         providerConfig.eventType === 'reaction_removed'
       ) {
         try {
-          const { userId: botUserId } = await fetchSlackTeamId(botCredential.botToken)
+          const { userId: botUserId } = await verifySlackBotToken(botCredential.botToken)
           if (botUserId) providerConfig.bot_user_id = botUserId
         } catch (error: unknown) {
           logger.error(`Slack custom bot identity resolution failed for ${input.block.id}`, error, {
             requestId: input.requestId,
           })
+          if (isUnavailableFailure(error)) return egressUnavailableResult()
           return {
             success: false,
             error: {
@@ -613,13 +647,14 @@ export async function resolveWebhookConfigForBlock(input: {
         }
       }
       try {
-        const { teamId, userId: botUserId } = await fetchSlackTeamId(botToken)
+        const { teamId, userId: botUserId } = await verifySlackBotToken(botToken)
         routingKey = teamId
         if (botUserId) providerConfig.bot_user_id = botUserId
       } catch (error: unknown) {
         logger.error(`Slack team_id resolution failed for ${input.block.id}`, error, {
           requestId: input.requestId,
         })
+        if (isUnavailableFailure(error)) return egressUnavailableResult()
         return {
           success: false,
           error: {
@@ -723,7 +758,10 @@ export async function resolveWebhookConfigForBlock(input: {
       return {
         success: false,
         error: {
-          message: getErrorMessage(error, `Could not prepare ${triggerDef.name || triggerId}.`),
+          message: deployFailureMessage(
+            error,
+            getErrorMessage(error, `Could not prepare ${triggerDef.name || triggerId}.`)
+          ),
           status: webhookConfigFailureStatus(error),
         },
       }
@@ -764,6 +802,26 @@ async function configurePollingIfNeeded(
   return null
 }
 
+/** A trigger that could not be resolved because the organization's egress route is down. */
+function egressUnavailableResult(): ResolveWebhookConfigResult {
+  return {
+    success: false,
+    error: {
+      message: EGRESS_UNAVAILABLE_MESSAGE,
+      status: statusForOrchestrationError('unavailable'),
+    },
+  }
+}
+
+/**
+ * The caller-facing text for a deploy failure: the fixed outage message when the organization's
+ * egress route failed (its routing code stays in logs), `message` otherwise.
+ */
+function deployFailureMessage(error: unknown, message: string): string {
+  const failures = error instanceof AggregateError ? error.errors : [error]
+  return failures.some(isUnavailableFailure) ? EGRESS_UNAVAILABLE_MESSAGE : message
+}
+
 /**
  * 400 when the provider rejected the trigger's configuration, so the deploy
  * fails terminally instead of retrying a create that cannot succeed. Stable
@@ -772,6 +830,7 @@ async function configurePollingIfNeeded(
  */
 function webhookConfigFailureStatus(error: unknown): number {
   const failures = error instanceof AggregateError ? error.errors : [error]
+  if (failures.some(isUnavailableFailure)) return statusForOrchestrationError('unavailable')
   const permanent =
     failures.length > 0 &&
     failures.every((failure) => failure instanceof WebhookDeploymentConfigurationError)
@@ -861,7 +920,10 @@ export async function prepareStableTriggerWebhooksForDeploy({
     return {
       success: false,
       error: {
-        message: getErrorMessage(error, 'Failed to prepare webhook registrations'),
+        message: deployFailureMessage(
+          error,
+          getErrorMessage(error, 'Failed to prepare webhook registrations')
+        ),
         status: webhookConfigFailureStatus(error),
       },
     }
@@ -942,10 +1004,11 @@ export async function saveTriggerWebhooksForDeploy({
         workflowId,
       })
       if (pathConflict) {
-        logger.warn(
-          `Webhook path conflict for "${triggerPath}": already owned by workflow ${pathConflict}`,
-          { requestId }
-        )
+        logger.warn('Webhook path conflict', {
+          requestId,
+          workflowId,
+          conflictingOwner: pathConflict,
+        })
         return {
           success: false,
           error: {
@@ -1011,8 +1074,13 @@ export async function saveTriggerWebhooksForDeploy({
           return {
             success: false,
             error: {
-              message: getErrorMessage(error, 'Failed to activate webhook subscription'),
-              status: 500,
+              message: deployFailureMessage(
+                error,
+                getErrorMessage(error, 'Failed to activate webhook subscription')
+              ),
+              status: isUnavailableFailure(error)
+                ? statusForOrchestrationError('unavailable')
+                : 500,
             },
           }
         }
@@ -1149,10 +1217,12 @@ export async function saveTriggerWebhooksForDeploy({
       return {
         success: false,
         error: {
-          message:
+          message: deployFailureMessage(
+            error,
             (cleanupFailure as Error)?.message ||
-            (error as Error)?.message ||
-            'Failed to create external subscription',
+              (error as Error)?.message ||
+              'Failed to create external subscription'
+          ),
           // cleanupFailure never overrides the root cause's status.
           status: webhookConfigFailureStatus(error),
         },
@@ -1298,11 +1368,13 @@ export async function saveTriggerWebhooksForDeploy({
     return {
       success: false,
       error: {
-        message:
+        message: deployFailureMessage(
+          error,
           (cleanupFailure as Error)?.message ||
-          (error as Error)?.message ||
-          'Failed to save webhook records',
-        status: 500,
+            (error as Error)?.message ||
+            'Failed to save webhook records'
+        ),
+        status: isUnavailableFailure(error) ? statusForOrchestrationError('unavailable') : 500,
       },
     }
   }

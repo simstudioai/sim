@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import type { AttioDeleteListEntryParams, AttioDeleteListEntryResponse } from './types'
 
 const logger = createLogger('AttioDeleteListEntry')
@@ -12,6 +13,7 @@ export const attioDeleteListEntryTool: ToolConfig<
   name: 'Attio Delete List Entry',
   description: 'Remove an entry from an Attio list',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -41,7 +43,7 @@ export const attioDeleteListEntryTool: ToolConfig<
 
   request: {
     url: (params) =>
-      `https://api.attio.com/v2/lists/${params.list.trim()}/entries/${params.entryId.trim()}`,
+      `https://api.attio.com/v2/lists/${safeUrlPathSegment(params.list, 'list')}/entries/${safeUrlPathSegment(params.entryId, 'entryId')}`,
     method: 'DELETE',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

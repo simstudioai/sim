@@ -13,7 +13,7 @@ const FALLBACK_STAR_COUNT = 28900
 /**
  * Formats a raw star count for display (e.g. 28900 → "28.9k").
  */
-export function formatStarCount(num: number): string {
+function formatStarCount(num: number): string {
   if (num < 1000) return String(num)
   const formatted = (Math.round(num / 100) / 10).toFixed(1)
   return formatted.endsWith('.0') ? `${formatted.slice(0, -2)}k` : `${formatted}k`
@@ -23,8 +23,8 @@ export function formatStarCount(num: number): string {
  * Fetches the Sim repository's GitHub star count, formatted for display.
  *
  * Server-only. The upstream fetch is cached for 1 hour via Next.js fetch
- * caching, so statically rendered pages (landing) and the `/api/stars`
- * route share one cached value. Falls back to a static count on failure —
+ * caching, so every caller, including the `/api/stars` route, shares one
+ * cached value. Falls back to a static count on failure —
  * never throws.
  */
 export async function getGitHubStars(): Promise<string> {

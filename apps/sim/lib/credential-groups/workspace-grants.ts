@@ -7,7 +7,7 @@ export const organizationCredentialTypeSchema = z.enum(ORGANIZATION_CREDENTIAL_T
   error: 'Unknown credential type',
 })
 
-export const organizationAccountWorkspaceGrantSchema = z
+const organizationAccountWorkspaceGrantSchema = z
   .object({
     workspaceId: workspaceResourcePolicyPrincipalSchema.shape.workspaceId,
     access: z.discriminatedUnion('mode', [

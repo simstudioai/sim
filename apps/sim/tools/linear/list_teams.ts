@@ -1,6 +1,11 @@
 import type { LinearListTeamsParams, LinearListTeamsResponse } from '@/tools/linear/types'
 import { PAGE_INFO_OUTPUT, TEAM_FULL_OUTPUT_PROPERTIES } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import {
+  containsText,
+  linearAuthorizationHeader,
+  linearFilter,
+  linearPage,
+} from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListTeamsTool: ToolConfig<LinearListTeamsParams, LinearListTeamsResponse> = {
@@ -8,6 +13,7 @@ export const linearListTeamsTool: ToolConfig<LinearListTeamsParams, LinearListTe
   name: 'Linear List Teams',
   description: 'List all teams in the Linear workspace',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -19,13 +25,19 @@ export const linearListTeamsTool: ToolConfig<LinearListTeamsParams, LinearListTe
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of teams to return (default: 50)',
+      description: 'Number of teams to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description: 'Cursor for pagination',
+    },
+    nameFilter: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only teams whose name contains this text (case-insensitive)',
     },
   },
 
@@ -43,8 +55,8 @@ export const linearListTeamsTool: ToolConfig<LinearListTeamsParams, LinearListTe
     },
     body: (params) => ({
       query: `
-        query ListTeams($first: Int, $after: String) {
-          teams(first: $first, after: $after) {
+        query ListTeams($filter: TeamFilter, $first: Int, $after: String) {
+          teams(filter: $filter, first: $first, after: $after) {
             nodes {
               id
               name
@@ -59,8 +71,8 @@ export const linearListTeamsTool: ToolConfig<LinearListTeamsParams, LinearListTe
         }
       `,
       variables: {
-        first: params.first ? Number(params.first) : 50,
-        after: params.after?.trim() || undefined,
+        filter: linearFilter({ name: containsText(params.nameFilter) }),
+        ...linearPage(params),
       },
     }),
   },

@@ -4,13 +4,18 @@ import { useMemo } from 'react'
 import { useParams } from 'next/navigation'
 import type { IntegrationAvailabilityResponse } from '@/lib/api/contracts/common'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { getEnv, isTruthy } from '@/lib/core/config/env'
 import { resolveIntegrationAccess } from '@/lib/integrations/access'
+import {
+  allowlistDenies,
+  createCapabilityGate,
+  type IsCapabilityAllowed,
+} from '@/lib/permission-groups/capabilities'
 import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
   type PermissionGroupConfig,
 } from '@/lib/permission-groups/fields'
 import { createModelAccessGate } from '@/lib/permission-groups/model-access'
+import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import {
@@ -26,7 +31,15 @@ export interface PermissionConfigResult {
   refetchPermissionConfig: ReturnType<typeof useUserPermissionConfig>['refetch']
   isInPermissionGroup: boolean
   filterBlocks: <T extends { type: string }>(blocks: T[]) => T[]
-  filterProviders: (providerIds: string[]) => string[]
+  /**
+   * Whether the viewer may use a capability, decided by the rule the server
+   * refuses with. A page leaves out any action or option this denies, so nobody
+   * is offered something that can only fail. Allows everything while the config
+   * loads, like the other predicates here.
+   */
+  isCapabilityAllowed: IsCapabilityAllowed
+  /** Whether the group allows a chat model provider or a vendor of other models, such as Cohere. */
+  isModelProviderAllowed: (providerId: string) => boolean
   /**
    * Whether a block's integration access is `available`. Fails open while the
    * policies load, as the workflow toolbar and tool pickers always have; a
@@ -55,6 +68,7 @@ export interface PermissionConfigResult {
 
 export function usePermissionConfig(): PermissionConfigResult {
   const params = useParams()
+  const deployment = useDeploymentShape()
   const workspaceId = typeof params?.workspaceId === 'string' ? params.workspaceId : undefined
 
   const {
@@ -128,20 +142,22 @@ export function usePermissionConfig(): PermissionConfigResult {
     }
   }, [isBlockAllowed])
 
-  const filterProviders = useMemo(() => {
-    return (providerIds: string[]): string[] => {
-      if (config.allowedModelProviders === null) return providerIds
-      return providerIds.filter((id) => config.allowedModelProviders!.includes(id))
-    }
-  }, [config.allowedModelProviders])
+  const isCapabilityAllowed = useMemo(() => createCapabilityGate(config), [config])
 
-  const { invitationsDisabled } = useDeploymentShape()
-  const isInvitationsDisabled = invitationsDisabled || config.disableInvitations
+  const isModelProviderAllowed = useMemo(
+    () => (providerId: string) => {
+      const vendor = asModelVendorId(providerId)
+      return vendor
+        ? !config.deniedModelVendors.includes(vendor)
+        : !allowlistDenies(config.allowedModelProviders, providerId)
+    },
+    [config.allowedModelProviders, config.deniedModelVendors]
+  )
 
-  const isPublicApiDisabled = useMemo(() => {
-    const featureFlagDisabled = isTruthy(getEnv('NEXT_PUBLIC_DISABLE_PUBLIC_API'))
-    return featureFlagDisabled || config.disablePublicApi
-  }, [config.disablePublicApi])
+  const isInvitationsDisabled =
+    Boolean(deployment.invitationsDisabled) || !isCapabilityAllowed('invitations.send')
+  const isPublicApiDisabled =
+    Boolean(deployment.publicApiDisabled) || !isCapabilityAllowed('public_api.use')
 
   const mergedConfig = useMemo(
     () => ({ ...config, allowedIntegrations: mergedAllowedIntegrations }),
@@ -157,7 +173,8 @@ export function usePermissionConfig(): PermissionConfigResult {
       refetchPermissionConfig,
       isInPermissionGroup,
       filterBlocks,
-      filterProviders,
+      isCapabilityAllowed,
+      isModelProviderAllowed,
       isBlockAllowed,
       isBlockRequestable,
       isModelUsable,
@@ -180,7 +197,8 @@ export function usePermissionConfig(): PermissionConfigResult {
       refetchPermissionConfig,
       isInPermissionGroup,
       filterBlocks,
-      filterProviders,
+      isCapabilityAllowed,
+      isModelProviderAllowed,
       isBlockAllowed,
       isBlockRequestable,
       isModelUsable,

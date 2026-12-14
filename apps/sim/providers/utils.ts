@@ -1,11 +1,19 @@
 import { createLogger, type Logger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { omit } from '@sim/utils/object'
+import {
+  buildCanonicalIndex,
+  type CanonicalGroup,
+  type CanonicalModeOverrides,
+  getCanonicalValues,
+  isCanonicalPair,
+  resolveCanonicalMode,
+  scopeCanonicalModesForTool,
+} from '@sim/workflow-code/catalog/canonical-index'
 import type OpenAI from 'openai'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
-import { env } from '@/lib/core/config/env'
-import { getBlacklistedProvidersFromEnv, isHosted } from '@/lib/core/config/env-flags'
+import { isHosted } from '@/lib/core/config/env-flags'
+import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 import {
   normalizeRecord,
   normalizeStringRecord,
@@ -13,23 +21,17 @@ import {
 } from '@/lib/core/utils/records'
 import type { CustomBlockToolBinding } from '@/lib/workflows/custom-blocks/operations'
 import { isFileFieldType, type WorkflowInputField } from '@/lib/workflows/input-format'
-import {
-  buildCanonicalIndex,
-  type CanonicalGroup,
-  type CanonicalModeOverrides,
-  isCanonicalPair,
-  resolveActiveCanonicalValue,
-  scopeCanonicalModesForTool,
-} from '@/lib/workflows/subblocks/visibility'
+import { resolveActiveCanonicalValue } from '@/lib/workflows/subblocks/visibility'
+import { omitConditionHiddenParams } from '@/lib/workflows/tool-input/hidden-params'
 import { resolveBlockToolId } from '@/lib/workflows/tool-input/identity'
 import { assembleCustomBlockInputMapping, isCustomBlockType } from '@/blocks/custom/build-config'
 import type { BlockToolParamsContext, SubBlockConfig } from '@/blocks/types'
 import { isCustomTool } from '@/executor/constants'
+import { isModelBlacklisted } from '@/providers/model-blacklist'
 import {
   findProviderFromModel,
   getComputerUseModels,
   getHostedModels,
-  getModelsWithDeepResearch,
   getModelsWithoutMemory,
   getModelsWithPromptCaching,
   getModelsWithReasoningEffort,
@@ -37,9 +39,14 @@ import {
   getModelsWithVerbosity,
   getProviderDefaultModel as getProviderDefaultModelFromDefinitions,
   getProviderModels,
+  isAutoModel,
   isKnownModelLevelValue,
   PROVIDER_DEFINITIONS,
-  updateOllamaModels as updateOllamaModelsInDefinitions,
+  resolveTuningModelId,
+  SIM_AUTO_MODEL_ID,
+  updateLiteLLMModels,
+  updateOllamaModels,
+  updateVLLMModels,
 } from '@/providers/models'
 import {
   getModelPricing as getRegisteredModelPricing,
@@ -51,8 +58,9 @@ import {
   getProviderToolModelInputRegistry,
   registerPreparedProviderToolInputProvenance,
 } from '@/providers/tool-input-provenance'
+import { ToolCallParamsError } from '@/providers/tool-params-error'
 import type { ModelPricing, ProviderId, ProviderToolConfig } from '@/providers/types'
-import { mergeToolParameters } from '@/tools/merge-params'
+import { isNonEmpty, mergeToolParameters, stripModelBlockedParams } from '@/tools/merge-params'
 import { buildToolParamShapes, decodeToolParams } from '@/tools/param-shape'
 import type { WorkflowToolExecutionContext } from '@/tools/types'
 
@@ -99,7 +107,7 @@ async function fetchWorkflowMetadata(
  * This object contains only model lists and patterns - no executeRequest implementations.
  * For server-side execution, use @/providers/registry.
  */
-export interface ProviderMetadata {
+interface ProviderMetadata {
   id: string
   name: string
   description: string
@@ -127,7 +135,7 @@ function buildProviderMetadata(providerId: ProviderId): ProviderMetadata {
   }
 }
 
-export const providers: Record<ProviderId, ProviderMetadata> = {
+const providers: Record<ProviderId, ProviderMetadata> = {
   ollama: buildProviderMetadata('ollama'),
   'ollama-cloud': buildProviderMetadata('ollama-cloud'),
   vllm: buildProviderMetadata('vllm'),
@@ -165,21 +173,22 @@ export const providers: Record<ProviderId, ProviderMetadata> = {
   baseten: buildProviderMetadata('baseten'),
   nebius: buildProviderMetadata('nebius'),
   thinkingmachines: buildProviderMetadata('thinkingmachines'),
+  minimax: buildProviderMetadata('minimax'),
+  alibaba: buildProviderMetadata('alibaba'),
+  'vercel-ai-gateway': buildProviderMetadata('vercel-ai-gateway'),
 }
 
 export function updateOllamaProviderModels(models: string[]): void {
-  updateOllamaModelsInDefinitions(models)
+  updateOllamaModels(models)
   providers.ollama.models = getProviderModels('ollama')
 }
 
 export function updateVLLMProviderModels(models: string[]): void {
-  const { updateVLLMModels } = require('@/providers/models')
   updateVLLMModels(models)
   providers.vllm.models = getProviderModels('vllm')
 }
 
 export function updateLiteLLMProviderModels(models: string[]): void {
-  const { updateLiteLLMModels } = require('@/providers/models')
   updateLiteLLMModels(models)
   providers.litellm.models = getProviderModels('litellm')
 }
@@ -214,6 +223,12 @@ export async function updateBasetenProviderModels(models: string[]): Promise<voi
   providers.baseten.models = getProviderModels('baseten')
 }
 
+export async function updateVercelAIGatewayProviderModels(models: string[]): Promise<void> {
+  const { updateVercelAIGatewayModels } = await import('@/providers/models')
+  updateVercelAIGatewayModels(models)
+  providers['vercel-ai-gateway'].models = getProviderModels('vercel-ai-gateway')
+}
+
 export function getBaseModelProviders(): Record<string, ProviderId> {
   const allProviders = Object.entries(providers)
     .filter(
@@ -225,7 +240,8 @@ export function getBaseModelProviders(): Record<string, ProviderId> {
         providerId !== 'openrouter' &&
         providerId !== 'fireworks' &&
         providerId !== 'together' &&
-        providerId !== 'baseten'
+        providerId !== 'baseten' &&
+        providerId !== 'vercel-ai-gateway'
     )
     .reduce(
       (map, [providerId, config]) => {
@@ -245,7 +261,7 @@ function filterBlacklistedModelsFromProviderMap(
 ): Record<string, ProviderId> {
   const filtered: Record<string, ProviderId> = {}
   for (const [model, providerId] of Object.entries(providerMap)) {
-    if (isProviderBlacklisted(providerId)) {
+    if (isModelProviderHidden(providerId)) {
       continue
     }
     if (!isModelBlacklisted(model)) {
@@ -255,7 +271,19 @@ function filterBlacklistedModelsFromProviderMap(
   return filtered
 }
 
+/**
+ * The provider that serves `model`, defaulting an unrecognised id to Ollama.
+ *
+ * Throws for a provider the deployment hides (`isModelProviderHidden`), a blacklisted model, and
+ * sim-auto: the pseudo-model has no provider of its own until the model router
+ * (`lib/model-router`) swaps in a concrete one at execution time, so answering Ollama for it
+ * would send `sim-auto` to a server that has never heard of it.
+ */
 export function getProviderFromModel(model: string): ProviderId {
+  if (isAutoModel(model)) {
+    throw new Error(`${SIM_AUTO_MODEL_ID} has no provider until the model router resolves it`)
+  }
+
   const normalizedModel = model.toLowerCase()
 
   let providerId = findProviderFromModel(model)
@@ -265,7 +293,7 @@ export function getProviderFromModel(model: string): ProviderId {
     providerId = 'ollama'
   }
 
-  if (isProviderBlacklisted(providerId)) {
+  if (isModelProviderHidden(providerId)) {
     throw new Error(`Provider "${providerId}" is not available`)
   }
 
@@ -276,48 +304,8 @@ export function getProviderFromModel(model: string): ProviderId {
   return providerId
 }
 
-export function getProvider(id: string): ProviderMetadata | undefined {
-  const providerId = id.split('/')[0] as ProviderId
-  return providers[providerId]
-}
-
 export function getAllProviderIds(): ProviderId[] {
   return Object.keys(providers) as ProviderId[]
-}
-
-export function isProviderBlacklisted(providerId: string): boolean {
-  return getBlacklistedProvidersFromEnv().includes(providerId.toLowerCase())
-}
-
-/**
- * Get the list of blacklisted models from env var.
- * BLACKLISTED_MODELS supports:
- * - Exact model names: "gpt-4,claude-3-opus"
- * - Prefix patterns with *: "claude-*,gpt-4-*" (matches models starting with that prefix)
- */
-function getBlacklistedModels(): { models: string[]; prefixes: string[] } {
-  if (!env.BLACKLISTED_MODELS) return { models: [], prefixes: [] }
-
-  const entries = env.BLACKLISTED_MODELS.split(',').map((m) => m.trim().toLowerCase())
-  const models = entries.filter((e) => !e.endsWith('*'))
-  const prefixes = entries.filter((e) => e.endsWith('*')).map((e) => e.slice(0, -1))
-
-  return { models, prefixes }
-}
-
-function isModelBlacklisted(model: string): boolean {
-  const lowerModel = model.toLowerCase()
-  const blacklist = getBlacklistedModels()
-
-  if (blacklist.models.includes(lowerModel)) {
-    return true
-  }
-
-  if (blacklist.prefixes.some((prefix) => lowerModel.startsWith(prefix))) {
-    return true
-  }
-
-  return false
 }
 
 export function filterBlacklistedModels(models: string[]): string[] {
@@ -395,43 +383,6 @@ ${fieldDescriptions}
 
 Your response MUST be valid JSON and include all the specified fields with their correct types.
 Each metric should be an object containing 'score' (number) and 'reasoning' (string).`
-}
-
-export function extractAndParseJSON(content: string): any {
-  const trimmed = content.trim()
-
-  const firstBrace = trimmed.indexOf('{')
-  const lastBrace = trimmed.lastIndexOf('}')
-
-  if (firstBrace === -1 || lastBrace === -1) {
-    throw new Error('No JSON object found in content')
-  }
-
-  const jsonStr = trimmed.slice(firstBrace, lastBrace + 1)
-
-  try {
-    return JSON.parse(jsonStr)
-  } catch (_error) {
-    const cleaned = jsonStr
-      .replace(/\n/g, ' ')
-      .replace(/\s+/g, ' ')
-      .replace(/,\s*([}\]])/g, '$1')
-
-    try {
-      return JSON.parse(cleaned)
-    } catch (innerError) {
-      logger.error('Failed to parse JSON response', {
-        contentLength: content.length,
-        extractedLength: jsonStr.length,
-        cleanedLength: cleaned.length,
-        error: getErrorMessage(innerError, 'Unknown error'),
-      })
-
-      throw new Error(
-        `Failed to parse JSON after cleanup: ${getErrorMessage(innerError, 'Unknown error')}`
-      )
-    }
-  }
 }
 
 /**
@@ -536,7 +487,10 @@ type BlockToolParamsFn = (
  * Four steps, in an order each of which is load-bearing:
  *
  * 1. Collapse canonical basic/advanced pairs onto the canonical id, so a value stored
- *    under `manualChannel` becomes the `channel` the tool declares.
+ *    under `manualChannel` becomes the `channel` the tool declares. The active member is
+ *    picked from the decoded values, as the canvas sees them: a builder the user emptied
+ *    is stored as `'[]'`, which reads as filled until it decodes to `[]`, and would
+ *    otherwise hide the model's argument for the other member.
  * 2. Decode the stringified values back to their real shapes, and expand a
  *    `checkbox-list` onto its option params. After the collapse so a pair is decoded
  *    once under its canonical id, and BEFORE the block's `params` function because
@@ -558,6 +512,8 @@ export function buildBlockToolParamsTransform(config: {
   toolParams: Record<string, { type?: string }> | undefined
   canonicalGroups: CanonicalGroup[]
   scopedCanonicalModes: CanonicalModeOverrides | undefined
+  /** The params the tool row stores; their non-empty ids reach the mapper as `pinnedParams`. */
+  storedParams?: Record<string, unknown>
 }): {
   paramsTransform: BlockToolParamsFn | undefined
   jsonShapedParamKeys: string[]
@@ -570,7 +526,13 @@ export function buildBlockToolParamsTransform(config: {
     toolParams,
     canonicalGroups,
     scopedCanonicalModes,
+    storedParams,
   } = config
+  const pinnedParams = new Set(
+    Object.entries(storedParams ?? {})
+      .filter(([, value]) => isNonEmpty(value))
+      .map(([paramId]) => paramId)
+  )
 
   /**
    * The value shape of every key this tool can receive. Keyed by the sub-block that
@@ -586,16 +548,19 @@ export function buildBlockToolParamsTransform(config: {
   const paramsTransform = needsTransform
     ? (params: Record<string, any>): Record<string, any> => {
         let result = { ...params }
+        const decodedMembers = decodeToolParams(params, paramShapes)
 
         for (const group of canonicalGroups) {
           // Route through the canonical SOT: an explicit scoped override wins, else the value
           // heuristic - no `?? 'basic'` (which dropped an advanced-only value when basic was empty).
           const explicitMode = scopedCanonicalModes?.[group.canonicalId]
-          const chosen = resolveActiveCanonicalValue(
+          const mode = resolveCanonicalMode(
             group,
-            result,
+            decodedMembers,
             explicitMode ? { [group.canonicalId]: explicitMode } : undefined
           )
+          const { basicValue, advancedValue } = getCanonicalValues(group, result)
+          const chosen = mode === 'advanced' ? advancedValue : basicValue
 
           const sourceIds = [group.basicId, ...group.advancedIds].filter(Boolean) as string[]
           result = omit(result, sourceIds)
@@ -619,7 +584,7 @@ export function buildBlockToolParamsTransform(config: {
         }
 
         if (blockParamsFn) {
-          const transformed = blockParamsFn(result, { operation })
+          const transformed = blockParamsFn(result, { operation, pinnedParams })
           result = { ...result, ...transformed }
         }
 
@@ -649,36 +614,6 @@ export function buildBlockToolParamsTransform(config: {
     .map(([paramId]) => paramId)
 
   return { paramsTransform, jsonShapedParamKeys }
-}
-
-/**
- * Transforms a block tool into a provider tool config with operation selection
- *
- * @param block The block to transform
- * @param options Additional options including dependencies and selected operation
- * @returns The provider tool config or null if transform fails
- */
-/**
- * Drops model-supplied arguments for params the tool declares off-limits to the
- * model (`user-only` / `hidden`).
- *
- * Deliberately keyed on the declared visibility rather than on "absent from
- * `parameters.properties`": an MCP or custom tool may legitimately accept keys
- * beyond its advertised properties (`additionalProperties`), and silently
- * dropping those would truncate its arguments. Only a param the tool itself
- * marked as not-for-the-model is removed.
- */
-function stripModelBlockedParams(
-  blockedParams: string[] | undefined,
-  llmArgs: Record<string, any>
-): Record<string, any> {
-  if (!blockedParams?.length) return llmArgs
-  const blocked = new Set(blockedParams)
-  const filtered: Record<string, any> = {}
-  for (const [key, value] of Object.entries(llmArgs)) {
-    if (!blocked.has(key)) filtered[key] = value
-  }
-  return filtered
 }
 
 /** Reads a multi-select value that may still be JSON-encoded from `StoredTool.params`. */
@@ -841,7 +776,14 @@ export async function transformBlockTool(
 
   const { createLLMToolSchema } = await import('@/tools/params')
 
-  const userProvidedParams = block.params || {}
+  const operation =
+    selectedOperation ??
+    (typeof block.params?.operation === 'string' ? block.params.operation : undefined)
+  const userProvidedParams = omitConditionHiddenParams(
+    blockDef.subBlocks,
+    block.params || {},
+    operation
+  )
 
   const canonicalGroups: CanonicalGroup[] = blockDef?.subBlocks
     ? // canonical-index-unscoped: an agent tool resolves against `block.params`, which only ever
@@ -899,15 +841,14 @@ export async function transformBlockTool(
   }
 
   const { paramsTransform, jsonShapedParamKeys } = buildBlockToolParamsTransform({
-    operation:
-      selectedOperation ??
-      (typeof userProvidedParams.operation === 'string' ? userProvidedParams.operation : undefined),
+    operation,
     blockSubBlocks: blockDef?.subBlocks,
     blockParamsFn: blockDef?.tools?.config?.params as BlockToolParamsFn | undefined,
     blockInputDefs: blockDef?.inputs as Record<string, unknown> | undefined,
     toolParams: toolConfig.params,
     canonicalGroups,
     scopedCanonicalModes,
+    storedParams: userProvidedParams,
   })
 
   const providerTool: ProviderToolConfig = {
@@ -1448,11 +1389,10 @@ export function trackForcedToolUsage(
   }
 }
 
-export const MODELS_WITH_REASONING_EFFORT = getModelsWithReasoningEffort()
-export const MODELS_WITH_VERBOSITY = getModelsWithVerbosity()
-export const MODELS_WITH_THINKING = getModelsWithThinking()
-export const MODELS_WITH_PROMPT_CACHING = getModelsWithPromptCaching()
-export const MODELS_WITH_DEEP_RESEARCH = getModelsWithDeepResearch()
+const MODELS_WITH_REASONING_EFFORT = getModelsWithReasoningEffort()
+const MODELS_WITH_VERBOSITY = getModelsWithVerbosity()
+const MODELS_WITH_THINKING = getModelsWithThinking()
+const MODELS_WITH_PROMPT_CACHING = getModelsWithPromptCaching()
 export const MODELS_WITHOUT_MEMORY = getModelsWithoutMemory()
 
 /**
@@ -1480,7 +1420,7 @@ export function describeModelLevel(value: string | undefined): string {
 }
 
 export function supportsReasoningEffort(model: string): boolean {
-  return MODELS_WITH_REASONING_EFFORT.includes(model.toLowerCase())
+  return MODELS_WITH_REASONING_EFFORT.includes(resolveTuningModelId(model).toLowerCase())
 }
 
 export function supportsVerbosity(model: string): boolean {
@@ -1488,16 +1428,12 @@ export function supportsVerbosity(model: string): boolean {
 }
 
 export function supportsThinking(model: string): boolean {
-  return MODELS_WITH_THINKING.includes(model.toLowerCase())
+  return MODELS_WITH_THINKING.includes(resolveTuningModelId(model).toLowerCase())
 }
 
 /** Whether the model accepts caller-placed prompt-cache breakpoints. */
 export function supportsPromptCaching(model: string): boolean {
   return MODELS_WITH_PROMPT_CACHING.includes(model.toLowerCase())
-}
-
-export function isDeepResearchModel(model: string): boolean {
-  return MODELS_WITH_DEEP_RESEARCH.includes(model.toLowerCase())
 }
 
 /**
@@ -1611,6 +1547,7 @@ export function prepareToolExecution(
       toolParams = tool.paramsTransform(toolParams)
       transformed = true
     } catch (err) {
+      if (err instanceof ToolCallParamsError) throw err
       logger.warn('paramsTransform failed, using raw params', { error: err })
     }
 

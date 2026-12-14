@@ -5,7 +5,7 @@ import { ChipInput, Info, toast } from '@sim/emcn-legacy'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsSection } from '@/components/settings/primitives/settings-section/settings-section'
 import { ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
-import { dollarsToCredits } from '@/lib/billing/credits/conversion'
+import { dollarsToCredits, formatCreditCost } from '@/lib/billing/credits/conversion'
 import { isUsageLimitDraftDirty, resolveUsageLimitDraft } from '@/lib/billing/usage-limit-draft'
 import { useUpdateOrganizationUsageLimit } from '@/hooks/queries/organization'
 import { useUpdateUsageLimit } from '@/hooks/queries/subscription'
@@ -18,14 +18,12 @@ const AUTOSAVE_DELAY_MS = 1000
 /** Static help accessory for the usage-limit header; hoisted so it's a stable reference. */
 const USAGE_LIMIT_INFO = (
   <Info side='top' className='text-[var(--text-muted)]'>
-    {
-      "Max usage to consume per month, set in credits — Sim's usage unit (1,000 credits = $5). By default, it's your plan's included usage, but you can set it beyond."
-    }
+    {'Maximum credits per billing period. 1,000 credits = $5.'}
   </Info>
 )
 
 interface UsageLimitFieldProps {
-  /** Current monthly usage limit, in dollars. */
+  /** Current usage limit for the billing period, in dollars. */
   currentLimit: number
   /** Lowest limit the plan allows, in dollars. */
   minimumLimit: number
@@ -38,7 +36,7 @@ interface UsageLimitFieldProps {
 }
 
 /**
- * Editable monthly usage-limit field. Seeds from the resolved limit and
+ * Editable usage-limit field. Seeds from the resolved limit and
  * auto-saves a debounced, validated value to either the user or the
  * organization — matching the Subscription tab's edit logic. When the viewer
  * cannot edit (e.g. a non-admin team member) the resolved value is shown
@@ -58,8 +56,15 @@ export function UsageLimitField({
 
   const [draft, setDraft] = useState<string | null>(null)
   const debouncedDraft = useDebounce(draft, AUTOSAVE_DELAY_MS)
+  // A limit the viewer can edit stays a bare number to type over; a read-only one reads like the
+  // other credit amounts on the page.
   const value =
-    draft ?? (currentLimit >= ON_DEMAND_UNLIMITED ? '' : String(dollarsToCredits(currentLimit)))
+    draft ??
+    (currentLimit >= ON_DEMAND_UNLIMITED
+      ? ''
+      : canEdit
+        ? String(dollarsToCredits(currentLimit))
+        : (formatCreditCost(currentLimit) ?? ''))
   const currentLimitRef = useRef(currentLimit)
   const draftRef = useRef(draft)
   const pendingRef = useRef(false)
@@ -108,7 +113,7 @@ export function UsageLimitField({
     if (context === 'organization') {
       if (!organizationId) {
         toast.error("Couldn't update usage limit", {
-          description: 'Organization billing context is unavailable. Please refresh and try again.',
+          description: 'Billing is unavailable. Refresh and try again.',
         })
         return
       }

@@ -1,10 +1,12 @@
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import {
   integrationsAvailabilityMock,
   integrationsAvailabilityMockFns,
 } from '@sim/testing/mocks/integrations-availability.mock'
 import { generateId } from '@sim/utils/id'
 import type { Mock } from 'vitest'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { resetDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import {
   applyBlockRetry,
@@ -16,8 +18,10 @@ import {
   resolveBlockRetryUpdate,
 } from '@/lib/workflows/editing/builders'
 import type { SkippedItem } from '@/lib/workflows/editing/types'
+import { ScheduleBlock } from '@/blocks/blocks/schedule'
 import { TailscaleBlock } from '@/blocks/blocks/tailscale'
 import { getAllBlocks, getBlock } from '@/blocks/registry'
+import { getAgentModelOptions } from '@/blocks/utils'
 import { prepareBlockState } from '@/stores/workflows/prepare-block-state'
 import type { BlockState } from '@/stores/workflows/workflow/types'
 import { tailscaleAuthorizeDeviceTool, tailscaleCreateAuthKeyTool } from '@/tools/tailscale'
@@ -45,13 +49,18 @@ const agentBlockConfig = {
   name: 'Agent',
   outputs: {
     content: { type: 'string', description: 'Default content output' },
-    interactionId: {
-      type: 'string',
-      condition: { field: 'model', value: ['deep-research-pro-preview-12-2025'] },
+    answers: {
+      type: 'json',
+      condition: { field: 'model', value: ['jev-latest'] },
     },
   },
   subBlocks: [
-    { id: 'model', type: 'combobox', defaultValue: 'claude-sonnet-5-5' },
+    {
+      id: 'model',
+      type: 'combobox',
+      defaultValue: 'claude-sonnet-5-5',
+      options: getAgentModelOptions,
+    },
     { id: 'responseFormat', type: 'response-format' },
     { id: 'tools', type: 'tool-input' },
   ],
@@ -152,6 +161,24 @@ const blocksByType: Record<string, unknown> = {
 }
 
 describe('createBlockFromParams', () => {
+  it("leaves the schedule timezone unset rather than seeding the server's own", () => {
+    mockGetBlock.mockImplementation((type: string) =>
+      type === 'schedule' ? ScheduleBlock : blocksByType[type]
+    )
+    try {
+      const block = createBlockFromParams('schedule-1', {
+        type: 'schedule',
+        name: 'Daily',
+        triggerMode: true,
+        inputs: { scheduleType: 'daily', dailyTime: '09:00' },
+      })
+      expect(block.subBlocks.timezone).toBeDefined()
+      expect(block.subBlocks.timezone?.value ?? null).toBeNull()
+    } finally {
+      mockGetBlock.mockImplementation((type: string) => blocksByType[type])
+    }
+  })
+
   it.each([
     [{}, true],
     [{ authorized: false }, false],
@@ -230,16 +257,16 @@ describe('createBlockFromParams', () => {
 
   it('exposes the output ports of the seeded Agent default', () => {
     const block = createBlockFromParams(
-      'agent-research-default',
+      'agent-evaluation-default',
       { type: 'agent', name: 'Agent' },
       undefined,
       undefined,
       {
         ...DEFAULT_PERMISSION_GROUP_CONFIG,
-        defaultAgentModel: 'deep-research-pro-preview-12-2025',
+        defaultAgentModel: 'jev-latest',
       }
     )
-    expect(block.outputs.interactionId).toEqual({ type: 'string' })
+    expect(block.outputs.answers).toEqual({ type: 'json' })
   })
   it('uses the group Agent default when creating an Agent without an explicit model', () => {
     const config = { ...DEFAULT_PERMISSION_GROUP_CONFIG, defaultAgentModel: 'gpt-4o' }
@@ -290,6 +317,81 @@ describe('createBlockFromParams', () => {
       'claude-sonnet-5-5'
     )
   })
+  describe('on hosted Sim', () => {
+    const onHosted = () => {
+      setEnvFlags({ isHosted: true })
+      resetDeploymentShape()
+    }
+    afterEach(() => {
+      resetEnvFlagsMock()
+      resetDeploymentShape()
+    })
+
+    it('starts a new Agent on Auto, from the canvas and from an edit alike', () => {
+      onHosted()
+      const block = createBlockFromParams('agent-auto', { type: 'agent', name: 'Agent' })
+      expect(block.subBlocks.model.value).toBe('sim-auto')
+      expect(
+        prepareBlockState({ id: 'a', type: 'agent', name: 'Agent', position: { x: 0, y: 0 } })
+          .subBlocks.model.value
+      ).toBe('sim-auto')
+    })
+
+    it('lets the group Agent default and an explicit model win over Auto', () => {
+      onHosted()
+      const config = { ...DEFAULT_PERMISSION_GROUP_CONFIG, defaultAgentModel: 'gpt-4o' }
+      expect(
+        createBlockFromParams(
+          'agent-group',
+          { type: 'agent', name: 'Agent' },
+          undefined,
+          undefined,
+          config
+        ).subBlocks.model.value
+      ).toBe('gpt-4o')
+      expect(
+        createBlockFromParams('agent-explicit', {
+          type: 'agent',
+          name: 'Agent',
+          inputs: { model: 'claude-sonnet-5-5' },
+        }).subBlocks.model.value
+      ).toBe('claude-sonnet-5-5')
+    })
+
+    it('leaves the edit unseeded and the canvas on the declared default when the group denies Auto', () => {
+      onHosted()
+      const config = { ...DEFAULT_PERMISSION_GROUP_CONFIG, deniedModels: ['sim-auto'] }
+      expect(
+        createBlockFromParams(
+          'agent-no-auto',
+          { type: 'agent', name: 'Agent' },
+          undefined,
+          undefined,
+          config
+        ).subBlocks.model.value
+      ).toBeNull()
+      expect(
+        prepareBlockState({
+          id: 'a',
+          type: 'agent',
+          name: 'Agent',
+          position: { x: 0, y: 0 },
+          isSeededValueAllowed: (key, value) => !(key === 'model' && value === 'sim-auto'),
+        }).subBlocks.model.value
+      ).toBe('claude-sonnet-5-5')
+    })
+  })
+
+  it('keeps the declared Agent default on self-hosted Sim', () => {
+    expect(
+      createBlockFromParams('agent-self', { type: 'agent', name: 'Agent' }).subBlocks.model.value
+    ).toBeNull()
+    expect(
+      prepareBlockState({ id: 'a', type: 'agent', name: 'Agent', position: { x: 0, y: 0 } })
+        .subBlocks.model.value
+    ).toBe('claude-sonnet-5-5')
+  })
+
   it('derives agent outputs from responseFormat when outputs are not provided', () => {
     const block = createBlockFromParams('b-agent', {
       type: 'agent',
@@ -352,6 +454,31 @@ describe('createBlockFromParams', () => {
     const parsed = JSON.parse(block.subBlocks.conditions.value)
     expect(parsed[0].id).toBe('condition-1-if')
     expect(parsed[1].id).toBe('condition-1-else')
+  })
+
+  it('keeps each row key when it renumbers condition and router branch ids', () => {
+    const condition = createBlockFromParams('cond-1', {
+      type: 'condition',
+      name: 'Condition 1',
+      inputs: {
+        conditions: JSON.stringify([
+          { id: 'x', title: 'if', value: 'a', key: 'isVip' },
+          { id: 'y', title: 'else if', value: 'b', key: 'isTrial' },
+          { id: 'z', title: 'else', value: '' },
+        ]),
+      },
+      triggerMode: false,
+    })
+    expect(
+      JSON.parse(condition.subBlocks.conditions.value).map((row: { id: string; key?: string }) => [
+        row.id,
+        row.key,
+      ])
+    ).toEqual([
+      ['cond-1-if', 'isVip'],
+      ['cond-1-else-if-0', 'isTrial'],
+      ['cond-1-else', undefined],
+    ])
   })
 
   it('persists knowledge tag subblocks as JSON strings, not raw arrays', () => {
@@ -593,19 +720,6 @@ describe('block retry policy', () => {
       resolveBlockRetryUpdate({ enabled: true, waitBetweenTriesMs: 999999 }, undefined)
         .waitBetweenTriesMs
     ).toBe(5000)
-  })
-
-  it('applies a policy to an eligible block', () => {
-    const block: Record<string, unknown> = { type: 'agent' }
-    applyBlockRetry(
-      block,
-      { enabled: true, maxTries: 4 },
-      {
-        operationType: 'edit',
-        blockId: 'b1',
-      }
-    )
-    expect(block.retry).toMatchObject({ enabled: true, maxTries: 4 })
   })
 
   it('reports why an ineligible block cannot retry instead of storing dead config', () => {

@@ -25,6 +25,7 @@ export const quickbooksCreateJournalEntryTool: ToolConfig<
   name: 'QuickBooks Create Journal Entry',
   description: 'Post a balanced journal entry after explicit confirmation',
   version: '1.0.0',
+  effect: 'write',
   params: {
     accessToken: {
       type: 'string',
@@ -54,6 +55,7 @@ export const quickbooksCreateJournalEntryTool: ToolConfig<
       type: 'boolean',
       required: true,
       visibility: 'user-only',
+      requiresHumanConfirmation: true,
       description: 'Explicit confirmation that this journal entry should be posted',
     },
     transactionDate: {

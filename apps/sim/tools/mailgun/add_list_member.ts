@@ -1,5 +1,5 @@
 import type { AddListMemberParams, AddListMemberResult } from '@/tools/mailgun/types'
-import { getMailgunApiBaseUrl } from '@/tools/mailgun/utils'
+import { getMailgunApiBaseUrl, mailgunPathSegment } from '@/tools/mailgun/utils'
 import { MAILGUN_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -8,6 +8,7 @@ export const mailgunAddListMemberTool: ToolConfig<AddListMemberParams, AddListMe
   name: 'Mailgun Add List Member',
   description: 'Add a member to a mailing list',
   version: '1.0.0',
+  effect: 'write',
   oauth: MAILGUN_CREDENTIAL_OAUTH,
 
   params: {
@@ -56,7 +57,8 @@ export const mailgunAddListMemberTool: ToolConfig<AddListMemberParams, AddListMe
   },
 
   request: {
-    url: (params) => `${getMailgunApiBaseUrl(params.region)}/lists/${params.listAddress}/members`,
+    url: (params) =>
+      `${getMailgunApiBaseUrl(params.region)}/lists/${mailgunPathSegment(params.listAddress, 'listAddress')}/members`,
     method: 'POST',
     headers: (params) => ({
       Authorization: `Basic ${Buffer.from(`api:${params.apiKey}`).toString('base64')}`,

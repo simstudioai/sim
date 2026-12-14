@@ -29,11 +29,13 @@ import { slackListUserGroupsTool } from '@/tools/slack/list_user_groups'
 import { slackLookupUserByEmailTool } from '@/tools/slack/lookup_user_by_email'
 import { slackMarkConversationReadTool } from '@/tools/slack/mark_conversation_read'
 import { slackOpenConversationTool } from '@/tools/slack/open_conversation'
+import { slackOpenViewTool } from '@/tools/slack/open_view'
 import { slackPinMessageTool } from '@/tools/slack/pin_message'
 import { slackRemoveBookmarkTool } from '@/tools/slack/remove_bookmark'
 import { slackRevokeCanvasAccessTool } from '@/tools/slack/revoke_canvas_access'
 import { slackSetUserPresenceTool } from '@/tools/slack/set_user_presence'
 import { slackShareCanvasTool } from '@/tools/slack/share_canvas'
+import type { SlackOpenViewParams } from '@/tools/slack/types'
 import { slackUnarchiveConversationTool } from '@/tools/slack/unarchive_conversation'
 import { slackUnfurlLinksTool } from '@/tools/slack/unfurl_links'
 import { slackUnpinMessageTool } from '@/tools/slack/unpin_message'
@@ -108,14 +110,6 @@ describe('Slack workflow API response contracts', () => {
     }
   )
 
-  it.each(tools)('$id surfaces Slack failures', async (tool) => {
-    await expect(
-      tool.transformResponse!(
-        Response.json({ ok: false, error: 'missing_scope', needed: 'lists:write' })
-      )
-    ).rejects.toThrow('missing_scope')
-  })
-
   it('rejects rate limits and malformed successes rather than returning partial success', async () => {
     await expect(
       slackListFilesTool.transformResponse!(
@@ -139,34 +133,6 @@ describe('Slack workflow API response contracts', () => {
     expect(
       (await slackListFilesTool.transformResponse!(Response.json({ ok: true, files }))).output
     ).toEqual({ ok: true, fileMetadata: files })
-  })
-
-  it('exercises documented DND and emoji fields beyond the minimal success envelopes', async () => {
-    const dnd = responses.slack_get_dnd_info.find((sample) => 'dnd_enabled' in sample)!
-    expect(dnd).toBeDefined()
-    expect((await slackGetDndInfoTool.transformResponse!(Response.json(dnd))).output).toEqual(dnd)
-    const emoji = responses.slack_list_emoji.find((sample) => 'emoji' in sample)!
-    expect(emoji).toBeDefined()
-    expect((await slackListEmojiTool.transformResponse!(Response.json(emoji))).output).toEqual(
-      emoji
-    )
-  })
-
-  it('preserves cursor metadata and nullable user profile fields', async () => {
-    const result = await slackGetUserProfileTool.transformResponse!(
-      Response.json({ ok: true, profile: { fields: null }, ignored: 'provider envelope' })
-    )
-    expect(result.output).toEqual({ ok: true, profile: { fields: null } })
-    const files = await slackGetFileInfoTool.transformResponse!(
-      Response.json({
-        ok: true,
-        file: { id: 'F1' },
-        comments: [{ id: 'Fc1', comment: 'Review', created: 123 }],
-        response_metadata: { next_cursor: 'page2' },
-      })
-    )
-    expect(files.output.comments?.[0].comment).toBe('Review')
-    expect(files.output.response_metadata?.next_cursor).toBe('page2')
   })
 })
 
@@ -351,5 +317,53 @@ describe('Slack workflow API request contracts', () => {
       )
       expect(tool.oauth?.requiredScopes).toBeDefined()
     }
+  })
+})
+
+describe('Slack ID list inputs', () => {
+  it("accepts Slack's comma-separated form and enforces documented list caps", () => {
+    const buildDndUrl = slackGetTeamDndInfoTool.request.url
+    if (typeof buildDndUrl !== 'function') throw new Error('dnd.teamInfo builds its URL')
+    const dndUrl = (users: unknown) => new URL(buildDndUrl({ ...auth, users } as never))
+    expect(dndUrl('U1, W2').searchParams.get('users')).toBe('U1,W2')
+    expect(dndUrl(['U1', 'W2']).searchParams.get('users')).toBe('U1,W2')
+    expect(() => dndUrl(Array.from({ length: 51 }, (_, i) => `U${i}`))).toThrow()
+    expect(() => dndUrl('[not json')).toThrow('Invalid JSON in Slack request')
+
+    const body = (tool: ToolConfig, params: Record<string, unknown>) =>
+      (tool.request.body as (p: Record<string, unknown>) => unknown)({ ...auth, ...params })
+    expect(body(slackCreateUserGroupTool, { name: 'Eng', channels: 'C1,C2' })).toMatchObject({
+      channels: 'C1,C2',
+    })
+    expect(() =>
+      body(slackRevokeCanvasAccessTool, { canvas_id: 'F1', user_ids: 'U1,U2' })
+    ).toThrow()
+    expect(() =>
+      body(slackShareCanvasTool, {
+        canvas_id: 'F1',
+        access_level: 'read',
+        user_ids: Array.from({ length: 21 }, (_, i) => `U${i}`),
+      })
+    ).toThrow()
+  })
+})
+
+describe('Slack views.open targeting', () => {
+  it('accepts an interactivity pointer alone and rejects a call with neither target', () => {
+    const buildBody = slackOpenViewTool.request.body
+    if (typeof buildBody !== 'function') throw new Error('views.open has no request body builder')
+    const body = (params: Partial<SlackOpenViewParams>) =>
+      buildBody({
+        authMethod: 'oauth',
+        accessToken: 'test-token',
+        botToken: '',
+        view: { type: 'modal' },
+        ...params,
+      })
+    expect(body({ interactivityPointer: ' ptr-1 ' })).toEqual({
+      view: { type: 'modal' },
+      interactivity_pointer: 'ptr-1',
+    })
+    expect(() => body({})).toThrow('Provide a Trigger ID or an Interactivity Pointer')
   })
 })

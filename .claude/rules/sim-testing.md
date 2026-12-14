@@ -35,7 +35,7 @@ contracts, and demonstrated regressions.
 | Suffix | Needs | Run with | In CI |
 |--------|-------|----------|-------|
 | `*.test.ts(x)` | nothing; global mocks from `vitest.setup.ts` | `bun run --cwd <workspace> test` | `test` jobs |
-| `*.integration.ts` | real PostgreSQL (`TEST_DATABASE_URL`), Redis (`TEST_REDIS_URL`; optional locally, required in CI) | `bun run --cwd <workspace> test --mode integration` | `integration` jobs, by glob (sharded per provisioning path) |
+| `*.integration.ts` | real PostgreSQL (`TEST_DATABASE_URL`) and Redis (`TEST_REDIS_URL`: required by `apps/sim`, `apps/realtime`, and `packages/db`; `apps/sim` needs a non-zero database index) | `bun run --cwd <workspace> test --mode integration` | `integration` jobs, by glob (sharded per provisioning path) |
 | `*.live.test.ts` | provider APIs, hosted sandboxes, local runtimes, or sibling checkouts | `bun run --cwd apps/sim test --mode live <file>` | never |
 | `apps/desktop/e2e/*.spec.ts` | the packaged Electron app | Playwright | desktop E2E workflow |
 | `apps/sim/scripts/test-*-e2e.ts` | a running app over HTTP | its `package.json` script when one exists (`bun run test:scim:e2e`; `test:workflow-version-compare:e2e` adds `--no-env-file`), else `bun scripts/test-<suite>-e2e.ts` from apps/sim | `e2e` jobs (`.github/scripts/http-e2e.sh`) |
@@ -47,8 +47,16 @@ contracts, and demonstrated regressions.
   `vi.mock` in the file.
 - `TEST_DATABASE_URL` must be loopback and its database name must contain a `test` segment
   (`sim_test`); `TEST_REDIS_URL` must be loopback. `packages/db/testing/test-infrastructure.ts` owns
-  those checks. Isolate with a unique schema or generated IDs, and clean up in `afterAll`.
-- Integration files run one at a time against one shared database. A new `*.integration.ts` is
+  those checks. `apps/sim` integration setup runs `FLUSHDB` before every file, so its
+  `TEST_REDIS_URL` must also select a non-zero database (`redis://127.0.0.1:6379/1`); never
+  point it at a Redis holding data you want to keep. Isolate with a unique schema or generated
+  IDs, and clean up in `afterAll`.
+- Integration files run in parallel, one Vitest worker per core (up to eight). Each worker runs
+  against its own clone of the provisioned database (`<name>_w<N>`) and its own Redis database
+  (`TEST_REDIS_URL`'s index plus N-1), so a file shares state only with files that ran before it
+  on the same worker. The PostgreSQL cluster and Redis pub/sub are still shared: scope a
+  `pg_stat_activity` or `pg_locks` probe to `current_database()` (or anchor it to a pid), and
+  filter what a pub/sub subscriber hears by your own IDs. A new `*.integration.ts` is
   picked up by CI with no workflow change, and the run writes the JSON report configured in
   `vitest.shared.ts`, which CI uploads. Never exclude a failing suite from the run in
   `apps/sim/vitest.config.ts`: fix it or delete it.
@@ -125,7 +133,7 @@ Global (installed by `vitest.setup.ts` — knobs only, no `vi.mock`):
 | `@/lib/auth` | `authMockFns.mockGetSession` (+ `auth.api.*`: `mockSignOut`, `mockSignInSSO`, `mockCreateUser`, …; `auth.$context.internalAdapter`: `mockCreateSession`, …) (`auth.mock`) |
 | `@/lib/auth/hybrid` | `hybridAuthMockFns` (`hybrid-auth.mock`) |
 | `@sim/db`, `drizzle-orm` | `dbChainMockFns.*`, `queueTableRows`, `resetDbChainMock`, `hasMockCondition`, `databaseMockFns.mockResolveDbUrl`; `@sim/db` re-exports every schema table; `sql` is a spy (`vi.mocked(sql).mock.calls`) (`database.mock`) |
-| `@sim/db/schema` | `schemaMock`, generated from `packages/db/schema.ts` (`bun run scripts/generate-schema-mock.ts`) (`schema.mock`) |
+| `@sim/db/schema` | `schemaMock`, generated from `packages/db/schema.ts` (`bun run generate:schema-mock`) (`schema.mock`) |
 | `@trigger.dev/sdk` | `triggerSdkMockFns` (`task()` returns its config, so call `.run`; `runs.*`, `tasks.*`, `idempotencyKeys`), `MockTriggerApiError` (`trigger-sdk.mock`) |
 | `@/components/icons` | stable stub per icon name — no knobs, never re-mock |
 | `@/lib/core/config/env` | `setEnv`, `resetEnvMock`, `envMockFns.getEnv` (`env.mock`) |
@@ -163,6 +171,21 @@ fixtures (restore/unstub off). Node is the default environment — add
 `/** @vitest-environment jsdom */` only when the test needs the DOM. A source that needs both
 node and jsdom tests keeps them in `<name>.test.ts` and `<name>.dom.test.ts(x)`; the docblock, not the
 suffix, sets the environment.
+
+`apps/sim` unit runs reuse each worker across files (`isolate: false` with `vitest.runner.ts`).
+Before each file the runner deletes globals earlier files added (including `Symbol.for('sim.…')`
+keys), puts back any original global a file replaced, restores `process.env`, and resets the module
+registry, so source modules, `vi.mock` factories and `globalThis` singletons are fresh per file;
+`node_modules` packages are evaluated once per worker and keep their own state. Files that declare
+`@vitest-environment jsdom` run in their own `dom` project with a fresh worker each: a shared jsdom
+`window` would carry mounted nodes, `history`, `navigator` and DOM prototype patches into the next
+file, so they need no cleanup for later files. An import made by work a file left running after it
+finished, `afterAll` hooks included (an uncleared timer, an unawaited promise), fails with an error
+naming that file, since it would otherwise load modules under no mocks or under the next file's
+`vi.mock` factories. Work that catches its own errors hides that failure, so mock the module that
+starts such work (a relay, a dispatch) rather than let it run past the test. Files
+run in a random order: a failure that only shows up next to another file is a leak in one of them;
+reproduce it with the `--sequence.seed` the run prints and fix the leak, never the order.
 
 Those resets clear call history and undo spies, but not an implementation you install on a central
 mock's `vi.fn`: `xMockFns.mockFoo.mockReturnValue(...)` carries into later tests in the file. Prefer

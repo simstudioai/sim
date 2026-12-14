@@ -2,14 +2,13 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { loadEnvConfig } from '@next/env'
-import {
-  CORE_CONFIGURATION_KEYS,
-  DEPLOYMENT_CONFIGURATION_KEYS,
-} from '@sim/deployment-config/env-capabilities'
+import { requiredDeploymentSettingKeys } from '@sim/deployment-config/deployment-settings'
+import { DEPLOYMENT_CONFIGURATION_KEYS } from '@sim/deployment-config/env-capabilities'
 import { toRecordOrNull } from '@sim/utils/object'
+import { parseComposeProjects } from './compose-project'
 import { isPlaceholder, parseEnv, ROOT, SHARED_KEYS } from './env-files'
 
-export type ConfigurationSourceKind = 'dev' | 'compose' | 'helm'
+type ConfigurationSourceKind = 'dev' | 'compose' | 'helm'
 
 export interface ConfigurationSource {
   kind: ConfigurationSourceKind
@@ -21,7 +20,7 @@ export interface ConfigurationSource {
   managedByCurrentCheckout: boolean
 }
 
-export interface ConfigurationCommandResult {
+interface ConfigurationCommandResult {
   status: number | null
   stdout: string
   stderr: string
@@ -39,9 +38,9 @@ export interface ConfigurationSourceDiscoveryOptions {
   processEnvironment?: Readonly<NodeJS.ProcessEnv>
 }
 
-export type KubernetesResourceKind = 'secret' | 'configmap'
+type KubernetesResourceKind = 'secret' | 'configmap'
 
-export type KubernetesResourceLookupResult =
+type KubernetesResourceLookupResult =
   | { state: 'found'; resource: unknown }
   | { state: 'missing' }
   | { state: 'inaccessible' }
@@ -89,16 +88,10 @@ const DEVELOPMENT_ENV_FILES = [
 const DISCOVERY_COMMAND_TIMEOUT_MS = 10_000
 const DEPLOYMENT_CONFIGURATION_KEY_SET = new Set(DEPLOYMENT_CONFIGURATION_KEYS)
 const SPLIT_REQUIRED_KEYS = {
-  sim: CORE_CONFIGURATION_KEYS,
-  realtime: [
-    'DATABASE_URL',
-    'BETTER_AUTH_URL',
-    'BETTER_AUTH_SECRET',
-    'INTERNAL_API_SECRET',
-    'NEXT_PUBLIC_APP_URL',
-  ],
-  db: ['DATABASE_URL'],
-} as const
+  sim: requiredDeploymentSettingKeys('app'),
+  realtime: requiredDeploymentSettingKeys('realtime'),
+  db: requiredDeploymentSettingKeys('db'),
+}
 
 function defaultRunner(
   command: string,
@@ -272,7 +265,7 @@ function hasSimComposeMarker(file: string): boolean {
 }
 
 /** Parses Docker's `KEY=value` environment representation without logging values. */
-export function parseEnvironmentEntries(entries: readonly unknown[]): Map<string, string> | null {
+function parseEnvironmentEntries(entries: readonly unknown[]): Map<string, string> | null {
   const values = new Map<string, string>()
   for (const entry of entries) {
     if (typeof entry !== 'string') return null
@@ -284,7 +277,7 @@ export function parseEnvironmentEntries(entries: readonly unknown[]): Map<string
 }
 
 /** Extracts the newest running, or newest stopped, container's effective environment. */
-export function parseDockerInspectEnvironment(output: string): Map<string, string> | null {
+function parseDockerInspectEnvironment(output: string): Map<string, string> | null {
   const parsed = parseJson(output)
   if (!Array.isArray(parsed)) return null
 
@@ -314,27 +307,8 @@ export function parseDockerInspectEnvironment(output: string): Map<string, strin
   return candidates[0]?.values ?? null
 }
 
-function parseComposeProjects(output: string): ComposeProject[] | null {
-  const parsed = parseJson(output)
-  if (!Array.isArray(parsed)) return null
-  const projects: ComposeProject[] = []
-  for (const item of parsed) {
-    const record = toRecordOrNull(item)
-    const name = record?.Name
-    const configFiles = record?.ConfigFiles
-    if (typeof name !== 'string' || typeof configFiles !== 'string') return null
-    const files = configFiles
-      .split(',')
-      .map((file) => file.trim())
-      .filter(Boolean)
-    if (files.length === 0) return null
-    projects.push({ name, configFiles: files })
-  }
-  return projects
-}
-
 /** Reads `docker compose config --format json` and returns the resolved app environment. */
-export function parseComposeConfigEnvironment(output: string): Map<string, string> | null {
+function parseComposeConfigEnvironment(output: string): Map<string, string> | null {
   const parsed = toRecordOrNull(parseJson(output))
   const services = toRecordOrNull(parsed?.services)
   const app = toRecordOrNull(services?.simstudio)
@@ -429,7 +403,7 @@ function expandComposeValue(raw: string, variables: ReadonlyMap<string, string>)
  * Resolves the current repository's simple Compose app environment when Docker
  * is unavailable. The checked-in files use list-form `KEY=value` entries.
  */
-export function parseComposeFileEnvironment(
+function parseComposeFileEnvironment(
   contents: string,
   envFileValues: ReadonlyMap<string, string>
 ): Map<string, string> | null {
@@ -657,7 +631,10 @@ function discoverComposeProjects(
   if (info.status !== 0) return { projects: [] }
   const listed = runSafely(runner, 'docker', ['compose', 'ls', '-a', '--format', 'json'], root)
   if (listed.status !== 0) return { projects: [] }
-  const projects = parseComposeProjects(listed.stdout)
+  const projects = parseComposeProjects(listed.stdout)?.map(({ name, files }) => ({
+    name,
+    configFiles: files,
+  }))
   if (!projects) throw new Error('Docker Compose returned an invalid project list')
 
   const discovered: DiscoveredComposeProject[] = []

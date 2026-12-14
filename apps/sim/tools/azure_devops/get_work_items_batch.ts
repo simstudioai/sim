@@ -6,12 +6,11 @@ import type {
 import type { AzureDevOpsRawWorkItem } from '@/tools/azure_devops/utils'
 import {
   azureDevOpsProjectUrl,
-  fetchWorkItemsChunk,
   formatWorkItem,
   mapWorkItem,
   WORK_ITEM_LIST_DETAIL_OUTPUT_PROPERTIES,
-  WORK_ITEMS_BATCH_SIZE,
 } from '@/tools/azure_devops/utils'
+import { fetchWorkItemsChunk, WORK_ITEMS_BATCH_SIZE } from '@/tools/azure_devops/work-items.server'
 import { AZURE_DEVOPS_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -22,6 +21,7 @@ export const getWorkItemsBatchTool: ToolConfig<GetWorkItemsBatchParams, GetWorkI
     description:
       'Fetch full details for multiple work items by ID from Azure DevOps. Pass comma-separated IDs (e.g. "123,456,789"). Requests with more than 200 IDs are automatically split into chunks.',
     version: '1.0.0',
+    effect: 'read',
     oauth: AZURE_DEVOPS_CREDENTIAL_OAUTH,
 
     params: {

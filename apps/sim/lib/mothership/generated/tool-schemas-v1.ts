@@ -1,5 +1,5 @@
 // AUTO-GENERATED FILE. DO NOT EDIT.
-// Generated from copilot/contracts/tool-catalog-v1.json with Sim-owned Assistant input contracts
+// Generated from the Mothership worker packages/contracts/tool-catalog-v1.json with Sim-owned Assistant input contracts
 //
 
 export type JsonSchema = unknown
@@ -5142,7 +5142,7 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
         },
         limit: {
           description:
-            'Maximum number of chunks, from 1 to 8 (default 3); the server may return fewer to fit its text budget. Follow next for more context.',
+            'Maximum number of chunks, from 1 to 8 (default 3), for indexed documents; live connected-source documents are one chunk and ignore it. The server may return fewer to fit its text budget. Follow next for more context.',
           type: 'integer',
           minimum: 1,
           maximum: 8,
@@ -5706,7 +5706,12 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
         inputFromExecutionId: {
           type: 'string',
           description:
-            'Reuse the recorded input from a past execution of this workflow (from query_logs) instead of supplying workflow_input — handy for replaying a run without retyping inputs. The reused input is re-validated against the trigger. Mutually exclusive with workflow_input and useMockPayload.',
+            'Reuse the recorded input from a past execution of this workflow (from query_logs) instead of supplying workflow_input — handy for replaying a run without retyping inputs. The reused input is re-validated against the trigger. Mutually exclusive with workflow_input and sample.',
+        },
+        sample: {
+          type: 'boolean',
+          description:
+            "When true, run with the trigger's sample payload instead of workflow_input. Prefer building your own workflow_input; use this only when you can't.",
         },
         triggerBlockId: {
           type: 'string',
@@ -5717,11 +5722,6 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
           type: 'boolean',
           description:
             'When true, runs the deployed version instead of the live draft. Default: false (draft).',
-        },
-        useMockPayload: {
-          type: 'boolean',
-          description:
-            "When true, run with the trigger's generated mock payload instead of workflow_input. Prefer building your own workflow_input; use this only when you can't.",
         },
         workflowId: {
           type: 'string',
@@ -5745,7 +5745,12 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
         inputFromExecutionId: {
           type: 'string',
           description:
-            'Reuse the recorded input from a past execution of this workflow (from query_logs) instead of supplying workflow_input. The reused input is re-validated against the trigger. Mutually exclusive with workflow_input and useMockPayload.',
+            'Reuse the recorded input from a past execution of this workflow (from query_logs) instead of supplying workflow_input. The reused input is re-validated against the trigger. Mutually exclusive with workflow_input and sample.',
+        },
+        sample: {
+          type: 'boolean',
+          description:
+            "When true, run with the trigger's sample payload instead of workflow_input. Prefer building your own workflow_input; use this only when you can't.",
         },
         stopAfterBlockId: {
           type: 'string',
@@ -5760,11 +5765,6 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
           type: 'boolean',
           description:
             'When true, runs the deployed version instead of the live draft. Default: false (draft).',
-        },
-        useMockPayload: {
-          type: 'boolean',
-          description:
-            "When true, run with the trigger's generated mock payload instead of workflow_input. Prefer building your own workflow_input; use this only when you can't.",
         },
         workflowId: {
           type: 'string',
@@ -6102,6 +6102,13 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
             'Search terms, without dates already supplied as filters. May be empty for a live listing with a date bound or sortBy newest or oldest where supported, or use an explicit native browse mode. Notion date-only search depends on plan capabilities.',
           type: 'string',
           maxLength: 2000,
+        },
+        involving: {
+          description:
+            'Only items this person acted on: "me" (you) or a colleague\'s email address, never a name. Each source applies its own meaning (sent, authored, owns, assigned, attended; your own mail means mail you sent) and skips sources that cannot filter by person. Use it for what someone did or is assigned, not for your exchanges with others, which it would cut to one side; with an empty query and a date range it lists that person\'s activity.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 254,
         },
         topK: {
           default: 20,
@@ -7832,6 +7839,244 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
             '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
         },
       },
+    },
+    resultSchema: undefined,
+  },
+  search_people: {
+    parameters: {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object',
+      properties: {
+        query: {
+          description:
+            'Up to 8 words from a name, email, title, department, or location; a person matches when every word appears in one of them.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        personId: {
+          description:
+            'A personId from an earlier result, to show that person with their managers and direct reports. Used instead of query.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 255,
+        },
+        name: {
+          description: 'Only people whose name contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        email: {
+          description: 'Only the person with this exact email address.',
+          type: 'string',
+          minLength: 3,
+          maxLength: 320,
+        },
+        title: {
+          description: 'Only people whose title contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        department: {
+          description: 'Only people whose department contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        location: {
+          description: 'Only people whose location contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        managerPersonId: {
+          description: 'Only the direct reports of this personId.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 255,
+        },
+        cursor: {
+          description: 'nextCursor from the previous page of the same query and filters.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 1024,
+        },
+      },
+      additionalProperties: false,
+    },
+    resultSchema: undefined,
+  },
+  list_my_chat_history: {
+    parameters: {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object',
+      properties: {
+        startDate: {
+          description:
+            'Inclusive start of the window, an ISO datetime with your timezone offset. Defaults to 7 days before endDate; the window spans at most 92 days.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        endDate: {
+          description:
+            'Exclusive end of the window, an ISO datetime with your timezone offset. Defaults to now; a later time reads up to now. For whole days, use local midnight after the final day.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        sortBy: {
+          description: 'newest (the default) or oldest first.',
+          type: 'string',
+          enum: ['newest', 'oldest'],
+        },
+        topK: {
+          description: 'Questions per page, 50 by default.',
+          type: 'integer',
+          minimum: 1,
+          maximum: 100,
+        },
+        cursor: {
+          description: 'nextCursor from the previous page of the same window and order.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 1024,
+        },
+        includeAnswers: {
+          description:
+            "Adds the start of Sim's answer to each question. Answers reflect the sources as they were when asked.",
+          type: 'boolean',
+        },
+      },
+      additionalProperties: false,
+    },
+    resultSchema: undefined,
+  },
+  list_my_activity: {
+    parameters: {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object',
+      properties: {
+        startDate: {
+          description:
+            'Inclusive start of the window, an ISO datetime with the user’s timezone offset. Defaults to 7 days before endDate; the window spans at most 92 days.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        endDate: {
+          description:
+            'Exclusive end of the window, an ISO datetime with the user’s timezone offset. Defaults to now; a later time reads up to now. For whole days, use local midnight after the final day.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        source: {
+          description:
+            'One source to read, such as slack, gmail, google_calendar, jira, confluence, github, linear or google_drive. Omit for every connected source.',
+          type: 'string',
+          enum: [
+            'google_drive',
+            'gmail',
+            'google_meet',
+            'zoom',
+            'google_calendar',
+            'slack',
+            'jira',
+            'confluence',
+            'github',
+            'jama',
+            'flow',
+            'gitlab',
+            'linear',
+            'lucid',
+            'hex',
+            'hubspot',
+            'fireflies',
+            'granola',
+            'notion',
+            'coda',
+          ],
+        },
+        topK: {
+          description: 'Maximum entries on this page: 50 by default.',
+          type: 'integer',
+          minimum: 1,
+          maximum: 50,
+        },
+        cursor: {
+          description:
+            'nextCursor from the previous page, with the same startDate, endDate and source; topK may change. Pages continue newest first without gaps.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 40000,
+        },
+      },
+      additionalProperties: false,
+    },
+    resultSchema: undefined,
+  },
+  search_experts: {
+    parameters: {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 500,
+          description: 'The topic, system, customer or project to find people for.',
+        },
+        source: {
+          description:
+            'Only this source, such as jira, confluence, google_drive, slack, gitlab or github.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 100,
+        },
+        startDate: {
+          description:
+            'Inclusive start of the activity window, an ISO datetime with offset. At most 92 days before endDate (now by default); without startDate or endDate, all time, with recent work weighted higher.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        endDate: {
+          description: 'Exclusive end of the activity window, an ISO datetime with offset.',
+          type: 'string',
+          format: 'date-time',
+          pattern:
+            '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$',
+        },
+        department: {
+          description: 'Only experts whose directory department contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        location: {
+          description: 'Only experts whose directory location contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        topK: {
+          default: 10,
+          description: 'Maximum experts to return.',
+          type: 'integer',
+          minimum: 1,
+          maximum: 25,
+        },
+      },
+      required: ['query'],
+      additionalProperties: false,
     },
     resultSchema: undefined,
   },

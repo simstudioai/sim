@@ -29,7 +29,7 @@ export function PublicFileSSOAuth({ token }: PublicFileSSOAuthProps) {
 
   const handleAuthenticate = async () => {
     if (!quickValidateEmail(normalizeEmail(email)).isValid) {
-      setError('Please enter a valid email address.')
+      setError('Enter a valid email address.')
       return
     }
     setError(null)
@@ -56,10 +56,7 @@ export function PublicFileSSOAuth({ token }: PublicFileSSOAuthProps) {
   }
 
   return (
-    <PublicFileAuthShell
-      title='SSO Authentication'
-      subtitle='This file requires SSO authentication'
-    >
+    <PublicFileAuthShell title='SSO required' subtitle='Sign in with SSO to view this file'>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -87,7 +84,7 @@ export function PublicFileSSOAuth({ token }: PublicFileSSOAuthProps) {
         <AuthSubmitButton
           disabled={!email.trim()}
           loading={isLoading}
-          loadingLabel='Redirecting to SSO…'
+          loadingLabel='Redirecting to SSO...'
         >
           Continue with SSO
         </AuthSubmitButton>

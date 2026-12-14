@@ -92,6 +92,7 @@ export const workspacesPolicyMockFns = {
   mockEvaluateWorkspaceInvitePolicy: vi.fn(),
   mockGetInvitePlanCategoryForOrganization: vi.fn(),
   mockGetInvitePlanCategoryForUser: vi.fn(),
+  mockGetInvitePlanCategories: vi.fn(),
   mockGetWorkspaceCreationPolicy: vi.fn(),
   mockGetOrganizationOwnerId: vi.fn(),
 }
@@ -124,6 +125,7 @@ export const workspacesPolicyMock = {
   getInvitePlanCategoryForOrganization:
     workspacesPolicyMockFns.mockGetInvitePlanCategoryForOrganization,
   getInvitePlanCategoryForUser: workspacesPolicyMockFns.mockGetInvitePlanCategoryForUser,
+  getInvitePlanCategories: workspacesPolicyMockFns.mockGetInvitePlanCategories,
   getWorkspaceCreationPolicy: workspacesPolicyMockFns.mockGetWorkspaceCreationPolicy,
   getOrganizationOwnerId: workspacesPolicyMockFns.mockGetOrganizationOwnerId,
 }

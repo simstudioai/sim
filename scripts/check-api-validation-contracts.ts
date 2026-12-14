@@ -34,8 +34,8 @@ const BOUNDARY_POLICY_BASELINE = {
   clientHookLocalSchemaConstructors: 0,
   clientHookRawFetches: 0,
   clientSameOriginApiFetches: 0,
-  doubleCasts: 6,
-  rawJsonReads: 5,
+  doubleCasts: 4,
+  rawJsonReads: 4,
   untypedResponses: 0,
   annotationsMissingReason: 0,
 } as const
@@ -64,12 +64,10 @@ const INDIRECT_ZOD_ROUTES = new Set([
   'apps/sim/app/api/demo-requests/route.ts',
   // Input-less session-bound GET: nothing to validate; response is
   // contract-typed via `satisfies InvitationDetails` in the route.
-  // Public updater feed: input-less GET, session-less, returns YAML (not JSON),
-  // so it can't be JSON-contract-bound. Wrapped in withRouteHandler.
+  // Public updater feeds (macOS and Windows): input-less, session-less GETs
+  // returning YAML, so they can't be JSON-contract-bound.
   'apps/sim/app/api/desktop/update/latest-mac.yml/route.ts',
-  // Public updater download redirect: input-less GET, session-less, whose only
-  // response is a 302 to a GitHub release asset. Wrapped in withRouteHandler.
-  'apps/sim/app/api/desktop/update/download/route.ts',
+  'apps/sim/app/api/desktop/update/latest.yml/route.ts',
   'apps/sim/app/api/invitations/route.ts',
   'apps/sim/app/api/logs/export/route.ts',
   // Better Auth handles its own validation for the catch-all route below.
@@ -109,6 +107,11 @@ const INDIRECT_ZOD_ROUTES = new Set([
   'apps/sim/app/api/cron/cleanup-sandbox-images/route.ts',
   'apps/sim/app/api/cron/cleanup-session-sandboxes/route.ts',
   'apps/sim/app/api/cron/cleanup-oauth-tokens/route.ts',
+  'apps/sim/app/api/cron/cleanup-credential-group-links/route.ts',
+  'apps/sim/app/api/cron/cleanup-activity-history/route.ts',
+  'apps/sim/app/api/cron/cleanup-meetings/route.ts',
+  'apps/sim/app/api/cron/meetings-watchdog/route.ts',
+  'apps/sim/app/api/cron/cleanup-source-staging/route.ts',
   'apps/sim/app/api/cron/renew-subscriptions/route.ts',
   'apps/sim/app/api/cron/billing-cycle-close/route.ts',
   'apps/sim/app/api/cron/aws-marketplace-reconcile/route.ts',
@@ -119,6 +122,7 @@ const INDIRECT_ZOD_ROUTES = new Set([
   // Returns immediately after Trigger.dev accepts the asynchronous dispatcher task.
   'apps/sim/app/api/cron/workspace-file-search-dispatch/route.ts',
   'apps/sim/app/api/cron/knowledge-projection/route.ts',
+  'apps/sim/app/api/cron/activity-rollup/route.ts',
   'apps/sim/app/api/cron/fold-table-row-changes/route.ts',
   'apps/sim/app/api/logs/cleanup/route.ts',
   'apps/sim/app/api/knowledge/connectors/sync/route.ts',
@@ -144,19 +148,16 @@ const INDIRECT_ZOD_ROUTES = new Set([
   'apps/sim/app/api/mcp/copilot/route.ts',
   'apps/sim/app/api/mcp/copilot/.well-known/oauth-authorization-server/route.ts',
   'apps/sim/app/api/mcp/copilot/.well-known/oauth-protected-resource/route.ts',
-  // Deprecated v1 headless copilot chat API: gated to always return 410 Gone
-  // and consumes no client-supplied input.
-  'apps/sim/app/api/v1/copilot/chat/route.ts',
 ])
 
 const CONTRACT_IMPORT_PATTERN = /\bfrom\s+['"]@\/lib\/api\/contracts(?:\/[^'"]*)?['"]/
 const DECLARATIVE_ROUTE_BUILDER_IMPORT_PATTERN =
-  /\bimport\s*\{[^}]*(?:\bdefineInternalJsonRoute\b|\bdefineV2JsonRoute\b|\bdefineInternalBinaryRoute\b|\bdefineV2BinaryRoute\b)[^}]*\}\s*from\s*['"]@\/lib\/api\/server\/routes['"]|\bimport\s*\{[^}]*\bdefineScimRoute\b[^}]*\}\s*from\s*['"]@\/ee\/scim\/lib\/route['"]/
+  /\bimport\s*\{[^}]*(?:\bdefineInternalJsonRoute\b|\bdefineV2JsonRoute\b|\bdefineV2BodyLifecycleRoute\b|\bdefineInternalBinaryRoute\b|\bdefineV2BinaryRoute\b)[^}]*\}\s*from\s*['"]@\/lib\/api\/server\/routes['"]|\bimport\s*\{[^}]*\bdefineScimRoute\b[^}]*\}\s*from\s*['"]@\/ee\/scim\/lib\/route['"]/
 const DECLARATIVE_ROUTE_BUILDER_USAGE_PATTERN =
-  /\b(?:defineInternalJsonRoute|defineV2JsonRoute|defineInternalBinaryRoute|defineV2BinaryRoute|defineScimRoute)\s*\(/
+  /\b(?:defineInternalJsonRoute|defineV2JsonRoute|defineV2BodyLifecycleRoute|defineInternalBinaryRoute|defineV2BinaryRoute|defineScimRoute)\s*\(/
 const SERVER_VALIDATION_IMPORT_PATTERN = /\bfrom\s+['"]@\/lib\/api\/server(?:\/validation)?['"]/
 const SCHEMA_PARSE_PATTERN = /\b\w+Schema\.(?:safeParse|parse)\(/
-const CONTRACT_SERVER_HELPER_PATTERN = /\bvalidateShimEnvelope\(/
+const CONTRACT_SERVER_HELPER_PATTERN = /\bvalidateChatPostEnvelope\(/
 const CANONICAL_HELPER_USAGE_PATTERN =
   /\b(?:isZodError|validationErrorResponse|validationErrorResponseFromError|getValidationErrorMessage)\s*\(/
 const CONTRACT_MAP_PARSE_PATTERN =

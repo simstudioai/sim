@@ -15,8 +15,15 @@ function formatResourceLabel(key: string): string {
     .join(' ')
 }
 
+/**
+ * Resource types of features not released yet, which the filter does not offer.
+ * meetings-launch: drop the meeting at launch.
+ */
+const UNRELEASED_RESOURCE_TYPES = new Set<string>([AuditResourceType.MEETING])
+
 export const RESOURCE_TYPE_OPTIONS: { label: string; value: string }[] = (
   Object.entries(AuditResourceType) as [string, string][]
 )
+  .filter(([, value]) => !UNRELEASED_RESOURCE_TYPES.has(value))
   .map(([key, value]) => ({ label: formatResourceLabel(key), value }))
   .sort((a, b) => a.label.localeCompare(b.label))

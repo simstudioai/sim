@@ -7,6 +7,10 @@ import {
   getServiceConfigByProviderId,
   getServiceConfigByServiceId,
 } from '@/lib/oauth'
+import {
+  FIRST_PARTY_SEARCH_SOURCES,
+  isFirstPartySearchSource,
+} from '@/lib/sim-search/live/first-party-catalog'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
 
@@ -108,7 +112,7 @@ export function canConnectPersonally(meta: ConnectorMeta): boolean {
  * credential the source does not have yet, so a selector's typed twin stands
  * in for it (Confluence's space key, Jira's project key).
  */
-export function personalSetupFields(meta: ConnectorMeta): ConnectorConfigField[] {
+function personalSetupFields(meta: ConnectorMeta): ConnectorConfigField[] {
   const capFieldIds = new Set(meta.permissionScopedListing?.capFieldIds ?? [])
   return meta.configFields.filter(
     (field) => field.required && field.type !== 'selector' && !capFieldIds.has(field.id)
@@ -120,11 +124,13 @@ export function connectorDisplayName(connectorType: string): string {
   return (
     CONNECTOR_META_REGISTRY[connectorType]?.name ??
     getServiceConfigByServiceId(connectorType)?.name ??
-    connectorType
+    (isFirstPartySearchSource(connectorType)
+      ? FIRST_PARTY_SEARCH_SOURCES[connectorType].title
+      : connectorType)
   )
 }
 
-export interface OAuthServiceAvailabilityContext {
+interface OAuthServiceAvailabilityContext {
   oauthServiceAvailability: ReadonlyMap<string, boolean>
   isIntegrationAvailabilityReady: boolean
 }
@@ -187,7 +193,7 @@ export function getConnectorAccessAvailability(
  * use the deployment's OAuth client. The custom-app path remains available on
  * a limited deployment, matching the Integrations setup surface.
  */
-export function isSearchConnectorAvailable(
+function isSearchConnectorAvailable(
   connector: Pick<SearchConnector, 'type' | 'blockType' | 'providerId'>,
   integrationAvailability: ReadonlyMap<string, SearchIntegrationAvailability>,
   context: OAuthServiceAvailabilityContext

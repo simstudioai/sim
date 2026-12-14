@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Principal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
-import { z } from 'zod'
 import {
   type BillingAttributionSnapshot,
   checkAttributedUsageLimits,
@@ -16,20 +15,14 @@ import { authorizeOrganizationOperation } from '@/lib/core/application/organizat
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { requireAllowedWorkspacePrincipal } from '@/lib/core/application/workspace-authorization'
 import { defineWorkspaceOperation } from '@/lib/core/application/workspace-operation'
-import { env } from '@/lib/core/config/env'
 import { getCostMultiplier } from '@/lib/core/config/env-flags'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
+import { requestProviderToken, SpeechTokenError } from '@/lib/speech/provider-token'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 const logger = createLogger('SpeechToken')
-const ELEVENLABS_TOKEN_URL = 'https://api.elevenlabs.io/v1/single-use-token/realtime_scribe'
 const VOICE_SESSION_COST_PER_MIN = 0.008
 const VOICE_SESSION_MAX_MINUTES = 3
-const providerTokenSchema = z.object({ token: z.string().min(1) })
-const providerErrorSchema = z.object({
-  detail: z.string().optional(),
-  message: z.string().optional(),
-})
 
 /**
  * permission-group-exempt: Voice dictation is an input aid shared across product surfaces.
@@ -52,17 +45,6 @@ const organizationSpeechTokenOperation = defineOrganizationOperation({
   capability: 'none',
 })
 
-export class SpeechTokenError extends Error {
-  constructor(
-    readonly reason: 'usage_limit' | 'unconfigured' | 'provider_failed',
-    message: string,
-    readonly scope?: 'actor' | 'payer' | 'member'
-  ) {
-    super(message)
-    this.name = 'SpeechTokenError'
-  }
-}
-
 async function issueSpeechToken(
   actorUserId: string,
   billingAttribution: BillingAttributionSnapshot
@@ -77,25 +59,7 @@ async function issueSpeechToken(
     )
   }
 
-  const apiKey = env.ELEVENLABS_API_KEY
-  if (!apiKey?.trim()) {
-    throw new SpeechTokenError('unconfigured', 'Speech-to-text service is not configured')
-  }
-
-  const response = await fetch(ELEVENLABS_TOKEN_URL, {
-    method: 'POST',
-    headers: { 'xi-api-key': apiKey },
-  })
-  if (!response.ok) {
-    const error = providerErrorSchema.safeParse(await response.json().catch(() => ({})))
-    const message =
-      (error.success && (error.data.detail || error.data.message)) ||
-      `Token request failed (${response.status})`
-    logger.error('ElevenLabs token request failed', { status: response.status, message })
-    throw new SpeechTokenError('provider_failed', message)
-  }
-
-  const { token } = providerTokenSchema.parse(await response.json())
+  const token = await requestProviderToken({ fetch })
   try {
     await recordUsage({
       userId: actorUserId,

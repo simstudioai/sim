@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { ZENDESK_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import {
   buildZendeskUrl,
   handleZendeskError,
@@ -41,6 +42,7 @@ export const zendeskUpdateUserTool: ToolConfig<ZendeskUpdateUserParams, ZendeskU
     name: 'Update User in Zendesk',
     description: 'Update an existing user in Zendesk',
     version: '1.0.0',
+    effect: 'write',
 
     oauth: ZENDESK_CREDENTIAL_OAUTH,
 
@@ -80,7 +82,8 @@ export const zendeskUpdateUserTool: ToolConfig<ZendeskUpdateUserParams, ZendeskU
         type: 'string',
         required: false,
         visibility: 'user-or-llm',
-        description: 'New user email address (e.g., "john@example.com")',
+        description:
+          'Email address to add as a secondary email; the primary email stays the same (e.g., "john@example.com")',
       },
       role: {
         type: 'string',
@@ -121,7 +124,8 @@ export const zendeskUpdateUserTool: ToolConfig<ZendeskUpdateUserParams, ZendeskU
     },
 
     request: {
-      url: (params) => buildZendeskUrl(params.subdomain, `/users/${params.userId}`),
+      url: (params) =>
+        buildZendeskUrl(params.subdomain, `/users/${safeUrlPathSegment(params.userId, 'userId')}`),
       method: 'PUT',
       headers: (params) => ({
         Authorization: zendeskAuthorization(params),

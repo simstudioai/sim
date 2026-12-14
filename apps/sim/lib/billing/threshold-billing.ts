@@ -13,9 +13,13 @@ import {
   getHighestPrioritySubscription,
   getOrganizationSubscriptionUsable,
 } from '@/lib/billing/core/subscription'
-import { type BillingEntity, getBillingPeriodUsageCost } from '@/lib/billing/core/usage-log'
+import {
+  type BillingEntity,
+  getBillingPeriodUsageCost,
+  type UsageQueryPeriod,
+} from '@/lib/billing/core/usage-log'
 import { isSubscriptionCycleCloseCurrent } from '@/lib/billing/cycle-close'
-import { isEnterprise, isFree } from '@/lib/billing/plan-helpers'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   hasUsableSubscriptionAccess,
   isOrgScopedSubscription,
@@ -36,11 +40,6 @@ interface OrganizationUsageSnapshot {
   memberSignature: string
 }
 
-interface ThresholdBillingPeriod {
-  start: Date
-  end: Date
-}
-
 export type ThresholdSettlementErrorCode =
   | 'billing_period_elapsed'
   | 'billing_period_mismatch'
@@ -48,7 +47,7 @@ export type ThresholdSettlementErrorCode =
   | 'provider_failure'
   | 'required_state_missing'
 
-export type ThresholdSettlementNoOpReason =
+type ThresholdSettlementNoOpReason =
   | 'already-settled'
   | 'below-threshold'
   | 'billing-blocked'
@@ -84,7 +83,7 @@ export class ThresholdSettlementError extends Error {
 
 export interface ThresholdBillingOptions {
   onError?: 'log' | 'throw'
-  expectedBillingPeriod?: ThresholdBillingPeriod
+  expectedBillingPeriod?: UsageQueryPeriod
 }
 
 type InternalThresholdSettlementResult =
@@ -155,7 +154,9 @@ function assertExpectedBillingPeriod(
   options: ThresholdBillingOptions
 ): void {
   const expected = options.expectedBillingPeriod
-  if (!expected) return
+  // A run admitted under a reporting period settles only once its contract has moved onto Stripe's
+  // period, which the reporting one never matches.
+  if (!expected || expected.source === 'reporting') return
 
   if (!periodStart || !periodEnd) {
     logger.error('Resolved subscription is missing its billing period', {
@@ -260,7 +261,7 @@ export async function checkAndBillOverageThreshold(
       return noOp(options, 'no-subscription')
     }
 
-    if (isFree(userSubscription.plan) || isEnterprise(userSubscription.plan)) {
+    if (billingPolicy(userSubscription, userSubscription.sponsorship).overage !== 'invoice') {
       return noOp(options, 'plan-ineligible')
     }
 
@@ -300,8 +301,11 @@ export async function checkAndBillOverageThreshold(
       plan: userSubscription.plan,
       referenceId: userSubscription.referenceId,
       seats: userSubscription.seats,
+      metadata: userSubscription.metadata,
+      billingInterval: userSubscription.billingInterval,
       periodStart: userSubscription.periodStart,
       periodEnd: userSubscription.periodEnd,
+      sponsorship: userSubscription.sponsorship,
     })
 
     if (currentOverage < threshold) {
@@ -546,7 +550,7 @@ async function checkAndBillOrganizationOverageThreshold(
       return noOp(options, 'no-subscription')
     }
 
-    if (isEnterprise(orgSubscription.plan) || isFree(orgSubscription.plan)) {
+    if (billingPolicy(orgSubscription, orgSubscription.sponsorship).overage !== 'invoice') {
       logger.debug('Organization plan not eligible for overage billing, skipping', {
         organizationId,
         plan: orgSubscription.plan,
@@ -633,8 +637,15 @@ async function checkAndBillOrganizationOverageThreshold(
       baseSubscriptionAmount: basePrice,
       effectiveUsage: effectiveTeamUsage,
     } = await computeOrgOverageAmount({
-      plan: orgSubscription.plan,
-      seats: orgSubscription.seats ?? null,
+      subscription: {
+        plan: orgSubscription.plan,
+        seats: orgSubscription.seats ?? null,
+        metadata: orgSubscription.metadata,
+        billingInterval: orgSubscription.billingInterval,
+        periodStart: orgSubscription.periodStart,
+        allowancePeriodStart: orgSubscription.allowancePeriodStart,
+        allowanceSeatMonths: orgSubscription.allowanceSeatMonths,
+      },
       periodStart: orgSubscription.periodStart ?? null,
       periodEnd: orgSubscription.periodEnd ?? null,
       organizationId,
@@ -852,8 +863,8 @@ async function checkAndBillOrganizationOverageThreshold(
           customerId,
           stripeSubscriptionId,
           amountCents,
-          description: `Team threshold overage billing – ${billingPeriod}`,
-          itemDescription: `Team usage overage ($${amountToBill.toFixed(2)})`,
+          description: `Organization threshold overage billing – ${billingPeriod}`,
+          itemDescription: `Organization usage overage ($${amountToBill.toFixed(2)})`,
           billingPeriod,
           invoiceIdemKeyStem: `threshold-overage-org-invoice:${customerId}:${stripeSubscriptionId}:${billingPeriod}:${totalOverageCents}:${amountCents}`,
           itemIdemKeyStem: `threshold-overage-org-item:${customerId}:${stripeSubscriptionId}:${billingPeriod}:${totalOverageCents}:${amountCents}`,

@@ -1,6 +1,5 @@
 import { createLogger } from '@sim/logger'
 import { useMutation } from '@tanstack/react-query'
-import type { ConnectedAccount } from '@/lib/api/contracts/oauth-connections'
 import { client } from '@/lib/auth/client'
 import { OAUTH_CREDENTIAL_DRAFT_CALLBACK_PARAM } from '@/lib/credentials/draft-constants'
 import { getDesktopBridge } from '@/lib/desktop'
@@ -32,7 +31,7 @@ export function useConnectOAuthService() {
           draftId ? { draftId } : undefined
         )
         if (!opened) {
-          throw new Error('Could not open your browser to connect this account.')
+          throw new Error('Failed to open your browser. Try again.')
         }
         return { success: true }
       }
@@ -93,4 +92,3 @@ export function useConnectOAuthService() {
 }
 
 /** Connected OAuth account for a specific provider. */
-export type { ConnectedAccount }

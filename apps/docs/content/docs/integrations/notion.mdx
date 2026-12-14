@@ -46,6 +46,7 @@ Read content from a Notion page
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `truncated` | boolean | True when the page has more than 1000 top-level blocks and content stops there |
 | `url` | string | Notion page URL |
 | `created_time` | string | ISO 8601 creation timestamp |
 | `last_edited_time` | string | ISO 8601 last edit timestamp |
@@ -65,6 +66,7 @@ Read database information and structure from Notion
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `databaseId` | string | Yes | The UUID of the Notion database to read |
+| `dataSourceId` | string | No | ID of the data source to use when the database has more than one. Leave empty for a database with a single data source. |
 
 #### Output
 
@@ -161,6 +163,7 @@ Query and filter Notion database entries with advanced filtering
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `databaseId` | string | Yes | The UUID of the Notion database to query |
+| `dataSourceId` | string | No | ID of the data source to use when the database has more than one. Leave empty for a database with a single data source. |
 | `filter` | string | No | Filter conditions as JSON \(optional\) |
 | `sorts` | string | No | Sort criteria as JSON array \(optional\) |
 | `pageSize` | number | No | Number of results to return \(default: 100, max: 100\) |
@@ -242,6 +245,7 @@ Search across all pages and databases in Notion workspace
 | `results` | array | Array of search results \(pages and/or databases\) |
 |   ↳ `object` | string | Object type: "page" or "database" |
 |   ↳ `id` | string | Object UUID |
+|   ↳ `data_source_id` | string | For a database result, the data source this result describes |
 |   ↳ `created_time` | string | ISO 8601 creation timestamp |
 |   ↳ `last_edited_time` | string | ISO 8601 last edit timestamp |
 |   ↳ `created_by` | object | Partial user object |
@@ -305,6 +309,7 @@ Add a new row to a Notion database with specified properties
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `databaseId` | string | Yes | ID of the database to add the row to |
+| `dataSourceId` | string | No | ID of the data source to use when the database has more than one. Leave empty for a database with a single data source. |
 | `properties` | json | Yes | Row properties as JSON object matching the database schema \(e.g., \{"Name": \{"title": \[\{"text": \{"content": "Task 1"\}\}\]\}, "Status": \{"select": \{"name": "Done"\}\}\}\) |
 
 #### Output
@@ -338,6 +343,7 @@ Append new block children (content) to a Notion page or block
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `content` | string | Page content in markdown format, or comment text for create comment |
+| `truncated` | boolean | True when the page has more than 1000 top-level blocks and content stops there |
 | `title` | string | Page or database title |
 | `url` | string | Notion URL |
 | `id` | string | Page, database, block, comment, or user ID |
@@ -349,7 +355,7 @@ Append new block children (content) to a Notion page or block
 | `total_results` | number | Number of results returned |
 | `properties` | json | Database properties schema |
 | `appended` | boolean | Whether content was successfully appended |
-| `type` | string | Block type |
+| `type` | string | Block type, or user type \(person or bot\) |
 | `block` | json | The full Notion block object |
 | `has_children` | boolean | Whether the block has nested blocks |
 | `archived` | boolean | Whether the block is archived |
@@ -377,6 +383,7 @@ Retrieve a single Notion block by its UUID, including its type-specific content
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `content` | string | Page content in markdown format, or comment text for create comment |
+| `truncated` | boolean | True when the page has more than 1000 top-level blocks and content stops there |
 | `title` | string | Page or database title |
 | `url` | string | Notion URL |
 | `id` | string | Page, database, block, comment, or user ID |
@@ -388,7 +395,7 @@ Retrieve a single Notion block by its UUID, including its type-specific content
 | `total_results` | number | Number of results returned |
 | `properties` | json | Database properties schema |
 | `appended` | boolean | Whether content was successfully appended |
-| `type` | string | Block type |
+| `type` | string | Block type, or user type \(person or bot\) |
 | `block` | json | The full Notion block object |
 | `has_children` | boolean | Whether the block has nested blocks |
 | `archived` | boolean | Whether the block is archived |
@@ -418,6 +425,7 @@ Retrieve the block children (content) of a Notion page or block
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `content` | string | Page content in markdown format, or comment text for create comment |
+| `truncated` | boolean | True when the page has more than 1000 top-level blocks and content stops there |
 | `title` | string | Page or database title |
 | `url` | string | Notion URL |
 | `id` | string | Page, database, block, comment, or user ID |
@@ -429,7 +437,7 @@ Retrieve the block children (content) of a Notion page or block
 | `total_results` | number | Number of results returned |
 | `properties` | json | Database properties schema |
 | `appended` | boolean | Whether content was successfully appended |
-| `type` | string | Block type |
+| `type` | string | Block type, or user type \(person or bot\) |
 | `block` | json | The full Notion block object |
 | `has_children` | boolean | Whether the block has nested blocks |
 | `archived` | boolean | Whether the block is archived |
@@ -459,6 +467,7 @@ Update the content or archived state of a single Notion block
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `content` | string | Page content in markdown format, or comment text for create comment |
+| `truncated` | boolean | True when the page has more than 1000 top-level blocks and content stops there |
 | `title` | string | Page or database title |
 | `url` | string | Notion URL |
 | `id` | string | Page, database, block, comment, or user ID |
@@ -470,7 +479,7 @@ Update the content or archived state of a single Notion block
 | `total_results` | number | Number of results returned |
 | `properties` | json | Database properties schema |
 | `appended` | boolean | Whether content was successfully appended |
-| `type` | string | Block type |
+| `type` | string | Block type, or user type \(person or bot\) |
 | `block` | json | The full Notion block object |
 | `has_children` | boolean | Whether the block has nested blocks |
 | `archived` | boolean | Whether the block is archived |
@@ -498,6 +507,7 @@ Delete (move to trash) a single Notion block
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `content` | string | Page content in markdown format, or comment text for create comment |
+| `truncated` | boolean | True when the page has more than 1000 top-level blocks and content stops there |
 | `title` | string | Page or database title |
 | `url` | string | Notion URL |
 | `id` | string | Page, database, block, comment, or user ID |
@@ -509,7 +519,7 @@ Delete (move to trash) a single Notion block
 | `total_results` | number | Number of results returned |
 | `properties` | json | Database properties schema |
 | `appended` | boolean | Whether content was successfully appended |
-| `type` | string | Block type |
+| `type` | string | Block type, or user type \(person or bot\) |
 | `block` | json | The full Notion block object |
 | `has_children` | boolean | Whether the block has nested blocks |
 | `archived` | boolean | Whether the block is archived |
@@ -539,6 +549,7 @@ Create a comment on a Notion page or within an existing discussion thread
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `content` | string | Page content in markdown format, or comment text for create comment |
+| `truncated` | boolean | True when the page has more than 1000 top-level blocks and content stops there |
 | `title` | string | Page or database title |
 | `url` | string | Notion URL |
 | `id` | string | Page, database, block, comment, or user ID |
@@ -550,7 +561,7 @@ Create a comment on a Notion page or within an existing discussion thread
 | `total_results` | number | Number of results returned |
 | `properties` | json | Database properties schema |
 | `appended` | boolean | Whether content was successfully appended |
-| `type` | string | Block type |
+| `type` | string | Block type, or user type \(person or bot\) |
 | `block` | json | The full Notion block object |
 | `has_children` | boolean | Whether the block has nested blocks |
 | `archived` | boolean | Whether the block is archived |
@@ -580,6 +591,7 @@ List unresolved comments on a Notion page or block
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `content` | string | Page content in markdown format, or comment text for create comment |
+| `truncated` | boolean | True when the page has more than 1000 top-level blocks and content stops there |
 | `title` | string | Page or database title |
 | `url` | string | Notion URL |
 | `id` | string | Page, database, block, comment, or user ID |
@@ -591,7 +603,7 @@ List unresolved comments on a Notion page or block
 | `total_results` | number | Number of results returned |
 | `properties` | json | Database properties schema |
 | `appended` | boolean | Whether content was successfully appended |
-| `type` | string | Block type |
+| `type` | string | Block type, or user type \(person or bot\) |
 | `block` | json | The full Notion block object |
 | `has_children` | boolean | Whether the block has nested blocks |
 | `archived` | boolean | Whether the block is archived |
@@ -620,6 +632,7 @@ List all users (members and bots) in the Notion workspace
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `content` | string | Page content in markdown format, or comment text for create comment |
+| `truncated` | boolean | True when the page has more than 1000 top-level blocks and content stops there |
 | `title` | string | Page or database title |
 | `url` | string | Notion URL |
 | `id` | string | Page, database, block, comment, or user ID |
@@ -631,7 +644,7 @@ List all users (members and bots) in the Notion workspace
 | `total_results` | number | Number of results returned |
 | `properties` | json | Database properties schema |
 | `appended` | boolean | Whether content was successfully appended |
-| `type` | string | Block type |
+| `type` | string | Block type, or user type \(person or bot\) |
 | `block` | json | The full Notion block object |
 | `has_children` | boolean | Whether the block has nested blocks |
 | `archived` | boolean | Whether the block is archived |
@@ -659,6 +672,7 @@ Retrieve a single Notion user by their UUID
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `content` | string | Page content in markdown format, or comment text for create comment |
+| `truncated` | boolean | True when the page has more than 1000 top-level blocks and content stops there |
 | `title` | string | Page or database title |
 | `url` | string | Notion URL |
 | `id` | string | Page, database, block, comment, or user ID |
@@ -670,7 +684,7 @@ Retrieve a single Notion user by their UUID
 | `total_results` | number | Number of results returned |
 | `properties` | json | Database properties schema |
 | `appended` | boolean | Whether content was successfully appended |
-| `type` | string | Block type |
+| `type` | string | Block type, or user type \(person or bot\) |
 | `block` | json | The full Notion block object |
 | `has_children` | boolean | Whether the block has nested blocks |
 | `archived` | boolean | Whether the block is archived |

@@ -23,10 +23,11 @@ import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-sec
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { annotateDuplicateToolBindings } from '@/executor/utils/tool-binding-labels'
 import { assignProviderToolIdentities } from '@/providers/tool-identity'
+import { ToolCallParamsError } from '@/providers/tool-params-error'
 import type { ProviderToolConfig } from '@/providers/types'
 import { transformBlockTool } from '@/providers/utils'
 import { executeTool } from '@/tools'
-import { mergeToolParameters } from '@/tools/merge-params'
+import { mergeToolParameters, stripModelBlockedParams } from '@/tools/merge-params'
 import { ToolSchemaEnrichmentError } from '@/tools/params'
 import type { ToolResponse } from '@/tools/types'
 import { getTool } from '@/tools/utils'
@@ -106,6 +107,7 @@ function projectToolResult(
 
 function buildSimToolSpec(
   ctx: ExecutionContext,
+  blockId: string,
   inputTools: ToolInput[],
   provider: ProviderToolConfig,
   toolIndex: number,
@@ -129,8 +131,9 @@ function buildSimToolSpec(
        * declares. Skipping it here left Pi local tools receiving a raw selector id
        * where the tool expected a resolved one, and `'false'` where it expected `false`.
        *
-       * A failure keeps the raw params, matching `prepareToolExecution`. The projected
-       * copy is only transformed when the raw one was, so the two stay comparable.
+       * A failure keeps the raw params, matching `prepareToolExecution`, except a
+       * `ToolCallParamsError`, which fails the call. The projected copy is only
+       * transformed when the raw one was, so the two stay comparable.
        */
       let transformApplied = false
       const applyParamsTransform = (input: Record<string, unknown>): Record<string, unknown> => {
@@ -140,14 +143,19 @@ function buildSimToolSpec(
           transformApplied = true
           return transformed
         } catch (error) {
+          if (error instanceof ToolCallParamsError) throw error
           logger.warn('paramsTransform failed for Pi local tool, using raw params', { error })
           return input
         }
       }
 
-      const params = applyParamsTransform(
-        mergeToolParameters(preseededParams, args as Record<string, unknown>)
+      // As `prepareToolExecution` does for the agent block: a param the tool keeps from the
+      // model (`user-only`, `hidden`, a person's confirmation) is dropped from Pi's arguments.
+      const modelArgs = stripModelBlockedParams(
+        provider.modelBlockedParams,
+        args as Record<string, unknown>
       )
+      const params = applyParamsTransform(mergeToolParameters(preseededParams, modelArgs))
       const registry = ctx.resolvedSecretTraceRegistry
       const sourcePath = ['tools', String(toolIndex), 'params'] as const
       const toolCallRegistry = registry?.forkForInputPaths([sourcePath], {
@@ -167,10 +175,14 @@ function buildSimToolSpec(
         if (!inputProjection.complete || !projectedTool) {
           return unavailableToolResult()
         }
-        const mergedProjectedParams = mergeToolParameters(
-          projectedTool.params || {},
-          args as Record<string, unknown>
+        // Only the stored keys the transform kept: a value the selected operation hides was
+        // dropped from `preseededParams`, so its projected copy must be dropped too.
+        const projectedPreseededParams = Object.fromEntries(
+          Object.entries(projectedTool.params || {}).filter(([key]) =>
+            Object.hasOwn(preseededParams, key)
+          )
         )
+        const mergedProjectedParams = mergeToolParameters(projectedPreseededParams, modelArgs)
 
         // The projected copy has to go through the SAME transform, or its shape diverges
         // from the executed params and the comparison below reads that as a provenance
@@ -201,6 +213,7 @@ function buildSimToolSpec(
             // Trusted execution context is written last so model arguments cannot override it.
             _context: {
               workflowId: ctx.workflowId,
+              blockId,
               workspaceId: ctx.workspaceId,
               executionId: ctx.executionId,
               userId: ctx.userId,
@@ -257,6 +270,8 @@ function buildSimToolSpec(
  */
 export async function buildSimToolSpecs(
   ctx: ExecutionContext,
+  /** The Pi block, the block its tool calls act for. */
+  blockId: string,
   inputTools: unknown,
   sandboxCost?: SandboxCostSink
 ): Promise<PiToolSpec[]> {
@@ -302,6 +317,6 @@ export async function buildSimToolSpecs(
   await annotateDuplicateToolBindings(ctx, providers)
   assignProviderToolIdentities(providers)
   return configuredTools.map(({ provider, toolIndex }) =>
-    buildSimToolSpec(ctx, inputTools, provider, toolIndex, sandboxCost)
+    buildSimToolSpec(ctx, blockId, inputTools, provider, toolIndex, sandboxCost)
   )
 }

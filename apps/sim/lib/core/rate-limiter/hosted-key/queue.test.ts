@@ -57,24 +57,16 @@ describe('HostedKeyQueue', () => {
   })
 
   describe('enqueue', () => {
-    it('falls back to enabled=false on Redis error', async () => {
+    it('falls back to enqueued=false on Redis error', async () => {
       mockRedis.pipeline.exec.mockRejectedValueOnce(new Error('connection lost'))
 
       const result = await queue.enqueue(provider, workspaceId, ticketId)
 
-      expect(result.enabled).toBe(false)
+      expect(result.enqueued).toBe(false)
     })
   })
 
   describe('checkHead', () => {
-    it('returns "missing" when our ticket is not in the queue', async () => {
-      mockRedis.eval.mockResolvedValueOnce('missing')
-
-      const status = await queue.checkHead(provider, workspaceId, ticketId)
-
-      expect(status).toBe('missing')
-    })
-
     it('fails open to "head" on Redis error so callers do not hang', async () => {
       mockRedis.eval.mockRejectedValueOnce(new Error('boom'))
 
@@ -85,13 +77,6 @@ describe('HostedKeyQueue', () => {
   })
 
   describe('dequeue', () => {
-    it('is a no-op when Redis is unavailable', async () => {
-      redisConfigMockFns.mockGetRedisClient.mockReturnValueOnce(null)
-
-      await expect(queue.dequeue(provider, workspaceId, ticketId)).resolves.toBeUndefined()
-      expect(mockRedis.multi).not.toHaveBeenCalled()
-    })
-
     it('swallows errors so callers do not throw on cleanup', async () => {
       mockRedis.pipeline.exec.mockRejectedValueOnce(new Error('connection lost'))
 

@@ -1,6 +1,7 @@
+import { asDatabaseSearchResult, notionDataSourceHeaders } from '@/tools/notion/data-source'
 import type { NotionResponse, NotionSearchParams } from '@/tools/notion/types'
 import { PAGINATION_OUTPUT_PROPERTIES, SEARCH_RESULTS_OUTPUT } from '@/tools/notion/types'
-import { extractTitleFromItem } from '@/tools/notion/utils'
+import { clampNotionPageSize, extractTitleFromItem } from '@/tools/notion/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const notionSearchTool: ToolConfig<NotionSearchParams, NotionResponse> = {
@@ -8,6 +9,7 @@ export const notionSearchTool: ToolConfig<NotionSearchParams, NotionResponse> = 
   name: 'Search Notion Workspace',
   description: 'Search across all pages and databases in Notion workspace',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -50,17 +52,7 @@ export const notionSearchTool: ToolConfig<NotionSearchParams, NotionResponse> = 
   request: {
     url: () => 'https://api.notion.com/v1/search',
     method: 'POST',
-    headers: (params: NotionSearchParams) => {
-      if (!params.accessToken) {
-        throw new Error('Access token is required')
-      }
-
-      return {
-        Authorization: `Bearer ${params.accessToken}`,
-        'Notion-Version': '2022-06-28',
-        'Content-Type': 'application/json',
-      }
-    },
+    headers: notionDataSourceHeaders,
     body: (params: NotionSearchParams) => {
       const body: any = {}
 
@@ -76,14 +68,15 @@ export const notionSearchTool: ToolConfig<NotionSearchParams, NotionResponse> = 
         ['page', 'database'].includes(params.filterType)
       ) {
         body.filter = {
-          value: params.filterType,
+          value: params.filterType === 'database' ? 'data_source' : 'page',
           property: 'object',
         }
       }
 
       // Add page size if provided
-      if (params.pageSize) {
-        body.page_size = Math.min(Number(params.pageSize), 100)
+      const pageSize = clampNotionPageSize(params.pageSize)
+      if (pageSize != null) {
+        body.page_size = pageSize
       }
 
       // Add pagination cursor if provided
@@ -97,7 +90,7 @@ export const notionSearchTool: ToolConfig<NotionSearchParams, NotionResponse> = 
 
   transformResponse: async (response: Response) => {
     const data = await response.json()
-    const results = data.results || []
+    const results = (data.results || []).map(asDatabaseSearchResult)
 
     // Format the results into readable content
     const content = results
@@ -168,13 +161,14 @@ export const notionSearchV2Tool: ToolConfig<NotionSearchParams, NotionSearchV2Re
   name: 'Search Notion Workspace',
   description: 'Search across all pages and databases in Notion workspace',
   version: '2.0.0',
+  effect: 'read',
   oauth: notionSearchTool.oauth,
   params: notionSearchTool.params,
   request: notionSearchTool.request,
 
   transformResponse: async (response: Response) => {
     const data = await response.json()
-    const results = data.results || []
+    const results = (data.results || []).map(asDatabaseSearchResult)
 
     return {
       success: true,

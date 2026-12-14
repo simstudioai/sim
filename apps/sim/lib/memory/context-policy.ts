@@ -1,5 +1,5 @@
 export const DEFAULT_AGENT_HISTORY_TOKENS = 16_000
-export const AGENT_CONTEXT_UTILIZATION = 0.9
+const AGENT_CONTEXT_UTILIZATION = 0.9
 
 export interface ConversationContextGroup<T> {
   value: T

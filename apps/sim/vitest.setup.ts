@@ -3,6 +3,7 @@ import { databaseMock, drizzleOrmMock } from '@sim/testing/mocks/database.mock'
 import { envMock } from '@sim/testing/mocks/env.mock'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { environmentUtilsMock } from '@sim/testing/mocks/environment-utils.mock'
+import { executionSignalMock } from '@sim/testing/mocks/execution-signal.mock'
 import { setupGlobalFetchMock } from '@sim/testing/mocks/fetch.mock'
 import { hybridAuthMock } from '@sim/testing/mocks/hybrid-auth.mock'
 import { loggerMock } from '@sim/testing/mocks/logger.mock'
@@ -17,8 +18,9 @@ import { workflowAuthzMock } from '@sim/testing/mocks/workflow-authz.mock'
 import { afterAll, vi } from 'vitest'
 
 /**
- * This file runs once per test file, and with `isolate: true` every module it
- * touches is re-evaluated each time. The `@sim/testing` barrel is ~60 modules
+ * This file runs once per test file, and `vitest.runner.ts` resets the module
+ * registry before each file, so every source module it touches is re-evaluated
+ * each time. The `@sim/testing` barrel is ~60 modules
  * (factories, builders, assertions, every mock); the mocks registered here
  * are ~20. Importing them by file keeps the fixed per-file setup cost at
  * ~10ms instead of ~300ms — measured on the full suite: setup 926s -> 30s.
@@ -53,6 +55,7 @@ vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
 vi.mock('@/lib/core/config/env', () => envMock)
 vi.mock('@/lib/core/utils/urls', () => urlsMock)
 vi.mock('@/lib/core/config/redis', () => redisConfigMock)
+vi.mock('@/lib/execution/signal', () => executionSignalMock)
 vi.mock('@/lib/environment/utils', () => environmentUtilsMock)
 
 vi.mock('@/stores/terminal', () => terminalConsoleMock)
@@ -217,7 +220,16 @@ console.warn = (...args: any[]) => {
   originalConsoleWarn(...args)
 }
 
+/**
+ * Workers are reused across files (`vitest.runner.ts`), so anything a file leaves on globals
+ * reaches the next file in the same worker. Vitest undoes stubs before each test, so a stub made
+ * in a file's last test would otherwise still be in place while the next file imports. Hand each
+ * file back real timers and the original globals and env.
+ */
 afterAll(() => {
   console.error = originalConsoleError
   console.warn = originalConsoleWarn
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })

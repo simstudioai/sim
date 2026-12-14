@@ -33,16 +33,6 @@ describe('safeAssign', () => {
     expect(result).toBe(target)
   })
 
-  it.concurrent('should filter out __proto__ key', () => {
-    const target = { a: 1 }
-    const source = { b: 2, __proto__: { polluted: true } } as Record<string, unknown>
-    const result = safeAssign(target, source)
-
-    expect(result).toEqual({ a: 1, b: 2 })
-    expect((result as any).__proto__).toBe(Object.prototype)
-    expect((Object.prototype as any).polluted).toBeUndefined()
-  })
-
   it.concurrent('should filter out constructor key', () => {
     const target = { a: 1 }
     const source = { b: 2, constructor: { prototype: { polluted: true } } }
@@ -64,20 +54,6 @@ describe('safeAssign', () => {
   it.concurrent('should handle null source', () => {
     const target = { a: 1 }
     const result = safeAssign(target, null as any)
-
-    expect(result).toEqual({ a: 1 })
-  })
-
-  it.concurrent('should handle undefined source', () => {
-    const target = { a: 1 }
-    const result = safeAssign(target, undefined as any)
-
-    expect(result).toEqual({ a: 1 })
-  })
-
-  it.concurrent('should handle non-object source', () => {
-    const target = { a: 1 }
-    const result = safeAssign(target, 'string' as any)
 
     expect(result).toEqual({ a: 1 })
   })

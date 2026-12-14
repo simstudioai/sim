@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { decrypt, encrypt } from '@sim/security/encryption'
+import { decrypt, encrypt, isHexEncryptionKey } from '@sim/security/encryption'
 import { toError } from '@sim/utils/errors'
 import { env } from '@/lib/core/config/env'
 
@@ -7,7 +7,7 @@ const logger = createLogger('Encryption')
 
 function getEncryptionKey(): Buffer {
   const key = env.ENCRYPTION_KEY
-  if (!key || key.length !== 64) {
+  if (!isHexEncryptionKey(key)) {
     throw new Error('ENCRYPTION_KEY must be set to a 64-character hex string (32 bytes)')
   }
   return Buffer.from(key, 'hex')

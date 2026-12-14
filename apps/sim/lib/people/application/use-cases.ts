@@ -53,6 +53,8 @@ export const listPeople = defineAuthorizedOrganizationUseCase({
       departmentKey?: string
       scope?: 'roots' | 'members'
       cursorKeys?: CursorKey[]
+      fields?: repository.PeopleFieldFilters
+      managerId?: string
     }
   >) => repository.listPeople(input.organizationId, input),
 })

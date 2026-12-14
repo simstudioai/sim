@@ -7,7 +7,7 @@ import {
 } from '@/lib/api/contracts/workflows'
 import type { ResumeStatus } from '@/executor/types'
 
-export const RESUME_EXECUTION_DETAIL_STALE_TIME = 30 * 1000
+const RESUME_EXECUTION_DETAIL_STALE_TIME = 30 * 1000
 
 export const resumeKeys = {
   all: ['resume-execution'] as const,
@@ -19,7 +19,7 @@ export const resumeKeys = {
     [...resumeKeys.contexts(), workflowId ?? '', executionId ?? '', contextId ?? ''] as const,
 }
 
-export interface ResumeLinks {
+interface ResumeLinks {
   apiUrl: string
   uiUrl: string
   contextId: string
@@ -27,7 +27,7 @@ export interface ResumeLinks {
   workflowId: string
 }
 
-export interface ResumeQueueEntrySummary {
+interface ResumeQueueEntrySummary {
   id: string
   contextId: string
   status: string
@@ -41,7 +41,6 @@ export interface ResumeQueueEntrySummary {
 
 export interface PausePointWithQueue {
   contextId: string
-  triggerBlockId?: string
   blockId?: string
   response: any
   registeredAt: string
@@ -51,13 +50,14 @@ export interface PausePointWithQueue {
   resumeLinks?: ResumeLinks
   queuePosition?: number | null
   latestResumeEntry?: ResumeQueueEntrySummary | null
+  blockName?: string
   parallelScope?: any
   loopScope?: any
   pauseKind?: 'human' | 'time'
   resumeAt?: string
 }
 
-export interface PausedExecutionSummary {
+interface PausedExecutionSummary {
   id: string
   workflowId: string
   executionId: string
@@ -73,7 +73,6 @@ export interface PausedExecutionSummary {
 }
 
 export interface PausedExecutionDetail extends PausedExecutionSummary {
-  executionSnapshot: any
   queue: ResumeQueueEntrySummary[]
 }
 
@@ -102,7 +101,7 @@ interface ResumeContextVariables {
   input?: unknown
 }
 
-export function shouldRetryResumeExecutionDetail(failureCount: number, error: unknown): boolean {
+function shouldRetryResumeExecutionDetail(failureCount: number, error: unknown): boolean {
   if (isApiClientError(error) && error.status >= 400 && error.status < 500) return false
   return failureCount < 1
 }

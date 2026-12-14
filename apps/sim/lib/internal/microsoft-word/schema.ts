@@ -68,8 +68,6 @@ export const microsoftWordUpdateInputSchema = z.object({
   driveId: driveIdSchema,
 })
 
-export const microsoftWordAppendInputSchema = microsoftWordUpdateInputSchema
-
 export const microsoftWordCreateFromTemplateInputSchema = z.object({
   accessToken: accessTokenSchema,
   templateDocumentId: z.string().min(1, 'Template document ID is required'),
@@ -99,7 +97,6 @@ export const microsoftWordExportPdfInputSchema = z.object({
 export type MicrosoftWordCreateInput = z.output<typeof microsoftWordCreateInputSchema>
 export type MicrosoftWordReadInput = z.output<typeof microsoftWordReadInputSchema>
 export type MicrosoftWordUpdateInput = z.output<typeof microsoftWordUpdateInputSchema>
-export type MicrosoftWordAppendInput = z.output<typeof microsoftWordAppendInputSchema>
 export type MicrosoftWordCreateFromTemplateInput = z.output<
   typeof microsoftWordCreateFromTemplateInputSchema
 >

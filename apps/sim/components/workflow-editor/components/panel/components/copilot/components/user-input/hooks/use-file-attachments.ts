@@ -196,7 +196,7 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
             : {}),
         })
       } catch (error) {
-        toast.error("Couldn't add files", { description: toError(error).message })
+        toast.error('Failed to add files', { description: toError(error).message })
         return
       }
 
@@ -257,7 +257,7 @@ export function useFileAttachments(props: UseFileAttachmentsProps) {
         } catch (error) {
           if (!controller.signal.aborted) {
             logger.error(`File upload failed: ${error}`)
-            toast.error(`Couldn't upload "${file.name}"`, {
+            toast.error(`Failed to upload "${file.name}"`, {
               description: toError(error).message,
             })
           }

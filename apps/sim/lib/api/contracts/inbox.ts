@@ -10,7 +10,7 @@ export const inboxWorkspaceParamsSchema = z.object({
   id: z.string().min(1),
 })
 
-export const inboxTaskStatusSchema = z.enum([
+const inboxTaskStatusSchema = z.enum([
   'all',
   'received',
   'processing',
@@ -19,7 +19,7 @@ export const inboxTaskStatusSchema = z.enum([
   'rejected',
 ])
 
-export const inboxConfigSchema = z.object({
+const inboxConfigSchema = z.object({
   enabled: z.boolean(),
   address: z.string().nullable(),
   secretScope: secretMountScopeSchema,
@@ -33,9 +33,9 @@ export const inboxConfigSchema = z.object({
   }),
 })
 
-export const updateInboxConfigBodySchema = inboxSettingsPatchSchema
+const updateInboxConfigBodySchema = inboxSettingsPatchSchema
 
-export const updateInboxConfigResponseSchema = z.object({
+const updateInboxConfigResponseSchema = z.object({
   enabled: z.boolean(),
   address: z.string().nullable(),
   providerId: z.string().nullable().optional(),
@@ -43,34 +43,19 @@ export const updateInboxConfigResponseSchema = z.object({
   mountedSecrets: mountedSecretNamesSchema,
 })
 
-export const inboxSenderSchema = z.object({
+const inboxSenderSchema = z.object({
   id: z.string(),
   email: z.string(),
   label: z.string().nullable(),
   createdAt: z.string(),
 })
 
-export type InboxSender = z.output<typeof inboxSenderSchema>
-
-export const inboxMemberSchema = z.object({
-  email: z.string(),
-  name: z.string().nullable(),
-  isAutoAllowed: z.boolean(),
-})
-
-export type InboxMember = z.output<typeof inboxMemberSchema>
-
-export const inboxSendersResponseSchema = z.object({
-  senders: z.array(inboxSenderSchema),
-  workspaceMembers: z.array(inboxMemberSchema),
-})
-
-export const createInboxSenderBodySchema = z.object({
+const createInboxSenderBodySchema = z.object({
   email: z.string().email('Invalid email address'),
   label: z.string().max(100).optional(),
 })
 
-export const deleteInboxSenderBodySchema = z.object({
+const deleteInboxSenderBodySchema = z.object({
   senderId: z.string().min(1),
 })
 
@@ -89,31 +74,6 @@ export const inboxTasksQuerySchema = z.object({
         value === undefined ? undefined : Math.min(value, INBOX_TASKS_PAGE_LIMIT)
       )
   ),
-})
-
-export const inboxTaskSchema = z.object({
-  id: z.string(),
-  fromEmail: z.string(),
-  fromName: z.string().nullable(),
-  subject: z.string(),
-  bodyPreview: z.string().nullable(),
-  status: inboxTaskStatusSchema.exclude(['all']),
-  hasAttachments: z.boolean(),
-  resultSummary: z.string().nullable(),
-  errorMessage: z.string().nullable(),
-  rejectionReason: z.string().nullable(),
-  chatId: z.string().nullable(),
-  createdAt: z.string(),
-  completedAt: z.string().nullable(),
-})
-
-export const inboxTasksResponseSchema = z.object({
-  tasks: z.array(inboxTaskSchema),
-  pagination: z.object({
-    limit: z.number(),
-    hasMore: z.boolean(),
-    nextCursor: z.string().nullable(),
-  }),
 })
 
 export const getInboxConfigContract = defineRouteContract({

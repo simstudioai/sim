@@ -9,7 +9,7 @@ import { validateAwsRegion } from '@/lib/core/security/input-validation'
  * instead of surfacing as an opaque AWS `ValidationException`.
  */
 
-export const identityCenterRegionSchema = z
+const identityCenterRegionSchema = z
   .string()
   .min(1, 'AWS region is required')
   .refine((value) => validateAwsRegion(value).isValid, {

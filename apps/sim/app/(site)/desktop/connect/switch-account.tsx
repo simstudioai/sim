@@ -1,17 +1,18 @@
 'use client'
 
 import { useState } from 'react'
-import { AuthButton as Chip } from '@sim/emcn-auth/button'
+import { type AuthButtonProps, AuthButton as Chip } from '@sim/emcn-auth/button'
 import { signOut } from '@/lib/auth/client'
 
 interface SwitchAccountProps {
   /** Where to return once the right account is signed in. */
   returnTo: string
+  variant?: AuthButtonProps['variant']
 }
 
 /**
- * Signs this browser out, then sends it to login with the connect flow as the
- * callback.
+ * Signs this browser out, then sends it to login with the desktop handoff page
+ * (connect or sign-in) as the callback.
  *
  * A plain link to `/login` would not work: the middleware bounces `/login` back
  * to the app entry while any session cookie is set, so the wrong account has to
@@ -19,7 +20,7 @@ interface SwitchAccountProps {
  * failed sign-out must not navigate — it would land the user right back where
  * they started with no explanation.
  */
-export function SwitchAccount({ returnTo }: SwitchAccountProps) {
+export function SwitchAccount({ returnTo, variant = 'primary' }: SwitchAccountProps) {
   const [status, setStatus] = useState<'idle' | 'working' | 'error'>('idle')
 
   const switchAccount = async () => {
@@ -34,11 +35,11 @@ export function SwitchAccount({ returnTo }: SwitchAccountProps) {
   }
 
   return (
-    <Chip variant='primary' disabled={status === 'working'} onClick={() => void switchAccount()}>
+    <Chip variant={variant} disabled={status === 'working'} onClick={() => void switchAccount()}>
       {status === 'working'
-        ? 'Signing out…'
+        ? 'Signing out...'
         : status === 'error'
-          ? 'Could not sign out — try again'
+          ? 'Failed to sign out. Try again.'
           : 'Switch account'}
     </Chip>
   )

@@ -45,6 +45,7 @@ export const llmChatTool: InternalToolConfig<LLMChatParams, LLMChatResponse> = {
   name: 'LLM Chat',
   description: 'Send a chat completion request to any supported LLM provider',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     model: {
@@ -125,7 +126,8 @@ export const llmChatTool: InternalToolConfig<LLMChatParams, LLMChatResponse> = {
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'AWS region for Bedrock (defaults to us-east-1)',
+      description:
+        "AWS region for Bedrock (defaults to the deployment's Bedrock region: AWS_BEDROCK_REGION, a GovCloud AWS_REGION, else us-east-1)",
     },
     bedrockCredential: {
       type: 'string',

@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   CALENDAR_API_BASE,
   type GoogleCalendarUnshareCalendarParams,
@@ -19,6 +20,8 @@ export const unshareCalendarTool: ToolConfig<
   name: 'Google Calendar Remove Sharing',
   description: 'Revoke an access control rule (sharing) from a calendar',
   version: '1.0.0',
+  effect: 'write',
+  errorExtractor: ErrorExtractorId.GOOGLE_CALENDAR_OWNER_ERRORS,
 
   oauth: {
     required: true,
@@ -98,6 +101,8 @@ export const unshareCalendarV2Tool: ToolConfig<
   name: 'Google Calendar Remove Sharing',
   description: 'Revoke an access control rule (sharing) from a calendar.',
   version: '2.0.0',
+  effect: 'write',
+  errorExtractor: unshareCalendarTool.errorExtractor,
   oauth: unshareCalendarTool.oauth,
   params: unshareCalendarTool.params,
   request: unshareCalendarTool.request,

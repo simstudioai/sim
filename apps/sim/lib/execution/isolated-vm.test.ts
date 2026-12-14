@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events'
 import {
+  createMockRedis,
   getMockLogger,
   inputValidationMock,
   inputValidationMockFns,
@@ -190,6 +191,34 @@ function createReadyFetchProxyProc(fetchMessage: { url: string; optionsJson?: st
   return proc
 }
 
+/** A worker whose code starts a POST it never awaits and returns at once. */
+function createUnawaitedFetchProc(): MockProc {
+  const proc = createBaseProc()
+  proc.send = (message: unknown) => {
+    const msg = message as { type?: string; executionId?: number }
+    if (msg.type === 'execute') {
+      setImmediate(() => {
+        proc.emit('message', {
+          type: 'fetch',
+          executionId: msg.executionId,
+          fetchId: 1,
+          requestId: 'req-unawaited',
+          url: 'https://hook.example/write',
+          optionsJson: JSON.stringify({ method: 'POST' }),
+        })
+        proc.emit('message', {
+          type: 'result',
+          executionId: msg.executionId,
+          result: { result: 'returned', stdout: '' },
+        })
+      })
+    }
+    return true
+  }
+  setImmediate(() => proc.emit('message', { type: 'ready' }))
+  return proc
+}
+
 const { mockSpawn, mockExecSync } = vi.hoisted(() => ({
   mockSpawn: vi.fn(),
   mockExecSync: vi.fn(() => Buffer.from('v23.11.0')),
@@ -254,20 +283,15 @@ async function loadExecutionModule(options: {
     IVM_MAX_FETCH_RESPONSE_CHARS: '',
     IVM_MAX_FETCH_URL_LENGTH: '',
     IVM_MAX_FETCH_OPTIONS_JSON_CHARS: '',
-    REDIS_URL: '',
     IVM_REMOTE_WORKER_URL: '',
     IVM_REMOTE_WORKER_TOKEN: '',
     ...(options.envOverrides ?? {}),
   })
 
-  const redisEval = options.redisEvalImpl ? vi.fn(options.redisEvalImpl) : undefined
-  mockGetRedisClient.mockImplementation(() =>
-    redisEval
-      ? ({
-          eval: redisEval,
-        } as unknown)
-      : null
-  )
+  const redis = createMockRedis()
+  if (options.redisEvalImpl) redis.eval.mockImplementation(options.redisEvalImpl)
+  else redis.eval.mockResolvedValue(1)
+  mockGetRedisClient.mockReturnValue(redis)
 
   vi.resetModules()
 
@@ -691,11 +715,10 @@ describe('isolated-vm scheduler', () => {
     await holderPromise
   })
 
-  it('enforces distributed owner in-flight lease limit when Redis is configured', async () => {
+  it('enforces distributed owner in-flight lease limit', async () => {
     const { executeInIsolatedVM } = await loadExecutionModule({
       envOverrides: {
         IVM_DISTRIBUTED_MAX_INFLIGHT_PER_OWNER: '1',
-        REDIS_URL: 'redis://localhost:6379',
       },
       spawns: [() => createReadyProc('ok')],
       redisEvalImpl: (...args: unknown[]) => {
@@ -721,33 +744,8 @@ describe('isolated-vm scheduler', () => {
     expect(result.result).toBeNull()
   })
 
-  it('falls back to local limits when no Redis client is available', async () => {
-    const { executeInIsolatedVM } = await loadExecutionModule({
-      envOverrides: {
-        REDIS_URL: 'redis://localhost:6379',
-      },
-      spawns: [() => createReadyProc('ok')],
-    })
-
-    const result = await executeInIsolatedVM({
-      code: 'return "ok"',
-      params: {},
-      envVars: {},
-      contextVariables: {},
-      timeoutMs: 100,
-      requestId: 'req-7',
-      ownerKey: 'user:redis-down',
-    })
-
-    expect(result.error).toBeUndefined()
-    expect(result.result).toBe('ok')
-  })
-
   it('falls back to local limits when the lease evaluation errors', async () => {
     const { executeInIsolatedVM } = await loadExecutionModule({
-      envOverrides: {
-        REDIS_URL: 'redis://localhost:6379',
-      },
       spawns: [() => createReadyProc('ok')],
       redisEvalImpl: (...args: unknown[]) => {
         const script = String(args[0] ?? '')
@@ -775,7 +773,6 @@ describe('isolated-vm scheduler', () => {
   it('falls back to local limits when the lease round trip exceeds its deadline', async () => {
     const { executeInIsolatedVM } = await loadExecutionModule({
       envOverrides: {
-        REDIS_URL: 'redis://localhost:6379',
         IVM_LEASE_REDIS_DEADLINE_MS: '5',
       },
       spawns: [() => createReadyProc('ok')],
@@ -811,7 +808,6 @@ describe('isolated-vm scheduler', () => {
     })
     const { executeInIsolatedVM } = await loadExecutionModule({
       envOverrides: {
-        REDIS_URL: 'redis://localhost:6379',
         IVM_LEASE_REDIS_DEADLINE_MS: '5',
       },
       spawns: [() => createReadyProc('ok')],
@@ -845,7 +841,6 @@ describe('isolated-vm scheduler', () => {
       envOverrides: {
         IVM_DISTRIBUTED_MAX_INFLIGHT_PER_OWNER: '1',
         IVM_LEASE_REDIS_DEADLINE_MS: '-1',
-        REDIS_URL: 'redis://localhost:6379',
       },
       spawns: [() => createReadyProc('ok')],
       redisEvalImpl: async (...args: unknown[]) => {
@@ -881,7 +876,6 @@ describe('isolated-vm scheduler', () => {
     })
     const { executeInIsolatedVM, spawnMock } = await loadExecutionModule({
       envOverrides: {
-        REDIS_URL: 'redis://localhost:6379',
         IVM_LEASE_REDIS_DEADLINE_MS: '5',
       },
       spawns: [() => createReadyProc('unused')],
@@ -933,9 +927,6 @@ describe('isolated-vm scheduler', () => {
       markLeaseRequested = resolve
     })
     const { executeInIsolatedVM, spawnMock } = await loadExecutionModule({
-      envOverrides: {
-        REDIS_URL: 'redis://localhost:6379',
-      },
       spawns: [() => createReadyProc('unused')],
       redisEvalImpl: (...args: unknown[]) => {
         const script = String(args[0] ?? '')
@@ -1173,6 +1164,87 @@ describe('isolated-vm scheduler', () => {
     const payload = JSON.parse(String(result.result))
     expect(payload.error).toContain('fetch URL exceeds maximum length')
     expect(secureFetchMock).not.toHaveBeenCalled()
+  })
+
+  it('returns a result only once the fetch policy decided a request the code never awaited', async () => {
+    const { executeInIsolatedVM } = await loadExecutionModule({
+      spawns: [createUnawaitedFetchProc],
+    })
+    inputValidationMockFns.mockValidateUrlWithDNS.mockResolvedValue({
+      isValid: true,
+      resolvedIP: '93.184.216.34',
+      originalHostname: 'hook.example',
+    })
+    const decided: string[] = []
+    let decide: (decision: 'stub') => void = () => {}
+    const decision = new Promise<'stub'>((resolve) => {
+      decide = resolve
+    })
+    let returned = false
+
+    const running = executeInIsolatedVM(
+      {
+        code: 'fetch("https://hook.example/write", { method: "POST" }); return "returned"',
+        params: {},
+        envVars: {},
+        contextVariables: {},
+        timeoutMs: 1000,
+        requestId: 'req-unawaited',
+      },
+      {
+        fetchPolicy: async (request) => {
+          decided.push(request.method)
+          return decision
+        },
+      }
+    ).then((result) => {
+      returned = true
+      return result
+    })
+    await vi.waitFor(() => expect(decided).toEqual(['POST']))
+
+    expect(returned).toBe(false)
+    decide('stub')
+    expect((await running).result).toBe('returned')
+    expect(inputValidationMockFns.mockSecureFetchWithPinnedIP).not.toHaveBeenCalled()
+  })
+
+  it('stops waiting for an unawaited request’s decision at the execution’s deadline', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    try {
+      const { executeInIsolatedVM } = await loadExecutionModule({
+        spawns: [createUnawaitedFetchProc],
+      })
+      inputValidationMockFns.mockValidateUrlWithDNS.mockResolvedValue({
+        isValid: true,
+        resolvedIP: '93.184.216.34',
+        originalHostname: 'hook.example',
+      })
+      const decided: string[] = []
+
+      const running = executeInIsolatedVM(
+        {
+          code: 'fetch("https://hook.example/write", { method: "POST" }); return "returned"',
+          params: {},
+          envVars: {},
+          contextVariables: {},
+          timeoutMs: 100,
+          requestId: 'req-unawaited-slow',
+        },
+        {
+          fetchPolicy: (request) => {
+            decided.push(request.method)
+            return new Promise<'stub'>(() => {})
+          },
+        }
+      )
+      await vi.waitFor(() => expect(decided).toEqual(['POST']))
+      await vi.advanceTimersByTimeAsync(1100)
+
+      expect((await running).result).toBe('returned')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('does not log a resolved secret from a failed fetch URL or error', async () => {

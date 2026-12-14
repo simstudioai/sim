@@ -8,7 +8,6 @@ import {
 import {
   updateOrganizationDataRetentionBodySchema,
   updateOrganizationSessionPolicyBodySchema,
-  updateOrganizationWhitelabelBodySchema,
 } from '@/lib/api/contracts/organization'
 import { updateUserProfileBodySchema } from '@/lib/api/contracts/user'
 import {
@@ -50,10 +49,8 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 import {
   getOrganizationDataRetention,
   getOrganizationSessionPolicy,
-  getOrganizationWhitelabel,
   updateOrganizationDataRetention,
   updateOrganizationSessionPolicy,
-  updateOrganizationWhitelabel,
 } from '@/lib/organizations/application/configuration'
 import {
   organizationSettingsPatchSchema,
@@ -95,6 +92,11 @@ function organizationInput(context: SettingsContext) {
   if (!context.organizationId) throw new OrchestrationError('not_found', 'Organization not found')
   return { organizationId: context.organizationId }
 }
+
+/** Shortening how long meetings are kept deletes them for good, so only the settings page does it. */
+const dataRetentionPatchSchema = updateOrganizationDataRetentionBodySchema
+  .omit({ meetingTranscriptRetentionHours: true, deletedMeetingRetentionHours: true })
+  .strict()
 
 /** Closed adapters call the same application operations as Settings; no route proxy or metadata patch. */
 const adapters: Record<string, SettingAdapter> = {
@@ -261,26 +263,6 @@ const adapters: Record<string, SettingAdapter> = {
     available: (context) => isSimLinksEnabled(organizationInput(context).organizationId),
     get: (context) => readSettingsSimLinks(context),
   },
-  'organization/whitelabeling': {
-    schema: updateOrganizationWhitelabelBodySchema.strict(),
-    get: async (context) =>
-      (
-        await getOrganizationWhitelabel.execute({
-          principal: context.principal,
-          input: organizationInput(context),
-        })
-      ).settings,
-    update: async (context, changes) =>
-      (
-        await updateOrganizationWhitelabel.execute({
-          principal: context.principal,
-          input: {
-            ...organizationInput(context),
-            settings: updateOrganizationWhitelabelBodySchema.strict().parse(changes),
-          },
-        })
-      ).data,
-  },
   'organization/security': {
     schema: updateOrganizationSessionPolicyBodySchema.strict(),
     get: (context) =>
@@ -300,7 +282,7 @@ const adapters: Record<string, SettingAdapter> = {
       ).data,
   },
   'organization/data-retention': {
-    schema: updateOrganizationDataRetentionBodySchema.strict(),
+    schema: dataRetentionPatchSchema,
     get: (context) =>
       getOrganizationDataRetention.execute({
         principal: context.principal,
@@ -312,7 +294,7 @@ const adapters: Record<string, SettingAdapter> = {
           principal: context.principal,
           input: {
             ...organizationInput(context),
-            settings: updateOrganizationDataRetentionBodySchema.strict().parse(changes),
+            settings: dataRetentionPatchSchema.parse(changes),
           },
         })
       ).data,

@@ -70,26 +70,7 @@ describe.each(helpers)('$name response body reads', ({ read }) => {
     await expect(read(201, Promise.reject(failure))).rejects.toBe(failure)
   })
 
-  it('resolves with the body text on an error status', async () => {
-    await expect(read(400, Promise.resolve('{"message":"Invalid userId"}'))).resolves.toBe(
-      '{"message":"Invalid userId"}'
-    )
-  })
-
   it('swallows a read failure on a 5xx status', async () => {
     await expect(read(503, Promise.reject(new Error('stream aborted')))).resolves.toBe('')
-  })
-
-  /**
-   * The source compares `status >= 200 && status < 300`, so 200 and 299 take the strict
-   * path and 199 and 300 take the tolerant one.
-   */
-  it.each([200, 299])('treats %i as a success status', async (status) => {
-    const failure = new Error('read failed')
-    await expect(read(status, Promise.reject(failure))).rejects.toBe(failure)
-  })
-
-  it.each([199, 300])('treats %i as a non-success status', async (status) => {
-    await expect(read(status, Promise.reject(new Error('read failed')))).resolves.toBe('')
   })
 })

@@ -70,6 +70,47 @@ describe('internal executor delegation claims', () => {
     expect(await verifyInternalDelegationToken(token)).toMatchObject({ mcpBlockId: 'mcp-block' })
   })
 
+  it.each([{ subjectUserId: 'user-2' }, { subjectUserId: null }])(
+    'carries who resumed the run across the delegation hop: %j',
+    async (resumedBy) => {
+      const token = await generateInternalDelegationToken({
+        subjectUserId: 'user-1',
+        workflowId: 'workflow-1',
+        executionId: 'execution-1',
+        mcpBlockId: 'mcp-block',
+        resumedBy,
+      })
+      expect((await verifyInternalDelegationToken(token)).resumedBy).toEqual(resumedBy)
+    }
+  )
+
+  it.each([
+    7,
+    'user-2',
+    {},
+    { subjectUserId: '' },
+    { subjectUserId: 7 },
+    { subjectUserId: 'u', extra: 1 },
+  ])('rejects a malformed signed resumedBy claim %j', async (resumedBy) => {
+    const token = await new SignJWT({
+      type: 'internal_delegation',
+      serviceId: 'executor',
+      workflowId: 'workflow-1',
+      resumedBy,
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject('user-1')
+      .setJti('delegation-1')
+      .setIssuedAt()
+      .setExpirationTime('5m')
+      .setIssuer('sim-internal')
+      .setAudience('sim-api')
+      .sign(new TextEncoder().encode(env.INTERNAL_API_SECRET))
+    await expect(verifyInternalDelegationToken(token)).rejects.toBeInstanceOf(
+      InvalidInternalDelegationTokenError
+    )
+  })
+
   it.each([7, '', {}, null])('rejects malformed signed MCP block claim %j', async (mcpBlockId) => {
     const token = await new SignJWT({
       type: 'internal_delegation',

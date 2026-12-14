@@ -8,8 +8,10 @@ export const linearArchiveLabelTool: ToolConfig<
 > = {
   id: 'linear_archive_label',
   name: 'Linear Archive Label',
-  description: 'Archive a label in Linear',
+  description:
+    'Archive (retire) a label in Linear. A retired label can no longer be newly assigned but stays on issues that already use it.',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -39,8 +41,8 @@ export const linearArchiveLabelTool: ToolConfig<
     },
     body: (params) => ({
       query: `
-        mutation ArchiveLabel($id: String!) {
-          issueLabelArchive(id: $id) {
+        mutation RetireLabel($id: String!) {
+          issueLabelRetire(id: $id) {
             success
           }
         }
@@ -63,9 +65,9 @@ export const linearArchiveLabelTool: ToolConfig<
     }
 
     return {
-      success: data.data.issueLabelArchive.success,
+      success: data.data.issueLabelRetire.success,
       output: {
-        success: data.data.issueLabelArchive.success,
+        success: data.data.issueLabelRetire.success,
         labelId: params?.labelId,
       },
     }

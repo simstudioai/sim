@@ -1,3 +1,4 @@
+import { compareStrings } from '@sim/utils/string'
 /**
  * Opaque pagination cursor for the v2 table-query surface.
  *
@@ -18,8 +19,8 @@
  * {@link assertCursorQueryBinding}.
  */
 
-import { isRecordLike } from '@sim/utils/object'
-import { canonicalJson, canonicalUnorderedArray, fingerprint } from '@/lib/api/cursor-binding'
+import { canonicalJson, isRecordLike } from '@sim/utils/object'
+import { canonicalUnorderedArray, fingerprint } from '@/lib/api/cursor-binding'
 import { TableQueryValidationError } from '@/lib/table/errors'
 import type { Filter, Sort, TablePredicate, TableRow, TableRowsCursor } from '@/lib/table/types'
 
@@ -85,7 +86,7 @@ function canonicalPredicateNode(node: unknown): string {
   const setValuedOperand = record.op === 'in' || record.op === 'nin'
   const entries = Object.entries(record)
     .filter(([, entry]) => entry !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .sort(([a], [b]) => compareStrings(a, b))
   return `{${entries
     .map(([key, entry]) => {
       if (Array.isArray(entry) && (key === 'all' || key === 'any')) {

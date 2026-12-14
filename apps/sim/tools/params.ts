@@ -4,13 +4,16 @@ import {
   type CanonicalModeOverrides,
   evaluateSubBlockCondition,
   isCanonicalPair,
+  resolveCanonicalMode,
+  type SubBlockCondition,
+} from '@sim/workflow-code/catalog/canonical-index'
+import { CUSTOM_BLOCK_RESERVED_PARAMS } from '@sim/workflow-types/blocks'
+import {
   isSubBlockFeatureEnabled,
   isSubBlockHidden,
   isTriggerModeSubBlock,
-  resolveCanonicalMode,
-  type SubBlockCondition,
 } from '@/lib/workflows/subblocks/visibility'
-import { isCustomBlockType, RESERVED_PARAMS } from '@/blocks/custom/build-config'
+import { isCustomBlockType } from '@/blocks/custom/build-config'
 import type {
   BlockConfig as AppBlockConfig,
   SubBlockConfig as BlockSubBlockConfig,
@@ -73,10 +76,10 @@ export interface LLMToolSchemaResult {
   enrichedDescription?: string
   /**
    * Params the model is never allowed to supply, because the tool declares them
-   * `user-only` or `hidden`. Omitting them from {@link schema} is not enough on
-   * its own — nothing stops a model from emitting an undeclared key, and the
-   * merge downstream seeds from the model's args — so the names travel with the
-   * schema for `prepareToolExecution` to strip.
+   * `user-only`, `hidden`, or `requiresHumanConfirmation`. Omitting them from
+   * {@link schema} is not enough on its own — nothing stops a model from emitting
+   * an undeclared key, and the merge downstream seeds from the model's args — so
+   * the names travel with the schema for `prepareToolExecution` to strip.
    */
   modelBlockedParams?: string[]
 }
@@ -288,7 +291,7 @@ export function createUserToolSchema(
   for (const [paramId, param] of Object.entries(toolConfig.params)) {
     if (!param) continue
     const visibility = param.visibility ?? 'user-or-llm'
-    if (visibility === 'hidden') {
+    if (visibility === 'hidden' || param.requiresHumanConfirmation) {
       continue
     }
 
@@ -376,7 +379,12 @@ export async function createLLMToolSchema(
   // param: the loop's `continue`s also skip params the user simply filled in,
   // and those are not off-limits to the model.
   const modelBlockedParams = Object.entries(toolConfig.params)
-    .filter(([, param]) => param.visibility === 'user-only' || param.visibility === 'hidden')
+    .filter(
+      ([, param]) =>
+        param.visibility === 'user-only' ||
+        param.visibility === 'hidden' ||
+        param.requiresHumanConfirmation
+    )
     .map(([paramId]) => paramId)
   // A hybrid tool (inline secrets or an optional saved credential) never takes its
   // credential selection, or the values the executor derives from it, from a model.
@@ -399,6 +407,7 @@ export async function createLLMToolSchema(
   }
 
   for (const [paramId, param] of Object.entries(toolConfig.params)) {
+    if (param.requiresHumanConfirmation) continue
     const enrichmentConfig = toolConfig.schemaEnrichment?.[paramId]
 
     const isWorkflowInputMapping =
@@ -788,11 +797,11 @@ export function getSubBlocksForToolInput(
 
     // Custom (deploy-as-block) blocks: render their own editable field sub-blocks
     // as `user-or-llm` (the hidden workflowId/inputMapping wiring is filtered by
-    // RESERVED_PARAMS — `isSubBlockHidden` does NOT honor `hidden: true`, so the
-    // explicit reserved filter is what keeps them out).
+    // CUSTOM_BLOCK_RESERVED_PARAMS — `isSubBlockHidden` does NOT honor `hidden: true`,
+    // so the explicit reserved filter is what keeps them out).
     if (blockType && isCustomBlockType(blockType)) {
       const fieldSubBlocks = ((blockConfig?.subBlocks ?? []) as BlockSubBlockConfig[])
-        .filter((sb) => !sb.hidden && !RESERVED_PARAMS.has(sb.id))
+        .filter((sb) => !sb.hidden && !CUSTOM_BLOCK_RESERVED_PARAMS.has(sb.id))
         .map((sb) => ({ ...sb, paramVisibility: 'user-or-llm' as ParameterVisibility }))
       return {
         toolConfig,
@@ -839,8 +848,8 @@ export function getSubBlocksForToolInput(
       // Skip trigger-mode-only subblocks
       if (isTriggerModeSubBlock(sb)) continue
 
-      // Hide tool API key fields when running on hosted Sim or when env var is set
-      if (isSubBlockHidden(sb)) continue
+      // Hide fields the deployment supplies itself: tool API keys on hosted Sim, provider credentials it lends
+      if (isSubBlockHidden(sb, { values })) continue
 
       // A field the deployment has switched off is not offerable here either —
       // the canvas already hides it, and offering it in tool-input lets an author

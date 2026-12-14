@@ -1,6 +1,7 @@
 import { UPSTASH_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import type { UpstashRedisExpireParams, UpstashRedisExpireResponse } from '@/tools/upstash/types'
+import { upstashInteger, upstashPathSegment } from '@/tools/upstash/utils'
 
 export const upstashRedisExpireTool: ToolConfig<
   UpstashRedisExpireParams,
@@ -10,6 +11,8 @@ export const upstashRedisExpireTool: ToolConfig<
   name: 'Upstash Redis EXPIRE',
   description: 'Set a timeout on a key in Upstash Redis. After the timeout, the key is deleted.',
   version: '1.0.0',
+  // tool-effect: the Upstash REST API takes every command as a GET; EXPIRE sets a TTL that deletes the key
+  effect: 'write',
   oauth: UPSTASH_CREDENTIAL_OAUTH,
 
   params: {
@@ -40,7 +43,8 @@ export const upstashRedisExpireTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `${params.restUrl}/expire/${encodeURIComponent(params.key)}/${params.seconds}`,
+    url: (params) =>
+      `${params.restUrl}/expire/${upstashPathSegment(params.key, 'key')}/${upstashInteger(params.seconds, 'seconds')}`,
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.restToken}`,

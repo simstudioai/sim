@@ -57,7 +57,7 @@ const logger = createLogger('CopilotClientToolWaiter')
  * - `background`: the browser detached on `pagehide`, so the server should stop
  *   waiting for a foreground result
  */
-export async function waitForToolCompletion(
+async function waitForToolCompletion(
   toolCallId: string,
   timeoutMs: number | null,
   abortSignal?: AbortSignal,
@@ -485,11 +485,11 @@ export async function waitForWorkflowToolCompletion({
   const executionId = trustedExecution.executionId
   const status = getTerminalConfirmationStatus(trustedExecution.status)
   const genericMessage = getWorkflowToolCompletionMessage(status)
-  const error =
+  const runError =
     status !== MothershipStreamV1ToolOutcome.success
       ? (trustedExecution.error ?? genericMessage)
       : undefined
-  const rawData = boundRunResultForModel(
+  const { data: rawData, error } = boundRunResultForModel(
     {
       success: status === MothershipStreamV1ToolOutcome.success,
       workflowId,
@@ -504,7 +504,7 @@ export async function waitForWorkflowToolCompletion({
         ? { reason: 'user_cancelled', cancelledByUser: true }
         : {}),
     },
-    error,
+    runError,
     executionId,
     toolRegistry
   )

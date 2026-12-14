@@ -16,7 +16,7 @@ Mistral enforces organization limits, including requests and OCR pages per minut
 
 The hosted `MISTRAL_API_KEY` uses a stable shared scope across rotation. Map keys belonging to the same organization to the same group, including the hosted key if it shares quota with mapped BYOK keys. Unmapped BYOK keys are isolated by fingerprint. Separate deployments must use the same backend and group identity to coordinate.
 
-The controller uses the configured Redis backend, or PostgreSQL when Redis is not configured. It fails closed when that backend is unavailable. Deploy migration `0330_provider_capacity_state.sql` before updating the application and Trigger workers; its nullable JSON column is compatible with the previous application.
+The controller keeps its state in Redis and fails closed when Redis is unavailable.
 
 Page tokens, request pacing, cooldown, and expiring concurrency leases are admitted atomically. A rolling page ceiling also prevents idle token credit from exceeding the configured page allowance in any 60-second interval; conservative one-second buckets retain each charge for up to 61 seconds. A 429 honors `Retry-After`, pauses shared traffic, and halves effective page/request throughput (floor 10%). Concurrent rejections during a cooldown extend it without repeatedly halving. Success restores five percentage points at most once a minute. Effective throughput never exceeds configured ceilings. Leases expire after the enforced request deadline if a worker crashes.
 
@@ -49,6 +49,8 @@ Each embedding checkpoint holds at most 16 MiB of exact Float64 vectors, expires
 The shared ingestion path rejects password-protected PDFs, files labeled as PDF without a PDF signature, and animated GIFs before provider admission. GIF validation scans bounded container blocks without decoding frames. A single-image OCR response cannot establish completeness for an animation, so users must export its frames as a PDF or static images. Static GIFs remain supported. Other parser failures can still fall back to OCR when the provider may recover the file.
 
 Provider HTTP 400, 415, and 422 responses are recorded as `ocr_request_rejected`, distinct from invalid source bytes. Automatic Trigger and outbox retries stop, while an explicit retry remains available after repairing the file or correcting the OCR model configuration. Provider error bodies are bounded and discarded; logs and stored failures contain safe HTTP status information, never echoed source content. HTTP 429 and transient service failures retain their existing recovery policy.
+
+Mistral refusing a workspace's or organization's own Mistral key with HTTP 401, 402, or 403 is recorded as `ocr_credentials_rejected` and stops the same way: only the customer can fix the key or its Mistral billing, after which an explicit retry indexes the document. The same responses for the deployment's own `MISTRAL_API_KEY`, and Sim's own authorization failures, keep the transient policy and keep alerting, because the operator must act on them.
 
 ## Durable imports and abandoned processing
 

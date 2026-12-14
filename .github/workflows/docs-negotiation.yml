@@ -295,6 +295,10 @@ jobs:
         run: bun run --cwd apps/docs test:headers:e2e
       - name: Verify GitLab CSV export over HTTPS
         run: python3 apps/docs/scripts/test-gitlab-export-e2e.py
+      - name: Verify permission imports over HTTPS
+        env:
+          PERMISSION_UPLOAD_REPORT_PATH: apps/docs/test-results/permission-upload-e2e.json
+        run: python3 apps/docs/scripts/test-permission-upload-e2e.py
       - name: Bound the generated content cache
         if: always()
         run: bash .github/actions/docs-content-cache/prune.sh content
@@ -330,6 +334,17 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # The platform consumer runs the app's docs search in-process, and its provider admission
+      # needs Redis.
+      search-redis:
+        image: ${{ (matrix.group == 'http' || matrix.group == 'platform') && 'redis:8.2-alpine' || '' }}
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       DATABASE_URL: postgresql://docs_test:docs_test@127.0.0.1:1/docs_test
       DOCS_E2E_BASE_URL: http://127.0.0.1:3001
@@ -344,6 +359,7 @@ jobs:
       DOCS_SAMPLES_SYNTAX_LANGUAGES: javascript,python,bash,go,java,csharp
       DOCS_SAMPLES_HTTP_BASE_URL: http://127.0.0.1:3001
       DOCS_PROVIDER_E2E_DATABASE_URL: postgresql://docs_test:docs_test@127.0.0.1:5432/docs_search_test
+      DOCS_PROVIDER_E2E_REDIS_URL: redis://127.0.0.1:6379
       DOCS_PROVIDER_E2E_BASE_URL: http://127.0.0.1:3001
       DOCS_PROVIDER_E2E_REPORT_PATH: ${{ github.workspace }}/apps/docs/test-results/platform-consumer/report.json
     steps:
@@ -361,7 +377,7 @@ jobs:
         run: tar -I zstd -xf docs-build.tar.zst -C apps/docs
       - name: Set up Java for copied request examples
         if: matrix.group == 'http'
-        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
@@ -372,7 +388,7 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Set up Go for copied request examples
         if: matrix.group == 'http'
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.25.x'
           cache: false

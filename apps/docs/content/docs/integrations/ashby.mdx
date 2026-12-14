@@ -85,6 +85,8 @@ Adds a tag to a candidate in Ashby and returns the updated candidate.
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -142,6 +144,8 @@ Remove personally identifiable information from an Ashby candidate while retaini
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -201,6 +205,8 @@ Changes the source attributed to an existing application, so programmatically cr
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -261,6 +267,8 @@ Moves an application to a different interview stage. Requires an archive reason 
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -325,6 +333,8 @@ Creates a new application for a candidate on a job. Optionally specify interview
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -392,6 +402,8 @@ Creates a new candidate record in Ashby.
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -505,6 +517,8 @@ Retrieves full details about a single application by its ID.
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -528,6 +542,51 @@ Retrieves full details about a single application by its ID.
 | `moreDataAvailable` | boolean | Whether more pages exist |
 | `nextCursor` | string | Pagination cursor for next page |
 | `nextSyncCursor` | string | Ashby's opaque token for the next incremental list run, exposed as a cursor so it remains usable in workflow output |
+
+</ReferenceDetails>
+
+### Ashby Get File
+
+Download a resume or attachment from an Ashby file handle as a managed file.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileHandle` | string | Yes | Opaque handle from an Ashby resume or file record |
+| `fileName` | string | No | Filename from the Ashby file record, including its extension |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `file` | file | Downloaded Ashby file stored in this execution |
+
+</ReferenceDetails>
+
+### Ashby Get Interview Briefing
+
+Read the feedback requirements and submission status of each interviewer.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `interviewEventId` | string | Yes | Interview event UUID from the interview schedule |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `applicationId` | string | Application UUID for the interview |
+| `interviewers` | array | Per-interviewer scorecard requirements and completion |
+|   ↳ `userId` | string | Ashby user UUID |
+|   ↳ `isFeedbackRequired` | boolean | Whether this interviewer owes feedback |
+|   ↳ `hasSubmittedFeedback` | boolean | Whether this interviewer submitted a scorecard |
 
 </ReferenceDetails>
 
@@ -562,6 +621,8 @@ Retrieves full details about a single candidate by their ID.
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -619,6 +680,8 @@ Retrieves full details about a single job by its ID.
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -751,6 +814,8 @@ Retrieves full details about a single offer by its ID.
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -807,6 +872,8 @@ Retrieves one Ashby headcount opening by UUID.
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -1486,6 +1553,8 @@ Removes a tag from a candidate in Ashby and returns the updated candidate.
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -1587,6 +1656,8 @@ Searches Ashby headcount openings by human-readable identifier.
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -1726,6 +1797,8 @@ Updates an existing candidate record in Ashby. Only provided fields are changed.
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -1787,6 +1860,8 @@ Transfers an application to another job, interview plan, and stage.
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -1846,6 +1921,8 @@ Securely uploads a file and attaches it to an Ashby candidate.
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |
@@ -1905,6 +1982,8 @@ Securely uploads a resume and sets it as the Ashby candidate resume.
 | `jobPostings` | json | List of job postings \(id, title, jobId, departmentName, teamName, locationName, locationIds, workplaceType, employmentType, isListed, publishedDate, applicationDeadline, externalLink, applyLink, compensationTierSummary, shouldDisplayCompensationOnJobBoard, updatedAt\) |
 | `openings` | json | List of openings \(id, openedAt, closedAt, isArchived, archivedAt, closeReasonId, openingState, latestVersion with identifier/description/authorId/createdAt/teamId/jobIds\[\]/targetHireDate/targetStartDate/isBackfill/employmentType/locationIds\[\]/hiringTeam\[\]/customFields\[\]\) |
 | `users` | json | List of users \(id, firstName, lastName, email, globalRole, isEnabled, updatedAt\) |
+| `file` | file | Downloaded Ashby file |
+| `interviewers` | json | Per-interviewer scorecard requirements and completion |
 | `interviewSchedules` | json | List of interview schedules \(id, applicationId, interviewStageId, interviewEvents\[\] with interviewerUserIds/startTime/endTime/feedbackLink/location/meetingLink/hasSubmittedFeedback, status, scheduledBy, createdAt, updatedAt\) |
 | `interviewPlans` | json | Interview plans \(id, title, isArchived, createdAt, updatedAt\) |
 | `interviewStages` | json | Ordered interview stages for a plan |

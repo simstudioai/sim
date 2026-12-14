@@ -82,6 +82,14 @@ export interface PersistedMessageContext {
   tabId?: string
   terminalId?: string
   selection?: BrowserTextSelection | TerminalTextSelection
+  /**
+   * A `chat_quote` keeps its excerpt: unlike a selection's `text`, the quote
+   * card on the sent message renders from it, and the source message may be
+   * edited or paged out of the transcript.
+   */
+  text?: string
+  sourceMessageId?: string
+  sourceRole?: 'user' | 'assistant'
 }
 
 function copyTextSelection(
@@ -132,6 +140,9 @@ export function copyPersistedMessageContext(c: PersistedMessageContext): Persist
     ...(c.tabId ? { tabId: c.tabId } : {}),
     ...(c.terminalId ? { terminalId: c.terminalId } : {}),
     ...(c.selection ? { selection: copyTextSelection(c.selection) } : {}),
+    ...(c.kind === 'chat_quote' && c.text ? { text: c.text } : {}),
+    ...(c.sourceMessageId ? { sourceMessageId: c.sourceMessageId } : {}),
+    ...(c.sourceRole ? { sourceRole: c.sourceRole } : {}),
   }
 }
 
@@ -623,7 +634,7 @@ interface RawBlock {
   name?: string
   subagentName?: string
   content?: string
-  /** Go persists text blocks with key "text" instead of "content" */
+  /** Messages the retired Go copilot persisted carry text blocks under "text", not "content". */
   text?: string
   channel?: string
   phase?: string

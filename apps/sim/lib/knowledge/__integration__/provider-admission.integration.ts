@@ -1,22 +1,22 @@
-import { db } from '@sim/db'
-import { rateLimitBucket } from '@sim/db/schema'
 import { readTestRedisUrl } from '@sim/db/testing/test-infrastructure'
-import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
 import Redis from 'ioredis'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type {
-  AtomicAdmissionResult,
-  RateLimitStorageAdapter,
-} from '@/lib/core/rate-limiter/storage/adapter'
-import { DbTokenBucket } from '@/lib/core/rate-limiter/storage/db-token-bucket'
+import { env } from '@/lib/core/config/env'
+import { getRedisClient } from '@/lib/core/config/redis'
+import {
+  ProviderAdmissionTimeoutError,
+  type ProviderIdentity,
+  recordProviderCooldown,
+  waitForProviderAdmission,
+} from '@/lib/core/rate-limiter/provider-admission'
+import type { RateLimitStorageAdapter } from '@/lib/core/rate-limiter/storage/adapter'
 import { RedisTokenBucket } from '@/lib/core/rate-limiter/storage/redis-token-bucket'
 
 const redisUrl = readTestRedisUrl()
 
-describe.each(['PostgreSQL', 'Redis'] as const)('%s provider admission', (backend) => {
-  describe.runIf(backend === 'PostgreSQL' || Boolean(redisUrl))('real shared buckets', () => {
+describe('Redis provider admission', () => {
+  describe('real shared buckets', () => {
     let redis: Redis | undefined
     let first: RateLimitStorageAdapter
     let second: RateLimitStorageAdapter
@@ -24,15 +24,10 @@ describe.each(['PostgreSQL', 'Redis'] as const)('%s provider admission', (backen
     let now: Date
 
     beforeAll(async () => {
-      if (backend === 'Redis') {
-        redis = new Redis(redisUrl!, { lazyConnect: true, maxRetriesPerRequest: 0 })
-        await redis.connect()
-        first = new RedisTokenBucket(redis)
-        second = new RedisTokenBucket(redis)
-      } else {
-        first = new DbTokenBucket()
-        second = new DbTokenBucket()
-      }
+      redis = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 0 })
+      await redis.connect()
+      first = new RedisTokenBucket(redis)
+      second = new RedisTokenBucket(redis)
     })
 
     beforeEach(() => {
@@ -255,137 +250,101 @@ describe.each(['PostgreSQL', 'Redis'] as const)('%s provider admission', (backen
       })
     })
   })
-})
 
-describe('PostgreSQL admission under a held bucket lock', () => {
-  const bucket = new DbTokenBucket()
-  let key: string
-  let now: number
-
-  /** How long the competing transaction holds the row; long enough to cross a refill interval. */
-  const LOCK_HOLD_MS = 1200
-
-  beforeEach(() => {
-    now = Date.now()
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(now)
-    key = `provider-integration:${generateId()}`
-  })
-
-  afterEach(async () => {
-    vi.useRealTimers()
-    await bucket.resetBucket(key)
-  })
-
-  /** Locks the bucket row from another connection, runs `whileHeld`, then commits the holder. */
-  async function withRowLockHeld(whileHeld: () => Promise<void>): Promise<void> {
-    let held: () => void = () => {}
-    let release: () => void = () => {}
-    const acquired = new Promise<void>((resolve) => {
-      held = resolve
-    })
-    const released = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    const holder = db.transaction(async (tx) => {
-      await tx.select().from(rateLimitBucket).where(eq(rateLimitBucket.key, key)).for('update')
-      held()
-      await released
-    })
-    await acquired
-    try {
-      await whileHeld()
-    } finally {
-      release()
-      await holder
+  describe('per-provider embedding defaults', () => {
+    const storage = new RedisTokenBucket(getRedisClient())
+    const originalBudgets = {
+      KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE: env.KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE,
+      KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE: env.KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE,
     }
-  }
+    let identities: ProviderIdentity[]
 
-  /**
-   * Starts an admission and resolves once it is queued behind the held row lock. The result is
-   * wrapped so awaiting this does not also await the blocked admission.
-   */
-  async function queuedBehindLock(
-    admit: () => Promise<AtomicAdmissionResult>
-  ): Promise<{ result: Promise<AtomicAdmissionResult> }> {
-    const result = admit()
-    result.catch(() => {})
-    await sleep(300)
-    return { result }
-  }
-
-  async function storedTokens(): Promise<number> {
-    const [row] = await db
-      .select({ tokens: rateLimitBucket.tokens })
-      .from(rateLimitBucket)
-      .where(eq(rateLimitBucket.key, key))
-    return Number(row?.tokens)
-  }
-
-  it('refills the time spent waiting for the lock and measures the wait from then', async () => {
-    const reservation = {
-      key,
-      cost: 2,
-      config: { maxTokens: 2, refillRate: 1, refillIntervalMs: 1000 },
+    function embeddingIdentity(providerId: string): ProviderIdentity {
+      const identity = {
+        providerId,
+        credentialFingerprint: generateId(),
+        operation: 'embedding' as const,
+      }
+      identities.push(identity)
+      return identity
     }
-    const options = { cooldownKeys: [], deadlineAt: now + 60_000 }
-    expect(await bucket.consumeTokensAtomically([reservation], options)).toEqual({
-      allowed: true,
-      retryAfterMs: 0,
-    })
-    let denied: { result: Promise<AtomicAdmissionResult> } | undefined
-    await withRowLockHeld(async () => {
-      denied = await queuedBehindLock(() => bucket.consumeTokensAtomically([reservation], options))
-      await sleep(LOCK_HOLD_MS - 300)
-    })
-    const result = await denied?.result
-    expect(result?.allowed).toBe(false)
-    expect(result?.retryAfterMs).toBeGreaterThan(0)
-    expect(result?.retryAfterMs).toBeLessThan(1000)
 
-    let admitted: { result: Promise<AtomicAdmissionResult> } | undefined
-    await withRowLockHeld(async () => {
-      admitted = await queuedBehindLock(() =>
-        bucket.consumeTokensAtomically([{ ...reservation, cost: 1 }], options)
+    function bucketKeys(identity: ProviderIdentity): string[] {
+      const key = `provider:embedding:${identity.providerId}:${identity.credentialFingerprint}`
+      return ['requests', 'tokens', 'bulk:requests', 'bulk:tokens', 'cooldown', 'quota'].map(
+        (suffix) => `${key}:${suffix}`
       )
-      await sleep(LOCK_HOLD_MS - 300)
-    })
-    expect(await admitted?.result).toEqual({ allowed: true, retryAfterMs: 0 })
-  })
-
-  it.each(['deadline', 'abort'] as const)(
-    'rolls back a spend whose %s arrives while the statement runs',
-    async (interruption) => {
-      const reservation = {
-        key,
-        cost: 5,
-        config: { maxTokens: 10, refillRate: 1, refillIntervalMs: 600_000 },
-      }
-      expect(
-        await bucket.consumeTokensAtomically([{ ...reservation, cost: 0 }], {
-          cooldownKeys: [],
-          deadlineAt: now + 60_000,
-        })
-      ).toEqual({ allowed: true, retryAfterMs: 0 })
-      const controller = new AbortController()
-      let pending: { result: Promise<AtomicAdmissionResult> } | undefined
-      await withRowLockHeld(async () => {
-        pending = await queuedBehindLock(() =>
-          bucket.consumeTokensAtomically([reservation], {
-            cooldownKeys: [],
-            deadlineAt: now + 5000,
-            signal: controller.signal,
-          })
-        )
-        if (interruption === 'deadline') vi.setSystemTime(now + 6000)
-        else controller.abort(new Error('cancelled'))
-      })
-      if (interruption === 'deadline') {
-        expect(await pending?.result).toEqual({ allowed: false, retryAfterMs: 0 })
-      } else {
-        await expect(pending?.result).rejects.toThrow('cancelled')
-      }
-      expect(await storedTokens()).toBe(10)
     }
-  )
+
+    beforeEach(() => {
+      identities = []
+      Object.assign(env, {
+        KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE: undefined,
+        KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE: undefined,
+      })
+    })
+
+    afterEach(async () => {
+      Object.assign(env, originalBudgets)
+      for (const identity of identities) {
+        for (const key of bucketKeys(identity)) await storage.resetBucket(key)
+      }
+    })
+
+    it('admits a local Ollama burst far beyond the cloud default, through the shared pauses only', async () => {
+      const identity = embeddingIdentity('ollama')
+      const burst = await Promise.allSettled(
+        Array.from({ length: 200 }, () =>
+          waitForProviderAdmission({ ...identity, inputTokens: 50, maxWaitMs: 5000 })
+        )
+      )
+      /** The old shared default admitted a burst of 64, then 10 a second: about 114 in this window. */
+      expect(burst.filter((result) => result.status === 'fulfilled')).toHaveLength(200)
+      expect(
+        await getRedisClient().exists(...bucketKeys(identity).map((key) => `ratelimit:tb:${key}`))
+      ).toBe(0)
+
+      await recordProviderCooldown(identity, 60_000)
+      await expect(
+        waitForProviderAdmission({ ...identity, inputTokens: 50, maxWaitMs: 500 })
+      ).rejects.toMatchObject({ name: 'ProviderAdmissionTimeoutError' })
+
+      const exhausted = embeddingIdentity('ollama')
+      await recordProviderCooldown(exhausted, 60_000, true)
+      await expect(
+        waitForProviderAdmission({ ...exhausted, inputTokens: 50, maxWaitMs: 500 })
+      ).rejects.toMatchObject({ name: 'ProviderQuotaExhaustedError' })
+    })
+
+    it('holds Bedrock to its own token default, below the shared cloud default', async () => {
+      const identity = embeddingIdentity('bedrock')
+      await waitForProviderAdmission({ ...identity, inputTokens: 300_000, maxWaitMs: 1000 })
+      const error = await waitForProviderAdmission({
+        ...identity,
+        inputTokens: 300_000,
+        maxWaitMs: 1000,
+      }).catch((reason: unknown) => reason)
+      if (!(error instanceof ProviderAdmissionTimeoutError)) {
+        throw new Error('Expected the second Bedrock reservation to wait for the token refill')
+      }
+      /** 300,000 tokens refill at 5,000 a second, so the reservation needs most of a minute. */
+      expect(error.retryAfterMs).toBeGreaterThan(50_000)
+    })
+
+    it('lets an explicit env budget replace the provider default', async () => {
+      Object.assign(env, { KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE: '1000' })
+      const ollama = embeddingIdentity('ollama')
+      await waitForProviderAdmission({ ...ollama, inputTokens: 1000, maxWaitMs: 500 })
+      await expect(
+        waitForProviderAdmission({ ...ollama, inputTokens: 1000, maxWaitMs: 500 })
+      ).rejects.toMatchObject({ name: 'ProviderAdmissionTimeoutError' })
+      await expect(
+        waitForProviderAdmission({
+          ...embeddingIdentity('bedrock'),
+          inputTokens: 2000,
+          maxWaitMs: 500,
+        })
+      ).rejects.toThrow('exceeds the configured per-credential token budget')
+    })
+  })
 })

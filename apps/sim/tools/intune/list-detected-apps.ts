@@ -21,19 +21,25 @@ export const intuneListDetectedAppsTool: ToolConfig<
   name: 'Microsoft Intune List Detected Apps',
   description: 'Read one page of detected apps from Microsoft Intune',
   version: '1.0.0',
+  effect: 'read',
   oauth: { required: true, provider: 'microsoft-intune' },
   params: {
     ...INTUNE_AUTH_PARAMS,
     ...INTUNE_PAGE_PARAMS,
   },
   request: {
-    url: (params) => buildIntuneCollectionUrl('detectedApps', params),
+    url: (params) => buildIntuneCollectionUrl('deviceManagement/detectedApps', params),
     method: 'GET',
     headers: intuneHeaders,
     redirectPolicy: () => ({ mode: 'standard', sendCredentialsOnCrossOriginRedirect: false }),
   },
   transformResponse: async (response, _params, context) => {
-    const page = await readIntunePage(response, 'detectedApps', mapIntuneDetectedApp, context)
+    const page = await readIntunePage(
+      response,
+      'deviceManagement/detectedApps',
+      mapIntuneDetectedApp,
+      context
+    )
     return { success: true, output: { apps: page.items, nextLink: page.nextLink } }
   },
   outputs: {

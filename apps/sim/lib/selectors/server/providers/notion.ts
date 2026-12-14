@@ -12,6 +12,11 @@ import {
   type ServerSelectorAttachmentMap,
 } from '@/lib/selectors/server/types'
 import type { SafeSelectorOption } from '@/lib/selectors/types'
+import {
+  asDatabaseSearchResult,
+  notionDatabaseUrl,
+  notionDataSourceHeaders,
+} from '@/tools/notion/data-source'
 import { extractTitleFromItem } from '@/tools/notion/utils'
 
 type NotionSelectorKey = Extract<ServerSelectorKey, 'notion.databases' | 'notion.pages'>
@@ -40,14 +45,6 @@ async function notionToken(args: ExecuteServerSelectorArgs): Promise<string> {
   })
 }
 
-function notionHeaders(token: string) {
-  return {
-    Authorization: `Bearer ${token}`,
-    'Content-Type': 'application/json',
-    'Notion-Version': '2022-06-28',
-  }
-}
-
 function toNotionOption(value: unknown, requestedId?: string): SafeSelectorOption | null {
   if (!value || typeof value !== 'object' || typeof (value as { id?: unknown }).id !== 'string') {
     return null
@@ -65,9 +62,11 @@ async function getNotionObject(
 ): Promise<SafeSelectorOption> {
   const token = await notionToken(args)
   const value = await fetchProviderJson<unknown>(
-    `https://api.notion.com/v1/${object === 'database' ? 'databases' : 'pages'}/${encodeURIComponent(id)}`,
+    object === 'database'
+      ? notionDatabaseUrl(id)
+      : `https://api.notion.com/v1/pages/${encodeURIComponent(id)}`,
     {
-      headers: notionHeaders(token),
+      headers: notionDataSourceHeaders({ accessToken: token }),
       signal: args.signal,
       redirect: 'error',
     }
@@ -89,9 +88,9 @@ async function listNotionObjects(
   for (let page = 0; page < MAX_PAGES; page++) {
     const data = await fetchProviderJson<NotionSearchPage>('https://api.notion.com/v1/search', {
       method: 'POST',
-      headers: notionHeaders(token),
+      headers: notionDataSourceHeaders({ accessToken: token }),
       body: JSON.stringify({
-        filter: { value: object, property: 'object' },
+        filter: { value: object === 'database' ? 'data_source' : 'page', property: 'object' },
         page_size: PAGE_SIZE,
         ...(cursor ? { start_cursor: cursor } : {}),
       }),
@@ -109,10 +108,13 @@ async function listNotionObjects(
     if (page === MAX_PAGES - 1) truncated = true
   }
 
+  const seen = new Set<string>()
   return {
     items: results.flatMap((value) => {
-      const option = toNotionOption(value)
-      return option ? [option] : []
+      const option = toNotionOption(asDatabaseSearchResult(value))
+      if (!option || seen.has(option.id)) return []
+      seen.add(option.id)
+      return [option]
     }),
     truncated,
   }

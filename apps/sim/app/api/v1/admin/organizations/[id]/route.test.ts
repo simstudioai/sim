@@ -7,17 +7,14 @@ import {
 } from '@sim/testing'
 import { createRouteContext } from '@sim/testing/helpers/http'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
+import { rateLimiterMock } from '@sim/testing/mocks/rate-limiter.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
-const {
-  mockDetachOrganizationWorkspacesTx,
-  mockEnqueueResourceCleanup,
-  mockAuthenticateAdminRequest,
-} = vi.hoisted(() => ({
+const { mockDetachOrganizationWorkspacesTx, mockEnqueueResourceCleanup } = vi.hoisted(() => ({
   mockDetachOrganizationWorkspacesTx: vi.fn(),
   mockEnqueueResourceCleanup: vi.fn(),
-  mockAuthenticateAdminRequest: vi.fn(),
 }))
 
 vi.mock('@/lib/workspaces/organization-workspaces', () => ({
@@ -28,16 +25,14 @@ vi.mock('@/lib/organizations/resource-cleanup', () => ({
   enqueueOrganizationResourceCleanup: mockEnqueueResourceCleanup,
 }))
 
-vi.mock('@/app/api/v1/admin/auth', () => ({
-  authenticateAdminRequest: mockAuthenticateAdminRequest,
-}))
-
+vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
 vi.mock('@sim/audit', () => auditMock)
 
 import { DELETE } from '@/app/api/v1/admin/organizations/[id]/route'
 
 const { mockRecordAudit: recordAudit, mockRecordAuditBatch: recordAuditBatch } = auditMockFns
 
+const ADMIN_KEY = 'test-admin-key'
 const ORG_ID = 'org-1'
 const routeContext = createRouteContext({ id: ORG_ID })
 
@@ -46,7 +41,7 @@ function deleteRequest(confirmSlug?: string) {
   return createMockRequest(
     'DELETE',
     undefined,
-    {},
+    { 'x-admin-key': ADMIN_KEY },
     `http://localhost:3000/api/v1/admin/organizations/${ORG_ID}${query}`
   )
 }
@@ -59,7 +54,7 @@ function queueOrganization(slug = 'acme-inc') {
 describe('admin organization DELETE', () => {
   beforeEach(() => {
     resetDbChainMock()
-    mockAuthenticateAdminRequest.mockReturnValue({ authenticated: true })
+    setEnv({ ADMIN_API_KEY: ADMIN_KEY })
     mockDetachOrganizationWorkspacesTx.mockResolvedValue({
       detachedWorkspaceIds: ['ws-1', 'ws-2'],
       billedAccountUserId: 'user-1',
@@ -69,7 +64,10 @@ describe('admin organization DELETE', () => {
     mockEnqueueResourceCleanup.mockResolvedValue(undefined)
   })
 
-  afterAll(resetDbChainMock)
+  afterAll(() => {
+    resetDbChainMock()
+    resetEnvMock()
+  })
 
   it('refuses when confirmSlug does not match the organization slug', async () => {
     queueOrganization('acme-inc')
@@ -92,23 +90,6 @@ describe('admin organization DELETE', () => {
      */
     expect(response.status).toBe(409)
     expect(mockDetachOrganizationWorkspacesTx).not.toHaveBeenCalled()
-  })
-
-  it('is not blocked by a canceled subscription', async () => {
-    queueOrganization()
-    /**
-     * The status filter runs in SQL, so a canceled row never comes back — an
-     * empty result here is what an organization whose subscription already
-     * ended looks like. Without that filter the row would block deletion
-     * forever even though it bills nobody.
-     */
-    queueTableRows(schemaMock.subscription, [])
-    queueTableRows(schemaMock.member, [{ value: 1 }])
-
-    const response = await DELETE(deleteRequest('acme-inc'), routeContext)
-
-    expect(response.status).toBe(200)
-    expect(mockDetachOrganizationWorkspacesTx).toHaveBeenCalledWith(expect.anything(), ORG_ID)
   })
 
   it('detaches workspaces and enqueues resource cleanup before deleting in the same transaction', async () => {

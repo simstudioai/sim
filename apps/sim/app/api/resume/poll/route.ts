@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { pausedExecutions } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { and, asc, inArray, isNotNull, lte, sql } from 'drizzle-orm'
@@ -9,7 +10,6 @@ import { verifyCronAuth } from '@/lib/auth/internal'
 import { acquireLock, releaseLock } from '@/lib/core/config/redis'
 import { logFailureOnce } from '@/lib/core/errors/failure-log'
 import { isRetryableInfrastructureError } from '@/lib/core/errors/retryable-infrastructure'
-import { mapWithConcurrency } from '@/lib/core/utils/concurrency'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { preprocessExecution } from '@/lib/execution/preprocessing'
@@ -27,11 +27,15 @@ import {
   MAX_PAUSED_EXECUTION_SNAPSHOT_BYTES,
 } from '@/lib/workflows/executor/paused-execution-policy'
 import {
-  getResumeAdmissionRetryAt,
+  type AutomaticResumeFailureKind,
+  classifyAutomaticResumeFailure,
+  isResumeDue,
   normalizeAutomaticResumeWaitingReason,
+  RESUME_TEMPORARILY_UNAVAILABLE_REASON,
 } from '@/lib/workflows/executor/resume-policy'
 import { ExecutionSnapshot } from '@/executor/execution/snapshot'
 import type { PausePoint } from '@/executor/types'
+import { projectResolvedSecretDiagnosticError } from '@/executor/utils/resolved-secret-content-projection'
 
 const logger = createLogger('TimePauseResumePoll')
 
@@ -263,10 +267,10 @@ async function loadLegacyResumeMetadata(
             getLegacyExecutorUserId(sourceRow.metadata)
           ),
         })
-      } catch (error) {
+      } catch {
         results.set(snapshotRow.id, {
           resumeMetadata: null,
-          resumeMetadataError: toError(error).message,
+          resumeMetadataError: 'Legacy paused execution snapshot could not be read',
         })
       }
     }
@@ -331,12 +335,26 @@ async function dispatchRowSafely(row: PreparedDueRow, now: Date): Promise<RowRes
   }
 }
 
+/** The reason and kind recorded for a caught error, whose own text is never stored on the run. */
+function unexpectedRefusal(
+  row: DueRow,
+  error: unknown
+): [reason: string, failure: AutomaticResumeFailureKind] {
+  logger.warn('Failed to check a due paused run', {
+    executionId: row.executionId,
+    errorName: toError(error).name,
+    ...projectResolvedSecretDiagnosticError(error, undefined),
+  })
+  return isRetryableInfrastructureError(error)
+    ? [RESUME_TEMPORARILY_UNAVAILABLE_REASON, 'transient']
+    : ['Sim could not check whether this run can resume', 'permanent']
+}
+
 async function recordAutomaticAdmissionWait(
   row: DueRow,
   contextId: string,
   reason: string,
-  now: Date,
-  retryable: boolean
+  failure: AutomaticResumeFailureKind
 ): Promise<string> {
   const boundedReason = normalizeAutomaticResumeWaitingReason(reason)
   try {
@@ -344,8 +362,7 @@ async function recordAutomaticAdmissionWait(
       pausedExecutionId: row.id,
       contextId,
       reason: boundedReason,
-      retryAt: retryable ? getResumeAdmissionRetryAt(now) : null,
-      retryable,
+      failure,
     })
   } catch (error) {
     logger.warn('Failed to persist automatic resume waiting state', {
@@ -364,11 +381,7 @@ async function dispatchRow(row: PreparedDueRow, now: Date): Promise<RowResult> {
     (point) =>
       point.pauseKind === 'time' && (!point.resumeStatus || point.resumeStatus === 'paused')
   )
-  const duePoints = eligiblePoints.filter((point) => {
-    if (!point.resumeAt) return false
-    const at = new Date(point.resumeAt)
-    return !Number.isNaN(at.getTime()) && at <= now
-  })
+  const duePoints = eligiblePoints.filter((point) => isResumeDue(point.resumeAt, now))
 
   const failures: DispatchFailure[] = []
   let dispatched = 0
@@ -390,8 +403,7 @@ async function dispatchRow(row: PreparedDueRow, now: Date): Promise<RowResult> {
       row,
       contextIds[0] ?? 'automatic-resume',
       metadataError,
-      now,
-      false
+      'permanent'
     )
     for (const contextId of contextIds) {
       failures.push({
@@ -415,14 +427,11 @@ async function dispatchRow(row: PreparedDueRow, now: Date): Promise<RowResult> {
         })
       }
     } catch (error) {
-      const message = toError(error).message
       const contextId = queuedPoint?.contextId ?? 'queued-resume'
       const waitingReason = await recordAutomaticAdmissionWait(
         row,
         contextId,
-        message,
-        now,
-        isRetryableInfrastructureError(error)
+        ...unexpectedRefusal(row, error)
       )
       failures.push({
         executionId: row.executionId,
@@ -456,9 +465,7 @@ async function dispatchRow(row: PreparedDueRow, now: Date): Promise<RowResult> {
     const waitingReason = await recordAutomaticAdmissionWait(
       row,
       contextIds[0] ?? 'automatic-resume',
-      toError(error).message,
-      now,
-      isRetryableInfrastructureError(error)
+      ...unexpectedRefusal(row, error)
     )
     for (const contextId of contextIds) {
       failures.push({
@@ -477,9 +484,8 @@ async function dispatchRow(row: PreparedDueRow, now: Date): Promise<RowResult> {
     const waitingReason = await recordAutomaticAdmissionWait(
       row,
       contextIds[0] ?? 'automatic-resume',
-      preprocessing.error?.message ?? 'Resume admission failed',
-      now,
-      preprocessing.error?.retryable === true
+      preprocessing.error.message || 'Resume admission failed',
+      classifyAutomaticResumeFailure(preprocessing.error)
     )
     for (const contextId of contextIds) {
       failures.push({

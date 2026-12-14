@@ -4,7 +4,7 @@ import {
   type SupabaseStorageListParams,
   type SupabaseStorageListResponse,
 } from '@/tools/supabase/types'
-import { encodeStorageSegment, supabaseBaseUrl } from '@/tools/supabase/utils'
+import { encodeStorageSegment, supabaseAuthHeaders, supabaseBaseUrl } from '@/tools/supabase/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const storageListTool: ToolConfig<SupabaseStorageListParams, SupabaseStorageListResponse> = {
@@ -12,6 +12,7 @@ export const storageListTool: ToolConfig<SupabaseStorageListParams, SupabaseStor
   name: 'Supabase Storage List',
   description: 'List files in a Supabase storage bucket',
   version: '1.0.0',
+  effect: 'read',
   oauth: SUPABASE_CREDENTIAL_OAUTH,
 
   params: {
@@ -68,7 +69,7 @@ export const storageListTool: ToolConfig<SupabaseStorageListParams, SupabaseStor
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -78,8 +79,7 @@ export const storageListTool: ToolConfig<SupabaseStorageListParams, SupabaseStor
     },
     method: 'POST',
     headers: (params) => ({
-      apikey: params.apiKey,
-      Authorization: `Bearer ${params.apiKey}`,
+      ...supabaseAuthHeaders(params.apiKey),
       'Content-Type': 'application/json',
     }),
     body: (params) => {

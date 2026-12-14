@@ -6,6 +6,7 @@ export const googleMapsSolarTool: ToolConfig<GoogleMapsSolarParams, GoogleMapsSo
   name: 'Google Maps Solar',
   description: 'Get solar potential and panel insights for the building nearest a location',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     apiKey: {
@@ -30,7 +31,7 @@ export const googleMapsSolarTool: ToolConfig<GoogleMapsSolarParams, GoogleMapsSo
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Minimum imagery quality to accept (HIGH, MEDIUM, or BASE)',
+      description: 'Minimum imagery quality to accept (HIGH, MEDIUM, LOW, or BASE)',
     },
   },
 

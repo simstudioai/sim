@@ -29,15 +29,15 @@ import { logKeys } from '@/hooks/queries/utils/log-keys'
 import type { TimeRange } from '@/stores/logs/filters/types'
 
 type LogSortBy = 'date' | 'duration' | 'cost' | 'status'
-export type LogSortOrder = 'asc' | 'desc'
+type LogSortOrder = 'asc' | 'desc'
 
-export const LOG_LIST_STALE_TIME = 30 * 1000
-export const LOG_SNAPSHOT_STALE_TIME = 'static' as const
+const LOG_LIST_STALE_TIME = 30 * 1000
+const LOG_SNAPSHOT_STALE_TIME = 'static' as const
 export const NEW_LOG_COUNT_STALE_TIME = 10 * 1000
-export const LOG_SNAPSHOT_UPDATES_STALE_TIME = 60 * 1000
-export const LOG_DETAIL_STALE_TIME = 30 * 1000
-export const LOG_BY_EXECUTION_STALE_TIME = 30 * 1000
-export const EXECUTION_SNAPSHOT_STALE_TIME = 5 * 60 * 1000
+const LOG_SNAPSHOT_UPDATES_STALE_TIME = 60 * 1000
+const LOG_DETAIL_STALE_TIME = 30 * 1000
+const LOG_BY_EXECUTION_STALE_TIME = 30 * 1000
+const EXECUTION_SNAPSHOT_STALE_TIME = 5 * 60 * 1000
 const CANCELLATION_POLL_INTERVAL_MS = 750
 const CANCELLATION_POLL_ATTEMPTS = 20
 
@@ -135,7 +135,7 @@ async function fetchLogsPage(
   }
 }
 
-export async function fetchLogDetail(
+async function fetchLogDetail(
   logId: string,
   workspaceId: string,
   signal?: AbortSignal
@@ -470,7 +470,7 @@ async function pollForTerminalExecution(params: {
     await queryClient.invalidateQueries({ queryKey: logKeys.lists(), refetchType: 'active' })
     if (detail?.status === 'cancelled') return
     if (detail?.status === 'completed' || detail?.status === 'failed') {
-      throw new Error(`Run finished as ${detail.status} before cancellation was confirmed`)
+      throw new Error(`Run ${detail.status} before it could be stopped`)
     }
     if (attempt < CANCELLATION_POLL_ATTEMPTS - 1) {
       await sleep(CANCELLATION_POLL_INTERVAL_MS)
@@ -479,10 +479,10 @@ async function pollForTerminalExecution(params: {
 
   if (lastPollingError) {
     throw new Error(
-      `Unable to confirm that the run stopped: ${getErrorMessage(lastPollingError, 'log lookup failed')}`
+      `Failed to confirm that the run stopped: ${getErrorMessage(lastPollingError, 'log lookup failed')}`
     )
   }
-  throw new Error('Run stop was requested, but cancellation was not confirmed in time')
+  throw new Error('Stop requested, but the run may still be running')
 }
 
 export type { ExecutionSnapshotData }
@@ -525,9 +525,7 @@ export function useCancelExecution(workspaceId: string) {
         params: { id: workflowId, executionId },
       })
       if (!data.success) {
-        throw new Error(
-          data.reason ? `Run stop was not confirmed: ${data.reason}` : 'Run stop was not confirmed'
-        )
+        throw new Error('Failed to confirm that the run stopped')
       }
       await pollForTerminalExecution({ queryClient, workspaceId, executionId })
       return data

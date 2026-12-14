@@ -12,6 +12,7 @@ import {
 } from '@/lib/auth/session-response'
 import { useSessionQuery } from '@/hooks/queries/session'
 import { sessionKeys } from '@/hooks/queries/utils/session-keys'
+import { usePostHog } from '@/hooks/use-posthog'
 
 const logger = createLogger('SessionProvider')
 
@@ -84,35 +85,26 @@ function useUpgradeReturnReconcile() {
 
 /** Identifies the signed-in viewer to PostHog and starts session recording; resets on sign-out. */
 function useAnalyticsIdentity(session: AppSession | undefined, isPending: boolean) {
+  const posthog = usePostHog()
   useEffect(() => {
-    if (isPending) return
+    if (isPending || !posthog) return
 
-    import('posthog-js')
-      .then(({ default: posthog }) => {
-        try {
-          if (typeof posthog.identify !== 'function') return
-
-          if (session?.user) {
-            posthog.identify(session.user.id, {
-              email: session.user.email,
-              name: session.user.name,
-              email_verified: session.user.emailVerified,
-              created_at: session.user.createdAt,
-            })
-            if (
-              typeof posthog.startSessionRecording === 'function' &&
-              typeof posthog.sessionRecordingStarted === 'function' &&
-              !posthog.sessionRecordingStarted()
-            ) {
-              posthog.startSessionRecording()
-            }
-          } else {
-            posthog.reset()
-          }
-        } catch {}
-      })
-      .catch(() => {})
-  }, [session, isPending])
+    try {
+      if (session?.user) {
+        posthog.identify(session.user.id, {
+          email: session.user.email,
+          name: session.user.name,
+          email_verified: session.user.emailVerified,
+          created_at: session.user.createdAt,
+        })
+        if (!posthog.sessionRecordingStarted()) {
+          posthog.startSessionRecording()
+        }
+      } else {
+        posthog.reset()
+      }
+    } catch {}
+  }, [session, isPending, posthog])
 }
 
 /**

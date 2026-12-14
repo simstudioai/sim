@@ -1,4 +1,5 @@
 import type { RootlyListSchedulesParams, RootlyListSchedulesResponse } from '@/tools/rootly/types'
+import { rootlyErrorMessage } from '@/tools/rootly/utils'
 import { ROOTLY_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -10,6 +11,7 @@ export const rootlyListSchedulesTool: ToolConfig<
   name: 'Rootly List Schedules',
   description: 'List on-call schedules from Rootly with optional search filtering.',
   version: '1.0.0',
+  effect: 'read',
   oauth: ROOTLY_CREDENTIAL_OAUTH,
 
   params: {
@@ -61,7 +63,7 @@ export const rootlyListSchedulesTool: ToolConfig<
       return {
         success: false,
         output: { schedules: [], totalCount: 0 },
-        error: errorData.errors?.[0]?.detail || `HTTP ${response.status}: ${response.statusText}`,
+        error: rootlyErrorMessage(errorData, response),
       }
     }
 

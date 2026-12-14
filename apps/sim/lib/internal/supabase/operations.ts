@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { validateSupabaseProjectId } from '@/lib/core/security/input-validation'
 import {
   assertKnownSizeWithinLimit,
@@ -12,7 +13,11 @@ import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
-import { encodeStoragePath, encodeStorageSegment } from '@/tools/supabase/utils'
+import {
+  encodeStoragePath,
+  encodeStorageSegment,
+  supabaseAuthHeaders,
+} from '@/tools/supabase/utils'
 
 const logger = createLogger('SupabaseStorageUpload')
 const MAX_SUPABASE_RESPONSE_BYTES = 10 * 1024 * 1024
@@ -124,8 +129,7 @@ export async function executeSupabaseStorageUpload(
     const encodedPath = encodeStoragePath(fullPath)
     const baseUrl = `https://${projectValidation.sanitized}.supabase.co/storage/v1/object`
     const headers: Record<string, string> = {
-      apikey: input.apiKey,
-      Authorization: `Bearer ${input.apiKey}`,
+      ...supabaseAuthHeaders(input.apiKey),
       'Content-Type': upload.contentType,
     }
     if (input.cacheControl) {
@@ -136,7 +140,7 @@ export async function executeSupabaseStorageUpload(
     }
     if (input.upsert) headers['x-upsert'] = 'true'
 
-    const response = await fetch(`${baseUrl}/${encodedBucket}/${encodedPath}`, {
+    const response = await outboundFetch(`${baseUrl}/${encodedBucket}/${encodedPath}`, {
       method: 'POST',
       headers,
       body: new Uint8Array(upload.body),

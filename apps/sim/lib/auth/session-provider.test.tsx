@@ -11,15 +11,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/client', () => authClientMock)
 
-vi.mock('posthog-js', () => ({
-  default: {
-    identify: vi.fn(),
-    reset: vi.fn(),
-    startSessionRecording: vi.fn(),
-    sessionRecordingStarted: vi.fn(() => true),
-  },
-}))
-
 import { SessionContext, type SessionHookResult } from '@/lib/auth/session-context'
 import { SessionProvider } from '@/lib/auth/session-provider'
 import type { AppSession } from '@/lib/auth/session-response'

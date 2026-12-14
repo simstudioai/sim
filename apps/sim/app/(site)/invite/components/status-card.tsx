@@ -6,11 +6,6 @@ import { AuthStack } from '@sim/emcn-auth/stack'
 import { AuthHeader, AuthSubmitButton } from '@/app/(auth)/components'
 import { AUTH_BUTTON_CLASS } from '@/app/(auth)/components/constants'
 
-/** A document navigation, so the marketing surface initializes its own theme store. */
-function returnHome(): void {
-  window.location.href = '/'
-}
-
 interface InviteStatusCardProps {
   type: 'login' | 'loading' | 'error' | 'success' | 'invitation' | 'warning'
   title: string
@@ -23,7 +18,6 @@ interface InviteStatusCardProps {
     disabled?: boolean
     loading?: boolean
   }>
-  isExpiredError?: boolean
 }
 
 const EMPTY_ACTIONS: NonNullable<InviteStatusCardProps['actions']> = []
@@ -35,7 +29,6 @@ export function InviteStatusCard({
   details,
   icon: _icon,
   actions = EMPTY_ACTIONS,
-  isExpiredError = false,
 }: InviteStatusCardProps) {
   if (type === 'loading') {
     return (
@@ -54,12 +47,6 @@ export function InviteStatusCard({
 
       {details}
       <div className='au:flex au:w-full au:flex-col au:gap-2'>
-        {isExpiredError && (
-          <AuthSubmitButton type='button' onClick={returnHome} loadingLabel=''>
-            Request New Invitation
-          </AuthSubmitButton>
-        )}
-
         {actions.map((action, index) =>
           index === 0 ? (
             <AuthSubmitButton

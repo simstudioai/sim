@@ -2,7 +2,8 @@ import type {
   DocuSignListEnvelopesParams,
   DocuSignListEnvelopesResponse,
 } from '@/tools/docusign/types'
-import { ENVELOPES_ARRAY_OUTPUT } from '@/tools/docusign/types'
+import { ENVELOPES_ARRAY_OUTPUT, LIST_PAGINATION_OUTPUTS } from '@/tools/docusign/types'
+import { listPagination } from '@/tools/docusign/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const docusignListEnvelopesTool: InternalToolConfig<
@@ -13,6 +14,7 @@ export const docusignListEnvelopesTool: InternalToolConfig<
   name: 'List DocuSign Envelopes',
   description: 'List envelopes from your DocuSign account with optional filters',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -61,7 +63,14 @@ export const docusignListEnvelopesTool: InternalToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Maximum number of envelopes to return (default: 25)',
+      description: 'Maximum number of envelopes to return (max 1000)',
+    },
+    startPosition: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Zero-based index of the first result to return, for paging through envelopes (default: 0)',
     },
   },
 
@@ -74,6 +83,7 @@ export const docusignListEnvelopesTool: InternalToolConfig<
       envelopeStatus: params.envelopeStatus,
       searchText: params.searchText,
       count: params.count,
+      startPosition: params.startPosition,
     }),
   },
 
@@ -97,6 +107,7 @@ export const docusignListEnvelopesTool: InternalToolConfig<
         envelopes,
         totalSetSize: Number(data.totalSetSize) || 0,
         resultSetSize: Number(data.resultSetSize) || envelopes.length,
+        ...listPagination(data),
       },
     }
   },
@@ -105,5 +116,6 @@ export const docusignListEnvelopesTool: InternalToolConfig<
     envelopes: ENVELOPES_ARRAY_OUTPUT,
     totalSetSize: { type: 'number', description: 'Total number of matching envelopes' },
     resultSetSize: { type: 'number', description: 'Number of envelopes returned in this response' },
+    ...LIST_PAGINATION_OUTPUTS,
   },
 }

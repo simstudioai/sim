@@ -3,8 +3,9 @@
  * (collectBlockFieldIssues / extractBlockParams) — the single source of truth
  * shared by the serializer's required-field validation and the copilot lint.
  */
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { blocksMock, toolsMetadataMock, toolsUtilsMock } from '@sim/testing/mocks'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const { svcConfig } = vi.hoisted(() => ({ svcConfig: { value: null as any } }))
 
@@ -15,10 +16,15 @@ vi.mock('@/blocks', () => ({
 }))
 
 import { videoToolBodySchema } from '@/lib/api/contracts/tools/media/video'
+import { buildImageGenerationRequest } from '@/lib/internal/image/request'
+import { imageGenerationInputSchema } from '@/lib/internal/image/schema'
 import { buildDirectVideoRequest } from '@/lib/internal/video/direct-request'
 import { buildFalVideoRequest } from '@/lib/internal/video/fal-request'
+import { ImageGeneratorV2Block } from '@/blocks/blocks/image_generator'
 import { VideoGeneratorV3Block } from '@/blocks/blocks/video_generator'
+import { getApiKeyRequiredCondition } from '@/blocks/utils'
 import { collectBlockFieldIssues, extractBlockParams } from '@/serializer/index'
+import { imageGenerateTool } from '@/tools/image/generate'
 import { getToolMetadata, getToolParams } from '@/tools/metadata'
 
 vi.mocked(getToolMetadata).mockImplementation(toolsMetadataMock.getToolMetadata)
@@ -159,6 +165,39 @@ function serializeVideoBlock(
   return videoToolBodySchema.parse(VideoGeneratorV3Block.tools.config?.params?.(params))
 }
 
+/** Serializes an Image Generator block and maps its params to the image tool's params. */
+function imageBlockParams(
+  values: Record<string, unknown>,
+  canonicalModes?: Record<string, string>
+) {
+  svcConfig.value = ImageGeneratorV2Block
+  const params = extractBlockParams(
+    block({
+      type: 'svc',
+      data: canonicalModes ? { canonicalModes } : {},
+      subBlocks: Object.fromEntries(
+        Object.entries(values).map(([id, value]) => [id, { id, type: 'short-input', value }])
+      ),
+    })
+  )
+  return { ...params, ...ImageGeneratorV2Block.tools.config?.params?.(params) }
+}
+
+/** Serializes an Image Generator block and builds the provider request its run sends. */
+function serializeImageBlock(
+  values: Record<string, unknown>,
+  canonicalModes?: Record<string, string>
+) {
+  const input = imageGenerationInputSchema.parse(
+    imageGenerateTool.operation.input(imageBlockParams(values, canonicalModes) as never)
+  )
+  const images = (input.referenceImages ?? []).map(() => ({
+    mimeType: 'image/png',
+    base64: 'cG5n',
+  }))
+  return buildImageGenerationRequest(input, images)
+}
+
 describe('extractBlockParams', () => {
   it.each([
     {
@@ -279,6 +318,72 @@ describe('extractBlockParams', () => {
     expect(request.body).toMatchObject({ aspect_ratio: '16:9' })
   })
 
+  it('drops an image size the edit endpoint has no field for once a reference is attached', () => {
+    const request = serializeImageBlock({
+      ...FAL_VALUES,
+      model: 'fal-ai/flux/dev',
+      size: 'landscape_16_9',
+      referenceImagesUpload: [FRAME_FILE],
+    })
+    expect(request.endpoint).toBe('https://queue.fal.run/fal-ai/flux/dev/image-to-image')
+    expect(request.body).not.toHaveProperty('image_size')
+    expect(request.body).toMatchObject({ image_url: 'data:image/png;base64,cG5n' })
+  })
+
+  const FLUX_DEV_VALUES = { ...FAL_VALUES, model: 'fal-ai/flux/dev', size: 'landscape_16_9' }
+
+  it.each([
+    {
+      name: 'the inactive upload',
+      mode: 'advanced',
+      values: { ...FLUX_DEV_VALUES, referenceImagesUpload: [FRAME_FILE] },
+      endpoint: 'https://queue.fal.run/fal-ai/flux/dev',
+      body: { image_size: 'landscape_16_9' },
+    },
+    {
+      name: 'the inactive reference input',
+      mode: 'basic',
+      values: { ...FLUX_DEV_VALUES, referenceImagesInput: [FRAME_FILE] },
+      endpoint: 'https://queue.fal.run/fal-ai/flux/dev',
+      body: { image_size: 'landscape_16_9' },
+    },
+    {
+      name: 'the upload of a model that takes no references',
+      mode: 'basic',
+      values: {
+        provider: 'higgsfield',
+        model: 'higgsfield-ai/soul/standard',
+        apiKey: 'test-key',
+        prompt: 'A cinematic sunrise',
+        referenceImagesUpload: [FRAME_FILE],
+      },
+      endpoint: 'https://api.higgsfield.ai/higgsfield-ai/soul/standard',
+      body: { prompt: 'A cinematic sunrise' },
+    },
+  ])(
+    'keeps the prompt-only request with a reference left in $name',
+    ({ mode, values, endpoint, body }) => {
+      const request = serializeImageBlock(values, { referenceImages: mode })
+      expect(request.endpoint).toBe(endpoint)
+      expect(request.body).toMatchObject(body)
+      expect(request.body).not.toHaveProperty('image_url')
+    }
+  )
+
+  it('drops a size only the edit endpoint takes once the reference is removed', () => {
+    const request = serializeImageBlock({ ...FAL_VALUES, model: 'fal-ai/flux-2-pro', size: 'auto' })
+    expect(request.endpoint).toBe('https://queue.fal.run/fal-ai/flux-2-pro')
+    expect(request.body).not.toHaveProperty('image_size')
+  })
+
+  it('passes a reference that is not a file on to be resolved, never running prompt-only', () => {
+    const params = imageBlockParams(
+      { ...FLUX_DEV_VALUES, referenceImagesInput: 'https://cdn.example/image.png' },
+      { referenceImages: 'advanced' }
+    )
+    expect(params).toMatchObject({ referenceImages: ['https://cdn.example/image.png'] })
+  })
+
   it('sends the model default for a Runway setting the start frame endpoint rejects', () => {
     const request = buildDirectVideoRequest({
       ...serializeVideoBlock({
@@ -372,5 +477,33 @@ describe('extractBlockParams', () => {
         collectBlockFieldIssues(state, cfg, extractBlockParams(state)).missingRequiredFields
       ).toEqual([])
     })
+  })
+})
+
+describe('collectBlockFieldIssues with the model API Key rule', () => {
+  afterEach(resetEnvFlagsMock)
+
+  const cfg = config([
+    { id: 'model', title: 'Model', type: 'combobox' },
+    { id: 'apiKey', title: 'API Key', type: 'short-input', required: getApiKeyRequiredCondition() },
+  ])
+  const missing = (model: string) =>
+    collectBlockFieldIssues(
+      block({ subBlocks: { model: { value: model }, apiKey: { value: '' } } }),
+      cfg,
+      { model, apiKey: '' }
+    ).missingRequiredFields
+
+  it('lets a BYOK-only gateway model run on hosted Sim with the key empty', () => {
+    setEnvFlags({ isHosted: true })
+    expect(missing('vercel-ai-gateway/google/gemini-3.6-flash')).toEqual([])
+    expect(missing('vercel-ai-gateway/<start.model>')).toEqual([])
+  })
+
+  it('still asks for the key on self-hosted Sim, and for a bare model reference on hosted', () => {
+    setEnvFlags({ isHosted: false })
+    expect(missing('vercel-ai-gateway/google/gemini-3.6-flash')).toEqual(['API Key'])
+    setEnvFlags({ isHosted: true })
+    expect(missing('<start.model>')).toEqual(['API Key'])
   })
 })

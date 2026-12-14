@@ -28,7 +28,7 @@ import {
 } from '@/lib/sim-search/live/source-catalog'
 
 /** Search's organization delegation can use only the member's currently available personal grant. */
-export const organizationPersonalCredentialOperation = defineOrganizationOperation({
+const organizationPersonalCredentialOperation = defineOrganizationOperation({
   id: 'credentials.organization.personal.use',
   contentDelivery: 'none',
   minimumRole: 'member',
@@ -126,7 +126,7 @@ export const resolveOrganizationPersonalToken = {
   },
 }
 
-export const organizationPersonalConnectionOperation = defineOrganizationOperation({
+const organizationPersonalConnectionOperation = defineOrganizationOperation({
   id: 'credentials.organization.personal.prepareConnection',
   contentDelivery: 'none',
   minimumRole: 'member',

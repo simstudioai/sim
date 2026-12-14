@@ -15,6 +15,7 @@ export const intuneRetireDeviceTool: ToolConfig<
   name: 'Microsoft Intune Retire Device',
   description: 'Retire a device after explicit confirmation, removing company data and management',
   version: '1.0.0',
+  effect: 'write',
   oauth: { required: true, provider: 'microsoft-intune' },
   params: {
     ...INTUNE_AUTH_PARAMS,
@@ -28,6 +29,7 @@ export const intuneRetireDeviceTool: ToolConfig<
       type: 'boolean',
       required: true,
       visibility: 'user-only',
+      requiresHumanConfirmation: true,
       description: 'Explicit user confirmation to perform this disruptive device action',
     },
   },

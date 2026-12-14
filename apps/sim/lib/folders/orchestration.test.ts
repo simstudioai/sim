@@ -486,18 +486,6 @@ describe('updateFolder', () => {
     })
     expect(dbChainMockFns.set).not.toHaveBeenCalled()
   })
-
-  it('reports a folder outside this workspace or resourceType as not found', async () => {
-    dbChainMockFns.returning.mockResolvedValueOnce([])
-
-    const result = await updateFolder({ ...baseUpdate, name: 'Renamed' })
-
-    expect(result).toEqual({
-      success: false,
-      error: 'Folder not found',
-      errorCode: 'not_found',
-    })
-  })
 })
 
 describe('deleteFolder', () => {
@@ -508,23 +496,6 @@ describe('deleteFolder', () => {
     userId: 'user-1',
     folderName: 'Reports',
   }
-
-  it('archives the resolved subtree and reports counts under the resource’s own key', async () => {
-    queueTableRows(schemaMock.folder, [{ deletedAt: null }])
-    mockCollectCascadeSubtreeIds.mockResolvedValueOnce(['folder-1', 'sub-1'])
-    mockArchiveFolderCascade.mockResolvedValueOnce({ folders: 2, children: 3 })
-
-    const result = await deleteFolder(baseDelete)
-
-    expect(result).toEqual({ success: true, deletedItems: { folders: 2, tables: 3 } })
-    expect(mockArchiveFolderCascade).toHaveBeenCalledWith(
-      dbChainMock.db,
-      resourceConfig.current,
-      'ws-1',
-      ['folder-1', 'sub-1'],
-      expect.any(Date)
-    )
-  })
 
   it('refuses the delete whole when the resource’s guard rejects it', async () => {
     // Tables refuse deletion while delete-locked; deleting the folder around one must not

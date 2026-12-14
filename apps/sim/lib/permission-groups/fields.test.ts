@@ -166,6 +166,18 @@ const fixtures: readonly CoercionFixture[] = [
       deniedPartialAccessProjectIssues: ['project-a'],
       deniedAccessRequests: ['feature:hideTablesTab'],
       disableComputerUse: true,
+      allowedOAuthApps: [
+        'claude',
+        'command-line',
+        'https://partner.example',
+        'https://partner.example/callback',
+        'http://x.example',
+        'https://*.partner.example',
+        'https://127.0.0.2',
+        'terminal',
+      ],
+      disableMeetingRecording: true,
+      deniedModelVendors: ['falai', 'unknown-vendor'],
     },
     expected: {
       allowedIntegrations: ['slack_v2'],
@@ -214,6 +226,9 @@ const fixtures: readonly CoercionFixture[] = [
       deniedAccessRequests: ['feature:hideTablesTab'],
       disableComputerUse: true,
       defaultAgentModel: null,
+      allowedOAuthApps: ['claude', 'command-line', 'https://partner.example'],
+      disableMeetingRecording: true,
+      deniedModelVendors: ['falai'],
     },
   },
 ]

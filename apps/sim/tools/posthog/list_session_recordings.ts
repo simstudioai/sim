@@ -1,4 +1,4 @@
-import { getPostHogAppBaseUrl } from '@/tools/posthog/utils'
+import { getPostHogAppBaseUrl, postHogPathSegment } from '@/tools/posthog/utils'
 import type { ToolConfig } from '@/tools/types'
 
 interface PostHogListSessionRecordingsParams {
@@ -50,6 +50,7 @@ export const listSessionRecordingsTool: ToolConfig<
   description:
     'List session recordings in a PostHog project. Session recordings capture user interactions with your application.',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'posthog-errors',
 
   params: {
@@ -96,7 +97,9 @@ export const listSessionRecordingsTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = getPostHogAppBaseUrl(params.region, params.host)
-      const url = new URL(`${baseUrl}/api/projects/${params.projectId}/session_recordings/`)
+      const url = new URL(
+        `${baseUrl}/api/projects/${postHogPathSegment(params.projectId, 'projectId')}/session_recordings/`
+      )
 
       if (params.limit) {
         url.searchParams.set('limit', params.limit.toString())

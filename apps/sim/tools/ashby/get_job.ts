@@ -8,6 +8,7 @@ export const getJobTool: ToolConfig<AshbyGetJobParams, AshbyGetJobResponse> = {
   name: 'Ashby Get Job',
   description: 'Retrieves full details about a single job by its ID.',
   version: '1.0.0',
+  effect: 'read',
   oauth: ASHBY_CREDENTIAL_OAUTH,
 
   params: {
@@ -38,8 +39,8 @@ export const getJobTool: ToolConfig<AshbyGetJobParams, AshbyGetJobResponse> = {
     body: (params) => ({
       id: params.jobId.trim(),
       expand: ['openings', 'location', 'compensation'],
-      ...(params.includeUnpublishedJobPostingIds !== undefined
-        ? { includeUnpublishedJobPostingIds: params.includeUnpublishedJobPostingIds }
+      ...(typeof params.includeUnpublishedJobPostingIds === 'boolean'
+        ? { includeUnpublishedJobPostingsIds: params.includeUnpublishedJobPostingIds }
         : {}),
     }),
   },

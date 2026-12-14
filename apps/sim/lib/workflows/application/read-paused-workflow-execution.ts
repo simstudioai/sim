@@ -9,16 +9,22 @@ export interface ReadPausedWorkflowExecutionInput {
   executionId: string
 }
 
+/**
+ * A paused execution's pause points and resume queue, as a workflow reader sees them.
+ *
+ * Never the execution snapshot: it holds every block's state as the run resolved it,
+ * secrets included, and run data is otherwise only ever read with those projected out.
+ */
 export const readPausedWorkflowExecution = defineAuthorizedWorkflowUseCase({
   operation: workflowOperations.readPausedExecution,
   resolveContext: ({ input }: { input: ReadPausedWorkflowExecutionInput }) =>
     resolveActiveWorkflowApplicationContext({ workflowId: input.workflowId }),
   async execute({ context, input }) {
-    const detail = await PauseResumeManager.getPausedExecutionDetail({
+    const view = await PauseResumeManager.getPausedExecutionView({
       workflowId: context.workflowId,
       executionId: input.executionId,
     })
-    if (!detail) throw new OrchestrationError('not_found', 'Paused execution not found')
-    return detail
+    if (!view) throw new OrchestrationError('not_found', 'Paused execution not found')
+    return view
   },
 })

@@ -3,8 +3,8 @@ import { createLogger } from '@sim/logger'
 import { isEqual } from 'es-toolkit'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
 import { isMcpRuntimeReference } from '@/lib/mcp/operation-policy'
+import { findConfiguredModelProvider } from '@/blocks/utils'
 import { useCollaborativeWorkflow } from '@/hooks/use-collaborative-workflow'
-import { getProviderFromModel } from '@/providers/utils'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
@@ -169,8 +169,8 @@ export function useSubBlockValue<T = any>(
           const currentApiKeyValue = useSubBlockStore.getState().getValue(blockId, 'apiKey')
           if (currentApiKeyValue && currentApiKeyValue !== '') {
             const oldModelValue = storeValue as string
-            const oldProvider = oldModelValue ? getProviderFromModel(oldModelValue) : null
-            const newProvider = getProviderFromModel(newValue)
+            const oldProvider = oldModelValue ? findConfiguredModelProvider(oldModelValue) : null
+            const newProvider = findConfiguredModelProvider(newValue)
             if (oldProvider !== newProvider) {
               collaborativeSetSubblockValue(blockId, 'apiKey', '')
             }

@@ -14,24 +14,19 @@ import {
   type ConnectorData,
   type ConnectorDetailData,
   type ConnectorDocumentsData,
-  type ConnectorMemberSummary,
   createKnowledgeConnectorContract,
   deleteKnowledgeConnectorContract,
   getKnowledgeConnectorContract,
   listKnowledgeConnectorDocumentsContract,
   listKnowledgeConnectorsContract,
   listSearchSourcesContract,
-  type MemberSyncLogData,
   patchKnowledgeConnectorDocumentsContract,
-  type SearchSourceSummary,
   type StartKnowledgeConnectorMemberEnrollmentData,
-  type SyncLogData,
   startKnowledgeConnectorMemberEnrollmentContract,
   triggerKnowledgeConnectorSyncContract,
   type UpdateConnectorAccessBody,
   updateKnowledgeConnectorAccessContract,
   updateKnowledgeConnectorContract,
-  type ViewerConnectorMembership,
 } from '@/lib/api/contracts/knowledge'
 import type {
   CreateConnectorBody,
@@ -39,10 +34,12 @@ import type {
 } from '@/lib/api/contracts/knowledge/connectors'
 import {
   type ConnectorDocumentsQuery,
+  createConnectorBodySchema,
   prepareSearchSourceContract,
   readSearchIndexContract,
   type SearchConnectionOAuthQuery,
   type SearchSourcePage,
+  updateConnectorBodySchema,
 } from '@/lib/api/contracts/knowledge/connectors'
 import {
   type ResourceScope,
@@ -54,26 +51,18 @@ import { connectCredentialGroupInPopup } from '@/lib/credential-groups/oauth-pop
 import { isDesktopApp } from '@/lib/desktop'
 import { connectDesktopSource } from '@/lib/desktop/source-connect'
 import { MAX_KNOWLEDGE_CONNECTOR_DOCUMENT_PAGE_SIZE } from '@/lib/knowledge/constants'
+import { getGitLabUploadSizeError } from '@/connectors/gitlab/permission-config/request-size'
 import { credentialGroupKeys } from '@/hooks/queries/utils/credential-group-queries'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { organizationAccountsKeys } from '@/hooks/queries/utils/organization-accounts-keys'
 import { searchIntegrationKeys } from '@/hooks/queries/utils/search-integration-keys'
 import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
 
-export type {
-  SearchSourceSummary,
-  ViewerConnectorMembership,
-  ConnectorData,
-  ConnectorDetailData,
-  ConnectorMemberSummary,
-  MemberSyncLogData,
-  SyncLogData,
-  UpdateConnectorAccessBody,
-}
+export type { ConnectorData, ConnectorDetailData }
 
-export const CONNECTOR_LIST_STALE_TIME = 30 * 1000
-export const CONNECTOR_DETAIL_STALE_TIME = 30 * 1000
-export const CONNECTOR_DOCUMENT_LIST_STALE_TIME = 30 * 1000
+const CONNECTOR_LIST_STALE_TIME = 30 * 1000
+const CONNECTOR_DETAIL_STALE_TIME = 30 * 1000
+const CONNECTOR_DOCUMENT_LIST_STALE_TIME = 30 * 1000
 
 /**
  * A knowledge base has exactly one connector list, so `lists` is both the
@@ -113,7 +102,7 @@ async function fetchConnectorDetail(
   return result.data
 }
 
-export const CONNECTOR_SYNC_POLL_INTERVAL_MS = 3000
+const CONNECTOR_SYNC_POLL_INTERVAL_MS = 3000
 
 /**
  * Whether a sync is queued or running for this connector.
@@ -276,9 +265,12 @@ async function createConnector({
   knowledgeBaseId,
   ...body
 }: CreateConnectorParams): Promise<ConnectorData> {
+  const payload = createConnectorBodySchema.parse(body)
+  const uploadError = payload.permissionConfig?.mode === 'csv' && getGitLabUploadSizeError(payload)
+  if (uploadError) throw new Error(uploadError)
   const result = await requestJson(createKnowledgeConnectorContract, {
     params: { id: knowledgeBaseId },
-    body,
+    body: payload,
   })
 
   return result.data
@@ -322,9 +314,12 @@ async function updateConnector({
   connectorId,
   updates,
 }: UpdateConnectorParams): Promise<ConnectorData> {
+  const payload = updateConnectorBodySchema.parse(updates)
+  const uploadError = payload.permissionConfig?.mode === 'csv' && getGitLabUploadSizeError(payload)
+  if (uploadError) throw new Error(uploadError)
   const result = await requestJson(updateKnowledgeConnectorContract, {
     params: { id: knowledgeBaseId, connectorId },
-    body: updates,
+    body: payload,
   })
 
   return result.data
@@ -409,7 +404,7 @@ async function startConnectorMemberEnrollment({
   return response.data
 }
 
-export const searchIndexKeys = {
+const searchIndexKeys = {
   all: ['search-index'] as const,
   details: () => [...searchIndexKeys.all, 'detail'] as const,
   detail: (scope: ResourceScope) =>
@@ -720,7 +715,7 @@ type ConnectorDocumentListOptions = Partial<
   Pick<ConnectorDocumentsQuery, 'includeExcluded' | 'failedOnly' | 'filter' | 'search'>
 >
 
-export const connectorDocumentKeys = {
+const connectorDocumentKeys = {
   all: (knowledgeBaseId?: string, connectorId?: string) =>
     [...connectorKeys.detail(knowledgeBaseId, connectorId), 'documents'] as const,
   lists: (knowledgeBaseId?: string, connectorId?: string) =>

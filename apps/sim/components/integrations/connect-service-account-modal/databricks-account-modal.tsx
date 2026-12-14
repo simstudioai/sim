@@ -35,12 +35,8 @@ interface DatabricksAccountModalProps {
 
 type DatabricksAuthType = 'oidc_federation' | 'service_principal' | 'personal_access_token'
 
-const AUTH_TYPE_HINTS: Record<DatabricksAuthType, string> = {
-  oidc_federation:
-    'No secret is stored. Sim signs a short-lived token your service principal trusts.',
-  service_principal:
-    'Sim exchanges the OAuth secret for a short-lived workspace token on each run.',
-  personal_access_token: 'Sim sends this token on every request.',
+const AUTH_TYPE_HINTS: Partial<Record<DatabricksAuthType, string>> = {
+  oidc_federation: 'No secret is stored.',
 }
 
 /** Saved Databricks connections share the standard credential create/reconnect lifecycle. */
@@ -214,7 +210,7 @@ function DatabricksAccountForm({
           <ChipModalField
             type='custom'
             title='Federation policy'
-            hint='An account admin runs this once, with the service principal’s numeric ID, before you save. First sign in to the account with `databricks auth login --host <account console URL> --account-id <account ID>` (not a workspace profile or the workspace web terminal).'
+            hint='An account admin runs this once, with the service principal’s numeric ID, before you save. Sign in to the account first with `databricks auth login --host <account console URL> --account-id <account ID>` (not a workspace profile or the workspace web terminal).'
           >
             {(aria) => (
               <ChipTextarea

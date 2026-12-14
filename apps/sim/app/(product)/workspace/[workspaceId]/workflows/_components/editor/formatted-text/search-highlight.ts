@@ -17,7 +17,7 @@ function workflowSearchPathsEqual(
   return left.length === right.length && left.every((segment, index) => segment === right[index])
 }
 
-export function isWorkflowSearchTargetForField({
+function isWorkflowSearchTargetForField({
   activeSearchTarget,
   blockId,
   subBlockId,

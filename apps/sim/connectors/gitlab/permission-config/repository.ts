@@ -8,8 +8,12 @@ import {
   readConnectorPermissionMetadata,
 } from '@/lib/knowledge/connectors/permission-store'
 import {
+  type GitLabGroupScope,
+  gitLabGroupScopeSchema,
+  gitLabProjectIdentitiesMatch,
+} from '@/connectors/gitlab/group'
+import {
   GitLabCsvValidationError,
-  gitLabCsvSubjects,
   parseGitLabCsv,
 } from '@/connectors/gitlab/permission-config/parser'
 import {
@@ -19,24 +23,27 @@ import {
   setGitLabCsvContext,
 } from '@/connectors/gitlab/permission-config/types'
 
-const metadataSchema = gitLabPermissionSummarySchema
-  .omit({ provider: true, revision: true })
-  .extend({
+const summarySchema = gitLabPermissionSummarySchema.omit({ provider: true, revision: true })
+const metadataSchema = z.union([
+  summarySchema.merge(gitLabGroupScopeSchema),
+  summarySchema.extend({
     host: z.string().min(1),
     projectId: z.number().int().positive(),
     projectPath: z.string().min(1),
-  })
+  }),
+])
 type RevisionMetadata = z.output<typeof metadataSchema> & { revision: number }
 interface StoredRows {
   userMappingRows: [string, string][] | null
   projectPermissionRows: [string, string][] | null
+  importId?: string
 }
 type Snapshot = RevisionMetadata & StoredRows
 
 export interface PreparedGitLabPermissions {
   expectedRevision: number
   snapshot: Snapshot
-  subjects: string[]
+  groups: ConnectorPermissionData['groups']
   rewriteAccess: boolean
 }
 
@@ -49,13 +56,17 @@ export function readGitLabPermissionMetadata(value: unknown) {
   const parsed = metadataSchema.safeParse(value)
   if (!parsed.success) return invalidSnapshot()
   const result = parsed.data
+  validateSummaries(result)
+  return result
+}
+
+function validateSummaries(result: Omit<GitLabPermissionSummary, 'revision'>) {
   if (
     result.mode === 'csv'
       ? !result.userMapping || !result.projectPermissions
       : result.userMapping !== null || result.projectPermissions !== null
   )
     return invalidSnapshot()
-  return result
 }
 
 /** Validate stored tuples without allocating another copy of a large CSV snapshot. */
@@ -74,6 +85,14 @@ export async function loadGitLabPermissionSnapshot(connectorId: string): Promise
   if (!row) return null
   const metadata = readGitLabPermissionMetadata(row.metadata)
   if (!isPlainRecord(row.payload)) return invalidSnapshot()
+  if (typeof row.payload.importId === 'string' && metadata.mode === 'csv')
+    return {
+      revision: row.revision,
+      ...metadata,
+      userMappingRows: null,
+      projectPermissionRows: null,
+      importId: row.payload.importId,
+    }
   const userMappingRows = readRows(row.payload.userMappingRows)
   const projectPermissionRows = readRows(row.payload.projectPermissionRows)
   if (
@@ -95,7 +114,7 @@ export async function loadGitLabPermissionSnapshot(connectorId: string): Promise
 
 export function prepareGitLabPermissions(
   input: GitLabPermissionInput,
-  project: { host: string; projectId: number; projectPath: string },
+  project: { host: string; projectId: number; projectPath: string } | GitLabGroupScope,
   existing: (RevisionMetadata & Partial<StoredRows>) | null,
   replacing: boolean
 ): PreparedGitLabPermissions {
@@ -108,6 +127,53 @@ export function prepareGitLabPermissions(
   }
   if (input.mode === 'administrator' && (input.userMapping || input.projectPermissions)) {
     throw new OrchestrationError('validation', 'CSV uploads require Non-admin token mode.')
+  }
+  if (
+    input.mode === 'csv' &&
+    existing &&
+    'group' in existing &&
+    'group' in project &&
+    !gitLabProjectIdentitiesMatch(existing.projects, project.projects)
+  )
+    throw new OrchestrationError(
+      'validation',
+      'A GitLab project identity changed. Create a new connection before granting access to a replacement project.'
+    )
+  if (
+    input.mode === 'csv' &&
+    existing?.importId &&
+    (!input.userMapping || !input.projectPermissions)
+  ) {
+    if (input.userMapping || input.projectPermissions)
+      throw new OrchestrationError(
+        'validation',
+        'Replace both CSVs together for a connection managed by a permission import.'
+      )
+    if (
+      existing.host !== project.host ||
+      'group' in existing !== 'group' in project ||
+      ('group' in existing && 'group' in project
+        ? existing.group.id !== project.group.id
+        : !('group' in existing) &&
+          !('group' in project) &&
+          existing.projectId !== project.projectId)
+    )
+      throw new OrchestrationError(
+        'validation',
+        'Create a new connection when changing the scope of imported permissions.'
+      )
+    return {
+      expectedRevision: revision,
+      snapshot: {
+        ...existing,
+        ...project,
+        revision: revision + 1,
+        userMappingRows: null,
+        projectPermissionRows: null,
+      },
+      groups: [],
+      rewriteAccess: false,
+    }
   }
   const now = new Date().toISOString()
   const file = (kind: 'userMapping' | 'projectPermissions') => {
@@ -135,12 +201,29 @@ export function prepareGitLabPermissions(
   if (input.mode === 'csv' && (!userMapping || !projectPermissions)) {
     throw new OrchestrationError('validation', 'Non-admin token mode requires both CSV files.')
   }
+  if ('group' in project && userMapping && projectPermissions) {
+    const paths = new Set(project.projects.map((entry) => entry.path))
+    if (projectPermissions.rows.some(([path]) => !paths.has(path)))
+      throw new OrchestrationError(
+        'validation',
+        'The CSV contains projects outside the configured GitLab group.'
+      )
+  }
+  const paths =
+    'group' in project ? project.projects.map((entry) => entry.path) : [project.projectPath]
+  const grants = new Map(paths.map((path) => [path, new Set<string>()]))
+  if (userMapping && projectPermissions) {
+    const identities = new Map(userMapping.rows)
+    for (const [path, id] of projectPermissions.rows) {
+      const email = identities.get(id)
+      if (email) grants.get(path)?.add(`u:${email}`)
+    }
+  }
+  const subjects = (path: string) => [...(grants.get(path) ?? [])].sort()
   return {
     expectedRevision: revision,
     snapshot: {
-      host: project.host,
-      projectId: project.projectId,
-      projectPath: project.projectPath,
+      ...project,
       mode: input.mode,
       revision: revision + 1,
       userMapping: userMapping
@@ -160,15 +243,22 @@ export function prepareGitLabPermissions(
       userMappingRows: userMapping?.rows ?? null,
       projectPermissionRows: projectPermissions?.rows ?? null,
     },
-    subjects:
-      userMapping && projectPermissions
-        ? gitLabCsvSubjects(userMapping.rows, projectPermissions.rows, project.projectPath)
-        : [],
+    groups:
+      'group' in project
+        ? project.projects.map((entry) => ({
+            groupKey: `project:${entry.id}`,
+            subjects: subjects(entry.path),
+          }))
+        : [{ groupKey: 'project', subjects: subjects(project.projectPath) }],
     rewriteAccess:
       replacing &&
       ((existing?.mode ?? 'administrator') !== input.mode ||
         (existing !== null &&
-          (existing.host !== project.host || existing.projectId !== project.projectId))),
+          (existing.host !== project.host ||
+            ('group' in existing || 'group' in project
+              ? JSON.stringify('group' in existing ? existing.group : null) !==
+                JSON.stringify('group' in project ? project.group : null)
+              : existing.projectId !== project.projectId)))),
   }
 }
 
@@ -178,12 +268,13 @@ export function gitLabPermissionData(prepared: PreparedGitLabPermissions): Conne
     revision: _revision,
     userMappingRows,
     projectPermissionRows,
+    importId,
     ...metadata
   } = prepared.snapshot
   return {
     metadata,
-    payload: { userMappingRows, projectPermissionRows },
-    groups: [{ groupKey: 'project', subjects: prepared.subjects }],
+    payload: importId ? { importId } : { userMappingRows, projectPermissionRows },
+    groups: prepared.groups,
   }
 }
 
@@ -192,20 +283,30 @@ export async function readGitLabPermissionSummaries(
   connectorIds: readonly string[]
 ): Promise<Map<string, GitLabPermissionSummary>> {
   const result = new Map<string, GitLabPermissionSummary>()
-  for (const row of await readConnectorPermissionMetadata(connectorIds)) {
-    const { mode, userMapping, projectPermissions } = readGitLabPermissionMetadata(row.metadata)
-    result.set(row.connectorId, { mode, revision: row.revision, userMapping, projectPermissions })
+  for (const row of await readConnectorPermissionMetadata(connectorIds, [
+    'mode',
+    'userMapping',
+    'projectPermissions',
+  ])) {
+    const parsed = summarySchema.safeParse(row.metadata)
+    if (!parsed.success) return invalidSnapshot()
+    validateSummaries(parsed.data)
+    result.set(row.connectorId, { ...parsed.data, revision: row.revision })
   }
   return result
 }
 
 /** Workers load canonical mode without loading the potentially large CSV snapshot. */
-export async function seedGitLabCsvContext(
+export async function seedGitLabPermissionContext(
   connectorId: string,
   context: Record<string, unknown>
 ): Promise<void> {
   const [row] = await readConnectorPermissionMetadata([connectorId])
   if (!row) return
-  const { mode, host, projectId, projectPath } = readGitLabPermissionMetadata(row.metadata)
-  if (mode === 'csv') setGitLabCsvContext(context, { connectorId, host, projectId, projectPath })
+  const metadata = readGitLabPermissionMetadata(row.metadata)
+  if ('group' in metadata) {
+    const { host, group, projects } = metadata
+    context.gitLabGroupScope = { host, group, projects }
+    context.gitLabPermissionMode = metadata.mode
+  } else if (metadata.mode === 'csv') setGitLabCsvContext(context, { connectorId, ...metadata })
 }

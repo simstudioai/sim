@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { filterUndefined } from '@sim/utils/object'
 import * as cheerio from 'cheerio'
@@ -6,7 +7,6 @@ import {
   AtlassianSiteNotAccessibleError,
   AtlassianSiteNotMatchedError,
 } from '@/lib/atlassian/discovery'
-import { mapWithConcurrency } from '@/lib/core/utils/concurrency'
 import {
   type ConfluenceRestriction,
   confluencePageAcl,
@@ -19,6 +19,12 @@ import {
   type RetryOptions,
   VALIDATE_RETRY_OPTIONS,
 } from '@/lib/knowledge/documents/utils'
+import {
+  extractOpticsHtmlMacroText,
+  loadStorageBody,
+  mayHoldOpticsHtmlMacro,
+  readOpticsHtmlMacroText,
+} from '@/connectors/confluence/app-macros'
 import {
   getConfluenceAttachment,
   isConfluenceAttachment,
@@ -87,7 +93,7 @@ function spaceKeyBatches(spaceKeys: string[]): string[][] {
  * space lookup with an empty result rather than a 403 when the caller cannot
  * see the space, so this is also what a member without access observes.
  */
-export class ConfluenceSpaceNotFoundError extends Error {
+class ConfluenceSpaceNotFoundError extends Error {
   constructor(readonly spaceKey: string) {
     super(`Space "${spaceKey}" not found`)
     this.name = 'ConfluenceSpaceNotFoundError'
@@ -336,7 +342,7 @@ const STORAGE_NOISE_SELECTOR = [
 export const DYNAMIC_CONTENT_SKIP_REASON =
   'Page only contains dynamic content (child lists, includes, or app macros) that Search cannot index'
 
-export interface ConfluenceStorageText {
+interface ConfluenceStorageText {
   text: string
   /** True when at least one non-local macro or app node was removed. */
   droppedDynamicContent: boolean
@@ -347,12 +353,8 @@ export interface ConfluenceStorageText {
  * resource. Read authored storage text and known local macro bodies only;
  * inclusion and third-party macros may render differently for each reader.
  */
-export function extractConfluenceStorageText(storage: string): ConfluenceStorageText {
-  const $ = cheerio.load(
-    storage,
-    { xml: { xmlMode: false, recognizeCDATA: true, recognizeSelfClosing: true } },
-    false
-  )
+function extractConfluenceStorageText(storage: string): ConfluenceStorageText {
+  const $ = loadStorageBody(storage)
   let droppedDynamicContent = false
 
   for (const element of $(ADF_NODE_SELECTOR).toArray().reverse()) {
@@ -374,9 +376,13 @@ export function extractConfluenceStorageText(storage: string): ConfluenceStorage
   }
 
   $(STORAGE_MACRO_SELECTOR).each((_, element) => {
-    if (!LOCAL_STORAGE_MACROS.has($(element).attr('ac:name') ?? '')) {
+    if (LOCAL_STORAGE_MACROS.has($(element).attr('ac:name') ?? '')) return
+    const opticsText = readOpticsHtmlMacroText($, element)
+    if (opticsText === null) {
       droppedDynamicContent = true
       $(element).remove()
+    } else {
+      $(element).replaceWith($('<p></p>').text(opticsText))
     }
   })
 
@@ -431,7 +437,7 @@ export function escapeCql(value: string): string {
  * removes only documents absent from the listing). Items with no status field
  * are kept — only an explicit non-current status excludes a result.
  */
-export function isCurrentContent(item: Record<string, unknown>): boolean {
+function isCurrentContent(item: Record<string, unknown>): boolean {
   return item.status == null || item.status === 'current'
 }
 
@@ -455,7 +461,7 @@ function buildSpaceClause(spaceKeys: string[]): string {
  * a page can report; labels beyond the cap are paginated behind
  * `labels._links` and are deliberately not followed.
  */
-export function readIncludedLabels(page: Record<string, unknown>): string[] {
+function readIncludedLabels(page: Record<string, unknown>): string[] {
   const wrapper = page.labels as Record<string, unknown> | undefined
   const results = (wrapper?.results as Record<string, unknown>[] | undefined) ?? []
   return results.map((label) => String(label.name ?? '')).filter(Boolean)
@@ -890,15 +896,20 @@ export const confluenceConnector: ConnectorConfig = {
     const bodyFormat = scopedContent ? 'storage' : 'view'
     let page: Record<string, unknown> | null = null
     let contentType: 'page' | 'blogpost' = 'page'
-    for (const endpoint of ['pages', 'blogposts'] as const) {
-      const url = `https://api.atlassian.com/ex/confluence/${cloudId}/wiki/api/v2/${endpoint}/${encodeURIComponent(externalId)}?body-format=${bodyFormat}&include-labels=true`
-      const response = await fetchWithRetry(url, {
+    const contentUrl = (endpoint: 'pages' | 'blogposts') =>
+      `https://api.atlassian.com/ex/confluence/${cloudId}/wiki/api/v2/${endpoint}/${encodeURIComponent(externalId)}`
+    const fetchContent = (url: string) =>
+      fetchWithRetry(url, {
         method: 'GET',
         headers: {
           Accept: 'application/json',
           Authorization: `Bearer ${accessToken}`,
         },
       })
+    for (const endpoint of ['pages', 'blogposts'] as const) {
+      const response = await fetchContent(
+        `${contentUrl(endpoint)}?body-format=${bodyFormat}&include-labels=true`
+      )
 
       if (response.ok) {
         page = await response.json()
@@ -919,7 +930,21 @@ export const confluenceConnector: ConnectorConfig = {
     }
     const rawContent = representation.value
     const scoped = scopedContent ? extractConfluenceStorageText(rawContent) : null
-    const plainText = scoped ? scoped.text : confluenceViewToPlainText(rawContent)
+    let plainText = scoped ? scoped.text : confluenceViewToPlainText(rawContent)
+    if (!scoped && mayHoldOpticsHtmlMacro(rawContent, plainText)) {
+      const endpoint = contentType === 'page' ? 'pages' : 'blogposts'
+      const response = await fetchContent(`${contentUrl(endpoint)}?body-format=storage`)
+      if (response.status === 401) throw await createRetryableHttpError(response)
+      if (!response.ok) {
+        throw new Error(`Failed to get Confluence storage body: ${response.status}`)
+      }
+      const storagePage = (await response.json()) as { body?: { storage?: { value?: unknown } } }
+      const storage = storagePage.body?.storage?.value
+      if (typeof storage !== 'string') {
+        throw new Error('Confluence content is missing its storage body')
+      }
+      plainText = [plainText, extractOpticsHtmlMacroText(storage)].filter(Boolean).join(' ')
+    }
 
     const links = page._links as Record<string, unknown> | undefined
     const stub = pageToStub(

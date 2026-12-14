@@ -45,7 +45,7 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
           </p>
         )}
         {details.isError && (
-          <ChipModalField type='custom' title='Unable to load request'>
+          <ChipModalField type='custom' title='Failed to load request'>
             <p className='text-[var(--text-muted)] text-sm'>{details.error.message}</p>
             <Chip onClick={() => void details.refetch()}>Try again</Chip>
           </ChipModalField>

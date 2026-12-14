@@ -1,11 +1,12 @@
 import {
   ASYNC_JOBS_CAPABILITY,
-  CACHE_CAPABILITY,
   defineCapability,
   EMAIL_CAPABILITY,
   EnvCapabilityConfigurationError,
   envField,
+  getRedisConfigurationError,
   inspectCapability,
+  isSandboxKindAvailable,
   KNOWLEDGE_EMBEDDINGS_CAPABILITY,
   OCR_CAPABILITY,
   requireCapability,
@@ -128,6 +129,44 @@ describe('env capabilities', () => {
           OPENROUTER_API_KEY: 'openrouter-key',
         }).providerIds
       ).toEqual(['azure-openai', 'openai', 'openrouter'])
+    })
+
+    it('drops knowledge embedding transports ALLOWED_MODEL_PROVIDERS leaves out', () => {
+      const openAIFamily = {
+        AZURE_OPENAI_API_KEY: 'azure-key',
+        AZURE_OPENAI_ENDPOINT: 'https://azure.example.com',
+        AZURE_OPENAI_API_VERSION: '2024-10-21',
+        OPENAI_API_KEY: 'openai-key',
+        OPENROUTER_API_KEY: 'openrouter-key',
+      }
+      expect(
+        inspectCapability(KNOWLEDGE_EMBEDDINGS_CAPABILITY, {
+          ...openAIFamily,
+          ALLOWED_MODEL_PROVIDERS: ' OpenAI , bedrock ',
+        }).providerIds
+      ).toEqual(['openai'])
+
+      const refused = inspectCapability(KNOWLEDGE_EMBEDDINGS_CAPABILITY, {
+        ...openAIFamily,
+        ALLOWED_MODEL_PROVIDERS: 'bedrock',
+      })
+      expect(refused).toMatchObject({
+        configured: false,
+        error: expect.any(EnvCapabilityConfigurationError),
+      })
+      expect(refused.error?.message).toContain('ALLOWED_MODEL_PROVIDERS does not include openai')
+      expect(refused.providers.find((provider) => provider.id === 'openai')).toMatchObject({
+        state: 'invalid',
+        invalidFields: ['ALLOWED_MODEL_PROVIDERS'],
+      })
+
+      expect(
+        inspectCapability(KNOWLEDGE_EMBEDDINGS_CAPABILITY, {
+          KB_EMBEDDING_MODEL: 'amazon.titan-embed-text-v2:0',
+          BEDROCK_USE_DEPLOYMENT_CREDENTIALS: 'true',
+          ALLOWED_MODEL_PROVIDERS: 'bedrock',
+        }).providerIds
+      ).toEqual(['bedrock'])
     })
 
     it('reports partially configured Azure knowledge embeddings', () => {
@@ -651,32 +690,30 @@ describe('env capabilities', () => {
       ).toThrow(/TRIGGER_SECRET_KEY/)
     })
 
-    it('uses Redis only when REDIS_URL is present and valid', () => {
-      expect(requireCapability(CACHE_CAPABILITY, {}).providerId).toBe('database')
-      expect(
-        requireCapability(CACHE_CAPABILITY, { REDIS_URL: 'redis://cache.example.com:6379' })
-          .providerId
-      ).toBe('redis')
-      expect(() =>
-        requireCapability(CACHE_CAPABILITY, { REDIS_URL: 'https://cache.example.com' })
-      ).toThrow(/redis:\/\/ or rediss:\/\//)
+    it('requires a redis:// or rediss:// REDIS_URL', () => {
+      expect(getRedisConfigurationError({})).toBe('REDIS_URL is required')
+      expect(getRedisConfigurationError({ REDIS_URL: 'redis://cache.example.com:6379' })).toBeNull()
+      expect(getRedisConfigurationError({ REDIS_URL: 'https://cache.example.com' })).toMatch(
+        /redis:\/\/ or rediss:\/\//
+      )
+      expect(getRedisConfigurationError({ REDIS_URL: 'not a url' })).toMatch(
+        /redis:\/\/ or rediss:\/\//
+      )
     })
 
     it('requires a TLS server name for rediss IP addresses', () => {
-      expect(() =>
-        requireCapability(CACHE_CAPABILITY, { REDIS_URL: 'rediss://10.0.0.1:6379' })
-      ).toThrow(/REDIS_TLS_SERVERNAME/)
+      expect(getRedisConfigurationError({ REDIS_URL: 'rediss://10.0.0.1:6379' })).toMatch(
+        /REDIS_TLS_SERVERNAME/
+      )
       expect(
-        requireCapability(CACHE_CAPABILITY, {
+        getRedisConfigurationError({
           REDIS_URL: 'rediss://10.0.0.1:6379',
           REDIS_TLS_SERVERNAME: 'cache.internal',
-        }).providerId
-      ).toBe('redis')
+        })
+      ).toBeNull()
       expect(
-        requireCapability(CACHE_CAPABILITY, {
-          REDIS_URL: 'rediss://cache.example.com:6379',
-        }).providerId
-      ).toBe('redis')
+        getRedisConfigurationError({ REDIS_URL: 'rediss://cache.example.com:6379' })
+      ).toBeNull()
     })
   })
 
@@ -704,5 +741,183 @@ describe('env capabilities', () => {
         'trello-service-account'
       )
     })
+  })
+})
+
+describe('sandbox kind availability', () => {
+  const E2B_FULL = {
+    E2B_ENABLED: 'true',
+    E2B_API_KEY: 'e2b-key',
+    E2B_FUNCTION_TEMPLATE_ID,
+    E2B_FUNCTION_TEMPLATE_GENERATION: '1',
+    MOTHERSHIP_E2B_TEMPLATE_ID: 'mothership-shell',
+    MOTHERSHIP_E2B_DOC_TEMPLATE_ID: 'mothership-docs',
+  }
+  const KUBERNETES_FULL = {
+    SANDBOX_PROVIDER: 'kubernetes',
+    SANDBOX_K8S_RUNTIME_CLASS: 'gvisor',
+    SANDBOX_K8S_MOTHERSHIP_IMAGE: 'registry/mothership-shell:1',
+    SANDBOX_K8S_DOC_IMAGE: 'registry/mothership-docs:1',
+  }
+  const DAYTONA_WITHOUT_PI = {
+    SANDBOX_PROVIDER: 'daytona',
+    DAYTONA_API_KEY: 'daytona-key',
+    DAYTONA_FUNCTION_SNAPSHOT_ID,
+    DAYTONA_SHELL_SNAPSHOT_ID: 'mothership-shell:v1',
+    DAYTONA_DOC_SNAPSHOT_ID: 'mothership-docs:v1',
+  }
+
+  it.each([
+    {
+      name: 'E2B enabled with every image',
+      values: E2B_FULL,
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'E2B enabled without a Pi template still shows Pi cloud',
+      values: { ...E2B_FULL, E2B_PI_TEMPLATE_ID: undefined },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'E2B switched off',
+      values: { ...E2B_FULL, E2B_ENABLED: 'false', E2B_PI_TEMPLATE_ID: 'sim-pi' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'E2B unset entirely',
+      values: {},
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Daytona with its Pi snapshot',
+      values: { ...DAYTONA_WITHOUT_PI, DAYTONA_PI_SNAPSHOT_ID: 'sim-pi:v1' },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Daytona without a Pi snapshot',
+      values: DAYTONA_WITHOUT_PI,
+      expected: { function: true, mothership: true, doc: true, pi: false },
+    },
+    {
+      name: 'Daytona with a leftover E2B_ENABLED and no Pi snapshot',
+      values: { ...DAYTONA_WITHOUT_PI, E2B_ENABLED: 'true', E2B_API_KEY: 'e2b-key' },
+      expected: { function: true, mothership: true, doc: true, pi: false },
+    },
+    {
+      name: 'Daytona Pi snapshot without the Daytona key',
+      values: {
+        ...DAYTONA_WITHOUT_PI,
+        DAYTONA_API_KEY: undefined,
+        DAYTONA_PI_SNAPSHOT_ID: 'sim-pi:v1',
+      },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'E2B on a Trigger.dev deployment, as hosted runs it',
+      values: { ...E2B_FULL, TRIGGER_DEV_ENABLED: 'true' },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Kubernetes with an isolating RuntimeClass and every image',
+      values: KUBERNETES_FULL,
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Kubernetes opted into the node kernel with any on value',
+      values: {
+        SANDBOX_PROVIDER: 'kubernetes',
+        SANDBOX_K8S_ALLOW_UNISOLATED: 'yes',
+        SANDBOX_K8S_MOTHERSHIP_IMAGE: 'registry/mothership-shell:1',
+        SANDBOX_K8S_DOC_IMAGE: 'registry/mothership-docs:1',
+      },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Kubernetes on a Trigger.dev deployment, whose workers cannot reach pods',
+      values: { ...KUBERNETES_FULL, TRIGGER_DEV_ENABLED: 'true' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with a RuntimeClass name the API server would refuse',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_RUNTIME_CLASS: 'g visor' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes opted into the node kernel with a RuntimeClass name the API would refuse',
+      values: {
+        ...KUBERNETES_FULL,
+        SANDBOX_K8S_RUNTIME_CLASS: 'g visor',
+        SANDBOX_K8S_ALLOW_UNISOLATED: 'true',
+      },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with tolerations that are not an array of objects',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_TOLERATIONS: '{"key":"sandbox"}' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with a toleration operator the API does not have',
+      values: {
+        ...KUBERNETES_FULL,
+        SANDBOX_K8S_TOLERATIONS: '[{"key":"sandbox","operator":"Matches"}]',
+      },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with a node selector whose label value is not a string',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_NODE_SELECTOR: '{"pool":1}' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with a memory limit that is not a quantity',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_MEMORY: 'lots' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with a zero CPU limit',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_CPU: '0' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with a memory limit too large to represent',
+      values: { ...KUBERNETES_FULL, SANDBOX_K8S_MEMORY: '1e9999' },
+      expected: { function: false, mothership: false, doc: false, pi: false },
+    },
+    {
+      name: 'Kubernetes with quantities in every grammar form',
+      values: {
+        ...KUBERNETES_FULL,
+        SANDBOX_K8S_CPU: '.5',
+        SANDBOX_K8S_MEMORY: '1.5Gi',
+        SANDBOX_K8S_EPHEMERAL_STORAGE: '4e9',
+        SANDBOX_K8S_NODE_SELECTOR: '{"pool":"sandboxes"}',
+      },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Kubernetes with nano- and micro-unit quantities',
+      values: {
+        ...KUBERNETES_FULL,
+        SANDBOX_K8S_CPU: '500000000n',
+        SANDBOX_K8S_MEMORY: '2000000000000u',
+      },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
+      name: 'Kubernetes with an array of tolerations',
+      values: {
+        ...KUBERNETES_FULL,
+        SANDBOX_K8S_TOLERATIONS: '[{"key":"sandbox","operator":"Exists"}]',
+      },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+  ])('$name', ({ values, expected }) => {
+    expect({
+      function: isSandboxKindAvailable(values, 'function'),
+      mothership: isSandboxKindAvailable(values, 'mothership'),
+      doc: isSandboxKindAvailable(values, 'doc'),
+      pi: isSandboxKindAvailable(values, 'pi'),
+    }).toEqual(expected)
   })
 })

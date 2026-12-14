@@ -47,13 +47,32 @@
  *   the guarantee that the browser never asks a third party; a URL is turned into a host with
  *   `siteHost` (`lib/favicon/url.ts`). The owners are the component, `lib/favicon/`, the route and
  *   its contract.
+ * - `lru-cache-ceiling` (`.claude/rules/sim-caching.md`): a `new LRUCache(…)` in any `apps/*` or
+ *   `packages/*` module whose options object does not set `max` or `maxSize` as its own literal
+ *   key. `ttl` alone does not bound memory: an expired entry lingers until its key is touched or a
+ *   ceiling evicts it. Options passed as a variable or only through a spread cannot be shown to
+ *   carry a ceiling, so they count too.
+ * - `v2-raw-response` (`.agents/skills/v2-api-conventions`): a module under `app/api/v2/` builds a
+ *   response with `NextResponse.json(…)`, `Response.json(…)` or `new NextResponse(…)`. The helpers
+ *   in `app/api/v2/lib/response.ts` (`v2Data`, `v2Error`, `v2NoContent`, …) are the only things
+ *   that build a v2 response, because they also set the `Cache-Control: private, no-store` every
+ *   authed per-caller v2 response needs and give errors their one envelope. That file is exempt.
+ *   A streamed body (`new Response(stream, …)`) is not a JSON envelope and is not counted.
+ * - `non-barrel-reexport` (`.claude/rules/sim-imports.md` "No Re-exports"): an `apps/sim` module
+ *   that is not a barrel `index.ts(x)` re-exports with `export … from '…'` or `export * from`.
+ *   A second name for a symbol lets callers import it from a file that does not declare it, so
+ *   import it from where it is declared instead.
+ * - `route-audit` (CLAUDE.md "Application Operation Boundary"): a module under `app/api/` (a
+ *   `route.ts` or a helper beside it) calls `recordAudit(…)`. Semantic audit belongs to the
+ *   application use case that performs the mutation, so every surface (internal API, v2, Copilot)
+ *   records it the same way.
  *
  * Existing hits are counted per rule and file in `scripts/check-source-conventions.baseline.json`.
  * A file whose count rises, or that gains its first hit, fails. A count that drops also fails until
  * the baseline is rewritten, so the baseline only shrinks and a fix cannot be spent on a new hit in
  * the same file. Regenerate after removing hits: `bun run scripts/check-source-conventions.ts --update`.
- * A rule added to this file later is admitted once with `--update --init-rule <rule>`, which only
- * works while the baseline has no entry for that rule at all.
+ * A rule added to this file later is admitted once with `--update --init-rule <rule>` (repeat the
+ * flag to admit several), which only works while the baseline has no entry for that rule at all.
  *
  * Run: `bun run check:source-conventions`
  */
@@ -74,6 +93,10 @@ const RULES = [
   'bare-route-handler',
   'log-message-tag',
   'favicon-url',
+  'lru-cache-ceiling',
+  'v2-raw-response',
+  'non-barrel-reexport',
+  'route-audit',
 ] as const
 
 export type Rule = (typeof RULES)[number]
@@ -110,6 +133,14 @@ const HOW_TO_FIX: Record<Rule, string> = {
     'Keep the message static and move the id into metadata: `logger.info(\'Started\', { requestId })`. Inside `withRouteHandler`, a `generateRequestId()` id is already on every line, so drop it (CLAUDE.md "Logging").',
   'favicon-url':
     "Render the site's icon with `<Favicon host={siteHost(url)} fallback={…} />` from `@/components/favicon/favicon`; never build a favicon URL or ask a third party from the browser.",
+  'lru-cache-ceiling':
+    'Set `max` (or `maxSize` with `sizeCalculation`) as a literal key of the options object; `ttl` alone does not bound memory (.claude/rules/sim-caching.md).',
+  'v2-raw-response':
+    'Return a helper from `@/app/api/v2/lib/response` (`v2Data`, `v2Error`, `v2NoContent`, …), or let the v2 route builder render the body; add a helper there if none fits (.agents/skills/v2-api-conventions).',
+  'non-barrel-reexport':
+    'Delete the re-export and import the symbol from the module that declares it; only a barrel index.ts re-exports (.claude/rules/sim-imports.md "No Re-exports").',
+  'route-audit':
+    'Record the audit from the application use case the route calls: its `projectAudit` returns the entries from the committed result (`migrate-application-operation` skill). Surface adapters never record semantic audit (CLAUDE.md "Application Operation Boundary").',
 }
 
 const HTTP_VERBS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
@@ -807,6 +838,103 @@ function findLogMessageTags(file: string, source: string, program: Node): Violat
   return violations
 }
 
+/** Every `new LRUCache(…)` whose options object does not set `max` or `maxSize` as its own key. */
+function findUnboundedLruCaches(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'NewExpression') return
+    const callee = node.callee as Node
+    if (boundName(callee) !== 'LRUCache') return
+    const options = unwrap((node.arguments as Node[])[0])
+    const bounded =
+      options?.type === 'ObjectExpression' &&
+      (options.properties as Node[]).some((property) => {
+        if (property.type !== 'ObjectProperty' && property.type !== 'ObjectMethod') return false
+        const key = propertyKeyName(property)
+        return key === 'max' || key === 'maxSize'
+      })
+    if (!bounded) {
+      violations.push({ rule: 'lru-cache-ceiling', file, line: lineOf(node), detail: 'LRUCache' })
+    }
+  })
+  return violations
+}
+
+const V2_RESPONSE_HELPERS = 'apps/sim/app/api/v2/lib/response.ts'
+
+/** `NextResponse.json(…)`, `Response.json(…)` and `new NextResponse(…)`. */
+/**
+ * A `new Response(…)` body that is no body, a string, or `JSON.stringify(…)`: a hand-built JSON or
+ * empty reply. Anything else (a stream, a buffer) is a binary body the v2 helpers don't cover.
+ */
+function isLiteralBody(body: Node | undefined): boolean {
+  const node = body ? unwrap(body) : undefined
+  if (!node || node.type === 'NullLiteral' || node.type === 'StringLiteral') return true
+  if (node.type === 'TemplateLiteral') return true
+  if (!isCallExpression(node)) return false
+  const callee = node.callee as Node
+  return (
+    isMemberExpression(callee) &&
+    unwrap(callee.object as Node)?.type === 'Identifier' &&
+    (unwrap(callee.object as Node) as Node).name === 'JSON' &&
+    boundName(callee) === 'stringify'
+  )
+}
+
+function findV2RawResponses(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    const callee = node.callee as Node | undefined
+    if (!callee) return
+    let detail: string | undefined
+    if (node.type === 'NewExpression' && callee.type === 'Identifier') {
+      if (callee.name === 'NextResponse') detail = 'new NextResponse'
+      else if (callee.name === 'Response' && isLiteralBody((node.arguments as Node[])[0]))
+        detail = 'new Response'
+    } else if (isCallExpression(node) && isMemberExpression(callee) && !callee.computed) {
+      const object = unwrap(callee.object as Node)
+      const objectName = object?.type === 'Identifier' ? (object.name as string) : undefined
+      if (
+        boundName(callee) === 'json' &&
+        (objectName === 'NextResponse' || objectName === 'Response')
+      ) {
+        detail = `${objectName}.json`
+      }
+    }
+    if (detail) violations.push({ rule: 'v2-raw-response', file, line: lineOf(node), detail })
+  })
+  return violations
+}
+
+/** `export { x } from '…'`, `export type { T } from '…'` and `export * from '…'`. */
+function findNonBarrelReExports(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  for (const statement of program.body as Node[]) {
+    const isReExport =
+      (statement.type === 'ExportNamedDeclaration' && statement.source) ||
+      statement.type === 'ExportAllDeclaration'
+    if (!isReExport) continue
+    violations.push({
+      rule: 'non-barrel-reexport',
+      file,
+      line: lineOf(statement),
+      detail: stringValue(statement.source) ?? 'export from',
+    })
+  }
+  return violations
+}
+
+/** Every `recordAudit(…)` call in a surface adapter, bare or through a namespace. */
+function findRouteAudits(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (!isCallExpression(node)) return
+    if (boundName(unwrap(node.callee as Node) as Node) !== 'recordAudit') return
+    violations.push({ rule: 'route-audit', file, line: lineOf(node), detail: 'recordAudit' })
+  })
+  return violations
+}
+
 /** Unit, integration and live tests, plus fixtures: they bind real boundaries on purpose. */
 /** Modules that own turning a host into an icon: the component, its helpers, the route and contract. */
 const FAVICON_OWNERS =
@@ -865,6 +993,15 @@ export function findViolations(file: string, source: string): Violation[] {
     (/favicon|icon\.horse/i.test(source) || source.includes(FAVICON_CONTRACT_MODULE))
   const wantsLogTag =
     !test && source.includes('@sim/logger') && /\[(?:\$\{|['"`]\s*\+)|req(?:uest)?Id/i.test(source)
+  const wantsLru = !test && source.includes('LRUCache')
+  const wantsV2Response =
+    isApi &&
+    file.startsWith('apps/sim/app/api/v2/') &&
+    file !== V2_RESPONSE_HELPERS &&
+    source.includes('Response')
+  const wantsReExport =
+    inSim && !test && !isBarrel(file) && /\bexport\s*(?:type\s*)?(?:\*|\{)/.test(source)
+  const wantsRouteAudit = isApi && source.includes('recordAudit')
   if (
     !(
       wantsRelative ||
@@ -873,7 +1010,11 @@ export function findViolations(file: string, source: string): Violation[] {
       wantsDb ||
       wantsRoute ||
       wantsLogTag ||
-      wantsFavicon
+      wantsFavicon ||
+      wantsLru ||
+      wantsV2Response ||
+      wantsReExport ||
+      wantsRouteAudit
     )
   ) {
     return []
@@ -888,6 +1029,10 @@ export function findViolations(file: string, source: string): Violation[] {
     ...(wantsRoute ? findBareRouteHandlers(file, program) : []),
     ...(wantsLogTag ? findLogMessageTags(file, source, program) : []),
     ...(wantsFavicon ? findFaviconUrls(file, program) : []),
+    ...(wantsLru ? findUnboundedLruCaches(file, program) : []),
+    ...(wantsV2Response ? findV2RawResponses(file, program) : []),
+    ...(wantsReExport ? findNonBarrelReExports(file, program) : []),
+    ...(wantsRouteAudit ? findRouteAudits(file, program) : []),
   ]
 }
 
@@ -915,14 +1060,14 @@ export function compareToBaseline(
 
 /**
  * The baseline `--update` writes: every tracked rule shrunk to the current counts, never raised.
- * `initRule` admits the current hits of a rule the baseline has never tracked, and nothing else.
+ * `initRules` admits the current hits of rules the baseline has never tracked, and nothing else.
  */
 export function nextBaseline(
   baseline: Baseline,
   current: CurrentCounts,
-  initRule?: string
+  initRules: readonly string[] = []
 ): { baseline: Baseline } | { errors: string[] } {
-  if (initRule !== undefined) {
+  for (const initRule of initRules) {
     if (!(RULES as readonly string[]).includes(initRule)) {
       return {
         errors: [`--init-rule ${initRule}: not a rule in this script (${RULES.join(', ')})`],
@@ -939,7 +1084,7 @@ export function nextBaseline(
   const errors: string[] = []
   const next: Baseline = {}
   for (const rule of RULES) {
-    const before = rule === initRule ? current[rule] : baseline[rule]
+    const before = initRules.includes(rule) ? current[rule] : baseline[rule]
     if (before === undefined) {
       if (Object.keys(current[rule]).length) {
         errors.push(
@@ -994,9 +1139,11 @@ function total(counts: Counts | undefined): number {
   return Object.values(counts ?? {}).reduce((sum, count) => sum + count, 0)
 }
 
-function argValue(flag: string): string | undefined {
-  const index = process.argv.indexOf(flag)
-  return index === -1 ? undefined : process.argv[index + 1]
+/** Every value given for a repeatable flag: `--init-rule a --init-rule b` → `['a', 'b']`. */
+function argValues(flag: string): string[] {
+  return process.argv.flatMap((arg, index) =>
+    arg === flag && index + 1 < process.argv.length ? [process.argv[index + 1]] : []
+  )
 }
 
 /**
@@ -1018,7 +1165,7 @@ function main(): void {
   const baseline = readBaseline(current)
 
   if (process.argv.includes('--update')) {
-    const result = nextBaseline(baseline, current, argValue('--init-rule'))
+    const result = nextBaseline(baseline, current, argValues('--init-rule'))
     if ('errors' in result) {
       for (const error of result.errors) console.error(`✗ ${error}`)
       process.exit(1)

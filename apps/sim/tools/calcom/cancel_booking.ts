@@ -6,6 +6,7 @@ import {
   HOSTS_OUTPUT,
 } from '@/tools/calcom/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const cancelBookingTool: ToolConfig<CalcomCancelBookingParams, CalcomCancelBookingResponse> =
   {
@@ -13,6 +14,7 @@ export const cancelBookingTool: ToolConfig<CalcomCancelBookingParams, CalcomCanc
     name: 'Cal.com Cancel Booking',
     description: 'Cancel an existing booking',
     version: '1.0.0',
+    effect: 'write',
 
     oauth: {
       required: true,
@@ -42,7 +44,7 @@ export const cancelBookingTool: ToolConfig<CalcomCancelBookingParams, CalcomCanc
 
     request: {
       url: (params: CalcomCancelBookingParams) => {
-        return `https://api.cal.com/v2/bookings/${encodeURIComponent(params.bookingUid)}/cancel`
+        return `https://api.cal.com/v2/bookings/${safeUrlPathSegment(params.bookingUid, 'bookingUid')}/cancel`
       },
       method: 'POST',
       headers: (params) => ({

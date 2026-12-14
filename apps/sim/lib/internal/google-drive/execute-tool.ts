@@ -56,7 +56,8 @@ async function dispatch(
       const input = parseInput(googleDriveDownloadInputSchema, request.input)
       return input instanceof Response ? input : executeGoogleDriveDownload(input, context)
     }
-    case 'google_drive_export': {
+    case 'google_drive_export':
+    case 'google_docs_export': {
       const input = parseInput(googleDriveExportInputSchema, request.input)
       return input instanceof Response ? input : executeGoogleDriveExport(input, context)
     }

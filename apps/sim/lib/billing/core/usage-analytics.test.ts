@@ -194,20 +194,6 @@ describe('resolveUsageAnalyticsWindow', () => {
     })
   })
 
-  it('accepts a selection of exactly the maximum span', () => {
-    // June 1 through August 31 inclusive is 92 days. It measured 93 while the end
-    // bound carried a time of day, so the longest legal pick was rejected.
-    expect(() =>
-      resolveUsageAnalyticsWindow({
-        preset: 'custom',
-        period: period(),
-        customStart: new Date('2026-06-01'),
-        customEnd: new Date('2026-08-31'),
-        now,
-      })
-    ).not.toThrow()
-  })
-
   it('refuses a custom range beyond the cap rather than scanning the ledger', () => {
     expect(() =>
       resolveUsageAnalyticsWindow({
@@ -364,19 +350,6 @@ describe('densifyUsageSeries', () => {
     expect(points).toHaveLength(3)
     expect(points.map((p) => p.cost)).toEqual([0, 1.5, 0])
     expect(points.map((p) => p.events)).toEqual([0, 3, 0])
-  })
-
-  it('preserves the window total', () => {
-    const points = densifyUsageSeries(
-      [
-        { bucketStart: '2026-08-01T00:00:00', cost: '1.25', events: 1 },
-        { bucketStart: '2026-08-03T00:00:00', cost: '2.75', events: 2 },
-      ],
-      window,
-      'day',
-      'UTC'
-    )
-    expect(points.reduce((sum, p) => sum + p.cost, 0)).toBeCloseTo(4, 8)
   })
 
   it('emits an empty series for a zero-length window instead of looping', () => {

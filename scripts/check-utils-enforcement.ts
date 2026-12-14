@@ -14,9 +14,11 @@
  * names nothing else uses are also matched in source, since tsc accepts them on an `any` receiver.
  *
  * Biome's noRestrictedImports covers the import-based bans it lists — today `nanoid` and
- * `uuid`. It does NOT cover named crypto imports; `import { randomBytes } from 'node:crypto'`
- * passes both gates, and deliberately so, since server code building cipher IVs and tokens
- * wants node's crypto rather than the cross-context wrapper in `@sim/utils/random`.
+ * `uuid`. It does NOT cover named crypto imports, so this script bans the one that replaces an
+ * id helper: `import { randomUUID } from 'node:crypto'` (or `'crypto'`) is the same call as
+ * `crypto.randomUUID()` under another name. `import { randomBytes } from 'node:crypto'` stays
+ * allowed, deliberately, since server code building cipher IVs and tokens wants node's crypto
+ * rather than the cross-context wrapper in `@sim/utils/random`.
  *
  * Patterns are matched against the whole file, not line by line: every idiom banned here is a
  * multi-token expression that the formatter wraps at 100 columns, and a line-scoped scan sees
@@ -42,6 +44,8 @@ const ALLOWLISTED_FILES = new Set([
   'apps/sim/lib/execution/isolated-vm-worker.cjs',
   // Emits the sandbox-side event filter as plain JS source, which cannot import @sim/utils
   'apps/sim/executor/handlers/pi/cloud/event-filter-source.ts',
+  // Emits the code-mode isolate bootstrap as plain JS source, which cannot import @sim/utils
+  'apps/sim/sandboxes/sim-api-code.ts',
 ])
 
 /** `s.slice(0, n)` plus a suffix, by `+` or in a template literal; `\1` is `s` and `\2` is `n`. */
@@ -92,6 +96,12 @@ const BANNED_PATTERNS: Array<{
   {
     pattern: /\bcrypto\.randomUUID\s*\(/g,
     description: 'crypto.randomUUID()',
+    suggestion: 'generateId() or generateShortId() from @sim/utils/id',
+    replacesHelper: true,
+  },
+  {
+    pattern: /\bimport\s*\{[^}]*\brandomUUID\b[^}]*\}\s*from\s*['"](?:node:)?crypto['"]/g,
+    description: "import { randomUUID } from 'node:crypto'",
     suggestion: 'generateId() or generateShortId() from @sim/utils/id',
     replacesHelper: true,
   },

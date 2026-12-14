@@ -2,16 +2,29 @@ import { type Command, Option } from 'commander'
 import type { CommandSpec } from '../contract/types'
 import type { V2OperationName } from '../generated/v2-api'
 import {
+  bothSpellingsRefusal,
   cursorSlot,
   type FieldSpec,
   flagNameFor,
   flagSpecFor,
+  listValuesOf,
   otherSpellings,
   PROFILE_INJECTED_FIELD,
   pathFlagNameFor,
   takesJson,
 } from './request'
 import type { OperationSpec } from './types'
+
+/** The commander value source of a documented flag set from another spelling. */
+export const OTHER_SPELLING_SOURCE = 'implied'
+
+/** The value placeholder of a flag that takes JSON inline or from a file. */
+export const JSON_PLACEHOLDER = '<json|@file>'
+
+/** Collects every use of a repeatable option, in order. */
+export function collectRepeated(value: string, previous: string[] = []): string[] {
+  return [...previous, value]
+}
 
 export const DEFAULT_PAGE_SIZE = 100
 
@@ -206,13 +219,17 @@ function addFieldOption(
   }
 
   const takesList = flag.list === true
+  const inlineForms =
+    listValuesOf(flag) === 'text'
+      ? 'space-separated, a JSON array'
+      : 'space- or comma-separated, a JSON array'
   const wantsJson = takesJson(descriptor, flag)
   const placeholder = takesList
     ? '<value...>'
     : flag.rowCap
       ? '<n>'
       : wantsJson
-        ? '<json|@file>'
+        ? JSON_PLACEHOLDER
         : flag.textSource
           ? '<value|@file>'
           : descriptor.nullable
@@ -227,8 +244,8 @@ function addFieldOption(
   const describe = `${documented}${
     takesList
       ? flag.manifest
-        ? ' (space-separated, or @path / @- with one value per line; in a file, blank lines and # comments are ignored, while inline values are sent as typed and may not be empty; @@value for a literal leading @)'
-        : ' (space-separated, or @path / @- with one value per line; @@value for a literal leading @)'
+        ? ` (${inlineForms}, or @path / @- with one value per line; in a file, blank lines and # comments are ignored, while inline values are sent as typed and may not be empty; @@value for a literal leading @)`
+        : ` (${inlineForms}, or @path / @- with one value per line; @@value for a literal leading @)`
       : wantsJson
         ? ' (JSON, or @path / @- to read a file or stdin)'
         : flag.textSource
@@ -242,27 +259,53 @@ function addFieldOption(
       : ''
   }${literalNull ? literalNullHint(documented, name) : ''}`
 
-  const hiddenNames = otherSpellings(flag).map(({ name }) => name)
   const option = new Option(`${short}--${name} ${placeholder}`, describe)
-  if (flag.hidden) option.hideHelp()
   if (choices && !takesList) option.choices([...choices])
   if (descriptor.default !== undefined && field !== 'limit') {
     option.default(undefined, String(descriptor.default))
   }
-  // Commander's mandatory check runs before `executeOperation` can fold another
-  // spelling or trailing arguments onto the flag, so a required field supplied
-  // either way would be rejected. The requirement is not lost: `buildRequest`
-  // raises it once every spelling has had its chance.
-  if (descriptor.required && hiddenNames.length === 0 && !flag.trailing) {
-    option.makeOptionMandatory()
-  }
+  // Commander's mandatory check runs before `executeOperation` can fold trailing
+  // arguments onto the flag, so a required field supplied that way would be
+  // rejected. The requirement is not lost: `buildRequest` raises it once the
+  // trailing arguments have had their chance.
+  if (descriptor.required && !flag.trailing) option.makeOptionMandatory()
   command.addOption(option)
 
-  for (const previous of hiddenNames) {
+  for (const { name: previous, renamed } of otherSpellings(flag)) {
     const hidden = new Option(`--${previous} ${placeholder}`).hideHelp()
     if (choices && !takesList) hidden.choices([...choices])
     command.addOption(hidden)
+    copyOntoCurrentSpelling(command, hidden, option, renamed)
   }
+}
+
+/**
+ * Copies a value typed under another spelling onto the documented flag as it is parsed, so the
+ * documented flag is the one commander's mandatory check, help, the command inventory and any
+ * action read. The copy is marked `implied`, so `foldOtherSpellings` can still warn about a former
+ * name. Both spellings at once are refused here, as they are parsed in either order, so no hook or
+ * action (a workflow name resolved to its id) runs on a command line that names the flag twice.
+ */
+function copyOntoCurrentSpelling(
+  command: Command,
+  other: Option,
+  current: Option,
+  renamed: boolean
+): void {
+  const refuseBoth = () =>
+    command.error(bothSpellingsRefusal(other.name(), renamed, current.name()))
+  command.on(`option:${other.name()}`, () => {
+    const target = current.attributeName()
+    if (command.getOptionValueSource(target) === 'cli') refuseBoth()
+    command.setOptionValueWithSource(
+      target,
+      command.getOptionValue(other.attributeName()),
+      OTHER_SPELLING_SOURCE
+    )
+  })
+  command.on(`option:${current.name()}`, () => {
+    if (command.getOptionValueSource(other.attributeName()) === 'cli') refuseBoth()
+  })
 }
 
 /** Adds request-field and safety options for one generated operation. */
@@ -316,13 +359,13 @@ export function addOperationOptions(
     if (commandSpec.bodyVariants) {
       for (const variant of commandSpec.bodyVariants) {
         command.option(
-          `--${variant.name} <json|@file>`,
+          `--${variant.name} ${JSON_PLACEHOLDER}`,
           `${variant.describe} (JSON, or @path / @-; choose exactly one body flag)`
         )
       }
     } else {
       command.requiredOption(
-        '--body <json|@file>',
+        `--body ${JSON_PLACEHOLDER}`,
         'Request body as JSON (or @path / @- to read a file or stdin) (required)'
       )
     }
@@ -345,19 +388,21 @@ export function addOperationOptions(
     // readers looking for a question the CLI never asks, and hid that the flag
     // is the only way the command ever runs.
     // A dry run is exempt at the gate itself, so on an operation that accepts
-    // `--dry-run` the flag is not unconditionally required and saying so
+    // `--dry` the flag is not unconditionally required and saying so
     // outright would send a caller reaching for `--yes` to preview a change.
-    const exemptedByDryRun =
-      operationSpec.query?.dryRun !== undefined || operationSpec.body?.dryRun !== undefined
+    const exemptedByDry =
+      operationSpec.query?.dry !== undefined || operationSpec.body?.dry !== undefined
     // Not "destructive": the gate also covers operations that only add —
     // `files unzip` writes the archive's contents into the workspace and
     // destroys nothing — so the adjective was wrong on the help line while the
     // refusal itself, which states the operation's own consequence, was right.
     command.option(
       '-y, --yes',
-      exemptedByDryRun
-        ? 'Confirm this operation (required unless --dry-run)'
+      exemptedByDry
+        ? 'Confirm this operation (required unless --dry)'
         : 'Confirm this operation (required)'
     )
+  } else if (commandSpec.acceptsYes) {
+    command.option('-y, --yes', 'Accepted and ignored: this command needs no confirmation')
   }
 }

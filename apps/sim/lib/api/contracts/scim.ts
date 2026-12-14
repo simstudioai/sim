@@ -165,21 +165,21 @@ export const scimPatchBodySchema = z.object({
     .min(1, 'Operations must contain at least one operation')
     .max(SCIM_MAX_PATCH_OPERATIONS),
 })
-export type ScimPatchBody = z.output<typeof scimPatchBodySchema>
+type ScimPatchBody = z.output<typeof scimPatchBodySchema>
 export type ScimPatchOperation = ScimPatchBody['Operations'][number]
 
-export const scimAttributesQuerySchema = z.object({
+const scimAttributesQuerySchema = z.object({
   attributes: z.string().max(1024).optional(),
   excludedAttributes: z.string().max(1024).optional(),
 })
 
-export const scimListQuerySchema = scimAttributesQuerySchema.extend({
+const scimListQuerySchema = scimAttributesQuerySchema.extend({
   filter: z.string().max(2048).optional(),
   startIndex: z.coerce.number().int().optional(),
   count: z.coerce.number().int().optional(),
 })
 
-export const scimResourceParamsSchema = z.object({ id: z.string().min(1).max(256) })
+const scimResourceParamsSchema = z.object({ id: z.string().min(1).max(256) })
 
 const scimMetaSchema = z.object({
   resourceType: z.enum(['User', 'Group']),

@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@sim/utils/errors'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
@@ -16,8 +17,6 @@ import {
   type OrganizationMemberUsageLimitData,
   type OrganizationRoster,
   type RemovalImpactCredential,
-  type RosterPendingInvitation,
-  type RosterWorkspaceAccess,
   removeOrganizationMemberContract,
   transferOwnershipContract,
   updateOrganizationMemberRoleContract,
@@ -25,6 +24,7 @@ import {
   updateOrganizationUsageLimitContract,
 } from '@/lib/api/contracts/organization'
 import { client } from '@/lib/auth/client'
+import { toast } from '@/lib/toast/sink'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 import {
   ORGANIZATION_ROSTER_STALE_TIME,
@@ -34,14 +34,14 @@ import { organizationUsageKeys } from '@/hooks/queries/utils/organization-usage-
 import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
 import { workspaceKeys } from '@/hooks/queries/utils/workspace-keys'
 
-export const ORGANIZATION_DETAIL_STALE_TIME = 30 * 1000
-export const ORGANIZATION_MEMBER_USAGE_LIMIT_STALE_TIME = 30 * 1000
+const ORGANIZATION_DETAIL_STALE_TIME = 30 * 1000
+const ORGANIZATION_MEMBER_USAGE_LIMIT_STALE_TIME = 30 * 1000
 /**
  * Zero: removal impact is a consent disclosure, so every dialog open must
  * refetch — a cached list may omit credentials added moments ago, and the
  * dialog holds its confirm on `isFetching` until fresh data lands.
  */
-export const ORGANIZATION_REMOVAL_IMPACT_STALE_TIME = 0
+const ORGANIZATION_REMOVAL_IMPACT_STALE_TIME = 0
 
 export { organizationKeys }
 
@@ -65,8 +65,6 @@ export function useOrganizationSummary(
     refetchOnWindowFocus: true,
   })
 }
-
-export type { OrganizationRoster, RosterPendingInvitation, RosterWorkspaceAccess }
 
 async function fetchOrganizationRoster(
   orgId: string,
@@ -291,6 +289,9 @@ export function useUpdateOrganizationMemberRole() {
         body: { role },
       })
     },
+    onError: (error) => {
+      toast.error('Failed to update role', { description: getErrorMessage(error, 'Try again.') })
+    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
@@ -401,6 +402,11 @@ export function useUpdateInvitation() {
         body: { role, grants },
       })
     },
+    onError: (error) => {
+      toast.error('Failed to update invitation', {
+        description: getErrorMessage(error, 'Try again.'),
+      })
+    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
@@ -432,6 +438,11 @@ export function useCancelInvitation() {
       return requestJson(cancelInvitationContract, {
         params: { id: invitationId },
         query: {},
+      })
+    },
+    onError: (error) => {
+      toast.error('Failed to revoke invitation', {
+        description: getErrorMessage(error, 'Try again.'),
       })
     },
     onSettled: (_data, _error, variables) => {
@@ -466,6 +477,11 @@ export function useResendInvitation() {
     mutationFn: async ({ invitationId }: ResendInvitationParams) => {
       return requestJson(resendInvitationContract, {
         params: { id: invitationId },
+      })
+    },
+    onError: (error) => {
+      toast.error('Failed to resend invitation', {
+        description: getErrorMessage(error, 'Try again.'),
       })
     },
     onSettled: (_data, _error, variables) => {

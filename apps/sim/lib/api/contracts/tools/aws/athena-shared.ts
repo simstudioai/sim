@@ -84,7 +84,7 @@ export const athenaDatabaseSchema = z.object({
   parameters: z.record(z.string(), z.string()),
 })
 
-export const athenaColumnSchema = z.object({
+const athenaColumnSchema = z.object({
   name: z.string(),
   type: z.string().nullable(),
   comment: z.string().nullable(),

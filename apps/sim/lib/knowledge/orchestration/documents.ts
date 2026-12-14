@@ -33,7 +33,7 @@ import { captureServerEvent } from '@/lib/posthog/server'
 const logger = createLogger('KnowledgeDocumentOrchestration')
 
 /** The knowledge base a document operation targets, already authorized by the caller. */
-export interface KnowledgeBaseTarget {
+interface KnowledgeBaseTarget {
   id: string
   name?: string | null
   workspaceId: string | null
@@ -61,7 +61,7 @@ export interface KnowledgeDocumentInput {
  * detached processing run. Omitted starts nothing — the internal single-document
  * route deliberately only creates the row and leaves indexing to its caller.
  */
-export type KnowledgeDocumentProcessing = 'queue' | 'async'
+type KnowledgeDocumentProcessing = 'queue' | 'async'
 
 export type CreatedKnowledgeDocument = Omit<
   Awaited<ReturnType<typeof createSingleDocument>>,

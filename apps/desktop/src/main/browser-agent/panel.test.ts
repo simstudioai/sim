@@ -54,24 +54,6 @@ describe('panel chat scope', () => {
     panel = freshPanel()
   })
 
-  it('returns keyboard focus to the renderer when attaching a view steals it mid-typing', () => {
-    const win = new BrowserWindow()
-    const view = new WebContentsView()
-    const active = { id: 'tab-1', scopeId: 'chat-test', view }
-    vi.mocked(win.webContents.isFocused).mockReturnValue(true)
-    panel.initPanel({
-      getMainWindow: () => win,
-      activeTab: () => active,
-      backgroundColor: () => '#0c0c0c',
-      restoreActiveScope: () => {},
-      onViewDetached: () => {},
-    })
-    panel.activatePanelScope('chat-test')
-    panel.setPanelBounds(PANEL_RECT, win)
-    expect(win.contentView.addChildView).toHaveBeenCalledWith(view)
-    expect(win.webContents.focus).toHaveBeenCalled()
-  })
-
   it('requires fresh bounds for the newly active chat and ignores stale reports', () => {
     const { win, view } = showPanel(panel)
     const previousScope = panel.getActivePanelScopeId()

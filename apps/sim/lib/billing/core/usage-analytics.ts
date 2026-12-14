@@ -1,5 +1,6 @@
 import { usageLog } from '@sim/db/schema'
 import { compareStrings } from '@sim/utils/string'
+import { zonedWallClockToUtc } from '@sim/utils/timezone'
 import { eq, gte, lt, type SQL } from 'drizzle-orm'
 import { MAX_CUSTOM_RANGE_DAYS } from '@/lib/api/contracts/organization-usage'
 import {
@@ -7,7 +8,6 @@ import {
   resolveEnterpriseReportingPeriod,
 } from '@/lib/billing/core/reporting-period'
 import type { BillingEntity } from '@/lib/billing/core/usage-log'
-import { zonedWallClockToUtc } from '@/lib/core/utils/timezone'
 import { CHAT_RUN_DEADLINE_MS } from '@/lib/mothership/constants'
 
 /**
@@ -19,16 +19,10 @@ import { CHAT_RUN_DEADLINE_MS } from '@/lib/mothership/constants'
  * reconciliation arithmetic — are directly testable.
  */
 
-export const USAGE_WINDOW_PRESETS = [
-  'current-period',
-  'previous-period',
-  '7d',
-  '30d',
-  'custom',
-] as const
+const USAGE_WINDOW_PRESETS = ['current-period', 'previous-period', '7d', '30d', 'custom'] as const
 export type UsageWindowPreset = (typeof USAGE_WINDOW_PRESETS)[number]
 
-export const USAGE_BREAKDOWN_DIMENSIONS = [
+const USAGE_BREAKDOWN_DIMENSIONS = [
   'member',
   'workspace',
   'workflow',
@@ -56,7 +50,6 @@ export type UsageBucket = 'day' | 'week' | 'month'
  *
  * Declared on the contract so the picker and this resolver state one number.
  */
-export { MAX_CUSTOM_RANGE_DAYS }
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -554,6 +547,9 @@ export function usageHourKey(day: string, hour: number): string {
   return `${day}T${String(hour).padStart(2, '0')}`
 }
 
+/** The most of the viewer's days {@link usageWindowSegments} cuts a window into. */
+export const USAGE_WINDOW_MAX_DAYS = 1000
+
 /**
  * The window cut at the viewer's midnights, and the unsettled days at their hours.
  *
@@ -574,7 +570,7 @@ export function usageWindowSegments(
   const segments: UsageSegment[] = []
   const cursor = civilDate(localCalendarDate(start, timezone))
 
-  for (let days = 0; days < 1000; days++) {
+  for (let days = 0; days < USAGE_WINDOW_MAX_DAYS; days++) {
     const day = civilKey(cursor)
     cursor.setUTCDate(cursor.getUTCDate() + 1)
     const dayStart = zonedWallClockToUtc(`${day}T00:00`, timezone)
@@ -613,7 +609,7 @@ export function usageWindowSegments(
   return segments
 }
 
-export interface UsageBreakdownEntry {
+interface UsageBreakdownEntry {
   id: string
   label: string
   cost: number

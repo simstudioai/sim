@@ -4,6 +4,7 @@ import type {
   HubSpotCreateAssociationResponse,
 } from '@/tools/hubspot/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('HubSpotCreateAssociation')
 
@@ -16,6 +17,7 @@ export const hubspotCreateAssociationTool: ToolConfig<
   description:
     'Associate two HubSpot records. Creates the default (unlabeled) association unless an association type ID is provided',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -71,8 +73,8 @@ export const hubspotCreateAssociationTool: ToolConfig<
 
   request: {
     url: (params) => {
-      const from = `${encodeURIComponent(params.objectType.trim())}/${encodeURIComponent(params.objectId.trim())}`
-      const to = `${encodeURIComponent(params.toObjectType.trim())}/${encodeURIComponent(params.toObjectId.trim())}`
+      const from = `${safeUrlPathSegment(params.objectType, 'objectType')}/${safeUrlPathSegment(params.objectId, 'objectId')}`
+      const to = `${safeUrlPathSegment(params.toObjectType, 'toObjectType')}/${safeUrlPathSegment(params.toObjectId, 'toObjectId')}`
 
       return params.associationTypeId != null
         ? `https://api.hubapi.com/crm/v4/objects/${from}/associations/${to}`

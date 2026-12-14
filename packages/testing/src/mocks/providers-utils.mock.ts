@@ -38,7 +38,7 @@ interface MockForcedToolUsage {
  *   `undefined` tools/choice when none), `forcedTools: []`, `hasFilteredTools: false` — the real
  *   result when no tool has a usage control;
  * - `trackForcedToolUsage` / `checkForForcedToolUsageOpenAI` → nothing forced, used list unchanged;
- * - `enforceStrictSchema` and `filterBlacklistedModels` are identity; `isProviderBlacklisted`,
+ * - `enforceStrictSchema` and `filterBlacklistedModels` are identity;
  *   `shouldBillModelUsage` and every `supports*`/`is*Model` capability check → `false`;
  * - `getProviderFromModel` → `'openai'`;
  * - `generateSchemaInstructions` → `'SCHEMA_INSTRUCTIONS'`;
@@ -62,17 +62,15 @@ export const providersUtilsMockFns = {
   mockUpdateOllamaCloudProviderModels: vi.fn(async (_models: string[]): Promise<void> => {}),
   mockUpdateTogetherProviderModels: vi.fn(async (_models: string[]): Promise<void> => {}),
   mockUpdateBasetenProviderModels: vi.fn(async (_models: string[]): Promise<void> => {}),
+  mockUpdateVercelAIGatewayProviderModels: vi.fn(async (_models: string[]): Promise<void> => {}),
   mockGetBaseModelProviders: vi.fn((): Record<string, string> => ({})),
   mockGetProviderFromModel: vi.fn((_model: string): string => 'openai'),
-  mockGetProvider: vi.fn((_id: string): unknown => undefined),
   mockGetAllProviderIds: vi.fn((): string[] => []),
-  mockIsProviderBlacklisted: vi.fn((_providerId: string): boolean => false),
   mockFilterBlacklistedModels: vi.fn((models: string[]): string[] => models),
   mockGenerateSchemaInstructions: vi.fn(
     (_schema: unknown, _schemaName?: string): string => 'SCHEMA_INSTRUCTIONS'
   ),
   mockGenerateStructuredOutputInstructions: vi.fn((_responseFormat: unknown): string => ''),
-  mockExtractAndParseJSON: vi.fn((content: string): unknown => JSON.parse(content)),
   mockBuildBlockToolParamsTransform: vi.fn(),
   mockTransformBlockTool: vi.fn(),
   mockCalculateCost: vi.fn((..._args: unknown[]): MockCost => ({ input: 0, output: 0, total: 0 })),
@@ -125,7 +123,6 @@ export const providersUtilsMockFns = {
   mockSupportsVerbosity: vi.fn((_model: string): boolean => false),
   mockSupportsThinking: vi.fn((_model: string): boolean => false),
   mockSupportsPromptCaching: vi.fn((_model: string): boolean => false),
-  mockIsDeepResearchModel: vi.fn((_model: string): boolean => false),
   mockIsGemini3OrLaterModel: vi.fn((_model: string): boolean => false),
   mockPrepareToolExecution: vi.fn(
     (
@@ -164,7 +161,6 @@ export const providersUtilsMock = {
   MODELS_WITH_VERBOSITY: [] as string[],
   MODELS_WITH_THINKING: [] as string[],
   MODELS_WITH_PROMPT_CACHING: [] as string[],
-  MODELS_WITH_DEEP_RESEARCH: [] as string[],
   MODELS_WITHOUT_MEMORY: [] as string[],
   updateOllamaProviderModels: providersUtilsMockFns.mockUpdateOllamaProviderModels,
   updateVLLMProviderModels: providersUtilsMockFns.mockUpdateVLLMProviderModels,
@@ -174,16 +170,15 @@ export const providersUtilsMock = {
   updateOllamaCloudProviderModels: providersUtilsMockFns.mockUpdateOllamaCloudProviderModels,
   updateTogetherProviderModels: providersUtilsMockFns.mockUpdateTogetherProviderModels,
   updateBasetenProviderModels: providersUtilsMockFns.mockUpdateBasetenProviderModels,
+  updateVercelAIGatewayProviderModels:
+    providersUtilsMockFns.mockUpdateVercelAIGatewayProviderModels,
   getBaseModelProviders: providersUtilsMockFns.mockGetBaseModelProviders,
   getProviderFromModel: providersUtilsMockFns.mockGetProviderFromModel,
-  getProvider: providersUtilsMockFns.mockGetProvider,
   getAllProviderIds: providersUtilsMockFns.mockGetAllProviderIds,
-  isProviderBlacklisted: providersUtilsMockFns.mockIsProviderBlacklisted,
   filterBlacklistedModels: providersUtilsMockFns.mockFilterBlacklistedModels,
   generateSchemaInstructions: providersUtilsMockFns.mockGenerateSchemaInstructions,
   generateStructuredOutputInstructions:
     providersUtilsMockFns.mockGenerateStructuredOutputInstructions,
-  extractAndParseJSON: providersUtilsMockFns.mockExtractAndParseJSON,
   buildBlockToolParamsTransform: providersUtilsMockFns.mockBuildBlockToolParamsTransform,
   transformBlockTool: providersUtilsMockFns.mockTransformBlockTool,
   calculateCost: providersUtilsMockFns.mockCalculateCost,
@@ -201,7 +196,6 @@ export const providersUtilsMock = {
   supportsVerbosity: providersUtilsMockFns.mockSupportsVerbosity,
   supportsThinking: providersUtilsMockFns.mockSupportsThinking,
   supportsPromptCaching: providersUtilsMockFns.mockSupportsPromptCaching,
-  isDeepResearchModel: providersUtilsMockFns.mockIsDeepResearchModel,
   isGemini3OrLaterModel: providersUtilsMockFns.mockIsGemini3OrLaterModel,
   prepareToolExecution: providersUtilsMockFns.mockPrepareToolExecution,
   checkForForcedToolUsageOpenAI: providersUtilsMockFns.mockCheckForForcedToolUsageOpenAI,

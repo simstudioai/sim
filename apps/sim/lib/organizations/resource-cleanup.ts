@@ -1,12 +1,12 @@
 import { db } from '@sim/db'
 import { copilotChats, organization, workspaceFiles } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { describeError, toError } from '@sim/utils/errors'
 import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm'
 import { cleanupCopilotBackend } from '@/lib/cleanup/chat-cleanup'
 import { env } from '@/lib/core/config/env'
 import { enqueueOutboxEvent, type OutboxHandlerRegistry } from '@/lib/core/outbox/service'
-import { mapWithConcurrency } from '@/lib/core/utils/concurrency'
 import type { DbTransaction } from '@/lib/db/types'
 import { enqueueMemoryCleanup } from '@/lib/mothership/memories/cleanup-outbox'
 import {

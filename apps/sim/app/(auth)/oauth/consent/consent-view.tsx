@@ -21,7 +21,7 @@ import {
   useOAuthSwitchAccount,
 } from '@/hooks/queries/oauth-provider'
 
-export type OAuthConsentRefusal = 'expired' | 'missing' | 'tampered' | 'unsigned'
+type OAuthConsentRefusal = 'expired' | 'missing' | 'tampered' | 'unsigned'
 
 const REFUSAL_MESSAGES: Record<OAuthConsentRefusal, string> = {
   expired: 'This authorization request has expired. Start sign-in again from the app.',
@@ -146,21 +146,24 @@ export function OAuthConsentView({
         onSwitch={changeAccount}
       />
       <AuthStack>
+        {/* The inset is on a div: the Auth root resets list padding outside the utilities layer. */}
         {scopes.length > 0 && (
-          <ul className='au:flex au:flex-col au:gap-2 au:px-2'>
-            {scopes.map((item) => (
-              <li
-                key={item}
-                className='au:flex au:items-start au:gap-2 au:text-[var(--auth-primary)] au:text-body'
-              >
-                <Icon
-                  name='I072'
-                  className='au:mt-[3px] au:size-4 au:shrink-0 au:text-[var(--auth-secondary)]'
-                />
-                <span>{OAUTH_SCOPE_DESCRIPTIONS[item]}</span>
-              </li>
-            ))}
-          </ul>
+          <div className='au:px-2'>
+            <ul className='au:flex au:flex-col au:gap-2'>
+              {scopes.map((item) => (
+                <li
+                  key={item}
+                  className='au:flex au:items-start au:gap-2 au:text-[var(--auth-primary)] au:text-body'
+                >
+                  <Icon
+                    name='I072'
+                    className='au:mt-[3px] au:size-4 au:shrink-0 au:text-[var(--auth-secondary)]'
+                  />
+                  <span>{OAUTH_SCOPE_DESCRIPTIONS[item]}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         {!isCli && destination && (
           <p className='au:break-words au:text-[var(--auth-secondary)] au:text-caption'>

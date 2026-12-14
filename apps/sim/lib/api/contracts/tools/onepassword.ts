@@ -1,49 +1,52 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const onePasswordCredentialsBodySchema = z.object({
+/** The longest item JSON a 1Password operation accepts; a real item is a few kilobytes. */
+const MAX_ITEM_JSON_LENGTH = 256_000
+
+const onePasswordCredentialsBodySchema = z.object({
   connectionMode: z.enum(['service_account', 'connect']).nullish(),
   serviceAccountToken: z.string().nullish(),
   serverUrl: z.string().nullish(),
   apiKey: z.string().nullish(),
 })
 
-export const onePasswordListVaultsBodySchema = onePasswordCredentialsBodySchema.extend({
+const onePasswordListVaultsBodySchema = onePasswordCredentialsBodySchema.extend({
   filter: z.string().nullish(),
 })
 
-export const onePasswordGetVaultBodySchema = onePasswordCredentialsBodySchema.extend({
+const onePasswordGetVaultBodySchema = onePasswordCredentialsBodySchema.extend({
   vaultId: z.string().min(1, 'Vault ID is required'),
 })
 
-export const onePasswordListItemsBodySchema = onePasswordGetVaultBodySchema.extend({
+const onePasswordListItemsBodySchema = onePasswordGetVaultBodySchema.extend({
   filter: z.string().nullish(),
 })
 
-export const onePasswordGetItemBodySchema = onePasswordGetVaultBodySchema.extend({
+const onePasswordGetItemBodySchema = onePasswordGetVaultBodySchema.extend({
   itemId: z.string().min(1, 'Item ID is required'),
 })
 
-export const onePasswordCreateItemBodySchema = onePasswordGetVaultBodySchema.extend({
+const onePasswordCreateItemBodySchema = onePasswordGetVaultBodySchema.extend({
   category: z.string().min(1, 'Category is required'),
   title: z.string().nullish(),
   tags: z.string().nullish(),
-  fields: z.string().nullish(),
+  fields: z.string().max(MAX_ITEM_JSON_LENGTH).nullish(),
 })
 
-export const onePasswordUpdateItemBodySchema = onePasswordGetItemBodySchema.extend({
-  operations: z.string().min(1, 'Patch operations are required'),
+const onePasswordUpdateItemBodySchema = onePasswordGetItemBodySchema.extend({
+  operations: z.string().min(1, 'Patch operations are required').max(MAX_ITEM_JSON_LENGTH),
 })
 
-export const onePasswordReplaceItemBodySchema = onePasswordGetItemBodySchema.extend({
-  item: z.string().min(1, 'Item JSON is required'),
+const onePasswordReplaceItemBodySchema = onePasswordGetItemBodySchema.extend({
+  item: z.string().min(1, 'Item JSON is required').max(MAX_ITEM_JSON_LENGTH),
 })
 
-export const onePasswordResolveSecretBodySchema = onePasswordCredentialsBodySchema.extend({
+const onePasswordResolveSecretBodySchema = onePasswordCredentialsBodySchema.extend({
   secretReference: z.string().min(1, 'Secret reference is required'),
 })
 
-export const onePasswordGetItemFileBodySchema = onePasswordGetItemBodySchema.extend({
+const onePasswordGetItemFileBodySchema = onePasswordGetItemBodySchema.extend({
   fileId: z.string().min(1, 'File ID is required'),
 })
 

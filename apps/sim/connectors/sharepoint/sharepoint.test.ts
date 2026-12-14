@@ -8,13 +8,8 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/knowledge/documents/utils', () => knowledgeDocumentsUtilsMock)
 vi.mock('@/lib/knowledge/documents/secure-fetch.server', () => knowledgeSecureFetchMock)
 
+import { resolveFolderTarget, sharepointConnector } from '@/connectors/sharepoint/sharepoint'
 import {
-  resolveFolderTarget,
-  serverRelativePathFromUrl,
-  sharepointConnector,
-} from '@/connectors/sharepoint/sharepoint'
-import {
-  appendPendingMicrosoftGraphFolders,
   encodeMicrosoftGraphTraversalCursor,
   MICROSOFT_GRAPH_MAX_PENDING_FOLDERS,
   PER_MEMBER_LISTING_CONTEXT,
@@ -31,8 +26,6 @@ const POLICIES_DRIVE_ID = 'b!policies'
 interface GraphRoute {
   status?: number
   body?: unknown
-  /** Serve `body` as bytes, for the `/content` endpoint the downloader reads. */
-  raw?: boolean
 }
 
 /** Folder-shaped drive item for children listings. */
@@ -50,9 +43,7 @@ function mockGraph(routes: Record<string, GraphRoute>) {
     requested.push(url)
     const route = routes[url] ?? { status: 404 }
     const status = route.status ?? 200
-    const responseBytes = Buffer.from(
-      route.raw ? String(route.body ?? '') : JSON.stringify(route.body ?? {})
-    )
+    const responseBytes = Buffer.from(JSON.stringify(route.body ?? {}))
     return {
       ok: status >= 200 && status < 300,
       status,
@@ -358,36 +349,7 @@ describe('listDocuments', () => {
   })
 })
 
-describe('SharePoint traversal working-set bound', () => {
-  it('stops before retaining a folder page beyond the ceiling', () => {
-    const pending = Array.from(
-      { length: MICROSOFT_GRAPH_MAX_PENDING_FOLDERS },
-      (_, index) => `pending-${index}`
-    )
-
-    expect(() => appendPendingMicrosoftGraphFolders(pending, ['overflow'], 'SharePoint')).toThrow(
-      /Narrow the connector/
-    )
-    expect(pending).toHaveLength(MICROSOFT_GRAPH_MAX_PENDING_FOLDERS)
-  })
-})
-
 describe('getDocument content extraction', () => {
-  function _itemRoute(itemId: string, name: string) {
-    return {
-      [`${GRAPH}/drives/${DEFAULT_DRIVE_ID}/items/${itemId}?$select=${ITEM_SELECT}`]: {
-        body: file(itemId, name),
-      },
-    }
-  }
-
-  /** The content endpoint is fetched directly, not through the JSON `graphGet`. */
-  function _contentRoute(itemId: string, body: string) {
-    return {
-      [`${GRAPH}/drives/${DEFAULT_DRIVE_ID}/items/${itemId}/content`]: { body, raw: true },
-    }
-  }
-
   function get(externalId: string) {
     return sharepointConnector.getDocument!(
       'token',
@@ -411,17 +373,6 @@ describe('getDocument content extraction', () => {
       )
     }
   )
-})
-
-describe('serverRelativePathFromUrl', () => {
-  it('returns null for a tokenized sharing link', () => {
-    expect(
-      serverRelativePathFromUrl(
-        'https://contoso.sharepoint.com/:f:/s/hr/Ei4xAbC',
-        'contoso.sharepoint.com'
-      )
-    ).toBeNull()
-  })
 })
 
 describe('listing scope', () => {

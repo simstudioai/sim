@@ -2,6 +2,8 @@ import { afterAll, beforeEach, describe, expect, it, type MockInstance, vi } fro
 
 vi.unmock('@/blocks/registry')
 
+import { buildCanonicalIndex, isCanonicalPair } from '@sim/workflow-code/catalog/canonical-index'
+import { resolveDependencyValue } from '@/lib/workflows/subblocks/visibility'
 import * as blocksBarrel from '@/blocks'
 import { getAllBlocks, getBlock as getRealBlock } from '@/blocks/registry'
 import {
@@ -9,7 +11,6 @@ import {
   getSelectorContextSubBlocks,
   SELECTOR_CONTEXT_FIELDS,
 } from './context'
-import { buildCanonicalIndex, isCanonicalPair, resolveDependencyValue } from './visibility'
 
 /**
  * Under `isolate: false` the module under test may already be cached from an
@@ -32,19 +33,6 @@ function subBlocksFromValues(values: Record<string, unknown>): Record<string, { 
 }
 
 describe('buildSelectorContextFromBlock', () => {
-  it('should extract knowledgeBaseId from knowledgeBaseSelector via canonical mapping', () => {
-    const ctx = buildSelectorContextFromBlock('knowledge', {
-      operation: { id: 'operation', type: 'dropdown', value: 'search' },
-      knowledgeBaseSelector: {
-        id: 'knowledgeBaseSelector',
-        type: 'knowledge-base-selector',
-        value: 'kb-uuid-123',
-      },
-    })
-
-    expect(ctx.knowledgeBaseId).toBe('kb-uuid-123')
-  })
-
   it('resolves the ACTIVE member when both basic and advanced hold values (no last-write-wins)', () => {
     const subBlocks = {
       operation: { id: 'operation', type: 'dropdown', value: 'search' },

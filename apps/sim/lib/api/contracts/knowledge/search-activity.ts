@@ -1,7 +1,8 @@
+import { isValidTimezone } from '@sim/utils/timezone'
 import { z } from 'zod'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
-import { isValidTimezone } from '@/lib/core/utils/timezone'
+import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/sim-search/live/provider-catalog'
 
 /** The most calendar days one read covers: Home's 90-day chart with room for its edges. */
 export const SEARCH_ACTIVITY_MAX_DAYS = 92
@@ -40,4 +41,22 @@ export const getSearchActivityContract = defineRouteContract({
         .max(SEARCH_ACTIVITY_MAX_DAYS),
     }),
   },
+})
+
+/** Where in the organization a person opened a Search result: its results or one of its chats. */
+const searchOpenSurfaceSchema = z.enum(['search', 'assistant', 'agent'])
+export type SearchOpenSurface = z.output<typeof searchOpenSurfaceSchema>
+
+const recordSearchOpenBodySchema = z.object({
+  connectorType: z.enum(LIVE_SEARCH_PROVIDER_IDS),
+  surface: searchOpenSurfaceSchema,
+})
+export type RecordSearchOpenBody = z.input<typeof recordSearchOpenBodySchema>
+
+export const recordSearchOpenContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/search/opens',
+  params: z.object({ id: organizationIdSchema }),
+  body: recordSearchOpenBodySchema,
+  response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
 })

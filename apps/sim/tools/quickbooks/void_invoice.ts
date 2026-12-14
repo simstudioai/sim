@@ -24,6 +24,7 @@ export const quickbooksVoidInvoiceTool: ToolConfig<
   name: 'QuickBooks Void Invoice',
   description: 'Void an invoice after explicit confirmation',
   version: '1.0.0',
+  effect: 'write',
   params: {
     accessToken: {
       type: 'string',
@@ -59,6 +60,7 @@ export const quickbooksVoidInvoiceTool: ToolConfig<
       type: 'boolean',
       required: true,
       visibility: 'user-only',
+      requiresHumanConfirmation: true,
       description: 'Explicit confirmation that the invoice should be voided',
     },
   },

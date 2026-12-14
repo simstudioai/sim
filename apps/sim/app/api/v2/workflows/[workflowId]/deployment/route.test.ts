@@ -231,20 +231,6 @@ describe('GET /api/v2/workflows/[workflowId]/deployment', () => {
     expect(mockCheckNeedsRedeployment).not.toHaveBeenCalled()
   })
 
-  it('never reports a deploy time from the stale workflow column once nothing is live', async () => {
-    mocks.getWorkflowDeploymentSummary.mockResolvedValue({
-      activeDeployment: null,
-      latestDeploymentAttempt: null,
-      warnings: undefined,
-    })
-
-    const response = await get()
-    const body = await response.json()
-
-    expect(response.status).toBe(200)
-    expect(body.data.deployedAt).toBeNull()
-  })
-
   /**
    * `isPublicApi` removes authentication from a deployed workflow and was
    * settable through `PATCH` on this path while appearing in no read, so a

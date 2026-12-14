@@ -1,6 +1,8 @@
 import {
+  EXECUTOR_DELEGATION_TTL_MS,
   isUserCredentialPrincipal,
   type OAuthAccessTokenPrincipal,
+  type OrganizationDelegatedPrincipal,
   type PersonalApiKeyPrincipal,
   type Principal,
 } from '@sim/auth/principal'
@@ -20,6 +22,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
+import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 
 export class OrganizationMembershipNotFoundError extends OrchestrationError {
@@ -104,13 +107,18 @@ export async function requireOrganizationSubjectMembership(
       : options.executor
         ? await getUserPermissionConfigForOrganization(organizationId, options.executor)
         : await getUserPermissionConfigForOrganization(organizationId)
-  if (userCredential && capabilityDeniedBy('personal_api_key.use', config))
+  if (
+    userCredential?.kind === 'personal_api_key' &&
+    capabilityDeniedBy('personal_api_key.use', config)
+  )
     refuseCapability('personal_api_key.use')
   if (userCredential?.kind === 'oauth_access_token') {
     /** permission-group-enforced: oauth_apps.use — organization reads recheck existing grants after membership. */
     if (capabilityDeniedBy('oauth_apps.use', config)) refuseCapability('oauth_apps.use')
     if (userCredential.clientId === SIM_CLI_CLIENT_ID && capabilityDeniedBy('cli.use', config))
       refuseCapability('cli.use')
+    /** permission-group-enforced: oauth_apps.client — every request rechecks the app, so removing it ends existing grants. */
+    await assertOAuthClientAllowed(config, userCredential.clientId, options.executor)
   }
   if (capability !== 'none' && capabilityDeniedBy(capability, config)) refuseCapability(capability)
   return { organizationId, userId, role: parsedRole.data }
@@ -125,6 +133,27 @@ export function requireAllowedOrganizationPrincipal(
     throw new PrincipalKindAuthorizationError(principal.kind, operation.id)
   }
   requireOAuthOperationScope(principal, operation)
+}
+
+/** Slack Search answers one event; a workflow delegation lives no longer than its executor grant. */
+const SLACK_SEARCH_DELEGATION_MAX_TTL_MS = 60_000
+
+function isOrganizationDelegationScopeValid(principal: OrganizationDelegatedPrincipal): boolean {
+  const lifetime = principal.expiresAt.getTime() - principal.issuedAt.getTime()
+  switch (principal.serviceId) {
+    case 'copilot':
+      return Boolean(principal.resourceScope.chatId)
+    case 'slack-search':
+      return (
+        lifetime <= SLACK_SEARCH_DELEGATION_MAX_TTL_MS &&
+        Boolean(principal.resourceScope.installationId && principal.resourceScope.eventId)
+      )
+    case 'executor':
+      return (
+        lifetime <= EXECUTOR_DELEGATION_TTL_MS &&
+        Boolean(principal.resourceScope.workflowId && principal.resourceScope.workspaceId)
+      )
+  }
 }
 
 export async function authorizeOrganizationOperation(
@@ -144,11 +173,7 @@ export async function authorizeOrganizationOperation(
       !Number.isFinite(principal.expiresAt.getTime()) ||
       principal.issuedAt.getTime() > now ||
       principal.expiresAt.getTime() <= now ||
-      (principal.serviceId === 'slack-search' &&
-        principal.expiresAt.getTime() - principal.issuedAt.getTime() > 60_000) ||
-      (principal.serviceId === 'copilot'
-        ? !principal.resourceScope.chatId
-        : !principal.resourceScope.installationId || !principal.resourceScope.eventId)
+      !isOrganizationDelegationScopeValid(principal)
     ) {
       throw new OrganizationDelegationAuthorizationError()
     }

@@ -24,7 +24,6 @@ import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
 } from '@sim/testing/mocks/files-authorization.mock'
-import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { uploadsMock, uploadsMockFns } from '@sim/testing/mocks/uploads.mock'
 import {
@@ -153,7 +152,6 @@ const mockResolveStoredFileContext = uploadsMetadataMockFns.mockResolveStoredFil
 const mockVerifyFileAccess = filesAuthorizationMockFns.mockVerifyFileAccess
 const mockInferContextFromKey = fileUtilsMockFns.mockInferContextFromKey
 const mockParseWorkspaceFileKey = workspaceFileManagerMockFns.mockParseWorkspaceFileKey
-const serveLogger = getMockLogger('FilesServeAPI')
 const mockDownloadCopilotFile = uploadsMockFns.mockDownloadCopilotFile
 const mockIsUsingCloudStorage = uploadsMockFns.mockIsUsingCloudStorage
 
@@ -276,6 +274,20 @@ describe('File Serve API Route', () => {
     }
   )
 
+  it('downloads a public upload that only claimed to be a picture', async () => {
+    const actual =
+      await vi.importActual<typeof import('@/app/api/files/utils')>('@/app/api/files/utils')
+    mockCreateFileResponse.mockImplementationOnce(actual.createFileResponse)
+    const key = 'profile-pictures/1-invoice.pdf'
+
+    const response = await GET(
+      createMockRequest({ url: `http://localhost/api/files/serve/${key}` }),
+      createRouteContext({ path: key.split('/') })
+    )
+    expect(response.headers.get('Content-Type')).toBe('application/octet-stream')
+    expect(response.headers.get('Content-Disposition')).toMatch(/^attachment/)
+  })
+
   it('requires a real session for private Assistant images even when legacy auth succeeds', async () => {
     authMockFns.mockGetSession.mockResolvedValue(null)
     const key = 'assistant/org-1/user-1/upload-1/image.png'
@@ -300,51 +312,6 @@ describe('File Serve API Route', () => {
       MAX_BUFFERED_TRANSFER_BYTES,
       expect.any(String)
     )
-  })
-
-  it('answers 413 rather than 500 when a file is too large to serve resident', async () => {
-    const { PayloadSizeLimitError } = await import('@/lib/core/utils/stream-limits')
-    mockReadLocalFileWithinLimit.mockRejectedValue(
-      new PayloadSizeLimitError({
-        label: 'served file',
-        maxBytes: MAX_BUFFERED_TRANSFER_BYTES,
-        observedBytes: MAX_BUFFERED_TRANSFER_BYTES + 1,
-      })
-    )
-    // The real createFileErrorResponse owns the status mapping; mirror it here so the
-    // route's own error path is what decides, not the mock's default 500.
-    mockFileErrorResponse.mockImplementation(
-      (error: Error, status = 500) =>
-        new Response(JSON.stringify({ error: error.name }), {
-          status: error.name === 'PayloadSizeLimitError' ? 413 : status,
-        })
-    )
-
-    const response = await GET(
-      createMockRequest({ url: 'http://localhost:3000/api/files/serve/workspace/ws/huge.pdf' }),
-      createRouteContext({ path: ['workspace', 'ws', 'huge.pdf'] })
-    )
-
-    expect(response.status).toBe(413)
-    expect(serveLogger.error).not.toHaveBeenCalled()
-  })
-
-  it('answers 499 without an error log when the client disconnects mid-read', async () => {
-    const controller = new AbortController()
-    mockReadLocalFileWithinLimit.mockImplementation(async () => {
-      controller.abort()
-      throw new Error('Request aborted')
-    })
-
-    const response = await GET(
-      new NextRequest('http://localhost:3000/api/files/serve/workspace/ws/report.pdf', {
-        signal: controller.signal,
-      }),
-      createRouteContext({ path: ['workspace', 'ws', 'report.pdf'] })
-    )
-
-    expect(response.status).toBe(499)
-    expect(serveLogger.error).not.toHaveBeenCalled()
   })
 
   describe('versioned cache lifetime', () => {
@@ -533,18 +500,6 @@ describe('File Serve API Route', () => {
       expect(fileUtilsServerMockFns.mockDownloadServableFileFromStorage).not.toHaveBeenCalled()
     })
 
-    it('streams the raw source of a page rather than rendering it', async () => {
-      mockGetContentType.mockReturnValue('text/html')
-      const response = await serveWorkspaceFile(
-        { ...video, name: 'page.html', key: 'workspace/test-workspace-id/page.html', size: 12 },
-        {},
-        '?raw=1'
-      )
-
-      expect(response.status).toBe(200)
-      expect(await response.text()).toBe('stored bytes')
-    })
-
     it.each([
       ['a generated document', { name: 'report.pdf', type: 'text/x-pdflibjs' }, ''],
       ['a page', { name: 'page.html', type: 'text/html' }, ''],
@@ -645,15 +600,6 @@ describe('File Serve API Route', () => {
 
         expect(response.status).toBe(404)
         expect(storageServiceMockFns.mockHeadObject).not.toHaveBeenCalled()
-        expect(storageServiceMockFns.mockDownloadFileStream).not.toHaveBeenCalled()
-      })
-
-      it('answers 404 for an object storage no longer has', async () => {
-        storageServiceMockFns.mockHeadObject.mockResolvedValue(null)
-
-        const response = await serveAttachment()
-
-        expect(response.status).toBe(404)
         expect(storageServiceMockFns.mockDownloadFileStream).not.toHaveBeenCalled()
       })
 

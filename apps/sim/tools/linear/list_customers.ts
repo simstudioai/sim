@@ -1,6 +1,11 @@
 import type { LinearListCustomersParams, LinearListCustomersResponse } from '@/tools/linear/types'
 import { CUSTOMER_OUTPUT_PROPERTIES, PAGE_INFO_OUTPUT } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import {
+  containsText,
+  linearAuthorizationHeader,
+  linearFilter,
+  linearPage,
+} from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListCustomersTool: ToolConfig<
@@ -11,6 +16,7 @@ export const linearListCustomersTool: ToolConfig<
   name: 'Linear List Customers',
   description: 'List all customers in Linear',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -22,7 +28,7 @@ export const linearListCustomersTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of customers to return (default: 50)',
+      description: 'Number of customers to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
@@ -35,6 +41,12 @@ export const linearListCustomersTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description: 'Include archived customers (default: false)',
+    },
+    nameFilter: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only customers whose name contains this text (case-insensitive)',
     },
   },
 
@@ -52,8 +64,8 @@ export const linearListCustomersTool: ToolConfig<
     },
     body: (params) => ({
       query: `
-        query ListCustomers($first: Int, $after: String, $includeArchived: Boolean) {
-          customers(first: $first, after: $after, includeArchived: $includeArchived) {
+        query ListCustomers($filter: CustomerFilter, $first: Int, $after: String, $includeArchived: Boolean) {
+          customers(filter: $filter, first: $first, after: $after, includeArchived: $includeArchived) {
             nodes {
               id
               name
@@ -76,8 +88,8 @@ export const linearListCustomersTool: ToolConfig<
         }
       `,
       variables: {
-        first: params.first ? Number(params.first) : 50,
-        after: params.after?.trim() || undefined,
+        filter: linearFilter({ name: containsText(params.nameFilter) }),
+        ...linearPage(params),
         includeArchived: params.includeArchived || false,
       },
     }),

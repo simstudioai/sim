@@ -9,7 +9,7 @@ import {
   parseWorkflowExecutionTimeoutSeconds,
 } from '@/lib/billing/execution-timeout-defaults'
 
-export const enterpriseSubscriptionMetadataSchema = z
+const enterpriseSubscriptionMetadataSchema = z
   .object({
     plan: z
       .string()
@@ -43,6 +43,13 @@ export const enterpriseSubscriptionMetadataSchema = z
       (value) => parseWorkflowExecutionTimeoutSeconds(value) ?? undefined,
       z.number().int().positive().max(MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS).optional()
     ),
+    /** Opts the contract into self-serve billing. Stripe metadata holds strings, so only `'true'` enables it. */
+    selfServe: z
+      .string()
+      .optional()
+      .transform((value) => value === 'true'),
+    /** The contract rate for each seat past `seats`, in cents per seat per month. */
+    seatPriceCents: z.coerce.number().int().positive().optional(),
   })
   .refine(
     (metadata) => metadata.invoiceAmountCents !== undefined || metadata.monthlyPrice !== undefined,
@@ -65,17 +72,6 @@ export function parseEnterpriseSubscriptionMetadata(
   return result.success ? result.data : null
 }
 
-export interface UsageData {
-  currentUsage: number
-  limit: number
-  percentUsed: number
-  isWarning: boolean
-  isExceeded: boolean
-  billingPeriodStart: Date | null
-  billingPeriodEnd: Date | null
-  lastPeriodCost: number
-}
-
 export interface UsageLimitInfo {
   currentLimit: number
   canEdit: boolean
@@ -93,29 +89,7 @@ export interface UsageLimitInfo {
   organizationId: string | null
 }
 
-export interface BillingData {
-  currentPeriodCost: number
-  projectedCost: number
-  limit: number
-  billingPeriodStart: Date | null
-  billingPeriodEnd: Date | null
-  daysRemaining: number
-}
-
 // Utility Types
-export type PlanType = 'free' | 'pro' | 'team' | 'enterprise'
-export type SubscriptionStatus =
-  | 'active'
-  | 'canceled'
-  | 'past_due'
-  | 'unpaid'
-  | 'trialing'
-  | 'incomplete'
-  | 'incomplete_expired'
-export type BillingEntityType = 'user' | 'organization'
-export type BillingPeriodType = 'monthly' | 'annual'
-export type UsagePeriodStatus = 'active' | 'finalized' | 'billed'
-export type BillingStatusType = 'ok' | 'warning' | 'exceeded'
 
 // Error Types
 

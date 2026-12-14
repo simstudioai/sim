@@ -27,8 +27,6 @@ Sim requests these scopes when someone connects a Microsoft Planner account. For
 | `openid` | Standard authentication |
 | `profile` | Access profile information |
 | `email` | Access email address |
-| `Group.ReadWrite.All` | Read and write all groups |
-| `Group.Read.All` | Read all groups, memberships, and group content |
 | `Tasks.ReadWrite` | Read and manage Planner tasks |
 | `offline_access` | Access account when not using the application |
 
@@ -40,7 +38,7 @@ Manage tasks, plans, buckets, and task details including checklists and referenc
 
 ### Read Microsoft Planner Tasks
 
-Read tasks from Microsoft Planner - get all user tasks or all tasks from a specific plan
+Read tasks from Microsoft Planner - get a single task, all tasks in a bucket, all tasks in a plan, or all tasks assigned to the current user
 
 <ReferenceDetails>
 
@@ -50,6 +48,7 @@ Read tasks from Microsoft Planner - get all user tasks or all tasks from a speci
 | --------- | ---- | -------- | ----------- |
 | `planId` | string | No | The ID of the plan to get tasks from, if not provided gets all user tasks \(e.g., "xqQg5FS2LkCe54tAMV_v2ZgADW2J"\) |
 | `taskId` | string | No | The ID of the task to get \(e.g., "pbT5K2OVkkO1M7r5bfsJ6JgAGD5m"\) |
+| `bucketId` | string | No | The ID of a bucket to get all tasks from \(e.g., "hsOf2dhOJkC6Fey9VjDg1JgAC9Rq"\). Ignored when taskId is set; takes precedence over planId. |
 
 #### Output
 
@@ -84,10 +83,12 @@ Read tasks from Microsoft Planner - get all user tasks or all tasks from a speci
 |     ↳ `userId` | string | Assignee user ID |
 |     ↳ `assignedDateTime` | string | When the user was assigned |
 |     ↳ `assignedBy` | string | User ID of who made the assignment |
-| `metadata` | object | Metadata including planId, userId, and planUrl |
+| `metadata` | object | Metadata including planId, userId, planUrl, bucketId, and hasMore |
 |   ↳ `planId` | string | Plan ID |
 |   ↳ `userId` | string | User ID |
 |   ↳ `planUrl` | string | Microsoft Graph API URL for the plan |
+|   ↳ `bucketId` | string | Bucket ID when tasks were read from a bucket |
+|   ↳ `hasMore` | boolean | True when more tasks exist beyond the page limit and were not returned |
 
 </ReferenceDetails>
 
@@ -126,7 +127,7 @@ Create a new task in Microsoft Planner
 
 ### Update Microsoft Planner Task
 
-Update a task in Microsoft Planner
+Update a task in Microsoft Planner, including assigning a user and unassigning users
 
 <ReferenceDetails>
 
@@ -143,6 +144,7 @@ Update a task in Microsoft Planner
 | `percentComplete` | number | No | The percentage of task completion \(0-100\) |
 | `priority` | number | No | The priority of the task \(0-10\) |
 | `assigneeUserId` | string | No | The user ID to assign the task to \(e.g., "e82f74c3-4d8a-4b5c-9f1e-2a6b8c9d0e3f"\) |
+| `removeAssigneeIds` | array | No | User IDs to unassign from the task, as an array or a comma-separated string \(e.g., \["e82f74c3-4d8a-4b5c-9f1e-2a6b8c9d0e3f"\]\) |
 | `appliedCategories` | string | No | Comma-separated category labels to apply to the task, e.g. "category1,category3" \(up to category1-category25, plan-defined color labels\) |
 
 #### Output
@@ -186,7 +188,7 @@ Delete a task from Microsoft Planner
 
 ### List Microsoft Planner Plans
 
-List all plans shared with the current user
+List all plans shared with the current user, or the plans owned by a Microsoft 365 group the current user is a member of
 
 <ReferenceDetails>
 
@@ -194,16 +196,19 @@ List all plans shared with the current user
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
+| `groupId` | string | No | ID of a Microsoft 365 group to list the plans of \(e.g., "ebf3b108-5234-4e22-b93d-656d7dae5874"\). Omit to list plans shared with the current user. |
 
 #### Output
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `success` | boolean | Whether plans were retrieved successfully |
-| `plans` | array | Array of plan objects shared with the current user |
-| `metadata` | object | Metadata including userId and count |
+| `plans` | array | Array of plan objects shared with the current user or owned by the group |
+| `metadata` | object | Metadata including count, userId or groupId, and hasMore |
 |   ↳ `count` | number | Number of plans returned |
-|   ↳ `userId` | string | User ID |
+|   ↳ `userId` | string | User ID \("me"\) when listing the current user\ |
+|   ↳ `groupId` | string | Group ID when listing a group's plans |
+|   ↳ `hasMore` | boolean | True when more plans exist beyond the page limit and were not returned |
 
 </ReferenceDetails>
 
@@ -372,9 +377,10 @@ List all buckets in a Microsoft Planner plan
 | --------- | ---- | ----------- |
 | `success` | boolean | Whether buckets were retrieved successfully |
 | `buckets` | array | Array of bucket objects |
-| `metadata` | object | Metadata including planId and count |
+| `metadata` | object | Metadata including planId, count, and hasMore |
 |   ↳ `planId` | string | Plan ID |
 |   ↳ `count` | number | Number of buckets returned |
+|   ↳ `hasMore` | boolean | True when more buckets exist beyond the page limit and were not returned |
 
 </ReferenceDetails>
 
@@ -502,7 +508,7 @@ Get detailed information about a task including checklist and references
 
 ### Update Microsoft Planner Task Details
 
-Update task details including description, checklist items, and references in Microsoft Planner
+Update task details in Microsoft Planner: description, checklist items (add, check, uncheck, or remove), references, and preview type
 
 <ReferenceDetails>
 
@@ -514,6 +520,10 @@ Update task details including description, checklist items, and references in Mi
 | `etag` | string | Yes | The ETag value from the task details to update \(If-Match header\) |
 | `description` | string | No | The description of the task |
 | `checklist` | object | No | Checklist items as a JSON object |
+| `addChecklistItems` | array | No | Titles of new checklist items to add, as an array or one title per line \(e.g., \["Draft outline", "Send for review"\]\) |
+| `checkChecklistItemIds` | array | No | IDs of existing checklist items to mark as checked, as an array or a comma-separated string \(IDs are the checklist keys from Get Task Details\) |
+| `uncheckChecklistItemIds` | array | No | IDs of existing checklist items to mark as unchecked, as an array or a comma-separated string |
+| `removeChecklistItemIds` | array | No | IDs of existing checklist items to remove, as an array or a comma-separated string |
 | `references` | object | No | References as a JSON object |
 | `previewType` | string | No | Preview type: automatic, noPreview, checklist, description, or reference |
 

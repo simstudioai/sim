@@ -1,4 +1,4 @@
-import { getPostHogAppBaseUrl } from '@/tools/posthog/utils'
+import { getPostHogAppBaseUrl, postHogPathSegment } from '@/tools/posthog/utils'
 import type { ToolConfig } from '@/tools/types'
 
 interface PostHogListRecordingPlaylistsParams {
@@ -49,6 +49,7 @@ export const listRecordingPlaylistsTool: ToolConfig<
   description:
     'List session recording playlists in a PostHog project. Playlists allow you to organize and curate session recordings.',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'posthog-errors',
 
   params: {
@@ -96,7 +97,7 @@ export const listRecordingPlaylistsTool: ToolConfig<
     url: (params) => {
       const baseUrl = getPostHogAppBaseUrl(params.region, params.host)
       const url = new URL(
-        `${baseUrl}/api/projects/${params.projectId}/session_recording_playlists/`
+        `${baseUrl}/api/projects/${postHogPathSegment(params.projectId, 'projectId')}/session_recording_playlists/`
       )
 
       if (params.limit) {

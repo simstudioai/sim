@@ -1,13 +1,13 @@
+import { REGISTRATION_MODES } from '@sim/deployment-config/registration'
 import { z } from 'zod'
 import { nonEmptyIdSchema, organizationRoleSchema } from '@/lib/api/contracts/primitives'
 import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
 import { createWorkspaceInputSchema } from '@/lib/workspaces/create-input'
 import { workspacePermissionUpdatesSchema } from '@/lib/workspaces/permissions/input'
 
-export const workspaceScopeSchema = z.enum(['active', 'archived', 'all'])
-export const workspaceModeSchema = z.enum(['personal', 'organization', 'grandfathered_shared'])
+const workspaceScopeSchema = z.enum(['active', 'archived', 'all'])
+const workspaceModeSchema = z.enum(['personal', 'organization', 'grandfathered_shared'])
 export const workspacePermissionSchema = z.enum(['admin', 'write', 'read'])
-export type WorkspaceMode = z.output<typeof workspaceModeSchema>
 export type WorkspacePermission = z.output<typeof workspacePermissionSchema>
 
 export const workspaceSchema = z.object({
@@ -50,7 +50,7 @@ export const workspaceSchema = z.object({
 
 export type Workspace = z.output<typeof workspaceSchema>
 
-export const workspaceCreationPolicySchema = z.object({
+const workspaceCreationPolicySchema = z.object({
   canCreate: z.boolean(),
   workspaceMode: workspaceModeSchema,
   organizationId: z.string().nullable(),
@@ -79,7 +79,7 @@ const listWorkspacesQuerySchema = z.object({
 
 export type WorkspaceQueryScope = NonNullable<z.input<typeof listWorkspacesQuerySchema>['scope']>
 
-export const createWorkspaceBodySchema = createWorkspaceInputSchema.extend({
+const createWorkspaceBodySchema = createWorkspaceInputSchema.extend({
   /**
    * The organization the creator is working in, which the creation policy targets in place of
    * their landing organization. Membership is re-checked.
@@ -100,13 +100,12 @@ export const updateWorkspaceBodySchema = z.object({
     })
     .nullable()
     .optional(),
-  billedAccountUserId: z.string().optional(),
   allowPersonalApiKeys: z.boolean().optional(),
 })
 
 export const deleteWorkspaceBodySchema = z.object({})
 
-export const workspaceUserSchema = z.object({
+const workspaceUserSchema = z.object({
   userId: z.string(),
   email: z.string(),
   name: z.string().nullable(),
@@ -119,17 +118,13 @@ export const workspaceUserSchema = z.object({
   isBilledAccount: z.boolean(),
 })
 
-export type WorkspaceUser = z.output<typeof workspaceUserSchema>
-
-export const workspacePermissionsViewerSchema = z.object({
+const workspacePermissionsViewerSchema = z.object({
   userId: z.string(),
   isAdmin: z.boolean(),
   permissionType: workspacePermissionSchema,
 })
 
-export type WorkspacePermissionsViewer = z.output<typeof workspacePermissionsViewerSchema>
-
-export const workspacePermissionsResponseSchema = z.object({
+const workspacePermissionsResponseSchema = z.object({
   users: z.array(workspaceUserSchema),
   total: z.number().int(),
   viewer: workspacePermissionsViewerSchema.optional(),
@@ -145,7 +140,7 @@ export type WorkspacePermissions = z.output<typeof workspacePermissionsResponseS
  */
 export const updateWorkspacePermissionsBodySchema = workspacePermissionUpdatesSchema
 
-export const workspaceMemberSchema = z.object({
+const workspaceMemberSchema = z.object({
   userId: z.string(),
   name: z.string(),
   image: z.string().nullable(),
@@ -215,7 +210,7 @@ export const getWorkspaceContract = defineRouteContract({
  * data. Feed to `getSubscriptionAccessState` to gate workspace features on the
  * owner's plan instead of the signed-in viewer's. No usage/credit data.
  */
-export const workspaceOwnerBillingSchema = z.object({
+const workspaceOwnerBillingSchema = z.object({
   plan: z.string(),
   status: z.string().nullable(),
   isPaid: z.boolean(),
@@ -232,34 +227,40 @@ export const workspaceOwnerBillingSchema = z.object({
 export type WorkspaceOwnerBilling = z.output<typeof workspaceOwnerBillingSchema>
 
 /**
- * Enterprise features as this deployment's configuration resolves them (see
- * `enterpriseFeatureEnabled` in `@/lib/core/config/env-flags`). The browser consults
- * these only off-hosted, where no subscription plan exists to decide entitlement.
+ * Enterprise features as this deployment's configuration resolves them (the registry in
+ * `@sim/deployment-config/enterprise-features`, resolved in `@/lib/core/config/env-flags`).
+ * `sandboxes` is availability (entitlement and a ready provider), not the entitlement alone.
  */
-export const deploymentFeaturesSchema = z.object({
+const deploymentFeaturesSchema = z.object({
   accessControl: z.boolean(),
   auditLogs: z.boolean(),
+  /** Optional for rolling compatibility with app versions that predate projecting it. */
+  credentialGroups: z.boolean().optional(),
   customBlocks: z.boolean(),
   dataDrains: z.boolean(),
   dataRetention: z.boolean(),
+  /** Optional for rolling compatibility with app versions that predate projecting it. */
+  forking: z.boolean().optional(),
   inbox: z.boolean(),
+  /** Optional for rolling compatibility with app versions that predate projecting it. */
+  organizations: z.boolean().optional(),
   sandboxes: z.boolean(),
   scim: z.boolean(),
   sessionPolicies: z.boolean(),
   sso: z.boolean(),
   usageMonitoring: z.boolean(),
-  whitelabeling: z.boolean(),
 })
 
 export type DeploymentFeatures = z.output<typeof deploymentFeaturesSchema>
 
 /**
- * The deployment's shape, resolved on the server per request. Browser code reads it
- * from the workspace host context rather than from the `NEXT_PUBLIC_*` module
- * constants: those freeze at module init, and a document that never ran the root
- * layout — Next's bare `__next_error__` 404 shell, or `global-error` — leaves every
- * one of them unset for the life of the tab, including after the app recovers in
- * place. See `@/lib/core/config/deployment-shape`.
+ * The deployment's shape, resolved on the server. The root layout projects it onto
+ * `<html>` and the workspace host context carries it per request; browser code reads
+ * it from there rather than from the `env-flags` module constants, which freeze at
+ * module init, and on a document that never ran the root layout — Next's bare
+ * `__next_error__` 404 shell, or `global-error` — stay at self-hosted defaults for the
+ * life of the tab, including after the app recovers in place. See
+ * `@/lib/core/config/deployment-shape`.
  */
 export const deploymentShapeSchema = z.object({
   hosted: z.boolean(),
@@ -267,14 +268,44 @@ export const deploymentShapeSchema = z.object({
   chatEnabled: z.boolean(),
   azureConfigured: z.boolean(),
   cohereConfigured: z.boolean(),
-  /** Workspace invitations are off for the whole deployment. */
-  invitationsDisabled: z.boolean(),
   features: deploymentFeaturesSchema,
+  /**
+   * `REGISTRATION_MODE`, resolved on the server. Optional for rolling compatibility
+   * with app versions that predate projecting it; readers treat absent as `open`.
+   */
+  registrationMode: z.enum(REGISTRATION_MODES).optional(),
+  /**
+   * Server-only switches, resolved on the server and projected for the browser. Optional
+   * for rolling compatibility with app versions that predate projecting them; readers
+   * treat absent as `false`. `e2bEnabled` means the selected sandbox provider runs Pi's
+   * cloud modes; it keeps the name it had before providers were selectable.
+   * `remoteCodeEnabled` means the selected provider runs Function code (Python, Shell,
+   * JavaScript with imports), independent of the custom-Sandbox entitlement.
+   */
+  e2bEnabled: z.boolean().optional(),
+  remoteCodeEnabled: z.boolean().optional(),
+  slackExtendedScopes: z.boolean().optional(),
+  invitationsDisabled: z.boolean().optional(),
+  publicApiDisabled: z.boolean().optional(),
+  /**
+   * Whether a Bedrock call without AWS keys or a saved AWS credential may sign with the
+   * deployment's own AWS credentials (`BEDROCK_USE_DEPLOYMENT_CREDENTIALS`); when true the
+   * Bedrock key fields are hidden while empty. Never true on hosted Sim. Optional for rolling compatibility
+   * with app versions that predate projecting it; readers treat absent as `false`.
+   */
+  bedrockDeploymentCredentials: z.boolean().optional(),
+  /**
+   * The model new Agent, Router and Evaluator blocks start on: `DEFAULT_MODEL` once the server
+   * has checked it against the catalog and the deployment's blacklists. Projected only by
+   * `resolveServerDeploymentShape`, since the catalog is too heavy for the browser's graph.
+   * Optional for rolling compatibility; readers treat absent as the built-in default.
+   */
+  defaultModel: z.string().min(1).optional(),
 })
 
 export type DeploymentShape = z.output<typeof deploymentShapeSchema>
 
-export const workspaceHostContextSchema = z.object({
+const workspaceHostContextSchema = z.object({
   workspace: z.object({
     id: nonEmptyIdSchema,
     name: z.string().min(1),
@@ -324,7 +355,7 @@ export const getWorkspaceHostContextContract = defineRouteContract({
   },
 })
 
-export const workspaceUsageGateSchema = z.object({
+const workspaceUsageGateSchema = z.object({
   isExceeded: z.boolean(),
   message: z.string().min(1).nullable(),
   scope: z.enum(['actor', 'payer', 'member']).nullable(),

@@ -1,6 +1,7 @@
 import type { KalshiMarket } from '@/tools/kalshi/types'
 import { buildKalshiUrl, handleKalshiError } from '@/tools/kalshi/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export interface KalshiGetMarketParams {
   ticker: string // Market ticker
@@ -18,6 +19,7 @@ export const kalshiGetMarketTool: ToolConfig<KalshiGetMarketParams, KalshiGetMar
   name: 'Get Market from Kalshi',
   description: 'Retrieve details of a specific prediction market by ticker',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     ticker: {
@@ -29,7 +31,7 @@ export const kalshiGetMarketTool: ToolConfig<KalshiGetMarketParams, KalshiGetMar
   },
 
   request: {
-    url: (params) => buildKalshiUrl(`/markets/${params.ticker.trim()}`),
+    url: (params) => buildKalshiUrl(`/markets/${safeUrlPathSegment(params.ticker, 'ticker')}`),
     method: 'GET',
     headers: () => ({
       'Content-Type': 'application/json',
@@ -126,6 +128,7 @@ export const kalshiGetMarketV2Tool: ToolConfig<KalshiGetMarketParams, KalshiGetM
   name: 'Get Market from Kalshi V2',
   description: 'Retrieve details of a specific prediction market by ticker',
   version: '2.0.0',
+  effect: 'read',
 
   params: {
     ticker: {
@@ -137,7 +140,7 @@ export const kalshiGetMarketV2Tool: ToolConfig<KalshiGetMarketParams, KalshiGetM
   },
 
   request: {
-    url: (params) => buildKalshiUrl(`/markets/${params.ticker.trim()}`),
+    url: (params) => buildKalshiUrl(`/markets/${safeUrlPathSegment(params.ticker, 'ticker')}`),
     method: 'GET',
     headers: () => ({
       'Content-Type': 'application/json',

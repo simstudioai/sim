@@ -10,9 +10,10 @@ import {
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import type { DeploymentShape } from '@/lib/api/contracts/workspaces'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
-import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { resolveServerDeploymentShape } from '@/lib/core/config/deployment-shape.server'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { resolveKnowledgeAccessAvailability } from '@/lib/knowledge/access/availability'
+import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import {
   type OrganizationChatAccess,
   projectOrganizationChatAccess,
@@ -44,6 +45,11 @@ interface OrganizationSurfaceViewer {
   canUsePersonalApiKeys: boolean
   canUseSearchMcp: boolean
   canUseComputerUse: boolean
+  canConnectPersonalCredentials: boolean
+  /** The organization policy's `allowedOAuthApps`: `null` allows any app. */
+  allowedOAuthApps: string[] | null
+  /** The organization policy's `allowedKnowledgeConnectors`: `null` allows any connector. */
+  allowedKnowledgeConnectors: string[] | null
 }
 
 /**
@@ -55,6 +61,7 @@ export interface OrganizationSurfaceGate extends OrganizationChatAccess {
   organization: OrganizationSurfaceOrganization
   viewer: OrganizationSurfaceViewer
   connectedAccountsAvailable: boolean
+  meetingsAvailable: boolean
   deployment: DeploymentShape
 }
 
@@ -100,12 +107,13 @@ async function resolveOrganizationSurfaceGate(
   ])
   if (!access.isMember || access.role === null || !row) return null
 
-  const [config, connectedAccountsAvailable, searchAccess] = await Promise.all([
+  const [config, connectedAccountsAvailable, meetingsAvailable, searchAccess] = await Promise.all([
     getUserPermissionConfigForOrganization(organizationId),
     isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }),
+    isMeetingsEnabled(organizationId),
     resolveKnowledgeAccessAvailability({ organizationId }),
   ])
-  const deployment = getDeploymentShape()
+  const deployment = resolveServerDeploymentShape()
   return {
     organization: {
       id: row.id,
@@ -129,11 +137,15 @@ async function resolveOrganizationSurfaceGate(
         !capabilityDeniedBy('personal_api_key.use', config) &&
         !capabilityDeniedBy('api_keys.manage', config),
       canUseSearchMcp:
-        !capabilityDeniedBy('personal_api_key.use', config) &&
-        !capabilityDeniedBy('oauth_apps.use', config),
+        !capabilityDeniedBy('oauth_apps.use', config) &&
+        !capabilityDeniedBy('knowledge.use', config),
       canUseComputerUse: !capabilityDeniedBy('computer_use.use', config),
+      canConnectPersonalCredentials: !capabilityDeniedBy('credentials.personal', config),
+      allowedOAuthApps: config?.allowedOAuthApps ?? null,
+      allowedKnowledgeConnectors: config?.allowedKnowledgeConnectors ?? null,
     },
     connectedAccountsAvailable,
+    meetingsAvailable,
     ...projectOrganizationChatAccess({ config, searchAccess }),
     deployment,
   }

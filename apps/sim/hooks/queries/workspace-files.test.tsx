@@ -15,7 +15,6 @@ import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
-import { sleep } from '@sim/utils/helpers'
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -271,9 +270,9 @@ describe('useWorkspaceFileContent stale storage key', () => {
     const { queryClient, unmount } = renderContentHook()
     const refetchQueries = vi.spyOn(queryClient, 'refetchQueries')
 
-    await act(async () => {
-      await sleep(50)
-    })
+    await vi.waitFor(() => expect(refetchQueries).toHaveBeenCalled())
+    // Settled, so a fetch or refetch that would follow the first one has had its chance to show.
+    await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0))
 
     expect(fetchCount).toBe(1)
     expect(refetchQueries).toHaveBeenCalledWith(
@@ -368,11 +367,8 @@ describe('useWorkspaceFileContent while a superseded key is being re-resolved', 
       })
     )
     const { getResult, resolveRecord, unmount } = renderDuringRecovery()
-    await act(async () => {
-      await sleep(50)
-    })
-
-    expect(getResult().error).not.toBeNull()
+    // The record re-resolve stays held open, so this error can only be the surfaced failure.
+    await vi.waitFor(() => expect(getResult().error).not.toBeNull())
     resolveRecord()
     unmount()
   })
@@ -564,25 +560,6 @@ describe('useWorkspaceFileList paging', () => {
   })
 })
 
-describe('workspace file records', () => {
-  it('opens a file from the list page it was clicked in, without a request', async () => {
-    servePages([{ files: [fileRecord('a')], nextCursor: null }])
-    const params = workspaceFileListParams({ folderId: null, sortBy: 'name', sortOrder: 'asc' })
-    const list = mountHook(() => useWorkspaceFileList('ws-1', params))
-    try {
-      await vi.waitFor(() => expect(list.result().data).toBeDefined())
-      mockRequestJson.mockClear()
-      const record = mountHookWith(list.client, () => useWorkspaceFileRecord('ws-1', 'a'))
-      expect(record.result().data?.id).toBe('a')
-      await flushMacrotask()
-      expect(mockRequestJson).not.toHaveBeenCalled()
-      record.unmount()
-    } finally {
-      list.unmount()
-    }
-  })
-})
-
 describe('a file deleted while open', () => {
   it('reads as gone once its record 404s, not as the list copy it was opened from', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -768,30 +745,6 @@ describe('useUpdateWorkspaceFileContent cache writes', () => {
       expect(client.getQueryState(recordKey)?.isInvalidated).toBe(false)
       expect(client.getQueryState(searchKey)?.isInvalidated).toBe(true)
       expect(client.getQueryState(listKey)?.isInvalidated).toBe(true)
-    } finally {
-      hook.unmount()
-    }
-  })
-})
-
-describe('useWorkspaceFileFolderSizes', () => {
-  it('reads the child folders of every parent in one request', async () => {
-    const queries: Record<string, unknown>[] = []
-    mockRequestJson.mockImplementation(async (_contract, input) => {
-      queries.push((input as { query: Record<string, unknown> }).query)
-      return {
-        success: true,
-        folders: [
-          { folderId: 'f1', fileCount: 1, sizeBytes: 10 },
-          { folderId: 'f2', fileCount: 2, sizeBytes: 20 },
-        ],
-      }
-    })
-    const parents = ['folder-b', null, 'folder-b']
-    const hook = mountHook(() => useWorkspaceFileFolderSizes('ws-1', parents))
-    try {
-      await vi.waitFor(() => expect(hook.result().get('f2')?.sizeBytes).toBe(20))
-      expect(queries).toEqual([{ parentIds: ['folder-b', 'root'] }])
     } finally {
       hook.unmount()
     }

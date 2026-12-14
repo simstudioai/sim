@@ -4,7 +4,7 @@ import type {
   SalesforceGetReportResponse,
 } from '@/tools/salesforce/types'
 import { GET_REPORT_OUTPUT_PROPERTIES } from '@/tools/salesforce/types'
-import { extractErrorMessage, getInstanceUrl } from '@/tools/salesforce/utils'
+import { extractErrorMessage, getInstanceUrl, idPathSegment } from '@/tools/salesforce/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('SalesforceReports')
@@ -21,6 +21,7 @@ export const salesforceGetReportTool: ToolConfig<
   name: 'Get Report Metadata from Salesforce',
   description: 'Get the describe (definition and metadata) for a specific report',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -45,7 +46,7 @@ export const salesforceGetReportTool: ToolConfig<
         throw new Error('Report ID is required. Please provide a valid Salesforce Report ID.')
       }
       const instanceUrl = getInstanceUrl(params.idToken, params.instanceUrl)
-      return `${instanceUrl}/services/data/v59.0/analytics/reports/${params.reportId}/describe`
+      return `${instanceUrl}/services/data/v59.0/analytics/reports/${idPathSegment(params.reportId, 'Report ID')}/describe`
     },
     method: 'GET',
     headers: (params) => ({

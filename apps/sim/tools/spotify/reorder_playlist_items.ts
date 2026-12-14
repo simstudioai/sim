@@ -23,6 +23,7 @@ export const spotifyReorderPlaylistItemsTool: ToolConfig<
   name: 'Spotify Reorder Playlist Items',
   description: 'Move tracks to a different position in a playlist.',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -65,7 +66,7 @@ export const spotifyReorderPlaylistItemsTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `https://api.spotify.com/v1/playlists/${params.playlistId}/tracks`,
+    url: (params) => `https://api.spotify.com/v1/playlists/${params.playlistId}/items`,
     method: 'PUT',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

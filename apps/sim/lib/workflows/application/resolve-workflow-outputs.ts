@@ -50,7 +50,7 @@ function resolveWorkflowOutputsFromState(
 }
 
 /** Loads output metadata after a top-level application command has authorized this workflow context. */
-export async function loadResolvedWorkflowOutputs(
+async function loadResolvedWorkflowOutputs(
   context: ActiveWorkflowApplicationContext
 ): Promise<ResolveWorkflowOutputsResult> {
   const normalized = await loadWorkflowFromNormalizedTables(context.workflowId)

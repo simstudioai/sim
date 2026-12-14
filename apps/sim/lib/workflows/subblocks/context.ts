@@ -1,14 +1,16 @@
 import {
-  buildSelectorRawContext,
+  buildCanonicalIndex,
+  type CanonicalModeOverrides,
+} from '@sim/workflow-code/catalog/canonical-index'
+import {
   getSelectorContextSubBlocks as getSharedSelectorContextSubBlocks,
   SELECTOR_CONTEXT_FIELDS,
 } from '@/lib/selectors/context'
 import type { SelectorKey } from '@/lib/selectors/manifest'
+import { buildSelectorRawContext } from '@/lib/selectors/raw-context'
 import type { SelectorContext } from '@/lib/selectors/types'
 import {
-  buildCanonicalIndex,
   buildSubBlockValues,
-  type CanonicalModeOverrides,
   resolveActiveCanonicalValue,
 } from '@/lib/workflows/subblocks/visibility'
 import { getBlock } from '@/blocks'

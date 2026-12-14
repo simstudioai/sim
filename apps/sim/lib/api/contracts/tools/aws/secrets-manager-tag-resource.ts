@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const TagResourceSchema = z.object({
@@ -36,12 +32,6 @@ export const awsSecretsManagerTagResourceContract = defineRouteContract({
   body: TagResourceSchema,
   response: { mode: 'json', schema: TagResourceResponseSchema },
 })
-export type AwsSecretsManagerTagResourceRequest = ContractBodyInput<
-  typeof awsSecretsManagerTagResourceContract
->
 export type AwsSecretsManagerTagResourceBody = ContractBody<
-  typeof awsSecretsManagerTagResourceContract
->
-export type AwsSecretsManagerTagResourceResponse = ContractJsonResponse<
   typeof awsSecretsManagerTagResourceContract
 >

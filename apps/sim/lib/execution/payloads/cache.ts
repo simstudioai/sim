@@ -1,7 +1,6 @@
 import {
   getLargeValueMaterializationError,
   isGrantedLargeValueKey,
-  isLargeValueRef,
   type LargeValueRef,
 } from '@/lib/execution/payloads/large-value-ref'
 
@@ -185,7 +184,8 @@ export function materializeLargeValueRefSync(
 ): unknown {
   cleanupExpiredValues()
   const cached = inMemoryValues.get(ref.id)
-  if (!cached || !scopeMatchesRef(ref, cached.scope, callerScope)) {
+  // Callers admit reads by the declared size, so never serve a value larger than the ref claims.
+  if (!cached || cached.size > ref.size || !scopeMatchesRef(ref, cached.scope, callerScope)) {
     return undefined
   }
   // Idle-TTL touch on every authorized read: refresh expiry and move the entry
@@ -208,33 +208,4 @@ export function materializeLargeValueRefSyncOrThrow(
     throw getLargeValueMaterializationError(ref)
   }
   return materialized
-}
-
-export function materializeLargeValueRefsSync(
-  value: unknown,
-  seen = new WeakSet<object>()
-): unknown {
-  if (isLargeValueRef(value)) {
-    return materializeLargeValueRefsSync(materializeLargeValueRefSyncOrThrow(value), seen)
-  }
-
-  if (!value || typeof value !== 'object') {
-    return value
-  }
-
-  if (seen.has(value)) {
-    return value
-  }
-  seen.add(value)
-
-  if (Array.isArray(value)) {
-    return value.map((item) => materializeLargeValueRefsSync(item, seen))
-  }
-
-  return Object.fromEntries(
-    Object.entries(value).map(([key, entryValue]) => [
-      key,
-      materializeLargeValueRefsSync(entryValue, seen),
-    ])
-  )
 }

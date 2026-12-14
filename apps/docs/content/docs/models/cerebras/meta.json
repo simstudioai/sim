@@ -1,0 +1,19 @@
+{
+  "title": "Cerebras",
+  "pages": [
+    "qwen-3-8-27b",
+    "gpt-oss-120b",
+    "llama3-1-8b",
+    "qwen-3-235b-a22b-instruct-2507",
+    "zai-glm-4-7",
+    "gemma-4-31b"
+  ],
+  "labels": {
+    "qwen-3-8-27b": "Qwen 3.8 27B",
+    "gpt-oss-120b": "GPT OSS 120B",
+    "llama3-1-8b": "Llama 3.1 8B",
+    "qwen-3-235b-a22b-instruct-2507": "Qwen 3 235B A22B Instruct 2507",
+    "zai-glm-4-7": "Zai GLM 4.7",
+    "gemma-4-31b": "Gemma 4 31B"
+  }
+}

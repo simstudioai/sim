@@ -1,13 +1,19 @@
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type { NativeDocument, NativeSearchInput } from '@/lib/sim-search/live/types'
 
+/** Sources whose documents are events, dated by when they started. */
+const EVENT_SOURCES: ReadonlySet<string> = new Set([
+  'google_calendar',
+  'google_meet',
+  'zoom',
+  'fireflies',
+  'granola',
+  'sim_meetings',
+])
+
 /** The generic date range uses the source's useful timeline; update filters stay independent. */
 export function sourceDate(document: NativeDocument, provider: string): string | undefined {
-  const value = ['google_calendar', 'google_meet', 'zoom', 'fireflies', 'granola'].includes(
-    provider
-  )
-    ? document.eventStartAt
-    : document.modifiedAt
+  const value = EVENT_SOURCES.has(provider) ? document.eventStartAt : document.modifiedAt
   return value && Number.isFinite(Date.parse(value)) ? value : undefined
 }
 
@@ -15,7 +21,7 @@ export function sourceDateType(
   provider: string,
   document: NativeDocument
 ): 'event_start' | 'message' | 'modified' {
-  return ['google_calendar', 'google_meet', 'zoom', 'fireflies', 'granola'].includes(provider)
+  return EVENT_SOURCES.has(provider)
     ? 'event_start'
     : provider === 'gmail' || (provider === 'slack' && document.kind !== 'file')
       ? 'message'
@@ -48,7 +54,10 @@ export function withImpliedListingBound(
 }
 
 /** Native bounds may be widened for provider precision; returned metadata is checked exactly. */
-export function nativeDateBounds(input: NativeSearchInput): { start?: string; end?: string } {
+export function nativeDateBounds(input: Pick<NativeSearchInput, 'filters'>): {
+  start?: string
+  end?: string
+} {
   const filters = input.filters
   const start = [filters?.startDate, filters?.modifiedAfter]
     .filter((value): value is string => Boolean(value))

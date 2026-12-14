@@ -13,7 +13,7 @@ export interface BulkFolderAffected {
   name: string
 }
 
-export interface BulkFolderFailure extends BulkFolderAffected {
+interface BulkFolderFailure extends BulkFolderAffected {
   reason: string
 }
 

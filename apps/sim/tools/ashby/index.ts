@@ -8,6 +8,8 @@ import { createNoteTool } from '@/tools/ashby/create_note'
 import { deleteApplicationTool } from '@/tools/ashby/delete_application'
 import { getApplicationTool } from '@/tools/ashby/get_application'
 import { getCandidateTool } from '@/tools/ashby/get_candidate'
+import { getFileTool } from '@/tools/ashby/get_file'
+import { getInterviewBriefingTool } from '@/tools/ashby/get_interview_briefing'
 import { getJobTool } from '@/tools/ashby/get_job'
 import { getJobPostingTool } from '@/tools/ashby/get_job_posting'
 import { getOfferTool } from '@/tools/ashby/get_offer'
@@ -53,6 +55,8 @@ export const ashbyCreateNoteTool = createNoteTool
 export const ashbyDeleteApplicationTool = deleteApplicationTool
 export const ashbyGetApplicationTool = getApplicationTool
 export const ashbyGetCandidateTool = getCandidateTool
+export const ashbyGetFileTool = getFileTool
+export const ashbyGetInterviewBriefingTool = getInterviewBriefingTool
 export const ashbyGetJobPostingTool = getJobPostingTool
 export const ashbyGetJobTool = getJobTool
 export const ashbyGetOfferTool = getOfferTool

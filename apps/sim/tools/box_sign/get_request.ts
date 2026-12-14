@@ -1,4 +1,5 @@
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import type { BoxSignGetRequestParams, BoxSignResponse } from './types'
 import { SIGN_REQUEST_OUTPUT_PROPERTIES } from './types'
 
@@ -7,6 +8,7 @@ export const boxSignGetRequestTool: ToolConfig<BoxSignGetRequestParams, BoxSignR
   name: 'Box Sign Get Request',
   description: 'Get the details and status of a Box Sign request',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -29,7 +31,8 @@ export const boxSignGetRequestTool: ToolConfig<BoxSignGetRequestParams, BoxSignR
   },
 
   request: {
-    url: (params) => `https://api.box.com/2.0/sign_requests/${params.signRequestId}`,
+    url: (params) =>
+      `https://api.box.com/2.0/sign_requests/${safeUrlPathSegment(params.signRequestId, 'signRequestId')}`,
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

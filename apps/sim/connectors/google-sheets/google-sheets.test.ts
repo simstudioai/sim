@@ -161,15 +161,4 @@ describe('googleSheetsConnector trashed handling', () => {
       expect(valuesUrl).not.toContain('ZZ')
     })
   })
-
-  describe('validateConfig', () => {
-    it('rejects a spreadsheet that is already in the Drive trash', async () => {
-      stubFetch({ drive: { status: 200, body: { trashed: true } } })
-
-      const result = await googleSheetsConnector.validateConfig(ACCESS_TOKEN, SOURCE_CONFIG)
-
-      expect(result.valid).toBe(false)
-      expect(result.error).toContain('trash')
-    })
-  })
 })

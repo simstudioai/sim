@@ -84,7 +84,7 @@ export function PermissionAccessBoundary({
     return (
       <EmptyState
         title='Checking access'
-        description='Loading your organization access policy.'
+        description='Loading your permissions...'
         action={navigationAction}
       />
     )
@@ -115,7 +115,7 @@ export function PermissionAccessBoundary({
     return (
       <EmptyState
         title='Checking access'
-        description='Loading your organization access policy.'
+        description='Loading your permissions...'
         action={navigationAction}
       />
     )
@@ -153,7 +153,7 @@ export function PermissionAccessBoundary({
         discovery.data.enabled && entry?.state === 'requestable'
           ? entry.pendingRequestId
             ? 'Your request is pending.'
-            : 'Ask an administrator for access.'
+            : 'Ask an admin for access.'
           : entry?.state === 'requestable' && !discovery.data.enabled
             ? 'Access requests are paused for your organization.'
             : (entry?.reason ?? 'Your organization restricts this feature.')

@@ -1,18 +1,17 @@
-export { configDir, configPath, credentialsPath, telemetryStatePath } from './paths'
+export { configPath, credentialsPath } from './paths'
 export {
-  DEFAULT_ENDPOINT,
   DEFAULT_OUTPUT_FORMAT,
   DEFAULT_PROFILE,
   deleteProfile,
+  explicitWorkspaceSetting,
   FORBIDDEN_IN_VALUE,
+  isMachineFormat,
   listAuthenticationDependents,
   listProfiles,
-  normalizeEndpoint,
   normalizeWorkspaceId,
   OUTPUT_FORMATS,
   type OutputFormat,
   oauthIssuerForEndpoint,
-  PROFILE_NAME_PATTERN,
   ProfileConfigError,
   type ProfileOverrides,
   type ResolvedProfile,

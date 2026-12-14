@@ -8,12 +8,14 @@ import {
   parseThriveResponse,
 } from '@/tools/thrive/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const updateUserTool: ToolConfig<ThriveUpdateUserParams, ThriveUserResponse> = {
   id: 'thrive_update_user',
   name: 'Thrive Update User',
   description: 'Update an existing user in Thrive by ref. Only the fields provided are changed.',
   version: '1.0.0',
+  effect: 'write',
   oauth: THRIVE_CREDENTIAL_OAUTH,
 
   params: {
@@ -129,7 +131,7 @@ export const updateUserTool: ToolConfig<ThriveUpdateUserParams, ThriveUserRespon
 
   request: {
     url: (params) =>
-      `${getThriveBaseUrl(params.host, 'v2')}/users/ref/${encodeURIComponent(params.ref)}`,
+      `${getThriveBaseUrl(params.host, 'v2')}/users/ref/${safeUrlPathSegment(params.ref, 'ref', { allowSeparators: true })}`,
     method: 'PATCH',
     headers: (params) => getThriveHeaders(params.tenantId, params.apiKey),
     body: (params) => {
@@ -137,8 +139,8 @@ export const updateUserTool: ToolConfig<ThriveUpdateUserParams, ThriveUserRespon
       if (params.firstName !== undefined) body.firstName = params.firstName
       if (params.lastName !== undefined) body.lastName = params.lastName
       if (params.email !== undefined) body.email = params.email
-      if (params.loginMethod !== undefined) body.loginMethod = params.loginMethod
-      if (params.role !== undefined) body.role = params.role
+      if (params.loginMethod) body.loginMethod = params.loginMethod
+      if (params.role) body.role = params.role
       if (params.jobTitle !== undefined) body.jobTitle = params.jobTitle
       if (params.managerRef !== undefined) body.managerRef = params.managerRef
       if (params.startDate !== undefined) body.startDate = params.startDate

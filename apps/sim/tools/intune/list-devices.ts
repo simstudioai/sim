@@ -16,6 +16,7 @@ export const intuneListDevicesTool: ToolConfig<IntuneListDevicesParams, IntuneLi
     name: 'Microsoft Intune List Devices',
     description: 'Read one page of devices from Microsoft Intune',
     version: '1.0.0',
+    effect: 'read',
     oauth: { required: true, provider: 'microsoft-intune' },
     params: {
       ...INTUNE_AUTH_PARAMS,
@@ -29,13 +30,19 @@ export const intuneListDevicesTool: ToolConfig<IntuneListDevicesParams, IntuneLi
       },
     },
     request: {
-      url: (params) => buildIntuneCollectionUrl('managedDevices', params),
+      url: (params) =>
+        buildIntuneCollectionUrl('deviceManagement/managedDevices', params, params.filter),
       method: 'GET',
       headers: intuneHeaders,
       redirectPolicy: () => ({ mode: 'standard', sendCredentialsOnCrossOriginRedirect: false }),
     },
     transformResponse: async (response, _params, context) => {
-      const page = await readIntunePage(response, 'managedDevices', mapIntuneManagedDevice, context)
+      const page = await readIntunePage(
+        response,
+        'deviceManagement/managedDevices',
+        mapIntuneManagedDevice,
+        context
+      )
       return { success: true, output: { devices: page.items, nextLink: page.nextLink } }
     },
     outputs: {

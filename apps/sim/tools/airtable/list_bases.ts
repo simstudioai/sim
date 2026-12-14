@@ -7,6 +7,7 @@ export const airtableListBasesTool: ToolConfig<AirtableListBasesParams, Airtable
     name: 'Airtable List Bases',
     description: 'List all bases the authenticated user has access to',
     version: '1.0.0',
+    effect: 'read',
 
     oauth: {
       required: true,
@@ -74,7 +75,8 @@ export const airtableListBasesTool: ToolConfig<AirtableListBasesParams, Airtable
             name: { type: 'string', description: 'Base name' },
             permissionLevel: {
               type: 'string',
-              description: 'Permission level (none, read, comment, edit, create)',
+              description:
+                'Permission level (none, read, comment, edit, create, interfaceOnly, permissionSetOnly)',
             },
           },
         },

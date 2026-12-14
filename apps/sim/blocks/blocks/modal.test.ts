@@ -50,4 +50,12 @@ describe('ModalBlock', () => {
     expect(params).not.toHaveProperty('temperature')
     expect(params).not.toHaveProperty('topP')
   })
+
+  it("keeps the model's function URL on an agent tool call", () => {
+    const modelArgs = { url: 'https://ws--app-fn.modal.run', method: 'GET' }
+
+    const params = { ...modelArgs, ...buildParams(modelArgs, { operation: 'call_function' }) }
+
+    expect(params.url).toBe('https://ws--app-fn.modal.run')
+  })
 })

@@ -79,7 +79,7 @@ export function SelectorInput({
 
   if (!selectorKey) {
     const serviceId = subBlock.serviceId || 'unknown'
-    return <InlineNotice message={`Selector not supported for service: ${serviceId}`} />
+    return <InlineNotice message={`Not available for ${serviceId}`} />
   }
 
   return (

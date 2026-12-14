@@ -15,7 +15,7 @@ export interface GitLabSourcePolicy {
   plannerCanReadCode: boolean
 }
 
-export class GitLabUnsupportedPermissionPolicyError extends Error {
+class GitLabUnsupportedPermissionPolicyError extends Error {
   constructor(reason: string) {
     super(`GitLab source permissions cannot be mirrored: ${reason}`)
     this.name = 'GitLabUnsupportedPermissionPolicyError'

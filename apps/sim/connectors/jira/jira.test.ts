@@ -271,7 +271,6 @@ describe('Jira member project permissions', () => {
     errorMessages: ["The value 'ENG' does not exist for the field 'project'."],
     errors: {},
   }
-  const _supportIssue = (id: string) => issue(id, { project: { id: '20000', key: 'SUPPORT' } })
 
   it('confirms whole-source access loss only after every project has explicitly denied access', async () => {
     fetchMock

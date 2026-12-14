@@ -15,8 +15,9 @@
       "includeEntryExports": false,
       "entry": ["scripts/**/*.{ts,tsx}", "vitest.shared.ts"],
       "paths": { "@/*": ["./apps/sim/*"] },
-      // This alias selects the native tsc binary; see check-native-typecheck.ts.
-      "ignoreDependencies": ["@typescript/native"]
+      // Binaries scripts spawn through localBin, which knip cannot trace: the native tsc
+      // (check-native-typecheck.ts) and oxlint (check-explicit-any.ts).
+      "ignoreDependencies": ["@typescript/native", "oxlint"]
     },
     "apps/sim": {
       "includeEntryExports": false,
@@ -48,6 +49,8 @@
         "scripts/**/*.{ts,tsx}",
         "**/*.integration.ts",
         "vitest.integration.setup.ts",
+        // Vitest loads the unit-test runner by path from `test.runner`.
+        "vitest.runner.ts",
         // Spawned worker and assets bundled/loaded by filename.
         "lib/execution/isolated-vm-worker.cjs",
         // The worker host runs as its own process (`node isolated-vm-host.cjs`).
@@ -136,16 +139,20 @@
     },
     "apps/desktop": {
       "includeEntryExports": false,
-      // scripts/build.ts and e2e/updater.spec.ts supply these to esbuild by path; the nested
-      // Playwright run in e2e/check-report.spec.ts loads worker-restart.ts through its config.
+      // scripts/build.ts and e2e/updater.spec.ts supply these to esbuild by path.
       "entry": [
         "src/main/index.ts",
         "src/preload/*.ts",
         "src/preload/browser/index.ts",
-        "src/renderer/*/index.tsx",
+        "src/renderer/*/index.{ts,tsx}",
+        "src/renderer/recorder/worklet.ts",
         "scripts/*.ts",
+        // run.ts copies app/ whole into the Electron app it builds.
+        "scripts/capture-test/run.ts",
+        "scripts/capture-test/app/*.{cjs,js}",
         "e2e/fixtures/updater.ts",
-        "e2e/fixtures/worker-restart.ts",
+        // apps/sim's recorder.integration.ts runs build.ts, which bundles the rest by path.
+        "e2e/recorder-host/*.{ts,cjs}",
         // The native permission test launches this Electron fixture by filename.
         "native/computer-use/tests/electron-fixture/*.cjs"
       ],
@@ -172,7 +179,9 @@
         "scripts/*.ts",
         "script-migrations/*.ts",
         "**/*.integration.ts",
-        "vitest.integration.setup.ts"
+        "vitest.integration.setup.ts",
+        // vitest.shared.ts names it as every integration run's globalSetup.
+        "testing/worker-databases.ts"
       ],
       // Integration tests spawn `bun <script>` with an explicit cwd (this package, or apps/sim
       // for backfill-projects.ts); knip resolves the path from the test file's own directory.
@@ -197,6 +206,31 @@
       "entry": ["src/index.ts", "src/runtime.ts", "scripts/*.ts"]
     },
     "packages/sim-setup": { "includeEntryExports": false },
+    // Entry exports stay checked, so a `./codegen` export nothing in the monorepo imports fails.
+    // Exempt: `core.d.ts` and `workspace/*.d.ts`, the authoring surface workflow files outside
+    // this monorepo import (the CLI writes them next to those files as `CORE_DTS` and
+    // `WORKSPACE_SDK_DTS`), so no workspace imports them. `test/examples`, `test/negative` and `test/core` are type-check fixtures whose
+    // default export is the workflow: nothing imports them, because `test/typecheck-project.ts`
+    // globs them into a tsconfig that a test runs tsgo against. `cookbook/examples/*.ts` are
+    // the examples the CLI writes as text (`COOKBOOK_EXAMPLES`), type-checked by apps/sim's real-catalog test;
+    // `cookbook/workspace/**` is the example workspace directory it writes as `WORKSPACE_COOKBOOK`
+    // (its `tools/*.js` is custom tool code, which runs in a sandbox, not as a module).
+    "packages/workflow-sdk": {
+      "entry": [
+        "scripts/*.ts",
+        "cookbook/examples/*.ts",
+        "cookbook/workspace/**/*.{ts,js}",
+        "test/core/*.ts",
+        "test/examples/*.ts",
+        "test/negative/*.ts"
+      ],
+      "ignoreIssues": {
+        "src/core.d.ts": ["exports", "types"],
+        "src/workspace/*.d.ts": ["exports", "types"],
+        "cookbook/**": ["exports"],
+        "test/{core,examples,negative}/*.ts": ["exports"]
+      }
+    },
     // This shared config is consumed by apps that own the Next dependency.
     "packages/tsconfig": { "ignoreUnresolved": ["next"] }
   }

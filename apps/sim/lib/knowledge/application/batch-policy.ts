@@ -1,6 +1,5 @@
 import {
   type BatchExecutionResult,
-  type BatchTerminalFailure,
   requireBoundedResourceSelection,
   rethrowBatchTerminalFailure,
 } from '@/lib/core/application/batch-policy'
@@ -27,8 +26,6 @@ export const BULK_DELETE_KNOWLEDGE_BASES_COST_POLICY = {
   execution: 'sequential_best_effort',
 } as const
 
-/** Domain names for the shared batch shapes, so call sites read in knowledge terms. */
-export type KnowledgeBatchTerminalFailure = BatchTerminalFailure
 export type KnowledgeBatchExecutionResult = BatchExecutionResult
 
 /**

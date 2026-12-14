@@ -6,6 +6,7 @@ import {
   contextDevJsonHeaders,
   extractCreditMetadata,
   parseContextDevResponse,
+  timeoutOpts,
 } from '@/tools/context_dev/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -15,6 +16,7 @@ export const contextDevExtractTool: ToolConfig<ContextDevExtractParams, ContextD
     name: 'Context.dev Extract',
     description: 'Crawl a website and extract structured data matching a provided JSON schema.',
     version: '1.0.0',
+    effect: 'read',
 
     hosting: contextDevHosting<ContextDevExtractParams>(),
 
@@ -104,7 +106,7 @@ export const contextDevExtractTool: ToolConfig<ContextDevExtractParams, ContextD
         if (params.maxDepth != null) body.maxDepth = params.maxDepth
         if (params.maxAgeMs != null) body.maxAgeMs = params.maxAgeMs
         if (params.stopAfterMs != null) body.stopAfterMs = params.stopAfterMs
-        if (params.timeoutMS != null) body.timeoutMS = params.timeoutMS
+        body.timeoutOpts = timeoutOpts(params.timeoutMS)
         return body
       },
     },

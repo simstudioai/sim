@@ -14,7 +14,7 @@ import type {
  */
 
 /** How a connector authenticates against its source. */
-export type CatalogConnectorAuth =
+type CatalogConnectorAuth =
   | { mode: 'oauth'; provider: string; requiredScopes?: string[] }
   | {
       mode: 'apiKey'
@@ -40,7 +40,7 @@ export type CatalogConnectorAuth =
  *   `mode` says which half a field is: `basic` is the picker, `advanced` the
  *   manual entry.
  */
-export interface CatalogConnectorConfigField {
+interface CatalogConnectorConfigField {
   id: string
   title: string
   type: 'short-input' | 'dropdown' | 'selector'
@@ -60,7 +60,7 @@ export interface CatalogConnectorConfigField {
 }
 
 /** A tag slot a connector populates on the documents it syncs. */
-export interface CatalogConnectorTagDefinition {
+interface CatalogConnectorTagDefinition {
   id: string
   displayName: string
   fieldType: 'text' | 'number' | 'date' | 'boolean'
@@ -156,7 +156,7 @@ export function projectConnectorType(
     description: meta.description,
     version: meta.version,
     auth: projectAuth(meta.auth),
-    configFields: meta.configFields.map(projectConfigField),
+    configFields: meta.configFields.filter((field) => !field.searchOnly).map(projectConfigField),
     supportsIncrementalSync: meta.supportsIncrementalSync === true,
     tagDefinitions: (meta.tagDefinitions ?? []).map(projectTagDefinition),
   }

@@ -1,8 +1,11 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { auth } from '@/lib/auth'
+import { auth, enforceTwoFactorRequirement } from '@/lib/auth'
+import { isSsoEnabled } from '@/lib/core/config/env-flags'
+import { getOAuthProviderStatus } from '@/app/(auth)/components/oauth-provider-checker'
 import { AuthorizeHandoff } from '@/app/(site)/desktop/auth/authorize-handoff'
+import { ProviderSignIn } from '@/app/(site)/desktop/auth/provider-sign-in'
 import {
   buildDesktopAuthPath,
   isValidHandoffState,
@@ -49,14 +52,35 @@ export default async function DesktopAuthPage({ searchParams }: DesktopAuthPageP
     return <InvalidRequest />
   }
 
-  // Force a DB-backed session read (bypass the cookie cache). A cache-only
-  // session can outlive its DB row after a sign-out/revoke; a fresh read
-  // sends the user to re-login instead of rendering a confirm screen whose
-  // token mint is doomed to fail.
+  // A database read even if the session cookie cache is turned back on, so a
+  // revoked session goes to sign-in instead of a confirm screen whose token
+  // mint is doomed to fail.
   const hdrs = await headers()
-  const session = await auth.api.getSession({ headers: hdrs, query: { disableCookieCache: true } })
+  const session = await enforceTwoFactorRequirement(
+    await auth.api.getSession({ headers: hdrs, query: { disableCookieCache: true } })
+  )
   if (!session?.user) {
-    redirect(`/login?callbackUrl=${encodeURIComponent(buildDesktopAuthPath(state, port))}`)
+    const callbackUrl = buildDesktopAuthPath(state, port)
+    // The app passes along the sign-in method the user already picked there,
+    // so the browser does not ask again. Anything unknown or unavailable falls
+    // back to the full login page.
+    const provider = params.provider
+    if (provider === 'sso' && isSsoEnabled) {
+      redirect(`/sso?callbackUrl=${encodeURIComponent(callbackUrl)}`)
+    }
+    if (provider === 'google' || provider === 'github' || provider === 'microsoft') {
+      const { googleAvailable, githubAvailable, microsoftAvailable } =
+        await getOAuthProviderStatus()
+      const available = {
+        google: googleAvailable,
+        github: githubAvailable,
+        microsoft: microsoftAvailable,
+      }
+      if (available[provider]) {
+        return <ProviderSignIn provider={provider} callbackURL={callbackUrl} />
+      }
+    }
+    redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
   }
 
   return <AuthorizeHandoff state={state} port={port} email={session.user.email} />

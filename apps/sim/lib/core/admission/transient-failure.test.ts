@@ -3,7 +3,6 @@ import {
   ADMISSION_ERROR_CODE,
   ADMISSION_RETRY_AFTER_SECONDS,
   classifyTransientAdmissionFailure,
-  getReservationDenialDescriptor,
 } from '@/lib/core/admission/transient-failure'
 
 describe('classifyTransientAdmissionFailure', () => {
@@ -67,28 +66,4 @@ describe('classifyTransientAdmissionFailure', () => {
   ])('does not classify $name failures', ({ failure }) => {
     expect(classifyTransientAdmissionFailure(failure)).toBeNull()
   })
-})
-
-describe('getReservationDenialDescriptor', () => {
-  it.each([
-    [
-      'payer_concurrency',
-      ADMISSION_ERROR_CODE.RESERVATION_CONCURRENCY,
-      429,
-      true,
-      ADMISSION_RETRY_AFTER_SECONDS,
-    ],
-    ['payer_headroom', ADMISSION_ERROR_CODE.RESERVATION_PAYER_HEADROOM, 402, false, undefined],
-    ['member_headroom', ADMISSION_ERROR_CODE.RESERVATION_MEMBER_HEADROOM, 402, false, undefined],
-  ] as const)(
-    'maps %s to stable admission metadata',
-    (reason, code, statusCode, retryable, retryAfterSeconds) => {
-      expect(getReservationDenialDescriptor(reason)).toEqual({
-        code,
-        statusCode,
-        retryable,
-        ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
-      })
-    }
-  )
 })

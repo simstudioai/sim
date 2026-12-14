@@ -18,6 +18,7 @@ export const catalogEntriesListTool: ToolConfig<
   description:
     'List the entries of a catalog type in incident.io — for example every service, team, or customer recorded in the catalog',
   version: '1.0.0',
+  effect: 'read',
   oauth: INCIDENTIO_CREDENTIAL_OAUTH,
 
   params: {
@@ -38,7 +39,7 @@ export const catalogEntriesListTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of results per page (e.g., 10, 25, 50). Default: 25',
+      description: 'Number of results per page (e.g., 10, 25, 50; max 250). Default: 25',
     },
     after: {
       type: 'string',

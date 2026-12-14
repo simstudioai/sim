@@ -1,4 +1,3 @@
-import type { Edge } from '@xyflow/react'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import type { AsyncExecutionCorrelation } from '@/lib/core/async-jobs/types'
 import type { ParentIteration, SerializableExecutionState } from '@/executor/execution/types'
@@ -12,29 +11,6 @@ import type { ResolvedSecretTraceProvenanceV1 } from '@/executor/utils/resolved-
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 export type { WorkflowState }
-export type WorkflowEdge = Edge
-
-export interface PricingInfo {
-  input: number
-  output: number
-  cachedInput?: number
-  updatedAt: string
-}
-
-export interface TokenUsage {
-  input: number
-  output: number
-  total: number
-}
-
-export interface CostBreakdown {
-  input: number
-  output: number
-  total: number
-  tokens: TokenUsage
-  model: string
-  pricing: PricingInfo
-}
 
 export interface ToolCall {
   name: string
@@ -68,14 +44,7 @@ export interface ExecutionTrigger {
   timestamp: string
 }
 
-export interface ExecutionStatus {
-  status: 'running' | 'completed' | 'failed' | 'cancelled'
-  startedAt: string
-  endedAt?: string
-  durationMs?: number
-}
-
-export const EXECUTION_FINALIZATION_PATHS = [
+const EXECUTION_FINALIZATION_PATHS = [
   'completed',
   'fallback_completed',
   'force_failed',
@@ -259,7 +228,7 @@ export interface CompletedWorkflowExecutionLog extends WorkflowExecutionLog {
   persistedStatus: PersistedWorkflowExecutionStatus
 }
 
-export type TokenInfo = BlockTokens
+type TokenInfo = BlockTokens
 
 export interface ProviderTiming {
   duration: number
@@ -296,6 +265,12 @@ export interface TraceSpan {
   output?: Record<string, unknown>
   childWorkflowSnapshotId?: string
   childWorkflowId?: string
+  /**
+   * The deployment version a child workflow call ran, on a workflow block's span or a
+   * `workflow_executor` Agent tool span. Absent for draft children and custom blocks. It names the
+   * stored version, not later variable edits or block migrations applied when it was loaded.
+   */
+  childDeploymentVersionId?: string
   /**
    * For a custom-block span: the child run's own execution id, in the SOURCE
    * workspace. Only this opaque handle is persisted — the child's spans are

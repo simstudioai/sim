@@ -7,8 +7,11 @@ const mutationHook = () => vi.fn((..._args: unknown[]): unknown => createMutatio
 /**
  * Controllable mock functions for `@/hooks/queries/organization-accounts`.
  *
- * Query hooks (`usePersonalOrganizationAccounts`, `useOrganizationAccounts`, `useOrganizationDatabricksSetup`,
- * `useWorkspaceOrganizationAccounts`, `useOrganizationAccountWorkspaceAccess`) return a fresh {@link createQueryResultMock} (not-yet-fetched:
+ * Query hooks (`useOrganizationAccounts`, `useOrganizationDatabricksSetup`,
+ * `useWorkspaceOrganizationAccounts`, `useOrganizationAccountWorkspaceAccess`,
+ * `useOrganizationAccountWorkspaceSearch`,
+ * `usePersonalOrganizationAccounts`, `useOrganizationConnectionRequestPolicy`,
+ * `useOrganizationAccountPeople`) return a fresh {@link createQueryResultMock} (not-yet-fetched:
  * `data: undefined`, `isPending: true`). Every mutation hook returns a fresh
  * {@link createMutationResultMock} (`idle`, no-op `mutate`/`reset`, `mutateAsync` resolves
  * `undefined`). Results are fresh per call, so to assert on `mutate` give the hook a stable
@@ -33,7 +36,11 @@ export const organizationAccountsQueriesMockFns = {
   mockUseConnectOrganizationAccount: mutationHook(),
   mockUseWorkspaceOrganizationAccounts: queryHook(),
   mockUseOrganizationAccountWorkspaceAccess: queryHook(),
+  mockUseOrganizationAccountWorkspaceSearch: queryHook(),
   mockUseUpdateOrganizationAccountWorkspaceAccess: mutationHook(),
+  mockUseOrganizationConnectionRequestPolicy: queryHook(),
+  mockUseUpdateOrganizationConnectionRequestPolicy: mutationHook(),
+  mockUseOrganizationAccountPeople: queryHook(),
   mockUseInviteOrganizationAccountPeople: mutationHook(),
   mockUseResendOrganizationAccountInvitation: mutationHook(),
   mockUseRevokeOrganizationAccountEnrollment: mutationHook(),
@@ -72,8 +79,15 @@ export const organizationAccountsQueriesMock = {
     organizationAccountsQueriesMockFns.mockUseWorkspaceOrganizationAccounts,
   useOrganizationAccountWorkspaceAccess:
     organizationAccountsQueriesMockFns.mockUseOrganizationAccountWorkspaceAccess,
+  useOrganizationAccountWorkspaceSearch:
+    organizationAccountsQueriesMockFns.mockUseOrganizationAccountWorkspaceSearch,
   useUpdateOrganizationAccountWorkspaceAccess:
     organizationAccountsQueriesMockFns.mockUseUpdateOrganizationAccountWorkspaceAccess,
+  useOrganizationConnectionRequestPolicy:
+    organizationAccountsQueriesMockFns.mockUseOrganizationConnectionRequestPolicy,
+  useUpdateOrganizationConnectionRequestPolicy:
+    organizationAccountsQueriesMockFns.mockUseUpdateOrganizationConnectionRequestPolicy,
+  useOrganizationAccountPeople: organizationAccountsQueriesMockFns.mockUseOrganizationAccountPeople,
   useInviteOrganizationAccountPeople:
     organizationAccountsQueriesMockFns.mockUseInviteOrganizationAccountPeople,
   useResendOrganizationAccountInvitation:

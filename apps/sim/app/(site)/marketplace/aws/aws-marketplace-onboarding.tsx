@@ -8,6 +8,7 @@ import { AuthSelect } from '@sim/emcn-auth/select'
 import { AuthTag } from '@sim/emcn-auth/tag'
 import { AuthTextLink } from '@sim/emcn-auth/text-link'
 import { formatDate } from '@sim/utils/formatting'
+import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { useRouter } from 'next/navigation'
 import type { AwsMarketplaceClaim } from '@/lib/api/contracts/aws-marketplace'
 import { client, useSession } from '@/lib/auth/client'
@@ -19,7 +20,6 @@ import {
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { InviteLayout, InviteStatusCard } from '@/app/(site)/invite/components'
-import { useBrandConfig } from '@/ee/whitelabeling'
 import {
   useAwsMarketplaceClaim,
   useAwsMarketplaceLicenses,
@@ -38,7 +38,7 @@ const REGISTRATION_ERROR_COPY: Record<
   'no-subscription': {
     title: 'No active subscription found',
     description:
-      'AWS Marketplace has no active Sim subscription for this AWS account. Subscribe to Sim in AWS Marketplace, then choose Set up your account to return here.',
+      'This AWS account has no active Sim subscription. Subscribe in AWS Marketplace, then choose Set up your account.',
   },
   'not-started': {
     title: 'Your agreement has not started',
@@ -51,7 +51,7 @@ const REGISTRATION_ERROR_COPY: Record<
   },
   unavailable: {
     title: 'AWS Marketplace is not responding',
-    description: `We could not confirm your subscription with AWS. Try again in a few minutes: ${RESTART_FROM_AWS}`,
+    description: `Try again in a few minutes. ${RESTART_FROM_AWS}`,
   },
 }
 
@@ -71,16 +71,12 @@ function authLink(path: '/login' | '/signup'): string {
   })
 }
 
-interface SupportContactProps {
-  supportEmail: string | undefined
-}
-
 /** AWS requires support contact options on the fulfillment landing page. */
-function SupportContact({ supportEmail }: SupportContactProps) {
-  if (!supportEmail) return null
+function SupportContact() {
   return (
     <p className='au:text-center au:text-sm'>
-      Questions? Email <AuthTextLink href={`mailto:${supportEmail}`}>{supportEmail}</AuthTextLink>
+      Questions? Email{' '}
+      <AuthTextLink href={`mailto:${SIM_SUPPORT_EMAIL}`}>{SIM_SUPPORT_EMAIL}</AuthTextLink>
     </p>
   )
 }
@@ -163,9 +159,8 @@ export function AwsMarketplaceOnboarding({
   const claimQuery = useAwsMarketplaceClaim(registrationError ? null : viewerId)
   const linkLicense = useLinkAwsMarketplaceLicense()
   const registerToAccount = useRegisterAwsMarketplaceLicenseToAccount()
-  const { supportEmail } = useBrandConfig()
-  const supportContact = <SupportContact supportEmail={supportEmail} />
-  const returnHome = { label: 'Return to Home', onClick: () => router.push('/') }
+  const supportContact = <SupportContact />
+  const returnHome = { label: 'Return home', onClick: () => router.push('/') }
 
   /** A revoked session's cookie would send `/login` straight to the app, losing the way back. */
   const goToAuth = async (path: '/login' | '/signup') => {
@@ -261,7 +256,7 @@ export function AwsMarketplaceOnboarding({
       <InviteLayout>
         <InviteStatusCard
           type='error'
-          title='Could not load your subscription'
+          title='Failed to load your subscription'
           description={claimQuery.error.message}
           details={supportContact}
           actions={[{ label: 'Try again', onClick: () => claimQuery.refetch() }, returnHome]}
@@ -281,7 +276,7 @@ export function AwsMarketplaceOnboarding({
         <InviteStatusCard
           type='warning'
           title='This subscription is already linked'
-          description='It is linked to an organization, and a subscription stays with one organization.'
+          description='A subscription can be linked to only one organization.'
           details={
             <div className='au:w-full au:space-y-2 au:text-center au:text-sm'>
               {claim.organizationId && (
@@ -476,7 +471,7 @@ function ClaimCard({
             </AuthField>
             {saveContact.isSuccess && claim.status === 'pending' && (
               <AuthFormMessage type='info'>
-                We saved your details. AWS is still confirming your subscription.
+                Details saved. AWS is still confirming your subscription.
               </AuthFormMessage>
             )}
             {(error ?? saveContact.error?.message) && (

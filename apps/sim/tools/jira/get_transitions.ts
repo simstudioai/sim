@@ -1,3 +1,4 @@
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { JiraGetTransitionsParams, JiraGetTransitionsResponse } from '@/tools/jira/types'
 import { TIMESTAMP_OUTPUT } from '@/tools/jira/types'
 import { getJiraCloudId, parseAtlassianErrorMessage } from '@/tools/jira/utils'
@@ -17,6 +18,7 @@ export const jiraGetTransitionsTool: ToolConfig<
   description:
     'Get the workflow transitions available for an issue in its current status. Use the returned transition IDs with the Transition Issue operation.',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -67,13 +69,16 @@ export const jiraGetTransitionsTool: ToolConfig<
 
   transformResponse: async (response: Response, params?: JiraGetTransitionsParams) => {
     const fetchTransitions = async (cloudId: string) => {
-      const transitionsResponse = await fetch(buildTransitionsUrl(cloudId, params!.issueKey), {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${params!.accessToken}`,
-        },
-      })
+      const transitionsResponse = await outboundFetch(
+        buildTransitionsUrl(cloudId, params!.issueKey),
+        {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${params!.accessToken}`,
+          },
+        }
+      )
 
       if (!transitionsResponse.ok) {
         const errorText = await transitionsResponse.text()

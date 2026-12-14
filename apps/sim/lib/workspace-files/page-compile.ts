@@ -1,7 +1,7 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { truncate } from '@sim/utils/string'
 import { JSON_SCHEMA, load } from 'js-yaml'
-import { marked } from 'marked'
+import { Marked } from 'marked'
 import { z } from 'zod'
 import {
   createYamlExpansionBudget,
@@ -206,8 +206,14 @@ function escapeHtml(value: string): string {
     .replaceAll('"', '&quot;')
 }
 
+/**
+ * A parser of this module's own, not the `marked` singleton: the rich editor's Markdown engine
+ * registers tokenizers on the singleton that this renderer has no output for.
+ */
+const pageMarkdown = new Marked()
+
 function renderMarkdown(markdown: string): string {
-  return marked.parse(markdown, { gfm: true, async: false }) as string
+  return pageMarkdown.parse(markdown, { gfm: true, async: false }) as string
 }
 
 /**
@@ -216,7 +222,7 @@ function renderMarkdown(markdown: string): string {
  * because the text is escaped BEFORE the inline pass.
  */
 function renderInlineMarkdown(text: string): string {
-  return marked.parseInline(escapeHtml(text), { gfm: true, async: false }) as string
+  return pageMarkdown.parseInline(escapeHtml(text), { gfm: true, async: false }) as string
 }
 
 const SIM_RESOURCE_ROUTES: Record<string, (workspaceId: string, id: string) => string> = {
@@ -277,7 +283,7 @@ function resolveSimFileLinks(html: string, owner: EditableFileOwner | undefined,
  * `data-sim-link` marks them so the preview sandbox can bridge clicks to the
  * app router instead of cancelling them.
  */
-export function resolveSimResourceLinks(html: string, workspaceId: string, baseUrl = ''): string {
+function resolveSimResourceLinks(html: string, workspaceId: string, baseUrl = ''): string {
   return resolveSimFileLinks(
     html,
     { entityType: 'workspace', entityId: workspaceId },

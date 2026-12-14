@@ -37,11 +37,34 @@ export interface ZendeskSearchResponse {
   }
 }
 
+/**
+ * The export endpoint takes the object type only from `filter[type]` and rejects a query that
+ * also names one, so a `type:` or `-type:` keyword is removed (`ticket_type:` and other keywords are kept).
+ * @see https://developer.zendesk.com/api-reference/ticketing/ticket-management/search/#export-search-results
+ */
+function withoutTypeKeyword(query: string): string {
+  const terms: string[] = []
+  let term = ''
+  let inQuotes = false
+  for (const char of query) {
+    if (char === '"') inQuotes = !inQuotes
+    if (!inQuotes && /\s/.test(char)) {
+      if (term) terms.push(term)
+      term = ''
+      continue
+    }
+    term += char
+  }
+  if (term) terms.push(term)
+  return terms.filter((t) => !/^-?type:/i.test(t)).join(' ')
+}
+
 export const zendeskSearchTool: ToolConfig<ZendeskSearchParams, ZendeskSearchResponse> = {
   id: 'zendesk_search',
   name: 'Search Zendesk',
   description: 'Unified search across tickets, users, and organizations in Zendesk',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: ZENDESK_CREDENTIAL_OAUTH,
 
@@ -70,7 +93,7 @@ export const zendeskSearchTool: ToolConfig<ZendeskSearchParams, ZendeskSearchRes
       required: true,
       visibility: 'user-or-llm',
       description:
-        'Search query string using Zendesk search syntax (e.g., "type:ticket status:open")',
+        'Search query string using Zendesk search syntax (e.g., "status:open priority:urgent"). The resource type comes from filterType; a "type:" keyword in the query is dropped',
     },
     filterType: {
       type: 'string',
@@ -82,7 +105,7 @@ export const zendeskSearchTool: ToolConfig<ZendeskSearchParams, ZendeskSearchRes
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Results per page as a number string (default: "100", max: "100")',
+      description: 'Results per page as a number string (max: "1000"; Zendesk recommends "100")',
     },
     pageAfter: {
       type: 'string',
@@ -95,7 +118,7 @@ export const zendeskSearchTool: ToolConfig<ZendeskSearchParams, ZendeskSearchRes
   request: {
     url: (params) => {
       const queryParams = new URLSearchParams()
-      queryParams.append('query', params.query)
+      queryParams.append('query', withoutTypeKeyword(params.query))
       queryParams.append('filter[type]', params.filterType)
       appendCursorPaginationParams(queryParams, params)
 

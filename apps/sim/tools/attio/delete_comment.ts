@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import type { AttioDeleteCommentParams, AttioDeleteCommentResponse } from './types'
 
 const logger = createLogger('AttioDeleteComment')
@@ -12,6 +13,7 @@ export const attioDeleteCommentTool: ToolConfig<
   name: 'Attio Delete Comment',
   description: 'Delete a comment in Attio (if head of thread, deletes entire thread)',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -34,7 +36,8 @@ export const attioDeleteCommentTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `https://api.attio.com/v2/comments/${params.commentId.trim()}`,
+    url: (params) =>
+      `https://api.attio.com/v2/comments/${safeUrlPathSegment(params.commentId, 'commentId')}`,
     method: 'DELETE',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

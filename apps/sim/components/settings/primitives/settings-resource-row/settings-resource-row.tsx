@@ -12,7 +12,7 @@ import { RESOURCE_TILE_BASE, RESOURCE_TILE_PLAIN } from '@/components/resource-t
  * tile/text chrome per consumer. The tile force-sizes any `<svg>`/`<img>` it
  * contains to 20px, so callers pass their raw icon node without pre-sizing it.
  */
-interface SettingsResourceRowProps {
+interface SettingsResourceRowBaseProps {
   /**
    * Icon node centered in the tile; a `<svg>` or `<img>` is normalized to 20px. Omit it for rows whose resource has no
    * identity glyph (an API key, a permission group) — the row then leads with text.
@@ -46,14 +46,6 @@ interface SettingsResourceRowProps {
    */
   badge?: ReactNode
   /**
-   * Makes the whole row activatable via a control with a stretched hit area. `trailing`
-   * stacks above it, so interactive trailing controls (menus, chips) keep
-   * working — never nest an interactive `trailing` inside a caller-supplied
-   * wrapper `<button>`, which is invalid HTML.
-   */
-  onClick?: () => void
-  /** Accessible name for the activatable cluster. Required alongside `onClick`. */
-  clickLabel?: string
   /**
    * Drops the row's `-mx-2` bleed and padding. For a row that is not in a list —
    * a detail heading — or one inside a fixed-height `overflow-y-auto` box, where
@@ -61,6 +53,16 @@ interface SettingsResourceRowProps {
    */
   flush?: boolean
 }
+
+/**
+ * How the row activates: `onClick` renders a button whose hit area stretches under `trailing`, so
+ * never wrap the row in a `<button>`. An activatable row names its control with `clickLabel`.
+ */
+type SettingsResourceRowActivation =
+  | { clickLabel: string; onClick: () => void }
+  | { clickLabel?: undefined; onClick?: undefined }
+
+type SettingsResourceRowProps = SettingsResourceRowBaseProps & SettingsResourceRowActivation
 
 /** The one navigation chevron for every settings resource row. */
 export const RESOURCE_ROW_ARROW_CLASSES = 'size-4 shrink-0 text-[var(--text-icon)]'

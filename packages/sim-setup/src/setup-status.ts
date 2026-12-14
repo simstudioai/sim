@@ -1,5 +1,6 @@
 import {
   type EnvCapabilityValues,
+  getRedisConfigurationError,
   hasEnvCapabilityValue,
 } from '@sim/deployment-config/env-capabilities'
 import {
@@ -14,17 +15,23 @@ import {
 } from './capability-status'
 import { REQUIRED_APP_KEYS } from './checks'
 import { type ConfigurationSource, discoverConfigurationSources } from './configuration-sources'
-import { isPlaceholder, isUsableSecret } from './env-files'
+import { isPlaceholder, isUsableSecret, SECRET_KEYS, URL_KEYS } from './env-files'
 import { glyph, theme } from './theme'
 
 type FeatureStatus = EnvCapabilityFeatureStatuses[keyof EnvCapabilityFeatureStatuses]
 
 interface CoreConfigurationIssue {
   key: (typeof REQUIRED_APP_KEYS)[number]
-  reason: 'missing' | 'placeholder' | 'invalid secret' | 'invalid URL'
+  reason:
+    | 'missing'
+    | 'placeholder'
+    | 'invalid secret'
+    | 'invalid URL'
+    | 'invalid Redis configuration'
+  detail?: string
 }
 
-export type SetupStatusSource = Omit<ConfigurationSource, 'values'>
+type SetupStatusSource = Omit<ConfigurationSource, 'values'>
 
 export interface SetupStatusReport {
   source: SetupStatusSource
@@ -35,8 +42,7 @@ export interface SetupStatusReport {
   failed: boolean
 }
 
-const SECRET_KEYS = new Set(['BETTER_AUTH_SECRET', 'ENCRYPTION_KEY', 'INTERNAL_API_SECRET'])
-const URL_KEYS = new Set(['DATABASE_URL', 'BETTER_AUTH_URL', 'NEXT_PUBLIC_APP_URL'])
+const GENERATED_KEYS = new Set<string>(SECRET_KEYS)
 const FEATURE_ORDER: readonly SetupStatusFeatureId[] = SETUP_FEATURES.flatMap((feature) =>
   feature.id === 'chat' || feature.id === 'integration' ? [] : [feature.id]
 )
@@ -55,13 +61,18 @@ function inspectCoreConfiguration(values: EnvCapabilityValues): CoreConfiguratio
       issues.push({ key, reason: 'missing' })
     } else if (value && isPlaceholder(value)) {
       issues.push({ key, reason: 'placeholder' })
-    } else if (value && SECRET_KEYS.has(key) && !isUsableSecret(key, value)) {
+    } else if (value && GENERATED_KEYS.has(key) && !isUsableSecret(key, value)) {
       issues.push({ key, reason: 'invalid secret' })
     } else if (value && URL_KEYS.has(key)) {
       try {
         new URL(value)
       } catch {
         issues.push({ key, reason: 'invalid URL' })
+      }
+    } else if (key === 'REDIS_URL') {
+      const redisError = getRedisConfigurationError(values)
+      if (redisError) {
+        issues.push({ key, reason: 'invalid Redis configuration', detail: redisError })
       }
     }
   }
@@ -98,8 +109,6 @@ function featureDetail(feature: FeatureStatus): string {
       return feature.providerId ? titleCase(feature.providerId) : 'Not configured'
     case 'jobs':
       return feature.providerId === 'database' ? 'Database queue (default)' : 'Trigger.dev'
-    case 'cache':
-      return feature.providerId === 'database' ? 'Postgres (default)' : 'Redis'
     case 'knowledge':
       if (feature.providerId === 'local') return 'Local parser (default)'
       if (feature.providerId === 'azure-mistral') return 'Azure Mistral OCR'
@@ -114,6 +123,7 @@ function featureDetail(feature: FeatureStatus): string {
             .join(' → ')
         : 'Not configured'
     case 'llm': {
+      if (feature.bedrockOnly) return 'AWS Bedrock only'
       const configured = Object.values(feature.pools)
         .filter((pool) => pool.state === 'configured')
         .map((pool) => `${titleCase(pool.id)} (${pool.effectiveKeyCount})`)
@@ -265,7 +275,7 @@ export function renderSetupStatusReport(report: SetupStatusReport): string {
     lines.push(` ${glyph.pass} All ${REQUIRED_APP_KEYS.length} required app values are present`)
   } else {
     for (const coreIssue of report.coreIssues) {
-      lines.push(` ${glyph.fail} ${coreIssue.key}: ${coreIssue.reason}`)
+      lines.push(` ${glyph.fail} ${coreIssue.key}: ${coreIssue.detail ?? coreIssue.reason}`)
     }
     for (const configurationIssue of source.configurationIssues ?? []) {
       lines.push(` ${glyph.fail} ${configurationIssue}`)

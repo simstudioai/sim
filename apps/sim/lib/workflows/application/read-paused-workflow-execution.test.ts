@@ -23,7 +23,7 @@ vi.mock('@/lib/workflows/executor/human-in-the-loop-manager', () => humanInTheLo
 
 import { readPausedWorkflowExecution } from '@/lib/workflows/application/read-paused-workflow-execution'
 
-const mockGetPausedExecutionDetail = humanInTheLoopManagerMockFns.mockGetPausedExecutionDetail
+const mockGetPausedExecutionView = humanInTheLoopManagerMockFns.mockGetPausedExecutionView
 
 const mockResolvePermission = workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission
 const mockResolveWorkflowContext =
@@ -64,7 +64,7 @@ describe('readPausedWorkflowExecution', () => {
   beforeEach(() => {
     mockResolvePermission.mockResolvedValue('read')
     mockResolveWorkflowContext.mockResolvedValue(workflowContext)
-    mockGetPausedExecutionDetail.mockResolvedValue(detail)
+    mockGetPausedExecutionView.mockResolvedValue(detail)
   })
 
   it.each(allowedPrincipals)(
@@ -77,7 +77,7 @@ describe('readPausedWorkflowExecution', () => {
 
       expect(result).toBe(detail)
       expect(mockResolveWorkflowContext).toHaveBeenCalledWith({ workflowId: 'workflow-1' })
-      expect(mockGetPausedExecutionDetail).toHaveBeenCalledWith({
+      expect(mockGetPausedExecutionView).toHaveBeenCalledWith({
         workflowId: 'workflow-1',
         executionId: 'execution-1',
       })
@@ -91,7 +91,7 @@ describe('readPausedWorkflowExecution', () => {
     })
 
     expect(mockResolvePermission.mock.invocationCallOrder[0]).toBeLessThan(
-      mockGetPausedExecutionDetail.mock.invocationCallOrder[0]
+      mockGetPausedExecutionView.mock.invocationCallOrder[0]
     )
   })
 
@@ -114,7 +114,7 @@ describe('readPausedWorkflowExecution', () => {
       })
     ).rejects.toMatchObject({ name: 'DelegatedServiceAuthorizationError' })
     expect(mockResolveWorkflowContext).not.toHaveBeenCalled()
-    expect(mockGetPausedExecutionDetail).not.toHaveBeenCalled()
+    expect(mockGetPausedExecutionView).not.toHaveBeenCalled()
   })
 
   it('rejects a disallowed principal before canonical lookup', async () => {
@@ -132,7 +132,7 @@ describe('readPausedWorkflowExecution', () => {
       })
     ).rejects.toMatchObject({ name: 'PrincipalKindAuthorizationError' })
     expect(mockResolveWorkflowContext).not.toHaveBeenCalled()
-    expect(mockGetPausedExecutionDetail).not.toHaveBeenCalled()
+    expect(mockGetPausedExecutionView).not.toHaveBeenCalled()
   })
 
   it('rejects a workspace key outside the canonical workspace before loading detail', async () => {
@@ -145,7 +145,7 @@ describe('readPausedWorkflowExecution', () => {
         input: { workflowId: 'workflow-1', executionId: 'execution-1' },
       })
     ).rejects.toMatchObject({ code: 'forbidden' })
-    expect(mockGetPausedExecutionDetail).not.toHaveBeenCalled()
+    expect(mockGetPausedExecutionView).not.toHaveBeenCalled()
   })
 
   it('rejects a session without current workspace access before loading detail', async () => {
@@ -157,7 +157,7 @@ describe('readPausedWorkflowExecution', () => {
         input: { workflowId: 'workflow-1', executionId: 'execution-1' },
       })
     ).rejects.toMatchObject({ name: 'NoWorkspaceAccessError' })
-    expect(mockGetPausedExecutionDetail).not.toHaveBeenCalled()
+    expect(mockGetPausedExecutionView).not.toHaveBeenCalled()
   })
 
   it('enforces the workspace personal-key policy before loading detail', async () => {
@@ -172,6 +172,6 @@ describe('readPausedWorkflowExecution', () => {
         input: { workflowId: 'workflow-1', executionId: 'execution-1' },
       })
     ).rejects.toMatchObject({ name: 'PersonalApiKeysDisabledError' })
-    expect(mockGetPausedExecutionDetail).not.toHaveBeenCalled()
+    expect(mockGetPausedExecutionView).not.toHaveBeenCalled()
   })
 })

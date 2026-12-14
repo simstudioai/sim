@@ -1,3 +1,4 @@
+import { githubRepoPath } from '@/tools/github/request-path'
 import type { GetReadmeParams, ReadmeResponse } from '@/tools/github/types'
 import { GITHUB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -8,6 +9,7 @@ export const getReadmeTool: ToolConfig<GetReadmeParams, ReadmeResponse> = {
   description:
     'Get the preferred README for a GitHub repository, with its content decoded to plain text.',
   version: '1.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -40,7 +42,7 @@ export const getReadmeTool: ToolConfig<GetReadmeParams, ReadmeResponse> = {
 
   request: {
     url: (params) => {
-      const baseUrl = `https://api.github.com/repos/${params.owner}/${params.repo}/readme`
+      const baseUrl = `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/readme`
       return params.ref ? `${baseUrl}?ref=${encodeURIComponent(params.ref)}` : baseUrl
     },
     method: 'GET',
@@ -119,6 +121,7 @@ export const getReadmeV2Tool: ToolConfig<GetReadmeParams, any> = {
   name: getReadmeTool.name,
   description: getReadmeTool.description,
   version: '2.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
   params: getReadmeTool.params,
   request: getReadmeTool.request,

@@ -17,6 +17,7 @@ import {
 import { workflowStateSchema } from '@/lib/api/contracts/workflows'
 import { serializeZodIssues } from '@/lib/api/server'
 import { collectStrippedWorkspaceBindings } from '@/lib/workflows/credentials/extractor'
+import { takeBackHumanConfirmations } from '@/lib/workflows/editing/human-confirmation'
 import { parseWorkflowJson } from '@/lib/workflows/operations/import-export'
 import {
   type PerformCreateWorkflowParams,
@@ -79,6 +80,8 @@ export interface ImportWorkflowParams {
    * changed.
    */
   capabilityUserId: string | null
+  /** Copilot imports: a payload may not bring in a person's confirmation of a destructive operation. */
+  refuseHumanConfirmations?: boolean
   requestId: string
 }
 
@@ -121,7 +124,7 @@ export type ImportWorkflowResult =
  * knowledge-base selections are empty. Saying so in the response is what keeps
  * that from being discovered at the first failed run.
  */
-export function describeStrippedWorkspaceBindings(state: WorkflowState): string[] {
+function describeStrippedWorkspaceBindings(state: WorkflowState): string[] {
   return collectStrippedWorkspaceBindings(state).map(
     ({ blockName, field }) => `${blockName}: ${field} was stripped by export; set it before running`
   )
@@ -304,6 +307,11 @@ async function executeImportWorkflowIntoWorkspace(
   }
 
   const workflowState: WorkflowState = { ...parsedState, ...preparedState }
+
+  if (params.refuseHumanConfirmations) {
+    const [given] = takeBackHumanConfirmations({ blocks: {}, edges: [] }, workflowState).given
+    if (given) return { success: false, status: 400, error: given.message }
+  }
 
   /**
    * Nothing has been written yet, which is why the check sits here: an import

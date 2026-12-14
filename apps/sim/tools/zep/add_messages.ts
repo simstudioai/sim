@@ -2,6 +2,7 @@ import { ZEP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import type { ZepResponse } from '@/tools/zep/types'
 import { THREAD_OUTPUT_PROPERTIES } from '@/tools/zep/types'
+import { zepPathSegment } from '@/tools/zep/utils'
 
 interface ZepAddMessagesParams {
   threadId: string
@@ -61,6 +62,7 @@ export const zepAddMessagesTool: ToolConfig<ZepAddMessagesParams, ZepResponse> =
   name: 'Add Messages',
   description: 'Add messages to an existing thread',
   version: '1.0.0',
+  effect: 'write',
   oauth: ZEP_CREDENTIAL_OAUTH,
 
   params: {
@@ -100,7 +102,8 @@ export const zepAddMessagesTool: ToolConfig<ZepAddMessagesParams, ZepResponse> =
         }
       },
     },
-    url: (params) => `https://api.getzep.com/api/v2/threads/${params.threadId}/messages`,
+    url: (params) =>
+      `https://api.getzep.com/api/v2/threads/${zepPathSegment(params.threadId, 'threadId')}/messages`,
     method: 'POST',
     headers: (params) => ({
       Authorization: `Api-Key ${params.apiKey}`,

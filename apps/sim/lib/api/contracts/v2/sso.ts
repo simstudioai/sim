@@ -13,7 +13,7 @@ import {
   v2TimestampSchema,
 } from '@/lib/api/contracts/v2/shared'
 import { addOrganizationDomainBodySchema } from '@/lib/organizations/domain-validation'
-import { ssoRegistrationInputSchema } from '@/ee/sso/lib/registration-input'
+import { ssoProviderIdSchema, ssoRegistrationInputSchema } from '@/ee/sso/lib/registration-input'
 
 const v2SsoOrganizationParamsSchema = z
   .object({
@@ -92,11 +92,9 @@ const mapping = z
   .default({ id: 'sub', email: 'email', name: 'name', image: 'picture' })
   .describe('Identity-provider claims mapped to user fields.')
 const shared = {
-  providerId: nonEmptyIdSchema
-    .max(255)
-    .describe(
-      'Globally unique provider ID; saving an existing provider replaces its supplied configuration.'
-    ),
+  providerId: ssoProviderIdSchema.describe(
+    'Globally unique provider ID; saving an existing provider replaces its supplied configuration.'
+  ),
   domain: z
     .string()
     .trim()

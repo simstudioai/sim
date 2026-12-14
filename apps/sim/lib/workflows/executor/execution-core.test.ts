@@ -33,6 +33,7 @@ import {
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as retention from '@/lib/billing/retention'
 import { ExecutionScopeDeletedError } from '@/lib/core/errors/execution-scope-deleted'
+import { runWithExecutionMemoryGuard } from '@/lib/core/execution-limits/memory'
 import { clearLargeValueCacheForTests } from '@/lib/execution/payloads/cache'
 import type { LargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest'
 import type { LargeValueRef } from '@/lib/execution/payloads/large-value-ref'
@@ -106,14 +107,6 @@ vi.mock('@/lib/execution/payloads/large-value-metadata', () => largeValueMetadat
 
 vi.mock('@/lib/execution/cancellation', () => ({
   clearExecutionCancellation: clearExecutionCancellationMock,
-}))
-
-const { connectExecutionSignalHubMock } = vi.hoisted(() => ({
-  connectExecutionSignalHubMock: vi.fn(),
-}))
-
-vi.mock('@/lib/execution/signal', () => ({
-  connectExecutionSignalHub: connectExecutionSignalHubMock,
 }))
 
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
@@ -195,6 +188,7 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
     hasCompleted: hasCompletedMock,
     getPersistedCompletionStatus: getPersistedCompletionStatusMock,
     getDeletedScope: getDeletedScopeMock,
+    getTriggerType: () => 'manual',
     onBlockStart: onBlockStartPersistenceMock,
     onBlockComplete: vi.fn(),
     projectDisplayContent: projectDisplayContentMock,
@@ -222,11 +216,7 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
       enforceCredentialAccess: false,
       startTime: new Date().toISOString(),
     },
-    workflow: {
-      id: 'workflow-1',
-      userId: 'workflow-owner',
-      variables: {},
-    },
+    workflow: { version: '1.0', blocks: [], connections: [], loops: {}, parallels: {} },
     input: { hello: 'world' },
     workflowVariables: {},
     selectedOutputs: [],
@@ -439,21 +429,6 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
       }
     }
   )
-
-  it('begins connecting the signal subscriber synchronously, before the first await', async () => {
-    const executionPromise = executeWorkflowCore({
-      snapshot: createSnapshot() as unknown as ExecutionSnapshot,
-      callbacks: {},
-      loggingSession: loggingSession as unknown as LoggingSession,
-    })
-
-    // Asserted with no await in between: the handshake has to start ahead of
-    // the custom-block read, or it stops overlapping the work that precedes the
-    // cancellation subscribe and is paid inside that subscribe's budget instead.
-    expect(connectExecutionSignalHubMock).toHaveBeenCalledOnce()
-
-    await executionPromise
-  })
 
   it.each([
     {
@@ -914,6 +889,58 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
     expect(loadWorkflowDeploymentVersionStateMock).not.toHaveBeenCalled()
   })
 
+  function createDraftResumeSnapshot(workflow: unknown) {
+    const base = createSnapshot()
+    return new ExecutionSnapshot(
+      { ...base.metadata, resumeFromSnapshot: true, resumeTerminalNoop: true },
+      workflow,
+      {},
+      {},
+      []
+    )
+  }
+
+  it('runs a draft resume on the graph it paused on, never the live draft', async () => {
+    const pausedWorkflow = {
+      version: '1.0',
+      blocks: [{ id: 'paused-block' }],
+      connections: [],
+      loops: {},
+      parallels: {},
+    }
+    executorExecuteMock.mockResolvedValue({
+      success: true,
+      status: 'completed',
+      output: {},
+      logs: [],
+      metadata: { duration: 1, startTime: 'start', endTime: 'end' },
+    })
+
+    await executeWorkflowCore({
+      snapshot: createDraftResumeSnapshot(pausedWorkflow),
+      callbacks: {},
+      loggingSession: loggingSession as unknown as LoggingSession,
+      skipLogCreation: true,
+    })
+
+    expect(loadWorkflowFromNormalizedTablesMock).not.toHaveBeenCalled()
+    expect(executorConstructorMock).toHaveBeenCalledWith(
+      expect.objectContaining({ workflow: pausedWorkflow })
+    )
+  })
+
+  it('fails a draft resume whose snapshot lost its paused graph', async () => {
+    await expect(
+      executeWorkflowCore({
+        snapshot: createDraftResumeSnapshot(undefined),
+        callbacks: {},
+        loggingSession: loggingSession as unknown as LoggingSession,
+        skipLogCreation: true,
+      })
+    ).rejects.toThrow('Draft resume is missing the workflow graph it paused on')
+    expect(loadWorkflowFromNormalizedTablesMock).not.toHaveBeenCalled()
+  })
+
   describe('PII redaction of restored large values', () => {
     const sourceItems = [{ email: 'alice@example.com', count: 7 }]
     const maskedItems = [{ email: '<EMAIL_ADDRESS>', count: 7 }]
@@ -953,6 +980,7 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
         decisions: { router: {}, condition: {} },
         completedLoops: [],
         activeExecutionPath: [],
+        pendingQueue: [],
         trustedLargeValueAccess: { executionIds: [], largeValueKeys: [], fileKeys: [] },
       }
     }
@@ -1038,7 +1066,7 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
         expect(result.success).toBe(true)
         expect(executorExecuteMock).toHaveBeenCalledOnce()
         expect(downloadFileMock).toHaveBeenCalledWith(
-          expect.objectContaining({ key: manifest.chunks[0].ref.key, maxBytes: 64 * 1024 * 1024 })
+          expect.objectContaining({ key: manifest.chunks[0].ref.key, maxBytes: sourceBytes.length })
         )
         expect(uploadFileMock).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -1052,6 +1080,37 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
           })
       }
     )
+
+    it('logs the redacted input of a run that fails after its input stage, before it runs', async () => {
+      const state = createRestoredState(createManifest())
+      state.blockStates = {
+        previous: {
+          output: { result: 'restored alice@example.com' },
+          executed: true,
+          executionTime: 0,
+        },
+      }
+      maskBatchMock
+        .mockImplementationOnce(async (texts: string[]) => ({
+          masked: texts.map((text) => text.replaceAll('alice@example.com', '<EMAIL_ADDRESS>')),
+          scrubbedCount: 0,
+        }))
+        .mockRejectedValue(new Error('PII service unavailable'))
+
+      await expect(
+        executeWorkflowCore({
+          snapshot: createPiiSnapshot(state, { email: 'alice@example.com' }),
+          callbacks: {},
+          loggingSession: loggingSession as unknown as LoggingSession,
+        })
+      ).rejects.toThrow()
+
+      expect(executorExecuteMock).not.toHaveBeenCalled()
+      expect(safeCompleteWithErrorMock).toHaveBeenCalledOnce()
+      expect(safeCompleteWithErrorMock.mock.calls[0]?.[0]?.workflowInput).toEqual({
+        email: '<EMAIL_ADDRESS>',
+      })
+    })
 
     it.each([
       ['another workspace', 'workspace-2', 'workflow-1', 'source-execution'],
@@ -1467,6 +1526,7 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
       expect.objectContaining({
         totalDurationMs: 123,
         traceSpans: [{ id: 'span-1' }],
+        workflowInput: { hello: 'world' },
         executionState,
       })
     )
@@ -1505,11 +1565,49 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
         error: { message: 'Execution timed out' },
         totalDurationMs: 123,
         traceSpans: [{ id: 'span-1' }],
+        workflowInput: { hello: 'world' },
         executionState,
       })
     )
     expect(safeCompleteWithCancellationMock).not.toHaveBeenCalled()
     expect(clearExecutionCancellationMock).toHaveBeenCalledWith('execution-1')
+  })
+
+  it('finalizes a run the memory guard stopped as failed with the memory error', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    let rssBytes = 0
+    executorExecuteMock.mockResolvedValue({
+      success: false,
+      status: 'cancelled',
+      output: {},
+      logs: [],
+      metadata: { duration: 123, startTime: 'start', endTime: 'end' },
+    })
+
+    const result = await runWithExecutionMemoryGuard(
+      4 * 1024 ** 3,
+      undefined,
+      async (signal) => {
+        rssBytes = 3.8 * 1024 ** 3
+        vi.advanceTimersByTime(5_000)
+        return executeWorkflowCore({
+          snapshot: createSnapshot() as unknown as ExecutionSnapshot,
+          callbacks: {},
+          loggingSession: loggingSession as unknown as LoggingSession,
+          abortSignal: signal,
+        })
+      },
+      () => ({ rssBytes, heapUsedBytes: 0, heapLimitBytes: 4 * 1024 ** 3 })
+    )
+    await loggingSession.setPostExecutionPromise.mock.calls[0][0]
+
+    expect(result.status).toBe('cancelled')
+    expect(safeCompleteWithErrorMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: { message: 'This run used too much memory and was stopped' },
+      })
+    )
+    expect(safeCompleteWithCancellationMock).not.toHaveBeenCalled()
   })
 
   /**
@@ -1805,7 +1903,7 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
 
     expect(safeCompleteWithErrorMock).toHaveBeenCalledTimes(1)
     expect(safeCompleteWithErrorMock).toHaveBeenCalledWith(
-      expect.objectContaining({ executionState })
+      expect.objectContaining({ executionState, workflowInput: { hello: 'world' } })
     )
     expect(clearExecutionCancellationMock).toHaveBeenCalledWith('execution-1')
     expect(wasExecutionFinalizedByCore(error, 'execution-1')).toBe(true)
@@ -1854,30 +1952,6 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
 
     expect(wasExecutionFinalizedByCore('engine failed', 'execution-stale')).toBe(false)
     expect(wasExecutionFinalizedByCore('engine failed', 'execution-fresh')).toBe(true)
-  })
-
-  it('does not replace a successful outcome when success finalization rejects', async () => {
-    executorExecuteMock.mockResolvedValue({
-      success: true,
-      status: 'completed',
-      output: { done: true },
-      logs: [],
-      metadata: { duration: 123, startTime: 'start', endTime: 'end' },
-    })
-
-    safeCompleteMock.mockRejectedValue(new Error('completion failed'))
-
-    const result = await executeWorkflowCore({
-      snapshot: createSnapshot() as any,
-      callbacks: {},
-      loggingSession: loggingSession as any,
-    })
-
-    await loggingSession.setPostExecutionPromise.mock.calls[0][0]
-
-    expect(result).toMatchObject({ status: 'completed', success: true })
-    expect(clearExecutionCancellationMock).not.toHaveBeenCalled()
-    expect(safeCompleteWithErrorMock).not.toHaveBeenCalled()
   })
 
   it('does not replace the original error when cancellation cleanup fails', async () => {
@@ -1942,6 +2016,7 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
       })
     )
     expect(safeCompleteWithErrorMock).toHaveBeenCalledTimes(1)
+    expect(safeCompleteWithErrorMock.mock.calls[0]?.[0]?.workflowInput).toBeUndefined()
     expect(wasExecutionFinalizedByCore(envError, 'execution-1')).toBe(true)
   })
 

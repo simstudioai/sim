@@ -8,6 +8,7 @@ export const createGroupTool: ToolConfig<HexCreateGroupParams, HexCreateGroupRes
   name: 'Hex Create Group',
   description: 'Create a new group in the Hex workspace, optionally with initial members.',
   version: '1.0.0',
+  effect: 'write',
   oauth: HEX_CREDENTIAL_OAUTH,
 
   params: {
@@ -77,6 +78,10 @@ export const createGroupTool: ToolConfig<HexCreateGroupParams, HexCreateGroupRes
   outputs: {
     id: { type: 'string', description: 'Newly created group UUID' },
     name: { type: 'string', description: 'Group name' },
-    createdAt: { type: 'string', description: 'Creation timestamp' },
+    createdAt: {
+      type: 'string',
+      description: 'Creation timestamp (not returned by the create endpoint, so usually null)',
+      optional: true,
+    },
   },
 }

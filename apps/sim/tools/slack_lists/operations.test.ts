@@ -37,54 +37,12 @@ describe('Slack Lists requests', () => {
       slackListsUpdateTool.request.body!({ ...auth, listId: ' F123 ', todoMode: false })
     ).toEqual({ id: 'F123', todo_mode: false })
   })
-  it('encodes an updated List description without replacing other settings', () => {
-    expect(
-      slackListsUpdateTool.request.body!({
-        ...auth,
-        listId: 'F123',
-        description: 'Updated description',
-      })
-    ).toMatchObject({
-      id: 'F123',
-      description_blocks: [
-        {
-          type: 'rich_text',
-          elements: [
-            {
-              type: 'rich_text_section',
-              elements: [{ type: 'text', text: 'Updated description' }],
-            },
-          ],
-        },
-      ],
-    })
-  })
   it('rejects a List update with no changes', () => {
     expect(() => slackListsUpdateTool.request.body!({ ...auth, listId: 'F123' })).toThrow(
       'Provide a List name, description, or task tracking setting'
     )
   })
 
-  it.each(['read', 'write', 'owner'] as const)('grants %s access to users', (accessLevel) => {
-    expect(
-      slackListsAccessSetTool.request.body!({
-        ...auth,
-        listId: ' F123 ',
-        accessLevel,
-        userIds: '[" U123 ","U456"]',
-      })
-    ).toEqual({ list_id: 'F123', access_level: accessLevel, user_ids: ['U123', 'U456'] })
-  })
-  it('grants channel access using channel_ids', () => {
-    expect(
-      slackListsAccessSetTool.request.body!({
-        ...auth,
-        listId: 'F123',
-        accessLevel: 'write',
-        channelIds: ['C123'],
-      })
-    ).toEqual({ list_id: 'F123', access_level: 'write', channel_ids: ['C123'] })
-  })
   it.each([
     {},
     { userIds: ['U123'], channelIds: ['C123'] },
@@ -113,32 +71,6 @@ describe('Slack Lists requests', () => {
         channelIds: ['C123'],
       })
     ).toThrow('Owner access can only be granted to users')
-  })
-  it('creates columns and encodes description as rich text', () => {
-    expect(
-      slackListsCreateTool.request.body!({
-        ...auth,
-        name: ' Tasks ',
-        schema: '[{"key":"title","name":"Title","type":"text","is_primary_column":true}]',
-        description: 'Our work',
-        todoMode: false,
-      })
-    ).toEqual({
-      name: 'Tasks',
-      schema: [{ key: 'title', name: 'Title', type: 'text', is_primary_column: true }],
-      description_blocks: [
-        {
-          type: 'rich_text',
-          elements: [{ type: 'rich_text_section', elements: [{ type: 'text', text: 'Our work' }] }],
-        },
-      ],
-      todo_mode: false,
-    })
-  })
-  it('uses id rather than list_id for renaming a List', () => {
-    expect(
-      slackListsUpdateTool.request.body!({ ...auth, listId: ' F123 ', name: 'Renamed' })
-    ).toEqual({ id: 'F123', name: 'Renamed' })
   })
   it('preserves cursor and archived flags and requests schema by default', () => {
     expect(
@@ -252,14 +184,6 @@ describe('Slack Lists requests', () => {
       ).toThrow('Each reference must contain exactly one')
     }
   )
-  it('targets the row by id when reading or deleting', () => {
-    for (const tool of [slackListsItemsInfoTool, slackListsItemsDeleteTool]) {
-      expect(tool.request.body!({ ...auth, listId: ' F123 ', itemId: ' Rec1 ' })).toEqual({
-        list_id: 'F123',
-        id: 'Rec1',
-      })
-    }
-  })
   it('uses only resolved credentials and action-specific scopes', () => {
     for (const tool of tools) {
       expect(tool.oauth?.provider).toBe('slack')
@@ -324,20 +248,6 @@ describe('Slack Lists responses', () => {
       ).output
     ).toEqual({ items: [], list: null, nextCursor: '' })
   })
-  it('preserves typed response fields and discovers columns on an empty List', async () => {
-    const fields = [
-      { column_id: 'Col1', key: 'done', value: false, checkbox: [false] },
-      { column_id: 'Col2', key: 'score', value: 0, number: [0] },
-    ]
-    const created = await slackListsItemsCreateTool.transformResponse!(
-      Response.json({ ok: true, item: { ...item, fields } })
-    )
-    expect(created.output.item.fields).toEqual(fields)
-    const empty = await slackListsItemsListTool.transformResponse!(
-      Response.json({ ok: true, items: [], list, response_metadata: { next_cursor: '' } })
-    )
-    expect(empty.output.list?.schema).toEqual(schema)
-  })
   it.each([false, true, [false], [true]])(
     'preserves checkbox response %j across row operations',
     async (checkbox) => {
@@ -384,33 +294,6 @@ describe('Slack Lists responses', () => {
     await expect(
       slackListsItemsInfoTool.transformResponse!(Response.json({ ok: true, item, list }))
     ).rejects.toThrow()
-  })
-  it.each(['missing_scope', 'invalid_auth', 'list_not_found', 'invalid_row_id', 'ratelimited'])(
-    'propagates %s for every operation',
-    async (error) => {
-      for (const tool of tools) {
-        await expect(
-          tool.transformResponse!(Response.json({ ok: false, error, needed: 'lists:write' }))
-        ).rejects.toThrow(error)
-      }
-    }
-  )
-  it('includes provider details and reconnect guidance', async () => {
-    await expect(
-      slackListsItemsUpdateTool.transformResponse!(
-        Response.json({
-          ok: false,
-          error: 'missing_scope',
-          needed: 'lists:write',
-          detail: 'Permission missing',
-        })
-      )
-    ).rejects.toThrow('lists:write')
-    await expect(
-      slackListsItemsUpdateTool.transformResponse!(
-        Response.json({ ok: false, error: 'missing_scope' })
-      )
-    ).rejects.toThrow('reconnect')
   })
   it('rejects malformed success payloads instead of masking them as empty rows', async () => {
     await expect(

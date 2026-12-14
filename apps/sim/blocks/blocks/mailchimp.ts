@@ -2,7 +2,7 @@ import { Mail } from '@sim/emcn-legacy/icons'
 import { MailchimpIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { withSavedCredential } from '@/blocks/utils'
+import { noChangeOptionsUnless, withSavedCredential } from '@/blocks/utils'
 
 /** Upsert and unarchive identify the member by either address field; first filled wins. */
 const MEMBER_EMAIL_FIELD = ['subscriberEmail', 'emailAddress'] as const
@@ -61,6 +61,10 @@ export const MailchimpBlock: BlockConfig = {
         ],
         delete_member: [
           { text: 'Delete member', field: 'subscriberEmail', core: true },
+          { text: 'from audience', field: 'listId' },
+        ],
+        delete_member_permanent: [
+          { text: 'Permanently delete member', field: 'subscriberEmail', core: true },
           { text: 'from audience', field: 'listId' },
         ],
         archive_member: [
@@ -322,6 +326,7 @@ export const MailchimpBlock: BlockConfig = {
         { label: 'Add or Update Member', id: 'add_or_update_member' },
         { label: 'Update Member', id: 'update_member' },
         { label: 'Delete Member', id: 'delete_member' },
+        { label: 'Permanently Delete Member', id: 'delete_member_permanent' },
         { label: 'Archive Member', id: 'archive_member' },
         { label: 'Unarchive Member', id: 'unarchive_member' },
         // Campaign operations
@@ -425,6 +430,7 @@ export const MailchimpBlock: BlockConfig = {
           'add_or_update_member',
           'update_member',
           'delete_member',
+          'delete_member_permanent',
           'archive_member',
           'unarchive_member',
           'get_segments',
@@ -467,6 +473,7 @@ export const MailchimpBlock: BlockConfig = {
           'add_or_update_member',
           'update_member',
           'delete_member',
+          'delete_member_permanent',
           'archive_member',
           'unarchive_member',
           'get_segments',
@@ -630,19 +637,30 @@ Return ONLY the JSON object - no explanations or markdown.`,
       id: 'emailTypeOption',
       title: 'Email Type Option',
       type: 'dropdown',
-      options: [
+      dependsOn: ['operation'],
+      /**
+       * Create Audience offers True/False. Every other context leads with "Keep current" so an
+       * update leaves the setting alone; that includes agent tool rows, where the operation is not
+       * in the values. `value` seeds API-built blocks per operation and returns undefined without
+       * one, so the editor falls back to the first option; `dependsOn` reseeds on an operation switch.
+       */
+      options: (params) => [
+        ...(params?.values.operation === 'create_audience'
+          ? []
+          : [{ label: 'Keep current', id: '' }]),
         { label: 'True', id: 'true' },
         { label: 'False', id: 'false' },
       ],
-      required: {
-        field: 'operation',
-        value: ['create_audience'],
-      },
+      value: (params) =>
+        params?.operation === 'create_audience'
+          ? 'true'
+          : params?.operation === 'update_audience'
+            ? ''
+            : undefined,
       condition: {
         field: 'operation',
         value: ['create_audience', 'update_audience'],
       },
-      value: () => 'true',
     },
     // Member fields
     {
@@ -656,6 +674,7 @@ Return ONLY the JSON object - no explanations or markdown.`,
           'get_member',
           'update_member',
           'delete_member',
+          'delete_member_permanent',
           'archive_member',
           'unarchive_member',
           'get_member_tags',
@@ -671,6 +690,7 @@ Return ONLY the JSON object - no explanations or markdown.`,
           'get_member',
           'update_member',
           'delete_member',
+          'delete_member_permanent',
           'archive_member',
           'unarchive_member',
           'get_member_tags',
@@ -712,13 +732,17 @@ Return ONLY the JSON object - no explanations or markdown.`,
       id: 'status',
       title: 'Status',
       type: 'dropdown',
-      options: [
-        { label: 'Subscribed', id: 'subscribed' },
-        { label: 'Unsubscribed', id: 'unsubscribed' },
-        { label: 'Cleaned', id: 'cleaned' },
-        { label: 'Pending', id: 'pending' },
-        { label: 'Transactional', id: 'transactional' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['get_members', 'add_member', 'unarchive_member'],
+        [
+          { label: 'Subscribed', id: 'subscribed' },
+          { label: 'Unsubscribed', id: 'unsubscribed' },
+          { label: 'Cleaned', id: 'cleaned' },
+          { label: 'Pending', id: 'pending' },
+          { label: 'Transactional', id: 'transactional' },
+        ]
+      ),
       required: {
         field: 'operation',
         value: ['add_member', 'unarchive_member'],
@@ -1536,7 +1560,8 @@ Return ONLY the landing page title - no explanations.`,
       type: 'dropdown',
       options: [
         { label: 'Signup', id: 'signup' },
-        { label: 'Click Through', id: 'click-through' },
+        { label: 'Product', id: 'product' },
+        { label: 'Click Through (legacy)', id: 'click-through' },
       ],
       required: {
         field: 'operation',
@@ -1660,6 +1685,7 @@ Return ONLY the JSON array - no explanations or markdown.`,
       'mailchimp_add_or_update_member',
       'mailchimp_update_member',
       'mailchimp_delete_member',
+      'mailchimp_delete_member_permanent',
       'mailchimp_archive_member',
       'mailchimp_unarchive_member',
       'mailchimp_get_campaigns',

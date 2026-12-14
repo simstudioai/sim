@@ -232,10 +232,7 @@ export function buildChatHistoryHydrationKey(chatHistory: MothershipChatHistory)
   ].join('::')
 }
 
-export function isPersistedAssistantMessage(
-  message: PersistedMessage,
-  liveAssistantId: string
-): boolean {
+function isPersistedAssistantMessage(message: PersistedMessage, liveAssistantId: string): boolean {
   return (
     message.role === 'assistant' &&
     message.id !== liveAssistantId &&
@@ -243,7 +240,7 @@ export function isPersistedAssistantMessage(
   )
 }
 
-export function findStreamOwnerIndex(messages: PersistedMessage[], streamId: string): number {
+function findStreamOwnerIndex(messages: PersistedMessage[], streamId: string): number {
   return messages.findIndex((message) => message.role === 'user' && message.id === streamId)
 }
 

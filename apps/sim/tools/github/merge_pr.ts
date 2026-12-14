@@ -1,12 +1,22 @@
-import type { MergePRParams, MergeResultResponse } from '@/tools/github/types'
+import { githubPathSegment, githubRepoPath } from '@/tools/github/request-path'
+import type { MergePRParams, MergePRV2Params, MergeResultResponse } from '@/tools/github/types'
 import { GITHUB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+
+function mergePRBody(params: MergePRParams): Record<string, unknown> {
+  const body: Record<string, unknown> = {}
+  if (params.commit_title !== undefined) body.commit_title = params.commit_title
+  if (params.commit_message !== undefined) body.commit_message = params.commit_message
+  if (params.merge_method !== undefined) body.merge_method = params.merge_method
+  return body
+}
 
 export const mergePRTool: ToolConfig<MergePRParams, MergeResultResponse> = {
   id: 'github_merge_pr',
   name: 'GitHub Merge Pull Request',
   description: 'Merge a pull request in a GitHub repository',
   version: '1.0.0',
+  effect: 'write',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -57,20 +67,14 @@ export const mergePRTool: ToolConfig<MergePRParams, MergeResultResponse> = {
 
   request: {
     url: (params) =>
-      `https://api.github.com/repos/${params.owner}/${params.repo}/pulls/${params.pullNumber}/merge`,
+      `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/pulls/${githubPathSegment(params.pullNumber, 'pullNumber')}/merge`,
     method: 'PUT',
     headers: (params) => ({
       Accept: 'application/vnd.github.v3+json',
       Authorization: `Bearer ${params.apiKey}`,
       'X-GitHub-Api-Version': '2022-11-28',
     }),
-    body: (params) => {
-      const body: Record<string, any> = {}
-      if (params.commit_title !== undefined) body.commit_title = params.commit_title
-      if (params.commit_message !== undefined) body.commit_message = params.commit_message
-      if (params.merge_method !== undefined) body.merge_method = params.merge_method
-      return body
-    },
+    body: mergePRBody,
   },
 
   transformResponse: async (response) => {
@@ -128,14 +132,30 @@ Message: ${result.message}`
   },
 }
 
-export const mergePRV2Tool: ToolConfig<MergePRParams, any> = {
+export const mergePRV2Tool: ToolConfig<MergePRV2Params, any> = {
   id: 'github_merge_pr_v2',
   name: mergePRTool.name,
   description: mergePRTool.description,
   version: '2.0.0',
+  effect: 'write',
   oauth: GITHUB_CREDENTIAL_OAUTH,
-  params: mergePRTool.params,
-  request: mergePRTool.request,
+  params: {
+    ...mergePRTool.params,
+    expected_head_sha: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'SHA the head of the pull request must match; the merge is refused if it does not',
+    },
+  },
+  request: {
+    ...mergePRTool.request,
+    body: (params) => ({
+      ...mergePRBody(params),
+      ...(params.expected_head_sha ? { sha: params.expected_head_sha } : {}),
+    }),
+  },
 
   transformResponse: async (response: Response) => {
     if (response.status === 405 || response.status === 409) {

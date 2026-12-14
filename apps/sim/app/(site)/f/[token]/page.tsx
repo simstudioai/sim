@@ -10,7 +10,6 @@ import { PublicFileEmailAuth } from '@/app/(site)/f/[token]/public-file-email-au
 import { PublicFileSSOAuth } from '@/app/(site)/f/[token]/public-file-sso-auth'
 import { PublicFileView } from '@/app/(site)/f/[token]/public-file-view'
 import { buildProvenance } from '@/app/(site)/f/[token]/utils'
-import { getBrandConfig } from '@/ee/whitelabeling'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,12 +44,11 @@ export async function generateMetadata({ params }: PublicFilePageProps): Promise
       `Shared file · ${title}`
   }
 
-  const brand = getBrandConfig()
   return {
     title,
     description,
     robots: NOINDEX,
-    openGraph: { type: 'website', title, description, siteName: brand.name },
+    openGraph: { type: 'website', title, description, siteName: 'Sim' },
     twitter: { card: 'summary_large_image', title, description },
   }
 }

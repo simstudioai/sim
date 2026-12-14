@@ -30,6 +30,9 @@ const ATTACHMENT_PROVIDER_BY_ID: Record<string, string> = {
   zai: 'zai',
   kimi: 'kimi',
   thinkingmachines: 'thinkingmachines',
+  minimax: 'minimax',
+  alibaba: 'alibaba',
+  'vercel-ai-gateway': 'vercel-ai-gateway',
 }
 
 const UNSUPPORTED_FILE_PROVIDERS = new Set([

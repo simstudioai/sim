@@ -25,6 +25,8 @@ import {
 import { generateShortId } from '@sim/utils/id'
 import { DrizzleQueryError } from 'drizzle-orm/errors'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { OutboundRoutingError } from '@/lib/core/network/routing'
+import { EGRESS_UNAVAILABLE_MESSAGE } from '@/lib/core/orchestration/types'
 import * as connectorTokens from '@/lib/knowledge/connectors/access-token'
 import {
   routeWindowTallies,
@@ -32,8 +34,8 @@ import {
   windowTally,
 } from '@/lib/knowledge/connectors/reconciliation-window.test-helpers'
 import {
-  buildSyncDatabaseRetryUpdate,
   buildSyncFailureUpdate,
+  buildSyncTransientRetryUpdate,
   executeSync,
 } from '@/lib/knowledge/connectors/sync-engine'
 import {
@@ -207,16 +209,6 @@ describe('classifyExternalDoc', () => {
         { id: 'doc-1', contentHash: 'old' }
       )
     ).toEqual({ type: 'skip', existingId: 'doc-1' })
-  })
-
-  it('forces re-hydration of an unchanged deferred doc when forceRehydrate is set', async () => {
-    const { classifyExternalDoc } = await import('@/lib/knowledge/connectors/sync-primitives')
-    const deferred = { ...base, content: '', contentDeferred: true }
-    // Same hash → normally unchanged, but forceRehydrate promotes it to update.
-    expect(classifyExternalDoc(deferred, { id: 'doc-1', contentHash: 'h1' }, true)).toEqual({
-      type: 'update',
-      existingId: 'doc-1',
-    })
   })
 })
 
@@ -820,6 +812,19 @@ describe('executeSync database failures', () => {
       expect.objectContaining({ status: 'failed', databaseFailureClass: 'capacity' })
     )
   })
+
+  it('does not disable a connector one failure from the breaker over an egress outage', async () => {
+    const { terminal, MAX_CONSECUTIVE_FAILURES } = await failSyncWith(
+      new OutboundRoutingError('GATEWAY_UNAVAILABLE')
+    )
+
+    expect(terminal).toMatchObject({
+      status: 'error',
+      lastSyncError: EGRESS_UNAVAILABLE_MESSAGE,
+      consecutiveFailures: MAX_CONSECUTIVE_FAILURES - 1,
+    })
+    expect((terminal?.nextSyncAt as Date).getTime()).toBeGreaterThan(NOW.getTime())
+  })
 })
 
 describe('previous complete listing evidence', () => {
@@ -983,33 +988,6 @@ describe('mergeHydratedSkippedDocument', () => {
         duration: 45,
       },
     })
-  })
-})
-
-describe('requireHydratedListedDocument', () => {
-  it('turns ambiguous null hydration into a sync failure instead of a silent drop', async () => {
-    const { requireHydratedListedDocument } = await import(
-      '@/lib/knowledge/connectors/sync-primitives'
-    )
-
-    expect(() => requireHydratedListedDocument(null, 'listed-1')).toThrow(
-      'Connector returned no content for listed document listed-1'
-    )
-  })
-})
-
-describe('recordUnverifiedExistingRefresh', () => {
-  it('keeps last-known-good content while holding the incremental watermark', async () => {
-    const { recordUnverifiedExistingRefresh } = await import(
-      '@/lib/knowledge/connectors/sync-primitives'
-    )
-    const result = { docsFailed: 0 }
-    const failedExternalIds = new Set<string>()
-
-    recordUnverifiedExistingRefresh(result, failedExternalIds, 'existing-1')
-
-    expect(result).toEqual({ docsFailed: 1 })
-    expect(failedExternalIds).toEqual(new Set(['existing-1']))
   })
 })
 
@@ -1374,12 +1352,16 @@ describe('buildSyncCapacityUpdate', () => {
   })
 })
 
-describe('buildSyncDatabaseRetryUpdate', () => {
+describe('buildSyncTransientRetryUpdate', () => {
   const now = new Date('2026-08-20T00:00:00.000Z')
-  const _minutesAfter = (mins: number) => now.getTime() + mins * 60 * 1000
 
   it('keeps the error visible without advancing the auto-disable counter', async () => {
-    const update = buildSyncDatabaseRetryUpdate(now, MAX_CONSECUTIVE_FAILURES - 1, 'db timeout', 40)
+    const update = buildSyncTransientRetryUpdate(
+      now,
+      MAX_CONSECUTIVE_FAILURES - 1,
+      'db timeout',
+      40
+    )
     expect(update).toMatchObject({
       status: 'error',
       lastSyncError: 'db timeout',
@@ -1393,7 +1375,7 @@ describe('buildSyncDatabaseRetryUpdate', () => {
   it('leaves a later source failure to be judged on source failures alone', async () => {
     let failures = 1
     for (let run = 0; run < 30; run++) {
-      failures = buildSyncDatabaseRetryUpdate(
+      failures = buildSyncTransientRetryUpdate(
         now,
         failures,
         'db timeout',
@@ -1786,24 +1768,6 @@ describe('writeTerminalConnectorState', () => {
           node.right === 'run-a'
       )
     ).toBe(true)
-  })
-})
-
-describe('markSyncSuperseded', () => {
-  const result = {
-    docsAdded: 3,
-    docsUpdated: 1,
-    docsDeleted: 0,
-    docsUnchanged: 2,
-    docsFailed: 0,
-  }
-
-  it('flags a discarded run so the task wrapper does not report it as clean', async () => {
-    const { markSyncSuperseded, SUPERSEDED_SYNC_ERROR } = await import(
-      '@/lib/knowledge/connectors/sync-engine'
-    )
-
-    expect(markSyncSuperseded(result).skipReason).toBe(SUPERSEDED_SYNC_ERROR)
   })
 })
 

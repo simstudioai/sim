@@ -14,7 +14,11 @@ import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { resolveSsoProviderContract } from '@/lib/api/contracts/auth'
 import { client } from '@/lib/auth/client'
-import { getEnv, isFalsy } from '@/lib/core/config/env'
+import {
+  ACCESS_RESTRICTED_ERROR_CODE,
+  ACCESS_RESTRICTED_MESSAGE,
+  isAccessRestrictedRedirect,
+} from '@/lib/auth/constants'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
 import { captureClientEvent } from '@/lib/posthog/client'
@@ -22,21 +26,20 @@ import { DEFAULT_POST_AUTH_ROUTE } from '@/app/(auth)/auth-redirect'
 import { AuthFormMessage, AuthLegalFooter, AuthSubmitButton } from '@/app/(auth)/components'
 
 const logger = createLogger('SSOForm')
-const SSO_SIGN_IN_ERROR = 'Unable to start SSO. Check your email and try again.'
-const SSO_NO_PROVIDER_ERROR =
-  'No SSO provider is configured for this email domain. Ask your administrator.'
+const SSO_SIGN_IN_ERROR = 'Failed to start SSO. Check your email and try again.'
+const SSO_NO_PROVIDER_ERROR = 'No SSO provider is configured for this email domain. Ask your admin.'
 const SSO_TEST_LINK_ERROR =
-  'This sign-in link is not set up for your email domain. Ask your administrator for the right link.'
+  'This sign-in link is not set up for your email domain. Ask your admin for the right link.'
 const SSO_ERROR_MESSAGES = {
-  account_not_found: 'No account found. Please contact your administrator to set up SSO access.',
-  sso_failed: 'SSO authentication failed. Please try again.',
-  invalid_provider: 'SSO provider not configured correctly.',
+  account_not_found: 'No account found. Ask your admin to set up SSO access.',
+  sso_failed: 'Failed to sign in with SSO. Try again.',
+  invalid_provider: 'SSO is not set up correctly. Ask your admin.',
   sso_no_seats:
-    'Your organization has no available seat capacity. Ask an administrator to increase capacity or remove an unused member.',
+    'Your organization has no seats available. Ask an admin to add seats or remove an unused member.',
   sso_account_conflict:
-    'This Sim account is already a member of another organization. Leave that organization before trying again, or ask an administrator for external workspace access.',
+    'This Sim account belongs to another organization. Leave it before trying again, or ask an admin for external workspace access.',
   sso_provisioning_failed:
-    'SSO succeeded, but organization access could not be set up safely. No session was created; please try again or contact your administrator.',
+    'SSO worked, but your organization access could not be set up, so you were not signed in. Try again or ask your admin.',
 } as const
 
 const validateEmailField = (emailValue: string): string[] => {
@@ -49,30 +52,36 @@ const validateEmailField = (emailValue: string): string[] => {
 
   const validation = quickValidateEmail(emailValue.trim().toLowerCase())
   if (!validation.isValid) {
-    errors.push(validation.reason || 'Please enter a valid email address.')
+    errors.push(validation.reason || 'Enter a valid email address.')
   }
 
   return errors
 }
 
 interface SSOFormProps {
-  /** DISABLE_REGISTRATION. Hides the signup cross-link, which `/signup` blocks. */
+  /** `REGISTRATION_MODE` closes self-serve registration. Hides the signup cross-link, which `/signup` blocks. */
   registrationDisabled: boolean
+  /** `REGISTRATION_MODE` leaves email/password sign-in on. Hides the email links when off. */
+  emailPasswordEnabled: boolean
 }
 
-export default function SSOForm({ registrationDisabled }: SSOFormProps) {
+export default function SSOForm({ registrationDisabled, emailPasswordEnabled }: SSOFormProps) {
   const searchParams = useSearchParams()
-  const errorCode = searchParams?.get('error') ?? null
+  /** The callback appends its own `error` after the generic one the sign-in was started with. */
+  const errorCode = searchParams?.getAll('error').at(-1) ?? null
   const initialError = errorCode
     ? Object.hasOwn(SSO_ERROR_MESSAGES, errorCode)
       ? SSO_ERROR_MESSAGES[errorCode as keyof typeof SSO_ERROR_MESSAGES]
-      : 'SSO authentication failed. Please try again.'
+      : isAccessRestrictedRedirect(errorCode)
+        ? ACCESS_RESTRICTED_MESSAGE
+        : 'Failed to sign in with SSO. Try again.'
     : null
 
   return (
     <SSOFormContent
       key={searchParams?.toString() ?? ''}
       registrationDisabled={registrationDisabled}
+      emailPasswordEnabled={emailPasswordEnabled}
       initialEmail={searchParams?.get('email') ?? ''}
       initialError={initialError}
       callbackParam={searchParams?.get('callbackUrl') ?? null}
@@ -91,6 +100,7 @@ interface SSOFormContentProps extends SSOFormProps {
 
 function SSOFormContent({
   registrationDisabled,
+  emailPasswordEnabled,
   initialEmail,
   initialError,
   callbackParam,
@@ -101,8 +111,6 @@ function SSOFormContent({
   const [formError, setFormError] = useState(initialError)
   const [emailErrors, setEmailErrors] = useState<string[]>([])
   const [showEmailValidationError, setShowEmailValidationError] = useState(false)
-
-  const emailEnabled = !isFalsy(getEnv('NEXT_PUBLIC_EMAIL_PASSWORD_SIGNUP_ENABLED'))
 
   /**
    * Derived during render rather than seeded into state from an effect: the
@@ -182,7 +190,11 @@ function SSOFormContent({
 
       if (!result || result.error) {
         logger.error('SSO sign-in failed', { error: result?.error, email: emailValue })
-        setFormError(SSO_SIGN_IN_ERROR)
+        setFormError(
+          result?.error?.code === ACCESS_RESTRICTED_ERROR_CODE
+            ? ACCESS_RESTRICTED_MESSAGE
+            : SSO_SIGN_IN_ERROR
+        )
       }
     } catch (err) {
       logger.error('SSO sign-in failed', { error: err, email: emailValue })
@@ -214,11 +226,11 @@ function SSOFormContent({
             disabled={isLoading}
           />
         </AuthField>
-        <AuthSubmitButton loading={isLoading} loadingLabel='Redirecting to SSO provider…'>
+        <AuthSubmitButton loading={isLoading} loadingLabel='Redirecting to SSO provider...'>
           Continue with SSO
         </AuthSubmitButton>
       </form>
-      {emailEnabled && (
+      {emailPasswordEnabled && (
         <>
           <AuthDivider label='Or' />
           <AuthLinkButton href={`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`} fullWidth>
@@ -226,7 +238,7 @@ function SSOFormContent({
           </AuthLinkButton>
         </>
       )}
-      {emailEnabled && !registrationDisabled && (
+      {emailPasswordEnabled && !registrationDisabled && (
         <AuthNavPrompt
           prompt="Don't have an account?"
           href={`/signup?callbackUrl=${encodeURIComponent(callbackUrl)}`}

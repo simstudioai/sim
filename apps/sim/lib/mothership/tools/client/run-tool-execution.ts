@@ -719,6 +719,13 @@ export function stopRunToolExecutions(toolCallIds: ReadonlySet<string>): void {
   }
 }
 
+/**
+ * The client executor reads the canvas stores and the block registry, so chats outside the
+ * editor load it on demand: started when a run is requested, awaited when it starts.
+ */
+const loadWorkflowExecutor = () =>
+  import('@/app/workspace/[workspaceId]/w/[workflowId]/utils/workflow-execution')
+
 async function doExecuteRunTool(
   toolCallId: string,
   toolName: string,
@@ -740,6 +747,8 @@ async function doExecuteRunTool(
     return
   }
 
+  const queuesRun = toolName === RunWorkflow.id && params.async === true
+  if (!queuesRun) loadWorkflowExecutor().catch(() => {})
   const activeRun = await acquireRunToolSlot(targetWorkflowId, toolCallId)
   if (!activeRun) {
     logger.info('[RunTool] Stopped before its turn to run', { toolCallId, toolName })
@@ -776,7 +785,7 @@ async function doExecuteRunTool(
   const triggerBlockId = resolveTriggerBlockId(params)
   const useDraftState = params.useDeployedState !== true
 
-  if (toolName === RunWorkflow.id && params.async === true) {
+  if (queuesRun) {
     try {
       await enqueueAsyncWorkflowRun(
         toolCallId,
@@ -880,6 +889,7 @@ async function doExecuteRunTool(
   let interruptedExecutionId: string | undefined
 
   try {
+    const { executeWorkflowWithFullLogging } = await loadWorkflowExecutor()
     const result = await executeWorkflowWithFullLogging({
       workflowId: targetWorkflowId,
       workflowInput,

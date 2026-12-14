@@ -1,25 +1,12 @@
 import { mothershipDashboardsInputSchema } from '@/lib/api/contracts/mothership-dashboards'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   readWorkspaceDashboard,
   saveWorkspaceDashboard,
 } from '@/lib/dashboards/application/dashboards'
 import { executeDashboardUseCase } from '@/lib/mothership/application/execute-dashboard-use-case'
-import { requireTrustedCopilotExecutionContext } from '@/lib/mothership/auth/application-delegation'
 import type { ResourceChange } from '@/lib/mothership/generated/resources'
-import {
-  assertServerToolNotAborted,
-  type BaseServerTool,
-  type ServerToolContext,
-} from '@/lib/mothership/tools/server/base-tool'
-
-function workspaceFor(input: { workspaceId?: string }, context?: ServerToolContext): string {
-  const trusted = requireTrustedCopilotExecutionContext(context)
-  if (input.workspaceId && input.workspaceId !== trusted.workspaceId)
-    throw new OrchestrationError('not_found', 'Workspace not found in this invocation')
-  assertServerToolNotAborted(context)
-  return trusted.workspaceId
-}
+import type { BaseServerTool } from '@/lib/mothership/tools/server/base-tool'
+import { requireInvocationWorkspace } from '@/lib/mothership/tools/server/workspace-scope'
 
 export const dashboardsServerTool: BaseServerTool = {
   name: 'dashboards',
@@ -27,7 +14,7 @@ export const dashboardsServerTool: BaseServerTool = {
   writes: (args) => mothershipDashboardsInputSchema.parse(args).action === 'set',
   async execute(raw, context) {
     const input = mothershipDashboardsInputSchema.parse(raw)
-    const workspaceId = workspaceFor(input, context)
+    const workspaceId = requireInvocationWorkspace(input, context)
     switch (input.action) {
       case 'get':
         return executeDashboardUseCase(context, readWorkspaceDashboard, { workspaceId })

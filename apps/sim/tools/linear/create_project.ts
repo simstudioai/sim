@@ -11,6 +11,7 @@ export const linearCreateProjectTool: ToolConfig<
   name: 'Linear Create Project',
   description: 'Create a new project in Linear',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -46,19 +47,43 @@ export const linearCreateProjectTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Project start date (ISO format)',
+      description: 'Project start date (YYYY-MM-DD)',
     },
     targetDate: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Project target date (ISO format)',
+      description: 'Project target date (YYYY-MM-DD)',
     },
     priority: {
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
       description: 'Project priority (0-4)',
+    },
+    content: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Full project overview in Markdown',
+    },
+    memberIds: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Array of user IDs to set as project members',
+    },
+    projectLabelIds: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Array of project label IDs to set on the project',
+    },
+    statusId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Project status ID to start the project in',
     },
   },
 
@@ -83,6 +108,18 @@ export const linearCreateProjectTool: ToolConfig<
       if (params.description != null && params.description !== '') {
         input.description = params.description
       }
+      if (params.statusId) {
+        input.statusId = params.statusId
+      }
+      if (params.content != null && params.content !== '') {
+        input.content = params.content
+      }
+      if (Array.isArray(params.memberIds)) {
+        input.memberIds = params.memberIds
+      }
+      if (Array.isArray(params.projectLabelIds)) {
+        input.labelIds = params.projectLabelIds
+      }
       if (params.leadId != null && params.leadId !== '') {
         input.leadId = params.leadId
       }
@@ -106,13 +143,21 @@ export const linearCreateProjectTool: ToolConfig<
                 name
                 description
                 state
+                status {
+                  id
+                  name
+                  type
+                }
                 priority
+                health
+                progress
                 startDate
                 targetDate
                 url
                 lead {
                   id
                   name
+                  email
                 }
                 teams {
                   nodes {
@@ -160,7 +205,10 @@ export const linearCreateProjectTool: ToolConfig<
           name: project.name,
           description: project.description,
           state: project.state,
+          status: project.status,
           priority: project.priority,
+          health: project.health,
+          progress: project.progress,
           startDate: project.startDate,
           targetDate: project.targetDate,
           url: project.url,

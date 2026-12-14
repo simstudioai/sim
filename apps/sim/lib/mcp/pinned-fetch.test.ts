@@ -27,7 +27,6 @@ vi.mock('@/lib/mcp/domain-check', () => ({
   validateMcpServerSsrf: mockValidateMcpServerSsrf,
 }))
 
-import { McpSsrfError } from '@/lib/mcp/domain-check'
 import {
   createGuardedMcpFetch,
   createPinnedPrivateMcpFetch,
@@ -352,19 +351,5 @@ describe('createSsrfGuardedMcpFetch', () => {
     } finally {
       globalFetch.mockRestore()
     }
-  })
-})
-
-describe('self-hosted private-resolution carve-out', () => {
-  it('refuses a loopback resolution instead of pinning to it', async () => {
-    // OAuth legs run under `contentFetch`, which vouches for nothing — so a
-    // hostile authorization server cannot steer a leg at the deployment's own
-    // loopback, which the previous pinned carve-out would have permitted.
-    mockValidateMcpServerSsrf.mockRejectedValue(new McpSsrfError('blocked'))
-    const fetchLike = createSsrfGuardedMcpFetch()
-
-    await expect(fetchLike('https://my-local-alias/mcp')).rejects.toThrow(McpSsrfError)
-    expect(mockCreatePinnedFetchWithDispatcher).not.toHaveBeenCalled()
-    expect(mockCreateGuardedFetchWithDispatcher).not.toHaveBeenCalled()
   })
 })

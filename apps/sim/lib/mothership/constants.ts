@@ -1,14 +1,14 @@
 import { env } from '@/lib/core/config/env'
 
-export const SIM_AGENT_API_URL_DEFAULT = 'https://www.copilot.sim.ai'
+const SIM_AGENT_API_URL_DEFAULT = 'https://www.copilot.sim.ai'
 export const SIM_AGENT_VERSION = '3.0.0'
 
-/** Resolved copilot backend URL — reads from env with fallback to default. */
-const rawAgentUrl = env.SIM_AGENT_API_URL || SIM_AGENT_API_URL_DEFAULT
-export const SIM_AGENT_API_URL =
-  rawAgentUrl.startsWith('http://') || rawAgentUrl.startsWith('https://')
-    ? rawAgentUrl
-    : SIM_AGENT_API_URL_DEFAULT
+/**
+ * The Mothership URL: `SIM_AGENT_API_URL`, else Sim's hosted one. A configured value is used as
+ * written even when malformed, so requests fail visibly (and the self-check reports it) rather
+ * than reaching the hosted service.
+ */
+export const SIM_AGENT_API_URL = env.SIM_AGENT_API_URL || SIM_AGENT_API_URL_DEFAULT
 
 /**
  * How long a worker SSE leg may stay silent before Sim treats the connection as
@@ -23,7 +23,7 @@ export const WORKER_STREAM_IDLE_TIMEOUT_MS = 120_000
 /**
  * Watchdog cap for a single sim-executed copilot tool. A tool that neither
  * resolves nor rejects within its cap is failed with a timeout error so the
- * checkpoint loop can resume Go with an error result instead of wedging the
+ * checkpoint loop can resume the worker with an error result instead of wedging the
  * chat (and its pending-stream lock) behind a hung await forever.
  */
 export const TOOL_WATCHDOG_DEFAULT_MS = 60_000
@@ -67,6 +67,13 @@ export const CHAT_RUN_DEADLINE_MS = 3_600_000
 export const COPILOT_WORKFLOW_TOOL_CLIENT_GRACE_MS = 30_000
 
 /**
+ * The workflow grace when no chat view is reading the turn's stream at dispatch: a tab closed,
+ * a switch to another chat or page. It only bridges a view that is re-attaching right then (a
+ * reload, a reconnect after a network drop), which reads the call within a reconnect poll.
+ */
+export const COPILOT_WORKFLOW_TOOL_NO_VIEWER_GRACE_MS = 5_000
+
+/**
  * How long a desktop tool call (browser, terminal, local import) waits for the desktop app to
  * claim it before it fails as never started.
  *
@@ -102,18 +109,6 @@ export const COPILOT_CONFIRM_API_PATH = '/api/copilot/confirm'
 
 export const COPILOT_WORKFLOW_EXECUTION_CONFLICT_CODE =
   'COPILOT_WORKFLOW_EXECUTION_CONFLICT' as const
-
-/** Approximate max inline tool-result budget before artifact/error handling takes over. */
-export const TOOL_RESULT_MAX_INLINE_TOKENS = 50_000
-
-/** Rough chars-per-token estimate used when only serialized text length is available. */
-export const TOOL_RESULT_ESTIMATED_CHARS_PER_TOKEN = 4
-
-/** Approximate max inline tool-result size in characters. */
-export const TOOL_RESULT_MAX_INLINE_CHARS =
-  TOOL_RESULT_MAX_INLINE_TOKENS * TOOL_RESULT_ESTIMATED_CHARS_PER_TOKEN
-
-export const COPILOT_MODES = ['assistant', 'build', 'plan'] as const
 
 export const COPILOT_REQUEST_MODES = ['assistant', 'build', 'plan', 'agent'] as const
 

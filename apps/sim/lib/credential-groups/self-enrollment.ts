@@ -52,9 +52,7 @@ export async function createViewerCredentialGroupEnrollment(input: {
       input.credentialGroupId,
       email
     )
-    const token = new URL(result.invitationLink).pathname.split('/').at(-1)
-    if (!token) throw new Error('Enrollment link is missing its token')
-    const identity = await authenticatePublicCredentialGroupEnrollment(token)
+    const identity = await authenticatePublicCredentialGroupEnrollment(result.invitationToken)
     if (!identity) throw new Error('Enrollment is no longer available')
     await bindCredentialGroupEnrollmentUser(identity, input.userId)
     return result

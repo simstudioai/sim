@@ -24,7 +24,7 @@ import type { SubBlockConfig } from '@/blocks/types'
 import type { BlockState, WorkflowState } from '@/stores/workflows/workflow/types'
 
 /** How a changed value should be rendered in the change list. */
-type ValueKind = 'text' | 'scalar' | 'json' | 'secret' | 'toggle' | 'structured'
+export type ValueKind = 'text' | 'scalar' | 'json' | 'secret' | 'toggle' | 'structured'
 
 const INLINE_TEXT_MAX_LENGTH = 60
 
@@ -304,14 +304,14 @@ export function listOneSidedFields(
 }
 
 /** One block listed under a container's "Blocks inside". */
-export interface MembershipRow {
+interface MembershipRow {
   name: string
   /** The block exists on both sides and changed container, rather than being added or removed */
   moved: boolean
 }
 
 /** A block that moved between containers, named for the row "Moved into X". */
-export interface BlockMove {
+interface BlockMove {
   into?: string
   outOf?: string
 }

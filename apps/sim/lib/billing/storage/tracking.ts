@@ -31,7 +31,11 @@ import type {
   StorageBillingContext,
   StoragePayerContext,
 } from '@/lib/billing/storage/context'
-import { getLegacyStorageBillingEntity } from '@/lib/billing/storage/entity'
+import {
+  compareStoragePayerKeys,
+  getLegacyStorageBillingEntity,
+  getStoragePayerKey,
+} from '@/lib/billing/storage/entity'
 import {
   getStorageLimitForBillingContext,
   getStorageUsageForBillingContext,
@@ -81,19 +85,6 @@ interface AggregatedPayerStorageDelta {
 /** Format bytes as a `GB` label for usage-limit emails (2dp usage, whole-number limit). */
 function formatGb(bytes: number, decimals: number): string {
   return `${(bytes / 1024 ** 3).toFixed(decimals)} GB`
-}
-
-function getPayerKey(billingEntity: Readonly<BillingEntity>): string {
-  return `${billingEntity.type}:${billingEntity.id}`
-}
-
-function comparePayerKeys(left: string, right: string): number {
-  const [leftType, leftId] = left.split(':', 2)
-  const [rightType, rightId] = right.split(':', 2)
-  if (leftType !== rightType) {
-    return leftType === 'user' ? -1 : 1
-  }
-  return leftId < rightId ? -1 : leftId > rightId ? 1 : 0
 }
 
 /**
@@ -196,6 +187,20 @@ function getWorkspaceBillingEntity(row: LockedWorkspaceStorage): BillingEntity {
     : { type: 'user', id: row.billedAccountUserId }
 }
 
+/** The payer the locked workspace row routes storage to, when it is still `context`'s; else `null`. */
+function contextPayerOf(
+  row: LockedWorkspaceStorage,
+  context: StorageBillingContext
+): BillingEntity | null {
+  const current = getWorkspaceBillingEntity(row)
+  return row.id === context.workspaceId &&
+    current.type === context.billingEntity.type &&
+    current.id === context.billingEntity.id &&
+    row.billedAccountUserId === context.billedAccountUserId
+    ? current
+    : null
+}
+
 /**
  * Rejects an optimistic storage context when the workspace payer changed before
  * the transaction acquired its lock.
@@ -204,19 +209,26 @@ function assertWorkspaceStorageContext(
   row: LockedWorkspaceStorage,
   context: StorageBillingContext
 ): BillingEntity {
-  const currentBillingEntity = getWorkspaceBillingEntity(row)
-  const expectedBillingEntity = context.billingEntity
-  if (
-    row.id !== context.workspaceId ||
-    currentBillingEntity.type !== expectedBillingEntity.type ||
-    currentBillingEntity.id !== expectedBillingEntity.id ||
-    row.billedAccountUserId !== context.billedAccountUserId
-  ) {
+  const payer = contextPayerOf(row, context)
+  if (!payer) {
     throw new Error(
       `Storage payer changed for workspace ${context.workspaceId}; resolve a fresh billing context`
     )
   }
-  return currentBillingEntity
+  return payer
+}
+
+/**
+ * Whether the workspace still routes storage to the payer `context` resolved before `tx` opened.
+ * Locks the workspace row as {@link lockWorkspaceStorageForMutationInTx} does (taking its place in
+ * the lock order), so no payer transfer moves the workspace before `tx` ends.
+ */
+export async function isWorkspaceStoragePayerInTx(
+  tx: DbOrTx,
+  context: StorageBillingContext
+): Promise<boolean> {
+  const row = await lockWorkspaceStorageForMutationInTx(tx, context.workspaceId)
+  return contextPayerOf(row, context) !== null
 }
 
 /**
@@ -291,7 +303,7 @@ export async function prepareFileStorageMutationInTx(
       admitDelta(deltaBytes)
       const latestUsage = await readStorageUsageInTx(tx, billingEntity, deltaBytes !== 0)
       if (!Number.isSafeInteger(latestUsage) || latestUsage < 0) {
-        throw new Error(`Invalid storage usage for payer ${getPayerKey(billingEntity)}`)
+        throw new Error(`Invalid storage usage for payer ${getStoragePayerKey(billingEntity)}`)
       }
       const nextUsage = Math.max(0, latestUsage + deltaBytes)
       if (!Number.isSafeInteger(nextUsage)) throw new Error('Invalid file storage total')
@@ -304,7 +316,7 @@ export async function prepareFileStorageMutationInTx(
       if (deltaBytes < 0 && latestUsage < -deltaBytes) {
         logger.error('Clamping Project storage payer ledger underflow', {
           projectId: context.projectId,
-          payer: getPayerKey(billingEntity),
+          payer: getStoragePayerKey(billingEntity),
           currentBytes: latestUsage,
           decrementBytes: -deltaBytes,
         })
@@ -397,7 +409,7 @@ export async function applyStorageUsageDeltasInTx(
     maximumUsage: number | undefined,
     required: boolean
   ) => {
-    const key = getPayerKey(billingEntity)
+    const key = getStoragePayerKey(billingEntity)
     const existing = payerDeltaByKey.get(key)
     const nextDelta = (existing?.deltaBytes ?? 0) + deltaBytes
     if (!Number.isSafeInteger(nextDelta)) {
@@ -446,7 +458,7 @@ export async function applyStorageUsageDeltasInTx(
   }
 
   const sortedPayers = [...payerDeltaByKey.entries()].sort(([left], [right]) =>
-    comparePayerKeys(left, right)
+    compareStoragePayerKeys(left, right)
   )
   const payerUsageByKey = new Map<string, number | null>(sortedPayers.map(([key]) => [key, null]))
   const userIds = sortedPayers.flatMap(([, payer]) =>
@@ -464,7 +476,7 @@ export async function applyStorageUsageDeltasInTx(
       .orderBy(asc(userStats.userId))
       .for('no key update')
     for (const row of rows) {
-      payerUsageByKey.set(getPayerKey({ type: 'user', id: row.id }), row.storageUsedBytes)
+      payerUsageByKey.set(getStoragePayerKey({ type: 'user', id: row.id }), row.storageUsedBytes)
     }
   }
   if (organizationIds.length > 0) {
@@ -475,7 +487,10 @@ export async function applyStorageUsageDeltasInTx(
       .orderBy(asc(organization.id))
       .for('no key update')
     for (const row of rows) {
-      payerUsageByKey.set(getPayerKey({ type: 'organization', id: row.id }), row.storageUsedBytes)
+      payerUsageByKey.set(
+        getStoragePayerKey({ type: 'organization', id: row.id }),
+        row.storageUsedBytes
+      )
     }
   }
 
@@ -622,7 +637,7 @@ async function mutateWorkspaceStorageUsage(
   }
   if (mutation === 'decrement' && currentPayerUsage < bytes) {
     logger.error('Clamping storage payer ledger underflow', {
-      payer: getPayerKey(billingEntity),
+      payer: getStoragePayerKey(billingEntity),
       currentBytes: currentPayerUsage,
       decrementBytes: bytes,
     })

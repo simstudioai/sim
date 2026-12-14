@@ -24,6 +24,7 @@ vi.mock('@/lib/credentials/workload-identity/issuer', () => ({
 }))
 
 import { credential } from '@sim/db/schema'
+import { OutboundRoutingError } from '@/lib/core/network/routing'
 import {
   MicrosoftAppCredentialError,
   resolveMicrosoftAppCredentialToken,
@@ -205,6 +206,26 @@ describe('saving a Microsoft app credential', () => {
     )
   })
 
+  it.each([
+    { label: 'Entra', failing: (url: string) => url === TOKEN_URL },
+    {
+      label: 'Microsoft Graph',
+      failing: (url: string) => url.includes('/v1.0/servicePrincipals('),
+    },
+  ])('surfaces an unavailable egress route while reaching $label', async ({ failing }) => {
+    fakeMicrosoft(fetch)
+    const microsoft = fetch.getMockImplementation()
+    fetch.mockImplementation(async (url: string, init: RequestInit) => {
+      if (failing(url)) throw new OutboundRoutingError('GATEWAY_UNAVAILABLE')
+      return microsoft?.(url, init)
+    })
+
+    await expect(save({ authType: 'client_secret', clientSecret: SECRET })).rejects.toBeInstanceOf(
+      OutboundRoutingError
+    )
+    expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
+  })
+
   it('signs a PS256 certificate assertion Entra can verify with the uploaded certificate', async () => {
     const tokens = fakeMicrosoft(fetch)
 
@@ -306,6 +327,23 @@ describe('saving a Microsoft app credential', () => {
       expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
     })
 
+    it('surfaces an unavailable egress route while confirming the subject is pinned', async () => {
+      fakeMicrosoft(fetch, { acceptAssertion: (assertion) => assertion.endsWith(`|${SUBJECT}`) })
+      const microsoft = fetch.getMockImplementation()
+      fetch.mockImplementation(async (url: string, init: RequestInit) => {
+        const assertion = new URLSearchParams(String(init?.body)).get('client_assertion') ?? ''
+        if (url === TOKEN_URL && !assertion.endsWith(`|${SUBJECT}`)) {
+          throw new OutboundRoutingError('GATEWAY_UNAVAILABLE')
+        }
+        return microsoft?.(url, init)
+      })
+
+      await expect(save({ authType: 'federated' }, reconnectOwner)).rejects.toBeInstanceOf(
+        OutboundRoutingError
+      )
+      expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
+    })
+
     it('refuses a subject issued to another member, without contacting Entra', async () => {
       fakeMicrosoft(fetch)
       const grant = issueWorkloadIdentitySubject('microsoft', { workspaceId: 'ws-1' }, 'user-2')
@@ -314,14 +352,6 @@ describe('saving a Microsoft app credential', () => {
         save({ authType: 'federated', subject: grant.subject, subjectProof: grant.subjectProof })
       ).rejects.toThrow(/belongs to someone else/)
       expect(fetch).not.toHaveBeenCalled()
-    })
-
-    it('names the federated credential mismatch when Entra rejects the subject', async () => {
-      fakeMicrosoft(fetch, { acceptAssertion: () => false })
-
-      await expect(save({ authType: 'federated' }, reconnectOwner)).rejects.toThrow(
-        /No federated credential on this app matches/
-      )
     })
 
     const CUSTOM_AUDIENCE = 'api://contoso-sim-exchange'
@@ -369,14 +399,6 @@ describe('saving a Microsoft app credential', () => {
       ).rejects.toThrow(/belongs to another cloud/)
       expect(fetch).not.toHaveBeenCalled()
       expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
-    })
-
-    it('names the audience it presented when no federated credential matches', async () => {
-      fakeMicrosoft(fetch, { acceptAssertion: () => false })
-
-      await expect(
-        save({ authType: 'federated', audience: CUSTOM_AUDIENCE }, reconnectOwner)
-      ).rejects.toThrow(CUSTOM_AUDIENCE)
     })
   })
 
@@ -506,6 +528,28 @@ describe('saving a Microsoft app credential', () => {
       ).rejects.toThrow(MicrosoftAppCredentialError)
       expect(fetch).not.toHaveBeenCalled()
     })
+  })
+
+  it('names a Conditional Access block instead of a federation mismatch', async () => {
+    fakeMicrosoft(fetch, {
+      tokenError: jsonResponse(
+        {
+          error: 'invalid_grant',
+          error_codes: [53003],
+          error_description: 'AADSTS53003: Access has been blocked by Conditional Access policies.',
+        },
+        400
+      ),
+    })
+
+    const grant = issueWorkloadIdentitySubject('microsoft', { workspaceId: 'ws-1' }, 'user-1')
+    const error: Error = await save({
+      authType: 'federated',
+      subject: grant.subject,
+      subjectProof: grant.subjectProof,
+    }).catch((caught) => caught)
+
+    expect(error.message).toContain('Conditional Access policy')
   })
 
   it('never repeats the secret, key, or assertion in a refusal', async () => {

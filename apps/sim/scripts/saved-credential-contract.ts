@@ -1,4 +1,4 @@
-import { evaluateSubBlockCondition } from '@/lib/workflows/subblocks/visibility'
+import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-index'
 import type { BlockConfig } from '@/blocks/types'
 import type { ToolMetadata } from '@/tools/metadata'
 import { prepareToolRequestUrl } from '@/tools/request-transport'
@@ -213,7 +213,8 @@ export interface SavedCredentialToolLookup {
   executable: (toolId: string) => ExecutableToolConfig | undefined
 }
 
-function operationIds(block: BlockConfig): (string | undefined)[] {
+/** The `operation` option ids of a block, or `[undefined]` when it has none. */
+export function operationIds(block: BlockConfig): (string | undefined)[] {
   const operation = block.subBlocks.find((subBlock) => subBlock.id === 'operation')
   const options =
     typeof operation?.options === 'function' ? operation.options() : operation?.options

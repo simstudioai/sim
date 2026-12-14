@@ -21,8 +21,7 @@ export const SETTING_TOGGLES = [
   {
     key: 'lockManualMembership',
     label: 'Lock managed membership',
-    description:
-      'Prevent manual invitations, role changes, and access grants for provisioned members.',
+    description: 'Prevent manual changes to members and access your identity provider manages.',
   },
   {
     key: 'disableJit',

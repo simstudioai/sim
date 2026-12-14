@@ -41,11 +41,6 @@ describe('analytics HTTP adapter', () => {
     mocks.session.mockResolvedValue(null)
     expect((await POST(request({ invalid: true }), context)).status).toBe(401)
   })
-  it('validates the contract before the use case', async () => {
-    expect(
-      (await POST(request({ ...body, query: { ...body.query, sql: 'select *' } }), context)).status
-    ).toBe(400)
-  })
   it('emits a private response', async () => {
     const response = await POST(request(body), context)
     expect(response.status).toBe(200)

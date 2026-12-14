@@ -1,6 +1,7 @@
 import type { RipplingDeleteCustomObjectRecordParams } from '@/tools/rippling/types'
 import { RIPPLING_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const ripplingDeleteCustomObjectRecordTool: ToolConfig<RipplingDeleteCustomObjectRecordParams> =
   {
@@ -8,6 +9,7 @@ export const ripplingDeleteCustomObjectRecordTool: ToolConfig<RipplingDeleteCust
     name: 'Rippling Delete Custom Object Record',
     description: 'Delete a custom object record',
     version: '1.0.0',
+    effect: 'write',
     oauth: RIPPLING_CREDENTIAL_OAUTH,
     params: {
       apiKey: {
@@ -31,7 +33,7 @@ export const ripplingDeleteCustomObjectRecordTool: ToolConfig<RipplingDeleteCust
     },
     request: {
       url: (params) =>
-        `https://rest.ripplingapis.com/custom-objects/${encodeURIComponent(params.customObjectApiName.trim())}/records/${encodeURIComponent(params.codrId.trim())}/`,
+        `https://rest.ripplingapis.com/custom-objects/${safeUrlPathSegment(params.customObjectApiName, 'customObjectApiName')}/records/${safeUrlPathSegment(params.codrId, 'codrId')}/`,
       method: 'DELETE',
       headers: (params) => ({
         Authorization: `Bearer ${params.apiKey}`,

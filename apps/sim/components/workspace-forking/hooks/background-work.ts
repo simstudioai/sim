@@ -15,7 +15,7 @@ export const backgroundWorkKeys = {
   list: (workspaceId?: string) => [...backgroundWorkKeys.lists(), workspaceId ?? ''] as const,
 }
 
-export const BACKGROUND_WORK_STALE_TIME = 5_000
+const BACKGROUND_WORK_STALE_TIME = 5_000
 
 /** Page size for the fork Activity feed, matching the audit log's. */
 const BACKGROUND_WORK_PAGE_SIZE = '50'

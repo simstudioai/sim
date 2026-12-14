@@ -30,8 +30,8 @@ import { loadActiveWorkspaceContext } from '@/lib/uploads/contexts/workspace'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 import { createResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
-export type SecretScope = 'workspace' | 'personal'
-export type SecretSortBy = 'name' | 'createdAt' | 'updatedAt'
+type SecretScope = 'workspace' | 'personal'
+type SecretSortBy = 'name' | 'createdAt' | 'updatedAt'
 
 interface SecretWorkspaceContext {
   workspaceId: string
@@ -593,10 +593,8 @@ async function requireSecretReferencesReadAccess(params: {
    * happens to hold under the same name does not unlock the workspace one's reference map,
    * and at run time the workspace value is the one that wins anyway.
    *
-   * Read from the authoritative variables map rather than `keyAccess.knownKeys`: that set only
-   * covers names with an `env_workspace` credential row, so a legacy value written before the
-   * ACL existed would look like "no workspace secret here" and fall through to the personal
-   * branch — handing a non-admin the map for exactly the oldest keys.
+   * Asks for a stored value rather than `keyAccess.knownKeys`, which also counts a credential row
+   * with no value behind it: nothing shadows the caller's personal secret in that case.
    */
   if (await hasWorkspaceEnvValue({ workspaceId: params.workspaceId, envKey: params.name })) {
     throw forbidden

@@ -4,9 +4,9 @@
  *
  * @packageDocumentation
  */
+
 import {
   ASYNC_JOBS_CAPABILITY,
-  CACHE_CAPABILITY,
   type CapabilityDefinition,
   EMAIL_CAPABILITY,
   ENV_CAPABILITIES,
@@ -21,6 +21,10 @@ import {
   SANDBOX_CAPABILITY,
   STORAGE_CAPABILITY,
 } from '@sim/deployment-config/env-capabilities'
+import { isTruthyEnv } from '@sim/utils/coerce'
+
+/** Where the configuration being written runs: a source checkout, Compose, or a cluster. */
+export type SetupDeployment = 'development' | 'compose' | 'kubernetes'
 
 export type SetupHint =
   | string
@@ -37,9 +41,7 @@ export type SetupCondition =
   | { kind: 'any'; conditions: readonly SetupCondition[] }
   | { kind: 'not'; condition: SetupCondition }
 
-export type SetupPromptCondition = SetupCondition | { kind: 'provider-missing-field'; key: string }
-
-export interface SetupFieldPrompt {
+interface SetupFieldPrompt {
   type: 'field'
   key: string
   input: 'text' | 'secret'
@@ -48,18 +50,18 @@ export interface SetupFieldPrompt {
   required?: boolean
   defaultValue?: string
   validate?: boolean
-  when?: SetupPromptCondition
+  when?: SetupCondition
 }
 
-export interface SetupConfirmPrompt {
+interface SetupConfirmPrompt {
   type: 'confirm'
   key: string
   message: string
   defaultValue?: boolean
-  when?: SetupPromptCondition
+  when?: SetupCondition
 }
 
-export interface SetupChoiceOption {
+interface SetupChoiceOption {
   id: string
   label: string
   hint?: string
@@ -68,23 +70,25 @@ export interface SetupChoiceOption {
   prompts?: readonly SetupPrompt[]
 }
 
-export interface SetupChoicePrompt {
+interface SetupChoicePrompt {
   type: 'choice'
   id: string
   message: string
   options: readonly SetupChoiceOption[]
-  when?: SetupPromptCondition
+  when?: SetupCondition
 }
 
 export type SetupPrompt = SetupFieldPrompt | SetupConfirmPrompt | SetupChoicePrompt
 
 type ProviderId<TDefinition extends CapabilityDefinition> = TDefinition['providers'][number]['id']
 
-export interface ProviderSetupDefinition {
+interface ProviderSetupDefinition {
   hint?: SetupHint
   env?: Readonly<Record<string, string>>
   prompts: readonly SetupPrompt[]
   currentWhen?: SetupCondition
+  /** Deployments that cannot run this provider, so setup does not offer it there. */
+  unavailableOn?: readonly SetupDeployment[]
 }
 
 type ProviderSetupMap<TDefinition extends CapabilityDefinition> = {
@@ -129,14 +133,9 @@ function promptKeys(prompts: readonly SetupPrompt[] = []): string[] {
   })
 }
 
-function conditionKeys(condition: SetupPromptCondition | undefined): string[] {
+function conditionKeys(condition: SetupCondition | undefined): string[] {
   if (!condition) return []
-  if (
-    condition.kind === 'present' ||
-    condition.kind === 'truthy' ||
-    condition.kind === 'equals' ||
-    condition.kind === 'provider-missing-field'
-  ) {
+  if (condition.kind === 'present' || condition.kind === 'truthy' || condition.kind === 'equals') {
     return [condition.key]
   }
   if (condition.kind === 'all' || condition.kind === 'any') {
@@ -353,7 +352,8 @@ export const STORAGE_SETUP = defineCapabilitySetup(STORAGE_CAPABILITY, {
     hint: {
       development:
         'fine for local dev (external-fetch flows like Instagram publish need cloud storage)',
-      containerized: 'files live in the container — LOST on restart; evaluation only',
+      containerized:
+        'files persist in the sim_uploads volume on this host — not shared across hosts or replicas',
     },
   },
   providers: {
@@ -433,6 +433,13 @@ export const STORAGE_SETUP = defineCapabilitySetup(STORAGE_CAPABILITY, {
         },
         { type: 'field', key: 'AWS_REGION', input: 'text', required: true },
         { type: 'field', key: 'S3_BUCKET_NAME', input: 'text', required: true },
+        {
+          type: 'field',
+          key: 'S3_EXECUTION_FILES_BUCKET_NAME',
+          input: 'text',
+          hint: 'a second bucket for workflow execution files',
+          required: true,
+        },
         {
           type: 'choice',
           id: 'aws-credentials',
@@ -547,6 +554,77 @@ export const STORAGE_SETUP = defineCapabilitySetup(STORAGE_CAPABILITY, {
   optionOrder: ['local', 's3', 'azure', 'gcs'],
 })
 
+/** Every override the Kubernetes Customize choice prompts for; any one set makes it current. */
+const KUBERNETES_OVERRIDE_PROMPTS = [
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_NETWORK_GATE',
+    input: 'text',
+    validate: true,
+    hint: 'enforce, ingress, or off; required when Sim runs outside the cluster',
+  },
+  { type: 'field', key: 'SANDBOX_K8S_AGENT_IMAGE', input: 'text' },
+  { type: 'field', key: 'SANDBOX_K8S_FUNCTION_IMAGE', input: 'text' },
+  { type: 'field', key: 'SANDBOX_K8S_PI_IMAGE', input: 'text' },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_IMAGE_REGISTRY',
+    input: 'text',
+    hint: 'mirror the default agent, function, and pi images are pulled from',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_CPU',
+    input: 'text',
+    hint: 'CPU limit, default 1',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_MEMORY',
+    input: 'text',
+    hint: 'memory limit, default 2Gi',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_EPHEMERAL_STORAGE',
+    input: 'text',
+    hint: 'disk limit, default 4Gi',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_NODE_SELECTOR',
+    input: 'text',
+    validate: true,
+    hint: 'JSON object of node labels',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_TOLERATIONS',
+    input: 'text',
+    validate: true,
+    hint: 'JSON array of tolerations',
+  },
+  {
+    type: 'field',
+    key: 'SANDBOX_K8S_IMAGE_PULL_SECRET',
+    input: 'text',
+    hint: 'pull secret in the sandbox namespace, for private images',
+  },
+] as const satisfies readonly SetupFieldPrompt[]
+
+/** Sandboxes are disabled while no provider's activation keys switch it on. */
+const NO_SANDBOX_PROVIDER_ACTIVE: SetupCondition = {
+  kind: 'all',
+  conditions: SANDBOX_CAPABILITY.providers.flatMap((provider): SetupCondition[] =>
+    provider.activation.mode === 'enabled'
+      ? [{ kind: 'not', condition: { kind: 'truthy', key: provider.activation.key } }]
+      : provider.activation.keys.map((key) => ({
+          kind: 'not',
+          condition: { kind: 'present', key },
+        }))
+  ),
+}
+
 export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
   label: 'Function sandboxes',
   message: 'Function sandbox provider?',
@@ -554,33 +632,12 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
     disabled: {
       label: 'Disabled',
       hint: 'local JavaScript execution only',
-      env: {
-        NEXT_PUBLIC_E2B_ENABLED: 'false',
-        NEXT_PUBLIC_SANDBOXES_ENABLED: 'false',
-      },
-      currentWhen: {
-        kind: 'all',
-        conditions: [
-          { kind: 'not', condition: { kind: 'truthy', key: 'E2B_ENABLED' } },
-          {
-            kind: 'not',
-            condition: { kind: 'present', key: 'DAYTONA_API_KEY' },
-          },
-          {
-            kind: 'not',
-            condition: { kind: 'present', key: 'DAYTONA_FUNCTION_SNAPSHOT_ID' },
-          },
-        ],
-      },
+      currentWhen: NO_SANDBOX_PROVIDER_ACTIVE,
     },
   },
   providers: {
     e2b: {
       hint: 'dedicated Function code and CLI sandboxes',
-      env: {
-        NEXT_PUBLIC_E2B_ENABLED: 'true',
-        NEXT_PUBLIC_SANDBOXES_ENABLED: 'true',
-      },
       prompts: [
         { type: 'field', key: 'E2B_API_KEY', input: 'secret', required: true },
         {
@@ -604,10 +661,6 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
     },
     daytona: {
       hint: 'dedicated Function code and CLI sandboxes',
-      env: {
-        NEXT_PUBLIC_E2B_ENABLED: 'false',
-        NEXT_PUBLIC_SANDBOXES_ENABLED: 'true',
-      },
       prompts: [
         {
           type: 'field',
@@ -625,8 +678,93 @@ export const SANDBOX_SETUP = defineCapabilitySetup(SANDBOX_CAPABILITY, {
         },
       ],
     },
+    kubernetes: {
+      hint: 'sandbox pods in your own cluster, isolated by a RuntimeClass',
+      // A Compose stack has no in-cluster service account to create sandbox pods with.
+      unavailableOn: ['compose'],
+      prompts: [
+        {
+          type: 'choice',
+          id: 'kubernetes-isolation',
+          message: 'How are sandbox pods isolated from the node?',
+          options: [
+            {
+              id: 'runtime-class',
+              label: 'Isolating RuntimeClass',
+              hint: 'gVisor, Kata, or a microVM runtime installed in the cluster',
+              currentWhen: {
+                kind: 'all',
+                conditions: [
+                  { kind: 'present', key: 'SANDBOX_K8S_RUNTIME_CLASS' },
+                  {
+                    kind: 'not',
+                    condition: { kind: 'truthy', key: 'SANDBOX_K8S_ALLOW_UNISOLATED' },
+                  },
+                ],
+              },
+              prompts: [
+                {
+                  type: 'field',
+                  key: 'SANDBOX_K8S_RUNTIME_CLASS',
+                  input: 'text',
+                  required: true,
+                  validate: true,
+                  hint: 'RuntimeClass name, such as gvisor, kata, or isolated-sandbox',
+                },
+                {
+                  type: 'field',
+                  key: 'SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS',
+                  input: 'text',
+                  hint: 'only for a custom isolating runtime Sim does not recognise: its handler names, comma-separated',
+                },
+              ],
+            },
+            {
+              id: 'unisolated',
+              label: 'Shared node kernel (unsafe)',
+              hint: 'untrusted code runs on the node kernel; for trusted or test clusters only',
+              currentWhen: { kind: 'truthy', key: 'SANDBOX_K8S_ALLOW_UNISOLATED' },
+              env: { SANDBOX_K8S_ALLOW_UNISOLATED: 'true' },
+            },
+          ],
+        },
+        {
+          type: 'field',
+          key: 'SANDBOX_K8S_NAMESPACE',
+          input: 'text',
+          defaultValue: 'sim-sandboxes',
+          validate: true,
+          hint: 'namespace the sandbox pods run in',
+        },
+        {
+          type: 'choice',
+          id: 'kubernetes-overrides',
+          message: 'Sandbox images, resources, and scheduling?',
+          options: [
+            {
+              id: 'defaults',
+              label: 'Release defaults',
+              hint: "this release's published images, 1 CPU, 2Gi memory, 4Gi disk per sandbox",
+            },
+            {
+              id: 'custom',
+              label: 'Customize',
+              hint: 'leave any prompt empty to keep its default',
+              currentWhen: {
+                kind: 'any',
+                conditions: KUBERNETES_OVERRIDE_PROMPTS.map(({ key }) => ({
+                  kind: 'present' as const,
+                  key,
+                })),
+              },
+              prompts: KUBERNETES_OVERRIDE_PROMPTS,
+            },
+          ],
+        },
+      ],
+    },
   },
-  optionOrder: ['disabled', 'e2b', 'daytona'],
+  optionOrder: ['disabled', ...SANDBOX_CAPABILITY.providers.map((provider) => provider.id)],
 })
 
 export const JOBS_SETUP = defineCapabilitySetup(ASYNC_JOBS_CAPABILITY, {
@@ -656,37 +794,7 @@ export const JOBS_SETUP = defineCapabilitySetup(ASYNC_JOBS_CAPABILITY, {
   optionOrder: ['database', 'trigger-dev'],
 })
 
-export const CACHE_SETUP = defineCapabilitySetup(CACHE_CAPABILITY, {
-  label: 'Redis cache',
-  message: 'Cache and realtime coordination?',
-  actions: {},
-  defaultOption: { hint: 'built-in default' },
-  providers: {
-    redis: {
-      hint: 'recommended for multiple replicas',
-      prompts: [
-        {
-          type: 'field',
-          key: 'REDIS_URL',
-          input: 'text',
-          required: true,
-          defaultValue: 'redis://localhost:6379',
-          validate: true,
-        },
-        {
-          type: 'field',
-          key: 'REDIS_TLS_SERVERNAME',
-          input: 'text',
-          required: true,
-          when: { kind: 'provider-missing-field', key: 'REDIS_TLS_SERVERNAME' },
-        },
-      ],
-    },
-  },
-  optionOrder: ['database', 'redis'],
-})
-
-export const KNOWLEDGE_SETUP = defineCapabilitySetup(OCR_CAPABILITY, {
+const KNOWLEDGE_SETUP = defineCapabilitySetup(OCR_CAPABILITY, {
   label: 'Knowledge and OCR',
   message: 'PDF OCR provider?',
   actions: {},
@@ -966,16 +1074,39 @@ export const KNOWLEDGE_EMBEDDINGS_SETUP = defineCapabilitySetup(KNOWLEDGE_EMBEDD
         },
       ],
     },
+    bedrock: {
+      hint: 'Amazon Titan Text Embeddings V2; lends the deployment AWS credentials to every Bedrock call that brings none; works in GovCloud',
+      /**
+       * Like Gemini, picking Bedrock is the choice of model: Titan Text
+       * Embeddings V2 is the one Bedrock model knowledge bases can use, and the
+       * only one Bedrock serves in both GovCloud Regions. It has one width
+       * knowledge bases can store, so that is written too. Titan signs with the
+       * deployment's AWS credentials, which Sim lends to Bedrock calls only
+       * with `BEDROCK_USE_DEPLOYMENT_CREDENTIALS`, so that is written as well.
+       */
+      env: {
+        KB_EMBEDDING_MODEL: 'amazon.titan-embed-text-v2:0',
+        EMBEDDING_OUTPUT_DIMS: '1024',
+        BEDROCK_USE_DEPLOYMENT_CREDENTIALS: 'true',
+      },
+      prompts: [
+        {
+          type: 'field',
+          key: 'AWS_BEDROCK_REGION',
+          input: 'text',
+          hint: 'optional — defaults to AWS_REGION in GovCloud, else us-east-1',
+        },
+      ],
+    },
   },
-  optionOrder: ['openai', 'azure-openai', 'gemini', 'ollama', 'openrouter'],
+  optionOrder: ['openai', 'azure-openai', 'gemini', 'bedrock', 'ollama', 'openrouter'],
 })
 
-export const CAPABILITY_SETUPS = [
+const CAPABILITY_SETUPS = [
   EMAIL_SETUP,
   STORAGE_SETUP,
   SANDBOX_SETUP,
   JOBS_SETUP,
-  CACHE_SETUP,
   KNOWLEDGE_SETUP,
   KNOWLEDGE_EMBEDDINGS_SETUP,
 ] as const
@@ -990,7 +1121,7 @@ if (missingCapabilitySetups.length > 0) {
   )
 }
 
-export type CapabilitySetupId = (typeof CAPABILITY_SETUPS)[number]['definition']['id']
+type CapabilitySetupId = (typeof CAPABILITY_SETUPS)[number]['definition']['id']
 export type SetupFeatureId = CapabilitySetupId | 'chat' | 'llm' | 'integration'
 
 export const SETUP_FEATURES: readonly { id: SetupFeatureId; label: string }[] = [
@@ -999,7 +1130,7 @@ export const SETUP_FEATURES: readonly { id: SetupFeatureId; label: string }[] = 
     label: setup.label,
   })),
   { id: 'chat', label: 'Chat' },
-  { id: 'llm', label: 'LLM API keys' },
+  { id: 'llm', label: 'LLM providers' },
   { id: 'integration', label: 'OAuth integration' },
 ]
 
@@ -1018,7 +1149,7 @@ type OAuthClientSetupFields = {
   >
 }
 
-export const OAUTH_CLIENT_SETUP_FIELDS = {
+const OAUTH_CLIENT_SETUP_FIELDS = {
   apollo: {
     APOLLO_CLIENT_ID: { input: 'text' },
     APOLLO_CLIENT_SECRET: { input: 'secret' },
@@ -1193,11 +1324,11 @@ export function matchesSetupCondition(
 ): boolean {
   if (condition.kind === 'present') return hasEnvCapabilityValue(values, condition.key)
   if (condition.kind === 'truthy') {
-    const value =
+    return isTruthyEnv(
       values instanceof Map
         ? values.get(condition.key)
         : (values as Readonly<Record<string, unknown>>)[condition.key]
-    return value === true || value === 1 || String(value).toLowerCase() === 'true'
+    )
   }
   if (condition.kind === 'equals') {
     const value =

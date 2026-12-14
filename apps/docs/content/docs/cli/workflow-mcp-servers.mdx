@@ -73,7 +73,7 @@ sim workflow-mcp-servers create [options]
 | `--description <value>` | No | Optional server description. |
 | `--is-public` | No | Whether the server accepts MCP clients without a Sim API key. Defaults to false; a public server lets anyone holding its URL execute the workflows it exposes. |
 | `--no-is-public` | No | Send --is-public as false. |
-| `--workflow <value...>` | No | Deployed workflows to expose as MCP tools on the new server. (space-separated, or @path / @- with one value per line; @@value for a literal leading @). |
+| `--workflow <value...>` | No | Deployed workflows to expose as MCP tools on the new server. (space- or comma-separated, a JSON array, or @path / @- with one value per line; @@value for a literal leading @). |
 
 </CommandTable>
 
@@ -158,7 +158,7 @@ sim workflow-mcp-servers tools create <serverId> [options]
 
 | Option | Required | Description |
 | --- | --- | --- |
-| `--workflow-id <value>` | Yes | Workflow to expose as an MCP tool. It must already be deployed. |
+| `--workflow <value>` | Yes | Workflow to expose as an MCP tool. It must already be deployed. |
 | `--tool-name <value>` | No | Name MCP clients call. Normalized to the MCP tool-name grammar, and derived from the workflow name when omitted. |
 | `--tool-description <value>` | No | Description shown to MCP clients. Derived from the workflow name when omitted. |
 | `--parameter-descriptions <json\|@file>` | No | Per-field description overrides applied to the schema generated from the deployed workflow inputs, as [&#123;"name":"email","description":"Customer email address"&#125;]. A name matching no input field is ignored (JSON, or @path / @- to read a file or stdin). |

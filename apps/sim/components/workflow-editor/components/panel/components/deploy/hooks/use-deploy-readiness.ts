@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useOperationQueueStore } from '@/stores/operation-queue/store'
 import { useWorkflowReconciliationStore } from '@/stores/workflow-reconciliation/store'
 
-export type DeployReadinessStatus = 'ready' | 'missing-workflow' | 'saving' | 'syncing' | 'error'
+type DeployReadinessStatus = 'ready' | 'missing-workflow' | 'saving' | 'syncing' | 'error'
 
 interface DeployReadinessInput {
   workflowId: string | null
@@ -47,7 +47,7 @@ export function getDeployReadinessState(input: DeployReadinessInput) {
     return {
       status: 'saving' as const,
       label: 'Saving...',
-      tooltip: 'Saving workflow changes before deployment',
+      tooltip: 'Saving your changes...',
     }
   }
 
@@ -55,7 +55,7 @@ export function getDeployReadinessState(input: DeployReadinessInput) {
     return {
       status: 'syncing' as const,
       label: 'Syncing...',
-      tooltip: 'Syncing the latest workflow changes before deployment',
+      tooltip: 'Loading the latest changes...',
     }
   }
 

@@ -41,6 +41,7 @@ const input = {
 }
 beforeEach(() => {
   mocks.flag.mockResolvedValue(undefined)
+  tableServiceMockFns.mockFindActiveTablesByExactName.mockResolvedValue([])
   mocks.table.mockResolvedValue({
     id: 'tbl_test',
     workspaceId: 'workspace_test',
@@ -104,18 +105,6 @@ describe('authorized table analytics', () => {
     mocks.capability.mockRejectedValueOnce(new Error('Tables disabled'))
     await expect(readTableAnalytics.execute({ principal, input })).rejects.toThrow(
       'Tables disabled'
-    )
-  })
-  it('rejects invalid domain input and propagates infrastructure errors', async () => {
-    await expect(
-      readTableAnalytics.execute({
-        principal,
-        input: { ...input, query: { ...input.query, to: input.query.from } },
-      })
-    ).rejects.toThrow('from must')
-    mocks.query.mockRejectedValueOnce(new Error('Database unavailable'))
-    await expect(readTableAnalytics.execute({ principal, input })).rejects.toThrow(
-      'Database unavailable'
     )
   })
 })

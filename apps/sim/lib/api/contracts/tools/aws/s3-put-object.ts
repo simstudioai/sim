@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { RawFileInputSchema } from '@/lib/uploads/utils/file-schemas'
 
@@ -43,6 +39,4 @@ export const awsS3PutObjectContract = defineRouteContract({
   body: S3PutObjectSchema,
   response: { mode: 'json', schema: S3PutObjectResponseSchema },
 })
-export type AwsS3PutObjectRequest = ContractBodyInput<typeof awsS3PutObjectContract>
 export type AwsS3PutObjectBody = ContractBody<typeof awsS3PutObjectContract>
-export type AwsS3PutObjectResponse = ContractJsonResponse<typeof awsS3PutObjectContract>

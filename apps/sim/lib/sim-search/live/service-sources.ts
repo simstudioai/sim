@@ -65,8 +65,6 @@ export async function loadLiveServiceSource(
   return { ...source, config: object(source.sourceConfig), organizationId }
 }
 
-export type LiveServiceSource = Awaited<ReturnType<typeof loadLiveServiceSource>>
-
 /** GitHub App sources are one repository each; member-sync observations are not used by live search. */
 export async function loadLiveGitHubSources(owner: ResourceOwner) {
   const organizationId = await organizationIdFor(owner)

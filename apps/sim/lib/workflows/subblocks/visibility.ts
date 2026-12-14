@@ -1,38 +1,20 @@
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { isRecordLike, omit } from '@sim/utils/object'
+import {
+  buildCanonicalIndex,
+  type CanonicalGroup,
+  type CanonicalIndex,
+  type CanonicalModeOverrides,
+  getCanonicalValues,
+  isCanonicalPair,
+  isNonEmptyValue,
+  reindexCanonicalModesByPosition,
+  resolveCanonicalMode,
+} from '@sim/workflow-code/catalog/canonical-index'
 import { isEqual } from 'es-toolkit'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { getEnv, isTruthy } from '@/lib/core/config/env'
+import { getEnv } from '@/lib/core/config/env'
 import type { SubBlockConfig } from '@/blocks/types'
-
-export type CanonicalMode = 'basic' | 'advanced'
-
-export interface CanonicalGroup {
-  canonicalId: string
-  basicId?: string
-  advancedIds: string[]
-}
-
-export interface CanonicalIndex {
-  groupsById: Record<string, CanonicalGroup>
-  canonicalIdBySubBlockId: Record<string, string>
-}
-
-export interface SubBlockCondition {
-  field: string
-  value: string | number | boolean | Array<string | number | boolean> | undefined
-  not?: boolean
-  and?: SubBlockCondition
-}
-
-export interface CanonicalModeOverrides {
-  [canonicalId: string]: CanonicalMode | undefined
-}
-
-export interface CanonicalValueSelection {
-  basicValue: unknown
-  advancedValue: unknown
-  advancedSourceId?: string
-}
 
 interface TriggerVisibilityBlockConfig {
   category?: string
@@ -107,38 +89,6 @@ export function withCanonicalModes(
 }
 
 /**
- * Build canonical group indices for a block's subblocks.
- */
-export function buildCanonicalIndex(subBlocks: SubBlockConfig[]): CanonicalIndex {
-  const groupsById: Record<string, CanonicalGroup> = {}
-  const canonicalIdBySubBlockId: Record<string, string> = {}
-
-  subBlocks.forEach((subBlock) => {
-    if (!subBlock.canonicalParamId) return
-    const canonicalId = subBlock.canonicalParamId
-    if (!groupsById[canonicalId]) {
-      groupsById[canonicalId] = { canonicalId, advancedIds: [] }
-    }
-    const group = groupsById[canonicalId]
-    if (subBlock.mode === 'advanced' || subBlock.mode === 'trigger-advanced') {
-      // Deduplicate: trigger spreads may repeat the same advanced ID as the regular block
-      if (!group.advancedIds.includes(subBlock.id)) {
-        group.advancedIds.push(subBlock.id)
-      }
-    } else {
-      // A trigger-mode subblock must not overwrite a basicId already claimed by a non-trigger subblock.
-      // Blocks spread their trigger's subBlocks after their own, so the regular subblock always wins.
-      if (!group.basicId || subBlock.mode !== 'trigger') {
-        group.basicId = subBlock.id
-      }
-    }
-    canonicalIdBySubBlockId[subBlock.id] = canonicalId
-  })
-
-  return { groupsById, canonicalIdBySubBlockId }
-}
-
-/**
  * The subblocks that define a block's canonical groups on the surface it is being rendered or
  * resolved on.
  *
@@ -178,13 +128,6 @@ export function buildCanonicalIndexForSurface(
 }
 
 /**
- * Resolve if a canonical group is a swap pair (basic + advanced).
- */
-export function isCanonicalPair(group?: CanonicalGroup): boolean {
-  return Boolean(group?.basicId && group?.advancedIds?.length)
-}
-
-/**
  * Builds default canonical mode overrides for a block's subblocks.
  * All canonical pairs default to `'basic'`.
  */
@@ -199,99 +142,6 @@ export function buildDefaultCanonicalModes(
     }
   }
   return modes
-}
-
-/**
- * Determine the active mode for a canonical group.
- */
-export function resolveCanonicalMode(
-  group: CanonicalGroup,
-  values: Record<string, unknown>,
-  overrides?: CanonicalModeOverrides
-): CanonicalMode {
-  const override = overrides?.[group.canonicalId]
-  if (override === 'advanced' && group.advancedIds.length > 0) return 'advanced'
-  if (override === 'basic' && group.basicId) return 'basic'
-
-  const { basicValue, advancedValue } = getCanonicalValues(group, values)
-  const hasBasic = isNonEmptyValue(basicValue)
-  const hasAdvanced = isNonEmptyValue(advancedValue)
-
-  if (!group.basicId) return 'advanced'
-  if (!hasBasic && hasAdvanced) return 'advanced'
-  return 'basic'
-}
-
-/**
- * Evaluate a subblock condition against a map of raw values.
- */
-export function evaluateSubBlockCondition(
-  condition:
-    | SubBlockCondition
-    | ((values?: Record<string, unknown>) => SubBlockCondition)
-    | undefined,
-  values: Record<string, unknown>
-): boolean {
-  if (!condition) return true
-  const actual = typeof condition === 'function' ? condition(values) : condition
-  const fieldValue = values[actual.field]
-  const valueMatch = Array.isArray(actual.value)
-    ? fieldValue != null &&
-      (actual.not
-        ? !actual.value.includes(fieldValue as any)
-        : actual.value.includes(fieldValue as any))
-    : actual.not
-      ? fieldValue !== actual.value
-      : fieldValue === actual.value
-  const andMatch = !actual.and
-    ? true
-    : (() => {
-        const andFieldValue = values[actual.and!.field]
-        const andValueMatch = Array.isArray(actual.and!.value)
-          ? andFieldValue != null &&
-            (actual.and!.not
-              ? !actual.and!.value.includes(andFieldValue as any)
-              : actual.and!.value.includes(andFieldValue as any))
-          : actual.and!.not
-            ? andFieldValue !== actual.and!.value
-            : andFieldValue === actual.and!.value
-        return andValueMatch
-      })()
-
-  return valueMatch && andMatch
-}
-
-/**
- * Check if a value is considered set for advanced visibility/selection.
- */
-export function isNonEmptyValue(value: unknown): boolean {
-  if (value === null || value === undefined) return false
-  if (typeof value === 'string') return value.trim().length > 0
-  if (Array.isArray(value)) return value.length > 0
-  return true
-}
-
-/**
- * Resolve basic and advanced values for a canonical group.
- */
-export function getCanonicalValues(
-  group: CanonicalGroup,
-  values: Record<string, unknown>
-): CanonicalValueSelection {
-  const basicValue = group.basicId ? values[group.basicId] : undefined
-  let advancedValue: unknown
-  let advancedSourceId: string | undefined
-
-  group.advancedIds.forEach((advancedId) => {
-    if (advancedValue !== undefined) return
-    const candidate = values[advancedId]
-    if (isNonEmptyValue(candidate)) {
-      advancedValue = candidate
-      advancedSourceId = advancedId
-    }
-  })
-
-  return { basicValue, advancedValue, advancedSourceId }
 }
 
 /**
@@ -333,96 +183,6 @@ export function resolveActiveDependencyValue(
   const group = canonicalId ? canonicalIndex.groupsById[canonicalId] : undefined
   if (!group) return values[dependencyKey]
   return resolveActiveCanonicalValue(group, values, overrides)
-}
-
-/** Extract override entries matching a `${prefix}` key into a bare-`canonicalId`-keyed object. */
-function extractPrefixedModes(
-  overrides: CanonicalModeOverrides,
-  prefix: string
-): CanonicalModeOverrides | undefined {
-  let scoped: CanonicalModeOverrides | undefined
-  for (const [key, value] of Object.entries(overrides)) {
-    if (key.startsWith(prefix) && value) {
-      scoped = scoped ?? {}
-      scoped[key.slice(prefix.length)] = value
-    }
-  }
-  return scoped
-}
-
-/**
- * Strip the `${toolIndex}:` prefix from canonical-mode override keys, returning the overrides for a
- * nested tool keyed by bare `canonicalId`. An agent block stores its nested tools' modes scoped as
- * `${toolIndex}:${canonicalId}` — keyed by the tool's position in the `tool-input` array, not its
- * `type` — so that two tool entries of the SAME type (e.g. two Table tools on one Agent block) get
- * independent canonical modes instead of colliding on a shared `${toolType}:${canonicalId}` key.
- *
- * The legacy `${legacyToolType}:` prefix (the pre-instance-scoping format) is the BASELINE, with
- * index-scoped entries layered over it per canonical id, so an override saved before this scoping
- * change isn't silently dropped - it keeps applying (type-shared, the old behavior) until the user
- * re-toggles that specific canonical id, at which point the new index-scoped key wins for it alone.
- *
- * Merging per key rather than preferring one map wholesale is what keeps a PARTIALLY re-toggled
- * tool intact. Toggles are written one key at a time (`setBlockCanonicalMode`), so the first toggle
- * on a legacy tool produces a map holding both formats; returning only the index-scoped side there
- * would silently revert every canonical id the user had not yet re-toggled back to basic.
- *
- * Returns `undefined` when there are no overrides, no `toolIndex`, and no legacy match.
- */
-export function scopeCanonicalModesForTool(
-  overrides: CanonicalModeOverrides | undefined,
-  toolIndex: number | undefined,
-  legacyToolType?: string
-): CanonicalModeOverrides | undefined {
-  if (!overrides) return undefined
-  const scoped =
-    toolIndex !== undefined ? extractPrefixedModes(overrides, `${toolIndex}:`) : undefined
-  const legacy = legacyToolType ? extractPrefixedModes(overrides, `${legacyToolType}:`) : undefined
-  if (!scoped) return legacy
-  return legacy ? { ...legacy, ...scoped } : scoped
-}
-
-const INDEX_SCOPED_KEY = /^(\d+):(.+)$/
-
-/**
- * Canonical-mode overrides are keyed by a tool's position in its `tool-input` array
- * (`${toolIndex}:${canonicalId}`), so anything that reorders or removes tools - the editor
- * (drag-reorder, remove, delete), the workflow edit engine (a rewritten tool list), fork/promote
- * copy (dropping an unresolved custom-tool/MCP entry) - must carry each surviving tool's
- * overrides to its new position and DROP the vacated index. Otherwise a saved basic/advanced
- * choice can attach to whichever DIFFERENT tool later lands on that old index (e.g. a newly-added
- * tool, always appended at the end, can refill a slot a removal just freed).
- *
- * Returns the full replacement `canonicalModes` object (for an atomic whole-map write - a
- * per-key merge can't drop a key, and sequential per-key writes can clobber each other when
- * two tools swap positions), or `undefined` when nothing needs to change. A legacy,
- * non-index-scoped key (the `${toolType}:` fallback format) isn't tied to any array position,
- * so it's carried over unchanged.
- */
-export function reindexCanonicalModesByPosition(
-  newIndexByOldIndex: ReadonlyMap<number, number>,
-  overrides: CanonicalModeOverrides | undefined
-): Record<string, 'basic' | 'advanced'> | undefined {
-  if (!overrides) return undefined
-
-  let changed = false
-  const result: Record<string, 'basic' | 'advanced'> = {}
-  for (const [key, mode] of Object.entries(overrides)) {
-    if (!mode) continue
-    const match = INDEX_SCOPED_KEY.exec(key)
-    if (!match) {
-      result[key] = mode
-      continue
-    }
-    const newIndex = newIndexByOldIndex.get(Number(match[1]))
-    if (newIndex === undefined) {
-      changed = true // Tool removed (or an already-stale index) - drop the key.
-      continue
-    }
-    if (newIndex !== Number(match[1])) changed = true
-    result[`${newIndex}:${match[2]}`] = mode
-  }
-  return changed ? result : undefined
 }
 
 /**
@@ -575,7 +335,7 @@ export function isTriggerModeSubBlock(subBlock: Pick<SubBlockConfig, 'mode'>): b
   return subBlock.mode === 'trigger' || subBlock.mode === 'trigger-advanced'
 }
 
-export function isTriggerConfigSubBlock(subBlock: Pick<SubBlockConfig, 'type'>): boolean {
+function isTriggerConfigSubBlock(subBlock: Pick<SubBlockConfig, 'type'>): boolean {
   return String(subBlock.type) === 'trigger-config'
 }
 
@@ -585,7 +345,7 @@ export function shouldUseSubBlockForTriggerModeCanonicalIndex(
   return isTriggerModeSubBlock(subBlock) || isTriggerConfigSubBlock(subBlock)
 }
 
-export function isPureTriggerBlockConfig(blockConfig?: TriggerVisibilityBlockConfig): boolean {
+function isPureTriggerBlockConfig(blockConfig?: TriggerVisibilityBlockConfig): boolean {
   return Boolean(blockConfig?.triggers?.enabled && blockConfig.category === 'triggers')
 }
 
@@ -669,36 +429,75 @@ export function isToolInputOnlySubBlock(subBlock: Pick<SubBlockConfig, 'context'
  *
  * A gate may name several vars, comma-separated, meaning "any of these" — that
  * is what lets a renamed flag ship without every existing deployment losing the
- * field until it sets the new var. Shared by both gates so the two cannot
- * interpret their value differently.
+ * field until it sets the new var.
  */
 function anyEnvSet(spec: string): boolean {
-  return spec.split(',').some((name) => isTruthy(getEnv(name.trim())))
+  return spec.split(',').some((name) => isTruthyEnv(getEnv(name.trim())))
 }
 
 /**
- * Check if a subblock is gated by a feature flag.
+ * Check if a subblock is gated by a public env var or a deployment feature.
  */
 export function isSubBlockFeatureEnabled(
-  subBlock: Pick<SubBlockConfig, 'showWhenEnvSet'>
+  subBlock: Pick<SubBlockConfig, 'showWhenEnvSet' | 'showWhenFeature'>
 ): boolean {
+  if (
+    subBlock.showWhenFeature &&
+    getDeploymentShape().features[subBlock.showWhenFeature] !== true
+  ) {
+    return false
+  }
   if (!subBlock.showWhenEnvSet) return true
   return anyEnvSet(subBlock.showWhenEnvSet)
 }
 
+type DeploymentSuppliedCredential = NonNullable<SubBlockConfig['hideWhenDeploymentSupplies']>
+
 /**
- * Check if a subblock should be hidden based on environment conditions.
+ * The fields that together carry a block's own copy of a credential the deployment can supply.
+ * The blocks that declare `hideWhenDeploymentSupplies` share these ids (the Agent-family
+ * provider fields and the Embeddings block), so they are named once here.
+ */
+const OWN_CREDENTIAL_FIELDS: Record<DeploymentSuppliedCredential, readonly string[]> = {
+  bedrockDeploymentCredentials: ['bedrockAccessKeyId', 'bedrockSecretKey'],
+  azureConfigured: ['azureEndpoint', 'azureApiVersion', 'apiKey'],
+}
+
+/**
+ * Whether a block holds its own copy of a credential the deployment can supply: any of its
+ * fields has a value. Such a block keeps signing as itself, so the fields stay visible and
+ * serialized; only a block holding none falls back to the deployment's credentials.
+ */
+export function holdsOwnDeploymentSuppliedCredential(
+  credential: DeploymentSuppliedCredential,
+  values: Record<string, unknown> | undefined
+): boolean {
+  if (!values) return false
+  return OWN_CREDENTIAL_FIELDS[credential].some((id) => {
+    const value = values[id]
+    return typeof value === 'string' ? value.trim() !== '' : value !== null && value !== undefined
+  })
+}
+
+/**
+ * Check if a subblock should be hidden based on deployment conditions.
  * Covers two cases:
  * - `hideWhenHosted`: hidden when running on hosted Sim (tool API key fields)
- * - `hideWhenEnvSet`: hidden when a specific NEXT_PUBLIC_ env var is truthy
- *   (credential fields hidden when the deployment provides them server-side)
+ * - `hideWhenDeploymentSupplies`: hidden when the deployment shape reports the deployment
+ *   supplies those credentials itself (Azure endpoint and key, Bedrock AWS credentials), unless
+ *   the block's `values` hold its own copy ({@link holdsOwnDeploymentSuppliedCredential}). A caller
+ *   without the block's values treats the fields as hidden.
  */
 export function isSubBlockHidden(
   subBlock: SubBlockConfig,
-  options?: { hosted?: boolean }
+  options?: { hosted?: boolean; values?: Record<string, unknown> }
 ): boolean {
-  const hosted = options?.hosted ?? getDeploymentShape().hosted
+  const shape = getDeploymentShape()
+  const hosted = options?.hosted ?? shape.hosted
   if (subBlock.hideWhenHosted && hosted) return true
-  if (subBlock.hideWhenEnvSet && anyEnvSet(subBlock.hideWhenEnvSet)) return true
+  const supplied = subBlock.hideWhenDeploymentSupplies
+  if (supplied && shape[supplied] === true) {
+    return !holdsOwnDeploymentSuppliedCredential(supplied, options?.values)
+  }
   return false
 }

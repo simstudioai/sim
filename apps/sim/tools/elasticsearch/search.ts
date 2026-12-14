@@ -4,6 +4,7 @@ import type {
 } from '@/tools/elasticsearch/types'
 import { buildAuthHeaders, buildBaseUrl } from '@/tools/elasticsearch/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const searchTool: ToolConfig<ElasticsearchSearchParams, ElasticsearchSearchResponse> = {
   id: 'elasticsearch_search',
@@ -11,6 +12,7 @@ export const searchTool: ToolConfig<ElasticsearchSearchParams, ElasticsearchSear
   description:
     'Search documents in Elasticsearch using Query DSL. Returns matching documents with scores and metadata.',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     deploymentType: {
@@ -105,7 +107,7 @@ export const searchTool: ToolConfig<ElasticsearchSearchParams, ElasticsearchSear
   request: {
     url: (params) => {
       const baseUrl = buildBaseUrl(params)
-      return `${baseUrl}/${encodeURIComponent(params.index)}/_search`
+      return `${baseUrl}/${safeUrlPathSegment(params.index, 'index', { allowSeparators: true })}/_search`
     },
     method: 'POST',
     headers: (params) => buildAuthHeaders(params),

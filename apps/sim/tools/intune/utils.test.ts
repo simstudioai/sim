@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import type { IntuneWipeOptions } from '@/tools/intune/types'
 import {
   buildIntuneActionUrl,
   buildIntuneCollectionUrl,
   buildIntuneResourcePath,
+  buildIntuneWipeBody,
 } from '@/tools/intune/utils'
 
-const DEVICE_PATH = 'managedDevices'
-const APP_DEVICE_PATH = 'detectedApps/app-1/managedDevices'
+const DEVICE_PATH = 'deviceManagement/managedDevices'
+const APP_DEVICE_PATH = 'deviceManagement/detectedApps/app-1/managedDevices'
 
 describe('Intune credential destination and pagination', () => {
   it.each([
@@ -44,12 +46,12 @@ describe('Intune credential destination and pagination', () => {
   )
 
   it.each(['.', '..', 'x/y', 'x\\y', '%2e%2e', ''])('rejects path traversal ID %s', (id) => {
-    expect(() => buildIntuneResourcePath('managedDevices', id)).toThrow()
+    expect(() => buildIntuneResourcePath('deviceManagement/managedDevices', id)).toThrow()
   })
 })
 
 describe('Intune disruptive device actions', () => {
-  it.each(['rebootNow', 'remoteLock', 'retire'] as const)(
+  it.each(['rebootNow', 'remoteLock', 'retire', 'wipe'] as const)(
     'requires explicit confirmation for %s',
     (action) => {
       for (const confirmation of [undefined, false, 'true', 1]) {
@@ -60,4 +62,27 @@ describe('Intune disruptive device actions', () => {
       )
     }
   )
+})
+
+describe('Intune wipe options', () => {
+  it('sends no options for the block defaults, so Intune performs a full factory reset', () => {
+    const blockDefaults: Record<string, unknown> = {
+      keepEnrollmentData: false,
+      keepUserData: false,
+      persistEsimDataPlan: false,
+      macOsUnlockCode: '',
+      obliterationBehavior: '',
+    }
+    expect(buildIntuneWipeBody(blockDefaults as IntuneWipeOptions)).toEqual({})
+  })
+
+  it.each(['12345', '1234567', 'abcdef', '12 345'])('rejects macOS recovery PIN %s', (pin) => {
+    expect(() => buildIntuneWipeBody({ macOsUnlockCode: pin })).toThrow(/six digits/)
+  })
+
+  it.each(['unknownFutureValue', 'obliterate'])('rejects erase behavior %s', (behavior) => {
+    expect(() =>
+      buildIntuneWipeBody({ obliterationBehavior: behavior } as IntuneWipeOptions)
+    ).toThrow(/fallback erase/)
+  })
 })

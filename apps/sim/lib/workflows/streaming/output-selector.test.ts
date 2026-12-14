@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatInternalOutputSelector,
-  formatPublicOutputSelector,
   parseInternalOutputSelector,
   parsePublicOutputSelector,
   parseStoredOutputSelector,
-  scopeOutputBlockId,
   selectChildOutputSelectors,
 } from '@/lib/workflows/streaming/output-selector'
 
@@ -72,18 +70,6 @@ describe('output selector scoping', () => {
     })
   })
 
-  it('formats workflow-scoped selectors without invocation paths', () => {
-    expect(formatPublicOutputSelector('writer', 'content', CHILD_WORKFLOW_ID)).toBe(
-      `${CHILD_WORKFLOW_ID}.writer.content`
-    )
-    expect(formatInternalOutputSelector(CHILD_BLOCK_ID, 'content', CHILD_WORKFLOW_ID)).toBe(
-      `${CHILD_WORKFLOW_ID}.${CHILD_BLOCK_ID}_content`
-    )
-    expect(scopeOutputBlockId(CHILD_WORKFLOW_ID, CHILD_BLOCK_ID)).toBe(
-      `${CHILD_WORKFLOW_ID}.${CHILD_BLOCK_ID}`
-    )
-  })
-
   it('routes direct selections locally and forwards descendant workflow selections', () => {
     const descendantWorkflowId = '33333333-3333-4333-8333-333333333333'
     const directSelector = formatInternalOutputSelector('writer', 'content', CHILD_WORKFLOW_ID)
@@ -102,6 +88,21 @@ describe('output selector scoping', () => {
     expect(selection.selectedOutputs).toEqual([`${CHILD_BLOCK_ID}_content`, descendantSelector])
     expect(selection.selectedBlockRefs.get(CHILD_BLOCK_ID)).toBe('writer')
     expect(selection.targetsChildWorkflow).toBe(true)
+  })
+
+  it('drops a selector it cannot apply instead of failing the child block', () => {
+    const selection = selectChildOutputSelectors(
+      CHILD_WORKFLOW_ID,
+      { [CHILD_BLOCK_ID]: block(CHILD_BLOCK_ID, 'Writer') },
+      ['done.data', formatInternalOutputSelector('missing', 'content', CHILD_WORKFLOW_ID)]
+    )
+
+    expect(selection.selectedOutputs).toEqual([])
+    expect(selection.targetsChildWorkflow).toBe(false)
+    expect(selection.ignored.map((entry) => entry.selector)).toEqual([
+      'done.data',
+      formatInternalOutputSelector('missing', 'content', CHILD_WORKFLOW_ID),
+    ])
   })
 
   it.each([

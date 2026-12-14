@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const skillSchema = z.object({
+const skillSchema = z.object({
   id: z.string(),
   workspaceId: z.string().nullable(),
   userId: z.string().nullable(),
@@ -25,7 +25,7 @@ export type Skill = z.output<typeof skillSchema>
  * One entry of a skill's editor roster: a workspace admin (derived, always an
  * editor) or an explicitly added editor.
  */
-export const skillEditorSchema = z.object({
+const skillEditorSchema = z.object({
   id: z.string(),
   userId: z.string(),
   userName: z.string().nullable(),
@@ -52,7 +52,7 @@ export const skillContentSchema = z
  * updates (`id` set) are partial — omitted fields keep their current values
  * server-side, so a partial edit can never clobber a concurrent content edit.
  */
-export const skillUpsertItemSchema = z
+const skillUpsertItemSchema = z
   .object({
     id: z.string().min(1).optional(),
     name: skillNameSchema.optional(),
@@ -76,7 +76,7 @@ export const listSkillsQuerySchema = z.object({
   workspaceId: z.string().min(1),
 })
 
-export const upsertSkillsBodySchema = z.object({
+const upsertSkillsBodySchema = z.object({
   skills: z.array(skillUpsertItemSchema),
   workspaceId: z.string().min(1),
   source: z.enum(['settings', 'tool_input']).optional(),
@@ -125,21 +125,19 @@ export const deleteSkillContract = defineRouteContract({
   },
 })
 
-export const skillIdParamsSchema = z
+const skillIdParamsSchema = z
   .object({
     id: z.string().min(1, 'Skill id is required'),
   })
   .strict()
 
-export const upsertSkillMemberBodySchema = z
+const upsertSkillMemberBodySchema = z
   .object({
     userId: z.string().min(1, 'User id is required'),
   })
   .strict()
 
-export type UpsertSkillMemberBody = z.input<typeof upsertSkillMemberBodySchema>
-
-export const removeSkillMemberQuerySchema = z
+const removeSkillMemberQuerySchema = z
   .object({
     userId: z.string().min(1, 'User id is required'),
   })

@@ -47,6 +47,7 @@ export function Admin() {
     closePendingAction,
     currentPage,
     handleConfirmBan,
+    handleConfirmResetTwoFactor,
     handleConfirmRoleChange,
     handleImpersonate,
     handleImport,
@@ -66,6 +67,7 @@ export function Admin() {
     pendingUserIds,
     provisionWarning,
     recentUsers,
+    resetTwoFactor,
     searchInput,
     searchQuery,
     sendPasswordReset,
@@ -80,6 +82,7 @@ export function Admin() {
     setWorkflowId,
     settings,
     startBan,
+    startResetTwoFactor,
     startRoleChange,
     targetWorkspaceId,
     totalPages,
@@ -118,6 +121,11 @@ export function Admin() {
                 {
                   label: 'Reset password',
                   onSelect: () => sendReset(u),
+                  disabled: pendingUserIds.has(u.id),
+                },
+                {
+                  label: 'Reset two-factor',
+                  onSelect: () => startResetTwoFactor(u),
                   disabled: pendingUserIds.has(u.id),
                 },
                 {
@@ -401,6 +409,37 @@ export function Admin() {
         }}
       >
         <ChipModalError>{setUserRole.error?.message}</ChipModalError>
+      </ChipConfirmModal>
+
+      <ChipConfirmModal
+        open={pendingAction?.type === 'reset-two-factor'}
+        onOpenChange={(open) => {
+          if (!open) closePendingAction()
+        }}
+        srTitle='Reset two-factor'
+        title='Reset two-factor'
+        text={[
+          'Resetting ',
+          { text: pendingUser?.email ?? 'this user', bold: true },
+          ' ',
+          {
+            text: 'removes their two-factor authentication and signs them out everywhere.',
+            error: true,
+          },
+          ' If their organization requires it, they set it up again on their next sign-in.',
+        ]}
+        confirm={{
+          label: 'Reset',
+          onClick: handleConfirmResetTwoFactor,
+          pending: resetTwoFactor.isPending,
+          pendingLabel: 'Resetting...',
+        }}
+      >
+        <ChipModalError>
+          {resetTwoFactor.error
+            ? getErrorMessage(resetTwoFactor.error, 'Could not reset two-factor')
+            : null}
+        </ChipModalError>
       </ChipConfirmModal>
 
       <AddUserModal

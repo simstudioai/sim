@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { MicrosoftAdBlock } from '@/blocks/blocks/microsoft_ad'
+import type { BlockToolParamsContext } from '@/blocks/types'
+
+/** The block's `tools.config.params` mapper; `context` is set on a tool call, absent on the canvas. */
+const buildParams = (
+  inputs: Record<string, unknown>,
+  context?: BlockToolParamsContext
+): Record<string, unknown> => MicrosoftAdBlock.tools.config?.params?.(inputs, context) ?? {}
 
 /**
  * The tri-state assertions run against `{ ...inputs, ...buildParams(inputs) }`, the shape the
@@ -8,8 +15,6 @@ import { MicrosoftAdBlock } from '@/blocks/blocks/microsoft_ad'
  * pass against the broken code.
  */
 describe('MicrosoftAdBlock', () => {
-  const buildParams = MicrosoftAdBlock.tools.config.params!
-
   const subBlock = (id: string) =>
     MicrosoftAdBlock.subBlocks.find((candidate) => candidate.id === id)!
 
@@ -44,15 +49,6 @@ describe('MicrosoftAdBlock', () => {
   })
 
   describe('groupId requirement', () => {
-    it('requires a Group ID for list_group_members on the first page', () => {
-      const required = subBlock('groupId').required as (values?: Record<string, unknown>) => {
-        field: string
-        value: string[]
-      }
-
-      expect(required({}).value).toContain('list_group_members')
-    })
-
     it('drops the requirement only while continuing from a nextLink', () => {
       const required = subBlock('groupId').required as (values?: Record<string, unknown>) => {
         field: string
@@ -71,5 +67,40 @@ describe('MicrosoftAdBlock', () => {
         ])
       )
     })
+  })
+})
+
+/**
+ * On an agent call the model supplies `filter`/`search`/`transitive` under the tool's own names;
+ * the per-operation fields (`signInFilter`, `deviceSearch`, `membershipScope`) are never rendered.
+ */
+describe('MicrosoftAdBlock agent tool calls', () => {
+  /** A tool call carries the operation only in `context`, never in the merged params. */
+  const agentCall = (
+    operation: string,
+    args: Record<string, unknown>
+  ): Record<string, unknown> => ({
+    ...args,
+    ...buildParams(args, { operation }),
+  })
+
+  it('keeps the model filter on an operation with a dedicated filter field', () => {
+    const mapped = agentCall('list_sign_ins', { filter: 'status/errorCode eq 0' })
+    expect(mapped.filter).toBe('status/errorCode eq 0')
+  })
+
+  it('keeps boolean group flags the model sends', () => {
+    const mapped = agentCall('create_group', {
+      displayName: 'Eng',
+      mailEnabled: true,
+      securityEnabled: false,
+    })
+    expect(mapped.mailEnabled).toBe(true)
+    expect(mapped.securityEnabled).toBe(false)
+  })
+
+  it('drops a shared filter left over on the canvas for an operation with its own field', () => {
+    const inputs = { operation: 'list_sign_ins', filter: 'stale' }
+    expect({ ...inputs, ...buildParams(inputs) }.filter).toBeUndefined()
   })
 })

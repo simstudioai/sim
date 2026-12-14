@@ -10,24 +10,26 @@ import { getRunDesktopDeviceId } from '@/lib/desktop/executor/repository'
 import { executeCopilotAssistantAction } from '@/lib/mothership/application/assistant-actions'
 import { isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
 import { AsyncToolCallOwnershipError } from '@/lib/mothership/async-runs/errors'
-import type {
-  AsyncCompletionSignal,
-  AsyncTerminalCompletionSnapshot,
+import {
+  ASYNC_TOOL_STATUS,
+  type AsyncCompletionSignal,
+  type AsyncTerminalCompletionSnapshot,
 } from '@/lib/mothership/async-runs/lifecycle'
 import { getAsyncToolCall, upsertAsyncToolCall } from '@/lib/mothership/async-runs/repository'
+import { isToolAllowed } from '@/lib/mothership/chat/policy'
 import {
   CLIENT_TOOL_RESULT_TIMEOUT_MS,
   COPILOT_WORKFLOW_TOOL_CLIENT_GRACE_MS,
+  COPILOT_WORKFLOW_TOOL_NO_VIEWER_GRACE_MS,
   DESKTOP_TOOL_PICKUP_GRACE_MS,
 } from '@/lib/mothership/constants'
 import {
-  MothershipStreamV1AsyncToolRecordStatus,
   MothershipStreamV1ToolExecutor,
   MothershipStreamV1ToolOutcome,
   type MothershipStreamV1ToolResultPayload,
 } from '@/lib/mothership/generated/mothership-stream-v1'
-import { TraceAttr } from '@/lib/mothership/generated/trace-attributes-v1'
-import { TraceSpan } from '@/lib/mothership/generated/trace-spans-v1'
+import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
+import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
 import { withCopilotSpan } from '@/lib/mothership/request/otel'
 import {
   isToolArgsDeltaStreamEvent,
@@ -189,7 +191,7 @@ function handleToolArgsDelta(
 }
 
 /**
- * The model first streams the stable gateway call. Once Go resolves its exact
+ * The model first streams the stable gateway call. Once the worker resolves its exact
  * server-owned operation, a second authoritative frame with the same call id
  * carries the real executable tool name and arguments. Rebind atomically so
  * execution, persistence, branding, and results all use that operation while
@@ -240,6 +242,30 @@ function desktopClaimsLocalReads(
 }
 
 /**
+ * How long a workflow tool waits for a chat view to pick it up before the server runs it. The
+ * caller declared its executors at turn setup (ChatRequest.clientCapabilities): no pickup
+ * capability means no wait. With the capability, a turn no view is reading waits only for one
+ * that is re-attaching, and a view that attached by the end of that short wait (a reload) gets
+ * the rest of the full grace. The claim arbitration is the same either way.
+ */
+async function workflowToolPickupGrace(
+  options: OrchestratorOptions
+): Promise<{ graceMs: number; extendGrace?: () => Promise<number> }> {
+  if (options.clientToolPickupExpected === false) return { graceMs: 0 }
+  const hasClientViewer = options.hasClientViewer
+  if (!hasClientViewer) return { graceMs: COPILOT_WORKFLOW_TOOL_CLIENT_GRACE_MS }
+  const viewing = () => hasClientViewer().catch(() => true)
+  if (await viewing()) return { graceMs: COPILOT_WORKFLOW_TOOL_CLIENT_GRACE_MS }
+  return {
+    graceMs: COPILOT_WORKFLOW_TOOL_NO_VIEWER_GRACE_MS,
+    extendGrace: async () =>
+      (await viewing())
+        ? COPILOT_WORKFLOW_TOOL_CLIENT_GRACE_MS - COPILOT_WORKFLOW_TOOL_NO_VIEWER_GRACE_MS
+        : 0,
+  }
+}
+
+/**
  * Upsert the durable `async_tool_calls` row before the authoritative tool-call
  * SSE frame is forwarded to the client, so `/api/copilot/confirm` and
  * `/api/copilot/tool-permission` can never race ahead of the row that
@@ -267,6 +293,17 @@ export async function prePersistClientExecutableToolCall(
   const isPartial = data.partial === true || isGenerating
   // Only a live, complete call can be held behind a prompt; drop the stamp on any other frame.
   if (data.replay || isPartial) {
+    if (data.status === TOOL_AWAITING_APPROVAL_STATUS) data.status = undefined
+    return
+  }
+
+  // The server refuses it as it would run it, so nothing asks the person about it or hands it to them.
+  if (
+    !(await isToolAllowed(
+      data.execName ?? data.toolName,
+      execContext ?? { chatId: context.chatId }
+    ))
+  ) {
     if (data.status === TOOL_AWAITING_APPROVAL_STATUS) data.status = undefined
     return
   }
@@ -312,7 +349,7 @@ export async function prePersistClientExecutableToolCall(
     }
   }
 
-  // Go stamps this for resolved integration operations; Sim stamps it below for
+  // The worker stamps this for resolved integration operations; Sim stamps it below for
   // catalog-declared tools. Normalizing here means the dispatch path only ever
   // has to read the frame.
   //
@@ -336,7 +373,7 @@ export async function prePersistClientExecutableToolCall(
   if (gated) {
     data.status = TOOL_AWAITING_APPROVAL_STATUS
   } else if (frameRequestsApproval) {
-    // Go asked for a prompt this surface will not hold — the feature is off,
+    // The worker asked for a prompt this surface will not hold — the feature is off,
     // the tool is internal, or the user already allowed it for good. Clear the
     // stamp so the row renders as an ordinary call.
     data.status = undefined
@@ -423,8 +460,8 @@ export async function prePersistClientExecutableToolCall(
         data.arguments,
         desktopClaimsLocalReads(options, desktopDeviceId)
       )
-        ? MothershipStreamV1AsyncToolRecordStatus.pending
-        : MothershipStreamV1AsyncToolRecordStatus.running,
+        ? ASYNC_TOOL_STATUS.pending
+        : ASYNC_TOOL_STATUS.running,
     permissionRequested: gated,
     executionDeadlineAt: toDeadlineDate(frameToolDeadlineAt(data.deadlineMs, Date.now())),
   }).catch((err) => {
@@ -758,7 +795,7 @@ async function handleCallPhase(
   // sim-routed — the worker runs some legacy-named tools in-process, and a stale-catalog
   // dispatch raced them with a second, handlerless execution ("No handler for tool").
   const staticSimExecuted = isSimExecuted(toolName) && data.executor !== 'go'
-  // Go executes inband-owned calls itself via /api/copilot/tools/execute
+  // The worker executes inband-owned calls itself via /api/copilot/tools/execute
   // (background lanes, and the main lane while background agents run); the
   // event exists only to draw the row. Dispatching it here would run the
   // tool a second time, racing the in-band execution on mutations.
@@ -1024,6 +1061,11 @@ async function dispatchToolExecution(
     return fireToolExecution()
   }
 
+  if (!(await isToolAllowed(toolCall.execName ?? toolName, execContext))) {
+    registerPendingToolPromise(context, toolCallId, fireToolExecution())
+    return
+  }
+
   const assistantAction =
     execContext.requestMode === 'assistant' &&
     execContext.organizationId &&
@@ -1069,6 +1111,7 @@ async function dispatchToolExecution(
    */
   function waitForClientExecution(): Promise<AsyncCompletionSignal> {
     toolCall.status = 'executing'
+    const waitStartedAt = Date.now()
     const ownTimeoutMs = options.timeout || CLIENT_TOOL_RESULT_TIMEOUT_MS
     // Even past its deadline a wait lasts long enough to read a result the client already saved.
     const timeoutMs = Math.max(
@@ -1113,14 +1156,7 @@ async function dispatchToolExecution(
             workflowId: resolveWorkflowToolTargetId(args, execContext.workflowId),
             timeoutMs,
             deadlineAt: toolCall.deadlineAt,
-            // The caller declared its executors at turn setup (ChatRequest.clientCapabilities):
-            // no pickup capability → zero grace, the race resolves straight to the server
-            // claim. Same claim arbitration either way — the grace only encodes how long a
-            // client might plausibly appear.
-            graceMs:
-              options.clientToolPickupExpected === false
-                ? 0
-                : COPILOT_WORKFLOW_TOOL_CLIENT_GRACE_MS,
+            ...(await workflowToolPickupGrace(options)),
             ...(toolCall.waitTimeoutMs !== undefined
               ? { waitTimeoutMs: toolCall.waitTimeoutMs }
               : {}),
@@ -1198,6 +1234,12 @@ async function dispatchToolExecution(
         if (completion) {
           span.setAttribute(TraceAttr.ToolOutcome, completion.status)
         }
+        logger.info('Client tool execution settled', {
+          toolCallId,
+          toolName,
+          outcome: completion?.status ?? 'missing',
+          durationMs: Date.now() - waitStartedAt,
+        })
         const backgroundIsSuccess = toolName === 'run_workflow' && args?.async === true
         handleClientCompletion(context, toolCall, toolCallId, completion, backgroundIsSuccess)
         await emitSyntheticToolResult(
@@ -1213,6 +1255,7 @@ async function dispatchToolExecution(
       logger.error(`Client-executable ${scopeLabel}tool wait failed`, {
         toolCallId,
         toolName,
+        durationMs: Date.now() - waitStartedAt,
         error: toError(err).message,
       })
       return errorCompletion('Tool wait failed')

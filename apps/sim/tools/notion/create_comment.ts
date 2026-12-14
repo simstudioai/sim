@@ -1,5 +1,6 @@
 import type { NotionCreateCommentParams } from '@/tools/notion/types'
 import { RICH_TEXT_ARRAY_OUTPUT } from '@/tools/notion/types'
+import { toNotionRichText } from '@/tools/notion/utils'
 import type { ToolConfig } from '@/tools/types'
 
 interface NotionCreateCommentResponse {
@@ -21,6 +22,7 @@ export const notionCreateCommentTool: ToolConfig<
   name: 'Notion Create Comment',
   description: 'Create a comment on a Notion page or within an existing discussion thread',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -77,7 +79,7 @@ export const notionCreateCommentTool: ToolConfig<
       }
 
       const body: any = {
-        rich_text: [{ type: 'text', text: { content: params.content } }],
+        rich_text: toNotionRichText(params.content),
       }
 
       if (discussionId) {
@@ -122,6 +124,7 @@ export const notionCreateCommentV2Tool: ToolConfig<
   name: 'Notion Create Comment',
   description: 'Create a comment on a Notion page or within an existing discussion thread',
   version: '2.0.0',
+  effect: 'write',
   oauth: notionCreateCommentTool.oauth,
   params: notionCreateCommentTool.params,
   request: notionCreateCommentTool.request,

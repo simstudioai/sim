@@ -1,8 +1,9 @@
 import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { MATERIALIZE_CONCURRENCY, mapWithConcurrency } from '@/lib/core/utils/concurrency'
+import { MATERIALIZE_CONCURRENCY } from '@/lib/core/utils/concurrency'
 import { logDelegationAuthorization } from '@/lib/logs/application/authorization'
 import { logOperations } from '@/lib/logs/application/operations'
 import { materializeExecutionDataForDisplay } from '@/lib/logs/execution/trace-store'
@@ -36,7 +37,7 @@ export interface ListPublicLogsInput {
   includeJobRuns: boolean
 }
 
-export interface PublicLogApplicationItem {
+interface PublicLogApplicationItem {
   log: PublicLogListRow
   executionData?: Record<string, unknown>
 }

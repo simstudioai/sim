@@ -22,6 +22,7 @@ import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { setWorkflowTriggerEnabled } from '@/lib/workflows/application/triggers'
+import { readScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
 
 const logger = createLogger('ScheduleAPI')
 
@@ -96,7 +97,13 @@ export const GET = withRouteHandler(
       const authResult = await fetchAndAuthorize(requestId, scheduleId, session.user.id, 'read')
       if (authResult instanceof NextResponse) return authResult
 
-      return NextResponse.json({ schedule: authResult.schedule })
+      const { schedule } = authResult
+      return NextResponse.json({
+        schedule: {
+          ...schedule,
+          disabledReason: readScheduleDisableReason(schedule.status, schedule.disabledReason),
+        },
+      })
     } catch (error) {
       logger.error('Failed to get schedule', { error })
       return NextResponse.json({ error: 'Failed to get schedule' }, { status: 500 })

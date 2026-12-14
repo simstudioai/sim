@@ -70,6 +70,8 @@ export function sanitizeAgentToolsInBlocks(blocks: Record<string, BlockState>): 
       if (!toolsSubBlock) continue
 
       let value = toolsSubBlock.value
+      // No value is no tools: canvas creation and a source agent without tools both store it.
+      if (value === null || value === undefined) continue
 
       // Parse legacy string format
       if (typeof value === 'string') {
@@ -296,7 +298,7 @@ export function validateWorkflowState(
  * Validate tool reference for a specific block
  * Returns null if valid, error message if invalid
  */
-export function validateToolReference(
+function validateToolReference(
   toolId: string | undefined,
   blockType: string,
   blockName?: string

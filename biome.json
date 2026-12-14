@@ -31,8 +31,15 @@
       "!**/public/worker-*.js",
       "!**/public/fallback-*.js",
       "!**/apps/sim/tools/generated",
+      "!**/apps/sim/blocks/generated",
       "!**/apps/sim/lib/mothership/generated/**",
+      "!**/apps/sim/blocks/sdk-names.generated.ts",
       "!**/packages/desktop-bridge/src/computer-use.generated.ts",
+      "!**/packages/workflow-sdk/src/codegen/core-text.generated.ts",
+      "!**/packages/workflow-sdk/src/codegen/cookbook-text.generated.ts",
+      "!**/packages/workflow-sdk/src/codegen/workspace-cookbook-text.generated.ts",
+      "!**/packages/workflow-sdk/src/codegen/workspace-text.generated.ts",
+      "!**/packages/workflow-sdk/cookbook/workspace/tools/*.js",
       "!**/apps/docs/.content",
       "!**/apps/desktop/release",
       "!**/venv",
@@ -108,6 +115,7 @@
       "correctness": {
         "useExhaustiveDependencies": "off",
         "noUnusedFunctionParameters": { "level": "error", "fix": "none" },
+        "noUnusedImports": { "level": "error", "fix": "safe" },
         "noUnusedVariables": {
           "level": "error",
           "fix": "none",

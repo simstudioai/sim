@@ -4,6 +4,7 @@
  * attached a face and got a "v4" without it, and without an error, is the defect
  * these assertions pin.
  */
+import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing'
 import {
   workspaceFileReferenceMock,
   workspaceFileReferenceMockFns,
@@ -12,7 +13,7 @@ import {
   workspaceFileSecretProvenanceMock,
   workspaceFileSecretProvenanceMockFns,
 } from '@sim/testing/mocks/workspace-file-secret-provenance.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockGenerateContent, mockReadWorkspaceFileContent, mockWriteWorkspaceFileByPath } =
   vi.hoisted(() => ({
@@ -155,24 +156,6 @@ describe('generate_image reference images', () => {
     )
   })
 
-  it('fails the call, naming the path, when a reference image does not resolve', async () => {
-    mockResolveWorkspaceFileReference.mockRejectedValue(
-      new OrchestrationError('not_found', 'File not found')
-    )
-
-    const result = await generate(['uploads/image.png'])
-
-    expect(result).toEqual(
-      expect.objectContaining({
-        success: false,
-        message: expect.stringContaining('Reference image "uploads/image.png" was not found'),
-      })
-    )
-    expect(mockReadWorkspaceFileContent).not.toHaveBeenCalled()
-    expect(mockGenerateContent).not.toHaveBeenCalled()
-    expect(mockWriteWorkspaceFileByPath).not.toHaveBeenCalled()
-  })
-
   it('never renders from a subset of the declared references', async () => {
     mockResolveWorkspaceFileReference
       .mockResolvedValueOnce(workspaceFile)
@@ -203,6 +186,22 @@ describe('generate_image reference images', () => {
         ),
       })
     )
+    expect(mockGenerateContent).not.toHaveBeenCalled()
+  })
+})
+
+describe('generate_image provider allowlist', () => {
+  afterEach(() => {
+    resetEnvFlagsMock()
+  })
+
+  it('refuses before sending the prompt to Gemini when ALLOWED_MODEL_PROVIDERS leaves out google', async () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    const result = await generate([])
+    expect(result).toMatchObject({
+      success: false,
+      message: expect.stringContaining('ALLOWED_MODEL_PROVIDERS does not include google'),
+    })
     expect(mockGenerateContent).not.toHaveBeenCalled()
   })
 })

@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react'
 import { toast } from '@sim/emcn-legacy'
 import type { PromptEditorInstance } from '@/components/mothership-chat/user-input/components/prompt-editor/use-prompt-editor'
 import type { AttachedFile } from '@/components/workflow-editor/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
+import { isDetachedContext } from '@/components/workflow-editor/components/panel/components/copilot/components/user-input/utils'
 import {
   getMothershipAttachmentPreviewUrl,
   getMothershipAttachmentUrl,
@@ -47,7 +48,9 @@ export function usePromptHistory(props: UsePromptHistoryProps) {
       position.current = null
       current = null
     }
-    if (!current && (direction === 1 || editor.getValue() || attachedFiles.length > 0)) {
+    const hasDraft =
+      editor.getValue() || attachedFiles.length > 0 || editor.contexts.some(isDetachedContext)
+    if (!current && (direction === 1 || hasDraft)) {
       return false
     }
     const messages = getMessages?.()

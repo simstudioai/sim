@@ -8,6 +8,7 @@ export const listUsersTool: ToolConfig<HexListUsersParams, HexListUsersResponse>
   name: 'Hex List Users',
   description: 'List all users in the Hex workspace with optional filtering and sorting.',
   version: '1.0.0',
+  effect: 'read',
   oauth: HEX_CREDENTIAL_OAUTH,
 
   params: {
@@ -22,7 +23,7 @@ export const listUsersTool: ToolConfig<HexListUsersParams, HexListUsersResponse>
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Maximum number of users to return (1-100, default: 25)',
+      description: 'Maximum number of users to return (1-500, default: 25)',
     },
     sortBy: {
       type: 'string',

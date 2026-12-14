@@ -54,37 +54,29 @@ describe('1Password operations', () => {
     clientMocks.connectItemToSdkItem.mockImplementation((item) => item)
   })
 
-  it('preserves ID-aware JSON Patch semantics before an SDK update', async () => {
-    const existing = {
-      id: 'item-1',
-      title: 'Login',
-      fields: [{ id: 'password', value: 'old' }],
-    }
-    const put = vi.fn().mockImplementation(async (item) => item)
+  it('refuses a patch naming a field the item does not have, without saving', async () => {
+    const put = vi.fn()
     clientMocks.createOnePasswordClient.mockResolvedValue({
       items: {
-        get: vi.fn().mockResolvedValue(existing),
+        get: vi
+          .fn()
+          .mockResolvedValue({ id: 'item-1', fields: [{ id: 'password', value: 'old' }] }),
         put,
       },
     })
 
-    await executeOnePasswordUpdateItem(
-      {
-        ...SERVICE_CREDENTIALS,
-        vaultId: 'vault-1',
-        itemId: 'item-1',
-        operations: '[{"op":"replace","path":"/fields/password/value","value":"new"}]',
-      },
-      {}
-    )
-
-    expect(clientMocks.connectItemToSdkItem).toHaveBeenCalledWith(
-      expect.objectContaining({
-        fields: [{ id: 'password', value: 'new' }],
-      }),
-      existing
-    )
-    expect(put).toHaveBeenCalledOnce()
+    await expect(
+      executeOnePasswordUpdateItem(
+        {
+          ...SERVICE_CREDENTIALS,
+          vaultId: 'vault-1',
+          itemId: 'item-1',
+          operations: '[{"op":"replace","path":"/fields/missing-id/value","value":"new"}]',
+        },
+        {}
+      )
+    ).rejects.toMatchObject<Partial<OnePasswordOperationError>>({ status: 400 })
+    expect(put).not.toHaveBeenCalled()
   })
 
   it('bounds SDK file reads before and after materialization', async () => {

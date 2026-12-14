@@ -73,7 +73,7 @@ export function isBlockTypeAccessControlExempt(blockType: string): boolean {
  * it — and canonical resolution then reads that entry as `slack_v2` and allows
  * the very integration the admin just denied.
  *
- * Viewer-independent, like the exemption: it reads the pure registry and the
+ * Viewer-independent, like the exemption: it reads the pure block lookup and the
  * generated successor map, never the visibility projection, so a preview block
  * gated for the acting admin stays in the universe and keeps its stored grant.
  */

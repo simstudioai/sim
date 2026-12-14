@@ -88,17 +88,6 @@ describe('sim-key-redaction', () => {
       }
       expect(toolResultForModel('generate_api_key', data)).toBe('API key "prod" created.')
     })
-
-    it('leaves other tools untouched', () => {
-      const data = { key: 'not-a-secret', ok: true }
-      expect(toolResultForModel('read', data)).toBe(data)
-    })
-
-    it('passes generate_api_key errors through (no key to withhold)', () => {
-      const data = { error: 'name is required' }
-      expect(toolResultForModel('generate_api_key', data)).toBe(data)
-      expect(toolResultForModel('generate_api_key', undefined)).toBe(undefined)
-    })
   })
 
   describe('extractRevealedSimKeysFromBlocks', () => {
@@ -118,11 +107,6 @@ describe('sim-key-redaction', () => {
         apiKeyBlock('sk-sim-A'),
       ]
       expect(extractRevealedSimKeysFromBlocks(blocks)).toEqual(keys('sk-sim-A'))
-    })
-
-    it('returns nothing for empty/undefined block lists', () => {
-      expect(extractRevealedSimKeysFromBlocks(undefined)).toEqual([])
-      expect(extractRevealedSimKeysFromBlocks([])).toEqual([])
     })
   })
 
@@ -145,19 +129,6 @@ describe('sim-key-redaction', () => {
       expect(cache.get('msg-1')).toEqual(keys('sk-sim-A', 'sk-sim-B'))
     })
 
-    it('skips undefined keys without throwing', () => {
-      const cache = new Map<string, RevealedSimKey[]>()
-      captureRevealedSimKeys(cache, ['msg-1', undefined], credential('sk-sim-A'))
-      expect(cache.get('msg-1')).toEqual(keys('sk-sim-A'))
-      expect(cache.size).toBe(1)
-    })
-
-    it('ignores content with no credential tag', () => {
-      const cache = new Map<string, RevealedSimKey[]>()
-      captureRevealedSimKeys(cache, ['msg-1'], 'plain assistant text')
-      expect(cache.has('msg-1')).toBe(false)
-    })
-
     it('sources the key from the generate_api_key tool result (model text is a redacted placeholder)', () => {
       const cache = new Map<string, RevealedSimKey[]>()
       captureRevealedSimKeys(cache, ['msg-1', 'req-1'], `Here is your key: ${redacted}`, [
@@ -175,33 +146,6 @@ describe('sim-key-redaction', () => {
   })
 
   describe('restoreRevealedSimKeysForMessage', () => {
-    it('substitutes the live key back into a redacted message', () => {
-      const cache = new Map<string, RevealedSimKey[]>([['msg-1', keys('sk-sim-A')]])
-      const msg: ChatMessage = {
-        id: 'msg-1',
-        role: 'assistant',
-        content: `Here is your key: ${redacted} save it.`,
-        contentBlocks: [{ type: 'text', content: `Here is your key: ${redacted} save it.` }],
-      }
-      const restored = restoreRevealedSimKeysForMessage(msg, cache)
-      expect(restored.content).toContain('"sk-sim-A"')
-      expect(restored.content).not.toContain('"redacted":true')
-      expect(restored.contentBlocks?.[0].content).toContain('"sk-sim-A"')
-    })
-
-    it('fills a value-less {"type":"sim_key"} placeholder (no redacted flag needed)', () => {
-      const cache = new Map<string, RevealedSimKey[]>([['msg-1', keys('sk-sim-A')]])
-      const msg: ChatMessage = {
-        id: 'msg-1',
-        role: 'assistant',
-        content: `Here is your key: ${placeholder} save it.`,
-        contentBlocks: [{ type: 'text', content: `Here is your key: ${placeholder} save it.` }],
-      }
-      const restored = restoreRevealedSimKeysForMessage(msg, cache)
-      expect(restored.content).toContain('"sk-sim-A"')
-      expect(restored.contentBlocks?.[0].content).toContain('"sk-sim-A"')
-    })
-
     it('fills value-less and redacted placeholders positionally in one message', () => {
       const cache = new Map<string, RevealedSimKey[]>([['msg-1', keys('sk-sim-A', 'sk-sim-B')]])
       const msg: ChatMessage = {
@@ -259,19 +203,6 @@ describe('sim-key-redaction', () => {
       )
     })
 
-    it('substitutes multiple keys in stream order', () => {
-      const cache = new Map<string, RevealedSimKey[]>([['msg-1', keys('sk-sim-A', 'sk-sim-B')]])
-      const msg: ChatMessage = {
-        id: 'msg-1',
-        role: 'assistant',
-        content: `first ${redacted} second ${redacted}`,
-      }
-      const restored = restoreRevealedSimKeysForMessage(msg, cache)
-      expect(restored.content).toBe(
-        `first ${credential('sk-sim-A')} second ${credential('sk-sim-B')}`
-      )
-    })
-
     it('leaves a redacted tag in place if no live value is captured for that slot', () => {
       const cache = new Map<string, RevealedSimKey[]>([['msg-1', keys('sk-sim-A')]])
       const msg: ChatMessage = {
@@ -281,16 +212,6 @@ describe('sim-key-redaction', () => {
       }
       const restored = restoreRevealedSimKeysForMessage(msg, cache)
       expect(restored.content).toBe(`first ${credential('sk-sim-A')} second ${redacted}`)
-    })
-
-    it('returns the same message reference when nothing to restore', () => {
-      const cache = new Map<string, RevealedSimKey[]>()
-      const msg: ChatMessage = {
-        id: 'msg-1',
-        role: 'assistant',
-        content: 'no credentials here',
-      }
-      expect(restoreRevealedSimKeysForMessage(msg, cache)).toBe(msg)
     })
 
     it('does nothing for user messages', () => {

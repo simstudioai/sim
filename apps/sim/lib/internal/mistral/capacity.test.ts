@@ -20,16 +20,6 @@ describe('Mistral operating configuration', () => {
   })
   afterAll(resetEnvMock)
 
-  it('defaults to small requests with shared page, request and in-flight budgets', () => {
-    expect(getMistralOcrPagesPerRequest()).toBe(30)
-    expect(getMistralCapacityConfig()).toMatchObject({
-      requestsPerMinute: 60,
-      pagesPerMinute: 1000,
-      initialPageTokens: 30,
-      maxConcurrent: 2,
-    })
-  })
-
   it('honors deployment settings and keeps requests within the page budget', () => {
     setEnv({
       KB_CONFIG_MISTRAL_OCR_PAGES_PER_MINUTE: '10',

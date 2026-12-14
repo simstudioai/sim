@@ -26,6 +26,7 @@ export const mailchimpCreateLandingPageTool: ToolConfig<
   name: 'Create Landing Page in Mailchimp',
   description: 'Create a new landing page in Mailchimp',
   version: '1.0.0',
+  effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
 
   params: {
@@ -39,7 +40,8 @@ export const mailchimpCreateLandingPageTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'The type of landing page: "signup"',
+      description:
+        'The type of landing page: "signup" or "product" ("click-through" is kept for saved workflows but is not in the current API)',
     },
     landingPageTitle: {
       type: 'string',

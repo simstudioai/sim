@@ -15,7 +15,10 @@ import {
   executionPreprocessingMock,
   executionPreprocessingMockFns,
 } from '@sim/testing/mocks/execution-preprocessing.mock'
+import { deliverExecutionSignal } from '@sim/testing/mocks/execution-signal.mock'
 import { largeValueMetadataMock } from '@sim/testing/mocks/large-value-metadata.mock'
+import { createMockRedis } from '@sim/testing/mocks/redis.mock'
+import { redisConfigMockFns, resetRedisConfigMock } from '@sim/testing/mocks/redis-config.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { classifyFailure, logFailureOnce } from '@/lib/core/errors/failure-log'
 import { createTimeoutAbortController, getExecutionDeadlineAt } from '@/lib/core/execution-limits'
@@ -61,6 +64,8 @@ vi.mock('@/lib/billing/calculations/usage-reservation', () => billingUsageReserv
 
 vi.mock('@/lib/execution/payloads/large-value-metadata', () => largeValueMetadataMock)
 
+vi.mock('@/lib/workspace-events/emitter', () => ({ emitRunStrandedEvent: vi.fn() }))
+
 import {
   createResumeAttemptTimeoutController,
   type FailedResumeOutcome,
@@ -69,7 +74,10 @@ import {
   updateResumeOutputInAggregationBuffers,
 } from '@/lib/workflows/executor/human-in-the-loop-manager'
 import { getAutomaticResumeWaitingMetadata } from '@/lib/workflows/executor/paused-execution-metadata'
-import { AUTOMATIC_RESUME_WAITING_REASON_MAX_LENGTH } from '@/lib/workflows/executor/resume-policy'
+import {
+  AUTOMATIC_RESUME_WAITING_REASON_MAX_LENGTH,
+  MAX_TRANSIENT_RESUME_ADMISSION_RETRIES,
+} from '@/lib/workflows/executor/resume-policy'
 import type { SerializableExecutionState } from '@/executor/execution/types'
 import type { PausePoint, SerializedSnapshot } from '@/executor/types'
 
@@ -398,6 +406,12 @@ describe('what a failed resume did to its paused execution', () => {
         message: 'Failed to persist pause state',
         cause: new Error('lock timeout'),
       })
+      expect(LoggingSession.markExecutionAsFailed).toHaveBeenCalledWith(
+        'parent-execution-1',
+        'Failed to persist pause state',
+        undefined,
+        'workflow-1'
+      )
       expect(outcomes).toEqual(['execution_failed'])
     })
 
@@ -703,6 +717,7 @@ describe('automatic resume waiting metadata compatibility', () => {
         automaticResumeWaiting: {
           contextId: 'context-1',
           reason: 'Temporary admission outage',
+          message: 'Temporary admission outage',
           recordedAt: '2026-07-10T12:00:00.000Z',
         },
       })
@@ -833,9 +848,15 @@ describe('PauseResumeManager.getPauseContextDetail', () => {
           blockId: 'hitl-1',
           resumeStatus: 'paused',
           automaticResumeWaitingReason: 'Usage admission unavailable',
+          automaticResumeWaitingMessage: 'Usage admission unavailable',
           snapshotReady: true,
           pauseKind: 'human',
           registeredAt: '2026-07-02T00:00:00.000Z',
+          displayScrubbed: true,
+          display: {
+            responseStructure: [{ name: 'ai_analysis', type: 'string', value: largeDisplayValue }],
+          },
+          inputFields: [{ name: 'approved', label: 'approved', type: 'boolean', required: false }],
           response: {
             data: {
               operation: 'human',
@@ -875,7 +896,7 @@ describe('PauseResumeManager.getPauseContextDetail', () => {
     })
 
     expect(detail).not.toBeNull()
-    // The requested pause point keeps its full response payload.
+    // The requested pause point keeps its full display content.
     expect(detail!.pausePoint.response.data.responseStructure[0].value).toBe(largeDisplayValue)
     expect(detail!.pausePoint.contextId).toBe('ctx-1')
     expect(detail!.pausePoint.automaticResumeWaitingReason).toBe('Usage admission unavailable')
@@ -1157,6 +1178,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
       status: 'failed',
       completedAt: expect.any(Date),
       failureReason: 'Paused execution cancellation requested',
+      failureMessage: 'Paused execution cancellation requested',
     })
   })
 
@@ -1198,6 +1220,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
       status: 'failed',
       completedAt: expect.any(Date),
       failureReason: 'Paused execution cancellation requested',
+      failureMessage: 'Paused execution cancellation requested',
     })
   })
 
@@ -1301,6 +1324,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
       status: 'failed',
       completedAt: expect.any(Date),
       failureReason: 'Paused execution cancelled',
+      failureMessage: 'Paused execution cancelled',
     })
     expect(mockReleaseExecutionSlot).toHaveBeenCalledOnce()
     expect(mockReleaseExecutionSlot).toHaveBeenCalledWith('resume-entry-1')
@@ -1402,6 +1426,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
       status: 'pending',
       completedAt: null,
       failureReason: null,
+      failureMessage: null,
     })
   })
 
@@ -1446,6 +1471,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
         status: 'pending',
         completedAt: null,
         failureReason: null,
+        failureMessage: null,
       })
       expect(processQueuedResumesSpy).toHaveBeenCalledWith('execution-1', 'workflow-1')
     } finally {
@@ -1523,6 +1549,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
       status: 'failed',
       completedAt: expect.any(Date),
       failureReason: 'Paused execution cancelled',
+      failureMessage: 'Paused execution cancelled',
     })
     expect(dbChainMockFns.update).not.toHaveBeenCalledWith(workflowExecutionLogs)
     expect(mockReleaseExecutionSlot).toHaveBeenCalledWith('resume-entry-1')
@@ -1559,6 +1586,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
         status: 'pending',
         completedAt: null,
         failureReason: null,
+        failureMessage: null,
       })
       const queueRestoreConditions = flattenMockConditions(
         dbChainMockFns.where.mock.calls.at(-1)?.[0]
@@ -1605,6 +1633,7 @@ describe('PauseResumeManager paused cancellation after pause release', () => {
       expect.objectContaining({
         status: 'failed',
         failureReason: 'Paused execution cancellation requested',
+        failureMessage: 'Paused execution cancellation requested',
       })
     )
   })
@@ -1628,12 +1657,13 @@ describe('PauseResumeManager blocked resume readmission', () => {
       contextId: 'context-1',
       failureReason,
       preserveForRetry: true,
-      retryable: true,
+      failure: 'transient',
     })
 
     expect(dbChainMockFns.set).toHaveBeenNthCalledWith(1, {
       status: 'pending',
       failureReason,
+      failureMessage: failureReason,
       claimedAt: null,
       completedAt: null,
     })
@@ -1644,8 +1674,8 @@ describe('PauseResumeManager blocked resume readmission', () => {
       automaticResumeRetryCount: number
     }
     expect(pausedUpdate).toEqual(expect.objectContaining({ nextResumeAt: expect.any(Date) }))
-    expect(pausedUpdate.nextResumeAt.getTime() - startedAt).toBeGreaterThanOrEqual(59_000)
-    expect(pausedUpdate.nextResumeAt.getTime() - startedAt).toBeLessThanOrEqual(61_000)
+    expect(pausedUpdate.nextResumeAt.getTime() - startedAt).toBeGreaterThanOrEqual(47_000)
+    expect(pausedUpdate.nextResumeAt.getTime() - startedAt).toBeLessThanOrEqual(73_000)
     expect(pausedUpdate.automaticResumeRetryCount).toBe(1)
     const persistedWaitingState = JSON.stringify({
       pausePoints: pausedUpdate.pausePoints,
@@ -1698,17 +1728,16 @@ describe('PauseResumeManager blocked resume readmission', () => {
     )
   })
 
-  it('stores a bounded automatic waiting reason with the requested retry time', async () => {
+  it('stores a bounded automatic waiting reason with the next retry time', async () => {
     const reason = 'Temporary admission outage '.repeat(100)
-    const retryAt = new Date('2026-07-10T12:01:00.000Z')
+    const startedAt = Date.now()
     dbChainMockFns.limit.mockResolvedValueOnce([{ automaticResumeRetryCount: 0, status: 'paused' }])
 
     await PauseResumeManager.setAutomaticResumeWaiting({
       pausedExecutionId: 'paused-exec-1',
       contextId: 'context-1',
       reason,
-      retryAt,
-      retryable: true,
+      failure: 'transient',
     })
 
     const update = dbChainMockFns.set.mock.calls[0]?.[0] as {
@@ -1717,7 +1746,8 @@ describe('PauseResumeManager blocked resume readmission', () => {
       metadata: unknown
       automaticResumeRetryCount: number
     }
-    expect(update.nextResumeAt).toBe(retryAt)
+    expect(update.nextResumeAt.getTime() - startedAt).toBeGreaterThanOrEqual(47_000)
+    expect(update.nextResumeAt.getTime() - startedAt).toBeLessThanOrEqual(73_000)
     expect(update.automaticResumeRetryCount).toBe(1)
     const serializedWaitingState = JSON.stringify({
       pausePoints: update.pausePoints,
@@ -1737,9 +1767,8 @@ describe('PauseResumeManager blocked resume readmission', () => {
     await PauseResumeManager.setAutomaticResumeWaiting({
       pausedExecutionId: 'paused-exec-1',
       contextId: 'context-1',
-      reason: 'Usage limit reached',
-      retryAt: null,
-      retryable: false,
+      reason: 'Account suspended',
+      failure: 'permanent',
     })
 
     expect(dbChainMockFns.set).toHaveBeenNthCalledWith(
@@ -1763,7 +1792,9 @@ describe('PauseResumeManager blocked resume readmission', () => {
 
   it('fails the queued attempt and leaves the pause manually resumable after exhaustion', async () => {
     queueTableRows(workflowExecutionLogs, [{ status: 'running' }])
-    queueTableRows(pausedExecutions, [{ automaticResumeRetryCount: 3, status: 'paused' }])
+    queueTableRows(pausedExecutions, [
+      { automaticResumeRetryCount: MAX_TRANSIENT_RESUME_ADMISSION_RETRIES, status: 'paused' },
+    ])
 
     await PauseResumeManager.markResumeAttemptFailed({
       resumeEntryId: 'resume-entry-1',
@@ -1772,7 +1803,7 @@ describe('PauseResumeManager blocked resume readmission', () => {
       contextId: 'context-1',
       failureReason: 'Usage admission unavailable',
       preserveForRetry: true,
-      retryable: true,
+      failure: 'transient',
     })
 
     expect(dbChainMockFns.set).toHaveBeenNthCalledWith(
@@ -1785,7 +1816,7 @@ describe('PauseResumeManager blocked resume readmission', () => {
     expect(dbChainMockFns.set).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        automaticResumeRetryCount: 3,
+        automaticResumeRetryCount: MAX_TRANSIENT_RESUME_ADMISSION_RETRIES,
         nextResumeAt: null,
       })
     )
@@ -1805,7 +1836,6 @@ describe('PauseResumeManager terminal resume failure', () => {
       pausedExecutionId: 'paused-exec-1',
       parentExecutionId: 'execution-1',
       contextId: 'context-1',
-      failureReason: 'Resume execution failed',
     })
   }
 
@@ -1974,6 +2004,7 @@ describe('PauseResumeManager completed resume transitions', () => {
       status: 'failed',
       completedAt: expect.any(Date),
       failureReason: 'Paused execution cancelled',
+      failureMessage: 'Paused execution cancelled',
     })
   })
 
@@ -2018,6 +2049,7 @@ describe('PauseResumeManager completed resume transitions', () => {
       status: 'failed',
       completedAt: expect.any(Date),
       failureReason: 'Paused execution cancelled',
+      failureMessage: 'Paused execution cancelled',
     })
     expect(dbChainMockFns.from).toHaveBeenNthCalledWith(2, workflowExecutionLogs)
     expect(dbChainMockFns.from).toHaveBeenNthCalledWith(3, pausedExecutions)
@@ -2123,16 +2155,20 @@ describe('PauseResumeManager.enqueueOrStartResume admission refusals', () => {
     resetDbChainMock()
   })
 
+  /** The paused row admission locks, joined with its run's log trigger. */
   function pausedRow(overrides: Record<string, unknown> = {}) {
     return {
-      id: 'paused-exec-1',
-      workflowId: 'workflow-1',
-      executionId: 'execution-1',
-      status: 'paused',
-      pausePoints: {
-        'ctx-1': { contextId: 'ctx-1', resumeStatus: 'paused', snapshotReady: true },
+      execution: {
+        id: 'paused-exec-1',
+        workflowId: 'workflow-1',
+        executionId: 'execution-1',
+        status: 'paused',
+        pausePoints: {
+          'ctx-1': { contextId: 'ctx-1', resumeStatus: 'paused', snapshotReady: true },
+        },
+        ...overrides,
       },
-      ...overrides,
+      trigger: 'manual',
     }
   }
 
@@ -2417,6 +2453,13 @@ describe('stopping an active resume from another replica', () => {
   })
 
   it('aborts the attempt when Stop records cancellation under the attempt id', async () => {
+    const redis = createMockRedis()
+    // Runs the cancellation script's PUBLISH: the durable key write is not what wakes a live attempt.
+    redis.eval.mockImplementation(async (...args: unknown[]) => {
+      deliverExecutionSignal(String(args[4]), 'cancelled')
+      return null
+    })
+    redisConfigMockFns.mockGetRedisClient.mockReturnValue(redis)
     let attemptSignal: AbortSignal | undefined
     const runSpy = vi
       .spyOn(PauseResumeManager as unknown as PauseResumeManagerInternals, 'runResumeExecution')
@@ -2450,6 +2493,7 @@ describe('stopping an active resume from another replica', () => {
       expect(attemptSignal?.aborted).toBe(true)
       expect(attemptSignal?.reason).toMatchObject({ name: 'AbortError', message: 'user' })
     } finally {
+      resetRedisConfigMock()
       runSpy.mockRestore()
       attemptFailedSpy.mockRestore()
       processSpy.mockRestore()

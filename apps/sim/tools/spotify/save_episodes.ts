@@ -1,3 +1,4 @@
+import { sendRemainingSpotifyLibraryChunks, spotifyLibraryUrl } from '@/tools/spotify/utils'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 
 interface SpotifySaveEpisodesParams {
@@ -17,6 +18,7 @@ export const spotifySaveEpisodesTool: ToolConfig<
   name: 'Spotify Save Episodes',
   description: "Save podcast episodes to the user's library.",
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -34,21 +36,25 @@ export const spotifySaveEpisodesTool: ToolConfig<
   },
 
   request: {
-    url: (params) => {
-      const ids = params.episodeIds
-        .split(',')
-        .map((id) => id.trim())
-        .slice(0, 50)
-        .join(',')
-      return `https://api.spotify.com/v1/me/episodes?ids=${ids}`
-    },
+    url: (params) => spotifyLibraryUrl(params.episodeIds, 'episode', { maxIds: 50 }),
     method: 'PUT',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,
     }),
   },
 
-  transformResponse: async (): Promise<SpotifySaveEpisodesResponse> => {
+  transformResponse: async (_response, params, context): Promise<SpotifySaveEpisodesResponse> => {
+    if (params)
+      await sendRemainingSpotifyLibraryChunks(
+        params,
+        params.episodeIds,
+        'episode',
+        'PUT',
+        {
+          maxIds: 50,
+        },
+        context?.signal
+      )
     return { success: true, output: { success: true } }
   },
 

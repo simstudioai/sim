@@ -16,7 +16,7 @@ const logger = createLogger('ApiKeyOrchestration')
 
 export type ApiKeyOrchestrationErrorCode = 'validation' | 'conflict' | 'internal'
 
-export interface CreatedApiKey {
+interface CreatedApiKey {
   id: string
   name: string
   key: string

@@ -1,6 +1,7 @@
 import { GoogleGenAI } from '@google/genai'
 import { createLogger } from '@sim/logger'
 import { toRecord } from '@sim/utils/object'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { EgressProfile } from '@/lib/core/security/egress/profiles'
 import {
   MAX_JSON_API_RESPONSE_BYTES,
@@ -14,6 +15,7 @@ import {
 import { VisionOperationError } from '@/lib/internal/vision/errors'
 import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { convertUsageMetadata, extractTextContent } from '@/providers/google/utils'
+import { getModelSuccessor } from '@/providers/models'
 
 const logger = createLogger('VisionClient')
 const MAX_PROVIDER_ERROR_BYTES = 64 * 1024
@@ -121,7 +123,7 @@ async function analyzeWithGemini(
   signal?.throwIfAborted()
   const base64Payload = await fetchGeminiImage(input, signal)
   const { mediaType, base64Data } = parseDataImage(base64Payload)
-  const ai = new GoogleGenAI({ apiKey: input.apiKey })
+  const ai = new GoogleGenAI({ apiKey: input.apiKey, httpOptions: { fetch: outboundFetch } })
   const response = await ai.models.generateContent({
     model: input.model,
     contents: [
@@ -197,7 +199,7 @@ async function analyzeWithHttpProvider(
   }
 
   signal?.throwIfAborted()
-  const response = await fetch(apiUrl, {
+  const response = await outboundFetch(apiUrl, {
     method: 'POST',
     headers,
     body: JSON.stringify(isClaude ? anthropicRequest(input) : openAiRequest(input)),
@@ -238,11 +240,14 @@ async function analyzeWithHttpProvider(
   }
 }
 
+/** A model its provider has retired runs on the successor the catalog names for it. */
 export async function analyzeVision(
   input: VisionClientInput,
   signal?: AbortSignal
 ): Promise<VisionAnalysisResult> {
-  return input.model.startsWith('gemini-')
-    ? analyzeWithGemini(input, signal)
-    : analyzeWithHttpProvider(input, signal)
+  const model = getModelSuccessor(input.model) ?? input.model
+  const request = { ...input, model }
+  return model.startsWith('gemini-')
+    ? analyzeWithGemini(request, signal)
+    : analyzeWithHttpProvider(request, signal)
 }

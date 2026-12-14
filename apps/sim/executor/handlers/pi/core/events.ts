@@ -20,7 +20,7 @@ export type PiEvent =
   | { type: 'other' }
 
 /** A tool invocation observed during the run. */
-export interface PiToolCallRecord {
+interface PiToolCallRecord {
   name: string
   isError?: boolean
 }

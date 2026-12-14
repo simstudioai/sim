@@ -53,12 +53,12 @@ const extractionLeases = new IdempotencyService({
   forceStorage: 'database',
 })
 
-export interface ExtractWorkspaceFileInput {
+interface ExtractWorkspaceFileInput {
   fileId: string
   assertedWorkspaceId?: string
 }
 
-export interface ExtractWorkspaceFileResult {
+interface ExtractWorkspaceFileResult {
   folderName: string
   /**
    * Internal display path of the destination folder, in the same

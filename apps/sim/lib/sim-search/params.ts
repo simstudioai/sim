@@ -34,5 +34,3 @@ export const managedSourceParam = {
   key: 'manage-source',
   parser: parseAsString,
 } as const
-
-export type SearchSetupSource = NonNullable<ReturnType<typeof searchSetupParam.parser.parse>>

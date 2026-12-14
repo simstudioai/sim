@@ -1,19 +1,6 @@
 import { libDesktopMock, libDesktopMockFns } from '@sim/testing/mocks/lib-desktop.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-/**
- * Native push listeners are registered once by the idempotent transport init;
- * Vitest clears mock call history before every test, so keep them here.
- */
-const { pushListeners, register } = vi.hoisted(() => {
-  const pushListeners: Record<string, (...args: never[]) => void> = {}
-  const register = (name: string) =>
-    vi.fn((listener: (...args: never[]) => void) => {
-      pushListeners[name] = listener
-    })
-  return { pushListeners, register }
-})
-
 const {
   activateScope,
   capturePanelSnapshot,
@@ -63,15 +50,15 @@ const {
   migrateStoreScope: vi.fn(),
   nativeMigrateScope: vi.fn(),
   executeTool: vi.fn(),
-  onPageState: register('pageState'),
-  onSessionStatus: register('sessionStatus'),
-  onTabsState: register('tabsState'),
+  onPageState: vi.fn(),
+  onSessionStatus: vi.fn(),
+  onTabsState: vi.fn(),
   onCloseFind: vi.fn(),
   onAddToChat: vi.fn(),
   onFindResult: vi.fn(),
   onFillAvailability: vi.fn(),
   onOpenFind: vi.fn(),
-  onScopeSuspended: register('scopeSuspended'),
+  onScopeSuspended: vi.fn(),
   onToolbarCommand: vi.fn(),
   openTab: vi.fn(),
   openUrl: vi.fn(),
@@ -113,17 +100,13 @@ import {
   activateBrowserScope,
   cancelActiveBrowserTools,
   executeBrowserTool,
-  initBrowserAgentTransport,
   migrateBrowserScope,
   onBrowserAddToChat,
   onBrowserFillAvailability,
   onBrowserFindClose,
   onBrowserFindOpen,
   onBrowserFindResult,
-  onBrowserToolbarCommand,
   openUrlInNewBrowserTab,
-  restoreBrowserScope,
-  showBrowserToolbarMenu,
   suspendBrowserScope,
 } from '@/lib/browser-agent/transport'
 
@@ -238,22 +221,6 @@ describe('browser panel transport', () => {
       activeTabId: '2',
       tabs: [],
     })
-  })
-
-  it('opens and scopes the native browser toolbar menu', () => {
-    showBrowserToolbarMenu({ x: 10, y: 20 }, 'chat-a')
-    expect(showToolbarMenu).toHaveBeenCalledWith({ x: 10, y: 20 }, 'chat-a')
-
-    const callback = vi.fn()
-    onBrowserToolbarCommand(callback, 'chat-a')
-    const listener = onToolbarCommand.mock.calls[0][0] as (
-      command: 'browser-settings',
-      scopeId?: string
-    ) => void
-    listener('browser-settings', 'chat-b')
-    listener('browser-settings', 'chat-a')
-    expect(callback).toHaveBeenCalledOnce()
-    expect(callback).toHaveBeenCalledWith('browser-settings')
   })
 
   it('routes Add to chat payloads only to their owning browser scope', () => {

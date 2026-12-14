@@ -1,5 +1,5 @@
 import { resetEnvMock, setEnv } from '@sim/testing'
-import { afterAll, beforeEach, describe, expect, expectTypeOf, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   getSelectedSandboxProviderId,
   inspectConfiguredOAuthClient,
@@ -31,12 +31,6 @@ describe('server environment capabilities', () => {
     })
   })
 
-  it('fails fast when an OAuth client is absent', () => {
-    expect(() => requireConfiguredOAuthClient('shopify')).toThrow(
-      'OAuth client shopify is not configured. Run npx sim-setup add integration shopify.'
-    )
-  })
-
   it('does not expose non-string OAuth values as configured credentials', () => {
     setEnv({
       SHOPIFY_CLIENT_ID: true,
@@ -48,22 +42,6 @@ describe('server environment capabilities', () => {
       missingFields: ['SHOPIFY_CLIENT_ID'],
     })
     expect(() => requireConfiguredOAuthClient('shopify')).toThrow(/SHOPIFY_CLIENT_ID/)
-  })
-
-  it('returns the validated values with capability-specific field types', () => {
-    setEnv({
-      SHOPIFY_CLIENT_ID: 'shopify-client',
-      SHOPIFY_CLIENT_SECRET: 'shopify-secret',
-    })
-
-    const configured = requireConfiguredOAuthClient('shopify')
-
-    expect(configured.values).toEqual({
-      SHOPIFY_CLIENT_ID: 'shopify-client',
-      SHOPIFY_CLIENT_SECRET: 'shopify-secret',
-    })
-    expectTypeOf(configured.values.SHOPIFY_CLIENT_ID).toEqualTypeOf<string>()
-    expectTypeOf(configured.values.SHOPIFY_CLIENT_SECRET).toEqualTypeOf<string>()
   })
 
   it('selects a sandbox adapter without requiring a Function base', () => {

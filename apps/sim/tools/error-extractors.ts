@@ -19,7 +19,15 @@
  * 2. Add the ID to ErrorExtractorId constant at the bottom of this file
  */
 
-import { parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
+import { isRecordLike, toRecord } from '@sim/utils/object'
+import { truncateAtCodePoint } from '@sim/utils/string'
+import {
+  explainGoogleCalendarDeleteError,
+  explainGoogleCalendarError,
+  explainGoogleCalendarOwnerError,
+} from '@/tools/google_calendar/errors'
+import { formatExcelGraphError, parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
+import { describeOneNoteError } from '@/tools/microsoft_onenote/utils'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
 
 export interface ErrorInfo {
@@ -57,6 +65,9 @@ interface ErrorExtractorConfig {
 
 const CODA_MAX_VALIDATION_MESSAGES = 5
 const HELPSCOUT_MAX_FIELD_ERRORS = 5
+/** Caps a plain-text or HTML error body (a proxy or gateway page) so it is not dumped whole. */
+const TAVILY_MAX_TEXT_ERROR_LENGTH = 500
+const FOUNDRY_MAX_PARAMETERS_LENGTH = 500
 
 /**
  * Flattens Coda's validation detail (`validationErrors` or nested schema `issues`) into
@@ -89,6 +100,17 @@ function collectCodaValidationMessages(detail: unknown): string[] {
     if (Array.isArray(issues)) issues.forEach(visit)
   }
   return [...messages]
+}
+
+/** An `error` field holding a string, or an object whose `message` (or JSON) is the message. */
+function extractNestedErrorObject(errorInfo?: ErrorInfo): string | undefined {
+  const error = errorInfo?.data?.error
+  if (!error) return undefined
+  if (typeof error === 'string') return error
+  if (typeof error === 'object') {
+    return error.message || JSON.stringify(error)
+  }
+  return undefined
 }
 
 const PITCHBOOK_UNAUTHORIZED_MESSAGE =
@@ -423,18 +445,31 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     extract: (errorInfo) => parseGraphErrorFromData(errorInfo?.data),
   },
   {
+    id: 'microsoft-excel-errors',
+    description:
+      'Microsoft Graph error format plus plain explanations for expired or unusable Excel workbook sessions and SharePoint file access denials. See https://learn.microsoft.com/en-us/graph/workbook-error-handling',
+    examples: ['Microsoft Excel'],
+    extract: (errorInfo) => formatExcelGraphError(errorInfo?.data, errorInfo?.status),
+    explicitOnly: true,
+  },
+  {
+    id: 'microsoft-onenote-errors',
+    description:
+      'Microsoft Graph OneNote errors, with advice for full sections (507), oversized requests (413), throttling (429, sent without Retry-After), and OneNote error codes. See https://learn.microsoft.com/en-us/graph/onenote-error-codes',
+    examples: ['Microsoft OneNote'],
+    explicitOnly: true,
+    extract: (errorInfo) => {
+      const graphMessage = parseGraphErrorFromData(errorInfo?.data)
+      const advice = describeOneNoteError(errorInfo?.status, errorInfo?.data?.error?.code)
+      if (!advice) return graphMessage
+      return graphMessage ? `${advice} (${graphMessage})` : advice
+    },
+  },
+  {
     id: 'nested-error-object',
     description: 'Error field containing nested object or string',
     examples: ['Airtable', 'Google APIs'],
-    extract: (errorInfo) => {
-      const error = errorInfo?.data?.error
-      if (!error) return undefined
-      if (typeof error === 'string') return error
-      if (typeof error === 'object') {
-        return error.message || JSON.stringify(error)
-      }
-      return undefined
-    },
+    extract: extractNestedErrorObject,
   },
   {
     id: 'bitbucket-errors',
@@ -642,6 +677,102 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     },
   },
   {
+    id: 'tavily-errors',
+    description:
+      'Tavily error bodies: FastAPI `detail` as an object with `error`, a string, or a validation array; a top-level `error`; or a plain-text body',
+    examples: ['Tavily'],
+    explicitOnly: true,
+    // A proxy or gateway page is capped on the retained body too, not only in the message.
+    redactData: (errorInfo) =>
+      typeof errorInfo?.data === 'string'
+        ? truncateAtCodePoint(errorInfo.data, TAVILY_MAX_TEXT_ERROR_LENGTH, '…')
+        : errorInfo?.data,
+    extract: (errorInfo) => {
+      const data = errorInfo?.data
+      if (typeof data === 'string') {
+        const text = data.trim()
+        return text
+          ? truncateAtCodePoint(text, TAVILY_MAX_TEXT_ERROR_LENGTH, '…')
+          : errorInfo?.statusText
+      }
+      const detail = data?.detail
+      if (typeof detail === 'string') return detail
+      if (typeof detail?.error === 'string') return detail.error
+      if (Array.isArray(detail)) {
+        const messages = detail
+          .map((issue: unknown) =>
+            isRecordLike(issue) && typeof issue.msg === 'string' ? issue.msg : undefined
+          )
+          .filter((message): message is string => Boolean(message))
+        if (messages.length > 0) return messages.join('; ')
+      }
+      if (typeof data?.error === 'string') return data.error
+      if (typeof data?.error?.message === 'string') return data.error.message
+      if (typeof data?.message === 'string') return data.message
+      return errorInfo?.statusText
+    },
+  },
+  {
+    id: 'gmail-history-errors',
+    description:
+      'Gmail users.history.list: a 404 means startHistoryId is invalid or too old, and Google directs the caller to perform a full sync; other errors use the nested Google error object',
+    examples: ['Gmail List History'],
+    explicitOnly: true,
+    extract: (errorInfo) => {
+      if (errorInfo?.status === 404) {
+        return 'Gmail history ID is invalid or too old (history is typically kept for about a week, sometimes only hours). Do a full sync instead: capture the current historyId with Get Profile, search or list every page of messages, then replay history starting from the captured ID.'
+      }
+      return extractNestedErrorObject(errorInfo)
+    },
+  },
+  {
+    id: 'palantir-foundry-errors',
+    description:
+      'Palantir Foundry API error envelope: {errorCode, errorName, errorInstanceId, parameters}. It has no message field, so the name and its parameters are the explanation',
+    examples: ['Palantir Foundry'],
+    explicitOnly: true,
+    extract: (errorInfo) => {
+      const data = errorInfo?.data
+      if (!isRecordLike(data) || typeof data.errorName !== 'string') {
+        return errorInfo?.status === 404
+          ? 'Foundry has no such API or resource (404)'
+          : errorInfo?.statusText
+      }
+      const parameters = toRecord(data.parameters)
+      const detail =
+        Object.keys(parameters).length > 0
+          ? `: ${truncateAtCodePoint(JSON.stringify(parameters), FOUNDRY_MAX_PARAMETERS_LENGTH, '…')}`
+          : ''
+      const instance =
+        typeof data.errorInstanceId === 'string' ? ` (error ${data.errorInstanceId})` : ''
+      return `${data.errorName}${detail}${instance}`
+    },
+  },
+  {
+    id: 'google-calendar-errors',
+    description:
+      "Google Calendar error envelope {error:{message, errors[{reason}]}}: Google's message plus a short explanation for an expired sync token, a too-old updatedMin, or a change Gmail-created events don't allow",
+    examples: ['Google Calendar'],
+    explicitOnly: true,
+    extract: explainGoogleCalendarError,
+  },
+  {
+    id: 'google-calendar-delete-calendar-errors',
+    description:
+      "Google Calendar calendar deletion errors: Google's message plus the single-data-owner rule when the delete is refused as forbidden or below the required access level",
+    examples: ['Google Calendar'],
+    explicitOnly: true,
+    extract: explainGoogleCalendarDeleteError,
+  },
+  {
+    id: 'google-calendar-owner-errors',
+    description:
+      "Google Calendar sharing errors: Google's message plus the single-data-owner rule when Google's message names the owner",
+    examples: ['Google Calendar'],
+    explicitOnly: true,
+    extract: explainGoogleCalendarOwnerError,
+  },
+  {
     id: 'http-status-text',
     description: 'HTTP response status text fallback',
     examples: ['Generic HTTP errors'],
@@ -706,8 +837,12 @@ export function extractErrorMessage(errorInfo?: ErrorInfo, extractorId?: string)
 }
 
 export const ErrorExtractorId = {
+  PALANTIR_FOUNDRY_ERRORS: 'palantir-foundry-errors',
+  GMAIL_HISTORY_ERRORS: 'gmail-history-errors',
   ATLASSIAN_ERRORS: 'atlassian-errors',
   MICROSOFT_GRAPH_ERRORS: 'microsoft-graph-errors',
+  MICROSOFT_EXCEL_ERRORS: 'microsoft-excel-errors',
+  MICROSOFT_ONENOTE_ERRORS: 'microsoft-onenote-errors',
   GRAPHQL_ERRORS: 'graphql-errors',
   TWITTER_ERRORS: 'twitter-errors',
   DETAILS_ARRAY: 'details-array',
@@ -735,6 +870,10 @@ export const ErrorExtractorId = {
   CRUNCHBASE_ERRORS: 'crunchbase-errors',
   PITCHBOOK_ERRORS: 'pitchbook-errors',
   SPLUNK_ERRORS: 'splunk-errors',
+  TAVILY_ERRORS: 'tavily-errors',
   PLAIN_TEXT_DATA: 'plain-text-data',
+  GOOGLE_CALENDAR_ERRORS: 'google-calendar-errors',
+  GOOGLE_CALENDAR_DELETE_CALENDAR_ERRORS: 'google-calendar-delete-calendar-errors',
+  GOOGLE_CALENDAR_OWNER_ERRORS: 'google-calendar-owner-errors',
   HTTP_STATUS_TEXT: 'http-status-text',
 } as const

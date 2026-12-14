@@ -9,6 +9,12 @@ export const AuditAction = {
   AUTH_IMPERSONATION_STARTED: 'auth.impersonation_started',
   AUTH_IMPERSONATION_ENDED: 'auth.impersonation_ended',
   AUTH_SESSIONS_REVOKED: 'auth.sessions_revoked',
+  AUTH_TWO_FACTOR_ENABLED: 'auth.two_factor_enabled',
+  AUTH_TWO_FACTOR_CHANGED: 'auth.two_factor_changed',
+  AUTH_TWO_FACTOR_DISABLED: 'auth.two_factor_disabled',
+  AUTH_TWO_FACTOR_BACKUP_CODES_REGENERATED: 'auth.two_factor_backup_codes_regenerated',
+  AUTH_TWO_FACTOR_RESET: 'auth.two_factor_reset',
+  AUTH_TWO_FACTOR_LOCKED: 'auth.two_factor_locked',
   AUDIT_LOGS_EXPORTED: 'audit_logs.exported',
 
   AWS_MARKETPLACE_LICENSE_LINKED: 'aws_marketplace_license.linked',
@@ -68,6 +74,13 @@ export const AuditAction = {
   SUBSCRIPTION_REFUNDED: 'subscription.refunded',
   SUBSCRIPTION_TRANSFERRED: 'subscription.transferred',
   ENTERPRISE_SUBSCRIPTION_PROVISIONED: 'subscription.enterprise_provisioned',
+  SPONSORED_SUBSCRIPTION_ISSUED: 'subscription.sponsored_issued',
+  SUBSCRIPTION_OFFERED: 'subscription.offered',
+  SPONSORSHIP_EXTENDED: 'subscription.sponsorship_extended',
+  SPONSORSHIP_ENDED: 'subscription.sponsorship_ended',
+  SPONSORSHIP_CONTINUATION_SCHEDULED: 'subscription.sponsorship_continuation_scheduled',
+  SPONSORSHIP_CONTINUATION_WITHDRAWN: 'subscription.sponsorship_continuation_withdrawn',
+  SPONSORSHIP_CONVERTED: 'subscription.sponsorship_converted',
 
   CONNECTOR_DOCUMENT_RESTORED: 'connector_document.restored',
   CONNECTOR_DOCUMENT_EXCLUDED: 'connector_document.excluded',
@@ -75,6 +88,12 @@ export const AuditAction = {
   /** A desktop's background executor taking, then reporting on, a chat's action on the machine. */
   DESKTOP_TOOL_CALL_CLAIMED: 'desktop_tool_call.claimed',
   DESKTOP_TOOL_CALL_COMPLETED: 'desktop_tool_call.completed',
+
+  /**
+   * A built-in integration tool run directly for a person, through the v2 API or Sim's MCP
+   * server, outside any workflow or chat. Recorded for reads and writes alike.
+   */
+  TOOL_EXECUTED: 'tool.executed',
 
   DOCUMENT_UPLOADED: 'document.uploaded',
   DOCUMENT_UPDATED: 'document.updated',
@@ -140,6 +159,11 @@ export const AuditAction = {
   MCP_SERVER_UPDATED: 'mcp_server.updated',
   MCP_SERVER_REMOVED: 'mcp_server.removed',
 
+  MEETING_DELETED: 'meeting.deleted',
+  MEETING_RESTORED: 'meeting.restored',
+  MEETING_SHARED: 'meeting.shared',
+  MEETING_UNSHARED: 'meeting.unshared',
+
   MEMBER_INVITED: 'member.invited',
   MEMBER_ADDED: 'member.added',
   MEMBER_REMOVED: 'member.removed',
@@ -157,6 +181,8 @@ export const AuditAction = {
   CREDENTIAL_MEMBER_ROLE_CHANGED: 'credential_member.role_changed',
   CREDENTIAL_MEMBERS_UPDATED: 'credential_member.updated',
   CREDENTIAL_GROUP_UPDATED: 'credential_group.updated',
+  CREDENTIAL_KEY_BOUND: 'credential_key.bound',
+  CREDENTIAL_KEY_RELEASED: 'credential_key.released',
 
   PASSWORD_RESET_REQUESTED: 'password.reset_requested',
   PASSWORD_RESET: 'password.reset',
@@ -166,6 +192,7 @@ export const AuditAction = {
   ORGANIZATION_DELETED: 'organization.deleted',
   ORGANIZATION_SESSION_POLICY_UPDATED: 'organization.session_policy.updated',
   ORGANIZATION_SSO_POLICY_UPDATED: 'organization.sso_policy.updated',
+  ORGANIZATION_TWO_FACTOR_POLICY_UPDATED: 'organization.two_factor_policy.updated',
   ORGANIZATION_SSO_PROVIDER_CREATED: 'organization.sso_provider.created',
   ORGANIZATION_SSO_PROVIDER_UPDATED: 'organization.sso_provider.updated',
   ORGANIZATION_SSO_PROVIDER_DELETED: 'organization.sso_provider.deleted',
@@ -183,6 +210,7 @@ export const AuditAction = {
   ORG_PEOPLE_SYNC_CONFIGURED: 'org_people.sync_configured',
   ORG_PEOPLE_SYNC_REQUESTED: 'org_people.sync_requested',
   ORG_PEOPLE_SYNC_DISCONNECTED: 'org_people.sync_disconnected',
+  ORG_PEOPLE_SYNC_ISSUES_EXPORTED: 'org_people.sync_issues_exported',
   ORG_INVITATION_CREATED: 'org_invitation.created',
   ORG_INVITATION_UPDATED: 'org_invitation.updated',
   ORG_INVITATION_ACCEPTED: 'org_invitation.accepted',
@@ -309,6 +337,7 @@ export const AuditResourceType = {
   FOLDER: 'folder',
   KNOWLEDGE_BASE: 'knowledge_base',
   MCP_SERVER: 'mcp_server',
+  MEETING: 'meeting',
   OAUTH: 'oauth',
   OAUTH_CLIENT: 'oauth_client',
   ORGANIZATION: 'organization',
@@ -326,6 +355,8 @@ export const AuditResourceType = {
   SKILL: 'skill',
   SUBSCRIPTION: 'subscription',
   TABLE: 'table',
+  /** Not a stored resource: a built-in integration tool, identified by its tool id. */
+  TOOL: 'tool',
   USER: 'user',
   WEBHOOK: 'webhook',
   WORKFLOW: 'workflow',

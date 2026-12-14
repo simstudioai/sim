@@ -7,12 +7,14 @@ import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-i
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import { ASSISTANT_TOOLS, isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
+import { isToolAllowed, TOOL_NOT_ALLOWED_MESSAGE } from '@/lib/mothership/chat/policy'
 import { createRegistryContentGate } from '@/lib/mothership/content-delivery'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
 import { isOwnerScopedFile } from '@/lib/mothership/file-owners'
 import { projectToolErrorMessageForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
 import { recordSecretUsage } from '@/lib/secrets/usage/record'
 import { executeTool as executeAppTool } from '@/tools'
+import { humanConfirmationMessage, humanConfirmationParams } from '@/tools/human-confirmation'
 import { getToolMetadata } from '@/tools/metadata'
 import { getToolEntry, isClientExecuted, isKnownTool, isSimExecuted } from './router'
 import type { ToolExecutionContext, ToolExecutionResult, ToolHandler } from './types'
@@ -31,7 +33,7 @@ export function registerHandlers(entries: Record<string, ToolHandler>): void {
   }
 }
 
-export function hasHandler(toolId: string): boolean {
+function hasHandler(toolId: string): boolean {
   return handlerRegistry.has(toolId)
 }
 
@@ -44,6 +46,8 @@ export async function executeTool(
   params: Record<string, unknown>,
   context: ToolExecutionContext
 ): Promise<ToolExecutionResult> {
+  if (!(await isToolAllowed(toolId, context)))
+    return { success: false, error: TOOL_NOT_ALLOWED_MESSAGE }
   if (
     context.benchmark &&
     !(context.benchmark === 'distill'
@@ -84,11 +88,12 @@ export async function executeTool(
       return { success: false, error: 'Invalid organization execution scope' }
     const organizationTools =
       context.requestMode === 'assistant'
-        ? ['search_workspace', 'read_document', 'oauth_get_auth_link']
+        ? [...ASSISTANT_TOOLS].filter((id) => id !== 'run_function')
         : [
             'list_workspaces',
             'search_workspace',
             'read_document',
+            'list_my_activity',
             'search_sources',
             ...(params.scope !== 'workspace' ? ['settings'] : []),
           ]
@@ -136,9 +141,11 @@ export async function executeTool(
                     chatOrganizationId,
                     secretActorUserId: context.userId,
                     secretMountPolicy: undefined,
+                    // Only an organization chat takes the target's role: a workspace chat targets
+                    // its own workspace, and its context permission may be a deliberate cap.
+                    userPermission: target.permission ?? context.userPermission,
                   }
                 : {}),
-              userPermission: target.permission ?? context.userPermission,
             })
         )
         return chatOrganizationId && result.resources?.length
@@ -237,6 +244,14 @@ async function executeGatedTool(
       hasHandler(toolId) &&
       (!isKnownTool(toolId) || isSimExecuted(toolId) || usesHeadlessClientFallback)
     if (!canUseRegisteredHandler) {
+      // Only a person confirms a destructive operation, so a tool that needs one never runs here.
+      const confirmationParams = humanConfirmationParams(toolId)
+      if (confirmationParams.length > 0) {
+        return {
+          success: false,
+          error: humanConfirmationMessage(`Tool "${toolId}"`, confirmationParams),
+        }
+      }
       const appParams = buildAppToolParams(params, context)
       const options = {
         ...(context.resolvedSecretTraceRegistry
@@ -358,7 +373,11 @@ function buildAppToolParams(
     requestMode: context.requestMode,
     currentAgentId: context.currentAgentId,
     enforceCredentialAccess: true,
-    ...(context.requestMode === 'assistant' ? { envReferenceMode: 'off' } : {}),
+    // The secret authority `function_execute` applies, always written so a model-supplied
+    // `_context` cannot set it: no secret actor resolves nothing; the policy bounds names.
+    envReferenceMode:
+      context.requestMode === 'assistant' || context.secretActorUserId === null ? 'off' : undefined,
+    secretMountPolicy: context.secretMountPolicy,
     ...(context.billingAttribution ? { billingAttribution: context.billingAttribution } : {}),
   }
 

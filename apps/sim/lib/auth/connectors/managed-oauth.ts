@@ -6,6 +6,7 @@ import type { GenericOAuthConfig } from 'better-auth/plugins'
 import { OAuth2Client, type TokenPayload } from 'google-auth-library'
 import { createRemoteJWKSet, type JWTPayload, jwtVerify } from 'jose'
 import { buildConnectorProviders } from '@/lib/auth/connectors/providers'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { boundedAccountSites } from '@/lib/credential-groups/account-sites'
 import { getDocusignOAuthUrl } from '@/lib/oauth/docusign'
@@ -43,7 +44,7 @@ const MICROSOFT_MANAGED_OAUTH_PROVIDER_IDS = new Set([
 
 type AtlassianManagedOAuthProviderId = 'confluence' | 'jira'
 
-export interface ManagedOAuthConnectorIdentity {
+interface ManagedOAuthConnectorIdentity {
   providerSubjectId: string
   providerTenantId: string | null
   email: string
@@ -207,7 +208,7 @@ function httpsOrigin(value: string): string | null {
  */
 async function listAtlassianSites(accessToken: string): Promise<ManagedOAuthSite[] | undefined> {
   try {
-    const response = await fetch(ATLASSIAN_SITES_URL, {
+    const response = await outboundFetch(ATLASSIAN_SITES_URL, {
       headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` },
       signal: AbortSignal.timeout(ATLASSIAN_USER_INFO_TIMEOUT_MS),
     })
@@ -246,7 +247,7 @@ export function createAtlassianManagedOAuthConnector(
         throw new Error('Atlassian returned an incomplete authorization')
       }
       const sites = listAtlassianSites(tokens.accessToken)
-      const response = await fetch(ATLASSIAN_USER_INFO_URL, {
+      const response = await outboundFetch(ATLASSIAN_USER_INFO_URL, {
         headers: {
           Accept: 'application/json',
           Authorization: `Bearer ${tokens.accessToken}`,
@@ -354,7 +355,7 @@ function requireMicrosoftIdentityClaims(payload: JWTPayload): MicrosoftIdentityC
  * not consented to Graph.
  */
 async function fetchMicrosoftAccessTokenSubject(accessToken: string): Promise<string> {
-  const response = await fetch(MICROSOFT_OIDC_USER_INFO_URL, {
+  const response = await outboundFetch(MICROSOFT_OIDC_USER_INFO_URL, {
     headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` },
     signal: AbortSignal.timeout(MICROSOFT_OIDC_USER_INFO_TIMEOUT_MS),
   })
@@ -380,9 +381,7 @@ async function fetchMicrosoftAccessTokenSubject(accessToken: string): Promise<st
  * counts as proven only through the claims Entra does vouch for: the verified-email claims, or
  * `xms_edov` asserting the domain belongs to the account's own tenant.
  */
-export function createMicrosoftManagedOAuthConnector(
-  providerId: string
-): ManagedOAuthConnectorConfig {
+function createMicrosoftManagedOAuthConnector(providerId: string): ManagedOAuthConnectorConfig {
   return {
     additionalScopes: [],
     requiresRefreshToken: true,
@@ -443,7 +442,7 @@ const USER_INFO_MAX_BYTES = 256 * 1024
  * {@link ManagedOAuthConnectorIdentity}: `nonce` is meaningless outside an OIDC id_token, and
  * `grantedScopes` is recovered separately because most providers do not report it here.
  */
-export interface ManagedOAuthProfileIdentity {
+interface ManagedOAuthProfileIdentity {
   providerSubjectId: string
   email: string
   emailVerified: boolean
@@ -467,12 +466,12 @@ export interface ManagedOAuthProfileIdentity {
  *   which is sound only when the provider grants all-or-nothing and offers the user no way to
  *   deselect individual scopes at the consent screen. Verify that per provider before choosing it.
  */
-export type ManagedOAuthScopeResolution =
+type ManagedOAuthScopeResolution =
   | { from: 'token_response' }
   | { from: 'profile'; read(profile: unknown, tokens: OAuth2Tokens): string[] }
   | { from: 'requested' }
 
-export interface UserInfoManagedOAuthConnectorOptions {
+interface UserInfoManagedOAuthConnectorOptions {
   providerId: string
   userInfo: {
     /** A function when the access token belongs in the path rather than the header. */
@@ -500,7 +499,7 @@ async function fetchManagedOAuthProfile(
 ): Promise<unknown> {
   const { providerId, userInfo } = options
   const url = typeof userInfo.url === 'function' ? userInfo.url(tokens) : userInfo.url
-  const response = await fetch(url, {
+  const response = await outboundFetch(url, {
     method: userInfo.method ?? 'GET',
     headers: {
       Accept: 'application/json',
@@ -549,7 +548,7 @@ function resolveGrantedScopes(
  * in several places the provider never verified. Managed enrollment binds a credential to an
  * invited person, so `parse` must report only what the provider actually proves.
  */
-export function createUserInfoManagedOAuthConnector(
+function createUserInfoManagedOAuthConnector(
   options: UserInfoManagedOAuthConnectorOptions
 ): ManagedOAuthConnectorConfig {
   const { providerId } = options
@@ -706,7 +705,7 @@ function createAttioManagedOAuthConnector(): ManagedOAuthConnectorConfig {
         Accept: 'application/json',
         Authorization: `Bearer ${tokens.accessToken}`,
       }
-      const selfResponse = await fetch('https://api.attio.com/v2/self', {
+      const selfResponse = await outboundFetch('https://api.attio.com/v2/self', {
         headers,
         signal: AbortSignal.timeout(USER_INFO_TIMEOUT_MS),
       })
@@ -722,7 +721,7 @@ function createAttioManagedOAuthConnector(): ManagedOAuthConnectorConfig {
         identity.authorized_by_workspace_member_id,
         'Attio workspace member id'
       )
-      const memberResponse = await fetch(
+      const memberResponse = await outboundFetch(
         `https://api.attio.com/v2/workspace_members/${encodeURIComponent(memberId)}`,
         { headers, signal: AbortSignal.timeout(USER_INFO_TIMEOUT_MS) }
       )
@@ -791,7 +790,7 @@ function createBitbucketManagedOAuthConnector(): ManagedOAuthConnectorConfig {
         Accept: 'application/json',
         Authorization: `Bearer ${tokens.accessToken}`,
       }
-      const userResponse = await fetch(`${BITBUCKET_API_BASE}/user`, {
+      const userResponse = await outboundFetch(`${BITBUCKET_API_BASE}/user`, {
         headers,
         signal: AbortSignal.timeout(USER_INFO_TIMEOUT_MS),
       })
@@ -804,7 +803,7 @@ function createBitbucketManagedOAuthConnector(): ManagedOAuthConnectorConfig {
       }
       const user = asProfileRecord(userBody, 'Bitbucket')
       const accountId = requireIdentityField(user.account_id, 'Bitbucket account id')
-      const emailsResponse = await fetch(`${BITBUCKET_API_BASE}/user/emails`, {
+      const emailsResponse = await outboundFetch(`${BITBUCKET_API_BASE}/user/emails`, {
         headers,
         signal: AbortSignal.timeout(USER_INFO_TIMEOUT_MS),
       })

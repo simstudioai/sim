@@ -4,7 +4,7 @@ import { cn } from '@sim/emcn-legacy'
 const PAGE_CONTENT_WIDTH = 'mx-auto w-full max-w-[1728px]'
 const PAGE_GUTTER = 'px-10 max-md:px-7 max-lg:px-8 max-xl:px-9'
 
-export interface StatusPageContentProps {
+interface StatusPageContentProps {
   title: string
   description: string
   children: ReactNode

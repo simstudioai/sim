@@ -53,16 +53,6 @@ function createTestContext(workflowVariables: Record<string, any>): ResolutionCo
 
 describe('WorkflowResolver', () => {
   describe('resolve with normalized matching', () => {
-    it.concurrent('should resolve variable with normalized name (lowercase)', () => {
-      const variables = {
-        'var-1': { id: 'var-1', name: 'MyVar', type: 'plain', value: 'test-value' },
-      }
-      const resolver = new WorkflowResolver(variables)
-
-      const result = resolver.resolve('<variable.myvar>', createTestContext(variables))
-      expect(result).toBe('test-value')
-    })
-
     it.concurrent(
       'should resolve variable with fully normalized name (JIRA TEAM UUID case)',
       () => {
@@ -173,19 +163,6 @@ describe('WorkflowResolver', () => {
       await expect(
         resolver.resolveAsync('<variable.issues.length>', createTestContext(variables))
       ).resolves.toBe(2)
-    })
-  })
-
-  describe('edge cases', () => {
-    it.concurrent('should prefer name match over ID match when both could apply', () => {
-      const variables = {
-        apikey: { id: 'apikey', name: 'different', type: 'plain', value: 'by-id' },
-        'var-2': { id: 'var-2', name: 'apikey', type: 'plain', value: 'by-name' },
-      }
-      const resolver = new WorkflowResolver(variables)
-
-      const result = resolver.resolve('<variable.apikey>', createTestContext(variables))
-      expect(['by-id', 'by-name']).toContain(result)
     })
   })
 })

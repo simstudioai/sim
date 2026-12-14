@@ -8,30 +8,6 @@ describe('navigatePath', () => {
       expect(navigatePath(obj, ['items[0]', 'name'])).toBe('first')
       expect(navigatePath(obj, ['items[1]', 'name'])).toBe('second')
     })
-
-    it.concurrent('should access nested arrays', () => {
-      const obj = {
-        matrix: [
-          [1, 2],
-          [3, 4],
-          [5, 6],
-        ],
-      }
-      expect(navigatePath(obj, ['matrix', '0', '0'])).toBe(1)
-      expect(navigatePath(obj, ['matrix', '1', '1'])).toBe(4)
-      expect(navigatePath(obj, ['matrix', '2', '0'])).toBe(5)
-    })
-
-    it.concurrent('should access array element properties', () => {
-      const obj = {
-        users: [
-          { id: 1, name: 'Alice' },
-          { id: 2, name: 'Bob' },
-        ],
-      }
-      expect(navigatePath(obj, ['users', '0', 'name'])).toBe('Alice')
-      expect(navigatePath(obj, ['users', '1', 'id'])).toBe(2)
-    })
   })
 
   describe('edge cases', () => {

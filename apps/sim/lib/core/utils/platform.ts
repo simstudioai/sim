@@ -11,3 +11,11 @@ export function isMacPlatform(): boolean {
   if (typeof window === 'undefined') return false
   return isMacUserAgent(navigator.userAgent)
 }
+
+/**
+ * Labels a primary-modifier shortcut: `⌘F` on macOS, `Ctrl+F` elsewhere, where
+ * the desktop shell and browsers bind the same command to Control.
+ */
+export function formatShortcut(key: string): string {
+  return isMacPlatform() ? `⌘${key}` : `Ctrl+${key}`
+}

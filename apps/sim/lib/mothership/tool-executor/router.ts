@@ -3,7 +3,7 @@ import { isCopilotToolPermissionsEnabled } from '@/lib/core/config/env-flags'
 import { cliRequestRequiresApproval } from '@/lib/mothership/agent-cli/approval'
 import { TOOL_CATALOG, type ToolCatalogEntry } from '@/lib/mothership/generated/tool-catalog-v1'
 
-export function isToolInCatalog(toolId: string): boolean {
+function isToolInCatalog(toolId: string): boolean {
   return toolId in TOOL_CATALOG
 }
 
@@ -26,7 +26,7 @@ export function isKnownTool(toolId: string): boolean {
 /**
  * Whether a call must wait for the user's approval.
  *
- * Declared in the mothership tool catalog, which Go carries but never enforces,
+ * Declared in the mothership tool catalog, which the worker carries but never enforces,
  * except for browser tools: Sim owns their split between acting on a page and
  * only observing it. One that acts does so as the user, in a browser signed in
  * to their accounts, so it is gated like a terminal command. Reading the split

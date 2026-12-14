@@ -58,6 +58,8 @@ const RERANK_MODEL_PRICING: Record<string, MockRerankPricing> = {
  *   `getModelSunsetStatus` / `getMaxTemperature` → `undefined`;
  * - predicates (`isKnownModelId`, `isCustomModelId`, `isModelDeprecated`, `supports*`,
  *   `isKnownModelLevelValue`, `isEvaluationModel`) → `false`, `suggestModelIdsForUnknownModel` → `[]`;
+ * - `getGatewayCatalogModelId` → `null`, `resolveTuningModelId` → the id unchanged,
+ *   `toGatewayModelId` → the id without its `vercel-ai-gateway/` prefix;
  * - `update*Models` are no-ops.
  *
  * @example
@@ -107,6 +109,7 @@ export const providersModelsMockFns = {
   mockUpdateTogetherModels: vi.fn((_models: string[]): void => {}),
   mockUpdateBasetenModels: vi.fn((_models: string[]): void => {}),
   mockUpdateOllamaCloudModels: vi.fn((_models: string[]): void => {}),
+  mockUpdateVercelAIGatewayModels: vi.fn((_models: string[]): void => {}),
   mockUpdateOpenRouterModels: vi.fn((_models: string[]): void => {}),
   mockGetEmbeddingModelPricing: vi.fn(
     (modelId: string): MockModelPricing | null => EMBEDDING_MODEL_PRICING[modelId] || null
@@ -120,6 +123,11 @@ export const providersModelsMockFns = {
   mockGetVerbosityValuesForModel: vi.fn((_modelId: string): string[] | null => null),
   mockSupportsNativeStructuredOutputs: vi.fn((_modelId: string): boolean => false),
   mockGetThinkingCapability: vi.fn((_modelId: string): unknown => null),
+  mockGetGatewayCatalogModelId: vi.fn((_modelId: string): string | null => null),
+  mockResolveTuningModelId: vi.fn((modelId: string): string => modelId),
+  mockToGatewayModelId: vi.fn((modelId: string): string =>
+    modelId.replace(/^vercel-ai-gateway\//i, '')
+  ),
   mockGetModelsWithPromptCaching: vi.fn((): string[] => []),
   mockGetModelsWithThinking: vi.fn((): string[] => []),
   mockGetThinkingLevelsForModel: vi.fn((_modelId: string): string[] | null => null),
@@ -129,7 +137,6 @@ export const providersModelsMockFns = {
   ),
   mockGetEvaluationModels: vi.fn((): string[] => []),
   mockIsEvaluationModel: vi.fn((_modelId: string): boolean => false),
-  mockGetModelsWithDeepResearch: vi.fn((): string[] => []),
   mockGetModelsWithoutMemory: vi.fn((): string[] => []),
   mockGetMaxOutputTokensForModel: vi.fn((_modelId: string): number => 4096),
 }
@@ -162,6 +169,7 @@ export const providersModelsMock = {
     'fireworks',
     'together',
     'baseten',
+    'vercel-ai-gateway',
   ] as const,
   SIM_AUTO_MODEL_ID: 'sim-auto',
   EMBEDDING_MODEL_PRICING,
@@ -197,6 +205,7 @@ export const providersModelsMock = {
   updateTogetherModels: providersModelsMockFns.mockUpdateTogetherModels,
   updateBasetenModels: providersModelsMockFns.mockUpdateBasetenModels,
   updateOllamaCloudModels: providersModelsMockFns.mockUpdateOllamaCloudModels,
+  updateVercelAIGatewayModels: providersModelsMockFns.mockUpdateVercelAIGatewayModels,
   updateOpenRouterModels: providersModelsMockFns.mockUpdateOpenRouterModels,
   getEmbeddingModelPricing: providersModelsMockFns.mockGetEmbeddingModelPricing,
   getRerankModelPricing: providersModelsMockFns.mockGetRerankModelPricing,
@@ -206,6 +215,9 @@ export const providersModelsMock = {
   getVerbosityValuesForModel: providersModelsMockFns.mockGetVerbosityValuesForModel,
   supportsNativeStructuredOutputs: providersModelsMockFns.mockSupportsNativeStructuredOutputs,
   getThinkingCapability: providersModelsMockFns.mockGetThinkingCapability,
+  getGatewayCatalogModelId: providersModelsMockFns.mockGetGatewayCatalogModelId,
+  resolveTuningModelId: providersModelsMockFns.mockResolveTuningModelId,
+  toGatewayModelId: providersModelsMockFns.mockToGatewayModelId,
   getModelsWithPromptCaching: providersModelsMockFns.mockGetModelsWithPromptCaching,
   getModelsWithThinking: providersModelsMockFns.mockGetModelsWithThinking,
   getThinkingLevelsForModel: providersModelsMockFns.mockGetThinkingLevelsForModel,
@@ -213,7 +225,6 @@ export const providersModelsMock = {
   getThinkingStreamVisibility: providersModelsMockFns.mockGetThinkingStreamVisibility,
   getEvaluationModels: providersModelsMockFns.mockGetEvaluationModels,
   isEvaluationModel: providersModelsMockFns.mockIsEvaluationModel,
-  getModelsWithDeepResearch: providersModelsMockFns.mockGetModelsWithDeepResearch,
   getModelsWithoutMemory: providersModelsMockFns.mockGetModelsWithoutMemory,
   getMaxOutputTokensForModel: providersModelsMockFns.mockGetMaxOutputTokensForModel,
 }

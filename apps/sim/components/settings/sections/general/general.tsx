@@ -20,6 +20,7 @@ import {
 } from '@sim/emcn-legacy'
 import { Camera, Check, CircleInfo, Pencil } from '@sim/emcn-legacy/icons'
 import { createLogger } from '@sim/logger'
+import { getBrowserTimezone, getTimezoneOptions } from '@sim/utils/timezone'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
@@ -29,6 +30,7 @@ import { SettingsPanel } from '@/components/settings/primitives/settings-panel'
 import { SettingsSection } from '@/components/settings/primitives/settings-section/settings-section'
 import { DeleteAccountModal } from '@/components/settings/sections/general/components/delete-account-modal'
 import { PrivacyView } from '@/components/settings/sections/general/components/privacy-view'
+import { TwoFactorSettings } from '@/components/settings/sections/general/components/two-factor-settings'
 import {
   generalViewParam,
   generalViewUrlKeys,
@@ -36,13 +38,11 @@ import {
 import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { getBrowserTimezone, getTimezoneOptions } from '@/lib/core/utils/timezone'
 import {
   getTimezonePickerPresentation,
   timezonePreferenceFromPickerValue,
 } from '@/lib/core/utils/timezone-picker'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import { useBrandConfig } from '@/ee/whitelabeling'
 import { useGeneralSettings, useUpdateGeneralSetting } from '@/hooks/queries/general-settings'
 import {
   useResetPassword,
@@ -96,7 +96,6 @@ function getInitials(name: string | undefined | null): string {
 
 export function General() {
   const router = useRouter()
-  const brandConfig = useBrandConfig()
   const { data: session } = useSession()
   const { hosted } = useDeploymentShape()
 
@@ -273,7 +272,7 @@ export function General() {
     }
   }
 
-  const imageUrl = profilePictureUrl || profile?.image || brandConfig.logoUrl
+  const imageUrl = profilePictureUrl || profile?.image
 
   if (view === 'privacy') {
     return <PrivacyView onBack={() => setView(null, { history: 'replace' })} />
@@ -608,6 +607,7 @@ export function General() {
         {!isAuthDisabled && (
           <SettingsSection label='Account'>
             <div className='flex flex-col gap-4'>
+              <TwoFactorSettings />
               <div className='flex items-center justify-between'>
                 <Label>Authorized apps</Label>
                 <Chip onClick={() => setView('authorized-apps')}>Manage</Chip>

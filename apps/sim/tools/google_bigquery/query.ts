@@ -3,6 +3,7 @@ import type {
   GoogleBigQueryQueryResponse,
 } from '@/tools/google_bigquery/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const googleBigQueryQueryTool: ToolConfig<
   GoogleBigQueryQueryParams,
@@ -12,6 +13,7 @@ export const googleBigQueryQueryTool: ToolConfig<
   name: 'BigQuery Run Query',
   description: 'Run a SQL query against Google BigQuery and return the results',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -65,7 +67,7 @@ export const googleBigQueryQueryTool: ToolConfig<
 
   request: {
     url: (params) =>
-      `https://bigquery.googleapis.com/bigquery/v2/projects/${encodeURIComponent(params.projectId)}/queries`,
+      `https://bigquery.googleapis.com/bigquery/v2/projects/${safeUrlPathSegment(params.projectId, 'projectId')}/queries`,
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,
@@ -79,7 +81,7 @@ export const googleBigQueryQueryTool: ToolConfig<
       if (params.maxResults !== undefined) body.maxResults = Number(params.maxResults)
       if (params.defaultDatasetId) {
         body.defaultDataset = {
-          projectId: params.projectId,
+          projectId: String(params.projectId).trim(),
           datasetId: params.defaultDatasetId,
         }
       }

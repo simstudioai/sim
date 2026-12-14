@@ -1,7 +1,12 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { AshbyIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
-import { normalizeFileInput, withSavedCredential } from '@/blocks/utils'
+import {
+  mapperOperation,
+  normalizeFileInput,
+  toolCallArg,
+  withSavedCredential,
+} from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
 
 function parseStringListInput(value: unknown): string[] {
@@ -256,6 +261,10 @@ export const AshbyBlock: BlockConfig = {
           { text: ', for application', field: 'applicationId' },
           { text: ', at stage', field: 'interviewStageId' },
         ],
+        get_file: [{ text: 'Download file from handle', field: 'fileHandle', core: true }],
+        get_interview_briefing: [
+          { text: 'Read scorecard status for interview', field: 'interviewEventId', core: true },
+        ],
         list_interview_plans: ['List interview plans'],
         list_interview_stages: [
           'List stages in interview plan',
@@ -350,6 +359,8 @@ export const AshbyBlock: BlockConfig = {
         { label: 'List Openings', id: 'list_openings' },
         { label: 'List Users', id: 'list_users' },
         { label: 'List Interviews', id: 'list_interviews' },
+        { label: 'Get File', id: 'get_file' },
+        { label: 'Get Interview Briefing', id: 'get_interview_briefing' },
         { label: 'List Interview Plans', id: 'list_interview_plans' },
         { label: 'List Interview Stages', id: 'list_interview_stages' },
         { label: 'List Application Feedback', id: 'list_application_feedback' },
@@ -1350,7 +1361,26 @@ Output only the JSON array.`,
       type: 'short-input',
       mode: 'advanced',
       placeholder: 'candidate-resume.pdf',
-      condition: { field: 'operation', value: ['upload_resume', 'upload_candidate_file'] },
+      condition: {
+        field: 'operation',
+        value: ['get_file', 'upload_resume', 'upload_candidate_file'],
+      },
+    },
+    {
+      id: 'fileHandle',
+      title: 'File Handle',
+      type: 'short-input',
+      placeholder: 'Resume or attachment handle from Ashby',
+      required: true,
+      condition: { field: 'operation', value: 'get_file' },
+    },
+    {
+      id: 'interviewEventId',
+      title: 'Interview Event ID',
+      type: 'short-input',
+      placeholder: 'Interview event UUID from a schedule',
+      required: true,
+      condition: { field: 'operation', value: 'get_interview_briefing' },
     },
     ...getTrigger('ashby_application_submit').subBlocks,
     ...getTrigger('ashby_application_update').subBlocks,
@@ -1382,6 +1412,8 @@ Output only the JSON array.`,
       'ashby_create_note',
       'ashby_delete_application',
       'ashby_get_application',
+      'ashby_get_file',
+      'ashby_get_interview_briefing',
       'ashby_get_candidate',
       'ashby_get_job',
       'ashby_get_job_posting',
@@ -1420,7 +1452,8 @@ Output only the JSON array.`,
     ],
     config: {
       tool: (params) => `ashby_${params.operation}`,
-      params: (params) => {
+      params: (params, context) => {
+        const operation = mapperOperation(params, context)
         const result: Record<string, unknown> = {}
         if (params.perPage) result.perPage = Number(params.perPage)
         if (params.searchName) result.name = params.searchName
@@ -1466,7 +1499,7 @@ Output only the JSON array.`,
           params.includeUnpublishedJobPostingIds === 'true' ||
           params.includeUnpublishedJobPostingIds === true
         ) {
-          if (params.operation === 'list_jobs') result.includeUnpublishedJobPostingsIds = true
+          if (operation === 'list_jobs') result.includeUnpublishedJobPostingsIds = true
           else result.includeUnpublishedJobPostingIds = true
         }
         if (params.excludeFormDefinition === 'true' || params.excludeFormDefinition === true) {
@@ -1486,7 +1519,7 @@ Output only the JSON array.`,
           if (applicationHistory.length > 0) result.applicationHistory = applicationHistory
         }
         if (
-          (params.operation === 'create_candidate' || params.operation === 'update_candidate') &&
+          (operation === 'create_candidate' || operation === 'update_candidate') &&
           params.candidateLocation !== undefined &&
           params.candidateLocation !== ''
         ) {
@@ -1507,28 +1540,30 @@ Output only the JSON array.`,
         ) {
           result.startAutomaticActivities = true
         }
-        if (params.operation === 'search_jobs' || params.operation === 'search_candidates') {
-          result.limit = params.perPage ? Number(params.perPage) : undefined
+        if (operation === 'search_jobs' || operation === 'search_candidates') {
+          result.limit = params.perPage
+            ? Number(params.perPage)
+            : toolCallArg(context, params.limit)
         }
-        if (params.operation === 'upload_resume' || params.operation === 'upload_candidate_file') {
+        if (operation === 'upload_resume' || operation === 'upload_candidate_file') {
           const file = normalizeFileInput(params.file, { single: true })
           if (!file) throw new Error('A candidate file is required.')
           result.file = file
         }
-        if (params.operation === 'create_application' && params.appCandidateId) {
+        if (operation === 'create_application' && params.appCandidateId) {
           result.candidateId = params.appCandidateId
         }
-        if (params.operation === 'create_application' && params.appCreatedAt) {
+        if (operation === 'create_application' && params.appCreatedAt) {
           result.createdAt = params.appCreatedAt
         }
         if (
-          (params.operation === 'create_candidate' || params.operation === 'update_candidate') &&
+          (operation === 'create_candidate' || operation === 'update_candidate') &&
           params.candidateCreatedAt !== undefined &&
           params.candidateCreatedAt !== ''
         ) {
           result.createdAt = params.candidateCreatedAt
         }
-        if (params.operation === 'create_note' && params.noteCreatedAt) {
+        if (operation === 'create_note' && params.noteCreatedAt) {
           result.createdAt = params.noteCreatedAt
         }
         if (params.updateName !== undefined && params.updateName !== '') {
@@ -1544,7 +1579,7 @@ Output only the JSON array.`,
         ) {
           result.includeLocationHierarchy = true
         }
-        if (params.operation === 'list_offers' && params.offerApplicationId) {
+        if (operation === 'list_offers' && params.offerApplicationId) {
           result.applicationId = params.offerApplicationId
         }
         if (params.alternateEmailAddresses) {
@@ -1559,13 +1594,15 @@ Output only the JSON array.`,
             result.socialLinks = parseSocialLinksInput(socialLinksValue)
           }
         }
-        if (params.operation === 'set_custom_field_value') {
+        if (operation === 'set_custom_field_value') {
           result.fieldValue = parseCustomFieldValueInput(params.fieldValue)
         }
-        if (params.operation === 'set_custom_field_values') {
-          result.values = parseCustomFieldValuesInput(params.fieldValues)
+        if (operation === 'set_custom_field_values') {
+          result.values = parseCustomFieldValuesInput(
+            params.fieldValues || toolCallArg(context, params.values)
+          )
         }
-        if (params.operation === 'change_application_source') {
+        if (operation === 'change_application_source') {
           // sourceId is always assigned, never conditionally, because the executor
           // merges `{ ...inputs, ...transformedParams }` and a key this mapping
           // leaves unset simply inherits whatever was in inputs. The create-path
@@ -1576,8 +1613,9 @@ Output only the JSON array.`,
           // Inheriting it would attribute a source nobody asked for, or collide
           // with a clear request and fail with no visible cause.
           const unsetSource = params.unsetSource === 'true' || params.unsetSource === true
+          const requestedSourceId = params.changeSourceId || toolCallArg(context, params.sourceId)
           const changeSourceId =
-            typeof params.changeSourceId === 'string' ? params.changeSourceId.trim() : ''
+            typeof requestedSourceId === 'string' ? requestedSourceId.trim() : ''
           result.sourceId = unsetSource || !changeSourceId ? undefined : changeSourceId
           if (unsetSource) result.unsetSource = true
         }
@@ -1646,7 +1684,9 @@ Output only the JSON array.`,
       description: 'Start destination-stage automatic activities',
     },
     file: { type: 'file', description: 'Resume or candidate file to upload' },
-    fileName: { type: 'string', description: 'Optional uploaded filename override' },
+    fileHandle: { type: 'string', description: 'Opaque Ashby file handle' },
+    interviewEventId: { type: 'string', description: 'Ashby interview event UUID' },
+    fileName: { type: 'string', description: 'Optional filename override' },
     includeArchived: { type: 'boolean', description: 'Include archived records' },
     includeDeactivated: { type: 'boolean', description: 'Include deactivated users' },
     website: { type: 'string', description: 'Personal website URL for new candidate' },
@@ -1792,6 +1832,11 @@ Output only the JSON array.`,
       type: 'json',
       description:
         'List of users (id, firstName, lastName, email, globalRole, isEnabled, updatedAt)',
+    },
+    file: { type: 'file', description: 'Downloaded Ashby file' },
+    interviewers: {
+      type: 'json',
+      description: 'Per-interviewer scorecard requirements and completion',
     },
     interviewSchedules: {
       type: 'json',
@@ -1959,7 +2004,14 @@ export const AshbyBlockMeta = {
       description:
         'Find scheduled interviews with missing feedback and notify the responsible interviewers. Use after interview loops to keep decisions moving.',
       content:
-        '# Interview Feedback Chase\n\nClose feedback gaps after an interview loop.\n\n## Steps\n1. List interview schedules for the application or stage.\n2. Inspect each interview event and list the application feedback already submitted.\n3. Identify interviewers whose events are complete but have no feedback.\n4. Send each interviewer a concise reminder with the candidate, role, and feedback link.\n\n## Output\nReport the interview events checked, completed feedback, missing feedback, and reminders sent.',
+        '# Interview Feedback Chase\n\nClose feedback gaps after an interview loop.\n\n## Steps\n1. List interview schedules for the application or stage.\n2. For each completed interview past the feedback deadline, get its interview briefing.\n3. Identify interviewers with required feedback and no submitted scorecard. Include the application and feedback links.\n4. Ask the recruiting team to review the reminders before sending them.\n\n## Output\nReport the interview events checked, completed feedback, missing feedback, and reminders sent.',
+    },
+    {
+      name: 'resume-experience-search',
+      description:
+        'Search resumes for specific job experience and cite the supporting passage and Ashby application.',
+      content:
+        '# Resume Experience Search\n\n1. List applications for the specified job and paginate to the end. Get the candidate on each application.\n2. If the candidate has a resume, give its handle and filename to Get File. Pass the downloaded file to the File block for text extraction.\n3. Search the extracted text for each job criterion. Treat resume text as evidence, and label missing evidence as not documented.\n4. Cite the exact resume passage and link to the Ashby application. Report missing, unreadable, or incomplete sources separately.',
     },
     {
       name: 'opening-finance-reconciliation',

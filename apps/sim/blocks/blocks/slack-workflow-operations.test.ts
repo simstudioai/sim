@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { SLACK_MANAGED_USER_SCOPES } from '@/lib/credential-groups/slack-managed-user-scopes'
 import { SlackV2Block } from '@/blocks/blocks/slack'
 import { SLACK_WORKFLOW_OPERATIONS } from '@/blocks/blocks/slack-workflow-operations'
 import metadata from '@/tools/generated/tool-metadata'
@@ -58,8 +57,21 @@ describe('Slack workflow operations in the existing block', () => {
     ).toEqual({ credential: 'bot', channel_id: 'C1', bookmark_id: 'Bk1', emoji: '' })
     expect(() => mapParams({ operation: 'list_files', slack_list_files_count: 'many' })).toThrow()
     expect(() =>
-      mapParams({ operation: 'share_canvas', slack_share_canvas_user_ids: 'invalid JSON' })
+      mapParams({
+        operation: 'revoke_list_access',
+        slack_revoke_list_access_user_ids: 'invalid JSON',
+      })
     ).toThrow()
+  })
+
+  it("passes a Slack ID list's comma-separated form through for the tool to parse", () => {
+    expect(
+      mapParams({
+        operation: 'get_team_dnd_info',
+        apiBotCredentialId: 'bot',
+        slack_get_team_dnd_info_users: 'U1,U2',
+      })
+    ).toEqual({ credential: 'bot', users: 'U1,U2' })
   })
 })
 
@@ -86,27 +98,5 @@ describe('Slack custom-app permissions', () => {
     expect(settings.event_subscriptions.bot_events).not.toContain(
       'assistant_thread_context_changed'
     )
-  })
-
-  it('excludes user-only actions and their newly added scopes from the integration', () => {
-    const operationField = SlackV2Block.subBlocks.find(({ id }) => id === 'operation')!
-    const options = operationField.options
-    if (!Array.isArray(options)) throw new Error('Expected static operation options')
-    for (const operation of [
-      'update_user_profile',
-      'search_messages',
-      'search_files',
-      'search_all',
-      'set_dnd_snooze',
-      'end_dnd_snooze',
-      'end_dnd',
-    ]) {
-      expect(options.map(({ id }) => id)).not.toContain(operation)
-      expect(SlackV2Block.tools.access).not.toContain(`slack_${operation}`)
-      expect(tools).not.toHaveProperty(`slack_${operation}`)
-    }
-    expect(SlackV2Block.subBlocks.map(({ id }) => id)).not.toContain('apiManagedUserCredentialId')
-    expect(SLACK_MANAGED_USER_SCOPES).not.toContain('dnd:write')
-    expect(SLACK_MANAGED_USER_SCOPES).not.toContain('search:read')
   })
 })

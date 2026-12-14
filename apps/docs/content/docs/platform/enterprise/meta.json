@@ -14,7 +14,7 @@
     "usage-tracking",
     "data-retention",
     "data-drains",
-    "whitelabeling"
+    "siem"
   ],
   "defaultOpen": false
 }

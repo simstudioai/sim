@@ -29,7 +29,7 @@ const validateEmailField = (emailValue: string): string[] => {
 
   const validation = quickValidateEmail(emailValue.trim().toLowerCase())
   if (!validation.isValid) {
-    errors.push(validation.reason || 'Please enter a valid email address.')
+    errors.push(validation.reason || 'Enter a valid email address.')
   }
 
   return errors
@@ -85,7 +85,7 @@ export default function SSOAuth({ identifier }: SSOAuthProps) {
         return
       }
       logger.error('SSO authentication error:', error)
-      setEmailErrors(['An error occurred during authentication'])
+      setEmailErrors(['Failed to sign in. Try again.'])
       setShowEmailValidationError(true)
       setIsLoading(false)
     }
@@ -122,7 +122,7 @@ export default function SSOAuth({ identifier }: SSOAuthProps) {
               error={showEmailValidationError && emailErrors.length > 0}
             />
           </AuthField>
-          <AuthSubmitButton loading={isLoading} loadingLabel='Redirecting to SSO…'>
+          <AuthSubmitButton loading={isLoading} loadingLabel='Redirecting to SSO...'>
             Continue with SSO
           </AuthSubmitButton>
         </form>

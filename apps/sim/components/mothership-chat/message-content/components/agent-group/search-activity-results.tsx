@@ -17,7 +17,7 @@ import {
 } from '@/components/mothership-chat/message-content/components/source-chip'
 import type { SourceTagData } from '@/components/mothership-chat/message-content/components/special-tags'
 import { siteHost } from '@/lib/favicon/url'
-import { handleExternalLinkClick } from '@/lib/mothership/chat/source-link'
+import { useSourceNavigation } from '@/hooks/sim-search/source-history'
 
 interface SearchActivityResultsProps {
   sources: SourceTagData[]
@@ -47,39 +47,50 @@ export function SearchActivityResults({ sources, label }: SearchActivityResultsP
         {...scrollFadeAttributes(edges)}
       >
         <ul className='m-0 list-none p-0'>
-          {sources.map((source) => {
-            const hostname = siteHost(source.url)
-            return (
-              <li key={source.url}>
-                <a
-                  href={source.url}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  onClick={(event) => handleExternalLinkClick(event, source.url)}
-                  className={cn(
-                    'not-prose flex h-8 min-w-0 items-center gap-2 px-2 text-[var(--text-body)] text-small no-underline transition-colors focus-visible:bg-[var(--surface-hover)] focus-visible:outline-none',
-                    chipHoverSurfaceClass,
-                    chipRadiusClass
-                  )}
-                >
-                  <span className={chipIconSlotClass}>
-                    <SourceIcon source={source} />
-                  </span>
-                  <OverflowText
-                    label={sourceLabel(source)}
-                    focusTarget='nearest-interactive'
-                    className='flex-1'
-                  />
-                  <OverflowText
-                    label={hostname?.replace(/^www\./, '') ?? sourceSiteName(source)}
-                    className='max-w-[35%] text-[var(--text-muted)] text-caption'
-                  />
-                </a>
-              </li>
-            )
-          })}
+          {sources.map((source) => (
+            <li key={source.url}>
+              <SearchActivityResultLink source={source} />
+            </li>
+          ))}
         </ul>
       </div>
     </div>
+  )
+}
+
+interface SearchActivityResultLinkProps {
+  source: SourceTagData
+}
+
+/** Opens through the shared source-open boundary, so a result opened here is counted like any other. */
+function SearchActivityResultLink({ source }: SearchActivityResultLinkProps) {
+  const navigate = useSourceNavigation(source)
+  const hostname = siteHost(source.url)
+  return (
+    <a
+      href={source.url}
+      target='_blank'
+      rel='noopener noreferrer'
+      onClick={navigate}
+      onAuxClick={navigate}
+      className={cn(
+        'not-prose flex h-8 min-w-0 items-center gap-2 px-2 text-[var(--text-body)] text-small no-underline transition-colors focus-visible:bg-[var(--surface-hover)] focus-visible:outline-none',
+        chipHoverSurfaceClass,
+        chipRadiusClass
+      )}
+    >
+      <span className={chipIconSlotClass}>
+        <SourceIcon source={source} />
+      </span>
+      <OverflowText
+        label={sourceLabel(source)}
+        focusTarget='nearest-interactive'
+        className='flex-1'
+      />
+      <OverflowText
+        label={hostname?.replace(/^www\./, '') ?? sourceSiteName(source)}
+        className='max-w-[35%] text-[var(--text-muted)] text-caption'
+      />
+    </a>
   )
 }

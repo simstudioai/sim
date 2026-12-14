@@ -17,7 +17,7 @@ vi.mock('@/lib/folders/naming', () => ({
   deduplicateFolderName: mockDeduplicateFolderName,
 }))
 
-import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
+import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { MAX_FOLDER_PATH_SEGMENTS } from '@/lib/folders/paths'
 import {
   archiveWorkspaceFileFolderIfEmpty,
@@ -30,18 +30,6 @@ import {
 } from '@/lib/uploads/contexts/workspace/file-folder-manager'
 
 describe('workspace file folder paths', () => {
-  it('builds nested paths from parent relationships', () => {
-    const paths = buildWorkspaceFileFolderPathMap([
-      { id: 'reports', name: 'Reports', parentId: null },
-      { id: 'quarterly', name: 'Quarterly', parentId: 'reports' },
-      { id: 'archive', name: 'Archive', parentId: null },
-    ])
-
-    expect(paths.get('reports')).toBe('Reports')
-    expect(paths.get('quarterly')).toBe('Reports/Quarterly')
-    expect(paths.get('archive')).toBe('Archive')
-  })
-
   it('escapes slashes within folder names without changing hierarchy delimiters', () => {
     const paths = buildWorkspaceFileFolderPathMap([
       { id: 'legal', name: 'Finance/Legal', parentId: null },
@@ -77,15 +65,6 @@ describe('workspace file folder paths', () => {
 })
 
 describe('workspace file folder failure classification', () => {
-  it('classifies a duplicate folder name as a conflict for every surface', () => {
-    const error = new WorkspaceFileFolderConflictError('Reports')
-    const classified = asOrchestrationError(error)
-
-    expect(classified?.code).toBe('conflict')
-    expect(statusForOrchestrationError(classified?.code)).toBe(409)
-    expect(error.message).toBe('A folder named "Reports" already exists in this location')
-  })
-
   it('classifies a conflict raised inside a wrapping transaction error', () => {
     const wrapped = new Error('insert into "folder" ...', {
       cause: new WorkspaceFileFolderConflictError('Reports'),

@@ -36,10 +36,8 @@ interface AwsAccountModalProps {
 type AwsAuthType = 'oidc_role' | 'access_keys' | 'assume_role'
 
 const ROLE_ARN_PLACEHOLDER = 'arn:aws:iam::123456789012:role/sim-workflows'
-const AUTH_TYPE_HINTS: Record<AwsAuthType, string> = {
-  oidc_role: 'No keys are stored. Sim signs a short-lived token that your role trusts.',
-  assume_role: 'Sim uses the keys only to assume the role, then works with temporary credentials.',
-  access_keys: 'Sim signs requests with these long-lived keys.',
+const AUTH_TYPE_HINTS: Partial<Record<AwsAuthType, string>> = {
+  oidc_role: 'No keys are stored.',
 }
 
 /** Saved AWS identities share the standard credential create/reconnect lifecycle. */
@@ -223,7 +221,7 @@ function AwsAccountForm({
           <ChipModalField
             type='custom'
             title='Role trust policy'
-            hint='Enter the Role ARN first; the policy fills in its account ID. Add the issuer above and the policy’s aud value as an IAM identity provider audience (once per AWS account; if the provider exists, add the audience to it), set this as the role’s trust policy, then grant the role the permissions your workflows need.'
+            hint='Enter the Role ARN first. In AWS, add the issuer above as an IAM identity provider with the policy’s aud value as its audience (if the provider exists, add the audience to it). Set this as the role’s trust policy, then grant the role the permissions your workflows need.'
           >
             {(aria) => (
               <ChipTextarea

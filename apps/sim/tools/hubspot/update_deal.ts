@@ -1,7 +1,9 @@
 import { createLogger } from '@sim/logger'
 import type { HubSpotUpdateDealParams, HubSpotUpdateDealResponse } from '@/tools/hubspot/types'
 import { DEAL_OBJECT_OUTPUT } from '@/tools/hubspot/types'
+import { parseHubSpotProperties, placeholderCrmRecord } from '@/tools/hubspot/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('HubSpotUpdateDeal')
 
@@ -11,6 +13,7 @@ export const hubspotUpdateDealTool: ToolConfig<HubSpotUpdateDealParams, HubSpotU
     name: 'Update Deal in HubSpot',
     description: 'Update an existing deal in HubSpot by ID',
     version: '1.0.0',
+    effect: 'write',
 
     oauth: {
       required: true,
@@ -47,7 +50,7 @@ export const hubspotUpdateDealTool: ToolConfig<HubSpotUpdateDealParams, HubSpotU
 
     request: {
       url: (params) => {
-        const baseUrl = `https://api.hubapi.com/crm/v3/objects/deals/${params.dealId.trim()}`
+        const baseUrl = `https://api.hubapi.com/crm/v3/objects/deals/${safeUrlPathSegment(params.dealId, 'dealId')}`
         const queryParams = new URLSearchParams()
         if (params.idProperty) queryParams.append('idProperty', params.idProperty)
         const queryString = queryParams.toString()
@@ -64,19 +67,17 @@ export const hubspotUpdateDealTool: ToolConfig<HubSpotUpdateDealParams, HubSpotU
         }
       },
       body: (params) => {
-        let properties = params.properties
-        if (typeof properties === 'string') {
-          try {
-            properties = JSON.parse(properties)
-          } catch {
-            throw new Error(
-              'Invalid JSON format for properties. Please provide a valid JSON object.'
-            )
-          }
-        }
+        const properties = parseHubSpotProperties(params.properties)
         return { properties }
       },
     },
+
+    dryRunOutput: (params) =>
+      placeholderCrmRecord(
+        'deal',
+        params.properties,
+        params.idProperty ? undefined : String(params.dealId).trim()
+      ),
 
     transformResponse: async (response: Response) => {
       const data = await response.json()

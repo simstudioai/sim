@@ -1,12 +1,13 @@
 import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
-import { getBaseUrl } from '@/lib/core/utils/urls'
 import {
   buildCanonicalIndex,
   type CanonicalGroup,
   isCanonicalPair,
   scopeCanonicalModesForTool,
-} from '@/lib/workflows/subblocks/visibility'
+} from '@sim/workflow-code/catalog/canonical-index'
+import { getBaseUrl } from '@/lib/core/utils/urls'
+import { omitConditionHiddenParams } from '@/lib/workflows/tool-input/hidden-params'
 import { getBlock } from '@/blocks/registry'
 import type { BlockOutput } from '@/blocks/types'
 import {
@@ -19,6 +20,7 @@ import {
   normalizeName,
   PAUSE_RESUME,
 } from '@/executor/constants'
+import { ChildWorkflowPauseError } from '@/executor/errors/child-pause'
 import {
   generatePauseContextId,
   mapNodeMetadataToPauseScopes,
@@ -27,6 +29,7 @@ import type { BlockHandler, ExecutionContext, PauseMetadata } from '@/executor/t
 import { collectBlockData } from '@/executor/utils/block-data'
 import { convertBuilderDataToJson, convertPropertyValue } from '@/executor/utils/builder-data'
 import { parseObjectStrings } from '@/executor/utils/json'
+import { ToolCallParamsError } from '@/providers/tool-params-error'
 import { buildBlockToolParamsTransform } from '@/providers/utils'
 import type { SerializedBlock } from '@/serializer/types'
 import { executeTool } from '@/tools'
@@ -95,165 +98,155 @@ export class HumanInTheLoopBlockHandler implements BlockHandler {
       branchTotal?: number
     }
   ): Promise<BlockOutput> {
-    try {
-      const operation = inputs.operation ?? PAUSE_RESUME.OPERATION.HUMAN
+    // Refused before any notification goes out: it would carry a resume link to a pause that is
+    // never saved.
+    if (ctx.isChildExecution) throw new ChildWorkflowPauseError()
 
-      const { parallelScope, loopScope } = mapNodeMetadataToPauseScopes(ctx, nodeMetadata)
-      const contextId = generatePauseContextId(block.id, nodeMetadata, loopScope)
-      const timestamp = new Date().toISOString()
+    const operation = inputs.operation ?? PAUSE_RESUME.OPERATION.HUMAN
 
-      const executionId = ctx.executionId ?? ctx.metadata?.executionId
-      const workflowId = ctx.workflowId
+    const { parallelScope, loopScope } = mapNodeMetadataToPauseScopes(ctx, nodeMetadata)
+    const contextId = generatePauseContextId(block.id, nodeMetadata, loopScope)
+    const timestamp = new Date().toISOString()
 
-      let resumeLinks: typeof pauseMetadata.resumeLinks | undefined
-      if (executionId && workflowId) {
-        try {
-          const baseUrl = getBaseUrl()
-          resumeLinks = {
-            apiUrl: buildResumeApiUrl(baseUrl, workflowId, executionId, contextId),
-            uiUrl: buildResumeUiUrl(baseUrl, workflowId, executionId),
-            contextId,
-            executionId,
-            workflowId,
-          }
-        } catch (error) {
-          logger.warn('Failed to get base URL, using relative paths', { error })
-          resumeLinks = {
-            apiUrl: buildResumeApiUrl(undefined, workflowId, executionId, contextId),
-            uiUrl: buildResumeUiUrl(undefined, workflowId, executionId),
-            contextId,
-            executionId,
-            workflowId,
-          }
-        }
-      }
+    const executionId = ctx.executionId ?? ctx.metadata?.executionId
+    const workflowId = ctx.workflowId
 
-      const normalizedInputFormat = this.normalizeInputFormat(inputs.inputFormat)
-      const responseStructure = this.normalizeResponseStructure(inputs.builderData)
-
-      let responseData: any
-      let statusCode: number
-      let responseHeaders: Record<string, string>
-
-      if (operation === PAUSE_RESUME.OPERATION.API) {
-        const parsed = this.parseResponseData(inputs)
-        if (isRecordLike(parsed)) {
-          responseData = {
-            ...parsed,
-            operation,
-            responseStructure:
-              parsed.responseStructure && Array.isArray(parsed.responseStructure)
-                ? parsed.responseStructure
-                : responseStructure,
-          }
-        } else {
-          responseData = parsed
-        }
-        statusCode = this.parseStatus(inputs.status)
-        responseHeaders = this.parseHeaders(inputs.headers)
-      } else {
-        responseData = {
-          operation,
-          responseStructure,
-          inputFormat: normalizedInputFormat,
-          submission: null,
-        }
-        statusCode = HTTP.STATUS.OK
-        responseHeaders = { 'Content-Type': HTTP.CONTENT_TYPE.JSON }
-      }
-
-      let notificationResults: NotificationToolResult[] | undefined
-
-      if (
-        operation === PAUSE_RESUME.OPERATION.HUMAN &&
-        inputs.notification &&
-        Array.isArray(inputs.notification)
-      ) {
-        notificationResults = await this.executeNotificationTools(ctx, block, inputs.notification, {
-          resumeLinks,
+    let resumeLinks: typeof pauseMetadata.resumeLinks | undefined
+    if (executionId && workflowId) {
+      try {
+        const baseUrl = getBaseUrl()
+        resumeLinks = {
+          apiUrl: buildResumeApiUrl(baseUrl, workflowId, executionId, contextId),
+          uiUrl: buildResumeUiUrl(baseUrl, workflowId, executionId),
+          contextId,
           executionId,
           workflowId,
-          inputFormat: normalizedInputFormat,
-          responseStructure,
+        }
+      } catch (error) {
+        logger.warn('Failed to get base URL, using relative paths', { error })
+        resumeLinks = {
+          apiUrl: buildResumeApiUrl(undefined, workflowId, executionId, contextId),
+          uiUrl: buildResumeUiUrl(undefined, workflowId, executionId),
+          contextId,
+          executionId,
+          workflowId,
+        }
+      }
+    }
+
+    const normalizedInputFormat = this.normalizeInputFormat(inputs.inputFormat)
+    const responseStructure = this.normalizeResponseStructure(inputs.builderData)
+
+    let responseData: any
+    let statusCode: number
+    let responseHeaders: Record<string, string>
+
+    if (operation === PAUSE_RESUME.OPERATION.API) {
+      const parsed = this.parseResponseData(inputs)
+      if (isRecordLike(parsed)) {
+        responseData = {
+          ...parsed,
           operation,
-        })
+          responseStructure:
+            parsed.responseStructure && Array.isArray(parsed.responseStructure)
+              ? parsed.responseStructure
+              : responseStructure,
+        }
+      } else {
+        responseData = parsed
       }
+      statusCode = this.parseStatus(inputs.status)
+      responseHeaders = this.parseHeaders(inputs.headers)
+    } else {
+      responseData = {
+        operation,
+        responseStructure,
+        inputFormat: normalizedInputFormat,
+        submission: null,
+      }
+      statusCode = HTTP.STATUS.OK
+      responseHeaders = { 'Content-Type': HTTP.CONTENT_TYPE.JSON }
+    }
 
-      const responseDataWithResume =
-        resumeLinks && isRecordLike(responseData)
-          ? { ...responseData, _resume: resumeLinks }
-          : responseData
+    let notificationResults: NotificationToolResult[] | undefined
 
-      const pauseMetadata: PauseMetadata = {
-        contextId,
-        blockId: nodeMetadata.nodeId,
-        response: {
-          data: responseDataWithResume,
-          status: statusCode,
-          headers: responseHeaders,
-        },
-        timestamp,
-        parallelScope,
-        loopScope,
+    if (
+      operation === PAUSE_RESUME.OPERATION.HUMAN &&
+      inputs.notification &&
+      Array.isArray(inputs.notification)
+    ) {
+      notificationResults = await this.executeNotificationTools(ctx, block, inputs.notification, {
         resumeLinks,
-        pauseKind: 'human',
-      }
+        executionId,
+        workflowId,
+        inputFormat: normalizedInputFormat,
+        responseStructure,
+        operation,
+      })
+    }
 
-      const responseOutput: Record<string, any> = {
+    const responseDataWithResume =
+      resumeLinks && isRecordLike(responseData)
+        ? { ...responseData, _resume: resumeLinks }
+        : responseData
+
+    const pauseMetadata: PauseMetadata = {
+      contextId,
+      blockId: nodeMetadata.nodeId,
+      response: {
         data: responseDataWithResume,
         status: statusCode,
         headers: responseHeaders,
-        operation,
-      }
+      },
+      timestamp,
+      parallelScope,
+      loopScope,
+      resumeLinks,
+      pauseKind: 'human',
+    }
 
-      if (operation === PAUSE_RESUME.OPERATION.HUMAN) {
-        responseOutput.responseStructure = responseStructure
-        responseOutput.inputFormat = normalizedInputFormat
-        responseOutput.submission = null
-      }
+    const responseOutput: Record<string, any> = {
+      data: responseDataWithResume,
+      status: statusCode,
+      headers: responseHeaders,
+      operation,
+    }
 
-      if (resumeLinks) {
-        responseOutput.resume = resumeLinks
-      }
+    if (operation === PAUSE_RESUME.OPERATION.HUMAN) {
+      responseOutput.responseStructure = responseStructure
+      responseOutput.inputFormat = normalizedInputFormat
+      responseOutput.submission = null
+    }
 
-      const structuredFields: Record<string, any> = {}
-      if (operation === PAUSE_RESUME.OPERATION.HUMAN) {
-        for (const field of normalizedInputFormat) {
-          if (field.name) {
-            structuredFields[field.name] = field.value !== undefined ? field.value : null
-          }
+    if (resumeLinks) {
+      responseOutput.resume = resumeLinks
+    }
+
+    const structuredFields: Record<string, any> = {}
+    if (operation === PAUSE_RESUME.OPERATION.HUMAN) {
+      for (const field of normalizedInputFormat) {
+        if (field.name) {
+          structuredFields[field.name] = field.value !== undefined ? field.value : null
         }
       }
-
-      const output: Record<string, any> = {
-        ...structuredFields,
-        response: responseOutput,
-        _pauseMetadata: pauseMetadata,
-      }
-
-      if (notificationResults && notificationResults.length > 0) {
-        output.notificationResults = notificationResults
-      }
-
-      if (resumeLinks) {
-        output.url = resumeLinks.uiUrl
-        output.resumeEndpoint = resumeLinks.apiUrl
-      }
-
-      return output
-    } catch (error: any) {
-      logger.error('Pause resume block execution failed:', error)
-      return {
-        response: {
-          data: {
-            error: 'Pause resume block execution failed',
-            message: error.message || 'Unknown error',
-          },
-          status: HTTP.STATUS.SERVER_ERROR,
-          headers: { 'Content-Type': HTTP.CONTENT_TYPE.JSON },
-        },
-      }
     }
+
+    const output: Record<string, any> = {
+      ...structuredFields,
+      response: responseOutput,
+      _pauseMetadata: pauseMetadata,
+    }
+
+    if (notificationResults && notificationResults.length > 0) {
+      output.notificationResults = notificationResults
+    }
+
+    if (resumeLinks) {
+      output.url = resumeLinks.uiUrl
+      output.resumeEndpoint = resumeLinks.apiUrl
+    }
+
+    return output
   }
 
   private parseResponseData(inputs: Record<string, any>): any {
@@ -422,10 +415,13 @@ export class HumanInTheLoopBlockHandler implements BlockHandler {
       Object.values(buildCanonicalIndex(subBlocks).groupsById) as CanonicalGroup[]
     ).filter(isCanonicalPair)
 
+    const operation =
+      toolConfig.operation ??
+      (typeof storedParams.operation === 'string' ? storedParams.operation : undefined)
+    const visibleParams = omitConditionHiddenParams(subBlocks, storedParams, operation)
+
     const { paramsTransform } = buildBlockToolParamsTransform({
-      operation:
-        toolConfig.operation ??
-        (typeof storedParams.operation === 'string' ? storedParams.operation : undefined),
+      operation,
       blockSubBlocks: subBlocks,
       blockParamsFn: notificationBlock?.tools?.config?.params,
       blockInputDefs: notificationBlock?.inputs,
@@ -436,20 +432,23 @@ export class HumanInTheLoopBlockHandler implements BlockHandler {
         toolIndex,
         toolConfig.type
       ),
+      storedParams: visibleParams,
     })
 
-    if (!paramsTransform) return storedParams
+    if (!paramsTransform) return visibleParams
 
     try {
-      return paramsTransform(storedParams)
+      return paramsTransform(visibleParams)
     } catch (error) {
       // Mirrors `prepareToolExecution`: a transform that throws must not take the
-      // notification down with it, so the raw params still go out.
+      // notification down with it, so the raw params still go out — except a
+      // `ToolCallParamsError`, whose raw params are unsafe to send.
+      if (error instanceof ToolCallParamsError) throw error
       logger.warn('Notification tool params transform failed, using raw params', {
         toolId,
         error,
       })
-      return storedParams
+      return visibleParams
     }
   }
 

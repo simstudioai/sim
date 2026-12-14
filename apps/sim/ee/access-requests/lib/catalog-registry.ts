@@ -1,20 +1,22 @@
 import { getBlockVisibility } from '@/lib/core/config/block-visibility'
 import { env } from '@/lib/core/config/env'
+import { getAllowedIntegrationsFromEnv } from '@/lib/core/config/env-flags'
 import {
-  getAllowedIntegrationsFromEnv,
-  getBlacklistedProvidersFromEnv,
-  isHosted,
-} from '@/lib/core/config/env-flags'
-import { isOllamaUrlConfigured } from '@/lib/core/utils/urls'
+  isModelProviderAllowlisted,
+  isModelProviderHidden,
+} from '@/lib/core/config/model-providers'
+import { isOllamaReachable } from '@/lib/core/utils/urls'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import {
   isIntegrationDeploymentAvailableForVisibility,
   isOAuthServiceDeploymentAvailable,
 } from '@/lib/integrations/availability.server'
+import { listUnavailableFeatures } from '@/lib/permission-groups/feature-availability'
 import {
   resolveAccessControlBlockType,
   toAccessControlAllowlist,
 } from '@/lib/permission-groups/integration-allowlist'
+import { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
 import { getBlockRegistry } from '@/blocks/registry'
 import { isHiddenUnder } from '@/blocks/visibility/context'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
@@ -37,7 +39,7 @@ export interface AccessRequestCatalogContext {
 }
 
 function isProviderDeploymentAvailable(providerId: string): boolean {
-  if (providerId === 'ollama') return !isHosted || isOllamaUrlConfigured()
+  if (providerId === 'ollama') return isOllamaReachable()
   if (providerId === 'vllm') return Boolean(env.VLLM_BASE_URL?.trim())
   if (providerId === 'litellm') return Boolean(env.LITELLM_BASE_URL?.trim())
   return true
@@ -113,18 +115,12 @@ export async function loadAccessRequestRegistryCatalog(
     }
   }
 
-  const blacklistedProviders = new Set(getBlacklistedProvidersFromEnv())
   const providers: AccessRequestCatalogItem[] = []
   const models: AccessRequestModelItem[] = []
   for (const provider of !targetKind || targetKind === 'provider' || targetKind === 'model'
     ? Object.values(PROVIDER_DEFINITIONS)
     : []) {
-    if (
-      blacklistedProviders.has(provider.id.toLowerCase()) ||
-      !isProviderDeploymentAvailable(provider.id)
-    ) {
-      continue
-    }
+    if (isModelProviderHidden(provider.id) || !isProviderDeploymentAvailable(provider.id)) continue
     providers.push({ id: provider.id, label: provider.name })
     if (targetKind === 'provider') continue
     const availableModelIds = filterBlacklistedModels(
@@ -133,6 +129,15 @@ export async function loadAccessRequestRegistryCatalog(
         .map((model) => model.id)
     )
     for (const id of availableModelIds) models.push({ id, label: id, providerId: provider.id })
+  }
+
+  if (!targetKind || targetKind === 'provider') {
+    providers.push(
+      ...MODEL_VENDORS.filter(({ id }) => isModelProviderAllowlisted(id)).map(({ id, name }) => ({
+        id,
+        label: name,
+      }))
+    )
   }
 
   const knowledgeConnectors = (
@@ -154,5 +159,6 @@ export async function loadAccessRequestRegistryCatalog(
     models,
     tools: [...tools.values()],
     knowledgeConnectors,
+    unavailableFeatures: await listUnavailableFeatures(context.organizationId),
   })
 }

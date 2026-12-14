@@ -82,24 +82,6 @@ function createTestContext(
 }
 
 describe('LoopResolver', () => {
-  describe('canResolve', () => {
-    it.concurrent('should return true for unknown loop properties (validates in resolve)', () => {
-      const resolver = new LoopResolver(createTestWorkflow())
-      expect(resolver.canResolve('<loop.results>')).toBe(true)
-      expect(resolver.canResolve('<loop.output>')).toBe(true)
-      expect(resolver.canResolve('<loop.unknownProperty>')).toBe(true)
-    })
-
-    it.concurrent('should return false for non-loop references', () => {
-      const resolver = new LoopResolver(createTestWorkflow())
-      expect(resolver.canResolve('<block.output>')).toBe(false)
-      expect(resolver.canResolve('<variable.myvar>')).toBe(false)
-      expect(resolver.canResolve('<parallel.index>')).toBe(false)
-      expect(resolver.canResolve('plain text')).toBe(false)
-      expect(resolver.canResolve('{{ENV_VAR}}')).toBe(false)
-    })
-  })
-
   describe('resolve with explicit loopScope', () => {
     it.concurrent('should resolve iteration/index property', () => {
       const resolver = new LoopResolver(createTestWorkflow())

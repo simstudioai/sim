@@ -17,7 +17,6 @@ import {
 import { cn } from '@sim/emcn/lib/cn'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { Command } from 'cmdk'
-import { usePostHog } from 'posthog-js/react'
 import { BlockTile } from '@/app/(product)/_components/workspace/workflows/canvas/block-tile/block-tile'
 import styles from '@/app/(product)/_components/workspace/workflows/canvas/connection-block-selector/connection-block-selector.module.css'
 import {
@@ -36,6 +35,7 @@ import {
   type SearchToolOperationItem,
   useCustomBlockOverlayVersion,
   usePermissionConfig,
+  usePostHog,
   useProvidersStore,
   useScopedWorkflowId,
   useWorkflowScope,

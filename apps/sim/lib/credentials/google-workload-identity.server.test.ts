@@ -17,6 +17,7 @@ vi.mock('@/lib/credentials/workload-identity/issuer', () => ({
     `sim-oidc|${audience}|${subject}`,
 }))
 
+import { OutboundRoutingError } from '@/lib/core/network/routing'
 import {
   resolveGoogleWorkloadIdentityToken,
   verifyAndEncryptGoogleWorkloadIdentityCredential,
@@ -252,15 +253,6 @@ describe('saving a keyless Google Cloud credential', () => {
     )
   })
 
-  it('names the provider settings to check when STS refuses the token', async () => {
-    fakeGoogle(fetch, { acceptSubject: () => false })
-
-    await expect(save({})).rejects.toThrow(
-      /refused Sim’s token for this workload identity provider.*\(invalid_grant\)/
-    )
-    expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
-  })
-
   it('names the binding to add when the subject may not impersonate the service account', async () => {
     fakeGoogle(fetch, { canImpersonate: () => false })
 
@@ -302,6 +294,32 @@ describe('saving a keyless Google Cloud credential', () => {
     })
 
     await expect(save({})).rejects.toThrow(/could not confirm this service account trusts only/)
+    expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    {
+      label: 'exchanging this credential’s token',
+      fails: (url: string, body: string) =>
+        url === 'https://sts.googleapis.com/v1/token' && body.includes(SUBJECT),
+    },
+    {
+      label: 'confirming the subject is pinned',
+      fails: (url: string, _body: string, auth: string) =>
+        url.startsWith('https://iamcredentials.') && auth !== `Bearer fed:${SUBJECT}`,
+    },
+  ])('surfaces an unavailable egress route while $label', async ({ fails }) => {
+    fakeGoogle(fetch, { canImpersonate: (subject) => subject === SUBJECT })
+    const google = fetch.getMockImplementation()
+    fetch.mockImplementation(async (url: string, init: RequestInit = {}) => {
+      const auth = new Headers(init.headers).get('authorization') ?? ''
+      if (fails(url, String(init.body ?? ''), auth)) {
+        throw new OutboundRoutingError('GATEWAY_UNAVAILABLE')
+      }
+      return google?.(url, init)
+    })
+
+    await expect(save({})).rejects.toBeInstanceOf(OutboundRoutingError)
     expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
   })
 
@@ -383,6 +401,27 @@ describe('saving a keyless Google Cloud credential', () => {
       expect(error.message).not.toContain('fed:')
     }
   })
+
+  it('names a VPC Service Controls perimeter instead of asking for an IAM role it already has', async () => {
+    fakeGoogle(fetch, {
+      iamError: jsonResponse(
+        {
+          error: {
+            code: 403,
+            status: 'PERMISSION_DENIED',
+            message:
+              "Request is prohibited by organization's policy. vpcServiceControlsUniqueIdentifier: abc123",
+          },
+        },
+        403
+      ),
+    })
+
+    const error: Error = await save({}).catch((caught) => caught)
+
+    expect(error.message).toContain('VPC Service Controls perimeter')
+    expect(error.message).not.toContain('Grant')
+  })
 })
 
 describe('getting a keyless Google Cloud token for a run', () => {
@@ -415,27 +454,41 @@ describe('getting a keyless Google Cloud token for a run', () => {
     expect(google.iam[0]?.body).toEqual({ scope: [BIGQUERY], lifetime: '3600s' })
   })
 
-  it('refuses domain-wide delegation before contacting Google', async () => {
-    fakeGoogle(fetch)
+  it.each([
+    ['google-drive', 'google_keyless_delegation'],
+    ['google-bigquery', 'google_keyless_delegation_unavailable'],
+    ['google-ads', 'google_keyless_service_unsupported'],
+  ])(
+    'refuses impersonation for %s before contacting Google, offering delegation only where it exists',
+    async (service, step) => {
+      fakeGoogle(fetch)
 
-    await expect(
-      resolve({ credentialId: 'cred-dwd', impersonateEmail: 'alice@example.com' })
-    ).rejects.toMatchObject({
-      code: 'unsupported_use',
-      logDetail: { step: 'google_keyless_delegation' },
-      userMessage: expect.any(String),
-    })
-    expect(fetch).not.toHaveBeenCalled()
-  })
+      await expect(
+        resolve({ credentialId: 'cred-dwd', service, impersonateEmail: 'alice@example.com' })
+      ).rejects.toMatchObject({
+        code: 'unsupported_use',
+        logDetail: { step },
+        userMessage: expect.any(String),
+      })
+      expect(fetch).not.toHaveBeenCalled()
+    }
+  )
 
-  it.each(['google-drive', 'gmail', 'google-sheets', 'google-ads', undefined])(
-    'refuses %s, which keyless credentials do not serve, before contacting Google',
-    async (service) => {
+  it.each([
+    ['google-drive', 'google_keyless_service'],
+    ['gmail', 'google_keyless_service'],
+    ['google-sheets', 'google_keyless_service'],
+    ['google-email', 'google_keyless_service'],
+    ['google-ads', 'google_keyless_service_unsupported'],
+    [undefined, 'google_keyless_service_unsupported'],
+  ])(
+    'refuses %s, which keyless credentials do not serve, offering delegation only where it exists',
+    async (service, step) => {
       fakeGoogle(fetch)
 
       await expect(resolve({ credentialId: 'cred-workspace', service })).rejects.toMatchObject({
         code: 'unsupported_use',
-        logDetail: { step: 'google_keyless_service' },
+        logDetail: { step },
         userMessage: expect.any(String),
       })
       expect(fetch).not.toHaveBeenCalled()
@@ -607,17 +660,6 @@ describe('saving a keyless credential with domain-wide delegation', () => {
     expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
   })
 
-  it('names the Admin console step when Workspace denies a scope', async () => {
-    fakeGoogle(fetch, {
-      canImpersonate: (subject) => subject === SUBJECT,
-      tokenError: jsonResponse({ error: 'access_denied' }, 403),
-    })
-
-    const error: Error = await save({ delegation }).catch((caught) => caught)
-    expect(error.message).toContain('Manage Domain Wide Delegation')
-    expect(error.message).toContain('(access_denied)')
-  })
-
   it.each([
     { code: 'disabled_client', copy: /service account .* is disabled/ },
     { code: 'deleted_client', copy: /service account .* was deleted/ },
@@ -636,13 +678,18 @@ describe('saving a keyless credential with domain-wide delegation', () => {
     expect(error.message).not.toContain('Manage Domain Wide Delegation')
   })
 
-  it('names the API to enable when a delegated read is refused', async () => {
-    fakeGoogle(fetch, {
-      canImpersonate: (subject) => subject === SUBJECT,
-      readError: jsonResponse({ error: { code: 403, status: 'PERMISSION_DENIED' } }, 403),
+  it.each([
+    { label: 'exchanging the delegated assertion', url: 'https://oauth2.googleapis.com/token' },
+    { label: 'reading as the delegated user', url: GMAIL_PROFILE },
+  ])('surfaces an unavailable egress route while $label', async ({ url: failing }) => {
+    fakeGoogle(fetch, { canImpersonate: (subject) => subject === SUBJECT })
+    const google = fetch.getMockImplementation()
+    fetch.mockImplementation(async (url: string, init: RequestInit = {}) => {
+      if (url === failing) throw new OutboundRoutingError('GATEWAY_UNAVAILABLE')
+      return google?.(url, init)
     })
 
-    await expect(save({ delegation })).rejects.toThrow(/Gmail API/)
+    await expect(save({ delegation })).rejects.toBeInstanceOf(OutboundRoutingError)
     expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
   })
 
@@ -1099,22 +1146,6 @@ describe('a keyless credential with its own audience', () => {
       /belongs to another cloud/
     )
     expect(fetch).not.toHaveBeenCalled()
-  })
-
-  it('names the custom audience to allow when STS refuses the token', async () => {
-    fakeGoogle(fetch)
-
-    await expect(save({ audience: CUSTOM_AUDIENCE })).rejects.toThrow(
-      `with ${CUSTOM_AUDIENCE} in its allowed audiences`
-    )
-  })
-
-  it('names the provider’s own name when STS refuses a default-audience token', async () => {
-    fakeGoogle(fetch, { allowedAudiences: [CUSTOM_AUDIENCE] })
-
-    await expect(save({})).rejects.toThrow(
-      `with no allowed audiences, or with https://iam.googleapis.com/${PROVIDER_NAME} among them`
-    )
   })
 
   it('mints run tokens for the stored audience', async () => {

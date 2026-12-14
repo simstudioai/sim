@@ -8,7 +8,7 @@ import {
 } from '@/lib/uploads/utils/embedded-image-ref'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
 
-export interface FileContentUrlOptions {
+interface FileContentUrlOptions {
   /** Request the uncompiled source instead of the rendered/compiled bytes. */
   raw?: boolean
   /**
@@ -159,7 +159,7 @@ export function createPublicFileContentSource(
  * direct bytes, embeds passed through unchanged. The file viewer always provides a workspace- or
  * token-scoped source, so embeds resolve through the scoped inline routes there.
  */
-export const workspaceFileContentSource: FileContentSource = {
+const workspaceFileContentSource: FileContentSource = {
   buildUrl: buildServeUrl,
   resolveImageSrc: (src) => src,
   servesByteRanges: true,

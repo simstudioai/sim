@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { DEFAULT_EXECUTION_TIMEOUT_MS } from '@/lib/core/execution-limits'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { PlatformEvents } from '@/lib/core/telemetry'
 import { toList } from '@/tools/parallel/search'
 import type { ParallelDeepResearchParams } from '@/tools/parallel/types'
@@ -57,6 +58,7 @@ export const deepResearchTool: ToolConfig<ParallelDeepResearchParams, ToolRespon
   description:
     'Research the web with Parallel AI and synthesize findings from multiple sources with citations. Can take up to 45 minutes to complete.',
   version: '1.0.0',
+  effect: 'write',
 
   hosting: {
     envKeyPrefix: 'PARALLEL_API_KEY',
@@ -199,7 +201,7 @@ export const deepResearchTool: ToolConfig<ParallelDeepResearchParams, ToolRespon
     logger.info(`Parallel AI deep research task ${runId} created, fetching results...`)
 
     try {
-      const resultResponse = await fetch(
+      const resultResponse = await outboundFetch(
         `https://api.parallel.ai/v1/tasks/runs/${String(runId).trim()}/result?timeout=${RESULT_TIMEOUT_SECONDS}`,
         {
           method: 'GET',
@@ -216,10 +218,21 @@ export const deepResearchTool: ToolConfig<ParallelDeepResearchParams, ToolRespon
       }
 
       const taskResult = await resultResponse.json()
-      logger.info(`Parallel AI deep research task ${runId} completed`)
 
       const output = taskResult.output ?? {}
       const status = taskResult.run?.status ?? 'completed'
+
+      if (status === 'failed' || status === 'cancelled') {
+        const reason = taskResult.run?.error?.message
+        return {
+          ...result,
+          success: false,
+          output: { ...result.output, status },
+          error: `Parallel AI deep research task ${status}${reason ? `: ${reason}` : ''}`,
+        }
+      }
+
+      logger.info(`Parallel AI deep research task ${runId} completed`)
 
       return {
         success: true,

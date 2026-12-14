@@ -1,4 +1,5 @@
 import type { KetchInvokeRightParams, KetchInvokeRightResponse } from '@/tools/ketch/types'
+import { readKetchErrorMessage } from '@/tools/ketch/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const invokeRightTool: ToolConfig<KetchInvokeRightParams, KetchInvokeRightResponse> = {
@@ -7,6 +8,7 @@ export const invokeRightTool: ToolConfig<KetchInvokeRightParams, KetchInvokeRigh
   description:
     'Submit a data subject rights request (e.g., access, delete, correct, restrict processing). Initiates a privacy rights workflow in Ketch.',
   version: '1.0.0',
+  effect: 'write',
 
   params: {
     organizationCode: {
@@ -48,10 +50,10 @@ export const invokeRightTool: ToolConfig<KetchInvokeRightParams, KetchInvokeRigh
     },
     userData: {
       type: 'json',
-      required: false,
+      required: true,
       visibility: 'user-or-llm',
       description:
-        'Optional data subject information (e.g., {"email": "user@example.com", "firstName": "John", "lastName": "Doe"})',
+        'Data subject information sent as the request "user"; Ketch requires it for rights requests (e.g., {"email": "user@example.com", "firstName": "John", "lastName": "Doe"})',
     },
   },
 
@@ -79,13 +81,7 @@ export const invokeRightTool: ToolConfig<KetchInvokeRightParams, KetchInvokeRigh
 
   transformResponse: async (response: Response) => {
     if (!response.ok) {
-      let errorMessage = `Request failed with status ${response.status}`
-      try {
-        const data = await response.json()
-        errorMessage = data.message ?? data.error ?? errorMessage
-      } catch {
-        // No JSON body in error response
-      }
+      const errorMessage = await readKetchErrorMessage(response)
       return {
         success: false,
         output: {

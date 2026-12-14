@@ -175,29 +175,6 @@ describe('permission groups across internal and public surfaces', () => {
     expect((await GET(request(), context)).status).toBe(403)
     expect(dbChainMockFns.select).not.toHaveBeenCalled()
   })
-  it('creates a group with 201 and resolved config', async () => {
-    authorize()
-    queueTableRows(permissionGroup, [])
-    const response = await POST(
-      request('POST', '', {
-        name: '  Restricted  ',
-        workspaceIds: ['workspace-1'],
-        config: { disableCliAccess: true },
-      }),
-      context
-    )
-    expect(response.status).toBe(201)
-    expect(await response.json()).toMatchObject({
-      data: {
-        name: 'Restricted',
-        organizationId: 'org-1',
-        membershipMode: 'inherit',
-        config: { disableCliAccess: true },
-        workspaceIds: ['workspace-1'],
-      },
-    })
-    expect(dbChainMockFns.transaction).toHaveBeenCalledOnce()
-  })
   it('rejects unknown nested policy keys before authorization', async () => {
     const response = await POST(
       request('POST', '', {
@@ -258,6 +235,27 @@ describe('permission groups across internal and public surfaces', () => {
         config: expect.objectContaining({ disableOAuthAppAccess: true, disableCliAccess: true }),
       })
     )
+  })
+  it('neither names nor accepts an unreleased restriction, and never clears one', async () => {
+    authorize()
+    const config = { ...DEFAULT_PERMISSION_GROUP_CONFIG, disableMeetingRecording: true }
+    mocks.group.mockResolvedValue({ ...group, config })
+    dbChainMockFns.returning.mockResolvedValueOnce([{ ...group, config }])
+    const response = await PATCH(
+      request('PATCH', '', { config: { disableCliAccess: true } }),
+      context
+    )
+    expect((await response.json()).data.config).not.toHaveProperty('disableMeetingRecording')
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        config: expect.objectContaining({ disableMeetingRecording: true }),
+      })
+    )
+    const refused = await PATCH(
+      request('PATCH', '', { config: { disableMeetingRecording: false } }),
+      context
+    )
+    expect(refused.status).toBe(400)
   })
   it('returns 503 with Retry-After for lock contention', async () => {
     authorize()

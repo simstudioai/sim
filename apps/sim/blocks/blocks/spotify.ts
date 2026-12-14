@@ -190,8 +190,7 @@ export const SpotifyBlock: BlockConfig = {
         spotify_follow_playlist: [{ text: 'Follow playlist', field: 'playlistId', core: true }],
         spotify_unfollow_playlist: [{ text: 'Unfollow playlist', field: 'playlistId', core: true }],
         spotify_check_playlist_followers: [
-          { text: 'Check whether', field: 'userIds', core: true },
-          { text: 'follow playlist', field: 'playlistId', core: true },
+          { text: 'Check whether you follow playlist', field: 'playlistId', core: true },
         ],
         spotify_get_current_user: ['Read the current user profile'],
         spotify_get_user_profile: [
@@ -703,8 +702,8 @@ export const SpotifyBlock: BlockConfig = {
       id: 'userIds',
       title: 'User IDs',
       type: 'short-input',
-      placeholder: 'Comma-separated user IDs to check (max 5)',
-      required: true,
+      placeholder: 'Not used: Spotify checks the current user',
+      mode: 'advanced',
       condition: { field: 'operation', value: 'spotify_check_playlist_followers' },
     },
 
@@ -895,7 +894,8 @@ export const SpotifyBlock: BlockConfig = {
       id: 'limit',
       title: 'Limit',
       type: 'short-input',
-      placeholder: 'Number of results (1-50, default: 20)',
+      placeholder:
+        'Number of results (empty for the default; Search allows at most 10 for Development Mode apps)',
       condition: {
         field: 'operation',
         value: [
@@ -1076,6 +1076,7 @@ export const SpotifyBlock: BlockConfig = {
         field: 'operation',
         value: [
           'spotify_search',
+          'spotify_get_album',
           'spotify_get_tracks',
           'spotify_get_album_tracks',
           'spotify_get_playlist_tracks',
@@ -1092,6 +1093,8 @@ export const SpotifyBlock: BlockConfig = {
         field: 'operation',
         value: [
           'spotify_search',
+          'spotify_get_album',
+          'spotify_get_track',
           'spotify_get_artists',
           'spotify_get_top_artists',
           'spotify_get_followed_artists',
@@ -1518,6 +1521,12 @@ export const SpotifyBlock: BlockConfig = {
           'spotify_get_top_artists',
           'spotify_get_new_releases',
           'spotify_get_categories',
+          'spotify_get_followed_artists',
+          'spotify_get_show_episodes',
+          'spotify_get_saved_shows',
+          'spotify_get_saved_episodes',
+          'spotify_get_audiobook_chapters',
+          'spotify_get_saved_audiobooks',
         ],
       },
     },
@@ -1537,6 +1546,12 @@ export const SpotifyBlock: BlockConfig = {
           'spotify_get_top_artists',
           'spotify_get_recently_played',
           'spotify_get_new_releases',
+          'spotify_get_followed_artists',
+          'spotify_get_show_episodes',
+          'spotify_get_saved_shows',
+          'spotify_get_saved_episodes',
+          'spotify_get_audiobook_chapters',
+          'spotify_get_saved_audiobooks',
         ],
       },
     },

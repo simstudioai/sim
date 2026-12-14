@@ -1,7 +1,7 @@
 import { decryptChromiumValue } from '@/main/browser-import/chromium-crypto'
 import { translateCookieRow } from '@/main/browser-import/cookie-translate'
 import { isCookieHostInScope, type SiteScope } from '@/main/browser-import/site-scope'
-import { queryBrowserDatabase } from '@/main/browser-import/sqlite-source'
+import { allRows, readBrowserDatabase } from '@/main/browser-import/sqlite-source'
 import {
   type ChromiumCookieRow,
   type CookieSkipCounts,
@@ -13,15 +13,10 @@ import {
 
 /**
  * Decrypts a Chrome profile's cookies. The source database is copied and read
- * read-only by {@link queryBrowserDatabase}; nothing here writes to Chrome.
+ * read-only by {@link readBrowserDatabase}; nothing here writes to Chrome.
  */
 
 const MAX_COOKIE_ROWS = 50_000
-
-const COOKIE_COLUMNS = `
-  SELECT host_key, name, path, expires_utc, is_secure, is_httponly,
-         has_expires, is_persistent, samesite, encrypted_value, value
-  FROM cookies`
 
 /** `%`, `_`, and the escape itself are LIKE metacharacters; a hostname may carry `_`. */
 function escapeLike(value: string): string {
@@ -32,18 +27,31 @@ function escapeLike(value: string): string {
  * The cookie query, narrowed in SQL to a site's rows when there is a scope.
  * The narrowing is only an efficiency: {@link isCookieHostInScope} still
  * decides every row, since LIKE is case-insensitive and knows no labels.
+ *
+ * `changed_utc` is when a row last changed: Chromium added `last_update_utc`
+ * in cookie schema 18 and leaves it 0 when unset, so the later of it and
+ * `creation_utc` counts; an older database has only `creation_utc`.
  */
-function cookieQuery(scope: SiteScope | undefined): { query: string; params: string[] } {
-  if (!scope) return { query: `${COOKIE_COLUMNS} LIMIT ${MAX_COOKIE_ROWS}`, params: [] }
+function cookieQuery(
+  scope: SiteScope | undefined,
+  hasLastUpdate: boolean
+): { query: string; params: string[] } {
+  const changedAt = hasLastUpdate ? 'max(creation_utc, last_update_utc)' : 'creation_utc'
+  const columns = `
+  SELECT host_key, name, path, expires_utc, is_secure, is_httponly,
+         has_expires, is_persistent, samesite, encrypted_value, value,
+         ${changedAt} AS changed_utc
+  FROM cookies`
+  if (!scope) return { query: `${columns} LIMIT ${MAX_COOKIE_ROWS}`, params: [] }
   const exactHosts = [scope.domain, `.${scope.domain}`]
   if (scope.exact) {
     return {
-      query: `${COOKIE_COLUMNS} WHERE host_key IN (?, ?) LIMIT ${MAX_COOKIE_ROWS}`,
+      query: `${columns} WHERE host_key IN (?, ?) LIMIT ${MAX_COOKIE_ROWS}`,
       params: exactHosts,
     }
   }
   return {
-    query: `${COOKIE_COLUMNS} WHERE host_key IN (?, ?) OR host_key LIKE ? ESCAPE '\\' LIMIT ${MAX_COOKIE_ROWS}`,
+    query: `${columns} WHERE host_key IN (?, ?) OR host_key LIKE ? ESCAPE '\\' LIMIT ${MAX_COOKIE_ROWS}`,
     params: [...exactHosts, `%.${escapeLike(scope.domain)}`],
   }
 }
@@ -53,6 +61,8 @@ export interface ReadCookiesResult {
   skipped: CookieSkipCounts
   /** Rows examined, so the caller can tell "no cookies" from "none survived". */
   rowsSeen: number
+  /** When the newest examined row last changed, in Chromium time; 0n with none. */
+  newestChange: bigint
 }
 
 function toRow(raw: Record<string, unknown>): ChromiumCookieRow {
@@ -85,16 +95,19 @@ export async function readBrowserCookies(
   key: Buffer,
   { nowSeconds = Date.now() / 1000, scope }: ReadCookiesOptions = {}
 ): Promise<ReadCookiesResult> {
-  const { query, params } = cookieQuery(scope)
-  const rows = await queryBrowserDatabase(cookiesPath, 'Cookies', query, params)
+  const rows = await queryCookieRows(cookiesPath, scope)
   const cookies: ImportableCookie[] = []
   const skipped = emptySkipCounts()
   let rowsSeen = 0
+  let newestChange = 0n
 
   for (const raw of rows) {
     const row = toRow(raw)
     if (scope && !isCookieHostInScope(row.hostKey, scope)) continue
     rowsSeen += 1
+    if (typeof raw.changed_utc === 'bigint' && raw.changed_utc > newestChange) {
+      newestChange = raw.changed_utc
+    }
     const encrypted = raw.encrypted_value
     let value: string | null
     if (encrypted instanceof Uint8Array && encrypted.length > 0) {
@@ -116,5 +129,18 @@ export async function readBrowserCookies(
     }
   }
 
-  return { cookies, skipped, rowsSeen }
+  return { cookies, skipped, rowsSeen, newestChange }
+}
+
+function queryCookieRows(
+  cookiesPath: string,
+  scope: SiteScope | undefined
+): Promise<Record<string, unknown>[]> {
+  return readBrowserDatabase(cookiesPath, 'Cookies', (database) => {
+    const hasLastUpdate = allRows(database, 'SELECT name FROM pragma_table_info(?)', [
+      'cookies',
+    ]).some(({ name }) => name === 'last_update_utc')
+    const { query, params } = cookieQuery(scope, hasLastUpdate)
+    return allRows(database, query, params)
+  })
 }

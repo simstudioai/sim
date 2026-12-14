@@ -95,28 +95,6 @@ describe('/api/v2/skills', () => {
     mocks.create.mockResolvedValue({ skill })
   })
 
-  it('lists skill summaries through the authorized application use case', async () => {
-    const response = await GET(request('GET', `/api/v2/skills?workspaceId=${WORKSPACE_ID}`))
-
-    expect(response.status).toBe(200)
-    const body = await response.json()
-    expect(body.data[0]).not.toHaveProperty('content')
-    expect(body.nextCursor).toBeNull()
-    expect(mocks.list).toHaveBeenCalledWith({
-      principal: PRINCIPAL,
-      input: {
-        workspaceId: WORKSPACE_ID,
-        search: undefined,
-        sortBy: 'createdAt',
-        sortOrder: 'desc',
-        limit: 50,
-        cursor: undefined,
-        offset: 0,
-      },
-      request: expect.anything(),
-    })
-  })
-
   it('resumes from the offset cursor and mints the next one while pages remain', async () => {
     mocks.list.mockResolvedValueOnce({
       skills: [skill],

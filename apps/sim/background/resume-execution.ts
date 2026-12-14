@@ -15,6 +15,7 @@ import {
   getAsyncExecutionTimeoutForBillingAttribution,
   getTimeoutErrorMessage,
 } from '@/lib/core/execution-limits'
+import { guardExecutionMemory } from '@/lib/core/execution-limits/memory'
 import { withCascadeLock } from '@/lib/table/cascade-lock'
 import type { WorkflowCellProgressWriter } from '@/lib/table/cell-write'
 import { isExecCancelled } from '@/lib/table/deps'
@@ -440,6 +441,7 @@ async function runResumeAndCellTerminal(
     const terminalResult = classifyWorkflowCellTerminalResult(result, {
       timedOut: timeoutController.isTimedOut(),
       timeoutMs: timeoutController.timeoutMs,
+      stopReason: timeoutController.signal.reason,
     })
     await writers.writeCellTerminal(terminalResult.status, terminalResult.error)
   }
@@ -510,5 +512,7 @@ export const resumeExecutionTask = task({
   queue: {
     concurrencyLimit: RESUME_EXECUTION_CONCURRENCY_LIMIT,
   },
-  run: (payload: ResumeExecutionPayload, { signal }) => executeResumeJob(payload, signal),
+  run: guardExecutionMemory((payload: ResumeExecutionPayload, signal: AbortSignal) =>
+    executeResumeJob(payload, signal)
+  ),
 })

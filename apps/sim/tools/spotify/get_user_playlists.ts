@@ -12,6 +12,7 @@ export const spotifyGetUserPlaylistsTool: ToolConfig<
   name: 'Spotify Get User Playlists',
   description: "Get the current user's playlists on Spotify.",
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -59,7 +60,7 @@ export const spotifyGetUserPlaylistsTool: ToolConfig<
       public: playlist.public,
       collaborative: playlist.collaborative,
       owner: playlist.owner?.display_name || '',
-      total_tracks: playlist.tracks?.total || 0,
+      total_tracks: (playlist.items ?? playlist.tracks)?.total || 0,
       image_url: playlist.images?.[0]?.url || null,
       external_url: playlist.external_urls?.spotify || '',
     }))

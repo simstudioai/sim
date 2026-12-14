@@ -1,9 +1,11 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import type {
+  MothershipStreamV1Envelope,
   MothershipStreamV1EventEnvelope,
   MothershipStreamV1StreamRef,
   MothershipStreamV1StreamScope,
+  MothershipStreamV1SubagentSpanData,
   MothershipStreamV1Trace,
 } from '@/lib/mothership/generated/mothership-stream-v1'
 import {
@@ -15,13 +17,6 @@ import {
   MothershipStreamV1TextChannel,
   MothershipStreamV1ToolPhase,
 } from '@/lib/mothership/generated/mothership-stream-v1'
-import type {
-  StreamActivityCheckpoint,
-  StreamTextCompletion,
-  StreamTextPosition,
-  StreamToolDeadline,
-  StreamToolReplay,
-} from '@/lib/mothership/generated/protocol'
 import { ResourcePayload } from '@/lib/mothership/generated/resources'
 import type { FilePreviewTargetKind } from './file-preview-session-contract'
 
@@ -35,45 +30,29 @@ const FILE_PREVIEW_PHASE = {
   complete: 'file_preview_complete',
 } as const
 
-type EnvelopeToStreamEvent<T> = T extends {
-  type: infer TType
-  payload: infer TPayload
-  scope?: infer TScope
-}
+type EnvelopeToStreamEvent<T> = T extends MothershipStreamV1Envelope<infer TType, infer TPayload>
   ? {
       type: TType
-      payload: TType extends 'text'
-        ? TPayload & StreamTextPosition
-        : TType extends 'complete'
-          ? TPayload & StreamTextCompletion & StreamActivityCheckpoint
-          : TType extends 'tool'
-            ? TPayload & StreamToolReplay & StreamToolDeadline
-            : TType extends 'resource'
-              ? ResourcePayload
-              : TType extends 'run'
-                ? TPayload & StreamActivityCheckpoint
-                : TPayload
-      scope?: Exclude<TScope, undefined>
+      payload: TPayload
+      scope?: MothershipStreamV1StreamScope
       /** Wire ordering key, carried off the envelope; absent on synthetic events. */
       seq?: number
     }
   : never
 
-export type SyntheticFilePreviewPhase = (typeof FILE_PREVIEW_PHASE)[keyof typeof FILE_PREVIEW_PHASE]
-
-export interface SyntheticFilePreviewTarget {
+interface SyntheticFilePreviewTarget {
   kind: FilePreviewTargetKind
   fileId?: string
   fileName?: string
 }
 
-export interface SyntheticFilePreviewStartPayload {
+interface SyntheticFilePreviewStartPayload {
   previewPhase: typeof FILE_PREVIEW_PHASE.start
   toolCallId: string
   toolName: 'prepare_file_edit'
 }
 
-export interface SyntheticFilePreviewTargetPayload {
+interface SyntheticFilePreviewTargetPayload {
   operation?: string
   previewPhase: typeof FILE_PREVIEW_PHASE.target
   target: SyntheticFilePreviewTarget
@@ -82,14 +61,14 @@ export interface SyntheticFilePreviewTargetPayload {
   toolName: 'prepare_file_edit'
 }
 
-export interface SyntheticFilePreviewEditMetaPayload {
+interface SyntheticFilePreviewEditMetaPayload {
   edit: JsonRecord
   previewPhase: typeof FILE_PREVIEW_PHASE.editMeta
   toolCallId: string
   toolName: 'prepare_file_edit'
 }
 
-export interface SyntheticFilePreviewContentPayload {
+interface SyntheticFilePreviewContentPayload {
   content: string
   contentMode: 'delta' | 'snapshot'
   edit?: JsonRecord
@@ -103,7 +82,7 @@ export interface SyntheticFilePreviewContentPayload {
   toolName: 'prepare_file_edit'
 }
 
-export interface SyntheticFilePreviewCompletePayload {
+interface SyntheticFilePreviewCompletePayload {
   fileId?: string
   output?: unknown
   previewPhase: typeof FILE_PREVIEW_PHASE.complete
@@ -119,34 +98,17 @@ export type SyntheticFilePreviewPayload =
   | SyntheticFilePreviewContentPayload
   | SyntheticFilePreviewCompletePayload
 
-export interface SyntheticFilePreviewEventEnvelope {
-  payload: SyntheticFilePreviewPayload
-  scope?: MothershipStreamV1StreamScope
-  seq: number
-  stream: MothershipStreamV1StreamRef
-  trace?: MothershipStreamV1Trace
-  ts: string
-  type: 'tool'
-  v: 1
-}
+type SyntheticFilePreviewEventEnvelope = MothershipStreamV1Envelope<
+  'tool',
+  SyntheticFilePreviewPayload
+>
 
-type ResourceEnvelope = Extract<MothershipStreamV1EventEnvelope, { type: 'resource' }>
-type ToolEnvelope = Extract<MothershipStreamV1EventEnvelope, { type: 'tool' }>
-type ToolReplayEnvelope<T extends ToolEnvelope = ToolEnvelope> = T extends ToolEnvelope
-  ? Omit<T, 'payload'> & { payload: T['payload'] & StreamToolReplay & StreamToolDeadline }
-  : never
+export type PersistedStreamEventEnvelope =
+  | MothershipStreamV1EventEnvelope
+  | SyntheticFilePreviewEventEnvelope
 
-type ContractEventEnvelope =
-  | Exclude<MothershipStreamV1EventEnvelope, { type: 'resource' | 'tool' }>
-  | ToolReplayEnvelope
-  | (Omit<ResourceEnvelope, 'payload'> & {
-      payload: ResourcePayload
-    })
-
-export type PersistedStreamEventEnvelope = ContractEventEnvelope | SyntheticFilePreviewEventEnvelope
-
-export type ContractStreamEvent = EnvelopeToStreamEvent<ContractEventEnvelope>
-export type SyntheticStreamEvent = EnvelopeToStreamEvent<SyntheticFilePreviewEventEnvelope>
+type ContractStreamEvent = EnvelopeToStreamEvent<MothershipStreamV1EventEnvelope>
+type SyntheticStreamEvent = EnvelopeToStreamEvent<SyntheticFilePreviewEventEnvelope>
 export type SessionStreamEvent = ContractStreamEvent | SyntheticStreamEvent
 export type StreamEvent = SessionStreamEvent
 export type ToolCallStreamEvent = Extract<
@@ -166,7 +128,7 @@ export type SubagentSpanStreamEvent = Extract<
   { type: 'span'; payload: { kind: 'subagent' } }
 >
 
-export interface ParseStreamEventEnvelopeSuccess {
+interface ParseStreamEventEnvelopeSuccess {
   ok: true
   event: PersistedStreamEventEnvelope
 }
@@ -204,10 +166,7 @@ function isStreamRef(value: unknown): value is MothershipStreamV1StreamRef {
 
 function isTrace(value: unknown): value is MothershipStreamV1Trace {
   return (
-    isRecordLike(value) &&
-    typeof value.requestId === 'string' &&
-    isOptionalString(value.goTraceId) &&
-    isOptionalString(value.spanId)
+    isRecordLike(value) && typeof value.requestId === 'string' && isOptionalString(value.spanId)
   )
 }
 
@@ -224,11 +183,17 @@ function isStreamScope(value: unknown): value is MothershipStreamV1StreamScope {
 //
 // Validates the envelope shell (v, seq, ts, stream, trace?, scope?) and that
 // `type` is one of the known event types with a non-null payload object.
-// Per-payload-variant validation is intentionally lightweight: the server
-// already performs strict schema validation; the client only needs enough
-// structural checking to safely dispatch inside the switch statement.
+// This is the one verdict on every stream frame: on Sim's server (worker ingest,
+// Redis buffer reads) and in the browser. Only a resource payload is checked
+// against its generated schema (ResourcePayload). The generated envelope schema
+// (MothershipStreamV1EventEnvelopeSchema) is not enforced at runtime: the
+// worker's emitter is only typed against it, and on worker ingest it only
+// shadows this verdict, counting disagreements (contract-shadow.ts).
 
-const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(Object.values(MothershipStreamV1EventType))
+/** The event types the contract names; a frame of any other type is invalid. */
+export const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(
+  Object.values(MothershipStreamV1EventType)
+)
 
 function isValidEnvelopeShell(value: unknown): value is JsonRecord & {
   v: 1
@@ -260,8 +225,6 @@ function isValidSessionPayload(payload: JsonRecord): boolean {
       return typeof payload.chatId === 'string'
     case MothershipStreamV1SessionKind.title:
       return typeof payload.title === 'string'
-    case MothershipStreamV1SessionKind.trace:
-      return typeof payload.requestId === 'string'
     default:
       return false
   }
@@ -292,12 +255,7 @@ function isValidToolPayload(payload: JsonRecord): boolean {
 }
 
 function isValidSpanPayload(payload: JsonRecord): boolean {
-  const kind = payload.kind
-  return (
-    kind === MothershipStreamV1SpanPayloadKind.subagent ||
-    kind === MothershipStreamV1SpanPayloadKind.structured_result ||
-    kind === MothershipStreamV1SpanPayloadKind.subagent_result
-  )
+  return payload.kind === MothershipStreamV1SpanPayloadKind.subagent
 }
 
 function isValidResourcePayload(payload: JsonRecord): boolean {
@@ -340,7 +298,7 @@ function isValidCompletePayload(payload: JsonRecord): boolean {
   return typeof payload.status === 'string' && isValidActivityCheckpoint(payload)
 }
 
-function isContractEnvelope(value: unknown): value is ContractEventEnvelope {
+function isContractEnvelope(value: unknown): value is MothershipStreamV1EventEnvelope {
   if (!isValidEnvelopeShell(value)) return false
   const payload = value.payload as JsonRecord
   switch (value.type) {
@@ -434,7 +392,7 @@ function isSyntheticFilePreviewPayload(value: unknown): value is SyntheticFilePr
   }
 }
 
-export function isSyntheticFilePreviewEventEnvelope(
+function isSyntheticFilePreviewEventEnvelope(
   value: unknown
 ): value is SyntheticFilePreviewEventEnvelope {
   return isSyntheticEnvelopeBase(value) && isSyntheticFilePreviewPayload(value.payload)
@@ -475,9 +433,20 @@ export function isSubagentSpanStreamEvent(
   return event.type === 'span' && isRecordLike(event.payload) && event.payload.kind === 'subagent'
 }
 
+/** Reads a subagent span's untrusted `data`, keeping only non-empty string fields. */
+export function subagentSpanData(data: unknown): MothershipStreamV1SubagentSpanData {
+  if (!isRecordLike(data)) return {}
+  return {
+    ...(typeof data.name === 'string' && data.name ? { name: data.name } : {}),
+    ...(typeof data.error === 'string' && data.error ? { error: data.error } : {}),
+  }
+}
+
 // Public contract validators & parsers
 
-export function isContractStreamEventEnvelope(value: unknown): value is ContractEventEnvelope {
+export function isContractStreamEventEnvelope(
+  value: unknown
+): value is MothershipStreamV1EventEnvelope {
   return isContractEnvelope(value)
 }
 

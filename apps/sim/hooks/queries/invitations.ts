@@ -12,11 +12,17 @@ import {
   removeWorkspaceMemberContract,
   resendInvitationContract,
 } from '@/lib/api/contracts/invitations'
-import { updateWorkspacePermissionsContract } from '@/lib/api/contracts/workspaces'
+import {
+  updateWorkspacePermissionsContract,
+  type WorkspaceMember,
+  type WorkspacePermissions,
+  type WorkspacesResponse,
+} from '@/lib/api/contracts/workspaces'
 import { toast } from '@/lib/toast/sink'
 import { organizationKeys } from '@/hooks/queries/organization'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 import { workspaceKeys } from '@/hooks/queries/utils/workspace-keys'
+import { LEAVE_WORKSPACE_MUTATION_KEY } from '@/hooks/queries/workspace'
 
 const invitationKeys = {
   all: ['invitations'] as const,
@@ -33,7 +39,7 @@ const invitationKeys = {
   mine: () => [...invitationKeys.all, 'mine'] as const,
 }
 
-export const INVITATION_DETAILS_STALE_TIME = 30 * 1000
+const INVITATION_DETAILS_STALE_TIME = 30 * 1000
 
 async function fetchInvitationDetails(
   invitationId: string,
@@ -192,8 +198,8 @@ type RemoveMemberParams = ContractBodyInput<typeof removeWorkspaceMemberContract
 }
 
 /**
- * Removes a member from a workspace.
- * Invalidates the workspace permissions cache on success.
+ * Removes a member from a workspace. The member drops out of the cached teammate and member
+ * lists at once and comes back only if the server refuses the removal.
  */
 export function useRemoveWorkspaceMember() {
   const queryClient = useQueryClient()
@@ -204,6 +210,39 @@ export function useRemoveWorkspaceMember() {
         params: { id: userId },
         body: { workspaceId },
       })
+    },
+    onMutate: async ({ userId, workspaceId }) => {
+      const permissionsKey = workspaceKeys.permissions(workspaceId)
+      const membersKey = workspaceKeys.members(workspaceId)
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: permissionsKey }),
+        queryClient.cancelQueries({ queryKey: membersKey }),
+      ])
+      const previousPermissions = queryClient.getQueryData<WorkspacePermissions>(permissionsKey)
+      const previousMembers = queryClient.getQueryData<WorkspaceMember[]>(membersKey)
+      if (previousPermissions?.users.some((user) => user.userId === userId)) {
+        queryClient.setQueryData<WorkspacePermissions>(permissionsKey, {
+          ...previousPermissions,
+          users: previousPermissions.users.filter((user) => user.userId !== userId),
+          total: previousPermissions.total - 1,
+        })
+      }
+      if (previousMembers) {
+        queryClient.setQueryData<WorkspaceMember[]>(
+          membersKey,
+          previousMembers.filter((member) => member.userId !== userId)
+        )
+      }
+      return { previousPermissions, previousMembers }
+    },
+    onError: (_error, { workspaceId }, context) => {
+      if (context?.previousPermissions)
+        queryClient.setQueryData(
+          workspaceKeys.permissions(workspaceId),
+          context.previousPermissions
+        )
+      if (context?.previousMembers)
+        queryClient.setQueryData(workspaceKeys.members(workspaceId), context.previousMembers)
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
@@ -224,26 +263,68 @@ export function useRemoveWorkspaceMember() {
   })
 }
 
+type LeaveWorkspaceParams = ContractBodyInput<typeof removeWorkspaceMemberContract> & {
+  userId: string
+}
+
+function withoutWorkspace(list: WorkspacesResponse | undefined, workspaceId: string) {
+  if (!list?.workspaces.some((ws) => ws.id === workspaceId)) return list
+  return {
+    ...list,
+    workspaces: list.workspaces.filter((ws) => ws.id !== workspaceId),
+    pinnedWorkspaceIds: list.pinnedWorkspaceIds.filter((id) => id !== workspaceId),
+  }
+}
+
 /**
- * The viewer leaves a workspace. Invalidates the workspace list, its permissions and its detail.
+ * Allows the current user to leave a workspace. The workspace drops out of every cached
+ * workspace list at once and comes back only if the server refuses the leave.
+ *
+ * Leaving the open workspace moves to the next one, and the visit that records re-fetches the
+ * list, which can land before the leave commits and carry the workspace back.
+ * `useOrderedWorkspacesQuery` hides it while the leave is pending, success removes it again,
+ * and the leave stays pending until its own list re-fetch has settled.
  */
 export function useLeaveWorkspace() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ userId, workspaceId }: { userId: string; workspaceId: string }) =>
-      requestJson(removeWorkspaceMemberContract, {
+    mutationKey: LEAVE_WORKSPACE_MUTATION_KEY,
+    mutationFn: async ({ userId, workspaceId }: LeaveWorkspaceParams) => {
+      return requestJson(removeWorkspaceMemberContract, {
         params: { id: userId },
         body: { workspaceId },
-      }),
-    onSettled: (_data, _error, variables) =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: workspaceKeys.permissions(variables.workspaceId),
-        }),
-        queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(variables.workspaceId) }),
-      ]),
+      })
+    },
+    onMutate: async ({ workspaceId }) => {
+      await queryClient.cancelQueries({ queryKey: workspaceKeys.lists() })
+      const previousLists = queryClient.getQueriesData<WorkspacesResponse>({
+        queryKey: workspaceKeys.lists(),
+      })
+      queryClient.setQueriesData<WorkspacesResponse>({ queryKey: workspaceKeys.lists() }, (old) =>
+        withoutWorkspace(old, workspaceId)
+      )
+      return { previousLists }
+    },
+    onError: (_error, _variables, context) => {
+      for (const [queryKey, data] of context?.previousLists ?? []) {
+        queryClient.setQueryData(queryKey, data)
+      }
+    },
+    onSuccess: (_data, { workspaceId }) => {
+      queryClient.setQueriesData<WorkspacesResponse>({ queryKey: workspaceKeys.lists() }, (old) =>
+        withoutWorkspace(old, workspaceId)
+      )
+    },
+    onSettled: (_data, _error, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: workspaceKeys.permissions(variables.workspaceId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: workspaceKeys.detail(variables.workspaceId),
+      })
+      return queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
+    },
   })
 }
 
@@ -276,8 +357,8 @@ export function useUpdateWorkspacePermissions() {
        * authored message lives on both that path and the server's `details`.
        */
       const issue = extractValidationIssues(error)[0]?.message
-      toast.error("Couldn't update role", {
-        description: issue ?? getErrorMessage(error, 'Please try again in a moment.'),
+      toast.error('Failed to update role', {
+        description: issue ?? getErrorMessage(error, 'Try again.'),
       })
     },
     onSettled: (_data, _error, variables) => {

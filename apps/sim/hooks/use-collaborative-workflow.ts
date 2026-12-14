@@ -16,6 +16,8 @@ import {
   filterAcyclicEdges,
   getWorkflowBlockNameConflict,
   isWorkflowBlockProtected,
+  MAX_WORKFLOW_BLOCKS,
+  MAX_WORKFLOW_EDGES,
 } from '@sim/workflow-types/workflow'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Edge } from '@xyflow/react'
@@ -675,9 +677,7 @@ export function useCollaborativeWorkflow() {
         }
       } catch (error) {
         logger.error(`Failed to fetch workflow data after ${reason}`, { error })
-        failLatestReconciliation(
-          'Failed to sync the latest workflow changes. Refresh and try again.'
-        )
+        failLatestReconciliation('Failed to load the latest changes. Refresh and try again.')
         return false
       }
 
@@ -688,7 +688,7 @@ export function useCollaborativeWorkflow() {
 
       if (!workflowState) {
         logger.error(`No state found in workflow data after ${reason}`, { workflowId })
-        failLatestReconciliation('No workflow state was returned while syncing latest changes.')
+        failLatestReconciliation('Failed to load the latest changes. Refresh and try again.')
         return false
       }
 
@@ -849,7 +849,7 @@ export function useCollaborativeWorkflow() {
             reconciliation.clearExternalUpdatePending(workflowId)
             reconciliation.setWorkflowReconciliationError(
               workflowId,
-              'Failed to save local workflow changes before syncing external updates.'
+              'Failed to save your changes, so the latest updates were not loaded.'
             )
             return
           }
@@ -1065,7 +1065,7 @@ export function useCollaborativeWorkflow() {
 
       if (conflict?.reason === 'reserved') {
         logger.error(`Cannot rename block to reserved name: "${trimmedName}"`)
-        toast.error(`"${trimmedName}" is a reserved name and cannot be used`)
+        toast.error(`"${trimmedName}" is a reserved name`)
         return { success: false, error: `"${trimmedName}" is a reserved name` }
       }
 
@@ -2068,6 +2068,19 @@ export function useCollaborativeWorkflow() {
       )
       const allBlocks = { ...existingBlocks, ...newBlocksMap }
       const validEdges = filterValidEdges(edges, allBlocks)
+
+      const newBlockCount = blocks.filter(
+        (block) => !Object.hasOwn(existingBlocks, block.id)
+      ).length
+      if (
+        Object.keys(existingBlocks).length + newBlockCount > MAX_WORKFLOW_BLOCKS ||
+        validEdges.length > MAX_WORKFLOW_EDGES
+      ) {
+        toast.error(
+          `A workflow can hold up to ${MAX_WORKFLOW_BLOCKS.toLocaleString()} blocks, and one paste up to ${MAX_WORKFLOW_EDGES.toLocaleString()} connections`
+        )
+        return false
+      }
 
       logger.info('Batch adding blocks collaboratively', {
         blockCount: blocks.length,

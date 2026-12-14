@@ -1,4 +1,4 @@
-import { getPostHogAppBaseUrl } from '@/tools/posthog/utils'
+import { getPostHogAppBaseUrl, postHogPathSegment } from '@/tools/posthog/utils'
 import type { ToolConfig } from '@/tools/types'
 
 interface PostHogCreateDashboardParams {
@@ -36,6 +36,7 @@ export const createDashboardTool: ToolConfig<
   description:
     'Create a new dashboard in PostHog. Optionally seed it from a built-in template, then attach insights to it afterward.',
   version: '1.0.0',
+  effect: 'write',
   errorExtractor: 'posthog-errors',
 
   params: {
@@ -101,7 +102,7 @@ export const createDashboardTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = getPostHogAppBaseUrl(params.region, params.host)
-      return `${baseUrl}/api/projects/${params.projectId}/dashboards/`
+      return `${baseUrl}/api/projects/${postHogPathSegment(params.projectId, 'projectId')}/dashboards/`
     },
     method: 'POST',
     headers: (params) => ({

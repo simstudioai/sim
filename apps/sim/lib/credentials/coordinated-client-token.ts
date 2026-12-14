@@ -4,6 +4,7 @@ import { clientCredentialToken } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
 import { and, eq, inArray, lt, sql } from 'drizzle-orm'
+import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
 import {
   assessTokenRequestFailure,
@@ -231,14 +232,22 @@ function isRememberedRefusal(failure: StoredFailure): boolean {
   )
 }
 
-/** The error a remembered failure is replayed as, with how long it is still replayed. */
+/**
+ * The error a remembered failure is replayed as, with how long it is still replayed. A refusal
+ * stored as `provider_unavailable` because the memo cannot hold its own code is replayed as
+ * `invalid_credentials`, so it still asks for the credential to be fixed rather than waited out.
+ */
 function replayedFailure(
   failure: StoredFailure,
   step: string,
   replayMs: number
 ): TokenServiceAccountValidationError {
+  const code =
+    failure.code === 'provider_unavailable' && isRememberedRefusal(failure)
+      ? 'invalid_credentials'
+      : failure.code
   return new TokenServiceAccountValidationError(
-    failure.code,
+    code,
     failure.status,
     { step },
     { replayForMs: Math.max(replayMs, 0) }
@@ -513,6 +522,7 @@ export async function resolveCoordinatedClientToken(
   } catch (error) {
     signal?.throwIfAborted()
     if (error instanceof TokenServiceAccountValidationError) throw error
+    if (isUnavailableFailure(error)) throw error
     throw unavailable(step, 'token coordination or exchange failed')
   }
 }

@@ -1,4 +1,3 @@
-import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { account, credential, credentialMember } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -8,7 +7,10 @@ import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { normalizeCredentialEnvKey } from '@/lib/api/contracts/credentials'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
-import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
+import {
+  isUnavailableFailure,
+  type OrchestrationRequestContext,
+} from '@/lib/core/orchestration/types'
 import {
   type ResourceOwner,
   resourceScopeColumns,
@@ -16,9 +18,12 @@ import {
 } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { decryptSecret } from '@/lib/core/security/encryption'
-import { getCredentialActorContext, requireOrdinaryCredentialType } from '@/lib/credentials/access'
+import { getCredentialActorContext } from '@/lib/credentials/access'
 import { AtlassianValidationError } from '@/lib/credentials/atlassian-service-account'
-import { getCredentialCreationWorkspaceContext } from '@/lib/credentials/environment'
+import {
+  getCredentialCreationWorkspaceContext,
+  hasWorkspaceEnvValue,
+} from '@/lib/credentials/environment'
 import { OciCredentialVerificationError } from '@/lib/credentials/oci-api-key-service-account.server'
 import type { CredentialOrchestrationErrorCode } from '@/lib/credentials/orchestration'
 import { getCredentialCreationOrganizationContext } from '@/lib/credentials/organization'
@@ -29,13 +34,13 @@ import {
 } from '@/lib/credentials/service-account-secret'
 import { isTokenServiceAccountProviderId } from '@/lib/credentials/token-service-accounts/descriptors'
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
+import { releasePendingWorkloadIdentitySubject } from '@/lib/credentials/workload-identity/pending-subjects'
 import {
   assertWorkloadIdentitySubjectUnclaimed,
   KeylessCredentialRefusedError,
 } from '@/lib/credentials/workload-identity/subject'
 import { getServiceConfigByProviderId } from '@/lib/oauth'
 import { SLACK_CUSTOM_BOT_PROVIDER_ID } from '@/lib/oauth/types'
-import { captureServerEvent } from '@/lib/posthog/server'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('CredentialCreateOrchestration')
@@ -524,6 +529,24 @@ export async function createCredentialRecord(
       if (!currentContext.canWrite) return failure('Write permission required', 'forbidden')
 
       /**
+       * A stored value with no credential row predates the credential ACL and belongs to
+       * workspace admins; the insert below would make any writer its secret admin.
+       */
+      if (
+        type === 'env_workspace' &&
+        scope.kind === 'workspace' &&
+        resolvedEnvKey &&
+        !currentContext.canAdmin &&
+        (await hasWorkspaceEnvValue({
+          workspaceId: scope.workspaceId,
+          envKey: resolvedEnvKey,
+          executor: tx,
+        }))
+      ) {
+        return failure('Only a workspace admin can manage this secret', 'forbidden')
+      }
+
+      /**
        * `service_account` has no DB-level unique index on (workspaceId,
        * providerId, displayName), so re-check inside the tx. OAuth/env_* are
        * guarded by partial unique indexes and fall through to the 23505 handler.
@@ -566,6 +589,9 @@ export async function createCredentialRecord(
         createdAt: now,
         updatedAt: now,
       })
+      if (resolvedWorkloadIdentitySubject) {
+        await releasePendingWorkloadIdentitySubject(tx, resolvedWorkloadIdentitySubject)
+      }
 
       if ((type === 'env_workspace' || type === 'service_account') && currentContext.ownerId) {
         for (const memberUserId of currentContext.memberUserIds) {
@@ -660,6 +686,8 @@ export async function createCredentialRecord(
       return failure('Credential source data failed validation checks', 'validation')
     }
 
+    // Sim's egress route is down: the surface answers 503, never a verdict on the credential.
+    if (isUnavailableFailure(error)) throw error
     const errAsRecord =
       typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : {}
     logger.error('Credential create failure details', {
@@ -687,49 +715,6 @@ export function createServiceAccountCredential(
     { ...params, type: 'service_account' },
     { authorizeWorkspace: false }
   )
-}
-
-/** Preserves the legacy internal surface's analytics and audit behavior. */
-export async function performCreateCredential(
-  params: PerformCreateCredentialParams
-): Promise<PerformCreateCredentialResult> {
-  const result = await createCredentialRecord(params, { authorizeWorkspace: true })
-  if (!result.success || !result.created) return result
-  if (!result.credential) throw new Error('Credential creation succeeded without a credential')
-
-  captureServerEvent(
-    params.userId,
-    'credential_connected',
-    {
-      credential_type: requireOrdinaryCredentialType(result.credential.type),
-      provider_id: result.credential.providerId ?? result.credential.type,
-      workspace_id: params.workspaceId,
-    },
-    {
-      groups: { workspace: params.workspaceId },
-      setOnce: { first_credential_connected_at: new Date().toISOString() },
-    }
-  )
-
-  recordAudit({
-    workspaceId: result.credential.workspaceId,
-    actorId: params.userId,
-    actorName: params.actorName ?? undefined,
-    actorEmail: params.actorEmail ?? undefined,
-    action: AuditAction.CREDENTIAL_CREATED,
-    resourceType: AuditResourceType.CREDENTIAL,
-    resourceId: result.credential.id,
-    resourceName: result.credential.displayName,
-    description: `Created ${result.credential.type} credential "${result.credential.displayName}"`,
-    metadata: {
-      ...result.auditMetadata,
-      credentialType: result.credential.type,
-      providerId: result.credential.providerId,
-    },
-    request: params.request,
-  })
-
-  return result
 }
 
 /**

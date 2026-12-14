@@ -18,7 +18,7 @@
  * or an id check don't pay for it:
  *
  *   tools/generated/tool-ids.ts        every registered tool id
- *   tools/generated/tool-metadata.ts   id -> { name, description, version, params, oauth }
+ *   tools/generated/tool-metadata.ts   id -> { name, description, version, effect, params, oauth }
  *   tools/generated/tool-outputs.ts    id -> outputs
  *   tools/generated/assistant-tool-effects.ts
  *                                      name -> Assistant review effect
@@ -31,13 +31,16 @@
  * whether a tool call is Assistant-reviewed, and the shell that mounts the
  * composer on every product route must not pay ~4 MB of params to answer it.
  *
- * Each artifact holds its data as one JSON string parsed at runtime — see
- * `serialize()` for why an imported `.json` or an object literal is not viable
- * at this size.
+ * Each artifact holds its data as one JSON string parsed at runtime, written one
+ * tool per line — see `serialize()` for why an imported `.json` or an object
+ * literal is not viable at this size.
  *
  * Usage:
  *   bun run scripts/sync-tool-metadata.ts           # write artifacts
  *   bun run scripts/sync-tool-metadata.ts --check    # fail (exit 1) if stale
+ *
+ * Both modes also fail when a registry key differs from its tool's `id` or is not snake_case
+ * (`assertRegistryIds`).
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
@@ -72,6 +75,7 @@ const METADATA_FIELDS = [
   'name',
   'description',
   'version',
+  'effect',
   'params',
   'oauth',
   'personalToken',
@@ -137,7 +141,30 @@ function normalizeParams(toolId: string, params: ToolConfig['params'] | undefine
   return normalized
 }
 
+const SNAKE_CASE_TOOL_ID = /^[a-z0-9]+(_[a-z0-9]+)*$/
+
+/**
+ * Every registry key must equal its tool's `id`, in `snake_case` (`service_action`). Blocks,
+ * the executor, and these artifacts all look a tool up by its key while logs, usage, and the
+ * tool itself report `tool.id`, so a mismatch splits one tool into two names; `resolveToolId`
+ * strips a `_vN` suffix, which only works on snake_case ids.
+ */
+function assertRegistryIds(registry: ToolRecord) {
+  const errors: string[] = []
+  for (const [key, tool] of Object.entries(registry)) {
+    if (tool && tool.id !== key) errors.push(`"${key}" registers a tool whose id is "${tool.id}"`)
+    if (!SNAKE_CASE_TOOL_ID.test(key)) errors.push(`"${key}" is not snake_case`)
+  }
+  if (errors.length > 0) {
+    throw new Error(
+      `Tool registry ids are inconsistent:\n  ${errors.join('\n  ')}\n` +
+        'Key each tool in apps/sim/tools/registry.ts by its own snake_case `id` (service_action).'
+    )
+  }
+}
+
 function build(registry: ToolRecord) {
+  assertRegistryIds(registry)
   const metadata: Record<string, unknown> = {}
   const outputs: Record<string, unknown> = {}
 
@@ -165,7 +192,7 @@ function build(registry: ToolRecord) {
           tool.oauth?.authoritativeParams?.some((name) => name === field.name) ||
           field.name === tool.personalToken?.tokenParam ||
           field.name === tool.personalToken?.hostParam ||
-          (field.editable && (field.target || tool.assistant.effect !== 'write'))
+          (field.editable && (field.target || tool.effect !== 'write'))
         ) {
           throw new Error(`${toolId}: Assistant review cannot edit authority or targets`)
         }
@@ -239,17 +266,22 @@ function build(registry: ToolRecord) {
 /**
  * Keys every name `getToolMetadata(name)?.assistant` answers for: each reviewed id, plus each
  * unversioned name that resolves onto a reviewed newest version (`gmail_send` ->
- * `gmail_send_v2`). Sorted so the artifact is stable.
+ * `gmail_send_v2`). Each maps to the reviewed tool's own `effect`. Sorted so the artifact is
+ * stable.
  */
 function assistantEffectsByName(registry: ToolRecord): Record<string, 'read' | 'write'> {
+  const reviewedEffect = (toolId: string) => {
+    const tool = registry[toolId]
+    return tool?.assistant ? tool.effect : undefined
+  }
   const effects: Record<string, 'read' | 'write'> = {}
   for (const toolId of Object.keys(registry).sort()) {
-    const effect = registry[toolId]?.assistant?.effect
+    const effect = reviewedEffect(toolId)
     if (effect) effects[toolId] = effect
   }
   for (const latestId of Object.keys(getLatestVersionTools(registry))) {
     const baseName = stripVersionSuffix(latestId)
-    const effect = registry[latestId]?.assistant?.effect
+    const effect = reviewedEffect(latestId)
     if (effect && baseName !== latestId && !Object.hasOwn(registry, baseName)) {
       effects[baseName] = effect
     }
@@ -258,21 +290,50 @@ function assistantEffectsByName(registry: ToolRecord): Record<string, 'read' | '
 }
 
 /**
- * Escapes a JSON document into a single-quoted JavaScript string literal.
+ * Escapes JSON text for the inside of a single-quoted JavaScript string literal.
  *
  * Single quotes rather than double: JSON is dense with `"`, which would need
  * escaping inside a double-quoted literal and inflates the file by ~90%.
  */
-function toJsStringLiteral(json: string): string {
-  const escaped = json
-    .replace(/\\/g, '\\\\')
-    .replace(/'/g, "\\'")
-    .replace(/\n/g, '\\n')
-    .replace(/\r/g, '\\r')
-    // Valid raw inside a JSON string, but line terminators in a JS literal.
-    .replace(/\u2028/g, '\\u2028')
-    .replace(/\u2029/g, '\\u2029')
-  return `'${escaped}'`
+function escapeForSingleQuotes(json: string): string {
+  return (
+    json
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/\n/g, '\\n')
+      .replace(/\r/g, '\\r')
+      // Valid raw inside a JSON string, but line terminators in a JS literal.
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029')
+  )
+}
+
+/** A backslash before a newline continues a string literal without adding to its value. */
+const LINE_CONTINUATION = '\\\n'
+
+/**
+ * Writes the JSON of `value` as a single-quoted string literal with one top-level
+ * entry (`"tool_id":{\u2026}`, or an array element) per source line.
+ *
+ * Git conflicts when two branches change neighbouring lines, so the comma between
+ * entries sits on a line of its own: two PRs that change different tools merge
+ * cleanly even when those tools sort next to each other, and adding a tool never
+ * edits another tool's line.
+ */
+function toPerEntryStringLiteral(value: Record<string, unknown> | string[]): string {
+  const open = Array.isArray(value) ? '[' : '{'
+  const close = Array.isArray(value) ? ']' : '}'
+  const entries = Array.isArray(value)
+    ? value.map((item) => JSON.stringify(item))
+    : Object.entries(value).map(([key, item]) => `${JSON.stringify(key)}:${JSON.stringify(item)}`)
+  if (`${open}${entries.join(',')}${close}` !== JSON.stringify(value)) {
+    throw new Error('Per-entry serialization differs from JSON.stringify; refusing to emit it.')
+  }
+  const lines = entries.flatMap((entry, index) => {
+    const line = escapeForSingleQuotes(entry)
+    return index === 0 ? [line] : [',', line]
+  })
+  return `'${[open, ...lines, close].join(LINE_CONTINUATION)}'`
 }
 
 /**
@@ -290,15 +351,22 @@ function toJsStringLiteral(json: string): string {
  * and `JSON.parse` on a large payload is faster at runtime than evaluating the
  * equivalent object literal.
  *
- * The trade-off is that these files diff as one line. That is acceptable for a
- * generated artifact nothing reads by eye and CI verifies wholesale.
+ * The literal spans one line per tool (`toPerEntryStringLiteral`) so that PRs
+ * changing different tools don't conflict here. Its value is still exactly
+ * `JSON.stringify(entries)`: the line breaks are continuations, and bundlers drop
+ * them.
  */
 function serialize(entries: Record<string, unknown>, exportName: string, doc: string): string {
   return serializeValue(entries, exportName, doc, 'Record<string, unknown>')
 }
 
-function serializeValue(value: unknown, exportName: string, doc: string, type: string): string {
-  const literal = toJsStringLiteral(JSON.stringify(value))
+function serializeValue(
+  value: Record<string, unknown> | string[],
+  exportName: string,
+  doc: string,
+  type: string
+): string {
+  const literal = toPerEntryStringLiteral(value)
   return `// Generated by scripts/sync-tool-metadata.ts — do not edit.
 // Regenerate with: bun run generate:tool-metadata
 

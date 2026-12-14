@@ -1,5 +1,6 @@
 import { context as otelContextApi } from '@opentelemetry/api'
 import type { SessionPrincipal } from '@sim/auth/principal'
+import { DESKTOP_PLATFORMS, type DesktopPlatform } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -19,6 +20,7 @@ import {
 } from '@/lib/billing/core/attribution'
 import { type AtomicClaimResult, chatSendIdempotency } from '@/lib/core/idempotency'
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
+import type { ResourceScope } from '@/lib/core/resource-scope'
 import { listPersonalCredentials } from '@/lib/credentials/application/personal-credentials'
 import {
   isKnowledgeMemberAccessAvailable,
@@ -38,9 +40,13 @@ import {
   prepareOrganizationChatAttachments,
 } from '@/lib/mothership/chat/assistant-images'
 import { buildOnComplete, buildOnError } from '@/lib/mothership/chat/completion'
-import { MAX_CHAT_MESSAGE_LENGTH } from '@/lib/mothership/chat/context-limits'
+import {
+  ASSISTANT_CONTEXT_KINDS,
+  MAX_CHAT_MESSAGE_LENGTH,
+} from '@/lib/mothership/chat/context-limits'
 import {
   DESKTOP_TERMINAL_HINT_ID_MAX_LENGTH,
+  DESKTOP_TERMINAL_HINT_SHELL_MAX_LENGTH,
   DESKTOP_TERMINAL_HINT_TEXT_MAX_LENGTH,
 } from '@/lib/mothership/chat/desktop-capabilities'
 import {
@@ -51,6 +57,7 @@ import {
 import { normalizeContexts } from '@/lib/mothership/chat/normalize-contexts'
 import { authorizeOrganizationChat } from '@/lib/mothership/chat/organization-chats'
 import { buildCopilotRequestPayload } from '@/lib/mothership/chat/payload'
+import { checkTurn, loadChatPolicy, restrictTurn } from '@/lib/mothership/chat/policy'
 import { processContextsServer } from '@/lib/mothership/chat/process-contents'
 import { resolveResourceAttachmentContexts } from '@/lib/mothership/chat/resource-attachments'
 import {
@@ -68,10 +75,10 @@ import {
   ModelSelectionSchema,
   PROTOCOL_VERSION,
 } from '@/lib/mothership/generated/protocol'
-import { CopilotTransport } from '@/lib/mothership/generated/trace-attribute-values-v1'
-import { TraceAttr } from '@/lib/mothership/generated/trace-attributes-v1'
-import { TraceSpan } from '@/lib/mothership/generated/trace-spans-v1'
 import { resolveMothershipModelSettings } from '@/lib/mothership/model-options'
+import { CopilotTransport } from '@/lib/mothership/observability/trace-attribute-values'
+import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
+import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
 import {
   createBadRequestResponse,
   createNotFoundResponse,
@@ -89,6 +96,7 @@ import { getLocalChatStreamLease } from '@/lib/mothership/request/session/abort'
 import type { ExecutionContext } from '@/lib/mothership/request/types'
 import { hasAddressableId } from '@/lib/mothership/resources/types'
 import { prepareExecutionContext } from '@/lib/mothership/tools/handlers/context'
+import { chatTurnSurface, recordMemberActivity } from '@/lib/organizations/member-activity/record'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
 import { captureServerEvent } from '@/lib/posthog/server'
@@ -171,6 +179,9 @@ const ChatMessageSchema = z
         browser: z.boolean().optional(),
         terminal: z.boolean().optional(),
         computerUse: z.boolean().optional(),
+        /** Optional: shells that predate it are all macOS. */
+        platform: z.enum(DESKTOP_PLATFORMS).optional(),
+        computerUseAppCommands: z.boolean().optional(),
         terminals: z
           .array(
             z.object({
@@ -179,6 +190,7 @@ const ChatMessageSchema = z
               running: z.string().max(DESKTOP_TERMINAL_HINT_TEXT_MAX_LENGTH).optional(),
               interactive: z.boolean().optional(),
               active: z.boolean().optional(),
+              shell: z.string().max(DESKTOP_TERMINAL_HINT_SHELL_MAX_LENGTH).optional(),
             })
           )
           .optional(),
@@ -262,7 +274,7 @@ type UnifiedChatBranch =
       selectedModel: string
       mode: UnifiedChatRequest['mode']
       provider?: string
-      goRoute: '/api/copilot'
+      workerRoute: '/api/copilot'
       titleModel: string
       titleProvider?: string
       notifyChatStatus: false
@@ -295,6 +307,8 @@ type UnifiedChatBranch =
         browser?: boolean
         terminalCapable?: boolean
         computerUse?: boolean
+        desktopPlatform?: DesktopPlatform
+        computerUseAppCommands?: boolean
         terminals?: Terminals
         browserSessions?: BrowserSessions
       }) => Promise<ChatRequest>
@@ -311,7 +325,7 @@ type UnifiedChatBranch =
     ) & {
       workspacePermission: PermissionType | null
       effectiveModel: string
-      goRoute: '/api/mothership'
+      workerRoute: '/api/mothership'
       titleModel: string
       titleProvider?: undefined
       notifyChatStatus: boolean
@@ -337,6 +351,8 @@ type UnifiedChatBranch =
         browser?: boolean
         terminalCapable?: boolean
         computerUse?: boolean
+        desktopPlatform?: DesktopPlatform
+        computerUseAppCommands?: boolean
         terminals?: Terminals
         browserSessions?: BrowserSessions
       }) => Promise<ChatRequest>
@@ -538,7 +554,7 @@ async function resolveBranch(params: {
       organizationId,
       workspacePermission: null,
       effectiveModel: DEFAULT_MODEL,
-      goRoute: '/api/mothership',
+      workerRoute: '/api/mothership',
       titleModel: DEFAULT_MODEL,
       notifyChatStatus: true,
       buildPayload: async (payloadParams) =>
@@ -585,7 +601,7 @@ async function resolveBranch(params: {
       selectedModel,
       mode: mode ?? 'agent',
       provider,
-      goRoute: '/api/copilot',
+      workerRoute: '/api/copilot',
       titleModel: selectedModel,
       titleProvider: provider,
       notifyChatStatus: false,
@@ -620,6 +636,8 @@ async function resolveBranch(params: {
           browser: payloadParams.browser,
           terminalCapable: payloadParams.terminalCapable,
           computerUse: payloadParams.computerUse,
+          desktopPlatform: payloadParams.desktopPlatform,
+          computerUseAppCommands: payloadParams.computerUseAppCommands,
           terminals: payloadParams.terminals,
           browserSessions: payloadParams.browserSessions,
         }),
@@ -655,7 +673,7 @@ async function resolveBranch(params: {
     workspaceId: requestedWorkspaceId,
     workspacePermission,
     effectiveModel: DEFAULT_MODEL,
-    goRoute: '/api/mothership',
+    workerRoute: '/api/mothership',
     titleModel: DEFAULT_MODEL,
     notifyChatStatus: true,
     buildPayload: async (payloadParams) =>
@@ -684,6 +702,8 @@ async function resolveBranch(params: {
         browser: payloadParams.browser,
         terminalCapable: payloadParams.terminalCapable,
         computerUse: payloadParams.computerUse,
+        desktopPlatform: payloadParams.desktopPlatform,
+        computerUseAppCommands: payloadParams.computerUseAppCommands,
         terminals: payloadParams.terminals,
         browserSessions: payloadParams.browserSessions,
       }),
@@ -789,7 +809,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
       (body.workflowId ||
         body.workflowName ||
         (body.fileAttachments?.length && !body.organizationId) ||
-        body.contexts?.some((context) => context.kind !== 'browser_page'))
+        body.contexts?.some((context) => !ASSISTANT_CONTEXT_KINDS.has(context.kind)))
     ) {
       return createBadRequestResponse(
         'Assistant uses the Enterprise Search index. Start a chat from Home to use workspace resources or workflows.'
@@ -813,9 +833,8 @@ export async function handleUnifiedChatPost(req: NextRequest) {
     if (otelRoot.requestId) {
       requestId = otelRoot.requestId
     }
-    // Identity stamp — Go already stamps `user.id` on spans from the
-    // validated API-key path, but Sim is the only side of the wire
-    // that knows the human-facing email. Stamping both on the Sim
+    // Identity stamp — Sim is the only side of the wire that knows the
+    // human-facing email. Stamping `user.id` and the email on the Sim
     // root (so they show up on `rootAttrs` in Tempo search) saves
     // the "turn user.id into a real person" round-trip to the DB
     // for every ad-hoc investigation.
@@ -967,6 +986,24 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           activeOtelRoot.span.setAttribute(TraceAttr.HttpStatusCode, 404)
           activeOtelRoot.finish('error')
           return NextResponse.json({ error: 'Chat not found' }, { status: 404 })
+        }
+      }
+      /** Only a chat about a meeting is restricted, and its type says so: no other pays to read it. */
+      const chatPolicy =
+        currentChat?.type === 'meeting' ? await loadChatPolicy(currentChat.id) : null
+      if (chatPolicy) {
+        try {
+          checkTurn({
+            mode: body.mode,
+            attachments:
+              (body.fileAttachments?.length ?? 0) +
+              (body.resourceAttachments?.length ?? 0) +
+              (body.contexts?.length ?? 0),
+          })
+        } catch (refusal) {
+          activeOtelRoot.span.setAttribute(TraceAttr.HttpStatusCode, 400)
+          activeOtelRoot.finish('error')
+          return createBadRequestResponse(getErrorMessage(refusal))
         }
       }
       if (body.mode !== 'assistant')
@@ -1166,6 +1203,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
       if (
         branch.kind === 'organization' &&
         actualChatId &&
+        !chatPolicy &&
         (body.mode === 'assistant' ||
           (await isKnowledgeMemberAccessAvailable({ organizationId: branch.organizationId })))
       ) {
@@ -1175,6 +1213,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           chatId: actualChatId,
           messageId: userMessageId,
           signal: req.signal,
+          actionAccountScope: body.mode === 'assistant' ? 'organization' : 'workspace',
         })
       }
       const turnContexts = agentContexts
@@ -1182,6 +1221,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
         executionContext.assistantSearch = body.assistantSearch
 
       executionContext.userPermission = userPermission ?? undefined
+      executionContext.chatPolicy = chatPolicy
       const invocation = authoringInvocation({ chatId: actualChatId, workspaceId })
       if (invocation)
         executionContext.copilotResourceAdmission = createCopilotResourceAdmission({
@@ -1228,6 +1268,8 @@ export async function handleUnifiedChatPost(req: NextRequest) {
                 browser: body.desktopCapabilities?.browser === true,
                 terminalCapable: body.desktopCapabilities?.terminal === true,
                 computerUse: body.desktopCapabilities?.computerUse === true,
+                desktopPlatform: body.desktopCapabilities?.platform,
+                computerUseAppCommands: body.desktopCapabilities?.computerUseAppCommands === true,
                 terminals: body.desktopCapabilities?.terminals,
                 browserSessions: body.desktopCapabilities?.browserSessions,
               })
@@ -1256,6 +1298,8 @@ export async function handleUnifiedChatPost(req: NextRequest) {
                 browser: body.desktopCapabilities?.browser === true,
                 terminalCapable: body.desktopCapabilities?.terminal === true,
                 computerUse: body.desktopCapabilities?.computerUse === true,
+                desktopPlatform: body.desktopCapabilities?.platform,
+                computerUseAppCommands: body.desktopCapabilities?.computerUseAppCommands === true,
                 terminals: body.desktopCapabilities?.terminals,
                 browserSessions: body.desktopCapabilities?.browserSessions,
               })
@@ -1276,10 +1320,15 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           : body.clientCapabilities
             ? body.clientCapabilities.includes('workflow-tool-pickup')
             : true
-      const requestPayload = { ...preparedPayload, protocolVersion: PROTOCOL_VERSION }
+      const requestPayload = {
+        ...(chatPolicy ? restrictTurn(chatPolicy, preparedPayload) : preparedPayload),
+        protocolVersion: PROTOCOL_VERSION,
+      }
       const lease = actualChatId ? getLocalChatStreamLease(actualChatId, userMessageId) : undefined
       const runController = lease ? { id: runId, token: lease.value } : undefined
       let admittedRun: Awaited<ReturnType<typeof admitChatTurn.execute>> | undefined
+      /** What this turn counts as for its person; only an admitted turn on a chat counts. */
+      const turnActivitySurface = chatTurnSurface(branch.kind === 'organization', body.mode)
       if (actualChatId) {
         if (!lease || !sendClaim?.claimToken || sendClaim.storageMethod !== 'database') {
           throw new Error('Chat admission requires its controller and durable send claim')
@@ -1312,7 +1361,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
               kind: 'interactive_stream',
               resourceAuthoringVersion,
               request: { ...requestPayload, messageId: userMessageId, chatId: actualChatId },
-              goRoute: branch.goRoute,
+              workerRoute: branch.workerRoute,
               clientToolPickupExpected,
               userTimezone: executionContext.userTimezone,
               requestMode: body.mode,
@@ -1325,6 +1374,15 @@ export async function handleUnifiedChatPost(req: NextRequest) {
         })
         // Admission committed. A failure to attach this HTTP sink must leave the turn recoverable.
         sendClaim = undefined
+        const activityScope: ResourceScope =
+          branch.kind === 'organization'
+            ? { kind: 'organization', organizationId: branch.organizationId }
+            : { kind: 'workspace', workspaceId: branch.workspaceId }
+        recordMemberActivity({
+          userId: authenticatedUserId,
+          surface: turnActivitySurface,
+          scope: activityScope,
+        })
       }
       const stream = createSSEStream({
         requestPayload,
@@ -1350,9 +1408,10 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           chatId: actualChatId,
           executionId,
           runId,
-          goRoute: branch.goRoute,
+          workerRoute: branch.workerRoute,
           autoExecuteTools: true,
           interactive: true,
+          ...(actualChatId ? { memberActivitySurface: turnActivitySurface } : {}),
           // Executor routing is decided HERE, once per turn, from the caller's declared
           // capabilities — dispatch never discovers client absence by burning a grace timer.
           clientToolPickupExpected,

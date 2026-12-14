@@ -30,6 +30,11 @@ const {
 
 vi.mock('@sim/platform-authz/rooms', () => ({ authorizeRoom: vi.fn() }))
 
+vi.mock('redis', async () => {
+  const { makeClient } = await import('@/handlers/fixtures/redis.fixture')
+  return { createClient: () => makeClient() }
+})
+
 vi.mock('@/handlers/file-doc-app', () => ({
   fetchFileDocAccess: mockFetchFileDocAccess,
   fetchFileDocSeed: mockFetchFileDocSeed,
@@ -44,8 +49,12 @@ import {
   invalidateLiveFileDocument,
   setupWorkspaceFileDocHandlers,
 } from '@/handlers/file-doc'
-import { FileDocInvalidatedError, getFileDocStore } from '@/handlers/file-doc-store'
-import { publishRoomPermission } from '@/handlers/room-permission'
+import {
+  FileDocInvalidatedError,
+  getFileDocStore,
+  initFileDocStore,
+} from '@/handlers/file-doc-store'
+import { createBacking, fakeRedis } from '@/handlers/fixtures/redis.fixture'
 import * as permissions from '@/middleware/permissions'
 import {
   beginRoomPermissionRead,
@@ -87,7 +96,7 @@ function createIo(
       left.push({ socketId, room })
     },
   }))
-  // With the shared store disabled, local and adapter broadcasts reach the same clients.
+  // A single replica: local and adapter broadcasts reach the same clients.
   return {
     io: {
       to,
@@ -158,9 +167,8 @@ function setup(id: string, io: IRoomManager['io'], socketOverrides?: Record<stri
 
 const FILE_DOC_FIELD = 'default'
 
-/** Let a fire-and-forget `void ensureServerSeed(...)` chain settle (mock resolves synchronously). */
-/** Enough turns to drain the fire-and-forget seed chain (shouldSeed → fetch → fence → publish → apply). */
-const SEED_CHAIN_TICKS = 8
+/** Enough turns to drain a fire-and-forget chain (seed, append, persist) through the fake Redis store. */
+const SEED_CHAIN_TICKS = 200
 
 /**
  * An encoded Yjs update shaped like the server seed builder's output: some content in the shared
@@ -215,7 +223,9 @@ function joinSuccessFileId(socket: { emit: ReturnType<typeof vi.fn> }) {
 }
 
 describe('setupWorkspaceFileDocHandlers', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    fakeRedis.backing = createBacking()
+    await initFileDocStore('redis://fake')
     mockFetchFileDocAccess.mockResolvedValue({
       allowed: true,
       status: 200,
@@ -554,12 +564,18 @@ describe('setupWorkspaceFileDocHandlers', () => {
     const { io } = createIo()
     const { handlers } = setup('socket-closing-update', io)
     await handlers[FILE_DOC_EVENTS.JOIN]({ fileId: 'file-1', clientId: 1 })
+    const store = getFileDocStore()
+    const appendToStream = store.publishClientUpdateAndWait.bind(store)
     let finishAppend!: () => void
-    const append = vi.spyOn(getFileDocStore(), 'publishClientUpdateAndWait').mockReturnValueOnce(
-      new Promise<void>((resolve) => {
-        finishAppend = resolve
+    const appendGate = new Promise<void>((resolve) => {
+      finishAppend = resolve
+    })
+    const append = vi
+      .spyOn(store, 'publishClientUpdateAndWait')
+      .mockImplementationOnce(async (...args) => {
+        await appendGate
+        return appendToStream(...args)
       })
-    )
     const edit = new Y.Doc()
     edit.getText(FILE_DOC_FIELD).insert(0, 'accepted before socket close')
     const ack = vi.fn()
@@ -715,27 +731,6 @@ describe('setupWorkspaceFileDocHandlers', () => {
     } finally {
       vi.useRealTimers()
     }
-  })
-
-  it('publishes a re-validated permission only when it changes what the socket last heard', async () => {
-    const { io } = createIo()
-    const { socket, handlers } = setup('socket-sweep', io)
-    await handlers[FILE_DOC_EVENTS.JOIN]({ fileId: 'file-1', clientId: 8 })
-    await handlers[FILE_DOC_EVENTS.MESSAGE](awarenessFrame(8, 'Sweep').frame)
-    const room = { type: ROOM_TYPES.WORKSPACE_FILE_DOC, id: 'file-1' } as const
-    const subscriber = socket as unknown as Parameters<typeof publishRoomPermission>[0]
-    const published = () =>
-      socket.emit.mock.calls
-        .filter(([event]) => event === FILE_DOC_EVENTS.PERMISSION)
-        .map(([, payload]) => (payload as { canWrite: boolean }).canWrite)
-
-    publishRoomPermission(subscriber, room, 'write')
-    publishRoomPermission(subscriber, room, 'write')
-    expect(published()).toEqual([true])
-
-    publishRoomPermission(subscriber, room, 'read')
-    publishRoomPermission(subscriber, room, 'read')
-    expect(published()).toEqual([true, false])
   })
 
   it('applies + fans out an agent-streamed frame (SYNC_NO_PERSIST) but never persists it', async () => {

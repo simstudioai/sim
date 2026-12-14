@@ -6,11 +6,10 @@ import type {
 } from '@/tools/azure_devops/types'
 import {
   azureDevOpsProjectUrl,
-  fetchWorkItemsChunk,
   formatWorkItem,
   WORK_ITEM_LIST_DETAIL_OUTPUT_PROPERTIES,
-  WORK_ITEMS_BATCH_SIZE,
 } from '@/tools/azure_devops/utils'
+import { fetchWorkItemsChunk, WORK_ITEMS_BATCH_SIZE } from '@/tools/azure_devops/work-items.server'
 import { AZURE_DEVOPS_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -20,6 +19,7 @@ export const queryWorkItemsTool: ToolConfig<QueryWorkItemsParams, QueryWorkItems
   description:
     'Execute a WIQL query to search for work items in Azure DevOps and return full field details. Supports flat queries and link queries (FROM WorkItemLinks). Use the top parameter to limit results.',
   version: '1.0.0',
+  effect: 'read',
   oauth: AZURE_DEVOPS_CREDENTIAL_OAUTH,
 
   params: {

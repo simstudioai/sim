@@ -1,3 +1,4 @@
+import { githubPathSegment, githubRepoPath } from '@/tools/github/request-path'
 import type { GetReleaseParams, ReleaseResponse } from '@/tools/github/types'
 import {
   RELEASE_ASSET_OUTPUT_PROPERTIES,
@@ -13,6 +14,7 @@ export const getReleaseTool: ToolConfig<GetReleaseParams, ReleaseResponse> = {
   description:
     'Get detailed information about a specific GitHub release by ID. Returns release metadata including assets and download URLs.',
   version: '1.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -44,7 +46,7 @@ export const getReleaseTool: ToolConfig<GetReleaseParams, ReleaseResponse> = {
 
   request: {
     url: (params) =>
-      `https://api.github.com/repos/${params.owner}/${params.repo}/releases/${params.release_id}`,
+      `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/releases/${githubPathSegment(params.release_id, 'release_id')}`,
     method: 'GET',
     headers: (params) => ({
       Accept: 'application/vnd.github+json',
@@ -122,6 +124,7 @@ export const getReleaseV2Tool: ToolConfig<GetReleaseParams, any> = {
   name: getReleaseTool.name,
   description: getReleaseTool.description,
   version: '2.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
   params: getReleaseTool.params,
   request: getReleaseTool.request,

@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
 import type { OneDriveDeleteResponse, OneDriveToolParams } from '@/tools/onedrive/types'
+import { DRIVE_ID_PARAM, driveItemUrl, requireItemId } from '@/tools/onedrive/utils'
 import type { ToolConfig } from '@/tools/types'
-import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('OneDriveDeleteTool')
 
@@ -10,6 +10,7 @@ export const deleteTool: ToolConfig<OneDriveToolParams, OneDriveDeleteResponse> 
   name: 'Delete File from OneDrive',
   description: 'Delete a file or folder from OneDrive',
   version: '1.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -23,6 +24,7 @@ export const deleteTool: ToolConfig<OneDriveToolParams, OneDriveDeleteResponse> 
       visibility: 'hidden',
       description: 'The access token for the OneDrive API',
     },
+    driveId: DRIVE_ID_PARAM,
     fileId: {
       type: 'string',
       required: true,
@@ -34,7 +36,7 @@ export const deleteTool: ToolConfig<OneDriveToolParams, OneDriveDeleteResponse> 
 
   request: {
     url: (params) => {
-      return `https://graph.microsoft.com/v1.0/me/drive/items/${safeUrlPathSegment(params.fileId ?? '', 'fileId')}`
+      return driveItemUrl(params.driveId, requireItemId(params.fileId))
     },
     method: 'DELETE',
     headers: (params) => ({

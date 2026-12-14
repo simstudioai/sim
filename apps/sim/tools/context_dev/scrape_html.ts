@@ -21,6 +21,7 @@ export const contextDevScrapeHtmlTool: ToolConfig<
   name: 'Context.dev Scrape HTML',
   description: 'Scrape any URL and return the raw HTML content of the page.',
   version: '1.0.0',
+  effect: 'read',
 
   hosting: contextDevHosting<ContextDevScrapeHtmlParams>(),
 
@@ -78,7 +79,7 @@ export const contextDevScrapeHtmlTool: ToolConfig<
       appendParam(url.searchParams, 'includeFrames', params.includeFrames)
       appendParam(url.searchParams, 'maxAgeMs', params.maxAgeMs)
       appendParam(url.searchParams, 'waitForMs', params.waitForMs)
-      appendParam(url.searchParams, 'timeoutMS', params.timeoutMS)
+      appendParam(url.searchParams, 'timeoutOpts[milliseconds]', params.timeoutMS)
       return url.toString()
     },
     headers: (params) => contextDevHeaders(params.apiKey),

@@ -15,7 +15,6 @@ production use needs a Sim Enterprise license key.
 | Data drains | Continuous export of logs and audit events to your own storage or SIEM |
 | PII redaction | Retention policies that mask personal data in stored runs and logs |
 | Security policies | Session lifetime, idle timeout and sign-in rules |
-| Whitelabeling | Your name, logo, colors and links in place of Sim's |
 | Usage monitoring | Spend and usage per member across the organization |
 
 Everything else in this repository, including organizations, members, roles, workspace forks and

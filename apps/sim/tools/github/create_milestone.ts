@@ -1,3 +1,4 @@
+import { githubRepoPath } from '@/tools/github/request-path'
 import { MILESTONE_CREATOR_OUTPUT, MILESTONE_V2_OUTPUT_PROPERTIES } from '@/tools/github/types'
 import { GITHUB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -36,6 +37,7 @@ export const createMilestoneTool: ToolConfig<CreateMilestoneParams, CreateMilest
   name: 'GitHub Create Milestone',
   description: 'Create a milestone in a repository',
   version: '1.0.0',
+  effect: 'write',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -85,7 +87,8 @@ export const createMilestoneTool: ToolConfig<CreateMilestoneParams, CreateMilest
   },
 
   request: {
-    url: (params) => `https://api.github.com/repos/${params.owner}/${params.repo}/milestones`,
+    url: (params) =>
+      `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/milestones`,
     method: 'POST',
     headers: (params) => ({
       Accept: 'application/vnd.github.v3+json',
@@ -156,6 +159,7 @@ export const createMilestoneV2Tool: ToolConfig<CreateMilestoneParams, any> = {
   name: createMilestoneTool.name,
   description: createMilestoneTool.description,
   version: '2.0.0',
+  effect: 'write',
   oauth: GITHUB_CREDENTIAL_OAUTH,
   params: createMilestoneTool.params,
   request: createMilestoneTool.request,

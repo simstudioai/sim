@@ -607,10 +607,7 @@ function WorkflowPreviewContent({
     return (
       <div style={{ height, width }} className={styles.fallback}>
         <div className={styles.fallbackText}>
-          <div className={styles.fallbackTitle}>⚠️ Logged State Not Found</div>
-          <div className={styles.fallbackBody}>
-            This log was migrated from the old system and doesn't contain workflow state data.
-          </div>
+          <div className={styles.fallbackTitle}>Preview not available</div>
         </div>
       </div>
     )

@@ -1,5 +1,5 @@
-import { getPostHogAppBaseUrl } from '@/tools/posthog/utils'
-import type { ToolConfig } from '@/tools/types'
+import { getPostHogAppBaseUrl, postHogPathSegment } from '@/tools/posthog/utils'
+import type { ToolConfig, ToolResponse } from '@/tools/types'
 
 interface PostHogListEventDefinitionsParams {
   projectId: string
@@ -37,13 +37,14 @@ interface PostHogListEventDefinitionsResponse {
 
 export const listEventDefinitionsTool: ToolConfig<
   PostHogListEventDefinitionsParams,
-  PostHogListEventDefinitionsResponse
+  ToolResponse & { output: PostHogListEventDefinitionsResponse }
 > = {
   id: 'posthog_list_event_definitions',
   name: 'PostHog List Event Definitions',
   description:
     'List all event definitions in a PostHog project. Event definitions represent tracked events with metadata like descriptions, tags, and usage statistics.',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'posthog-errors',
 
   params: {
@@ -102,7 +103,7 @@ export const listEventDefinitionsTool: ToolConfig<
       if (params.search) queryParams.append('search', params.search)
 
       const query = queryParams.toString()
-      return `${baseUrl}/api/projects/${params.projectId}/event_definitions/${query ? `?${query}` : ''}`
+      return `${baseUrl}/api/projects/${postHogPathSegment(params.projectId, 'projectId')}/event_definitions/${query ? `?${query}` : ''}`
     },
     method: 'GET',
     headers: (params) => ({
@@ -115,19 +116,22 @@ export const listEventDefinitionsTool: ToolConfig<
     const data = await response.json()
 
     return {
-      count: data.count,
-      next: data.next ?? null,
-      previous: data.previous ?? null,
-      results: data.results.map((event: any) => ({
-        id: event.id,
-        name: event.name,
-        description: event.description || '',
-        tags: event.tags || [],
-        created_at: event.created_at,
-        last_seen_at: event.last_seen_at ?? null,
-        updated_at: event.updated_at,
-        updated_by: event.updated_by ?? null,
-      })),
+      success: true,
+      output: {
+        count: data.count,
+        next: data.next ?? null,
+        previous: data.previous ?? null,
+        results: data.results.map((event: any) => ({
+          id: event.id,
+          name: event.name,
+          description: event.description || '',
+          tags: event.tags || [],
+          created_at: event.created_at,
+          last_seen_at: event.last_seen_at ?? null,
+          updated_at: event.updated_at,
+          updated_by: event.updated_by ?? null,
+        })),
+      },
     }
   },
 

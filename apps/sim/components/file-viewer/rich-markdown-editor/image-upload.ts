@@ -37,7 +37,7 @@ function uploadDecoration({ id, from, label, side }: PendingImageUpload): Decora
         placeholder.className = styles.uploadPlaceholder
         placeholder.dataset.type = 'T060'
         placeholder.setAttribute('role', 'status')
-        placeholder.textContent = `Uploading ${label}…`
+        placeholder.textContent = `Uploading ${label}...`
         const cancel = document.createElement('button')
         cancel.type = 'button'
         cancel.className = styles.uploadCancel

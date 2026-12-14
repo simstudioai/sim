@@ -1,0 +1,176 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
+import type { CursorKey } from '@/lib/api/list-query'
+import {
+  defineAuthorizedOrganizationUseCase,
+  type OrganizationUseCaseContext,
+} from '@/lib/core/application/authorized-organization-use-case'
+import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
+import { loadMeetingReader } from '@/lib/meetings/access'
+import {
+  type MeetingInput,
+  type OrganizationInput,
+  requireEnabled,
+} from '@/lib/meetings/application/inputs'
+import { meetingOperations } from '@/lib/meetings/application/operations'
+import * as recording from '@/lib/meetings/recording'
+import * as repository from '@/lib/meetings/repository'
+import { startSummary } from '@/lib/meetings/summary/start'
+
+/** The name a meeting has until it is given one. */
+function defaultTitle(timeZone: string): string {
+  const when = new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone,
+  }).format(new Date())
+  return `Meeting on ${when}`
+}
+
+export const startMeeting = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.start,
+  authorizeResource: requireEnabled,
+  async execute({
+    input,
+    context,
+  }: OrganizationUseCaseContext<
+    OrganizationInput & {
+      id: string
+      title?: string
+      timeZone: string
+      deviceId: string
+      takeover: boolean
+    }
+  >) {
+    return recording.startRecording(context, {
+      ...input,
+      title: input.title ?? defaultTitle(input.timeZone),
+    })
+  },
+})
+
+export const appendMeetingLines = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.append,
+  authorizeResource: requireEnabled,
+  async execute({
+    input,
+    context,
+  }: OrganizationUseCaseContext<
+    MeetingInput & { lines: recording.TranscriptLine[]; speakers?: recording.LineSpeaker[] }
+  >) {
+    return recording.appendLines(await loadMeetingReader(context), input)
+  },
+})
+
+export const recordMeetingHeartbeat = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.heartbeat,
+  authorizeResource: requireEnabled,
+  async execute({
+    input,
+    context,
+  }: OrganizationUseCaseContext<
+    MeetingInput & { capture: number; status: 'recording' | 'paused' }
+  >) {
+    return recording.heartbeat(context, input)
+  },
+})
+
+/** Deliberately open with meetings turned off, so a recording in progress can be ended. */
+export const stopMeeting = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.stop,
+  async execute({
+    input,
+    context,
+  }: OrganizationUseCaseContext<MeetingInput & { capture: number }>) {
+    const stopped = await recording.stopRecording(context, input)
+    if (stopped.status === 'processing') startSummary(stopped.id)
+    return stopped
+  },
+})
+
+export const resumeMeeting = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.resume,
+  authorizeResource: requireEnabled,
+  async execute({
+    input,
+    context,
+  }: OrganizationUseCaseContext<MeetingInput & { capture: number; deviceId: string }>) {
+    return recording.resumeRecording(await loadMeetingReader(context), input)
+  },
+})
+
+export const listMeetings = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.list,
+  authorizeResource: requireEnabled,
+  async execute({
+    input,
+    context,
+  }: OrganizationUseCaseContext<
+    OrganizationInput & { view: repository.MeetingView; cursorKeys?: CursorKey[] }
+  >) {
+    return repository.listMeetings(context, input)
+  },
+})
+
+export const getMeeting = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.get,
+  authorizeResource: requireEnabled,
+  async execute({ input, context }: OrganizationUseCaseContext<MeetingInput>) {
+    return repository.getMeeting(await loadMeetingReader(context), input.meetingId)
+  },
+})
+
+export const readMeetingTranscript = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.readTranscript,
+  authorizeResource: requireEnabled,
+  async execute({
+    input,
+    context,
+  }: OrganizationUseCaseContext<MeetingInput & { afterSeq?: number }>) {
+    return repository.readTranscript(await loadMeetingReader(context), input)
+  },
+})
+
+export const renameMeeting = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.rename,
+  authorizeResource: requireEnabled,
+  async execute({ input, context }: OrganizationUseCaseContext<MeetingInput & { title: string }>) {
+    await repository.renameMeeting(context, input)
+    return repository.getMeeting(await loadMeetingReader(context), input.meetingId)
+  },
+})
+
+export const deleteMeeting = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.delete,
+  authorizeResource: requireEnabled,
+  async execute({ input, context }: OrganizationUseCaseContext<MeetingInput>) {
+    await repository.deleteMeeting(context, input.meetingId)
+  },
+  /** Leaves out the title, as sharing does: admins read the audit log but cannot open meetings. */
+  projectAudit: ({ input }) => ({
+    action: AuditAction.MEETING_DELETED,
+    resourceType: AuditResourceType.MEETING,
+    resourceId: input.meetingId,
+    description: 'Deleted a meeting',
+  }),
+})
+
+export const restoreMeeting = defineAuthorizedOrganizationUseCase({
+  operation: meetingOperations.restore,
+  authorizeResource: requireEnabled,
+  async execute({ input, context, principal, request }: OrganizationUseCaseContext<MeetingInput>) {
+    const { organizationId, meetingId } = input
+    await repository.restoreMeeting(context, meetingId, (tx) =>
+      recordUseCaseAuditTx(
+        tx,
+        { operation: meetingOperations.restore, organizationId, principal, request },
+        {
+          action: AuditAction.MEETING_RESTORED,
+          resourceType: AuditResourceType.MEETING,
+          resourceId: meetingId,
+          description: 'Restored a deleted meeting',
+        }
+      )
+    )
+    return repository.getMeeting(await loadMeetingReader(context), meetingId)
+  },
+})

@@ -1,3 +1,4 @@
+import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
 import { z } from 'zod'
 import {
   nativeSearchQueriesSchema,
@@ -9,7 +10,6 @@ export {
   type WorkspaceKnowledgeSearchData,
   type WorkspaceKnowledgeSearchResult,
   workspaceKnowledgeSearchDataSchema,
-  workspaceKnowledgeSearchResultSchema,
 } from '@/lib/api/contracts/mothership-assistant-tools'
 
 import {
@@ -20,7 +20,7 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
 import { RESOLVED_SECRET_PROVENANCE_FIELD } from '@/lib/execution/private-tool-metadata'
 import { DEFAULT_RERANKER_MODEL, rerankerModelSchema } from '@/lib/knowledge/reranker-models'
 
-export const knowledgeSearchTagFilterSchema = z.object({
+const knowledgeSearchTagFilterSchema = z.object({
   tagName: z.string(),
   tagSlot: z.string().optional(),
   fieldType: z.enum(['text', 'number', 'date', 'boolean']).optional(),
@@ -29,7 +29,7 @@ export const knowledgeSearchTagFilterSchema = z.object({
   valueTo: z.union([z.string(), z.number()]).optional(),
 })
 
-export const KNOWLEDGE_SEARCH_MODES = ['vector', 'hybrid'] as const
+const KNOWLEDGE_SEARCH_MODES = ['vector', 'hybrid'] as const
 
 /**
  * Shared by the internal and v1 search contracts. Omitted, the workspace's
@@ -42,7 +42,7 @@ export const knowledgeSearchModeSchema = z
   .nullable()
   .transform((val) => val ?? undefined)
 
-export const knowledgeSearchBodySchema = z
+const knowledgeSearchBodySchema = z
   .object({
     knowledgeBaseIds: z.union([
       z.string().min(1, 'Knowledge base ID is required'),
@@ -107,7 +107,7 @@ export const knowledgeSearchBodySchema = z
   )
 export type KnowledgeSearchBody = z.output<typeof knowledgeSearchBodySchema>
 
-export const internalKnowledgeSearchBodySchema = z.intersection(
+const internalKnowledgeSearchBodySchema = z.intersection(
   knowledgeSearchBodySchema,
   z.object({
     workflowId: z.string().optional(),
@@ -116,7 +116,7 @@ export const internalKnowledgeSearchBodySchema = z.intersection(
   })
 )
 
-export const internalKnowledgeSearchResultSchema = z.object({
+const internalKnowledgeSearchResultSchema = z.object({
   documentId: z.string(),
   documentName: z.string().nullable(),
   sourceUrl: z.string().nullable(),
@@ -182,12 +182,19 @@ export { workspaceSearchFiltersSchema }
 
 export type WorkspaceSearchFilters = z.output<typeof workspaceSearchFiltersSchema>
 
-/** Chunks a search asks for at first paint, and once the reader asks for more; both within `topK`'s bound. */
-export const WORKSPACE_KNOWLEDGE_SEARCH_LIMITS = { initial: 20, expanded: 50 } as const
-export type WorkspaceKnowledgeSearchLimit =
-  (typeof WORKSPACE_KNOWLEDGE_SEARCH_LIMITS)[keyof typeof WORKSPACE_KNOWLEDGE_SEARCH_LIMITS]
+/**
+ * The person a live search is limited to: `me` or a normalized email. Checked by refinement
+ * rather than `z.email()` so a tools/list schema built from it carries no long email pattern.
+ */
+export const liveSearchInvolvingSchema = z
+  .string()
+  .transform(normalizeEmail)
+  .refine((value) => value === 'me' || isValidEmailSyntax(value), {
+    message:
+      'involving takes "me" or an email address, not a name. Find the person\'s email first, or search without involving.',
+  })
 
-export const workspaceKnowledgeSearchBodySchema = resourceOwnerSchema
+const workspaceKnowledgeSearchBodySchema = resourceOwnerSchema
   .safeExtend({
     filters: workspaceSearchFiltersSchema.optional(),
     query: z.string().trim().max(2000, 'Query is too long').default(''),

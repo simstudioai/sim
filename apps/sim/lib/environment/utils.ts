@@ -3,16 +3,16 @@ import { db } from '@sim/db'
 import { environment, workspaceEnvironment } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
+import { compareStrings } from '@sim/utils/string'
+import { eq, inArray, type SQLWrapper, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
-import { lockPersonalEnvMap, lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
+import { lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
 import {
   createWorkspaceEnvCredentials,
   getAccessibleEnvCredentials,
   getWorkspaceEnvKeyAdminAccess,
-  syncPersonalEnvCredentialsForUser,
 } from '@/lib/credentials/environment'
 import {
   checkWorkspaceAccess,
@@ -107,47 +107,106 @@ export function invalidateEffectiveDecryptedEnvCache(input: {
   })
 }
 
-/**
- * Get environment variable keys for a user
- * Returns only the variable names, not their values
- */
-export async function getEnvironmentVariableKeys(userId: string): Promise<{
-  variableNames: string[]
-  count: number
-}> {
-  try {
-    const result = await db
-      .select()
-      .from(environment)
-      .where(eq(environment.userId, userId))
-      .limit(1)
-
-    if (!result.length || !result[0].variables) {
-      return {
-        variableNames: [],
-        count: 0,
-      }
-    }
-
-    // Get the keys (variable names) without decrypting values
-    const encryptedVariables = result[0].variables as Record<string, string>
-    const variableNames = Object.keys(encryptedVariables)
-
-    return {
-      variableNames,
-      count: variableNames.length,
-    }
-  } catch (error) {
-    logger.error('Error getting environment variable keys:', error)
-    throw new Error('Failed to get environment variables')
-  }
-}
-
 interface AccessibleEncryptedEnvironment {
   personalEncrypted: Record<string, string>
   workspaceEncrypted: Record<string, string>
   personalOwners: Record<string, string>
   workspaceUnredactedKeys: string[]
+}
+
+type AccessibleEnvCredential = Awaited<ReturnType<typeof getAccessibleEnvCredentials>>[number]
+
+/**
+ * Throws unless the caller may read `workspaceId`, and returns whether they administer it. A
+ * caller that already resolved the access passes it rather than reading it again.
+ */
+async function requireEnvWorkspaceAccess(
+  workspaceId: string,
+  userId: string,
+  workspaceAccess?: WorkspaceAccess
+): Promise<boolean> {
+  const access = workspaceAccess ?? (await checkWorkspaceAccess(workspaceId, userId))
+  // A deleted workspace and a forbidden one need different fixes (stop using the id vs ask for
+  // access), so they throw distinct errors.
+  if (!access.exists) {
+    throw new Error(`Workspace ${workspaceId} does not exist`)
+  }
+  if (!access.hasAccess) {
+    throw new Error(`Access denied to workspace ${workspaceId}`)
+  }
+  return access.canAdmin
+}
+
+/**
+ * What a caller's env credentials grant in a workspace: the workspace keys they may use (every
+ * key for an admin), and for each shared personal key the owner whose stored value it reads (the
+ * caller's own first, then the most recently updated share).
+ */
+function envCredentialGrants(
+  rows: readonly AccessibleEnvCredential[],
+  userId: string,
+  workspaceCanAdmin: boolean
+): { usesWorkspaceKey: (envKey: string) => boolean; personalOwners: Map<string, string> } {
+  const workspaceCredentialKeys = new Set(
+    rows.filter((row) => row.type === 'env_workspace').map((row) => row.envKey)
+  )
+  const personalCredentialRows = rows
+    .filter((row) => row.type === 'env_personal' && row.envOwnerUserId)
+    .sort((a, b) => {
+      const aIsRequester = a.envOwnerUserId === userId
+      const bIsRequester = b.envOwnerUserId === userId
+      if (aIsRequester && !bIsRequester) return -1
+      if (!aIsRequester && bIsRequester) return 1
+      return b.updatedAt.getTime() - a.updatedAt.getTime()
+    })
+
+  const personalOwners = new Map<string, string>()
+  for (const row of personalCredentialRows) {
+    if (!personalOwners.has(row.envKey) && row.envOwnerUserId) {
+      personalOwners.set(row.envKey, row.envOwnerUserId)
+    }
+  }
+  return {
+    usesWorkspaceKey: (envKey) => workspaceCanAdmin || workspaceCredentialKeys.has(envKey),
+    personalOwners,
+  }
+}
+
+/**
+ * The one rule for which env entries a caller may use in a workspace, over stored maps: their own
+ * personal entries; each shared personal key from the owner {@link envCredentialGrants} selects,
+ * when that owner stores a value for it (overriding their own); and the workspace keys the grants
+ * allow. `T` is a ciphertext on the values path and a presence marker on the names path, so both
+ * paths list exactly the same names. That holds because an owner's stored entry counts when it is
+ * non-empty on both paths: the names path drops `''` in SQL (`envNamesOf(…, true)`), and the
+ * values path's `if (stored)` drops it here, since a stored value is never empty ciphertext.
+ */
+function selectGrantedEnvironment<T>(args: {
+  userId: string
+  own: Readonly<Record<string, T>>
+  storedByOwner: ReadonlyMap<string, Readonly<Record<string, T>>>
+  workspace: Readonly<Record<string, T>>
+  grants: ReturnType<typeof envCredentialGrants>
+}): {
+  personal: Record<string, T>
+  workspace: Record<string, T>
+  personalOwners: Record<string, string>
+} {
+  const personal: Record<string, T> = { ...args.own }
+  const personalOwners: Record<string, string> = Object.fromEntries(
+    Object.keys(args.own).map((envKey) => [envKey, args.userId])
+  )
+  for (const [envKey, ownerUserId] of args.grants.personalOwners) {
+    const stored = args.storedByOwner.get(ownerUserId)?.[envKey]
+    if (stored) {
+      personal[envKey] = stored
+      personalOwners[envKey] = ownerUserId
+    }
+  }
+  const workspace = Object.fromEntries(
+    Object.entries(args.workspace).filter(([envKey]) => args.grants.usesWorkspaceKey(envKey))
+  )
+  return { personal, workspace, personalOwners }
 }
 
 /**
@@ -162,23 +221,9 @@ async function loadAccessibleEncryptedEnvironment(
   workspaceId?: string,
   options?: { workspaceAccess?: WorkspaceAccess }
 ): Promise<AccessibleEncryptedEnvironment> {
-  let workspaceCanAdmin = false
-  if (workspaceId) {
-    const access = options?.workspaceAccess ?? (await checkWorkspaceAccess(workspaceId, userId))
-    /**
-     * A workspace that no longer exists and one the caller may not read are different facts
-     * and take different corrections — stop using the id versus ask for access. Collapsing
-     * them sent every deleted-workspace call down the access-denied path, where it read as a
-     * permissions problem nobody could reproduce.
-     */
-    if (!access.exists) {
-      throw new Error(`Workspace ${workspaceId} does not exist`)
-    }
-    if (!access.hasAccess) {
-      throw new Error(`Access denied to workspace ${workspaceId}`)
-    }
-    workspaceCanAdmin = access.canAdmin
-  }
+  const workspaceCanAdmin = workspaceId
+    ? await requireEnvWorkspaceAccess(workspaceId, userId, options?.workspaceAccess)
+    : false
 
   const [personalRows, workspaceRows, accessibleEnvCredentials] = await Promise.all([
     db.select().from(environment).where(eq(environment.userId, userId)).limit(1),
@@ -197,29 +242,8 @@ async function loadAccessibleEncryptedEnvironment(
   const ownPersonalEncrypted: Record<string, string> = (personalRows[0]?.variables as any) || {}
   const allWorkspaceEncrypted: Record<string, string> = (workspaceRows[0]?.variables as any) || {}
 
-  const hasCredentialFiltering = Boolean(workspaceId)
-  const workspaceCredentialKeys = new Set(
-    accessibleEnvCredentials.filter((row) => row.type === 'env_workspace').map((row) => row.envKey)
-  )
-
-  const personalCredentialRows = accessibleEnvCredentials
-    .filter((row) => row.type === 'env_personal' && row.envOwnerUserId)
-    .sort((a, b) => {
-      const aIsRequester = a.envOwnerUserId === userId
-      const bIsRequester = b.envOwnerUserId === userId
-      if (aIsRequester && !bIsRequester) return -1
-      if (!aIsRequester && bIsRequester) return 1
-      return b.updatedAt.getTime() - a.updatedAt.getTime()
-    })
-
-  const selectedPersonalOwners = new Map<string, string>()
-  for (const row of personalCredentialRows) {
-    if (!selectedPersonalOwners.has(row.envKey) && row.envOwnerUserId) {
-      selectedPersonalOwners.set(row.envKey, row.envOwnerUserId)
-    }
-  }
-
-  const ownerUserIds = Array.from(new Set(selectedPersonalOwners.values()))
+  const grants = envCredentialGrants(accessibleEnvCredentials, userId, workspaceCanAdmin)
+  const ownerUserIds = Array.from(new Set(grants.personalOwners.values()))
   const ownerEnvironmentRows =
     ownerUserIds.length > 0
       ? await db
@@ -231,62 +255,91 @@ async function loadAccessibleEncryptedEnvironment(
           .where(inArray(environment.userId, ownerUserIds))
       : []
 
-  const ownerVariablesByUserId = new Map<string, Record<string, string>>(
-    ownerEnvironmentRows.map((row) => [row.userId, (row.variables as Record<string, string>) || {}])
-  )
-
-  let personalEncrypted: Record<string, string> = ownPersonalEncrypted
-  let workspaceEncrypted: Record<string, string> = allWorkspaceEncrypted
-  const personalOwners: Record<string, string> = Object.fromEntries(
-    Object.keys(ownPersonalEncrypted).map((envKey) => [envKey, userId])
-  )
-
-  if (hasCredentialFiltering) {
-    personalEncrypted = { ...ownPersonalEncrypted }
-    for (const [envKey, ownerUserId] of selectedPersonalOwners.entries()) {
-      const ownerVariables = ownerVariablesByUserId.get(ownerUserId)
-      const encryptedValue = ownerVariables?.[envKey]
-      if (encryptedValue) {
-        personalEncrypted[envKey] = encryptedValue
-        personalOwners[envKey] = ownerUserId
-      }
-    }
-
-    workspaceEncrypted = workspaceCanAdmin
-      ? { ...allWorkspaceEncrypted }
-      : Object.fromEntries(
-          Object.entries(allWorkspaceEncrypted).filter(([envKey]) =>
-            workspaceCredentialKeys.has(envKey)
-          )
-        )
-  }
-
+  const granted = selectGrantedEnvironment({
+    userId,
+    own: ownPersonalEncrypted,
+    storedByOwner: new Map(
+      ownerEnvironmentRows.map((row) => [
+        row.userId,
+        (row.variables as Record<string, string>) || {},
+      ])
+    ),
+    workspace: allWorkspaceEncrypted,
+    grants,
+  })
   return {
-    personalEncrypted,
-    workspaceEncrypted,
-    personalOwners,
+    personalEncrypted: granted.personal,
+    workspaceEncrypted: granted.workspace,
+    personalOwners: granted.personalOwners,
     workspaceUnredactedKeys: accessibleEnvCredentials
       .filter((row) => row.type === 'env_workspace' && row.unredacted)
       .map((row) => row.envKey),
   }
 }
 
+/** A stored env map's names as a JSON array, so no value leaves the database. */
+function envNamesOf(variables: SQLWrapper, storedOnly = false) {
+  const stored = storedOnly ? sql` where entry.value <> ''` : sql``
+  return sql<
+    string[]
+  >`coalesce((select json_agg(entry.key) from json_each_text(${variables}) as entry${stored}), '[]')`
+}
+
 /**
- * Lists the effective environment names visible to a caller without decrypting values.
- * This deliberately performs a fresh ACL-aware encrypted lookup instead of populating or
- * reading the short-lived decrypted environment snapshot cache.
+ * The env names a caller may use in a workspace, reading key names only: the same workspace
+ * access, credential grants, and shared-personal stored-value rule as the values path
+ * ({@link selectGrantedEnvironment}), with no ciphertext fetched and no decrypted snapshot cached.
+ * A caller that already resolved the workspace access passes it.
  */
-export async function getEffectiveEnvironmentVariableNames(
+export async function getWorkspaceEnvironmentVariableNames(
   userId: string,
-  workspaceId?: string
+  workspaceId: string,
+  options?: { workspaceAccess?: WorkspaceAccess }
 ): Promise<string[]> {
-  const { personalEncrypted, workspaceEncrypted } = await loadAccessibleEncryptedEnvironment(
+  const workspaceCanAdmin = await requireEnvWorkspaceAccess(
+    workspaceId,
     userId,
-    workspaceId
+    options?.workspaceAccess
   )
-  return [
-    ...new Set([...Object.keys(personalEncrypted), ...Object.keys(workspaceEncrypted)]),
-  ].sort()
+  const [personalRows, workspaceRows, accessibleEnvCredentials] = await Promise.all([
+    db
+      .select({ names: envNamesOf(environment.variables) })
+      .from(environment)
+      .where(eq(environment.userId, userId))
+      .limit(1),
+    db
+      .select({ names: envNamesOf(workspaceEnvironment.variables) })
+      .from(workspaceEnvironment)
+      .where(eq(workspaceEnvironment.workspaceId, workspaceId))
+      .limit(1),
+    getAccessibleEnvCredentials(workspaceId, userId, { isWorkspaceAdmin: workspaceCanAdmin }),
+  ])
+  const grants = envCredentialGrants(accessibleEnvCredentials, userId, workspaceCanAdmin)
+
+  const ownerUserIds = [...new Set(grants.personalOwners.values())]
+  const ownerRows =
+    ownerUserIds.length > 0
+      ? await db
+          .select({ userId: environment.userId, names: envNamesOf(environment.variables, true) })
+          .from(environment)
+          .where(inArray(environment.userId, ownerUserIds))
+      : []
+
+  const granted = selectGrantedEnvironment({
+    userId,
+    own: presenceOf(personalRows[0]?.names),
+    storedByOwner: new Map(ownerRows.map((row) => [row.userId, presenceOf(row.names)])),
+    workspace: presenceOf(workspaceRows[0]?.names),
+    grants,
+  })
+  return [...new Set([...Object.keys(granted.personal), ...Object.keys(granted.workspace)])].sort(
+    compareStrings
+  )
+}
+
+/** Names as a presence map, the names path's stand-in for a stored value. */
+function presenceOf(names: readonly string[] | undefined): Record<string, true> {
+  return Object.fromEntries((names ?? []).map((name) => [name, true as const]))
 }
 
 export interface ResolvedEnvironmentVariable {
@@ -625,99 +678,6 @@ export async function getExecutionEnvironment(
   }
 }
 
-export interface EnvUpsertResult {
-  added: string[]
-  updated: string[]
-}
-
-/**
- * Encrypts and upserts personal environment variables, merging with existing.
- * Only overwrites keys whose decrypted value has actually changed.
- */
-export async function upsertPersonalEnvVars(
-  userId: string,
-  newVars: Record<string, string>
-): Promise<EnvUpsertResult> {
-  const added: string[] = []
-  const updated: string[] = []
-  if (Object.keys(newVars).length === 0) return { added, updated }
-
-  const existingData = await db
-    .select()
-    .from(environment)
-    .where(eq(environment.userId, userId))
-    .limit(1)
-  const existingEncrypted = (existingData[0]?.variables as Record<string, string>) || {}
-
-  const toEncrypt: Record<string, string> = {}
-  for (const [key, newVal] of Object.entries(newVars)) {
-    if (!(key in existingEncrypted)) {
-      toEncrypt[key] = newVal
-      added.push(key)
-    } else {
-      try {
-        const { decrypted } = await decryptSecret(existingEncrypted[key])
-        if (decrypted !== newVal) {
-          toEncrypt[key] = newVal
-          updated.push(key)
-        }
-      } catch {
-        toEncrypt[key] = newVal
-        updated.push(key)
-      }
-    }
-  }
-
-  const newlyEncrypted: Record<string, string> = {}
-  for (const [key, val] of Object.entries(toEncrypt)) {
-    const { encrypted } = await encryptSecret(val)
-    newlyEncrypted[key] = encrypted
-  }
-
-  /**
-   * The read above only decides which values changed; the merge has to be made
-   * against a read taken under the lock, or a key written concurrently is
-   * absent from this map and dropped by the write-back.
-   *
-   * One consequence worth naming: a key whose submitted value already matched
-   * the earlier read is not re-encrypted, so a value written concurrently for
-   * that key now survives instead of being overwritten with the identical
-   * plaintext. `added`/`updated` describe the earlier read and are reporting
-   * only — the keys actually written are exactly the re-encrypted ones.
-   */
-  await db.transaction(async (tx) => {
-    await lockPersonalEnvMap(tx, userId)
-
-    const [currentRow] = await tx
-      .select({ variables: environment.variables })
-      .from(environment)
-      .where(eq(environment.userId, userId))
-      .limit(1)
-    const current = (currentRow?.variables as Record<string, string>) || {}
-    const merged = { ...current, ...newlyEncrypted }
-
-    await tx
-      .insert(environment)
-      .values({
-        id: generateId(),
-        userId,
-        variables: merged,
-        updatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: [environment.userId],
-        set: { variables: merged, updatedAt: new Date() },
-      })
-  })
-
-  invalidateEffectiveDecryptedEnvCache({ userId })
-  await syncPersonalEnvCredentialsForUser({
-    userId,
-  })
-
-  return { added, updated }
-}
-
 /**
  * Encrypts and upserts workspace environment variables, merging with existing.
  */
@@ -804,7 +764,7 @@ export async function upsertWorkspaceEnvVars(
     // Written inside this transaction because a value committed without its
     // credential row cannot be repaired by retrying: the key is in the map by
     // then, so the next attempt reads it as pre-existing and creates nothing.
-    const newKeys = updatedKeys.filter((key) => !(key in existing))
+    const newKeys = updatedKeys.filter((key) => !Object.hasOwn(existing, key))
     await createWorkspaceEnvCredentials({
       workspaceId,
       newKeys,

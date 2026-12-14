@@ -22,6 +22,7 @@ export const contextDevGetBrandByTickerTool: ToolConfig<
   name: 'Context.dev Get Brand by Ticker',
   description: 'Retrieve brand data for a public company by its stock ticker symbol.',
   version: '1.0.0',
+  effect: 'read',
 
   hosting: contextDevHosting<ContextDevGetBrandByTickerParams>(),
 
@@ -79,7 +80,7 @@ export const contextDevGetBrandByTickerTool: ToolConfig<
       appendParam(url.searchParams, 'force_language', params.forceLanguage)
       appendParam(url.searchParams, 'maxSpeed', params.maxSpeed)
       appendParam(url.searchParams, 'maxAgeMs', params.maxAgeMs)
-      appendParam(url.searchParams, 'timeoutMS', params.timeoutMS)
+      appendParam(url.searchParams, 'timeoutOpts[milliseconds]', params.timeoutMS)
       return url.toString()
     },
     headers: (params) => contextDevHeaders(params.apiKey),

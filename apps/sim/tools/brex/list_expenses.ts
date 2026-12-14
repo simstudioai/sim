@@ -26,6 +26,7 @@ export const brexListExpensesTool: ToolConfig<BrexListExpensesParams, BrexListEx
   description:
     'List expenses in the Brex account with optional filters for user, status, payment status, and purchase date range',
   version: '1.0.0',
+  effect: 'read',
   oauth: BREX_CREDENTIAL_OAUTH,
 
   params: {
@@ -53,7 +54,7 @@ export const brexListExpensesTool: ToolConfig<BrexListExpensesParams, BrexListEx
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Comma-separated payment statuses to filter by: NOT_STARTED, PROCESSING, CANCELED, DECLINED, CLEARED, REFUNDING, REFUNDED, CASH_ADVANCE, CREDITED, AWAITING_PAYMENT, SCHEDULED',
+        'Comma-separated payment statuses to filter by: NOT_STARTED, PROCESSING, CANCELED, DECLINED, CLEARED, REFUNDING, REFUNDED, CASH_ADVANCE, CREDITED, AWAITING_PAYMENT, SCHEDULED, HELD',
     },
     purchasedAtStart: {
       type: 'string',

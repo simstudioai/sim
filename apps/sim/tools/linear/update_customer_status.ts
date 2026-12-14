@@ -14,6 +14,7 @@ export const linearUpdateCustomerStatusTool: ToolConfig<
   name: 'Linear Update Customer Status',
   description: 'Update a customer status in Linear',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -95,7 +96,7 @@ export const linearUpdateCustomerStatusTool: ToolConfig<
           mutation CustomerStatusUpdate($id: String!, $input: CustomerStatusUpdateInput!) {
             customerStatusUpdate(id: $id, input: $input) {
               success
-              customerStatus {
+              status {
                 id
                 name
                 description
@@ -132,7 +133,7 @@ export const linearUpdateCustomerStatusTool: ToolConfig<
     return {
       success: result.success,
       output: {
-        customerStatus: result.customerStatus,
+        customerStatus: result.status,
       },
     }
   },

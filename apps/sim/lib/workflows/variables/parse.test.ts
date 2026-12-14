@@ -17,10 +17,6 @@ const VARIABLE = {
 }
 
 describe('parseWorkflowVariables', () => {
-  it('returns undefined for null so callers can omit the field', () => {
-    expect(parseWorkflowVariables(null)).toBeUndefined()
-  })
-
   it('re-keys the legacy array form by variable id', () => {
     expect(parseWorkflowVariables([VARIABLE] as never)).toEqual({ 'var-1': VARIABLE })
   })

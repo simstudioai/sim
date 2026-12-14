@@ -1,12 +1,13 @@
 import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
-import { remapConditionBlockIds } from '@/lib/workflows/condition-ids'
-import { isDynamicHandleSubblock } from '@/lib/workflows/dynamic-handle-topology'
 import {
   type CanonicalModeOverrides,
   resolveCanonicalMode,
-} from '@/lib/workflows/subblocks/visibility'
-import { SYSTEM_SUBBLOCK_IDS, TRIGGER_RUNTIME_SUBBLOCK_IDS } from '@/triggers/constants'
+} from '@sim/workflow-code/catalog/canonical-index'
+import { SYSTEM_SUBBLOCK_IDS } from '@sim/workflow-types/blocks'
+import { remapConditionBlockIds } from '@/lib/workflows/condition-ids'
+import { isDynamicHandleSubblock } from '@/lib/workflows/dynamic-handle-topology'
+import { TRIGGER_RUNTIME_SUBBLOCK_IDS } from '@/triggers/constants'
 
 const logger = createLogger('WorkflowRemapInternalIds')
 
@@ -39,7 +40,7 @@ export function coerceObjectArray(value: unknown): { array: unknown[] | null; wa
   return { array: null, wasString: false }
 }
 
-export function isSystemSubBlockKey(key: string, ids: Set<string> | string[]): boolean {
+function isSystemSubBlockKey(key: string, ids: Set<string> | string[]): boolean {
   const idList = Array.isArray(ids) ? ids : Array.from(ids)
   return idList.some((id) => key === id || key.startsWith(`${id}_`))
 }

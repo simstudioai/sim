@@ -97,7 +97,7 @@ export interface PollingConfigContext {
 }
 
 /** Context for provider-owned routing/config resolution during deployment. */
-export interface DeploymentConfigContext {
+interface DeploymentConfigContext {
   credentialId?: string
   providerConfig: Record<string, unknown>
   requestId: string
@@ -105,7 +105,7 @@ export interface DeploymentConfigContext {
 }
 
 /** Provider-owned updates to the canonical webhook registration. */
-export interface DeploymentConfigResult {
+interface DeploymentConfigResult {
   provider?: string
   providerConfigUpdates?: Record<string, unknown>
   triggerPath?: string | null
@@ -222,7 +222,10 @@ export interface WebhookProviderHandler {
   /** Delete an external webhook subscription during cleanup. Strict outbox cleanup should throw. */
   deleteSubscription?(ctx: DeleteSubscriptionContext): Promise<void>
 
-  /** Configure polling after webhook creation (gmail, outlook, rss, imap). */
+  /**
+   * Configure polling after webhook creation (gmail, outlook, rss, imap). Resolves false only for a
+   * verdict on the account or configuration; an unavailable failure (egress outage) must throw.
+   */
   configurePolling?(ctx: PollingConfigContext): Promise<boolean>
 
   /** Handle verification challenges before webhook lookup (Slack url_verification, WhatsApp hub.verify_token, Teams validationToken). */

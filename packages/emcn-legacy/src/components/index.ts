@@ -77,16 +77,9 @@ export { Label } from './label/label'
 export { Lightbox } from './lightbox/lightbox'
 export {
   Modal,
-  ModalBody,
   ModalClose,
   ModalContent,
   ModalDescription,
-  ModalFooter,
-  ModalHeader,
-  ModalTabs,
-  ModalTabsContent,
-  ModalTabsList,
-  ModalTabsTrigger,
   ModalTrigger,
   useNativeSurfaceOcclusionReady,
 } from './modal/modal'
@@ -95,12 +88,10 @@ export { POPOVER_ANIMATION_CLASSES } from './popover/animation'
 export {
   Popover,
   PopoverAnchor,
-  PopoverBackButton,
   PopoverContent,
   PopoverFolder,
   PopoverItem,
   PopoverScrollArea,
-  PopoverSearch,
   PopoverSection,
   PopoverTrigger,
 } from './popover/popover'
@@ -120,14 +111,12 @@ export { TabStrip } from './tab-strip/tab-strip'
 export {
   Table,
   TableBody,
-  TableCaption,
   TableCell,
-  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
 } from './table/table'
-export { TagInput, type TagItem } from './tag-input/tag-input'
+export { TagInput } from './tag-input/tag-input'
 export { Textarea } from './textarea/textarea'
 export { TimePicker } from './time-picker/time-picker'
 export { ToastProvider, toast, useToast } from './toast/toast'

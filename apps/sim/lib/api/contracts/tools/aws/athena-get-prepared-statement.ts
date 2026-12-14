@@ -5,11 +5,7 @@ import {
   athenaStatementNameSchema,
   athenaWorkGroupSchema,
 } from '@/lib/api/contracts/tools/aws/athena-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const GetPreparedStatementSchema = athenaConnectionSchema.extend({
@@ -28,12 +24,6 @@ export const awsAthenaGetPreparedStatementContract = defineRouteContract({
   body: GetPreparedStatementSchema,
   response: { mode: 'json', schema: GetPreparedStatementResponseSchema },
 })
-export type AwsAthenaGetPreparedStatementRequest = ContractBodyInput<
-  typeof awsAthenaGetPreparedStatementContract
->
 export type AwsAthenaGetPreparedStatementBody = ContractBody<
-  typeof awsAthenaGetPreparedStatementContract
->
-export type AwsAthenaGetPreparedStatementResponse = ContractJsonResponse<
   typeof awsAthenaGetPreparedStatementContract
 >

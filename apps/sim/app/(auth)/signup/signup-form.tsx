@@ -4,13 +4,17 @@ import { Suspense, useRef, useState } from 'react'
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile'
 import { createLogger } from '@sim/logger'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { usePostHog } from 'posthog-js/react'
+import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two-factor'
 import { trackGoogleEvent } from '@/lib/analytics/google'
 import { client, useSession } from '@/lib/auth/client'
-import { DISPOSABLE_EMAIL_ERROR_CODE, DISPOSABLE_EMAIL_MESSAGE } from '@/lib/auth/constants'
+import {
+  ACCESS_RESTRICTED_ERROR_CODE,
+  ACCESS_RESTRICTED_MESSAGE,
+  DISPOSABLE_EMAIL_ERROR_CODE,
+  DISPOSABLE_EMAIL_MESSAGE,
+} from '@/lib/auth/constants'
 import { useTrackingConsent } from '@/lib/consent/tracking-consent'
-import { getEnv, isFalsy } from '@/lib/core/config/env'
-import { isSsoEnabled } from '@/lib/core/config/env-flags'
+import { getEnv } from '@/lib/core/config/env'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
 import { captureEvent } from '@/lib/posthog/client'
@@ -36,6 +40,7 @@ import {
 } from '@/app/(auth)/components'
 import SignupLoading from '@/app/(auth)/signup/loading'
 import { useCaptureWhenReady } from '@/hooks/use-capture-when-ready'
+import { usePostHog } from '@/hooks/use-posthog'
 
 const logger = createLogger('SignupForm')
 
@@ -85,7 +90,7 @@ const validateEmailField = (emailValue: string): string[] => {
 
   const validation = quickValidateEmail(emailValue.trim().toLowerCase())
   if (!validation.isValid) {
-    errors.push(validation.reason || 'Please enter a valid email address.')
+    errors.push(validation.reason || 'Enter a valid email address.')
   }
 
   return errors
@@ -95,9 +100,12 @@ interface SignupFormProps {
   githubAvailable: boolean
   googleAvailable: boolean
   microsoftAvailable: boolean
+  /** Whether `REGISTRATION_MODE` lets new accounts sign up with email/password or email OTP. */
   emailSignupEnabled: boolean
   /** Server-derived: verification is enabled AND a mail provider is configured. */
   emailVerificationEnabled: boolean
+  /** Whether SAML/OIDC single sign-on is enabled for this deployment. */
+  ssoEnabled: boolean
 }
 
 function SignupFormContent({
@@ -106,6 +114,7 @@ function SignupFormContent({
   microsoftAvailable,
   emailSignupEnabled,
   emailVerificationEnabled,
+  ssoEnabled,
 }: SignupFormProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -226,6 +235,7 @@ function SignupFormContent({
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setIsLoading(true)
+    setFormError(null)
 
     const formData = new FormData(e.currentTarget)
     const emailValueRaw = formData.get('email') as string
@@ -259,7 +269,7 @@ function SignupFormContent({
       }
 
       if (trimmedName.length > 100) {
-        setNameErrors(['Name will be truncated to 100 characters. Please shorten your name.'])
+        setNameErrors(['Name must be 100 characters or less.'])
         setShowNameValidationError(true)
         setIsLoading(false)
         return
@@ -276,13 +286,12 @@ function SignupFormContent({
           captureEvent(posthog, 'signup_failed', {
             error_code: 'captcha_client_failure',
           })
-          setFormError('Captcha verification failed. Please try again.')
+          setFormError('Captcha verification failed. Try again.')
           setIsLoading(false)
           return
         }
       }
 
-      setFormError(null)
       const response = await client.signUp.email(
         {
           email: emailValue,
@@ -295,49 +304,44 @@ function SignupFormContent({
           },
           onError: (ctx) => {
             logger.warn('Signup error:', ctx.error)
-            const errorMessage: string[] = ['Failed to create account']
+            const { code, message, status } = ctx.error
 
             let errorCode = 'unknown'
-            if (ctx.error.code?.includes('USER_ALREADY_EXISTS')) {
+            if (code?.includes('USER_ALREADY_EXISTS')) {
               errorCode = 'user_already_exists'
-              setEmailError('An account with this email already exists. Please sign in instead.')
-            } else if (ctx.error.code === DISPOSABLE_EMAIL_ERROR_CODE) {
+              setEmailError('An account with this email already exists. Sign in instead.')
+            } else if (code === DISPOSABLE_EMAIL_ERROR_CODE) {
               errorCode = 'disposable_email'
               setEmailError(DISPOSABLE_EMAIL_MESSAGE)
-            } else if (
-              ctx.error.code?.includes('BAD_REQUEST') ||
-              ctx.error.message?.includes('Email and password sign up is not enabled')
-            ) {
+            } else if (code === ACCESS_RESTRICTED_ERROR_CODE) {
+              errorCode = 'access_restricted'
+              setEmailError(ACCESS_RESTRICTED_MESSAGE)
+            } else if (code === 'EMAIL_PASSWORD_SIGN_UP_DISABLED') {
               errorCode = 'signup_disabled'
-              errorMessage.push('Email signup is currently disabled.')
-              setEmailError(errorMessage[0])
-            } else if (ctx.error.code?.includes('INVALID_EMAIL')) {
+              setEmailError('Email sign-up is disabled.')
+            } else if (code?.includes('INVALID_EMAIL')) {
               errorCode = 'invalid_email'
-              errorMessage.push('Please enter a valid email address.')
-              setEmailError(errorMessage[0])
-            } else if (ctx.error.code?.includes('PASSWORD_TOO_SHORT')) {
+              setEmailError('Enter a valid email address.')
+            } else if (code?.includes('PASSWORD_TOO_SHORT')) {
               errorCode = 'password_too_short'
-              errorMessage.push('Password must be at least 8 characters long.')
-              setPasswordErrors(errorMessage)
+              setPasswordErrors(['Password must be at least 8 characters long.'])
               setShowValidationError(true)
-            } else if (ctx.error.code?.includes('PASSWORD_TOO_LONG')) {
+            } else if (code?.includes('PASSWORD_TOO_LONG')) {
               errorCode = 'password_too_long'
-              errorMessage.push('Password must be less than 128 characters long.')
-              setPasswordErrors(errorMessage)
+              setPasswordErrors(['Password must be less than 128 characters long.'])
               setShowValidationError(true)
-            } else if (ctx.error.code?.includes('network')) {
-              errorCode = 'network_error'
-              errorMessage.push('Network error. Please check your connection and try again.')
-              setPasswordErrors(errorMessage)
-              setShowValidationError(true)
-            } else if (ctx.error.code?.includes('rate limit')) {
+            } else if (code === 'MISSING_RESPONSE' || code === 'VERIFICATION_FAILED') {
+              errorCode = 'captcha_rejected'
+              setFormError('Captcha verification failed. Try again.')
+            } else if (status === 429) {
               errorCode = 'rate_limited'
-              errorMessage.push('Too many requests. Please wait a moment before trying again.')
-              setPasswordErrors(errorMessage)
-              setShowValidationError(true)
+              setFormError('Too many attempts. Wait a moment and try again.')
+            } else if (status === 403 && message) {
+              errorCode = 'forbidden'
+              setFormError(message)
             } else {
-              setPasswordErrors(errorMessage)
-              setShowValidationError(true)
+              if (code?.includes('FAILED_TO_CREATE')) errorCode = 'account_creation_failed'
+              setFormError('Failed to create account. Try again.')
             }
 
             captureEvent(posthog, 'signup_failed', { error_code: errorCode })
@@ -347,6 +351,15 @@ function SignupFormContent({
 
       if (!response || response.error) {
         setIsLoading(false)
+        return
+      }
+
+      const twoFactorChallenge = readTwoFactorChallenge(response.data)
+      if (twoFactorChallenge) {
+        window.location.href = buildTwoFactorPagePath(
+          redirectUrl || DEFAULT_POST_AUTH_ROUTE,
+          twoFactorChallenge
+        )
         return
       }
 
@@ -382,17 +395,24 @@ function SignupFormContent({
       }
     } catch (error) {
       logger.error('Signup error:', error)
+      /** `fetch` rejects with a TypeError when the connection fails. */
+      const isNetworkError = error instanceof TypeError
+      captureEvent(posthog, 'signup_failed', {
+        error_code: isNetworkError ? 'network_error' : 'client_error',
+      })
+      setFormError(
+        isNetworkError
+          ? 'Could not connect. Check your connection and try again.'
+          : 'Something went wrong. Try again.'
+      )
       setIsLoading(false)
     }
   }
 
-  const ssoEnabled = isSsoEnabled
-  const emailEnabled =
-    !isFalsy(getEnv('NEXT_PUBLIC_EMAIL_PASSWORD_SIGNUP_ENABLED')) && emailSignupEnabled
   const hasSocial = githubAvailable || googleAvailable || microsoftAvailable
-  const hasOnlySSO = ssoEnabled && !emailEnabled && !hasSocial
+  const hasOnlySSO = ssoEnabled && !emailSignupEnabled && !hasSocial
   const showBottomSection = hasSocial || (ssoEnabled && !hasOnlySSO)
-  const showDivider = (emailEnabled || hasOnlySSO) && showBottomSection
+  const showDivider = (emailSignupEnabled || hasOnlySSO) && showBottomSection
 
   const nameFieldErrors = showNameValidationError && nameErrors.length > 0 ? nameErrors : []
   const emailHasError = Boolean(emailError) || (showEmailValidationError && emailErrors.length > 0)
@@ -407,11 +427,11 @@ function SignupFormContent({
 
   return (
     <div className='au:flex au:flex-col au:gap-[var(--auth-group-gap)]'>
-      <AuthHeader title='Create an account' description='Get started with Sim.' />
+      <AuthHeader title='Create an account' />
 
-      {!emailEnabled && !hasSocial && !ssoEnabled && (
+      {!emailSignupEnabled && !hasSocial && !ssoEnabled && (
         <AuthFormMessage type='error'>
-          No sign-in methods are enabled. Contact your administrator for access.
+          No sign-in methods are enabled. Contact your admin for access.
         </AuthFormMessage>
       )}
 
@@ -419,7 +439,7 @@ function SignupFormContent({
         <SSOLoginButton callbackURL={redirectUrl || DEFAULT_POST_AUTH_ROUTE} variant='primary' />
       )}
 
-      {emailEnabled && (
+      {emailSignupEnabled && (
         <form onSubmit={onSubmit} className='au:flex au:flex-col au:gap-[var(--auth-group-gap)]'>
           <div className='au:flex au:flex-col au:gap-5'>
             <AuthField htmlFor='name' label='Full name' errors={nameFieldErrors}>
@@ -484,7 +504,7 @@ function SignupFormContent({
 
           <AuthSubmitButton
             loading={isLoading}
-            loadingLabel='Creating account…'
+            loadingLabel='Creating account...'
             disabled={!canSubmit}
           >
             Create account
@@ -517,6 +537,7 @@ export default function SignupPage({
   microsoftAvailable,
   emailSignupEnabled,
   emailVerificationEnabled,
+  ssoEnabled,
 }: SignupFormProps) {
   return (
     <Suspense fallback={<SignupLoading />}>
@@ -526,6 +547,7 @@ export default function SignupPage({
         microsoftAvailable={microsoftAvailable}
         emailSignupEnabled={emailSignupEnabled}
         emailVerificationEnabled={emailVerificationEnabled}
+        ssoEnabled={ssoEnabled}
       />
     </Suspense>
   )

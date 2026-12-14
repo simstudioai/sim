@@ -1,8 +1,7 @@
-import { Section, Text } from '@react-email/components'
+import { Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout } from '@/components/emails/components'
 import { UPGRADE_REASON_COPY, type UpgradeReason } from '@/lib/billing/upgrade-reasons'
-import { getBrandConfig } from '@/ee/whitelabeling'
 
 interface LimitThresholdEmailProps {
   /** `warning` = approaching the limit (~80%); `reached` = at/over the limit. */
@@ -32,35 +31,17 @@ export function LimitThresholdEmail({
   percentUsed,
   upgradeLink,
 }: LimitThresholdEmailProps) {
-  const brand = getBrandConfig()
   const copy = UPGRADE_REASON_COPY[reason]
   const lead = kind === 'reached' ? copy.reachedLead : copy.warningLead
-  const previewText = `${brand.name}: ${lead}`
+  const previewText = `Sim: ${lead}`
 
   return (
-    <EmailLayout preview={previewText} showUnsubscribe={true}>
-      <Text style={baseStyles.greeting}>{userName ? `Hi ${userName},` : 'Hi,'}</Text>
-
+    <EmailLayout preview={previewText} recipientName={userName} showUnsubscribe={true}>
       <Text style={baseStyles.paragraph}>
-        {lead} Upgrade your plan for more {copy.noun}.
+        {lead} Usage is at {usageLabel} of {limitLabel} ({percentUsed}%).
       </Text>
-
-      <Section style={baseStyles.infoBox}>
-        <Text style={baseStyles.infoBoxTitle}>Usage</Text>
-        <Text style={baseStyles.infoBoxList}>
-          {usageLabel} of {limitLabel} used ({percentUsed}%)
-        </Text>
-      </Section>
-
+      <Text style={baseStyles.paragraph}>Upgrade your plan for more {copy.noun}.</Text>
       <EmailButton href={upgradeLink}>Upgrade</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>
-        {kind === 'reached'
-          ? 'One-time notification at 100% usage.'
-          : 'One-time notification at 80% usage.'}
-      </Text>
     </EmailLayout>
   )
 }

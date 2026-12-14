@@ -12,7 +12,7 @@ const BASE64URL_43 = /^[A-Za-z0-9\-_]{43}$/
 const PAIRING_PATTERN =
   /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/
 
-export interface CliAuthRequest {
+interface CliAuthRequest {
   /** Rendezvous handle the CLI polls on; echoed back on approval. */
   request: string
   /** SHA-256 challenge; the CLI proves the matching secret when it polls. */

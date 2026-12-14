@@ -21,13 +21,13 @@ afterEach(() => {
 })
 
 describe('ensureProductionComposeFile', () => {
-  it('fails instead of overwriting local Compose changes', () => {
+  it('refuses to overwrite a managed file edited since sim-setup wrote it', () => {
     const root = tempRoot()
     const composeFile = ensureProductionComposeFile(standaloneContext(root))
     writeFileSync(composeFile, `${readFileSync(composeFile, 'utf8')}\n# local change\n`)
 
     expect(() => ensureProductionComposeFile({ kind: 'standalone', root, existing: true })).toThrow(
-      'has local changes'
+      'was edited after sim-setup installed it'
     )
   })
 })

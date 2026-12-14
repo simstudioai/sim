@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { DialogFooter, DialogHeader } from '@sim/emcn/dialog/parts'
 import { createRoot } from 'react-dom/client'
 import { initializeShellPage, mountShellSurface, shellWindow } from '@/renderer/shell'
@@ -15,7 +16,8 @@ interface ShellDialogProps {
  * default; a long message scrolls while the title and actions stay in view.
  */
 function ShellDialog({ host, configuration }: ShellDialogProps) {
-  const { title, text, buttons, defaultId, cancelId, primaryVariant } = configuration
+  const { title, text, buttons, defaultId, cancelId, primaryVariant, staysOpen } = configuration
+  const [pressed, setPressed] = useState(false)
   const primaryId = buttons.length === 1 ? cancelId : buttons.findIndex((_, i) => i !== cancelId)
   const others = buttons.flatMap((_, i) => (i !== primaryId && i !== cancelId ? [i] : []))
   if (others.length > 1) throw new Error('A shell dialog has at most three buttons')
@@ -66,7 +68,15 @@ function ShellDialog({ host, configuration }: ShellDialogProps) {
         footerStartAction={
           startId === undefined
             ? undefined
-            : { label: buttons[startId], onClick: () => host.respond(startId) }
+            : startId === staysOpen?.button
+              ? {
+                  label: pressed ? staysOpen.pressedLabel : buttons[startId],
+                  onClick: () => {
+                    setPressed(true)
+                    host.respond(startId)
+                  },
+                }
+              : { label: buttons[startId], onClick: () => host.respond(startId) }
         }
       />
     </form>

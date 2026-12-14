@@ -70,17 +70,6 @@ function committedPositionUpdate() {
   }
 }
 
-/** The batch form, which persists with no `commit` flag at all. */
-function _batchPositionUpdate() {
-  return {
-    operationId: 'op-2',
-    operation: 'batch-update-positions',
-    target: 'blocks',
-    timestamp: Date.now(),
-    payload: { updates: [{ id: BLOCK_ID, position: { x: 1, y: 2 } }] },
-  }
-}
-
 function setup(id: string, role: string) {
   const { socket, handlers, toEmit } = createSocket(id)
   setupOperationsHandlers(
@@ -93,7 +82,7 @@ function setup(id: string, role: string) {
 describe('workflow operation ACL', () => {
   beforeEach(() => {
     mockAssertMutable.mockResolvedValue(undefined)
-    mockPersist.mockResolvedValue(undefined)
+    mockPersist.mockResolvedValue({ reconcile: false })
   })
 
   describe('read-only member', () => {

@@ -145,7 +145,7 @@ export const fileViewCommand: AgentCliEngine = {
           { ...attachment, path: reference, source: 'upload' },
           { ...flags, render: true },
           {},
-          runtime.signal
+          runtime
         )
       }
       const resolved = await readWorkspaceFileOrChatUpload(

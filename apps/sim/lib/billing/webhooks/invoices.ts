@@ -1,20 +1,29 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, subscription as subscriptionTable, user, userStats } from '@sim/db/schema'
+import {
+  member,
+  subscriptionSponsorship,
+  subscription as subscriptionTable,
+  user,
+  userStats,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
-import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm'
+import { and, eq, getTableColumns, inArray, isNull, ne, or } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import {
   getEmailSubject,
   renderCreditPurchaseEmail,
   renderPaymentFailedEmail,
 } from '@/components/emails'
+import { hasBillingBlockFor } from '@/lib/billing/core/access'
 import { isSubscriptionOrgScoped } from '@/lib/billing/core/billing'
 import { addCredits, getCreditBalanceForEntity } from '@/lib/billing/credits/balance'
 import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
 import { blockOrgMembers, unblockOrgMembers } from '@/lib/billing/organizations/membership'
+import { addSponsoredTeamCredit } from '@/lib/billing/sponsorships/team-limit'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
+import { getCustomerId } from '@/lib/billing/stripe-payment-method'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import { stripeWebhookIdempotency } from '@/lib/billing/webhooks/idempotency'
@@ -67,6 +76,7 @@ const METADATA_SUBSCRIPTION_INVOICE_TYPES = new Set<string>([
   'overage_billing',
   'overage_threshold_billing',
   'overage_threshold_billing_org',
+  'enterprise_seat_true_up',
 ])
 
 type InvoiceSubscriptionResolutionSource =
@@ -460,24 +470,33 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
   // best-effort and wrapped; the subscription lookup before them is a
   // read, safe to rerun.
   await stripeWebhookIdempotency.executeWithIdempotency('credit-purchase', invoice.id, async () => {
-    await addCredits(entityType, entityId, amount)
+    // A sponsored Team's credit, its pending period's settlement and its limit change together.
+    const sponsoredTeam =
+      entityType === 'organization' && (await addSponsoredTeamCredit(entityId, amount))
+    if (!sponsoredTeam) await addCredits(entityType, entityId, amount)
 
     try {
-      const subscription = await db
-        .select()
-        .from(subscriptionTable)
-        .where(
-          and(
-            eq(subscriptionTable.referenceId, entityId),
-            inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES)
-          )
-        )
-        .limit(1)
+      const subscription = sponsoredTeam
+        ? []
+        : await db
+            .select({ ...getTableColumns(subscriptionTable), sponsorship: subscriptionSponsorship })
+            .from(subscriptionTable)
+            .leftJoin(
+              subscriptionSponsorship,
+              eq(subscriptionSponsorship.subscriptionId, subscriptionTable.id)
+            )
+            .where(
+              and(
+                eq(subscriptionTable.referenceId, entityId),
+                inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES)
+              )
+            )
+            .limit(1)
 
       if (subscription.length > 0) {
         const sub = subscription[0]
         const newCreditBalance = await getCreditBalanceForEntity(entityType, entityId)
-        await setUsageLimitForCredits(entityType, entityId, sub.plan, sub.seats, newCreditBalance)
+        await setUsageLimitForCredits(entityType, entityId, sub, sub.seats, newCreditBalance)
       }
     } catch (limitError) {
       // Limit bump is best-effort. Customer already got credits; if the
@@ -588,6 +607,36 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
 }
 
 /**
+ * Whether the same subscription still has another open, automatically charged invoice that failed:
+ * its renewals and its metadata-linked overage and seat true-up invoices. An open invoice Stripe
+ * has attempted is unpaid, including a charge outside the retry schedule, which counts no
+ * attempts. A Stripe customer can pay for several subscriptions, so invoices for any other one
+ * never hold this one's access.
+ */
+async function hasOtherFailedInvoice(
+  invoice: Stripe.Invoice,
+  stripeSubscriptionId: string
+): Promise<boolean> {
+  const customerId = getCustomerId(invoice.customer)
+  if (!customerId) return false
+  for await (const open of requireStripeClient().invoices.list({
+    customer: customerId,
+    status: 'open',
+    limit: 100,
+  })) {
+    if (
+      open.id !== invoice.id &&
+      open.collection_method === 'charge_automatically' &&
+      (open.attempted || (open.attempt_count ?? 0) > 0) &&
+      resolveInvoiceSubscriptionContext(open).stripeSubscriptionId === stripeSubscriptionId
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
  * Handle invoice payment succeeded webhook.
  * Handles both credit purchases and subscription payments.
  */
@@ -616,9 +665,20 @@ export async function handleInvoicePaymentSucceeded(event: Stripe.Event) {
         const subIsOrgScoped = await isSubscriptionOrgScoped(sub)
 
         const isProrationInvoice = invoice.billing_reason === 'subscription_update'
-        const shouldUnblock = !isProrationInvoice || (invoice.amount_paid ?? 0) > 0
+        const billingBlocked = await hasBillingBlockFor(
+          { type: subIsOrgScoped ? 'organization' : 'user', id: sub.referenceId },
+          'payment_failed'
+        )
+        const paysSomething = !isProrationInvoice || (invoice.amount_paid ?? 0) > 0
+        // A paid invoice restores access only when no other charge is still failing: overage and
+        // seat true-up invoices are separate from renewals, so one can stay unpaid while another
+        // succeeds. An unblocked payer skips the Stripe invoice listing.
+        const otherInvoiceFailing =
+          billingBlocked &&
+          paysSomething &&
+          (await hasOtherFailedInvoice(invoice, resolvedInvoice.stripeSubscriptionId))
 
-        if (shouldUnblock) {
+        if (billingBlocked && paysSomething && !otherInvoiceFailing) {
           if (subIsOrgScoped) {
             await unblockOrgMembers(sub.referenceId, 'payment_failed')
           } else {
@@ -632,12 +692,17 @@ export async function handleInvoicePaymentSucceeded(event: Stripe.Event) {
                 )
               )
           }
-        } else {
-          logger.info('Skipping unblock for zero-amount proration invoice', {
-            invoiceId: invoice.id,
-            billingReason: invoice.billing_reason,
-            amountPaid: invoice.amount_paid,
-          })
+        } else if (billingBlocked) {
+          logger.info(
+            otherInvoiceFailing
+              ? 'Skipping unblock while another invoice is still failing'
+              : 'Skipping unblock for zero-amount proration invoice',
+            {
+              invoiceId: invoice.id,
+              billingReason: invoice.billing_reason,
+              amountPaid: invoice.amount_paid,
+            }
+          )
         }
 
         const entityType = subIsOrgScoped ? 'organization' : 'user'
@@ -673,6 +738,34 @@ export async function handleInvoicePaymentSucceeded(event: Stripe.Event) {
     logger.error('Failed to handle invoice payment succeeded', { eventId: event.id, error })
     throw error
   }
+}
+
+/** Subscription statuses in which Stripe has given up collecting on schedule and holds the debt. */
+const UNPAID_SUBSCRIPTION_STATUSES: ReadonlySet<Stripe.Subscription.Status> = new Set([
+  'past_due',
+  'unpaid',
+])
+
+/**
+ * Whether a failed invoice still holds its payer's access when the event is handled. Webhooks can
+ * arrive late or out of order, so the invoice is read back from Stripe: one paid or voided since
+ * blocks nobody, while one written off as uncollectible is still owed. A metadata-linked invoice (overage, seat true-up) is its own debt and blocks
+ * while open. A plan invoice whose failure Stripe counted no attempt for (a charge made outside
+ * its retry schedule, often one awaiting the customer's authentication) blocks only once Stripe
+ * has put the plan past due; a plan still active keeps its access while the customer completes
+ * the payment.
+ */
+async function isInvoiceStillOwed(
+  invoiceId: string,
+  stripeSubscriptionId: string,
+  isMetadataLinkedDebt: boolean
+): Promise<boolean> {
+  const stripe = requireStripeClient()
+  const current = await stripe.invoices.retrieve(invoiceId)
+  if (current.status === 'paid' || current.status === 'void') return false
+  if (isMetadataLinkedDebt || (current.attempt_count ?? 0) > 0) return true
+  const subscription = await stripe.subscriptions.retrieve(stripeSubscriptionId)
+  return UNPAID_SUBSCRIPTION_STATUSES.has(subscription.status)
 }
 
 /**
@@ -756,55 +849,69 @@ export async function handleInvoicePaymentFailed(event: Stripe.Event) {
           logger.warn('Failed to record payment_failed instrumentation', { auditError })
         }
 
-        if (attemptCount >= 1) {
-          logger.error('Payment failure - blocking users', {
-            customerId,
-            attemptCount,
+        if (
+          !invoice.id ||
+          !(await isInvoiceStillOwed(
+            invoice.id,
+            stripeSubscriptionId,
+            invoiceType !== null && METADATA_SUBSCRIPTION_INVOICE_TYPES.has(invoiceType)
+          ))
+        ) {
+          logger.info('Skipping payment failure block; the invoice is no longer owed', {
             invoiceId: invoice.id,
-            invoiceType: invoiceType ?? 'subscription',
-            resolutionSource,
+            attemptCount,
             stripeSubscriptionId,
           })
+          return
+        }
 
-          if (await isSubscriptionOrgScoped(sub)) {
-            const memberCount = await blockOrgMembers(sub.referenceId, 'payment_failed')
-            logger.info('Blocked org members due to payment failure', {
-              invoiceType: invoiceType ?? 'subscription',
-              memberCount,
-              organizationId: sub.referenceId,
-            })
-          } else {
-            await db
-              .update(userStats)
-              .set({ billingBlocked: true, billingBlockedReason: 'payment_failed' })
-              .where(
-                and(
-                  eq(userStats.userId, sub.referenceId),
-                  or(
-                    ne(userStats.billingBlockedReason, 'dispute'),
-                    isNull(userStats.billingBlockedReason)
-                  )
+        logger.error('Payment failure - blocking users', {
+          customerId,
+          attemptCount,
+          invoiceId: invoice.id,
+          invoiceType: invoiceType ?? 'subscription',
+          resolutionSource,
+          stripeSubscriptionId,
+        })
+
+        if (await isSubscriptionOrgScoped(sub)) {
+          const memberCount = await blockOrgMembers(sub.referenceId, 'payment_failed')
+          logger.info('Blocked org members due to payment failure', {
+            invoiceType: invoiceType ?? 'subscription',
+            memberCount,
+            organizationId: sub.referenceId,
+          })
+        } else {
+          await db
+            .update(userStats)
+            .set({ billingBlocked: true, billingBlockedReason: 'payment_failed' })
+            .where(
+              and(
+                eq(userStats.userId, sub.referenceId),
+                or(
+                  ne(userStats.billingBlockedReason, 'dispute'),
+                  isNull(userStats.billingBlockedReason)
                 )
               )
-            logger.info('Blocked user due to payment failure', {
-              invoiceType: invoiceType ?? 'subscription',
-              userId: sub.referenceId,
-            })
-          }
+            )
+          logger.info('Blocked user due to payment failure', {
+            invoiceType: invoiceType ?? 'subscription',
+            userId: sub.referenceId,
+          })
+        }
 
-          if (attemptCount === 1) {
-            await sendPaymentFailureEmails(sub, invoice, customerId)
-            logger.info('Payment failure email sent on first attempt', {
-              customerId,
-              invoiceId: invoice.id,
-            })
-          } else {
-            logger.info('Skipping payment failure email on retry attempt', {
-              attemptCount,
-              customerId,
-              invoiceId: invoice.id,
-            })
-          }
+        if (attemptCount <= 1) {
+          await sendPaymentFailureEmails(sub, invoice, customerId)
+          logger.info('Payment failure email sent on first attempt', {
+            customerId,
+            invoiceId: invoice.id,
+          })
+        } else {
+          logger.info('Skipping payment failure email on retry attempt', {
+            attemptCount,
+            customerId,
+            invoiceId: invoice.id,
+          })
         }
       }
     )

@@ -291,7 +291,7 @@ const WORKSPACE_KEY_PATTERN = /^workspace\/([a-f0-9-]{36})\/(\d+)-([a-z0-9]+)-(.
  * Check if a key matches workspace file pattern
  * Format: workspace/{workspaceId}/{timestamp}-{random}-{filename}
  */
-export function matchesWorkspaceFilePattern(key: string): boolean {
+function matchesWorkspaceFilePattern(key: string): boolean {
   if (!key || key.startsWith('/api/') || key.startsWith('http')) {
     return false
   }
@@ -1260,7 +1260,7 @@ export function suffixedName(name: string, n: number): string {
 const MAX_CHAT_DISPLAY_NAME_RETRIES = 1000
 
 /** Postgres constraint name for the partial unique index on `(chat_id, display_name)`. */
-export const CHAT_DISPLAY_NAME_INDEX = 'workspace_files_chat_display_name_unique'
+const CHAT_DISPLAY_NAME_INDEX = 'workspace_files_chat_display_name_unique'
 
 /**
  * The first `suffixedName(fileName, n)` free in the chat under {@link CHAT_DISPLAY_NAME_INDEX}.
@@ -1306,7 +1306,7 @@ async function nextFreeChatDisplayName(
  * it addresses another workspace, or it already has a `workspace_files` record
  * the caller does not own as an active chat upload.
  */
-export class WorkspaceFileKeyOwnershipError extends Error {
+class WorkspaceFileKeyOwnershipError extends Error {
   readonly code = 'KEY_NOT_OWNED' as const
   constructor(key: string) {
     super(`Storage key is not available for a chat attachment: ${key}`)
@@ -1532,7 +1532,7 @@ export async function trackChatUpload(
 /**
  * Check if a file with the same name already exists in workspace
  */
-export async function fileExistsInWorkspace(
+async function fileExistsInWorkspace(
   workspaceId: string,
   fileName: string,
   folderId?: string | null
@@ -2486,23 +2486,30 @@ async function listWorkspaceFileCandidates(
 }
 
 /**
- * Live workspace files by id, by storage key, and by reference (resolved as
+ * Live workspace files by id, by storage key, by exact name in any folder (`names`, taken as
+ * written rather than as a VFS path), and by reference (resolved as
  * {@link findListedWorkspaceFiles} resolves it), from one read and one folder-path hydration.
  * `files` holds each match once, oldest upload first. Another workspace's ids and keys, deleted
  * files, chat uploads, and owned files never match.
  */
 export async function lookupActiveWorkspaceFiles(
   workspaceId: string,
-  lookup: { ids: readonly string[]; keys: readonly string[]; references: readonly string[] }
+  lookup: {
+    ids: readonly string[]
+    keys: readonly string[]
+    names?: readonly string[]
+    references: readonly string[]
+  }
 ): Promise<{ files: WorkspaceFileRecord[]; references: Map<string, WorkspaceFileRecord | null> }> {
-  if (lookup.ids.length + lookup.keys.length + lookup.references.length === 0) {
+  const names = new Set(lookup.names)
+  if (lookup.ids.length + lookup.keys.length + names.size + lookup.references.length === 0) {
     return { files: [], references: new Map() }
   }
   const byReference = referenceCandidates(lookup.references)
   const candidates = await listWorkspaceFileCandidates(workspaceId, {
     ids: [...lookup.ids, ...byReference.ids],
     keys: lookup.keys,
-    leafNames: byReference.leafNames,
+    leafNames: [...byReference.leafNames, ...[...names].map(normalizeDisplaySegment)],
   })
   const references = resolveListedReferences(candidates, lookup.references)
   const ids = new Set(lookup.ids)
@@ -2510,7 +2517,8 @@ export async function lookupActiveWorkspaceFiles(
   const resolved = new Set([...references.values()].map((file) => file?.id))
   return {
     files: candidates.filter(
-      (file) => ids.has(file.id) || keys.has(file.key) || resolved.has(file.id)
+      (file) =>
+        ids.has(file.id) || keys.has(file.key) || names.has(file.name) || resolved.has(file.id)
     ),
     references,
   }
@@ -3369,9 +3377,15 @@ export async function renameFileInTx(
 }
 
 /**
- * Soft delete a workspace file.
+ * Soft delete a workspace file. With `expectedContentUpdatedAt`, refuses with
+ * {@link ContentVersionConflictError} when its content was written since, checked under the row lock
+ * the delete takes, so an edit that lands after the caller's read is never deleted with it.
  */
-export async function deleteWorkspaceFile(workspaceId: string, fileId: string): Promise<void> {
+export async function deleteWorkspaceFile(
+  workspaceId: string,
+  fileId: string,
+  options: { expectedContentUpdatedAt?: Date } = {}
+): Promise<void> {
   logger.info(`Deleting workspace file: ${fileId}`)
 
   try {
@@ -3381,26 +3395,39 @@ export async function deleteWorkspaceFile(workspaceId: string, fileId: string): 
     }
     if (fileRecord.deletedAt) return
 
+    const live = and(
+      eq(workspaceFiles.id, fileId),
+      eq(workspaceFiles.workspaceId, workspaceId),
+      eq(workspaceFiles.context, 'workspace'),
+      isNull(workspaceFiles.deletedAt)
+    )
     const [archived] = await db.transaction(async (tx) => {
       await lockWorkspaceProject(tx, workspaceId)
+      const expected = options.expectedContentUpdatedAt
+      if (expected) {
+        const [current] = await tx
+          .select({ contentUpdatedAt: workspaceFiles.contentUpdatedAt })
+          .from(workspaceFiles)
+          .where(live)
+          .for('update')
+          .limit(1)
+        if (current && current.contentUpdatedAt.getTime() !== expected.getTime()) {
+          throw new ContentVersionConflictError(fileId)
+        }
+      }
       return tx
         .update(workspaceFiles)
         .set({ deletedAt: new Date(), updatedAt: new Date() })
-        .where(
-          and(
-            eq(workspaceFiles.id, fileId),
-            eq(workspaceFiles.workspaceId, workspaceId),
-            eq(workspaceFiles.context, 'workspace'),
-            isNull(workspaceFiles.deletedAt)
-          )
-        )
+        .where(live)
         .returning()
     })
     if (!archived) return
 
     logger.info(`Successfully archived workspace file: ${archived.originalName}`)
   } catch (error) {
-    logger.error(`Failed to delete workspace file ${fileId}:`, error)
+    if (!(error instanceof ContentVersionConflictError)) {
+      logger.error(`Failed to delete workspace file ${fileId}:`, error)
+    }
     throw error
   }
 }
@@ -3472,20 +3499,6 @@ export async function purgeCreatedWorkspaceFile(params: {
     reason: 'archive rollback',
   })
   return true
-}
-
-/**
- * Restore a soft-deleted workspace file.
- */
-export interface PermanentlyDeleteWorkspaceFileResult {
-  /** The record as it stood before its row was removed. */
-  file: WorkspaceFileRecord
-  /**
-   * Whether the stored object was removed. `false` means the row is gone but
-   * the object outlived it and is now an orphan for the storage sweep, which is
-   * a recoverable state; the reverse never happens by construction.
-   */
-  objectDeleted: boolean
 }
 
 export async function restoreWorkspaceFile(workspaceId: string, fileId: string): Promise<void> {

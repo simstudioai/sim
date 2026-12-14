@@ -822,6 +822,15 @@ async function handleCloudProxy(
   }
 }
 
+/**
+ * Public assets are pictures. Anything else stored under their keys is served as a download, so an
+ * upload that only claimed to be a picture cannot open as a page from this origin.
+ */
+function publicAssetContentType(filename: string): string {
+  const contentType = getContentType(filename)
+  return contentType.startsWith('image/') ? contentType : 'application/octet-stream'
+}
+
 async function handleCloudProxyPublic(
   cloudKey: string,
   context: StorageContext
@@ -842,7 +851,7 @@ async function handleCloudProxyPublic(
     }
 
     const filename = cloudKey.split('/').pop() || 'download'
-    const contentType = getContentType(filename)
+    const contentType = publicAssetContentType(filename)
 
     logger.info('Public cloud file served', {
       key: cloudKey,
@@ -875,7 +884,7 @@ async function handleLocalFilePublic(filename: string): Promise<NextResponse> {
       MAX_BUFFERED_TRANSFER_BYTES,
       'served file'
     )
-    const contentType = getContentType(filename)
+    const contentType = publicAssetContentType(filename)
 
     logger.info('Public local file served', { filename, size: fileBuffer.length })
 

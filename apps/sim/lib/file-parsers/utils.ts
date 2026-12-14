@@ -26,7 +26,7 @@ export function truncationNotice(detail: string): string {
 }
 
 /** Character encodings {@link decodeTextBuffer} can produce. */
-export type TextEncodingLabel = 'utf-8' | 'utf-16le' | 'utf-16be' | 'windows-1252'
+type TextEncodingLabel = 'utf-8' | 'utf-16le' | 'utf-16be' | 'windows-1252'
 
 export interface DecodedText {
   text: string

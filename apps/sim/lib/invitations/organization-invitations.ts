@@ -178,6 +178,7 @@ export async function createOrganizationInvitation({
   const delivery = await sendInvitationEmail({
     invitationId: pending.invitationId,
     token: pending.token,
+    expiresAt: pending.expiresAt,
     kind: 'organization',
     email: normalizedEmail,
     inviterName: context.inviterName,

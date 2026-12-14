@@ -110,7 +110,7 @@ export interface TokenServiceAccountDescriptor {
    * HTTP auth scheme the pasted token requires at execution time. Defaults to
    * `bearer` (`Authorization: Bearer <token>`); `x-api-token` providers (e.g.
    * Pipedrive) send the token in an `x-api-token` header instead, and the
-   * token route surfaces this so tool header builders can switch schemes.
+   * resolved credential token carries this so tool header builders can switch schemes.
    */
   authStyle?: 'bearer' | 'x-api-token'
   /**
@@ -240,6 +240,7 @@ export const ROOTLY_SERVICE_ACCOUNT_PROVIDER_ID = 'rootly-service-account' as co
 export const RESEND_SERVICE_ACCOUNT_PROVIDER_ID = 'resend-service-account' as const
 export const PAGERDUTY_SERVICE_ACCOUNT_PROVIDER_ID = 'pagerduty-service-account' as const
 export const LEMLIST_SERVICE_ACCOUNT_PROVIDER_ID = 'lemlist-service-account' as const
+export const MONACO_SERVICE_ACCOUNT_PROVIDER_ID = 'monaco-service-account' as const
 export const GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID = 'granola-service-account' as const
 export const GRAIN_SERVICE_ACCOUNT_PROVIDER_ID = 'grain-service-account' as const
 export const FATHOM_SERVICE_ACCOUNT_PROVIDER_ID = 'fathom-service-account' as const
@@ -378,6 +379,7 @@ export type TokenServiceAccountProviderId =
   | typeof RESEND_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof PAGERDUTY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof LEMLIST_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof MONACO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GRAIN_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FATHOM_SERVICE_ACCOUNT_PROVIDER_ID
@@ -1854,6 +1856,27 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     helpText:
       'Create a personal or workspace access token in Grain under Settings > Integrations > API. A personal token has the same access you have in Grain.',
   },
+  [MONACO_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: MONACO_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Monaco',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'mks_...',
+        secret: true,
+        hintPattern: /^mks_/,
+        hintMessage: 'Monaco API keys start with mks_.',
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/monaco',
+    helpText:
+      'Create an API key in Monaco under Settings > API Keys. Monaco shows the key once, so copy it before closing the dialog. The key acts as the user it is tied to, or as the user who created it.',
+    invalidCredentialsHelp:
+      'Monaco rejected this key. Check that it starts with mks_ and has not been deactivated in Settings > API Keys.',
+  },
   [GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID,
     serviceLabel: 'Granola',
@@ -2554,12 +2577,12 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     tokenNoun: 'API key',
     connectNoun: 'API key',
     fields: [
-      { id: 'apiToken', label: 'API key', placeholder: 'Paste your project API key', secret: true },
+      { id: 'apiToken', label: 'API key', placeholder: 'sb_secret_...', secret: true },
       { id: 'domain', label: 'Project ID', placeholder: 'abcdefghijklmnopqrst', secret: false },
     ],
     docsUrl: 'https://docs.sim.ai/integrations/supabase',
     helpText:
-      'Use a key from Project Settings > API Keys. A secret or service_role key bypasses row-level security; an anon or publishable key is limited by your policies.',
+      'Use a secret key (sb_secret_...) from Project Settings > API Keys, or a legacy service_role key. A publishable or anon key works only where your row-level security and storage policies allow, and cannot run Introspect.',
     invalidCredentialsHelp:
       "Supabase rejected this key. Check that it belongs to the project you entered and hasn't been revoked.",
   },

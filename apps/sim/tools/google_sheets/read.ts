@@ -5,7 +5,13 @@ import type {
   GoogleSheetsV2ReadResponse,
   GoogleSheetsV2ToolParams,
 } from '@/tools/google_sheets/types'
-import { appendReadRenderParams, READ_RENDER_PARAMS } from '@/tools/google_sheets/utils'
+import {
+  appendReadRenderParams,
+  DEFAULT_READ_RANGE,
+  MAY_BE_TRUNCATED_OUTPUT,
+  READ_RENDER_PARAMS,
+  reachesDefaultReadEdge,
+} from '@/tools/google_sheets/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -14,6 +20,7 @@ export const readTool: ToolConfig<GoogleSheetsToolParams, GoogleSheetsReadRespon
   name: 'Read from Google Sheets',
   description: 'Read data from a Google Sheets spreadsheet',
   version: '1.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -39,7 +46,7 @@ export const readTool: ToolConfig<GoogleSheetsToolParams, GoogleSheetsReadRespon
       required: false,
       visibility: 'user-or-llm',
       description:
-        'The A1 notation range to read (e.g. "Sheet1!A1:D10", "A1:B5"). Defaults to first sheet A1:Z1000 if not specified.',
+        'The A1 notation range to read (e.g. "Sheet1!A1:D10", "A1:B5"). Defaults to the first sheet\'s A1:Z1000 if not specified; mayBeTruncated then says whether data reached its edge.',
     },
   },
 
@@ -55,8 +62,7 @@ export const readTool: ToolConfig<GoogleSheetsToolParams, GoogleSheetsReadRespon
       // Using A1 notation without a sheet name targets the first sheet (per Sheets API)
       // Keep a generous column/row bound to avoid huge payloads
       if (!params.range) {
-        const defaultRange = 'A1:Z1000'
-        return `https://sheets.googleapis.com/v4/spreadsheets/${safeUrlPathSegment(spreadsheetId, 'spreadsheetId')}/values/${encodeURIComponent(defaultRange)}`
+        return `https://sheets.googleapis.com/v4/spreadsheets/${safeUrlPathSegment(spreadsheetId, 'spreadsheetId')}/values/${encodeURIComponent(DEFAULT_READ_RANGE)}`
       }
 
       // Otherwise, get values from the specified range
@@ -75,7 +81,7 @@ export const readTool: ToolConfig<GoogleSheetsToolParams, GoogleSheetsReadRespon
     },
   },
 
-  transformResponse: async (response: Response) => {
+  transformResponse: async (response: Response, params?: GoogleSheetsToolParams) => {
     const data = await response.json()
 
     // Extract spreadsheet ID from the URL (guard if url is missing)
@@ -101,6 +107,9 @@ export const readTool: ToolConfig<GoogleSheetsToolParams, GoogleSheetsReadRespon
           spreadsheetId: metadata.spreadsheetId,
           spreadsheetUrl: metadata.spreadsheetUrl,
         },
+        ...(params?.range
+          ? {}
+          : { mayBeTruncated: reachesDefaultReadEdge(data.values ?? [], data.majorDimension) }),
       },
     }
 
@@ -109,6 +118,7 @@ export const readTool: ToolConfig<GoogleSheetsToolParams, GoogleSheetsReadRespon
 
   outputs: {
     data: { type: 'json', description: 'Sheet data including range and cell values' },
+    mayBeTruncated: MAY_BE_TRUNCATED_OUTPUT,
     metadata: {
       type: 'json',
       description: 'Spreadsheet metadata including ID and URL',
@@ -122,10 +132,11 @@ export const readTool: ToolConfig<GoogleSheetsToolParams, GoogleSheetsReadRespon
 
 export const readV2Tool: ToolConfig<GoogleSheetsV2ToolParams, GoogleSheetsV2ReadResponse> = {
   id: 'google_sheets_read_v2',
-  assistant: { effect: 'read', version: 1 },
+  assistant: { version: 1 },
   name: 'Read from Google Sheets V2',
   description: 'Read data from a specific sheet in a Google Sheets spreadsheet',
   version: '2.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -156,7 +167,7 @@ export const readV2Tool: ToolConfig<GoogleSheetsV2ToolParams, GoogleSheetsV2Read
       required: false,
       visibility: 'user-or-llm',
       description:
-        'The cell range to read (e.g. "A1:D10"). Defaults to "A1:Z1000" if not specified.',
+        'The cell range to read (e.g. "A1:D10" or "A1:AD5000"). Defaults to "A1:Z1000" if not specified; mayBeTruncated then says whether data reached its edge.',
     },
     ...READ_RENDER_PARAMS,
     filterColumn: {
@@ -204,7 +215,7 @@ export const readV2Tool: ToolConfig<GoogleSheetsV2ToolParams, GoogleSheetsV2Read
         )
       }
 
-      const cellRange = params.cellRange?.trim() || 'A1:Z1000'
+      const cellRange = params.cellRange?.trim() || DEFAULT_READ_RANGE
       const fullRange = `${sheetName}!${cellRange}`
 
       const url = new URL(
@@ -272,12 +283,16 @@ export const readV2Tool: ToolConfig<GoogleSheetsV2ToolParams, GoogleSheetsV2Read
               },
             }
           : {}),
+        ...(params?.cellRange?.trim()
+          ? {}
+          : { mayBeTruncated: reachesDefaultReadEdge(rawValues, data.majorDimension) }),
       },
     }
   },
 
   outputs: {
     sheetName: { type: 'string', description: 'Name of the sheet that was read' },
+    mayBeTruncated: MAY_BE_TRUNCATED_OUTPUT,
     range: { type: 'string', description: 'The range of cells that was read' },
     values: { type: 'array', description: 'The cell values as a 2D array' },
     majorDimension: {

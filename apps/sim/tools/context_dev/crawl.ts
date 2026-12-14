@@ -7,6 +7,7 @@ import {
   contextDevJsonHeaders,
   extractCreditMetadata,
   parseContextDevResponse,
+  timeoutOpts,
 } from '@/tools/context_dev/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -15,6 +16,7 @@ export const contextDevCrawlTool: ToolConfig<ContextDevCrawlParams, ContextDevCr
   name: 'Context.dev Crawl',
   description: 'Crawl an entire website and return each discovered page as clean markdown.',
   version: '1.0.0',
+  effect: 'read',
 
   hosting: contextDevHosting<ContextDevCrawlParams>(),
 
@@ -115,7 +117,7 @@ export const contextDevCrawlTool: ToolConfig<ContextDevCrawlParams, ContextDevCr
       if (params.maxAgeMs != null) body.maxAgeMs = params.maxAgeMs
       if (params.waitForMs != null) body.waitForMs = params.waitForMs
       if (params.stopAfterMs != null) body.stopAfterMs = params.stopAfterMs
-      if (params.timeoutMS != null) body.timeoutMS = params.timeoutMS
+      body.timeoutOpts = timeoutOpts(params.timeoutMS)
       return body
     },
   },

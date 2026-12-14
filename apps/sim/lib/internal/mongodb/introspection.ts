@@ -7,7 +7,7 @@ import type {
   MongoClient,
 } from 'mongodb'
 
-export interface MongodbCollectionInfo {
+interface MongodbCollectionInfo {
   name: string
   type: string
   documentCount: number

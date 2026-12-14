@@ -188,6 +188,7 @@ export function EditorBubbleMenu({
 
   /** A drag selection reveals the bar on release; window-level handlers keep the gate honest. */
   useEffect(() => {
+    if (editor.isDestroyed) return
     const dom = editor.view.dom
     const onPointerDown = () => {
       isPointerDownRef.current = true
@@ -222,6 +223,7 @@ export function EditorBubbleMenu({
   }
 
   useEffect(() => {
+    if (editor.isDestroyed) return
     const dom = editor.view.dom
     const openLinkOnShortcut = (event: KeyboardEvent) => {
       if (!editor.isEditable) return
@@ -272,7 +274,11 @@ export function EditorBubbleMenu({
     editor.commands.focus()
   }
 
-  const { resolveAnchor, appendTo } = useBubbleMenuFloating(editor, scrollContainerRef)
+  const { resolveAnchor, appendTo, menuRef } = useBubbleMenuFloating(
+    editor,
+    scrollContainerRef,
+    bubbleMenuKey
+  )
   const canFocus = useCallback(
     () => hasFormattableSelection(editor, editor.state.selection.from, editor.state.selection.to),
     [editor]
@@ -301,6 +307,7 @@ export function EditorBubbleMenu({
 
   return (
     <BubbleMenu
+      ref={menuRef}
       editor={editor}
       pluginKey={bubbleMenuKey}
       getReferencedVirtualElement={resolveAnchor}

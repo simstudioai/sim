@@ -9,7 +9,6 @@ import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import type { ChatCompletionChunk } from 'openai/resources/chat/completions'
 import type { CompletionUsage } from 'openai/resources/completions'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { openaiCompatToolCallStartChunks } from '@/providers/__fixtures__/openai-compat'
 import type { OpenRouterChatCompletionChunk } from '@/providers/openai-compat/stream-events'
 import {
   createOpenAICompatStreamingToolLoopStream,
@@ -546,7 +545,7 @@ describe('createOpenAICompatStreamingToolLoopStream', () => {
     await expect(collectStream(stream)).rejects.toMatchObject({ name: 'AbortError' })
     expect(createStream).toHaveBeenCalledTimes(1)
     expect(onComplete).toHaveBeenLastCalledWith(
-      expect.objectContaining({ tokens: { input: 5, output: 3, total: 8 } })
+      expect.objectContaining({ tokens: { input: 5, output: 3, cacheRead: 0, total: 8 } })
     )
   })
 
@@ -599,63 +598,6 @@ describe('createOpenAICompatStreamingToolLoopStream', () => {
     )
   })
 
-  it('streams thinking live and assembles tool args from deltas', async () => {
-    let call = 0
-    const createStream = vi.fn(async () => {
-      call += 1
-      if (call === 1) {
-        return (async function* () {
-          yield* openaiCompatToolCallStartChunks as any
-          yield {
-            choices: [
-              {
-                delta: {
-                  tool_calls: [{ index: 0, function: { arguments: '"https://example.com"}' } }],
-                },
-              },
-            ],
-            usage: { prompt_tokens: 4, completion_tokens: 6, total_tokens: 10 },
-          }
-          yield {
-            choices: [{ delta: {}, finish_reason: 'tool_calls' }],
-          }
-        })()
-      }
-      return (async function* () {
-        yield {
-          choices: [{ delta: { content: 'fetched' }, finish_reason: 'stop' }],
-          usage: { prompt_tokens: 5, completion_tokens: 1, total_tokens: 6 },
-        }
-      })()
-    })
-
-    await collectStream(
-      createOpenAICompatStreamingToolLoopStream({
-        providerName: 'Deepseek',
-        request: {
-          model: 'deepseek-chat',
-          apiKey: 'k',
-          messages: [],
-          tools: [
-            { id: 'http_request', name: 'http_request', description: 'd', parameters: {} } as any,
-          ],
-        },
-        basePayload: { model: 'deepseek-chat' },
-        messages: [{ role: 'user', content: 'fetch' }],
-        createStream: createStream as any,
-        logger,
-        timeSegments: [],
-        onComplete: () => {},
-      })
-    )
-
-    expect(mockExecuteTool).toHaveBeenCalledWith(
-      'http_request',
-      { url: 'https://example.com' },
-      expect.not.objectContaining({ skipPostProcess: true })
-    )
-  })
-
   it('finalizes truncated text when finish_reason is length without a tool call', async () => {
     const createStream = vi.fn(async () =>
       (async function* () {
@@ -688,7 +630,7 @@ describe('createOpenAICompatStreamingToolLoopStream', () => {
     expect(onComplete).toHaveBeenCalledWith(
       expect.objectContaining({
         content: 'Truncated answer',
-        tokens: { input: 7, output: 9, total: 16 },
+        tokens: { input: 7, output: 9, cacheRead: 0, total: 16 },
         iterations: 1,
       })
     )

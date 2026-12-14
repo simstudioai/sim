@@ -1,4 +1,5 @@
 import type { OneDriveGetDriveInfoResponse, OneDriveToolParams } from '@/tools/onedrive/types'
+import { DRIVE_ID_PARAM, driveBaseUrl } from '@/tools/onedrive/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const getDriveInfoTool: ToolConfig<OneDriveToolParams, OneDriveGetDriveInfoResponse> = {
@@ -6,6 +7,7 @@ export const getDriveInfoTool: ToolConfig<OneDriveToolParams, OneDriveGetDriveIn
   name: 'Get OneDrive Info',
   description: 'Get information about the OneDrive drive, including storage quota',
   version: '1.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -19,10 +21,11 @@ export const getDriveInfoTool: ToolConfig<OneDriveToolParams, OneDriveGetDriveIn
       visibility: 'hidden',
       description: 'The access token for the OneDrive API',
     },
+    driveId: DRIVE_ID_PARAM,
   },
 
   request: {
-    url: () => 'https://graph.microsoft.com/v1.0/me/drive',
+    url: (params) => driveBaseUrl(params.driveId),
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

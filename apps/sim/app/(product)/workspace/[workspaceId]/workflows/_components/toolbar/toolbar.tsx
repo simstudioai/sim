@@ -320,7 +320,7 @@ function SectionInfo({ description }: SectionInfoProps) {
 
 interface ToolbarSectionProps {
   label: string
-  tooltip: string
+  tooltip?: string
   sectionKey: ToolbarSectionKey
   items: BlockItem[]
   isTrigger: boolean
@@ -356,7 +356,7 @@ const ToolbarSection = memo(function ToolbarSection({
       label={label}
       open={expanded}
       onOpenChange={toggle}
-      actions={<SectionInfo description={tooltip} />}
+      actions={tooltip ? <SectionInfo description={tooltip} /> : undefined}
     >
       {expanded && (
         <div className={styles.items}>
@@ -874,7 +874,6 @@ export const Toolbar = memo(
           />
           <ToolbarSection
             label='Core blocks'
-            tooltip='Core building blocks for agent logic'
             sectionKey='blocks'
             items={filteredBlocks}
             isTrigger={false}
@@ -889,7 +888,7 @@ export const Toolbar = memo(
           {allCustomBlocks.length > 0 && (
             <ToolbarSection
               label='Custom blocks'
-              tooltip='Workflows published as reusable blocks across your organization'
+              tooltip='Workflows published as blocks in your organization'
               sectionKey='customBlocks'
               items={filteredCustomBlocks}
               isTrigger={false}
@@ -904,7 +903,6 @@ export const Toolbar = memo(
           )}
           <ToolbarSection
             label='Integrations'
-            tooltip='Connect agents to external services'
             sectionKey='tools'
             items={filteredTools}
             isTrigger={false}
@@ -921,7 +919,7 @@ export const Toolbar = memo(
               label='Access required'
               initiallyOpen
               actions={
-                <SectionInfo description='Ask your organization admin to enable these blocks for your permission group.' />
+                <SectionInfo description='Ask your organization admin for access to these blocks.' />
               }
             >
               <div className={styles.items}>

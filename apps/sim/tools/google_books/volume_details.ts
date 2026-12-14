@@ -4,6 +4,7 @@ import type {
   GoogleBooksVolumeResponse,
 } from '@/tools/google_books/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const googleBooksVolumeDetailsTool: ToolConfig<
   GoogleBooksVolumeDetailsParams,
@@ -13,6 +14,7 @@ export const googleBooksVolumeDetailsTool: ToolConfig<
   name: 'Google Books Volume Details',
   description: 'Get detailed information about a specific book volume',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     apiKey: {
@@ -51,7 +53,9 @@ export const googleBooksVolumeDetailsTool: ToolConfig<
 
   request: {
     url: (params) => {
-      const url = new URL(`https://www.googleapis.com/books/v1/volumes/${params.volumeId.trim()}`)
+      const url = new URL(
+        `https://www.googleapis.com/books/v1/volumes/${safeUrlPathSegment(params.volumeId, 'volumeId')}`
+      )
       url.searchParams.set('key', params.apiKey.trim())
 
       if (params.projection) {

@@ -23,7 +23,7 @@ export const APP_ENTRY_ROUTE = '/home'
 const SETTINGS_ENTRY_ROUTE = '/workspace?redirect=settings'
 
 /** Workspace id from the last visited route, or null when it carries none. */
-function workspaceIdFromRoute(lastRoute: string | undefined): string | null {
+export function workspaceIdFromRoute(lastRoute: string | undefined): string | null {
   if (isSafeInternalPath(lastRoute)) {
     const match = /^\/workspace\/([^/?#]+)/.exec(lastRoute)
     if (match) {
@@ -33,7 +33,8 @@ function workspaceIdFromRoute(lastRoute: string | undefined): string | null {
   return null
 }
 
-function organizationIdFromRoute(lastRoute: string | undefined): string | null {
+/** Organization id from the last visited route, or null when it carries none. */
+export function organizationIdFromRoute(lastRoute: string | undefined): string | null {
   if (isSafeInternalPath(lastRoute)) {
     const match = /^\/o\/([^/?#]+)/.exec(lastRoute)
     if (match) {
@@ -54,8 +55,8 @@ export function newChatRoute(lastRoute: string | undefined): string {
 }
 
 /**
- * Route for "Settings…": the settings of the workspace or organization the user
- * was last in. Never the app entry, which lands on a page without settings.
+ * Route for "Settings…": the Desktop settings of the workspace or organization the
+ * user was last in. Never the app entry, which lands on a page without settings.
  */
 export function settingsRoute(lastRoute: string | undefined): string {
   const workspaceId = workspaceIdFromRoute(lastRoute)
@@ -63,8 +64,18 @@ export function settingsRoute(lastRoute: string | undefined): string {
     return `/workspace/${workspaceId}/settings/desktop`
   }
   const organizationId = organizationIdFromRoute(lastRoute)
-  if (organizationId) {
-    return `/o/${organizationId}/settings/general`
+  return organizationId ? `/o/${organizationId}/settings/desktop` : SETTINGS_ENTRY_ROUTE
+}
+
+/**
+ * Route for the quick chat window: the web app's compact chat surface (the one the browser
+ * extension's side panel frames), scoped to the workspace or organization the user was last in.
+ */
+export function quickChatRoute(lastRoute: string | undefined): string {
+  const workspaceId = workspaceIdFromRoute(lastRoute)
+  if (workspaceId) {
+    return `/extension/${workspaceId}`
   }
-  return SETTINGS_ENTRY_ROUTE
+  const organizationId = organizationIdFromRoute(lastRoute)
+  return organizationId ? `/extension/o/${organizationId}` : '/extension'
 }

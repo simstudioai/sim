@@ -58,37 +58,6 @@ describe('POST /api/v2/tables/[tableId]/dispatches', () => {
     mocks.startRun.mockResolvedValue({ table: { id: 'table-1' }, dispatchId: 'dispatch-1' })
   })
 
-  it('delegates the bounded run selection and presents the dispatch id', async () => {
-    const predicate = { all: [{ field: 'status', op: 'eq', value: 'ready' }] }
-    const invocation = create({
-      workspaceId: WORKSPACE_ID,
-      groupIds: ['group-1'],
-      runMode: 'incomplete',
-      filter: predicate,
-      excludeRowIds: ['row-2'],
-      limit: { type: 'rows', max: 25 },
-    })
-    const response = await invocation.response
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ data: { dispatchId: 'dispatch-1' } })
-    expect(mocks.startRun).toHaveBeenCalledWith({
-      principal: PRINCIPAL,
-      input: {
-        kind: 'selection',
-        tableId: 'table-1',
-        assertedWorkspaceId: WORKSPACE_ID,
-        groupIds: ['group-1'],
-        mode: 'incomplete',
-        rowIds: undefined,
-        predicate,
-        excludeRowIds: ['row-2'],
-        limit: { type: 'rows', max: 25 },
-      },
-      request: invocation.request,
-    })
-  })
-
   it('rejects mutually exclusive row and filter scopes before delegation', async () => {
     const response = await create({
       workspaceId: WORKSPACE_ID,

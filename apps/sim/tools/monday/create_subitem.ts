@@ -4,6 +4,7 @@ import {
   MONDAY_API_URL,
   mondayHeaders,
   sanitizeNumericId,
+  toGraphqlJsonArg,
 } from '@/tools/monday/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -15,6 +16,7 @@ export const mondayCreateSubitemTool: ToolConfig<
   name: 'Monday Create Subitem',
   description: 'Create a subitem under a parent item on Monday.com',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -58,7 +60,7 @@ export const mondayCreateSubitemTool: ToolConfig<
         `item_name: ${JSON.stringify(params.itemName)}`,
       ]
       if (params.columnValues) {
-        args.push(`column_values: ${JSON.stringify(params.columnValues)}`)
+        args.push(`column_values: ${toGraphqlJsonArg(params.columnValues)}`)
       }
       return {
         query: `mutation { create_subitem(${args.join(', ')}) { id name state board { id } group { id title } column_values { id text value type } created_at updated_at url } }`,

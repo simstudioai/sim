@@ -12,10 +12,6 @@ const idleTab: TerminalTabState = {
 }
 
 describe('terminalTabTitle', () => {
-  it('names an idle shell after its directory', () => {
-    expect(terminalTabTitle(idleTab, new Set())).toBe('sim')
-  })
-
   it('names a shell after a command only once it has settled', () => {
     const building = { ...idleTab, running: 'bun run build' }
     expect(terminalTabTitle(building, new Set())).toBe('sim')

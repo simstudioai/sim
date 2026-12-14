@@ -92,7 +92,7 @@ import { useUploadWorkspaceFile } from '@/hooks/queries/workspace-files'
 import { useFileContentSource } from '@/hooks/use-file-content-source'
 import type { ChatContext } from '@/stores/panel'
 
-const PLACEHOLDER = "Write something, or press '/' for commands…"
+const PLACEHOLDER = "Write something, or press '/' for commands..."
 
 /** The shared extension set of the read-only preview shown while a shared document syncs. */
 const PREVIEW_EXTENSIONS = createMarkdownEditorExtensions({ placeholder: PLACEHOLDER })
@@ -107,13 +107,13 @@ const STREAM_STICK_THRESHOLD_PX = 80
 
 function warnRichMarkdownPasteLimit(reason?: 'paste' | 'formatting') {
   if (reason === 'formatting') {
-    toast.warning('Pasted text kept without automatic formatting', {
-      description: 'Adding that formatting would exceed the rich-text editing limit.',
+    toast.warning('Pasted without automatic formatting', {
+      description: 'The formatted text would be too large for this editor.',
     })
     return
   }
-  toast.warning('Paste is too large for rich-text editing', {
-    description: `Rich-text editing supports up to ${PASTE_RENDER_THRESHOLDS.ENHANCED_TEXT_CHARACTERS.toLocaleString()} characters. Use the source editor for larger documents.`,
+  toast.warning('Paste is too large', {
+    description: `This editor supports up to ${PASTE_RENDER_THRESHOLDS.ENHANCED_TEXT_CHARACTERS.toLocaleString()} characters. Use the source editor for larger documents.`,
   })
 }
 
@@ -606,7 +606,7 @@ function LoadedRichMarkdownEditor({
             fallback ? resolveImageFileFallback(fallback, result.file.url) : undefined
           )
           if (!inserted && !editor.isDestroyed) {
-            toast.info('The image was uploaded to the workspace but was not inserted.')
+            toast.info('The image was uploaded but not inserted.')
           }
         } else {
           removeImageUpload(editor, anchor)
@@ -1253,7 +1253,7 @@ function LoadedRichMarkdownEditor({
           {conflict}
           {needsSource && (
             <InlineNotice
-              message='This document needs source editing to preserve its content or handle its size.'
+              message='Edit this document as source because of its size or content.'
               action={
                 <Button size='sm' onClick={onEditSource}>
                   Edit source

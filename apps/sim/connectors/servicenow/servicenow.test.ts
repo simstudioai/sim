@@ -5,7 +5,6 @@ import { servicenowConnector, shouldIngestKBArticle } from '@/connectors/service
 const INSTANCE_URL = 'https://acme.service-now.com'
 const SYS_ID_A = 'a'.repeat(32)
 const SYS_ID_B = 'b'.repeat(32)
-const _SYS_ID_C = 'c'.repeat(32)
 
 const KB_CONFIG = {
   instanceUrl: INSTANCE_URL,
@@ -29,16 +28,6 @@ function kbRecord(sysId: string, workflowState?: string): Record<string, unknown
     ...(workflowState === undefined ? {} : { workflow_state: field(workflowState) }),
     short_description: field(`Article ${sysId.slice(0, 4)}`),
     text: field(`Body of ${sysId.slice(0, 4)}`),
-  }
-}
-
-/** Builds the same row in the plain-string shape (`display_value` absent/true/false). */
-function _kbRecordPlain(sysId: string, workflowState?: string): Record<string, unknown> {
-  return {
-    sys_id: sysId,
-    ...(workflowState === undefined ? {} : { workflow_state: workflowState }),
-    short_description: `Article ${sysId.slice(0, 4)}`,
-    text: `Body of ${sysId.slice(0, 4)}`,
   }
 }
 

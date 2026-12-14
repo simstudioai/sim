@@ -78,7 +78,7 @@ export interface StoredCredentialGroupPolicyRow {
   document: unknown
 }
 
-export interface CredentialGroupPolicyInvariantViolation {
+interface CredentialGroupPolicyInvariantViolation {
   kind: 'missing' | 'workspace_mismatch' | 'orphan'
   resourceId: string
 }

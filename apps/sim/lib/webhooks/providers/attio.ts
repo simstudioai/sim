@@ -4,6 +4,7 @@ import { hmacSha256Hex } from '@sim/security/hmac'
 import { toError } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import { NextResponse } from 'next/server'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
   getCredentialAccessToken,
   getNotificationUrl,
@@ -11,7 +12,6 @@ import {
 } from '@/lib/webhooks/provider-subscription-utils'
 import { WebhookDeploymentConfigurationError } from '@/lib/webhooks/providers/errors'
 import type {
-  AuthContext,
   DeleteSubscriptionContext,
   EventMatchContext,
   FormatInputContext,
@@ -20,6 +20,7 @@ import type {
   SubscriptionResult,
   WebhookProviderHandler,
 } from '@/lib/webhooks/providers/types'
+import { createHmacVerifier } from '@/lib/webhooks/providers/utils'
 
 const logger = createLogger('WebhookProvider:Attio')
 
@@ -42,36 +43,13 @@ function validateAttioSignature(secret: string, signature: string, body: string)
 }
 
 export const attioHandler: WebhookProviderHandler = {
-  verifyAuth({ webhook, request, rawBody, requestId, providerConfig }: AuthContext) {
-    const secret = providerConfig.webhookSecret as string | undefined
-
-    if (!secret) {
-      logger.debug(
-        `Attio webhook ${webhook.id as string} has no signing secret, skipping signature verification`,
-        { requestId }
-      )
-    } else {
-      const signature = request.headers.get('Attio-Signature')
-
-      if (!signature) {
-        logger.warn('Attio webhook missing signature header', { requestId })
-        return new NextResponse('Unauthorized - Missing Attio signature', {
-          status: 401,
-        })
-      }
-
-      const isValidSignature = validateAttioSignature(secret, signature, rawBody)
-
-      if (!isValidSignature) {
-        logger.warn('Attio signature verification failed', { requestId })
-        return new NextResponse('Unauthorized - Invalid Attio signature', {
-          status: 401,
-        })
-      }
-    }
-
-    return null
-  },
+  verifyAuth: createHmacVerifier({
+    configKey: 'webhookSecret',
+    headerName: 'Attio-Signature',
+    validateFn: validateAttioSignature,
+    providerLabel: 'Attio',
+    requireSecret: true,
+  }),
 
   async matchEvent({ webhook, workflow, body, requestId, providerConfig }: EventMatchContext) {
     const triggerId = providerConfig.triggerId as string | undefined
@@ -105,6 +83,7 @@ export const attioHandler: WebhookProviderHandler = {
 
   async createSubscription({
     webhook: webhookRecord,
+    workflow,
     userId,
     requestId,
   }: SubscriptionContext): Promise<SubscriptionResult | undefined> {
@@ -169,7 +148,7 @@ export const attioHandler: WebhookProviderHandler = {
         },
       }
 
-      const attioResponse = await fetch('https://api.attio.com/v2/webhooks', {
+      const attioResponse = await outboundFetch('https://api.attio.com/v2/webhooks', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -204,27 +183,34 @@ export const attioHandler: WebhookProviderHandler = {
       if (!webhookId) {
         logger.error(
           `Attio webhook created but no webhook_id returned for webhook ${webhookRecord.id}`,
-          { requestId, response: responseBody }
+          { requestId }
         )
         throw new Error('Attio webhook creation succeeded but no webhook ID was returned')
       }
 
       if (!secret) {
-        logger.warn(
-          `Attio webhook created but no secret returned for webhook ${webhookRecord.id}. Signature verification will be skipped.`,
-          { requestId, response: responseBody }
+        logger.error('Attio webhook creation returned no signing secret', {
+          requestId,
+          webhookId: webhookRecord.id,
+        })
+        await attioHandler.deleteSubscription?.({
+          webhook: { ...webhookRecord, providerConfig: { ...config, externalId: webhookId } },
+          workflow,
+          requestId,
+        })
+        throw new Error(
+          'Attio created the webhook but did not return a signing secret, so deliveries could not be verified. Please try again.'
         )
       }
 
       logger.info(`Successfully created webhook in Attio for webhook ${webhookRecord.id}.`, {
         requestId,
         attioWebhookId: webhookId,
-        targetUrl: notificationUrl,
         subscriptionCount: subscriptions.length,
         status: data.status,
       })
 
-      return { providerConfigUpdates: { externalId: webhookId, webhookSecret: secret || '' } }
+      return { providerConfigUpdates: { externalId: webhookId, webhookSecret: secret } }
     } catch (error: unknown) {
       if (error instanceof WebhookDeploymentConfigurationError) throw error
       const message = toError(error).message
@@ -273,7 +259,7 @@ export const attioHandler: WebhookProviderHandler = {
         return
       }
 
-      const attioResponse = await fetch(`https://api.attio.com/v2/webhooks/${externalId}`, {
+      const attioResponse = await outboundFetch(`https://api.attio.com/v2/webhooks/${externalId}`, {
         method: 'DELETE',
         headers: {
           Authorization: `Bearer ${accessToken}`,

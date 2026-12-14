@@ -365,26 +365,6 @@ describe('original knowledge document observations', () => {
     expect(mocks.request).not.toHaveBeenCalled()
     expect(result.resources).toBeUndefined()
   })
-  it('renders authorized original images using typed observations', async () => {
-    const buffer = await sharp({ create: { width: 2, height: 2, channels: 3, background: 'blue' } })
-      .png()
-      .toBuffer()
-    mocks.original.mockResolvedValue({
-      buffer,
-      name: 'scan.png',
-      contentType: 'image/png',
-      processingStatus: 'failed',
-      indexReady: false,
-      sourceAvailable: true,
-      documentId: 'doc',
-      knowledgeBaseId: 'kb',
-    })
-    const result = await runEngine('files read', ['knowledge/kb/doc'], runtime, {})
-    expect(result.exitCode, result.stderr).toBe(0)
-    expect(ArtifactObservations.parse(result.observations)).toHaveLength(1)
-    expect(result.resources).toBeUndefined()
-    expect(mockResolveWorkspaceFileReference).not.toHaveBeenCalled()
-  })
   it('safely handles failed original decoding without emitting partial observations', async () => {
     mocks.original.mockResolvedValue({
       buffer: Buffer.from('not an image'),

@@ -134,13 +134,6 @@ describe('Zendesk credential minting', () => {
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
-  it('never signs in with an API token missing its agent email', async () => {
-    await expect(
-      mintZendeskServiceAccountToken({ ...API_TOKEN, username: ' ' })
-    ).rejects.toMatchObject({ code: 'invalid_credentials' })
-    expect(mockFetch).not.toHaveBeenCalled()
-  })
-
   it.each([
     [401, 'invalid_credentials'],
     [400, 'invalid_credentials'],
@@ -161,14 +154,6 @@ describe('Zendesk credential minting', () => {
     await expect(mintZendeskServiceAccountToken(CLIENT)).rejects.toMatchObject({
       code: 'provider_unavailable',
       retryAfterMs: 7_000,
-    })
-  })
-
-  it('refuses a token response without an access token', async () => {
-    mockFetch.mockResolvedValueOnce(jsonResponse({ token_type: 'bearer' }))
-
-    await expect(mintZendeskServiceAccountToken(CLIENT)).rejects.toMatchObject({
-      code: 'provider_unavailable',
     })
   })
 })

@@ -9,6 +9,7 @@ export const brexGetBudgetTool: ToolConfig<BrexGetBudgetParams, BrexGetBudgetRes
   name: 'Brex Get Budget',
   description: 'Get a Brex budget by its ID',
   version: '1.0.0',
+  effect: 'read',
   oauth: BREX_CREDENTIAL_OAUTH,
 
   params: {
@@ -74,7 +75,7 @@ export const brexGetBudgetTool: ToolConfig<BrexGetBudgetParams, BrexGetBudgetRes
     },
     spendBudgetStatus: {
       type: 'string',
-      description: 'Budget status (ACTIVE, ARCHIVED, DELETED)',
+      description: 'Budget status (ACTIVE, ARCHIVED, DELETED, EXPIRED)',
     },
     limitType: { type: 'string', description: 'Budget limit type (HARD or SOFT)', optional: true },
   },

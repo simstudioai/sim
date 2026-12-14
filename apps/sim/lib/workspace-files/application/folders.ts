@@ -47,7 +47,7 @@ export interface ListWorkspaceFileFoldersInput {
   depth?: number
 }
 
-export interface ListWorkspaceFileFoldersResult {
+interface ListWorkspaceFileFoldersResult {
   folders: WorkspaceFileFolderRecord[]
 }
 
@@ -58,7 +58,7 @@ export interface CreateWorkspaceFileFolderInput {
   path?: string
 }
 
-export interface CreateWorkspaceFileFolderResult {
+interface CreateWorkspaceFileFolderResult {
   folder: WorkspaceFileFolderRecord
 }
 
@@ -68,7 +68,7 @@ export interface EnsureWorkspaceFileFolderPathInput {
   pathSegments: string[]
 }
 
-export interface EnsureWorkspaceFileFolderPathResult {
+interface EnsureWorkspaceFileFolderPathResult {
   /** Id of the deepest folder, or `null` when the path resolves to the root. */
   folderId: string | null
   /**
@@ -88,7 +88,7 @@ export interface UpdateWorkspaceFileFolderInput {
   destinationPath?: string
 }
 
-export interface UpdateWorkspaceFileFolderResult {
+interface UpdateWorkspaceFileFolderResult {
   folder: WorkspaceFileFolderRecord
 }
 
@@ -99,7 +99,7 @@ export interface DeleteWorkspaceFileFolderInput {
   recursive?: boolean
 }
 
-export interface DeleteWorkspaceFileFolderResult {
+interface DeleteWorkspaceFileFolderResult {
   deletedItems: WorkspaceFileArchiveResult
   /** The folder actually deleted, so a path-addressed delete can still be audited by id. */
   folderId?: string

@@ -23,6 +23,11 @@ import {
 import type { BillingContext, BillingEntity } from '@/lib/billing/core/usage-log'
 import { parseWorkflowExecutionTimeoutSeconds } from '@/lib/billing/execution-timeout-defaults'
 import { isEnterprise } from '@/lib/billing/plan-helpers'
+import {
+  billingPolicy,
+  type SponsorshipKind,
+  type UsageCapEnforcement,
+} from '@/lib/billing/subscriptions/policy'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import type { DbOrTx } from '@/lib/db/types'
@@ -39,7 +44,6 @@ import {
 
 export {
   BILLING_ACCOUNT_DECISION_HEADER,
-  BILLING_ACCOUNT_DECISION_HEADER_MAX_BYTES,
   BILLING_ATTRIBUTION_HEADER,
   BILLING_REQUEST_ID_HEADER,
   COPILOT_BILLING_PROTOCOL,
@@ -47,7 +51,7 @@ export {
 }
 export type { CopilotBillingProtocol }
 
-export interface PayerSubscriptionSnapshot {
+interface PayerSubscriptionSnapshot {
   readonly id: string
   readonly referenceId: string
   readonly plan: string
@@ -59,9 +63,14 @@ export interface PayerSubscriptionSnapshot {
   readonly enterpriseReportingPeriodAnchorDate?: string
   readonly enterpriseConcurrencyLimit?: number
   readonly enterpriseWorkflowExecutionTimeoutSeconds?: number
+  /**
+   * The {@link UsageCapEnforcement} mid-run checks give this payer: the plan name alone cannot
+   * tell a sponsorship from a paid plan. Absent in snapshots minted before it existed.
+   */
+  readonly capEnforcement?: UsageCapEnforcement
 }
 
-export interface BillingPeriodSnapshot {
+interface BillingPeriodSnapshot {
   readonly start: string
   readonly end: string
   readonly source?: UsagePeriodSource
@@ -107,6 +116,26 @@ export interface AccountBillingDecision {
    * verdict judges the payer's current one, so the limit can only be under-enforced.
    */
   readonly payerSubscriptionId?: string
+  /**
+   * Whether the payer was on a paid plan outside its trial at admission, the meaning staging gives
+   * it. Written only for pods that predate `payerCapEnforcement` and still read it; removed in
+   * SIM-941. Absent in decisions minted before it existed, which judge by `payerSubscriptionId`
+   * alone.
+   */
+  readonly payerBillsOverage?: boolean
+  /**
+   * The payer's {@link UsageCapEnforcement} at admission. Absent in decisions minted before it
+   * existed, which judge by `payerBillsOverage`.
+   */
+  readonly payerCapEnforcement?: UsageCapEnforcement
+  /**
+   * The payer's plan and status at admission, and the live sponsorship governing it (null when
+   * none), so its usage card needs no read. Absent without a subscription, and in decisions
+   * minted before they existed.
+   */
+  readonly payerPlan?: string
+  readonly payerStatus?: string | null
+  readonly payerSponsorship?: SponsorshipKind | null
 }
 
 export interface ResolveBillingAttributionParams {
@@ -175,6 +204,7 @@ function serializeSubscription(
 
   const { enterpriseConcurrencyLimit, enterpriseWorkflowExecutionTimeoutSeconds } =
     readEnterpriseLimitOverrides(subscription)
+  const { capEnforcement } = billingPolicy(subscription, subscription.sponsorship)
   const billingInterval =
     subscription.billingInterval === 'month' || subscription.billingInterval === 'year'
       ? subscription.billingInterval
@@ -199,6 +229,7 @@ function serializeSubscription(
     ...(enterpriseWorkflowExecutionTimeoutSeconds !== null
       ? { enterpriseWorkflowExecutionTimeoutSeconds }
       : {}),
+    capEnforcement,
   })
 }
 
@@ -367,6 +398,10 @@ export function assertBillingAttributionSnapshot(value: unknown): BillingAttribu
     ) {
       throw new Error('Billing attribution Enterprise reporting-period anchor is invalid')
     }
+    const capEnforcement = subscription.capEnforcement
+    if (capEnforcement !== undefined && capEnforcement !== 'strict' && capEnforcement !== 'none') {
+      throw new Error('Billing attribution cap enforcement is invalid')
+    }
 
     payerSubscription = {
       id: subscription.id,
@@ -384,6 +419,7 @@ export function assertBillingAttributionSnapshot(value: unknown): BillingAttribu
       ...(enterpriseWorkflowExecutionTimeoutSeconds !== undefined
         ? { enterpriseWorkflowExecutionTimeoutSeconds }
         : {}),
+      ...(capEnforcement !== undefined ? { capEnforcement } : {}),
     }
   }
 
@@ -497,7 +533,7 @@ export function attributionMatchesOrganizationScope(
   )
 }
 
-/** Settles exactly the admitted scope, including organization charges replayed from Go's ledger. */
+/** Settles exactly the admitted scope, including organization charges replayed from the worker's ledger. */
 export function requireBillingCallbackAttribution(
   headers: Pick<Headers, 'get'>,
   expected: { actorUserId: string; workspaceId?: string; organizationId?: string }
@@ -596,6 +632,34 @@ function assertAccountBillingDecision(value: unknown): AccountBillingDecision {
   if (payerSubscriptionId !== undefined && !isNonEmptyString(payerSubscriptionId)) {
     throw new Error('Account billing decision must contain a valid payer subscription ID')
   }
+  const payerBillsOverage = value.payerBillsOverage
+  if (payerBillsOverage !== undefined && typeof payerBillsOverage !== 'boolean') {
+    throw new Error('Account billing decision must contain a valid overage flag')
+  }
+  const payerCapEnforcement = value.payerCapEnforcement
+  if (
+    payerCapEnforcement !== undefined &&
+    payerCapEnforcement !== 'strict' &&
+    payerCapEnforcement !== 'none'
+  ) {
+    throw new Error('Account billing decision must contain a valid cap enforcement')
+  }
+
+  const { payerPlan, payerStatus, payerSponsorship } = value
+  if (payerPlan !== undefined && !isNonEmptyString(payerPlan)) {
+    throw new Error('Account billing decision must contain a valid payer plan')
+  }
+  if (payerStatus !== undefined && payerStatus !== null && typeof payerStatus !== 'string') {
+    throw new Error('Account billing decision must contain a valid payer status')
+  }
+  if (
+    payerSponsorship !== undefined &&
+    payerSponsorship !== null &&
+    payerSponsorship !== 'team' &&
+    payerSponsorship !== 'enterprise'
+  ) {
+    throw new Error('Account billing decision must contain a valid payer sponsorship')
+  }
 
   return Object.freeze({
     userId: value.userId,
@@ -609,12 +673,17 @@ function assertAccountBillingDecision(value: unknown): AccountBillingDecision {
       ...(source !== undefined ? { source } : {}),
     }),
     ...(payerSubscriptionId !== undefined ? { payerSubscriptionId } : {}),
+    ...(payerBillsOverage !== undefined ? { payerBillsOverage } : {}),
+    ...(payerCapEnforcement !== undefined ? { payerCapEnforcement } : {}),
+    ...(payerPlan !== undefined ? { payerPlan } : {}),
+    ...(payerStatus !== undefined ? { payerStatus } : {}),
+    ...(payerSponsorship !== undefined ? { payerSponsorship } : {}),
   })
 }
 
 /**
  * Encodes the immutable direct-account payer selected by trusted Sim
- * admission. Go stores and returns this value opaquely.
+ * admission. The worker stores and returns this value opaquely.
  */
 export function serializeAccountBillingDecisionHeader(decision: AccountBillingDecision): string {
   return encodeURIComponent(JSON.stringify(assertAccountBillingDecision(decision)))
@@ -838,7 +907,7 @@ export async function resolveBillingAttribution({
  * organization pays for nothing itself: its owner does, from their personal plan and pool, exactly
  * as for their personal workspaces, so the payer it resolves has no organization.
  */
-export async function resolveOrganizationBillingPayer(organizationId: string) {
+async function resolveOrganizationBillingPayer(organizationId: string) {
   /** The owner, the kind and the subscription are independent reads; none waits on another. */
   const [[owner], payerSubscription] = await Promise.all([
     db
@@ -913,7 +982,7 @@ export function assertBillingAttributionOwner(
  * requests when the workspace is absent from this Sim deployment.
  *
  * Unlike modern attributed-v1/direct-v1 envelopes, this decision is mutable:
- * historical markerless Go allocated its callback billing ID after admission
+ * the retired markerless Go copilot allocated its callback billing ID after admission
  * and returned no payer material, so admission and callback independently
  * resolve current state. Hosted traffic may use this only for explicit
  * legacy-v0 replay; markerless use is confined to local self-hosting.

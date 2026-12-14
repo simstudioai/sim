@@ -1,8 +1,10 @@
+import type { SANDBOX_PROVIDER_IDS } from '@sim/utils/sandbox-references'
 import type { CodePlaceholderRuntimeBinding } from '@/lib/execution/code-placeholders/types'
 import type { DurableSecretProvenance } from '@/lib/execution/durable-secret-provenance'
 import type { CodeLanguage } from '@/lib/execution/languages'
 import type { SandboxBuildError } from '@/lib/execution/remote-sandbox/build-errors'
 import type { SandboxPhaseTimings } from '@/lib/execution/remote-sandbox/phase-timing'
+import type { SessionProcessIdentity } from '@/lib/execution/remote-sandbox/session-process'
 import type { SandboxSpec } from '@/lib/execution/remote-sandbox/spec'
 
 /**
@@ -12,7 +14,7 @@ import type { SandboxSpec } from '@/lib/execution/remote-sandbox/spec'
  */
 export type SandboxKind = 'code' | 'shell' | 'mothership' | 'doc' | 'pi'
 
-export type SandboxProviderId = 'e2b' | 'daytona'
+export type SandboxProviderId = (typeof SANDBOX_PROVIDER_IDS)[number]
 
 /**
  * A sandbox input file. `content` entries are written inline; `url` entries are fetched from inside
@@ -269,6 +271,11 @@ export interface RunCommandOptions {
 export interface SandboxHandle {
   readonly sandboxId: string
   /**
+   * The sandbox pod's IP on the cluster network, for a provider that runs sandboxes as pods in
+   * this deployment's cluster (Kubernetes). The self-check probes it as another sandbox's peer.
+   */
+  readonly podAddress?: string
+  /**
    * Every command this session handle launches honors `verifyCli` inside its own owned process,
    * so a reused session needs no separate verification command.
    */
@@ -515,6 +522,37 @@ export interface SandboxProvider {
    * resolving false when a resume got there first. Callers hold the session's lock.
    */
   killPausedSessionSandbox?(sandbox: PausedSessionSandbox, pausedBeforeMs: number): Promise<boolean>
+  /**
+   * Stops a session command this provider recorded through `recordSandboxProcess`, for a
+   * caller that lost its live handle. Resolves when the sandbox is already gone; throws when
+   * the outcome is unknown so the durable receipt stays unresolved. Providers that never
+   * record session processes omit it.
+   */
+  stopSessionProcess?(process: SessionProcessIdentity, signal: AbortSignal): Promise<void>
+  /**
+   * Deletes a recorded session sandbox, ending every command in it, for a recovery whose stop
+   * could not confirm a command's exit. Resolves once the sandbox can no longer serve the session
+   * (already gone included); throws when that is unconfirmed. Callers hold the session's lock.
+   * Providers that never record session processes omit it.
+   */
+  terminateSessionSandbox?(
+    sandbox: Pick<SessionProcessIdentity, 'sandboxId' | 'sessionKey'>,
+    signal: AbortSignal
+  ): Promise<void>
+  /**
+   * Deletes sandboxes the provider itself would never end: finished ones it keeps around, and
+   * ones past their recorded deadline whose owner died before killing them. Starts no delete after
+   * `deadline` aborts. Providers that reap their own sandboxes omit it.
+   */
+  reapExpiredSandboxes?(deadline: AbortSignal): Promise<ExpiredSandboxSweep>
+}
+
+/** Outcome of one {@link SandboxProvider.reapExpiredSandboxes} sweep. */
+export interface ExpiredSandboxSweep {
+  deleted: number
+  /** Left for the next sweep because the deadline passed first. */
+  deferred: number
+  failed: number
 }
 
 export interface PausedSessionSandbox {

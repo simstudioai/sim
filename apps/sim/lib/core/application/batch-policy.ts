@@ -1,7 +1,7 @@
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 /** The failure that ended a `sequential_best_effort` batch early. */
-export interface BatchTerminalFailure {
+interface BatchTerminalFailure {
   error: unknown
 }
 

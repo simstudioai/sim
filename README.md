@@ -7,15 +7,16 @@
 
 <p align="center">
   <a href="https://deepwiki.com/simstudioai/sim" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/Ask-DeepWiki-E6E6E6?labelColor=C3C3C3&color=E6E6E6" alt="Ask DeepWiki"></a>
+  <a href="https://cursor.com/link/prompt?text=Help%20me%20self-host%20Sim.%20Run%20npx%20sim-setup%2C%20and%20use%20https%3A%2F%2Fdocs.sim.ai%2Fplatform%2Fself-hosting%2Fdocker%20to%20fix%20anything%20that%20fails."><img src="https://img.shields.io/badge/Set%20Up%20with-Cursor-E6E6E6?logo=cursor&logoColor=1A1A1A&labelColor=C3C3C3&color=E6E6E6" alt="Set Up with Cursor"></a>
 </p>
 
 <p align="center">
   <a href="https://sim.ai" target="_blank" rel="noopener noreferrer">
-    <img src="apps/sim/public/static/readme-banner.png" alt="Sim — Integrate, Context, Build, and Monitor AI agents" width="100%"/>
+    <img src="apps/sim/public/static/readme-banner.png" alt="Sim — translates company workflows into background agents" width="100%"/>
   </a>
 </p>
 
-<p align="center">A workspace to build, deploy and manage AI agents and workflows.</p>
+<p align="center">Sim translates company workflows into background agents. It automates the business processes best suited for AI agents. Open source.</p>
 
 ## Quickstart
 
@@ -41,7 +42,7 @@ macOS 12+, Apple Silicon and Intel. See the [desktop docs](https://docs.sim.ai/d
 
 ## Capabilities
 
-- Connect 270+ integrations (5,400+ actions, 520+ triggers) and every major LLM
+- Connect 280+ integrations (5,800+ actions, 530+ triggers) and every major LLM
 - Add Slack, Notion, HubSpot, Salesforce, databases, and more
 - Build agents visually, conversationally, or with code
 - Ingest files, knowledge bases, and structured table data
@@ -49,7 +50,7 @@ macOS 12+, Apple Silicon and Intel. See the [desktop docs](https://docs.sim.ai/d
 
 ## Security and governance
 
-- SOC 2 Type II, ISO 27001, and GDPR: reports and policies are in the [Trust Center](https://trust.sim.ai/)
+- SOC 2 Type II (Security criterion), GDPR, and ISO 27001 certification in progress: reports and policies are in the [Trust Center](https://trust.sim.ai/)
 - [Single sign-on](https://docs.sim.ai/platform/enterprise/sso) with SAML 2.0 or OIDC, including Microsoft Entra ID, Okta, and Google Workspace
 - [SCIM directory provisioning](https://docs.sim.ai/platform/enterprise/scim) from Microsoft Entra ID or Okta
 - [Audit logs](https://docs.sim.ai/platform/enterprise/audit-logs) and [permission groups](https://docs.sim.ai/platform/enterprise/access-control) that restrict models, blocks, and tools by workspace and member
@@ -95,65 +96,19 @@ See the [MCP docs](https://docs.sim.ai/mcp/overview) for other clients and for s
 
 ## Self-hosting
 
-**Requirements:** [Node.js 20+](https://nodejs.org/) and [Docker](https://www.docker.com/).
-
-`npx sim-setup` is an interactive wizard that creates a small `sim/` deployment directory, provisions the database, generates secrets, writes `.env`, connects a Chat API key, and starts the published Sim images with Docker Compose. It does not clone the repository.
-
-When it finishes, open [http://localhost:3000](http://localhost:3000).
-
-Inside a cloned Sim repository, run `bun run sim-setup` to unlock the source-only local development and Kubernetes modes.
-
-Reconfigure an optional capability without rerunning the full wizard:
-
-```bash
-npx sim-setup config
-npx sim-setup add email
-npx sim-setup add storage
-npx sim-setup add sandbox
-npx sim-setup add jobs
-npx sim-setup add cache
-npx sim-setup add knowledge
-npx sim-setup add chat
-npx sim-setup add llm
-npx sim-setup add integration slack
-```
-
-`npx sim-setup config` detects the effective local-dev, Docker Compose, or current-context
-Helm configuration and reports configured, missing, or invalid capabilities and OAuth
-integrations without printing credential values. This is separate from `npx sim-setup status`,
-which reports whether installed services are running and healthy.
-
-Manage your install from its directory:
-
-```bash
-npx sim-setup start | stop | restart   # bring your install up / down / cycle
-npx sim-setup update                   # pull and apply Compose images
-npx sim-setup status                   # what's installed and healthy
-npx sim-setup logs                     # follow logs
-npx sim-setup doctor                   # diagnose configuration problems
-npx sim-setup down                     # remove containers (data kept)
-npx sim-setup reset                    # archive .env and wipe managed data
-```
-
-The setup package detects how you're running and acts accordingly. Use `--dir <path>` to create or manage a deployment somewhere other than `./sim`.
-
-Sim also supports local models via [Ollama](https://ollama.ai) and [vLLM](https://docs.vllm.ai/). See the [self-hosting docs](https://docs.sim.ai/self-hosting/docker) for details.
+`npx sim-setup` needs [Node.js 20+](https://nodejs.org/) and [Docker](https://www.docker.com/). It writes a `sim/` directory with the Compose file and a generated `.env`, connects a Chat API key, and starts Sim at [http://localhost:3000](http://localhost:3000). The [self-hosting guide](https://docs.sim.ai/platform/self-hosting) covers Kubernetes, configuration, local models, and upgrades.
 
 ## Editions
 
 | Edition | What it is | How to get it |
 |---|---|---|
 | **Open source** | Everything in this repository outside `ee/` directories: workflows, Chat's interface, tables, files, knowledge, logs, organizations, roles and workspace forks. Apache-2.0. | Clone it and self-host; no key needed. |
-| **Enterprise** | SSO and SCIM, audit logs, permission controls, data retention and PII redaction, data drains, security policies, whitelabeling and usage monitoring. Source-available under the [Sim Enterprise License](apps/sim/ee/LICENSE): free for development and testing, licensed for production. | Email [ee@sim.ai](mailto:ee@sim.ai) for a license key and set it as `SIM_LICENSE_KEY` ([details](apps/sim/ee/README.md)). On Sim Cloud it comes with the Enterprise plan. |
-| **Sim Chat** | The agent behind Chat runs on Sim's hosted API. It is closed source and not in this repository. | Mint an API key in Sim (sign in at [sim.ai](https://sim.ai), then Settings › Sim Chat), or let `bun run setup` mint one in your browser, and set it as `COPILOT_API_KEY`. |
+| **Enterprise** | SSO and SCIM, audit logs, permission controls, data retention and PII redaction, data drains, security policies and usage monitoring. Source-available under the [Sim Enterprise License](apps/sim/ee/LICENSE): free for development and testing, licensed for production. | Email [ee@sim.ai](mailto:ee@sim.ai) for a license key and set it as `SIM_LICENSE_KEY` ([details](apps/sim/ee/README.md)). On Sim Cloud it comes with the Enterprise plan. |
+| **Sim Chat** | The agent behind Chat runs on Sim's hosted API. It is closed source and not in this repository. | Mint an API key in Sim (sign in at [sim.ai](https://sim.ai), then Settings › Sim Chat), or let `npx sim-setup` mint one in your browser, and set it as `COPILOT_API_KEY`. |
 
 ### Sim Chat API key
 
-`bun run setup` (or `npx sim-setup`) opens your browser, you sign in, and the key is stored for you. To view, create or revoke keys later, open Settings › Sim Chat in Sim, currently at [sim.ai/selfhost/settings/chat-keys](https://sim.ai/selfhost/settings/chat-keys). An agent setting up Sim for you can run `npx sim-setup` the same way.
-
-## Environment Variables
-
-See the [environment variables reference](https://docs.sim.ai/self-hosting/environment-variables) for the full list, or [`apps/sim/.env.example`](apps/sim/.env.example) for defaults.
+`npx sim-setup` opens your browser, you sign in, and the key is stored for you. To view, create or revoke keys later, open Settings › Sim Chat in Sim, currently at [sim.ai/selfhost/settings/chat-keys](https://sim.ai/selfhost/settings/chat-keys). An agent setting up Sim for you can run `npx sim-setup` the same way.
 
 ## Tech Stack
 

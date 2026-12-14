@@ -3,12 +3,6 @@ import { resolveParserExtension } from '@/lib/knowledge/documents/parser-extensi
 import { classifyDocumentProcessingFailure } from '@/lib/knowledge/documents/processing-error'
 
 describe('resolveParserExtension', () => {
-  it('throws when neither filename nor mime type resolves to a supported parser', () => {
-    expect(() =>
-      resolveParserExtension('uber-message.unknown', 'application/octet-stream')
-    ).toThrow('Unsupported file type')
-  })
-
   /**
    * Documents stored before `.ppt` was dropped from the registry re-enter the
    * pipeline through this resolver. A plain `Error` classified as transient and

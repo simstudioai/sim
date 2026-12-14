@@ -26,14 +26,16 @@ query() {
     --arg sha "$GITHUB_SHA" --argjson repo_id "$GITHUB_REPOSITORY_ID" "$@"
 }
 
+# GitHub's filtered run listing can lag a push by minutes, and can briefly return a page that
+# disagrees with its own count: both mean "not listed yet", so poll again rather than fail.
 run_id=''
-deadline=$((SECONDS + 120))
+deadline=$((SECONDS + 600))
 while [ "$SECONDS" -lt "$deadline" ]; do
   response=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs" --method GET \
     -f event=push -f branch="$GITHUB_REF_NAME" -f head_sha="$GITHUB_SHA" -F per_page=100)
   selection=$(query "$provenance
     if (.workflow_runs | type) != \"array\" or .total_count != (.workflow_runs | length)
-    then error(\"Incomplete validation run listing\") else .workflow_runs end
+    then empty else .workflow_runs end
     | map(select(trusted))
     | if length > 1 then error(\"Ambiguous matching push validations\")
       elif length == 1 then .[0] | [.id, .workflow_id] | @tsv
@@ -42,7 +44,7 @@ while [ "$SECONDS" -lt "$deadline" ]; do
     IFS=$'\t' read -r run_id workflow_id <<< "$selection"
     break
   fi
-  sleep 2
+  sleep 10
 done
 
 if [ -z "$run_id" ]; then

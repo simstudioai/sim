@@ -19,7 +19,7 @@ interface SocialLoginButtonsProps {
   microsoftAvailable: boolean
   view: 'login' | 'signup'
   callbackURL?: string
-  ssoEnabled?: boolean
+  ssoEnabled: boolean
   disabled?: boolean
 }
 
@@ -61,13 +61,11 @@ export function SocialLoginButtons({
         callbackURL,
       })
       if (result.error) {
-        throw new Error(
-          result.error.message || `Could not start ${label} sign-in. Please try again.`
-        )
+        throw new Error(result.error.message || `Failed to start ${label} sign-in. Try again.`)
       }
     } catch (err) {
       logger.error(`${label} sign-in failed`, { error: getErrorMessage(err) })
-      setError(getErrorMessage(err, `Could not start ${label} sign-in. Please try again.`))
+      setError(getErrorMessage(err, `Failed to start ${label} sign-in. Try again.`))
     } finally {
       setLoadingProvider(null)
     }
@@ -89,7 +87,7 @@ export function SocialLoginButtons({
               disabled={disabled || loadingProvider !== null}
               onClick={() => signIn(provider, label)}
             >
-              {loadingProvider === provider ? 'Connecting…' : label}
+              {loadingProvider === provider ? 'Connecting...' : label}
             </Chip>
           )
         )}

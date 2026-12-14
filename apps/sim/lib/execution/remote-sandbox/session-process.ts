@@ -5,6 +5,11 @@ export interface SessionProcessIdentity {
   id: string
   sandboxId: string
   sessionKey: string
+  /**
+   * The sandbox provider that launched the command, as its durable receipt records it; absent
+   * on legacy (E2B) receipts. A string, since a receipt may name a provider this release lacks.
+   */
+  providerId?: string
 }
 
 /**

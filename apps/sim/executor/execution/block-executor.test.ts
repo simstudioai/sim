@@ -14,14 +14,17 @@ import { clearLargeValueCacheForTests } from '@/lib/execution/payloads/cache'
 import { createLargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest'
 import { isLargeValueRef } from '@/lib/execution/payloads/large-value-ref'
 import { buildTraceSpans } from '@/lib/logs/execution/trace-spans/trace-spans'
+import { FunctionBlock } from '@/blocks/blocks/function'
+import { getBlock } from '@/blocks/registry'
 import { validateBlockType } from '@/ee/access-control/utils/permission-check'
 import { BlockType, EDGE } from '@/executor/constants'
 import type { DAGNode } from '@/executor/dag/builder'
+import { ChildWorkflowPauseError } from '@/executor/errors/child-pause'
 import { ChildWorkflowError } from '@/executor/errors/child-workflow-error'
 import { BlockExecutor } from '@/executor/execution/block-executor'
 import { ExecutionState } from '@/executor/execution/state'
 import type { BlockHandler, ExecutionContext } from '@/executor/types'
-import { attachTrustedExecutionCost } from '@/executor/utils/errors'
+import { attachErrorOutputs, attachTrustedExecutionCost } from '@/executor/utils/errors'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { VariableResolver } from '@/executor/variables/resolver'
 import type { SerializedBlock, SerializedWorkflow } from '@/serializer/types'
@@ -38,6 +41,13 @@ const blockExecutorBaseLogger =
 if (!blockExecutorBaseLogger) throw new Error('BlockExecutor logger mock was not initialized')
 
 vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+
+/** The Function block's real config, whose declared error outputs every failure writes. */
+const registryGetBlock = vi.mocked(getBlock)
+const stubGetBlock = registryGetBlock.getMockImplementation()
+registryGetBlock.mockImplementation((type: string) =>
+  type === 'function' ? FunctionBlock : stubGetBlock?.(type)
+)
 
 vi.mock('@/lib/uploads', () => uploadsMock)
 
@@ -490,7 +500,7 @@ describe('BlockExecutor', () => {
     expect(thrown.message).toBe(`Function: ${message}`)
     expect(thrown.cause.cause).toBe(databaseError)
     expect(handler.execute).not.toHaveBeenCalled()
-    expect(state.getBlockOutput(block.id)).toEqual({ error: message })
+    expect(state.getBlockOutput(block.id)).toEqual({ error: message, errorMessage: message })
     expect(ctx.blockLogs[0]?.error).toBe(message)
     const surfaced = JSON.stringify([state.getBlockOutput(block.id), ctx.blockLogs])
     expect(surfaced).not.toContain('Failed query')
@@ -529,13 +539,14 @@ describe('BlockExecutor', () => {
     const wrapped = new Error(`Failed to upload file: ${databaseError.message}`, {
       cause: databaseError,
     })
+    attachErrorOutputs(wrapped, { errorMessage: wrapped.message })
     vi.mocked(validateBlockType).mockRejectedValueOnce(wrapped)
     const message = 'An internal error occurred while executing the block. Please try again.'
 
     const thrown = await executor.execute(ctx, createNode(block), block).catch((error) => error)
 
     expect(thrown.message).toBe(`Function: ${message}`)
-    expect(state.getBlockOutput(block.id)).toEqual({ error: message })
+    expect(state.getBlockOutput(block.id)).toEqual({ error: message, errorMessage: message })
     const surfaced = JSON.stringify([thrown.message, state.getBlockOutput(block.id), ctx.blockLogs])
     expect(surfaced).not.toContain('Failed query')
     expect(surfaced).not.toContain('owner-secret-id')
@@ -703,28 +714,43 @@ describe('BlockExecutor', () => {
     for (const leaked of [secret, '__var_', '__sim_']) expect(logged).not.toContain(leaked)
   })
 
-  it('logs an internal child workflow fault with the block and run identity', async () => {
-    const loggerIndex = blockExecutorBaseLogger.withMetadata.mock.results.length
+  it.each([
+    [BlockType.WORKFLOW_INPUT, 'dv-7'],
+    ['custom_block_abc', undefined],
+  ])(
+    'records the child deployment version on a failed %s block only when it is a workflow block',
+    async (blockType, expected) => {
+      const block = { ...createBlock(), metadata: { id: blockType, name: 'Child' } }
+      const state = new ExecutionState()
+      const workflow: SerializedWorkflow = {
+        version: '1',
+        blocks: [block],
+        connections: [],
+        loops: {},
+        parallels: {},
+      }
+      const handler: BlockHandler = {
+        canHandle: () => true,
+        execute: async () => {
+          throw new ChildWorkflowError({
+            message: '"Child" failed: boom',
+            childWorkflowName: 'Child',
+            childDeploymentVersionId: 'dv-7',
+          })
+        },
+      }
+      const executor = new BlockExecutor(
+        [handler],
+        new VariableResolver(workflow, {}, state),
+        {},
+        state
+      )
 
-    await failBlockWith(
-      new ChildWorkflowError({
-        message: '"Child" failed: child load blew up',
-        childWorkflowName: 'Child',
-        cause: new TypeError('child load blew up'),
-      })
-    )
+      await executor.execute(createContext(state), createNode(block), block).catch(() => undefined)
 
-    const [[, logged]] = blockFailureLogsSince(loggerIndex)
-    expect(logged).toEqual(
-      expect.objectContaining({
-        blockId: 'function-block-1',
-        executionId: 'execution-1',
-        workflowId: 'workflow-1',
-        error: '"Child" failed: child load blew up',
-        failureKind: 'internal',
-      })
-    )
-  })
+      expect(state.getBlockOutput(block.id)?.childDeploymentVersionId).toBe(expected)
+    }
+  )
 
   it('does not soft-succeed non-agent blocks on user AbortError', async () => {
     const block = createBlock()
@@ -1529,6 +1555,7 @@ describe('BlockExecutor retry', () => {
     expect(execute).toHaveBeenCalledTimes(3)
     expect(ctx.blockLogs[0]?.output).toEqual({
       error: 'provider unavailable',
+      errorMessage: 'provider unavailable',
       cost: { input: 0, output: 0, total: 0.375 },
     })
 
@@ -1569,6 +1596,39 @@ describe('BlockExecutor retry', () => {
     expect(execute).toHaveBeenCalledTimes(3)
     expect(ctx.blockLogs[0]?.errorHandled).toBe(true)
     expect(output).toMatchObject({ error: expect.stringContaining('down') })
+  })
+
+  it("routes a call to the caller's error port when the called workflow refused to pause", async () => {
+    const block = createBlock()
+    const refusal = new ChildWorkflowError({
+      message: 'child failed',
+      childWorkflowName: 'Offboard',
+      cause: new ChildWorkflowPauseError('Approve'),
+    })
+    const state = new ExecutionState()
+    const ctx = createContext(state)
+    const executor = buildExecutor(
+      block,
+      { canHandle: () => true, execute: () => Promise.reject(refusal) },
+      state
+    )
+
+    const output = await executor.execute(ctx, createNode(block, true), block)
+
+    expect(ctx.blockLogs[0]?.errorHandled).toBe(true)
+    expect(output).toMatchObject({ error: 'child failed' })
+  })
+
+  it('fails a refused pause on the first try, past its retries and its error port', async () => {
+    const block = createBlock(enabled)
+    const execute = vi.fn().mockRejectedValue(new ChildWorkflowPauseError())
+    const state = new ExecutionState()
+    const executor = buildExecutor(block, { canHandle: () => true, execute }, state)
+
+    await expect(
+      executor.execute(createContext(state), createNode(block, true), block)
+    ).rejects.toThrow('inside a called workflow')
+    expect(execute).toHaveBeenCalledTimes(1)
   })
 
   it('does not start another try once the run is cancelled', async () => {

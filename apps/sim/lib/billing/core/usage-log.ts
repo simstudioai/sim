@@ -69,7 +69,8 @@ export const COPILOT_USAGE_SOURCES: UsageLogSource[] = [
  * and their value is the token counts in `metadata`, so usage reporting can show
  * volume that the billing ledger has no reason to know about.
  *
- * These are the only categories exempt from {@link recordUsage}'s `cost > 0` filter.
+ * These are the only categories exempt from {@link recordUsage}'s `cost > 0` filter, beside an
+ * entry its payer's plan includes.
  * Every billing aggregate over usage_log is `SUM(cost)`, so zero-cost rows leave
  * every existing total unchanged.
  */
@@ -113,6 +114,11 @@ interface UsageEntry {
   source: UsageLogSource
   description: string
   cost: number
+  /**
+   * Covered by the payer's plan: recorded in its own category at cost 0, which no total counts.
+   * Only such an entry, or an unbilled one, is kept at cost 0.
+   */
+  includedInPlan?: boolean
   eventKey?: string
   sourceReference?: string
   metadata?: UsageLogMetadata
@@ -436,10 +442,15 @@ export async function getBillingPeriodUsageCostByUser(
  * Used by the cycle-close sweep, whose window is normally exactly one period
  * (`from` = the closed period's start, `to` = its end == the current period's
  * start); a wider window absorbs multi-period catch-up after missed sweeps.
+ *
+ * With `byStampedStart`, rows match on `billing_period_start` in `[from, to)`
+ * whatever their stamped end: a period cut short (a sponsorship continuing on
+ * paid at its end date) holds rows stamped with the longer period it was
+ * expected to run, which end after `to`.
  */
 export async function getStampedPeriodRangeUsageCostByUser(
   billingEntity: BillingEntity,
-  range: { from: Date; to: Date },
+  range: { from: Date; to: Date; byStampedStart?: boolean },
   source?: UsageLogSource | UsageLogSource[],
   executor: DbClient = db
 ): Promise<Map<string, number>> {
@@ -447,7 +458,9 @@ export async function getStampedPeriodRangeUsageCostByUser(
     eq(usageLog.billingEntityType, billingEntity.type),
     eq(usageLog.billingEntityId, billingEntity.id),
     gte(usageLog.billingPeriodStart, range.from),
-    lte(usageLog.billingPeriodEnd, range.to),
+    range.byStampedStart
+      ? lt(usageLog.billingPeriodStart, range.to)
+      : lte(usageLog.billingPeriodEnd, range.to),
   ]
   if (source) {
     conditions.push(
@@ -496,7 +509,7 @@ export async function recordUsage(params: RecordUsageParams): Promise<void> {
   // safety argument is that every billing aggregate is `SUM(cost)` and these rows
   // contribute nothing; a nonzero one would quietly move real money.
   const validEntries = entries.filter((e) =>
-    isUnbilledUsageCategory(e.category) ? e.cost === 0 : e.cost > 0
+    isUnbilledUsageCategory(e.category) || e.includedInPlan ? e.cost === 0 : e.cost > 0
   )
 
   if (validEntries.length === 0) {
@@ -735,6 +748,18 @@ export class CumulativeUsagePeriodClosedError extends Error {
 }
 
 /**
+ * A cumulative charge that would roll its request into one billing period more than
+ * {@link MAX_CUMULATIVE_PERIOD_ROWS} allows. No retry can record it, so the callback is refused
+ * for reconciliation rather than retried.
+ */
+export class CumulativeUsagePeriodLimitError extends Error {
+  constructor(readonly eventKey: string) {
+    super(`Cumulative usage event "${eventKey}" spans too many billing periods`)
+    this.name = 'CumulativeUsagePeriodLimitError'
+  }
+}
+
+/**
  * Another attempt of the same request holds its ledger lock, so this one cannot know whether that
  * attempt's charge will land. Waiting would only hold a connection for an answer the caller gets by
  * retrying later: the monotonic top-up applies whichever cumulative arrives once.
@@ -791,7 +816,10 @@ function assertCumulativeUsageLedgerBinding(
     expected.allowLaterPeriod === true &&
     existing.billingPeriodStart !== null &&
     existing.billingPeriodStart.getTime() > frozenPeriod.start.getTime()
-  if (!samePeriod && !laterPeriod) {
+  // A reporting period counts rows by creation time, so its stamp binds nothing, and a contract
+  // that has since moved onto Stripe's period has had its rows restamped.
+  const stampBinds = frozenPeriod.source !== 'reporting'
+  if (stampBinds && !samePeriod && !laterPeriod) {
     mismatchedFields.push('billing period')
   }
 
@@ -984,7 +1012,7 @@ export async function recordCumulativeUsage(
           ? { start: currentPeriod.start, end: currentPeriod.end }
           : null
       if (rolledPeriod && latest && chain.length >= MAX_CUMULATIVE_PERIOD_ROWS) {
-        throw new Error(`Cumulative usage event "${eventKey}" spans too many billing periods`)
+        throw new CumulativeUsagePeriodLimitError(eventKey)
       }
       // A marker at or past the target period's end means that period is already settled — a
       // terminal settlement marks it whatever the subscription's bounds — so nothing would

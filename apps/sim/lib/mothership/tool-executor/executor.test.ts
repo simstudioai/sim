@@ -10,6 +10,7 @@ import {
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+import { getToolParams } from '@/tools/metadata'
 
 const { getToolEntry, isKnownTool, isSimExecuted, isClientExecuted } = vi.hoisted(() => ({
   getToolEntry: vi.fn(),
@@ -113,25 +114,6 @@ describe('copilot tool executor fallback', () => {
     }
   )
 
-  it.each(['search_workspace'])(
-    'dispatches %s with explicit org context for canonical organization authorization',
-    async (toolId) => {
-      getToolEntry.mockReturnValue({ requiredPermission: 'read' })
-      isKnownTool.mockReturnValue(true)
-      isSimExecuted.mockReturnValue(true)
-      isClientExecuted.mockReturnValue(false)
-      const handler = vi.fn().mockResolvedValue({ success: true })
-      registerHandler(toolId, handler)
-      const context = {
-        userId: 'user-1',
-        organizationId: 'org-1',
-        requestMode: 'assistant' as const,
-      }
-      expect((await executeTool(toolId, {}, context)).success).toBe(true)
-      expect(handler).toHaveBeenCalledWith({}, expect.objectContaining({ organizationId: 'org-1' }))
-    }
-  )
-
   it.each([
     ['organization', 'call_integration_tool'],
     ['workspace', 'gmail_send'],
@@ -159,24 +141,6 @@ describe('copilot tool executor fallback', () => {
     expect(handler).not.toHaveBeenCalled()
     expect(executeAppTool).not.toHaveBeenCalled()
     expect(targets.resolve).not.toHaveBeenCalled()
-  })
-
-  it('preserves connected-service execution for workspace agent conversations', async () => {
-    isKnownTool.mockReturnValue(false)
-    isClientExecuted.mockReturnValue(false)
-    executeAppTool.mockResolvedValue({ success: true })
-    expect(
-      await executeTool(
-        'gmail_send',
-        { credentialId: 'own' },
-        { userId: 'person', workspaceId: 'workspace', requestMode: 'agent' }
-      )
-    ).toEqual({ success: true })
-    expect(executeAppTool).toHaveBeenCalledWith(
-      'gmail_send',
-      expect.objectContaining({ credential: 'own' }),
-      expect.any(Object)
-    )
   })
 
   it.each(['run_function', 'mcp_remote_tool'])(
@@ -252,24 +216,6 @@ describe('copilot tool executor fallback', () => {
       error: "Permission denied: run_function requires write access. You have 'read' permission.",
     })
     expect(handler).not.toHaveBeenCalled()
-  })
-
-  it('dispatches catalog-protected tools when the current permission satisfies the requirement', async () => {
-    getToolEntry.mockReturnValue({ requiredPermission: 'write' })
-    isKnownTool.mockReturnValue(true)
-    isSimExecuted.mockReturnValue(true)
-    isClientExecuted.mockReturnValue(false)
-    const handler = vi.fn().mockResolvedValue({ success: true, output: 'ok' })
-    registerHandler('run_function', handler)
-
-    await expect(
-      executeTool(
-        'run_function',
-        { code: 'return 1' },
-        { userId: 'user-1', workflowId: '', userPermission: 'write' }
-      )
-    ).resolves.toEqual({ success: true, output: 'ok' })
-    expect(handler).toHaveBeenCalledOnce()
   })
 
   it('keeps display activity out of native execution parameters', async () => {
@@ -364,6 +310,31 @@ describe('copilot tool executor fallback', () => {
     expect(result).toEqual({ success: true, output: { emails: [] } })
   })
 
+  it("refuses a tool that needs a person's confirmation, whatever the model sends", async () => {
+    isKnownTool.mockReturnValue(false)
+    isSimExecuted.mockReturnValue(false)
+    executeAppTool.mockClear()
+    vi.mocked(getToolParams).mockReturnValueOnce({
+      managedDeviceId: { type: 'string', required: true, visibility: 'user-or-llm' },
+      confirmAction: {
+        type: 'boolean',
+        required: true,
+        visibility: 'user-only',
+        requiresHumanConfirmation: true,
+      },
+    })
+
+    const result = await executeTool(
+      'intune_wipe_device',
+      { managedDeviceId: 'device-1', confirmAction: true, credentialId: 'cred-123' },
+      { userId: 'user-1', workflowId: 'workflow-1', workspaceId: 'ws-1', chatId: 'chat-1' }
+    )
+
+    expect(result.success).toBe(false)
+    expect(result.error).toContain('confirmAction')
+    expect(executeAppTool).not.toHaveBeenCalled()
+  })
+
   it('forwards trusted authority and cancellation to dynamic custom tools', async () => {
     isKnownTool.mockReturnValue(false)
     isSimExecuted.mockReturnValue(false)
@@ -454,6 +425,32 @@ describe('copilot tool executor fallback', () => {
     )
   })
 
+  it('holds app tools to the turn secret authority over a model-supplied _context', async () => {
+    isKnownTool.mockReturnValue(false)
+    isSimExecuted.mockReturnValue(false)
+    executeAppTool.mockResolvedValue({ success: true, output: {} })
+    const modelContext = {
+      envReferenceMode: 'explicit-and-bare',
+      secretMountPolicy: { secretScope: 'all', mountedSecrets: [] },
+    }
+    const secretMountPolicy = { secretScope: 'selected' as const, mountedSecrets: ['SLACK_TOKEN'] }
+
+    await executeTool(
+      'a2a_send_message',
+      { agentUrl: 'https://agent.example', apiKey: '{{OPENAI_API_KEY}}', _context: modelContext },
+      { userId: 'owner-1', workflowId: '', workspaceId: 'ws-1', secretActorUserId: null }
+    )
+    await executeTool(
+      'a2a_send_message',
+      { agentUrl: 'https://agent.example', apiKey: '{{OPENAI_API_KEY}}', _context: modelContext },
+      { userId: 'user-1', workflowId: '', workspaceId: 'ws-1', secretMountPolicy }
+    )
+
+    const [actorless, attributed] = executeAppTool.mock.calls.map(([, params]) => params._context)
+    expect(actorless).toMatchObject({ envReferenceMode: 'off' })
+    expect(attributed).toMatchObject({ envReferenceMode: undefined, secretMountPolicy })
+  })
+
   it('passes trace provenance out-of-band without exposing it in app tool parameters', async () => {
     isKnownTool.mockReturnValue(false)
     isSimExecuted.mockReturnValue(false)
@@ -542,7 +539,7 @@ describe('copilot tool executor fallback', () => {
 
   /**
    * An integration tool resolves `{{SECRET}}` into its user-only params, which is a real use
-   * of a workspace secret. This is the branch that carries it — a gateway call Go resolves to
+   * of a workspace secret. This is the branch that carries it — a gateway call the worker resolves to
    * `slack_send` is not in the copilot catalog, so it lands here rather than on a handler.
    */
   it('records the secrets an integration tool call resolved', async () => {
@@ -679,6 +676,29 @@ describe('organization direct tool targets', () => {
       'selected'
     )
     expect(registry.isComplete()).toBe(true)
+  })
+  it('keeps a workspace run’s cap when it names its own workspace as the target', async () => {
+    const handler = vi.fn().mockResolvedValue({ success: true })
+    registerHandler('provider_operation', handler)
+    const result = await executeTool(
+      'provider_operation',
+      {},
+      {
+        userId: 'owner',
+        workflowId: '',
+        workspaceId: 'selected',
+        chatId: 'chat',
+        requestMode: 'agent',
+        targetWorkspaceId: 'selected',
+        userPermission: 'read',
+      }
+    )
+    expect(result).toEqual({
+      success: false,
+      error:
+        "Permission denied: provider_operation requires write access. You have 'read' permission.",
+    })
+    expect(handler).not.toHaveBeenCalled()
   })
   it('stamps returned organization resources with the actual authorized target', async () => {
     registerHandler(

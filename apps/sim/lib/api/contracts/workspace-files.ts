@@ -23,7 +23,7 @@ import { FILE_BROWSER_SIZES, FILE_BROWSER_TYPES } from '@/lib/workspace-files/br
  */
 export const workspaceFileScopeSchema = z.enum(['active', 'archived'])
 
-export const workspaceFilesParamsSchema = z.object({
+const workspaceFilesParamsSchema = z.object({
   id: workspaceIdSchema,
 })
 
@@ -134,7 +134,7 @@ export const renameWorkspaceFileBodySchema = z.object({
   name: workspaceFileNameSchema,
 })
 
-export const renameWorkspaceFileErrorSchema = z.union([
+const renameWorkspaceFileErrorSchema = z.union([
   z.object({ error: z.string() }),
   z.object({ error: z.string(), details: z.array(z.unknown()) }),
   z.object({ success: z.literal(false), error: z.string() }),
@@ -197,8 +197,6 @@ export const exportWorkspaceFileSnapshotBodySchema = z.object({
     ),
 })
 
-export type ExportWorkspaceFileSnapshotBody = z.input<typeof exportWorkspaceFileSnapshotBodySchema>
-
 export const exportWorkspaceFileSnapshotContract = defineRouteContract({
   method: 'POST',
   path: '/api/workspaces/[id]/files/[fileId]/export',
@@ -210,7 +208,7 @@ export const exportWorkspaceFileSnapshotContract = defineRouteContract({
 /** No real image approaches this; the bound rejects absurd or hostile values on the backfill path. */
 const IMAGE_DIMENSION_MAX = 100_000
 
-export const updateWorkspaceFileDimensionsBodySchema = z.object({
+const updateWorkspaceFileDimensionsBodySchema = z.object({
   /**
    * The storage key the client measured. The write commits only if the row still has this key — a
    * content-version guard: the key changes on every content replacement, so a stale in-flight write for
@@ -220,10 +218,6 @@ export const updateWorkspaceFileDimensionsBodySchema = z.object({
   width: z.number().int().positive().max(IMAGE_DIMENSION_MAX),
   height: z.number().int().positive().max(IMAGE_DIMENSION_MAX),
 })
-
-export type UpdateWorkspaceFileDimensionsBody = z.input<
-  typeof updateWorkspaceFileDimensionsBodySchema
->
 
 export const workspaceFileRecordSchema = z.object({
   id: z.string(),
