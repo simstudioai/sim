@@ -211,8 +211,8 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
       <AlertDialog
         target={confirmingDelete}
         onClose={() => setConfirmingDelete(false)}
-        title='Delete workflow'
-        description={`Delete “${workflow?.name ?? 'this workflow'}”? You can restore it from Recently deleted.`}
+        title={workflow?.name ? `Delete ${workflow.name}` : 'Delete workflow'}
+        description='Its API, chat, schedules, and triggers stop working. Restore it from Recently deleted in Settings, then redeploy'
         confirmLabel='Delete'
         pendingLabel='Deleting…'
         onConfirm={async () => {

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import type { inferParserType } from 'nuqs'
+import { type inferParserType, useQueryStates } from 'nuqs'
 import { isApiClientError } from '@/lib/api/client/errors'
 import {
   type LogTraceSpan,
@@ -37,7 +37,7 @@ import {
   type TracePayload,
   type TraceSpan,
 } from '@/app/(product)/_lib/shared/workspace-records'
-import type { runListParams } from '@/app/(product)/_lib/workspace-views'
+import { runListParams } from '@/app/(product)/_lib/workspace-views'
 import { isCustomBlockType } from '@/blocks/custom/build-config'
 import { useFolderMap } from '@/hooks/queries/folders'
 import {
@@ -616,6 +616,19 @@ function viewFilters(view: RunListView): Omit<LogFilters, 'limit' | 'sortBy' | '
 
 function listFilters(view: RunListView): LogFilters {
   return { ...viewFilters(view), limit: PAGE_SIZE, ...SORT[view.sort] }
+}
+
+/**
+ * The run list's view in the URL. Where the viewer's permission group withholds cost the runs
+ * arrive without it, so a Compute Units sort reads as newest first.
+ */
+export function useRunListView(workspaceId: string): RunListView {
+  const [view] = useQueryStates(runListParams)
+  const canViewCost = useWorkspaceCapabilities(workspaceId).isCapabilityAllowed('logs.cost')
+  return useMemo(
+    () => (view.sort === 'cu' && !canViewCost ? { ...view, sort: 'newest' as const } : view),
+    [view, canViewCost]
+  )
 }
 
 /**

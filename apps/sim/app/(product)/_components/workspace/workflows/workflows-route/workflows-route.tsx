@@ -138,29 +138,24 @@ function timeOf(value: Date | string) {
 
 /** Legacy's delete modal, in words: its title by what is selected and how many. */
 function deleteTitle(target: DeleteTarget) {
-  const multiple = target.names.length > 1
-  if (target.workflowIds.length && target.folderIds.length) return 'Delete items'
-  if (target.folderIds.length) return multiple ? 'Delete folders' : 'Delete folder'
-  return multiple ? 'Delete workflows' : 'Delete workflow'
+  const count = target.workflowIds.length + target.folderIds.length
+  if (count === 1 && target.names.length === 1) return `Delete ${target.names[0]}`
+  if (target.workflowIds.length && target.folderIds.length) return `Delete ${count} items`
+  if (target.folderIds.length) return `Delete ${count} folders`
+  return `Delete ${count} workflows`
 }
 
+/** Only the consequence: what stops working, and how to bring it back. */
 function deleteDescription(target: DeleteTarget) {
-  const names = target.names.join(', ')
-  const subject = names ? names : 'the selected items'
-  const warning =
-    target.workflowIds.length && target.folderIds.length
-      ? 'Everything inside the selected folders will be deleted too.'
-      : target.folderIds.length
-        ? target.names.length > 1
-          ? 'Everything inside these folders will be deleted too.'
-          : 'Everything inside will be deleted too.'
-        : target.names.length > 1
-          ? 'Their APIs, chats, schedules, and triggers will stop working.'
-          : 'Its API, chat, schedules, and triggers will stop working.'
-  const multiple =
-    target.names.length > 1 || (target.folderIds.length > 0 && target.workflowIds.length > 0)
-  const restore = `You can restore ${multiple ? 'them' : 'it'} from Recently deleted in Settings${target.folderIds.length === 0 ? ', then redeploy' : ''}.`
-  return `Delete ${subject}? ${warning} ${restore}`
+  const multiple = target.workflowIds.length + target.folderIds.length > 1
+  const subject = multiple ? 'them' : 'it'
+  const warning = target.folderIds.length
+    ? `Everything inside ${subject} is deleted too`
+    : multiple
+      ? 'Their APIs, chats, schedules, and triggers stop working'
+      : 'Its API, chat, schedules, and triggers stop working'
+  const redeploy = target.folderIds.length === 0 ? ', then redeploy' : ''
+  return `${warning}. Restore ${subject} from Recently deleted in Settings${redeploy}`
 }
 
 interface NewWorkflowShortcutProps {
@@ -965,6 +960,11 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
                     ops.isDuplicating ||
                     !hasExportable(bulk.resourceIds, bulk.folderIds) ||
                     duplicateLocked(bulk.resourceIds, bulk.folderIds),
+                  disabledReason: !hasExportable(bulk.resourceIds, bulk.folderIds)
+                    ? 'The selected folders have no workflows'
+                    : duplicateLocked(bulk.resourceIds, bulk.folderIds)
+                      ? 'Unlock the containing folder to duplicate'
+                      : undefined,
                   onSelect: () => void ops.duplicate(bulk.resourceIds, bulk.folderIds),
                 },
                 {

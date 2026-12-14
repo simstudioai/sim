@@ -298,7 +298,7 @@ export function RunList({
         actions={RUN_SORTS.filter((sort) => !costHidden || sort !== 'cu').map((sort) => ({
           id: sort,
           label: SORT_LABEL[sort],
-          checked: view.sort === sort,
+          checked: (costHidden && view.sort === 'cu' ? 'newest' : view.sort) === sort,
           onSelect: () => void setView({ sort: sort === 'newest' ? null : sort }),
         }))}
       />

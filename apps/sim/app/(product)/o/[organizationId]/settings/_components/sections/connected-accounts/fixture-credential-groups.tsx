@@ -133,8 +133,11 @@ export function FixtureCredentialGroups({ data }: { data: CredentialGroupsFixtur
       }))
       return null
     },
-    resend: async () => {
-      toast.success('Connection request renewed')
+    reinvite: async (email) => {
+      await actions.invite([email])
+    },
+    resend: async (_personId, emailed) => {
+      toast.success(emailed ? 'Reminder sent' : 'Email sent')
     },
     revoke: async (personId) =>
       update((current) => ({

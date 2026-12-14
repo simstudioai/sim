@@ -3,6 +3,7 @@ import {
   invitation,
   invitationWorkspaceGrant,
   member,
+  organization,
   user,
   workspace,
 } from '@sim/db/schema'
@@ -213,7 +214,8 @@ export async function assertIssuanceStillHolds({
 /**
  * Seats the organization needs once the selected workspaces move in and the invitations go out:
  * current members, pending seat invitations, internal invitations the moved workspaces carry, and
- * new invitees, each person counted once.
+ * new invitees, each person counted once. An invitee already in a team takes no new seat; one in
+ * only their personal organization does, since joining retires it.
  */
 export async function getIssuanceSeatRequirement({
   executor,
@@ -278,6 +280,10 @@ export async function getIssuanceSeatRequirement({
           .select({ email: user.email })
           .from(user)
           .innerJoin(member, eq(member.userId, user.id))
+          .innerJoin(
+            organization,
+            and(eq(organization.id, member.organizationId), eq(organization.kind, 'team'))
+          )
           .where(inArray(foldedEmail(user.email), relevantEmails)),
     !organizationId || relevantEmails.length === 0
       ? Promise.resolve([])

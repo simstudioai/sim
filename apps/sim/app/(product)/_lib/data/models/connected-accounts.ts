@@ -84,20 +84,34 @@ function accountLabel(name: string, count: number, status: string): string {
 }
 
 /**
- * One person asked to connect accounts, with the accounts they have connected. `configured` is the
- * pool's `oauth:<provider>` and `mcp:<connector>` keys, which decide whether an account is missing.
+ * What everyone in a pool is asked to connect: its active OAuth options and its enabled MCP
+ * servers.
+ */
+export interface CredentialGroupExpectedAccounts {
+  providers: readonly string[]
+  mcpServerIds: readonly string[]
+}
+
+/**
+ * One person asked to connect accounts, with the accounts they have connected. A reminder is
+ * offered while they need a reconnect or lack any account in `expected`.
  */
 export function toCredentialGroupPerson(
   person: PeopleEnrollment,
-  configured: readonly string[]
+  expected: CredentialGroupExpectedAccounts
 ): CredentialGroupPerson {
   const status = personStatus(person)
   const connected = new Set(
-    person.connections
-      .filter((entry) => entry.status === 'active')
-      .map((entry) => `oauth:${entry.provider}`)
+    person.connections.filter((entry) => entry.status === 'active').map((entry) => entry.provider)
   )
-  const missing = configured.some((key) => key.startsWith('oauth:') && !connected.has(key))
+  const connectedServers = new Set(
+    person.mcpConnections
+      .filter((entry) => entry.status === 'active')
+      .map((entry) => entry.mcpServerId)
+  )
+  const missing =
+    expected.providers.some((provider) => !connected.has(provider)) ||
+    expected.mcpServerIds.some((id) => !connectedServers.has(id))
   return {
     id: person.id,
     email: person.email,
@@ -149,6 +163,8 @@ export interface CredentialGroupsData {
    * to send to people. It carries no secret. Absent on the example, which has no connect page.
    */
   connectLinks?: Record<string, string>
+  /** How many people's connections need a reconnect, by catalog key; admins only, none absent. */
+  needsReconnect?: Record<string, number>
 }
 
 /** The example's data, which also holds its whole People roster. */

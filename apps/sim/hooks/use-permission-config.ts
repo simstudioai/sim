@@ -6,16 +6,15 @@ import type { IntegrationAvailabilityResponse } from '@/lib/api/contracts/common
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { resolveIntegrationAccess } from '@/lib/integrations/access'
 import {
-  allowlistDenies,
   createCapabilityGate,
   type IsCapabilityAllowed,
+  isModelProviderAllowedBy,
 } from '@/lib/permission-groups/capabilities'
 import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
   type PermissionGroupConfig,
 } from '@/lib/permission-groups/fields'
 import { createModelAccessGate } from '@/lib/permission-groups/model-access'
-import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import {
@@ -145,13 +144,8 @@ export function usePermissionConfig(): PermissionConfigResult {
   const isCapabilityAllowed = useMemo(() => createCapabilityGate(config), [config])
 
   const isModelProviderAllowed = useMemo(
-    () => (providerId: string) => {
-      const vendor = asModelVendorId(providerId)
-      return vendor
-        ? !config.deniedModelVendors.includes(vendor)
-        : !allowlistDenies(config.allowedModelProviders, providerId)
-    },
-    [config.allowedModelProviders, config.deniedModelVendors]
+    () => (providerId: string) => isModelProviderAllowedBy(config, providerId),
+    [config]
   )
 
   const isInvitationsDisabled =

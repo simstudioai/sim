@@ -100,15 +100,8 @@
   color: #a3a3a3;
 }
 
-/* `mb-2 text-lg` */
+/* `text-lg` */
 .fallbackTitle {
-  margin-bottom: 0.5rem;
   font-size: 1.125rem;
   line-height: calc(1.75 / 1.125);
-}
-
-/* `text-sm` */
-.fallbackBody {
-  font-size: 0.875rem;
-  line-height: calc(1.25 / 0.875);
 }

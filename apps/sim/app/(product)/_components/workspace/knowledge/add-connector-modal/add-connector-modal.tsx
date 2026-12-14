@@ -105,13 +105,7 @@ export function AddConnectorModal({
           value={form.searchTerm}
           onValueChange={form.setSearchTerm}
         />
-        {form.connectorAccess.hasFailed ? (
-          <FailureNotice
-            message='Failed to load the sources you can request'
-            retrying={form.connectorAccess.discovery.isFetching}
-            onRetry={() => void form.connectorAccess.discovery.refetch()}
-          />
-        ) : form.availableEntries.length + form.requestableEntries.length > 0 ? (
+        {form.availableEntries.length + form.requestableEntries.length > 0 ? (
           <PageOverflow>
             <ul ref={sourceList} className={styles.sources} aria-label='Sources'>
               {form.availableEntries.map(([type, source]) => (
@@ -135,9 +129,16 @@ export function AddConnectorModal({
               ))}
             </ul>
           </PageOverflow>
-        ) : form.connectorAccess.discovery.isLoading ? null : (
+        ) : form.connectorAccess.hasFailed || form.connectorAccess.discovery.isLoading ? null : (
           <EmptyState
             title={form.searchTerm.trim() ? 'No matching sources' : 'No sources available'}
+          />
+        )}
+        {form.connectorAccess.hasFailed && (
+          <FailureNotice
+            message='Failed to load the sources you can request'
+            retrying={form.connectorAccess.discovery.isFetching}
+            onRetry={() => void form.connectorAccess.discovery.refetch()}
           />
         )}
       </Dialog>

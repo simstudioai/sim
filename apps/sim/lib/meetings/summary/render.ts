@@ -1,5 +1,5 @@
+import { formatOffset } from '@sim/utils/formatting'
 import { toWellFormed, truncateAtCodePoint } from '@sim/utils/string'
-import { formatOffset } from '@/lib/meetings/offset'
 import { SummaryError } from '@/lib/meetings/summary/errors'
 import type { SummaryInput } from '@/lib/meetings/summary/prompt'
 import type { SummaryAnswer } from '@/lib/meetings/summary/schema'

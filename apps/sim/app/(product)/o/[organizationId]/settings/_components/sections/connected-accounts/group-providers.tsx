@@ -11,8 +11,8 @@ import { SecretField } from '@sim/emcn/field/value-fields'
 import { Icon } from '@sim/emcn/icon'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
+import { StatusTag } from '@sim/emcn/status'
 import { parseAsString, useQueryState } from 'nuqs'
-import { toast } from '@/lib/toast/sink'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import {
   ActionRow,
@@ -33,20 +33,13 @@ import {
   credentialProviderIconId,
   type DatabricksConfiguration,
 } from '@/app/(product)/_lib/data/models/connected-accounts'
+import { copyLink } from '@/app/(product)/_lib/shared/row-links'
 
 /**
- * Copies an integration's stable connect link. It carries no secret: whoever opens it signs in and
- * reaches only their own enrollment.
+ * Who an integration's stable connect link works for. It carries no secret: whoever opens it signs
+ * in and reaches only their own enrollment.
  */
-function copyConnectLink(url: string) {
-  void navigator.clipboard.writeText(url).then(
-    () =>
-      toast.success('Link copied', {
-        description: 'Works for organization members and people you’ve asked to connect.',
-      }),
-    () => toast.error('Could not copy the link')
-  )
-}
+const CONNECT_LINK_NOTE = 'Works for organization members and people you’ve asked to connect'
 
 interface GroupProvidersProps {
   data: CredentialGroupsData
@@ -195,6 +188,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
         <SettingsSurface>
           {visible.map((item) => {
             const connectLink = data.connectLinks?.[item.key]
+            const reconnect = data.needsReconnect?.[item.key] ?? 0
             return (
               <SettingsRow
                 key={item.key}
@@ -202,6 +196,12 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
                 label={item.name}
               >
                 <ActionRow>
+                  {reconnect > 0 && (
+                    <StatusTag
+                      label={`${reconnect} ${reconnect === 1 ? 'needs' : 'need'} reconnect`}
+                      intent='warning'
+                    />
+                  )}
                   {(item.provider === 'slack' || item.provider === 'databricks') && (
                     <Button size='sm' onClick={() => setConfiguration(item)}>
                       Configure
@@ -216,7 +216,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
                             {
                               id: 'copy-link',
                               label: 'Copy connect link',
-                              onSelect: () => copyConnectLink(connectLink),
+                              onSelect: () => void copyLink(connectLink, CONNECT_LINK_NOTE),
                             },
                           ]
                         : []),
@@ -280,7 +280,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
         target={reapplying}
         onClose={() => setReapplying(false)}
         title='Update configurations'
-        description='This updates every integration. Some accounts may need to reconnect.'
+        description='Accounts whose app changed need to reconnect'
         confirmLabel='Update'
         pendingLabel='Updating…'
         safe
@@ -290,7 +290,7 @@ export function GroupProviders({ data, actions, renderSlackSetup }: GroupProvide
         target={removing}
         onClose={() => setRemoving(undefined)}
         title={({ name }) => `Remove ${name}`}
-        description='This removes the provider and its connected accounts from the organization.'
+        description='Its connected accounts are removed from the organization'
         confirmLabel='Remove'
         pendingLabel='Removing…'
         onConfirm={(provider) => actions.removeProvider(provider)}

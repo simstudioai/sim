@@ -7,6 +7,7 @@ import {
   AUTO_PAY_RETURN_PARAM,
   type OrganizationBillingSummary,
 } from '@/lib/api/contracts/organization'
+import { formatInvoiceAmount } from '@/lib/billing/invoices'
 import { toast } from '@/lib/toast/sink'
 import {
   useOrganizationPaymentMethod,
@@ -89,7 +90,7 @@ export function enterpriseSeatRows(terms: SelfServeTerms, billingInterval: 'mont
     {
       label: 'Additional seat price',
       description: 'Per seat past your contracted seats',
-      value: `$${(terms.seatPriceCents / 100).toFixed(2)} per seat per month`,
+      value: `${formatInvoiceAmount(terms.seatPriceCents, 'usd')} per seat per month`,
     },
     {
       label: `Additional seats this ${window}`,

@@ -8,6 +8,7 @@ import {
   type OrganizationSponsorship,
   SPONSORSHIP_SETUP_RETURN_PARAM,
 } from '@/lib/api/contracts/sponsorship'
+import { formatInvoiceAmount } from '@/lib/billing/invoices'
 import {
   formatSponsorshipChangeCutoff,
   formatSponsorshipDate,
@@ -27,10 +28,6 @@ const logger = createLogger('PlatformSponsorship')
 const ENDING_SOON_DAYS = 14
 const ACCOUNT_TEAM_HREF = 'mailto:sales@sim.ai?subject=Sponsorship'
 
-function formatDollars(dollars: number): string {
-  return `$${dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-}
-
 function daysLeft(endsAt: string): number {
   return Math.max(0, Math.ceil((new Date(endsAt).getTime() - Date.now()) / DAY_MS))
 }
@@ -39,8 +36,9 @@ function daysLeft(endsAt: string): number {
 function sponsoredPriceText(sponsorship: OrganizationSponsorship | null): string {
   if (!sponsorship) return 'Sponsored'
   const until = `Sponsored until ${formatSponsorshipDate(sponsorship.endsAt, 'short')}`
-  return sponsorship.continuation && sponsorship.pricePerSeatDollars !== null
-    ? `${until}, then ${formatDollars(sponsorship.pricePerSeatDollars)} per user/month`
+  const price = sponsorship.pricePerSeatDollars
+  return sponsorship.continuation && price !== null
+    ? `${until}, then ${formatInvoiceAmount(Math.round(price * 100), 'usd')} per user/month`
     : until
 }
 
@@ -48,10 +46,12 @@ function firstCharge(sponsorship: OrganizationSponsorship): string | null {
   const continuation = sponsorship.continuation
   if (!continuation) return null
   const date = formatSponsorshipDate(sponsorship.endsAt, 'short')
-  const amount = continuation.contract
-    ? continuation.contract.invoiceAmountCents / 100
-    : sponsorship.monthlyTotalDollars
-  return amount === null ? date : `${date} · ${formatDollars(amount)}`
+  const cents = continuation.contract
+    ? continuation.contract.invoiceAmountCents
+    : sponsorship.monthlyTotalDollars === null
+      ? null
+      : Math.round(sponsorship.monthlyTotalDollars * 100)
+  return cents === null ? date : `${date} · ${formatInvoiceAmount(cents, 'usd')}`
 }
 
 /**

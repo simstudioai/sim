@@ -40,33 +40,18 @@ function AskConversation({
 }: AskConversationProps) {
   const ask = useMeetingAsk({ meeting, chatId, onAnswer })
 
-  /**
-   * A cited line opens in the transcript beside it, rather than in another tab; any other link to
-   * a page of Sim's leaves a frame too small for it.
-   */
-  const openLink = (event: MouseEvent) => {
+  /** A cited line opens in the transcript beside it, before the chat routes any other link. */
+  const openLine = (event: MouseEvent) => {
     const link = event.target instanceof Element ? event.target.closest('a') : null
-    if (!link?.href) return
-    const line = linkedLine(link.href, ask.meetingPath)
-    if (line !== null) {
-      event.preventDefault()
-      event.stopPropagation()
-      onLineSelect(line)
-      return
-    }
-    const leaves =
-      linksOpenOutside &&
-      link.target !== '_blank' &&
-      !link.hasAttribute('download') &&
-      link.origin === window.location.origin
-    if (!leaves) return
+    const line = link?.href ? linkedLine(link.href, ask.meetingPath) : null
+    if (line === null) return
     event.preventDefault()
     event.stopPropagation()
-    window.open(link.href, '_blank')
+    onLineSelect(line)
   }
 
   return (
-    <div className={styles.ask} onClickCapture={openLink}>
+    <div className={styles.ask} onClickCapture={openLine}>
       <LiveChatSurface destination='assistant' linksOpenOutside={linksOpenOutside}>
         <Conversation
           runtime={ask.runtime}

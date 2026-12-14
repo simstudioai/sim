@@ -1,7 +1,6 @@
 'use client'
 
 import { getErrorMessage } from '@sim/utils/errors'
-import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { useRunPageCommands } from '@/app/(product)/_components/workspace/logs/live-runs/page-commands'
@@ -19,10 +18,11 @@ import {
   useLiveRuns,
   useRunCommands,
   useRunFilterOptions,
+  useRunListView,
 } from '@/app/(product)/_lib/data/logs'
 import { platformHref } from '@/app/(product)/_lib/navigation'
 import type { RunSummary } from '@/app/(product)/_lib/shared/workspace-records'
-import { runListParams, serializeRunList } from '@/app/(product)/_lib/workspace-views'
+import { serializeRunList } from '@/app/(product)/_lib/workspace-views'
 
 interface LiveRunsProps {
   workspaceId: string
@@ -36,7 +36,7 @@ interface LiveRunsProps {
  */
 export function LiveRuns({ workspaceId, integrationTriggers }: LiveRunsProps) {
   const { push, search } = useWorkspaceNavigation()
-  const [view] = useQueryStates(runListParams)
+  const view = useRunListView(workspaceId)
   const live = useLiveRuns(workspaceId, view)
   const options = useRunFilterOptions(workspaceId)
   const now = useMinuteClock()

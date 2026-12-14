@@ -35,7 +35,7 @@ export function LiveCredentialGroups({
   const [tab] = useQueryState('tab', credentialGroupTabParser)
   const people = useLiveCredentialGroupPeople(
     organizationId,
-    data.configured,
+    management.expected,
     Boolean(groupId) && data.canManage && tab === 'people'
   )
   return (

@@ -22,7 +22,7 @@ import { WorkspaceOwnerMissingError } from '@/lib/workspaces/policy'
 const viewerWorkspaceErrorPolicy: InternalErrorPolicy = extendInternalErrorPolicy(
   internalOrchestrationErrorPolicy,
   (error) => {
-    /** A cached session cookie outlived the account it belongs to. */
+    /** The account was deleted while this request was in flight. */
     if (error instanceof WorkspaceOwnerMissingError)
       return internalErrorResponse(401, { error: 'Unauthorized' })
     if (error instanceof OrganizationMembershipNotFoundError)

@@ -18,7 +18,7 @@ const MODES = [
 ] as const
 
 const LAST_ENTRY_REASON =
-  'Allow at least one app. To block every app, set OAuth app access to Blocked'
+  'Allow at least one app. To block every app, set OAuth App Access to Unavailable'
 
 /** The custom origins in a list, one per line, as the address field shows them. */
 function originsText(value: readonly string[] | null): string {
@@ -69,21 +69,23 @@ export function OAuthAppAllowlist({
     )
   }
 
+  /**
+   * Checks only finished addresses: the one after the last separator is still being typed, so it
+   * is saved once it reads as an address and never flagged before then.
+   */
   function setOrigins(entries: string[], text: string) {
-    const parsed = text
-      .split(/[\n,]/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map(toOAuthAppOrigin)
-    const origins = parsed.filter((origin) => origin !== null)
+    const segments = text.split(/[\n,]/).map((line) => line.trim())
+    const typing = segments.pop() ?? ''
+    const finished = segments.filter(Boolean).map(toOAuthAppOrigin)
+    const typed = typing ? toOAuthAppOrigin(typing) : null
+    const origins = [...finished, typed].filter((origin) => origin !== null)
     const next = [...new Set([...entries.filter(isOAuthAppId), ...origins])]
-    const error =
-      origins.length < parsed.length
-        ? 'Enter HTTPS addresses, such as https://example.com'
-        : next.length === 0
-          ? LAST_ENTRY_REASON
-          : undefined
-    if (error) {
+    const error = finished.includes(null)
+      ? 'Enter HTTPS addresses, such as https://example.com'
+      : next.length === 0 && !typing
+        ? LAST_ENTRY_REASON
+        : undefined
+    if (error || next.length === 0) {
       setDraft({ text, committed, error })
       return
     }
@@ -99,8 +101,8 @@ export function OAuthAppAllowlist({
         value={value === null ? 'any' : 'listed'}
         disabled={blocked}
         hint={
-          personalApiKeysAllowed
-            ? 'Members can still connect other apps with a personal API key. To prevent this, set Personal API keys to Blocked'
+          value !== null && personalApiKeysAllowed
+            ? 'Members can still connect other apps with a personal API key. To prevent this, set Personal API Keys to Unavailable'
             : undefined
         }
         onValueChange={(mode) => {

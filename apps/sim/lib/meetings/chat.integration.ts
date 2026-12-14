@@ -53,6 +53,7 @@ import { LiveReferencesResponse } from '@/lib/mothership/generated/chat-policy'
 import { ChatPayloadSchema } from '@/lib/mothership/generated/protocol'
 import { SimControlResult } from '@/lib/mothership/generated/sim-transport'
 import { readChatStream } from '@/lib/mothership/request/application/recover-stream'
+import { steerRun } from '@/lib/mothership/request/application/steer-run'
 import { createStreamingContext } from '@/lib/mothership/request/context/request-context'
 import { prePersistClientExecutableToolCall, sseHandlers } from '@/lib/mothership/request/handlers'
 import { runHeadlessCopilotLifecycle } from '@/lib/mothership/request/lifecycle/headless'
@@ -812,6 +813,34 @@ describe('what it may do', () => {
         input: { chatId, upToMessageId: 'any' },
       })
     ).rejects.toMatchObject({ code: 'not_found' })
+  })
+
+  it('refuses steering its live turn with context, recording and sending nothing', async () => {
+    const chatId = await open()
+    const streamId = generateId()
+    await db.insert(copilotRuns).values({
+      executionId: generateId(),
+      chatId,
+      userId: owner,
+      organizationId: org.organizationId,
+      streamId,
+      status: 'active',
+    })
+    const steeringId = generateId()
+
+    await expect(
+      steerRun.execute({
+        principal: as(owner),
+        input: {
+          streamId,
+          chatId,
+          steeringId,
+          content: 'Also check the roadmap',
+          contexts: [{ kind: 'docs', label: 'Docs' }],
+        },
+      })
+    ).rejects.toMatchObject({ code: 'validation' })
+    expect(await db.$count(copilotMessages, eq(copilotMessages.messageId, steeringId))).toBe(0)
   })
 
   it('reaches the worker restricted whatever its request carried, and a worker that refuses that runs nothing', async () => {

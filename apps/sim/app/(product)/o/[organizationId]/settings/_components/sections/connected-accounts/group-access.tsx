@@ -196,7 +196,7 @@ export function GroupAccess({
                   error: workspaceSearch.error,
                   onRetry: workspaceSearch.retry,
                   emptyMessage: workspaceSearch.query.trim()
-                    ? 'No workspaces found'
+                    ? 'No matching workspaces'
                     : data.grants.length
                       ? 'Every workspace already has access'
                       : 'This organization has no workspaces',

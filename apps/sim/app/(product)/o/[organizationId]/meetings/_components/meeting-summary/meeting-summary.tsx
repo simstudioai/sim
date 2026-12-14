@@ -76,7 +76,12 @@ interface SummaryMarkdownProps {
   meetingId: string
 }
 
-/** A summary as its Markdown reads, with nothing in it able to act. */
+/**
+ * A summary as its Markdown reads, with nothing in it able to act. It is its own renderer rather
+ * than `ChatMarkdown`: the text comes from what was said in the meeting, so raw HTML is dropped and
+ * sanitized, images never load, and links are limited to transcript lines and web or email
+ * addresses, none of which a chat answer's renderer does.
+ */
 function SummaryMarkdown({ body, meetingId }: SummaryMarkdownProps) {
   const components = useMemo(
     () => ({

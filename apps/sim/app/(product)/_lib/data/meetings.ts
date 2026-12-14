@@ -8,10 +8,10 @@ import {
   type SimMeetingWindowApi,
 } from '@sim/desktop-bridge'
 import { getErrorMessage } from '@sim/utils/errors'
+import { formatOffset } from '@sim/utils/formatting'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { explainNoRecorder, getMeetingRecorder, getMeetingWindow } from '@/lib/desktop/meetings'
 import { MEETING_SHARE_BATCH_MAX, MEETING_TITLE_MAX_LENGTH } from '@/lib/meetings/constants'
-import { formatOffset } from '@/lib/meetings/offset'
 import { toast } from '@/lib/toast/sink'
 import { useLiveChatRuntime } from '@/app/(product)/_lib/data/chat'
 import { useLiveComposer } from '@/app/(product)/_lib/data/chat-composer'

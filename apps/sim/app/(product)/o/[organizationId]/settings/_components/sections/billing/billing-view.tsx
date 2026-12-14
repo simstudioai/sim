@@ -189,10 +189,7 @@ export function BillingView({
             </SettingsRow>
           )}
           {billing.showPortal && (
-            <SettingsRow
-              label={billing.paymentMethodLabel}
-              description='Update your card and billing details, and see every invoice, in Stripe'
-            >
+            <SettingsRow label='Payment method' description={billing.paymentMethodDescription}>
               <Button
                 size='sm'
                 variant={billing.paymentProblem ? 'primary' : 'default'}

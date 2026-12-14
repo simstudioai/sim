@@ -608,8 +608,8 @@ describe('team-only configuration on a personal organization', () => {
     `)
 
     /**
-     * Moved (chats and runs into the owner's workspace), keyed or dropped by
-     * `retirePersonalOrganizationTx`; the membership is deleted.
+     * Moved (chats and runs into the owner's workspace, meeting chats with their meetings), keyed
+     * or dropped by `retirePersonalOrganizationTx`; the membership is deleted.
      */
     expect(rows.map((row) => row.table_name)).toEqual([
       'assistant_tool_permission',

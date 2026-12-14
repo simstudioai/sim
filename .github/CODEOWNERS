@@ -1,5 +1,6 @@
 # Copilot/Mothership chat streaming entrypoints and replay surfaces.
 /apps/sim/app/api/copilot/chat/ @simstudioai/mothership
+/apps/sim/app/api/copilot/chats/ @simstudioai/mothership
 /apps/sim/app/api/copilot/confirm/ @simstudioai/mothership
 /apps/sim/app/api/mothership/chat/ @simstudioai/mothership
 /apps/sim/app/api/mothership/chats/ @simstudioai/mothership
@@ -19,6 +20,7 @@
 /apps/sim/lib/mothership/tools/ @simstudioai/mothership
 /apps/sim/lib/mothership/persistence/ @simstudioai/mothership
 /apps/sim/lib/mothership/resources/ @simstudioai/mothership
+/apps/sim/hooks/queries/mothership-tasks.ts @simstudioai/mothership
 
 # Client-side stream consumption, hydration, and reconnect.
 /apps/sim/hooks/mothership-chat/use-chat.ts @simstudioai/mothership

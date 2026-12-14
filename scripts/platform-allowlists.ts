@@ -696,9 +696,8 @@ const seamHelpers: ReasonedAllowlist = {
     'lib/desktop/panel-focus',
     'lib/desktop/source-connect',
   ]),
-  ...granted('Meeting limits and transcript offsets the Meetings pages read; pure, with no UI', [
+  ...granted('Meeting limits the Meetings pages read; pure, with no UI', [
     'lib/meetings/constants',
-    'lib/meetings/offset',
   ]),
   ...granted('Billing plan, usage and upgrade models the Billing and usage pages read', [
     'lib/billing/upgrade-reasons',

@@ -24,6 +24,7 @@ import { SidebarToolbar } from '@/app/(product)/_components/sidebar/sidebar-tool
 import type { ShellData } from '@/app/(product)/_lib/data/models/shell'
 import { useLiveShellActions } from '@/app/(product)/_lib/data/shell-context'
 import { platformHref } from '@/app/(product)/_lib/navigation'
+import { openLinkInNewTab } from '@/app/(product)/_lib/shared/row-links'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { workspaceLocation } from '@/app/(product)/_lib/workspace-navigation'
 
@@ -46,11 +47,6 @@ function isMeetingWindowPath(surfacePath: string): boolean {
   return /^\/meetings\/[^/]+\/live$/.test(surfacePath)
 }
 
-/** The floating window keeps its recording in view, so Sim's pages open in another window. */
-function openOutside(path: string) {
-  window.open(path, '_blank')
-}
-
 interface MeetingWindowFrameProps {
   data: ShellData | null
   children: ReactNode
@@ -63,7 +59,7 @@ function MeetingWindowFrame({ data, children }: MeetingWindowFrameProps) {
       <div className={styles.window}>
         <Suspense fallback={null}>{children}</Suspense>
       </div>
-      <NotificationTray history={data?.notifications ?? []} navigate={openOutside} />
+      <NotificationTray history={data?.notifications ?? []} navigate={openLinkInNewTab} />
     </PageCommandsProvider>
   )
 }

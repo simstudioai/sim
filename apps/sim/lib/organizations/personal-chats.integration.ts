@@ -4,7 +4,9 @@
  * team (exported by its data drain, lost when the owner leaves); the worker keeping the old scope,
  * so every later turn is refused; a run live during the join continuing under the old scope; the
  * attachments the chats name becoming unreadable, or swept away with the organization; an owner
- * without a personal workspace losing the chats; and a worker without the route dropping the move.
+ * without a personal workspace losing the chats; a meeting's chat leaving its meeting, so asking
+ * about the meeting in the team is refused for good; and a worker without the route dropping the
+ * move.
  */
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -60,6 +62,7 @@ import {
   copilotRequestStops,
   copilotRuns,
   invitation,
+  meeting,
   member,
   organization,
   outboxEvent,
@@ -91,6 +94,7 @@ import {
   getInvitationById,
   getInvitationJoinPreview,
 } from '@/lib/invitations/core'
+import { openMeetingChat } from '@/lib/meetings/chat'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { CHAT_RESCOPE_EVENT, enqueueChatRescopeTx } from '@/lib/mothership/chat/rescope-event'
 import { chatRescopeOutboxHandlers } from '@/lib/mothership/chat/rescope-outbox'
@@ -484,6 +488,59 @@ describe('a personal organization’s chats when its owner joins a team', () => 
       .from(permissions)
       .where(and(eq(permissions.userId, userId), eq(permissions.entityId, scope.workspaceId ?? '')))
     expect(grants).toEqual([{ permissionType: 'admin' }])
+  })
+
+  it('follow their meeting into the team when about one, with its runs and history', async () => {
+    const userId = await createUser()
+    const personalId = await createPersonalOrganization(userId)
+    if (!personalId) throw new Error('expected a personal organization')
+    const { teamId } = await team()
+    const meetingId = generateId()
+    await db.insert(meeting).values({
+      id: meetingId,
+      ownerUserId: userId,
+      organizationId: personalId,
+      title: 'Standup',
+      timeZone: 'UTC',
+      recorderDeviceId: 'mac-1',
+      sttModel: 'test',
+      status: 'ready',
+      startedAt: LONG_AGO,
+      lastHeartbeatAt: LONG_AGO,
+    })
+    const chatId = await openMeetingChat({ userId, organizationId: personalId }, meetingId)
+    await db.insert(copilotMessages).values({
+      chatId,
+      messageId: generateId(),
+      role: 'user',
+      content: { role: 'user', content: 'What did we decide?' },
+    })
+    const runId = generateId()
+    await db.insert(copilotRuns).values({
+      id: runId,
+      executionId: generateId(),
+      chatId,
+      userId,
+      streamId: generateId(),
+      organizationId: personalId,
+      status: 'complete',
+    })
+
+    expect(await join(userId, teamId)).toMatchObject({ success: true })
+
+    expect(await chatScope(chatId)).toEqual({ workspaceId: null, organizationId: teamId })
+    const [run] = await db
+      .select({ workspaceId: copilotRuns.workspaceId, organizationId: copilotRuns.organizationId })
+      .from(copilotRuns)
+      .where(eq(copilotRuns.id, runId))
+    expect(run).toEqual({ workspaceId: null, organizationId: teamId })
+    expect(await openMeetingChat({ userId, organizationId: teamId }, meetingId)).toBe(chatId)
+    expect(
+      await resolveOwnedChatContext(createSessionPrincipal({ userId }), chatId)
+    ).toMatchObject({ organizationId: teamId })
+    expect(await db.$count(copilotMessages, eq(copilotMessages.chatId, chatId))).toBe(1)
+    expect(await db.$count(workspace, eq(workspace.ownerId, userId))).toBe(0)
+    expect(await rescopeEvents(personalId)).toEqual([])
   })
 })
 

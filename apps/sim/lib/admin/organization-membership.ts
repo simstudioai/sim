@@ -31,8 +31,9 @@ export class WorkspaceSetChangedDuringAddError extends Error {
  * every workspace the new member owns follows them into the org
  * (collaborators stay external), and an attach failure aborts the whole
  * add instead of leaving a member whose workspaces escaped the sweep.
- * Lock order mirrors invitation acceptance: workspace advisory locks
- * first, then the organization lock inside ensureUserInOrganizationTx.
+ * Lock order mirrors invitation acceptance: the personal organization's
+ * workspace locks, then the swept workspaces' locks, then the organization
+ * lock.
  */
 export async function addOrganizationMemberAsAdmin({
   userId,
@@ -44,6 +45,11 @@ export async function addOrganizationMemberAsAdmin({
   role: Parameters<typeof ensureUserInOrganizationTx>[1]['role']
 }) {
   return db.transaction(async (tx) => {
+    /**
+     * The add retires their personal organization, so its workspace locks (the chat destination
+     * the sweep leaves out included) come first, the order every join takes.
+     */
+    await acquirePersonalOrganizationWorkspaceLocksTx(tx, userId)
     /** The workspace that will hold their moved personal-organization chats stays out. */
     const ownedWorkspaceIds = await joinAttachableWorkspaceIds(tx, userId)
     if (ownedWorkspaceIds.length > 0) {
@@ -53,8 +59,6 @@ export async function addOrganizationMemberAsAdmin({
       })
     }
 
-    /** The add retires their personal organization; its workspace locks come first. */
-    await acquirePersonalOrganizationWorkspaceLocksTx(tx, userId)
     // Decided under the organization lock a sponsorship issue also takes, so an issue in
     // flight (its row still incomplete) is seen here rather than after the add commits.
     await acquireOrganizationMutationLock(tx, organizationId)

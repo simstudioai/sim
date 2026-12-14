@@ -4,7 +4,6 @@ import { useEffect, useEffectEvent } from 'react'
 import { Button } from '@sim/emcn/button'
 import { getErrorMessage } from '@sim/utils/errors'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
-import { useQueryStates } from 'nuqs'
 import { workspacePath } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { DetailSplit } from '@/app/(product)/_components/workspace/detail-split/detail-split'
@@ -14,9 +13,14 @@ import {
   WorkspaceEmpty,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import { useRevealOnReturn } from '@/app/(product)/_components/workspace/workspace-session/workspace-session'
-import { useLiveRun, useRunCommands, useRunNeighbors } from '@/app/(product)/_lib/data/logs'
+import {
+  useLiveRun,
+  useRunCommands,
+  useRunListView,
+  useRunNeighbors,
+} from '@/app/(product)/_lib/data/logs'
 import { platformHref } from '@/app/(product)/_lib/navigation'
-import { runListParams, withRunListView } from '@/app/(product)/_lib/workspace-views'
+import { withRunListView } from '@/app/(product)/_lib/workspace-views'
 
 /**
  * Whether the focused element moves its own selection with the arrow keys, as a field, a menu or the
@@ -41,7 +45,7 @@ function ownsArrowKeys(target: EventTarget | null) {
 function useRunSteps(workspaceId: string, executionId: string) {
   const router = useRouter()
   const search = useSearchParams()
-  const [view] = useQueryStates(runListParams)
+  const view = useRunListView(workspaceId)
   const neighbors = useRunNeighbors(workspaceId, executionId, view)
   const revealOnReturn = useRevealOnReturn()
   /** In a chat panel tab, stepping would navigate the chat away to the Logs page. */

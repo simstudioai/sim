@@ -37,17 +37,28 @@ export async function listOpenableChatWorkspaceIds(userId: string): Promise<Set<
   return new Set([...granted, ...administered].map((row) => row.id))
 }
 
+/** Which of an organization's chats a list holds; see {@link listMothershipChats}. */
+interface OrganizationChatList {
+  organizationId: string
+  /** Only the viewer's chats on workspaces they can open, leaving the organization's own out. */
+  workspaceChatsOnly?: boolean
+}
+
 /**
  * The organization's chats beside the viewer's chats on workspaces they can still open, as two
  * plain predicates so each branch can use its `(user_id, …)` index.
  */
-async function organizationListCondition(userId: string, organizationId: string): Promise<SQL> {
+async function organizationListCondition(
+  userId: string,
+  { organizationId, workspaceChatsOnly }: OrganizationChatList
+): Promise<SQL> {
   const workspaceIds = await listOpenableChatWorkspaceIds(userId)
+  const workspaceChat =
+    workspaceIds.size > 0 ? inArray(copilotChats.workspaceId, [...workspaceIds]) : sql`false`
+  if (workspaceChatsOnly) return workspaceChat
   const organizationChat = eq(copilotChats.organizationId, organizationId)
   if (workspaceIds.size === 0) return organizationChat
-  return (
-    or(organizationChat, inArray(copilotChats.workspaceId, [...workspaceIds])) ?? organizationChat
-  )
+  return or(organizationChat, workspaceChat) ?? organizationChat
 }
 
 /**
@@ -68,14 +79,14 @@ async function organizationListCondition(userId: string, organizationId: string)
  */
 export async function listMothershipChats(
   userId: string,
-  owner: string | { organizationId: string },
+  owner: string | OrganizationChatList,
   scope: MothershipChatScope = 'active',
   limit?: number
 ): Promise<MothershipChat[]> {
   const ownerCondition =
     typeof owner === 'string'
       ? eq(copilotChats.workspaceId, owner)
-      : await organizationListCondition(userId, owner.organizationId)
+      : await organizationListCondition(userId, owner)
   const query = db
     .select({
       id: copilotChats.id,

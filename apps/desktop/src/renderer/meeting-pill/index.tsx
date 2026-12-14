@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
+import { InlineNotice, StatusTag } from '@sim/emcn/status'
+import { formatOffset } from '@sim/utils/formatting'
 import { createRoot } from 'react-dom/client'
 import styles from '@/renderer/meeting-pill/meeting-pill.module.css'
 import { initializeShellPage } from '@/renderer/shell'
@@ -8,17 +10,6 @@ import '@/renderer/shell.css'
 
 const pill = (window as Window & { simPill?: PillApi }).simPill
 const SECOND_MS = 1_000
-
-/** Time into the meeting: "4:07", or "1:04:07" past the first hour. */
-function formatElapsed(ms: number): string {
-  const seconds = Math.max(0, Math.floor(ms / SECOND_MS))
-  const pad = (value: number) => String(value).padStart(2, '0')
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor(seconds / 60) % 60
-  return hours > 0
-    ? `${hours}:${pad(minutes)}:${pad(seconds % 60)}`
-    : `${minutes}:${pad(seconds % 60)}`
-}
 
 interface ElapsedProps {
   /** The time so far, when this was first drawn. */
@@ -32,13 +23,15 @@ function Elapsed({ fromMs }: ElapsedProps) {
     const timer = setInterval(() => setNow(performance.now()), SECOND_MS)
     return () => clearInterval(timer)
   }, [])
-  return <span className={styles.elapsed}>{formatElapsed(fromMs + now - started)}</span>
+  return <span className={styles.elapsed}>{formatOffset(fromMs + now - started)}</span>
 }
 
-const LABELS: Record<Exclude<PillView['phase'], 'recording'>, string> = {
-  paused: 'Paused',
-  saving: 'Saving',
-  stopped: 'Stopped',
+/** The phase as the meeting window names it. */
+const STATES: Record<PillView['phase'], { label: string; intent?: 'danger' | 'warning' }> = {
+  recording: { label: 'Recording', intent: 'danger' },
+  paused: { label: 'Paused', intent: 'warning' },
+  saving: { label: 'Saving transcript' },
+  stopped: { label: 'Stopped' },
 }
 
 interface PillProps {
@@ -77,12 +70,8 @@ function Pill({ api, initialView }: PillProps) {
     <div ref={root} className={styles.pill} data-window-drag=''>
       <div className={styles.row}>
         <span className={styles.state}>
-          <span className={styles.dot} data-recording={phase === 'recording' || undefined} />
-          {phase === 'recording' ? (
-            <Elapsed key={view.elapsedMs} fromMs={view.elapsedMs} />
-          ) : (
-            <span>{LABELS[phase]}</span>
-          )}
+          <StatusTag live intent={STATES[phase].intent} label={STATES[phase].label} />
+          {phase === 'recording' && <Elapsed key={view.elapsedMs} fromMs={view.elapsedMs} />}
         </span>
         {phase === 'recording' && <Button onClick={() => api.send('pause')}>Pause</Button>}
         {(phase === 'paused' || (phase === 'stopped' && canResume)) && (
@@ -105,14 +94,17 @@ function Pill({ api, initialView }: PillProps) {
         </span>
       </div>
       {message && (
-        <div role='status' className={styles.message}>
-          <span className={styles.text}>{message.text}</span>
-          {message.action && (
-            <Button size='sm' onClick={() => message.action && api.send(message.action.command)}>
-              {message.action.label}
-            </Button>
-          )}
-        </div>
+        <InlineNotice
+          intent='warning'
+          message={message.text}
+          action={
+            message.action && (
+              <Button size='sm' onClick={() => message.action && api.send(message.action.command)}>
+                {message.action.label}
+              </Button>
+            )
+          }
+        />
       )}
     </div>
   )

@@ -34,12 +34,12 @@ import {
   useDeploymentShape,
   useInheritedBYOKStatus,
   useOrganizationBYOKKeys,
-  usePermissionConfig,
   useSettingsSearch,
   useUpsertBYOKKey,
   useUpsertOrganizationBYOKKey,
 } from '@/app/(product)/_lib/data/byok'
 import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
+import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
 
 const MODEL_PROVIDER_IDS = new Set<BYOKProviderId>(
@@ -58,7 +58,7 @@ const SCOPE_OPTIONS = [
 export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionProps) {
   const { hostContext, canMutate } = useWorkspaceSettingsSection(workspaceId, 'byok')
   const { hosted } = useDeploymentShape()
-  const { isModelProviderAllowed } = usePermissionConfig()
+  const permissions = useWorkspaceCapabilities(workspaceId)
   const hostOrganizationId = hostContext?.hostOrganizationId ?? null
   const canSelectOrganization = Boolean(
     hosted && hostOrganizationId && hostContext?.viewer.isHostOrganizationAdmin
@@ -88,6 +88,8 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
   const deleteOrganizationKey = useDeleteOrganizationBYOKKey()
 
   const activeQuery = isOrganizationScope ? organizationKeys : workspaceKeys
+  // A withheld provider never shows, so the workspace's list waits for its group's policy.
+  const policyPending = !isOrganizationScope && permissions.policy.isPending
   const isMutating =
     upsertWorkspaceKey.isPending ||
     deleteWorkspaceKey.isPending ||
@@ -218,23 +220,25 @@ export default function ByokSection({ workspaceId }: WorkspaceSettingsSectionPro
         />
       )}
       <SettingsRead<unknown> query={activeQuery} failureMessage='Couldn’t load provider keys'>
-        {() => (
-          <ByokProviderList
-            key={`${workspaceId}:${isOrganizationScope ? 'organization' : 'workspace'}`}
-            isProviderAllowed={(providerId) =>
-              isOrganizationScope ||
-              !MODEL_PROVIDER_IDS.has(providerId) ||
-              isModelProviderAllowed(providerId)
-            }
-            inheritedProviderIds={inheritedProviderIds}
-            searchTerm={searchTerm}
-            onOpenProvider={subview.open}
-            actions={keyActions}
-            requestAccessHref={
-              canRequestProvider ? getAccessCatalogHref(requestScope, 'provider') : undefined
-            }
-          />
-        )}
+        {() =>
+          policyPending ? null : (
+            <ByokProviderList
+              key={`${workspaceId}:${isOrganizationScope ? 'organization' : 'workspace'}`}
+              isProviderAllowed={(providerId) =>
+                isOrganizationScope ||
+                !MODEL_PROVIDER_IDS.has(providerId) ||
+                permissions.isModelProviderAllowed(providerId)
+              }
+              inheritedProviderIds={inheritedProviderIds}
+              searchTerm={searchTerm}
+              onOpenProvider={subview.open}
+              actions={keyActions}
+              requestAccessHref={
+                canRequestProvider ? getAccessCatalogHref(requestScope, 'provider') : undefined
+              }
+            />
+          )
+        }
       </SettingsRead>
     </SectionStack>
   )

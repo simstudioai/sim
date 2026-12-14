@@ -1,6 +1,6 @@
-import { copilotRuns } from '@sim/db/schema'
+import { copilotChats, copilotRuns } from '@sim/db/schema'
 import { isRecordLike } from '@sim/utils/object'
-import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { DATA_DRAIN_LIMITS } from '@/ee/data-drains/lib/limits'
 import {
   decodeTimeCursor,
@@ -17,6 +17,12 @@ import type { Cursor, DrainSource, SourcePageInput } from '@/ee/data-drains/lib/
 
 type CopilotRunRow = typeof copilotRuns.$inferSelect
 
+/** A meeting chat's runs stay out, as the chats drain keeps the chat itself out. */
+const notOfMeetingChat = sql`NOT EXISTS (
+  SELECT 1 FROM ${copilotChats}
+  WHERE ${copilotChats.id} = ${copilotRuns.chatId} AND ${copilotChats.type} = 'meeting'
+)`
+
 /**
  * Cursors on terminal `completedAt` so in-flight runs (mutable `status`,
  * `error`, `completedAt`) are not exported until they reach a terminal state.
@@ -32,7 +38,11 @@ async function* pages(input: SourcePageInput): AsyncIterable<CopilotRunRow[]> {
       condition: and(
         or(
           workspaceInOrganization(copilotRuns.workspaceId, input.organizationId),
-          and(isNull(copilotRuns.workspaceId), eq(copilotRuns.organizationId, input.organizationId))
+          and(
+            isNull(copilotRuns.workspaceId),
+            eq(copilotRuns.organizationId, input.organizationId),
+            notOfMeetingChat
+          )
         ),
         isNotNull(copilotRuns.completedAt),
         timeCursorStabilityBound(copilotRuns.completedAt),

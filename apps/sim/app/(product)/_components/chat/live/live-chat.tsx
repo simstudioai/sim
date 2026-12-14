@@ -12,14 +12,14 @@ import {
   type ChatCards,
   ChatCardsProvider,
 } from '@/app/(product)/_components/chat/message/message-segments'
+import { ChatNavigationProvider } from '@/app/(product)/_components/chat/navigation/navigation'
 import { ResourcePanels } from '@/app/(product)/_components/chat/panel/resource-panels'
 import { type OpenedChat, useLiveChatRuntime } from '@/app/(product)/_lib/data/chat'
 import { useLiveComposer } from '@/app/(product)/_lib/data/chat-composer'
-import { ChatNavigationProvider } from '@/app/(product)/_lib/data/chat-navigation'
 import { usePanelResources } from '@/app/(product)/_lib/data/chat-panel'
 import { useChatMountable, useViewerId } from '@/app/(product)/_lib/data/chat-restore'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
-import { ChatSourceSurface } from '@/app/(product)/_lib/data/source-links'
+import { SourceOpenSurfaceProvider } from '@/app/(product)/_lib/data/source-links'
 
 const CARDS: ChatCards = {
   Credential: LiveCredentialCard,
@@ -34,7 +34,7 @@ const PLACEHOLDERS = {
 
 interface LiveChatSurfaceProps {
   destination: 'agent' | 'assistant'
-  /** Its cards open Sim's pages outside the frame, which must keep its own view. */
+  /** Its links and cards open Sim's pages outside the frame, which must keep its own view. */
   linksOpenOutside?: boolean
   children: ReactNode
 }
@@ -49,11 +49,11 @@ export function LiveChatSurface({
   children,
 }: LiveChatSurfaceProps) {
   return (
-    <ChatSourceSurface destination={destination}>
+    <SourceOpenSurfaceProvider surface={destination}>
       <ChatNavigationProvider opensOutside={linksOpenOutside}>
         <ChatCardsProvider value={CARDS}>{children}</ChatCardsProvider>
       </ChatNavigationProvider>
-    </ChatSourceSurface>
+    </SourceOpenSurfaceProvider>
   )
 }
 

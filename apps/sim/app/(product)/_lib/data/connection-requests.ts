@@ -42,7 +42,7 @@ export function summarizeConnectionRequests(policy: ConnectionRequestPolicy): st
 }
 
 /** The editor's fields as typed. */
-export interface ConnectionRequestDraft {
+interface ConnectionRequestDraft {
   workspaces: ConnectionRequestPolicy['workspaces']
   domains: string
   providers: string[]

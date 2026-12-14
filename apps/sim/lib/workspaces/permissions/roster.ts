@@ -48,9 +48,10 @@ const TEAMMATE_KEYS = [
 /**
  * The workspace's roster as `getUsersWithPermissions` builds it: a permission row, or an admin
  * role in the workspace's team organization, which makes that person an admin here. Each person
- * appears once; the organization role wins the role and the external flag.
+ * appears once; the organization role wins the role and the external flag. Without
+ * `includeInheritedAdmins`, only people with a permission row appear.
  */
-function memberRows(ws: WorkspaceWithOwner): SQL {
+function memberRows(ws: WorkspaceWithOwner, includeInheritedAdmins: boolean): SQL {
   return sql`
     explicit AS (
       SELECT ${user.id} AS user_id, ${user.email} AS email, ${user.name} AS name,
@@ -85,6 +86,7 @@ function memberRows(ws: WorkspaceWithOwner): SQL {
         a.user_id IS NOT NULL AS is_org_admin,
         coalesce(e.joined_at, a.joined_at) AS joined_at
       FROM explicit e FULL JOIN admins a ON a.user_id = e.user_id
+      ${includeInheritedAdmins ? sql`` : sql`WHERE e.user_id IS NOT NULL`}
     )`
 }
 
@@ -134,15 +136,22 @@ function toTeammate(
 
 /**
  * One page of the workspace's members and pending invitations, searched by name or address in
- * the database, so a workspace of thousands sends fifty rows at a time.
+ * the database, so a workspace of thousands sends fifty rows at a time. `includeInheritedAdmins`
+ * is `canViewInheritedAdmins` for the viewer.
  */
 export async function readTeammatePage(
   ws: WorkspaceWithOwner,
   {
     search,
     cursorKeys,
+    includeInheritedAdmins,
     includeInviteTokens,
-  }: { search?: string; cursorKeys?: CursorKey[]; includeInviteTokens: boolean }
+  }: {
+    search?: string
+    cursorKeys?: CursorKey[]
+    includeInheritedAdmins: boolean
+    includeInviteTokens: boolean
+  }
 ): Promise<KeysetPage<WorkspaceTeammate>> {
   const term = search?.trim() || undefined
   const filters = [
@@ -150,7 +159,7 @@ export async function readTeammatePage(
     resumeKeyset(TEAMMATE_KEYS, cursorKeys, 'asc'),
   ].filter((filter): filter is SQL => filter !== undefined)
   const rows = await db.execute<TeammateRow>(sql`
-    WITH ${memberRows(ws)}, ${invitationRows(ws)},
+    WITH ${memberRows(ws, includeInheritedAdmins)}, ${invitationRows(ws)},
     teammates AS (
       SELECT 0 AS rank, left(lower(coalesce(nullif(name, ''), email)), ${SORT_NAME_LENGTH}) AS sort_name,
         'm:' || user_id AS key, user_id, NULL::text AS invitation_id, email, name, image,

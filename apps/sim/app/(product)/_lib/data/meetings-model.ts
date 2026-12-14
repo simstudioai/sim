@@ -6,9 +6,9 @@ import {
   type MeetingRemedy,
   type SimMeetingWindowApi,
 } from '@sim/desktop-bridge'
+import { formatOffset } from '@sim/utils/formatting'
 import type { Meeting, MeetingListItem, TranscriptLine } from '@/lib/api/contracts/meetings'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import { formatOffset } from '@/lib/meetings/offset'
 import { formatElapsed, formatInstantDate } from '@/app/(product)/_lib/shared/time'
 import type { MeetingView } from '@/hooks/queries/meetings'
 
@@ -288,7 +288,7 @@ export const TRANSCRIPT_UNAVAILABLE: Record<
 }
 
 /** What the person can do here about what a recording has to say. */
-export type RecordingRemedy = Exclude<MeetingRemedy, { type: 'sign-in' }>
+type RecordingRemedy = Exclude<MeetingRemedy, { type: 'sign-in' }>
 
 /** The one thing most worth telling about a recording, if there is any. */
 export function recordingMessage(

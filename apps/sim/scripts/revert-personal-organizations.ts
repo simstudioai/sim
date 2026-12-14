@@ -17,10 +17,11 @@
  * are stopped, and the private attachments they name) move first into the owner's oldest live
  * personal workspace it holds, or into a default workspace created for them in the same
  * transaction when they own none, and a queued outbox event moves the worker's copy of them too
- * (`rehomePersonalOrganizationChatsTx`, the same move joining a team makes). A personal
- * organization still holding other content of its own (memory spaces, Search, go links, ...) is
- * skipped and reported with the first table found, the chat move rolled back with it, because
- * deleting it would delete that content; `--delete-content` deletes that content with the
+ * (`rehomePersonalOrganizationChatsTx`, the same move joining a team makes). A meeting's chats
+ * stay with the meeting, which is content of its own. A personal organization still holding
+ * other content of its own (memory spaces, meetings, Search, go links, ...) is skipped and
+ * reported with the first table found, the chat move rolled back with it, because deleting it
+ * would delete that content; `--delete-content` deletes that content with the
  * organization instead (stored objects queued for cleanup in the same transaction). Workspace
  * chats never moved into personal organizations and are untouched.
  *

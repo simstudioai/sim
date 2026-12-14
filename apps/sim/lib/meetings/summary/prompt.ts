@@ -1,6 +1,6 @@
+import { formatOffset } from '@sim/utils/formatting'
 import { generateShortId } from '@sim/utils/id'
 import { truncateAtCodePoint } from '@sim/utils/string'
-import { formatOffset } from '@/lib/meetings/offset'
 import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
 
 /** Sim's interface has no language setting, so the language of the app is English for everyone. */

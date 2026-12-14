@@ -3,7 +3,6 @@
 import {
   describeTwoFactorError,
   normalizeStepUpCode,
-  readTotpSecret,
   type TwoFactorEnrollment,
 } from '@/components/two-factor'
 import { useSession } from '@/lib/auth/client'
@@ -39,11 +38,6 @@ async function described<T>(work: Promise<T>, fallback: string): Promise<T> {
   } catch (error) {
     throw new Error(describeTwoFactorError(error, fallback))
   }
-}
-
-/** The setup key an authenticator app accepts when the person types it instead of scanning. */
-export function setupKeyOf(enrollment: TwoFactorEnrollment): string {
-  return readTotpSecret(enrollment.totpURI)
 }
 
 /**

@@ -99,6 +99,14 @@ export async function readCredentialGroups(
     databricksConfigured: Boolean(
       group?.mcpServers.some((server) => server.managedConnectorId === 'databricks')
     ),
+    expected: {
+      providers:
+        group?.options
+          .filter((option) => option.status === 'active')
+          .map((option) => option.provider) ?? [],
+      mcpServerIds:
+        group?.mcpServers.filter((server) => server.enabled).map((server) => server.id) ?? [],
+    },
   }
   const data: CredentialGroupsData = {
     canManage: settings.canManage,
@@ -129,6 +137,19 @@ export async function readCredentialGroups(
                 provider: getCredentialGroupProviderId(option.provider),
               }),
             ])
+        )
+      : undefined,
+    needsReconnect: group
+      ? Object.fromEntries(
+          [
+            ...group.options.map((option) => [`oauth:${option.provider}`, option.id] as const),
+            ...group.mcpServers.map(
+              (server) => [`mcp:${server.managedConnectorId}`, server.id] as const
+            ),
+          ].flatMap(([key, integrationId]) => {
+            const count = settings.needsReconnectCounts?.[integrationId] ?? 0
+            return count > 0 ? [[key, count] as const] : []
+          })
         )
       : undefined,
   }

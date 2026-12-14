@@ -316,10 +316,10 @@ export const PROVIDERS: readonly ByokProvider[] = [
   },
 ]
 
-/** Every provider belongs to exactly one group; rows keep their `PROVIDERS` order within it. */
 /** The section a group's model provider choices narrow. */
 export const MODELS_SECTION = 'Models'
 
+/** Every provider belongs to exactly one group; rows keep their `PROVIDERS` order within it. */
 export const PROVIDER_SECTIONS: readonly { label: string; ids: readonly BYOKProviderId[] }[] = [
   {
     label: MODELS_SECTION,

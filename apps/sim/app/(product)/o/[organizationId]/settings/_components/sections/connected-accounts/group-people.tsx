@@ -111,7 +111,7 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
                             {
                               id: 'reinvite',
                               label: 'Re-invite',
-                              onSelect: () => void actions.invite([person.email.toLowerCase()]),
+                              onSelect: () => void actions.reinvite(person.email.toLowerCase()),
                             },
                           ]
                         : [
@@ -120,7 +120,7 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
                                   {
                                     id: 'remind',
                                     label: person.emailed ? 'Send reminder' : 'Send email',
-                                    onSelect: () => void actions.resend(person.id),
+                                    onSelect: () => void actions.resend(person.id, person.emailed),
                                   },
                                 ]
                               : []),

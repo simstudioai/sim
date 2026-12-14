@@ -12,10 +12,11 @@ const DESKTOP_TRAY_CHAT_LIMIT = 30
 
 /**
  * The Recent chats of desktop shells older than the organization-surface tray, which read
- * `GET /api/copilot/chats`: the viewer's landing organization chat list, most recent first, keeping
- * the chats that belong to a workspace, because those shells open a chat at
- * `/workspace/<id>/chat/<id>` (which redirects to the chat in its organization) and drop any chat
- * without one. Delete it with its route once `MIN_DESKTOP_VERSION` reaches that tray's release.
+ * `GET /api/copilot/chats`: the viewer's landing organization chat list, most recent first, of
+ * only the chats that belong to a workspace (chosen before the limit, so organization chats never
+ * crowd them out), because those shells open a chat at `/workspace/<id>/chat/<id>` (which
+ * redirects to the chat in its organization) and drop any chat without one. Delete it with its
+ * route once `MIN_DESKTOP_VERSION` reaches that tray's release.
  */
 export const listDesktopTrayChats: OperationUseCase<
   typeof listOrganizationChats.operation,
@@ -31,7 +32,12 @@ export const listDesktopTrayChats: OperationUseCase<
     if (!organizationId) return []
     const chats = await listOrganizationChats.execute({
       principal,
-      input: { organizationId, scope: 'active', limit: DESKTOP_TRAY_CHAT_LIMIT },
+      input: {
+        organizationId,
+        scope: 'active',
+        limit: DESKTOP_TRAY_CHAT_LIMIT,
+        workspaceChatsOnly: true,
+      },
     })
     if (chats.length === 0) return []
     const workspaceRows = await db

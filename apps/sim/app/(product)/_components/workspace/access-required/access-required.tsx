@@ -35,7 +35,7 @@ export function AccessRequired({ workspaceId, configKey, onRefresh }: AccessRequ
       {prompt.allowed ? (
         <WorkspaceEmpty
           title='Access updated'
-          description='Refresh to load your latest permissions.'
+          description='Refresh to load your latest permissions'
           action={{ label: 'Refresh access', onClick: onRefresh }}
         />
       ) : (

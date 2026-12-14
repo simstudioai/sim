@@ -7,12 +7,15 @@ export function openLinkInNewTab(href: string) {
   window.open(absoluteHref(href), '_blank', 'noopener,noreferrer')
 }
 
-async function copyLink(href: string) {
+/** Copies a link; `copiedNote` confirms the copy when the person needs to know who it works for. */
+export async function copyLink(href: string, copiedNote?: string) {
   try {
     await navigator.clipboard.writeText(absoluteHref(href))
   } catch {
     toast.error('Failed to copy link')
+    return
   }
+  if (copiedNote) toast.success('Link copied', { description: copiedNote })
 }
 
 export function openInNewTabAction(href: string): MenuAction {

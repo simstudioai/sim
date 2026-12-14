@@ -170,7 +170,7 @@ function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy, canManage:
       : 'This requires an Enterprise plan'
   }
   if (canManage && !policy.requireTwoFactor && !policy.viewerHasTwoFactor) {
-    return 'Set up two-factor authentication on your own account before requiring it'
+    return 'Set up two-factor authentication in Preferences before requiring it'
   }
   const missing = policy.membersWithoutTwoFactor
   if (missing === null) {
@@ -200,17 +200,18 @@ function TwoFactorSection({
   const updatePolicy = useUpdateOrganizationTwoFactorPolicy()
   const [confirmingEnable, setConfirmingEnable] = useState(false)
 
+  /** Rejects with the failure, so the Require dialog keeps it; the switch toasts it instead. */
   async function save(requireTwoFactor: boolean) {
     try {
       await updatePolicy.mutateAsync({ organizationId, requireTwoFactor })
-      toast.success(
-        requireTwoFactor
-          ? 'Members must now use two-factor authentication'
-          : 'Two-factor authentication is now optional'
-      )
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to update the two-factor requirement'))
+      throw new Error(getErrorMessage(error, 'Failed to update the two-factor requirement'))
     }
+    toast.success(
+      requireTwoFactor
+        ? 'Members must now use two-factor authentication'
+        : 'Two-factor authentication is now optional'
+    )
   }
 
   return (
@@ -230,7 +231,7 @@ function TwoFactorSection({
               }
               onCheckedChange={(checked) => {
                 if (checked) setConfirmingEnable(true)
-                else void save(false)
+                else save(false).catch((error: unknown) => toast.error(getErrorMessage(error)))
               }}
             />
             <AlertDialog

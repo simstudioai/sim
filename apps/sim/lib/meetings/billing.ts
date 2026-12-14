@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { organization, user } from '@sim/db/schema'
+import { meeting, organization, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import {
@@ -57,25 +57,36 @@ export async function checkMeetingUsage({
   }
 }
 
-async function payerExists({ ownerUserId, organizationId }: MeetingUsage): Promise<boolean> {
+/**
+ * The organization that pays for the usage: the meeting's own now, which differs from the one
+ * queued when a join moved the meeting out of its owner's retired personal organization, or the
+ * queued one once the meeting is deleted. Null when the owner or that organization is gone.
+ */
+async function payerOrganizationId(usage: MeetingUsage): Promise<string | null> {
+  const [current] = await db
+    .select({ organizationId: meeting.organizationId })
+    .from(meeting)
+    .where(eq(meeting.id, usage.meetingId))
+  const organizationId = current?.organizationId ?? usage.organizationId
   const [row] = await db
     .select({ id: user.id })
     .from(user)
     .innerJoin(organization, eq(organization.id, organizationId))
-    .where(eq(user.id, ownerUserId))
-  return row !== undefined
+    .where(eq(user.id, usage.ownerUserId))
+  return row ? organizationId : null
 }
 
 async function recordMeetingUsage(usage: MeetingUsage): Promise<void> {
-  if (!(await payerExists(usage))) {
+  const organizationId = await payerOrganizationId(usage)
+  if (!organizationId) {
     logger.warn('Skipped usage of a meeting whose owner or organization is gone', usage)
     return
   }
-  const included = usage.included ?? (await areMeetingsIncluded(usage.organizationId))
+  const included = usage.included ?? (await areMeetingsIncluded(organizationId))
   if (included === null) throw new Error('Whether meetings are included could not be read')
   const attribution = await resolveOrganizationBillingAttribution({
     actorUserId: usage.ownerUserId,
-    organizationId: usage.organizationId,
+    organizationId,
   })
   const recordedMs = usage.toMs - usage.fromMs
   const reference = `meeting:${usage.meetingId}:${usage.fromMs}`

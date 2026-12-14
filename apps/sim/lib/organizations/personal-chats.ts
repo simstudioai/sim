@@ -10,9 +10,10 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
+import { notAboutMeeting } from '@/lib/mothership/chat/kind'
 import { enqueueChatRescopeTx } from '@/lib/mothership/chat/rescope-event'
 import { createDefaultPersonalWorkspaceInTransaction } from '@/lib/workspaces/create'
 
@@ -73,9 +74,9 @@ async function destinationWorkspaceTx(
 
 /**
  * The existing workspace a join would move the user's personal-organization chats into, or null
- * when they have no chats to move or the join would create the workspace. A join that sweeps the
- * joiner's workspaces into a team leaves this one out: in the team, its chats would reach the
- * team's data drains.
+ * when they have no chats to move (meeting chats move with their meetings instead) or the join
+ * would create the workspace. A join that sweeps the joiner's workspaces into a team leaves this
+ * one out: in the team, its chats would reach the team's data drains.
  */
 export async function findPersonalChatDestinationWorkspaceId(
   executor: DbOrTx,
@@ -92,7 +93,11 @@ export async function findPersonalChatDestinationWorkspaceId(
     .select({ id: copilotChats.id })
     .from(copilotChats)
     .where(
-      and(eq(copilotChats.organizationId, personal.organizationId), eq(copilotChats.userId, userId))
+      and(
+        eq(copilotChats.organizationId, personal.organizationId),
+        eq(copilotChats.userId, userId),
+        notAboutMeeting()
+      )
     )
     .limit(1)
   if (!anyChat) return null
@@ -114,6 +119,10 @@ export async function findPersonalChatDestinationWorkspaceId(
  * delivers the Stops and moves the worker's copy of the chats, whose stored scope otherwise refuses
  * every later turn. The caller holds the personal organization's row lock, so no chat can be
  * inserted into it before commit.
+ *
+ * Meeting chats are left where they are: a meeting chat is read through its meeting, so it goes
+ * wherever the meeting goes ({@link moveMeetingChatsTx} on a join; on a rollback or a removed
+ * user, the organization's deletion takes it with the meeting).
  */
 export async function rehomePersonalOrganizationChatsTx(
   tx: DbTransaction,
@@ -121,7 +130,8 @@ export async function rehomePersonalOrganizationChatsTx(
 ): Promise<RehomedPersonalChats> {
   const ownedChats = and(
     eq(copilotChats.organizationId, organizationId),
-    eq(copilotChats.userId, userId)
+    eq(copilotChats.userId, userId),
+    notAboutMeeting()
   )
   const [anyChat] = await tx
     .select({ id: copilotChats.id })
@@ -151,16 +161,18 @@ export async function rehomePersonalOrganizationChatsTx(
         eq(copilotOrganizationRequestStops.userId, userId)
       )
     )
-  await tx
-    .update(copilotRuns)
-    .set({ workspaceId, organizationId: null })
-    .where(and(eq(copilotRuns.organizationId, organizationId), eq(copilotRuns.userId, userId)))
   const moved = await tx
     .update(copilotChats)
     .set({ workspaceId, organizationId: null })
     .where(ownedChats)
     .returning({ id: copilotChats.id })
   const chatIds = moved.map((row) => row.id)
+  await tx
+    .update(copilotRuns)
+    .set({ workspaceId, organizationId: null })
+    .where(
+      and(eq(copilotRuns.organizationId, organizationId), inArray(copilotRuns.chatId, chatIds))
+    )
 
   const attachments = sql`
     jsonb_array_elements(
@@ -210,4 +222,56 @@ export async function rehomePersonalOrganizationChatsTx(
     attachmentCount: rebound.length,
     rescopeEventIds,
   }
+}
+
+/**
+ * Moves the owner's meeting chats out of their retiring personal organization into the
+ * organization their meetings move to, with the chats' runs and the Stops recorded for them, in
+ * the caller's transaction. A meeting chat is read through its meeting, so it stays with it:
+ * `openMeetingChat` keeps returning the same chat, history and all. Runs before
+ * {@link rehomePersonalOrganizationChatsTx}, which then finds only the owner's other chats.
+ * Returns how many chats moved.
+ */
+export async function moveMeetingChatsTx(
+  tx: DbTransaction,
+  {
+    organizationId,
+    userId,
+    targetOrganizationId,
+  }: { organizationId: string; userId: string; targetOrganizationId: string }
+): Promise<number> {
+  const moved = await tx
+    .update(copilotChats)
+    .set({ organizationId: targetOrganizationId })
+    .where(
+      and(
+        eq(copilotChats.organizationId, organizationId),
+        eq(copilotChats.userId, userId),
+        eq(copilotChats.type, 'meeting')
+      )
+    )
+    .returning({ id: copilotChats.id })
+  if (moved.length === 0) return 0
+  const chatIds = moved.map((row) => row.id)
+  const runs = await tx
+    .update(copilotRuns)
+    .set({ organizationId: targetOrganizationId })
+    .where(
+      and(eq(copilotRuns.organizationId, organizationId), inArray(copilotRuns.chatId, chatIds))
+    )
+    .returning({ streamId: copilotRuns.streamId })
+  const streamIds = runs.map((row) => row.streamId)
+  if (streamIds.length > 0) {
+    await tx
+      .update(copilotOrganizationRequestStops)
+      .set({ organizationId: targetOrganizationId })
+      .where(
+        and(
+          eq(copilotOrganizationRequestStops.organizationId, organizationId),
+          eq(copilotOrganizationRequestStops.userId, userId),
+          inArray(copilotOrganizationRequestStops.streamId, streamIds)
+        )
+      )
+  }
+  return chatIds.length
 }

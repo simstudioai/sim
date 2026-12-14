@@ -18,6 +18,7 @@ import {
   buildPersistedUserMessage,
   type PersistedMessageContext,
 } from '@/lib/mothership/chat/persisted-message'
+import { chatPolicyOf, checkTurn } from '@/lib/mothership/chat/policy'
 import {
   resolveRunContext,
   runControlOperations,
@@ -53,7 +54,8 @@ export const steerRun = defineAuthorizedChatUseCase({
    *
    * A steering id that names a turn's own message is a conflict, and its row keeps its
    * content: a send the server admitted without answering must not steer itself, and
-   * a stale tab must not turn someone's turn back into a record.
+   * a stale tab must not turn someone's turn back into a record. A restricted chat (one
+   * about a meeting) refuses steering it could not take as a turn.
    */
   async execute({ principal, input, context }) {
     const { streamId, steeringId, content } = input
@@ -76,6 +78,12 @@ export const steerRun = defineAuthorizedChatUseCase({
       if (reading.status === 'held') return { steeringId, status: 'queued' as const }
       if (reading.status === 'applied') return { steeringId, ...reading }
       await dropSteeringRecord(chatId, steeringId)
+    }
+    if (chatPolicyOf(context)) {
+      checkTurn({
+        mode: context.mode,
+        attachments: (input.contexts?.length ?? 0) + (input.fileAttachments?.length ?? 0),
+      })
     }
     const prepared = await prepareSteeringInput({ principal, chat: context, input })
     const stored = await appendSteeringMessageIfAbsent(

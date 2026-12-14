@@ -2576,6 +2576,39 @@ describe('counting the seats an issue needs', () => {
     expect(requirement.newInvitationSeats).toBe(0)
     expect(requirement.requiredSeats).toBe(2)
   })
+
+  it('counts an invitee whose only organization is their personal one, which joining retires', async () => {
+    const ownerId = await createUser()
+    const organizationId = await createOrganizationWith(ownerId)
+    const inviteeId = await createUser()
+    const personalId = `sponsored-personal-${generateId()}`
+    await db.insert(organization).values({
+      id: personalId,
+      name: 'Personal',
+      slug: personalId,
+      kind: 'personal',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    organizationIds.push(personalId)
+    await db.insert(member).values({
+      id: generateId(),
+      userId: inviteeId,
+      organizationId: personalId,
+      role: 'owner',
+      createdAt: new Date(),
+    })
+
+    const requirement = await getIssuanceSeatRequirement({
+      executor: db,
+      organizationId,
+      workspaceIds: [],
+      invitationEmails: [`${inviteeId}@sponsored.test`],
+    })
+
+    expect(requirement.newInvitationSeats).toBe(1)
+    expect(requirement.requiredSeats).toBe(2)
+  })
 })
 
 describe("the owner's personal workspaces", () => {

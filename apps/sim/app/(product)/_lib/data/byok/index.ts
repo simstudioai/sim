@@ -33,6 +33,5 @@ export {
   useUpsertBYOKKey,
   useUpsertOrganizationBYOKKey,
 } from '@/hooks/queries/byok-keys'
-export { usePermissionConfig } from '@/hooks/use-permission-config'
 export { useSettingsSearch } from '@/hooks/use-settings-search'
 export { isPiSupportedProvider } from '@/providers/pi-providers'

@@ -22,16 +22,17 @@
  * native `<script type='application/ld+json'>` whose payload escapes `<`
  * (`serializeJsonLd`), as Next's JSON-LD guide prescribes.
  *
- * No retired styling forms in legacy UI
+ * No retired styling forms in UI source
  * (`.agents/skills/implement-platform/references/legacy.md`): an arbitrary font weight
  * (`font-[450]`) or a `--font-weight-*` variable, since weight is three stock steps and values
  * between them do not read as hierarchy; `var(--divider)`, a retired token whose job `--border`
  * now does; and a line hand-rolled as `shadow-[inset_0_-1px_0_…]`, which has its own width and
  * renders at double weight beside every `border-*` that follows `--border-width`. React-email
  * templates render without the app's CSS variables, so a file that imports `@react-email/` may use
- * an off-scale weight. Legacy UI is `apps/sim`, `emcn-legacy` and the workflow renderer; the
+ * an off-scale weight. UI source is `apps/sim`, `emcn-legacy` and the workflow renderer. The
  * product routes, their browser checks and every CSS Module are built on modern EMCN, whose
- * `--font-weight-*` tokens are its type scale, so they are not scanned.
+ * `--font-weight-*` tokens are its type scale, so they may use those; every other form is retired
+ * there too.
  */
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
@@ -118,12 +119,16 @@ function findDataNextScripts(source: string): number[] {
  * Forms legacy UI retires, each with the fix its message gives. `needle` is a literal every
  * match contains, so a file without it skips the regex.
  */
-/** `emailExempt`: React Email templates can't use the emcn weight classes, so arbitrary weights stay. */
+/**
+ * `emailExempt`: React Email templates can't use the emcn weight classes, so arbitrary weights
+ * stay. `modernExempt`: modern EMCN code (`MODERN_SOURCE`) may use the form, its own token there.
+ */
 const RETIRED_STYLES: Array<{
   needle: string
   pattern: RegExp
   fix: string
   emailExempt?: true
+  modernExempt?: true
 }> = [
   {
     needle: 'font-[',
@@ -135,6 +140,7 @@ const RETIRED_STYLES: Array<{
     needle: '--font-weight-',
     pattern: /--font-weight-[\w-]+/g,
     fix: 'use font-normal, font-medium or font-semibold; weight has no variables',
+    modernExempt: true,
   },
   {
     needle: '--divider',
@@ -149,17 +155,20 @@ const RETIRED_STYLES: Array<{
 ]
 const STYLED_SOURCE =
   /^(?:apps\/sim|packages\/emcn-legacy|packages\/workflow-renderer)\/.*\.(?:[jt]sx?|css|mdx)$/
-/** Modern EMCN code inside those roots: the product routes, their browser checks, CSS Modules. */
+/**
+ * Modern EMCN code inside those roots: the product routes, their browser checks, CSS Modules. Its
+ * weight tokens are the registry's type scale, so only `modernExempt` forms are allowed there.
+ */
 const MODERN_SOURCE = /^apps\/sim\/(?:app\/\(product\)|scripts\/platform-e2e)\/|\.module\.css$/
 
-/** `file:line form → fix` for every retired styling form in one legacy UI source. */
-function findRetiredStyles(file: string, text: string): string[] {
+/** `file:line form → fix` for every retired styling form in one UI source. */
+function findRetiredStyles(file: string, text: string, modern: boolean): string[] {
   const present = RETIRED_STYLES.filter(({ needle }) => text.includes(needle))
   if (present.length === 0) return []
   const emailTemplate = text.includes('@react-email/')
   const offenders: string[] = []
-  for (const { pattern, fix, emailExempt } of present) {
-    if (emailExempt && emailTemplate) continue
+  for (const { pattern, fix, emailExempt, modernExempt } of present) {
+    if ((emailExempt && emailTemplate) || (modernExempt && modern)) continue
     for (const match of text.matchAll(pattern)) {
       const line = text.slice(0, match.index).split('\n').length
       offenders.push(`${file}:${line} ${match[0]} → ${fix}`)
@@ -195,8 +204,8 @@ for (const file of files) {
   if (bytes.includes(0)) nulOffenders.push(file)
   let decodedText: string | undefined
   const decode = () => (decodedText ??= decoder.decode(bytes))
-  if (STYLED_SOURCE.test(file) && !MODERN_SOURCE.test(file))
-    styleOffenders.push(...findRetiredStyles(file, decode()))
+  if (STYLED_SOURCE.test(file))
+    styleOffenders.push(...findRetiredStyles(file, decode(), MODERN_SOURCE.test(file)))
   if (file.startsWith('apps/') && /\.(?:[jt]sx|mdx)$/.test(file)) {
     const decoded = decode()
     const text = file.endsWith('.mdx')

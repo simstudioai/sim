@@ -21,7 +21,10 @@ import {
   getEffectiveWorkspacePermission,
   getWorkspaceWithOwner,
 } from '@/lib/workspaces/permissions/utils'
-import { getWorkspacePermissionsForViewer } from '@/lib/workspaces/permissions/viewer'
+import {
+  canViewInheritedAdmins,
+  getWorkspacePermissionsForViewer,
+} from '@/lib/workspaces/permissions/viewer'
 import { getPublicWorkspaceMember } from '@/lib/workspaces/public-queries'
 
 export interface ReadWorkspacePermissionsInput {
@@ -68,8 +71,10 @@ export const readWorkspacePermissions = defineAuthorizedWorkspaceUseCase({
 
 /**
  * The roster read a page at a time, with the workspace's pending invitations after its members.
- * The same disclosure as the roster and the invitation list it replaces for the Teammates tab;
- * an invitation's link token goes only to a viewer who may manage the workspace.
+ * The same disclosure as the roster and the invitation list it replaces for the Teammates tab:
+ * the organization's admins without a grant here only for a viewer the organization's member
+ * directory is open to, and an invitation's link token only to a viewer who may manage the
+ * workspace.
  */
 export const listWorkspaceTeammates = defineAuthorizedWorkspaceUseCase({
   operation: workspacePermissionOperations.read,
@@ -79,10 +84,15 @@ export const listWorkspaceTeammates = defineAuthorizedWorkspaceUseCase({
   async execute({ principal, input, context }) {
     const ws = await getWorkspaceWithOwner(context.workspaceId)
     if (!ws) throw new OrchestrationError('not_found', 'Workspace not found or access denied')
-    const permission = await getEffectiveWorkspacePermission(actorUserId(principal), ws)
+    const userId = actorUserId(principal)
+    const [permission, includeInheritedAdmins] = await Promise.all([
+      getEffectiveWorkspacePermission(userId, ws),
+      canViewInheritedAdmins(ws.teamOrganizationId, userId),
+    ])
     return readTeammatePage(ws, {
       search: input.search,
       cursorKeys: input.cursorKeys,
+      includeInheritedAdmins,
       includeInviteTokens: permission === 'admin',
     })
   },

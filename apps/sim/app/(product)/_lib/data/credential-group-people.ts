@@ -3,6 +3,7 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { parseAsString, parseAsStringLiteral, useQueryState } from 'nuqs'
 import {
+  type CredentialGroupExpectedAccounts,
   type CredentialGroupPeople,
   type CredentialGroupPerson,
   toCredentialGroupPerson,
@@ -24,14 +25,14 @@ export function useCredentialGroupPeopleSearch() {
 /** The live roster, a page at a time, matching the URL's search. */
 export function useLiveCredentialGroupPeople(
   organizationId: string,
-  configured: readonly string[],
+  expected: CredentialGroupExpectedAccounts,
   enabled: boolean
 ): CredentialGroupPeople {
   const [search] = useCredentialGroupPeopleSearch()
   const people = useOrganizationAccountPeople(organizationId, search.trim(), enabled)
   return {
     rows: (people.data?.pages.flatMap((page) => page.enrollments) ?? []).map((person) =>
-      toCredentialGroupPerson(person, configured)
+      toCredentialGroupPerson(person, expected)
     ),
     pending: people.isPending,
     failure:

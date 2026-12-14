@@ -15,6 +15,9 @@ import {
 } from '@/lib/credential-groups/providers'
 import { toast } from '@/lib/toast/sink'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import type {
+  CredentialGroupExpectedAccounts,
+} from '@/app/(product)/_lib/data/models/connected-accounts'
 import {
   useAddOrganizationAccountMcpProvider,
   useConfigureOrganizationMcp,
@@ -69,19 +72,26 @@ export interface CredentialGroupActions {
   saveDatabricks: (draft: DatabricksDraft) => Promise<void>
   /** Resolves to the failures when only some addresses were sent. */
   invite: (emails: string[]) => Promise<InviteFailure | null>
-  resend: (personId: string) => Promise<void>
+  /** Invites a revoked person again, raising a refused send as a toast. */
+  reinvite: (email: string) => Promise<void>
+  /** Sends a pending person's request again: a reminder once one was emailed. */
+  resend: (personId: string, emailed: boolean) => Promise<void>
   revoke: (personId: string) => Promise<void>
   saveGrants: (grants: WorkspaceGrant[]) => Promise<void>
 }
 
 type ProviderOptions = NonNullable<UpdateCredentialGroupBody['options']>
 
-/** What the live edits need beyond the view: the group, its saved options and access revision. */
+/**
+ * What the live edits need beyond the view: the group, its saved options and access revision, and
+ * the accounts each person is expected to connect, which decide whether a reminder is offered.
+ */
 export interface CredentialGroupManagement {
   groupId: string | null
   options: ProviderOptions
   accessRevision: number
   databricksConfigured: boolean
+  expected: CredentialGroupExpectedAccounts
 }
 
 /**
@@ -178,6 +188,27 @@ export function useLiveCredentialGroupActions(
     await update.mutateAsync({ organizationId, groupId, update: { options: next } })
   }
 
+  async function sendInvites(emails: string[]): Promise<InviteFailure | null> {
+    const result = await invite.mutateAsync({ organizationId, emails })
+    router.refresh()
+    const failures = result.results.filter((item) => !item.success)
+    if (failures.length === 0) {
+      toast.success(
+        result.sentCount === 1
+          ? 'Connection request sent'
+          : `${result.sentCount} connection requests sent`
+      )
+      return null
+    }
+    return {
+      failed: failures.map((item) => item.email),
+      notice:
+        result.sentCount > 0
+          ? `${result.sentCount} sent. ${failures.length} failed: ${failures.map((item) => item.email).join(', ')}`
+          : `No invitations were sent: ${failures.map((item) => `${item.email} (${item.error})`).join(', ')}`,
+    }
+  }
+
   return {
     setUp: async () => {
       try {
@@ -215,11 +246,11 @@ export function useLiveCredentialGroupActions(
     updateConfigurations: async () => {
       try {
         await updateOptions(options)
-        toast.success('Provider configurations updated')
-        router.refresh()
       } catch (error) {
-        toast.error(getErrorMessage(error, 'Could not update provider configurations'))
+        throw new Error(getErrorMessage(error, 'Could not update provider configurations'))
       }
+      toast.success('Provider configurations updated')
+      router.refresh()
     },
     saveDatabricks: async ({ name, url, clientId, clientSecret }) => {
       const fields = {
@@ -236,30 +267,19 @@ export function useLiveCredentialGroupActions(
       )
       router.refresh()
     },
-    invite: async (emails) => {
-      const result = await invite.mutateAsync({ organizationId, emails })
-      router.refresh()
-      const failures = result.results.filter((item) => !item.success)
-      if (failures.length === 0) {
-        toast.success(
-          result.sentCount === 1
-            ? 'Connection request sent'
-            : `${result.sentCount} connection requests sent`
-        )
-        return null
-      }
-      return {
-        failed: failures.map((item) => item.email),
-        notice:
-          result.sentCount > 0
-            ? `${result.sentCount} sent. ${failures.length} failed: ${failures.map((item) => item.email).join(', ')}`
-            : `No invitations were sent: ${failures.map((item) => `${item.email} (${item.error})`).join(', ')}`,
+    invite: sendInvites,
+    reinvite: async (email) => {
+      try {
+        const failure = await sendInvites([email])
+        if (failure) toast.error(failure.notice)
+      } catch (error) {
+        toast.error(getErrorMessage(error, 'Could not send the invitation'))
       }
     },
-    resend: async (enrollmentId) => {
+    resend: async (enrollmentId, emailed) => {
       try {
         await resend.mutateAsync({ organizationId, enrollmentId })
-        toast.success('Invitation sent')
+        toast.success(emailed ? 'Reminder sent' : 'Email sent')
         router.refresh()
       } catch (error) {
         toast.error(getErrorMessage(error, 'Could not resend the invitation'))

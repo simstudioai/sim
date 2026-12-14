@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Dialog } from '@sim/emcn/dialog'
 import { TextAreaField, TextField } from '@sim/emcn/field'
@@ -15,8 +16,8 @@ import {
   BACKUP_CODES_HINT,
   normalizeTotpCode,
   type StepUpAction,
+  readTotpSecret,
   type StepUpResult,
-  setupKeyOf,
   TOTP_CODE_LENGTH,
   type TwoFactorEnrollment,
   useAccountTwoFactor,
@@ -188,7 +189,10 @@ interface ProveSecretDialogProps {
   /** Names the quiet action Close once the old factor is gone, since nothing is undone. */
   cancelLabel?: string
   twoFactor: AccountTwoFactor
+  /** Runs once the new secret is proven. */
   onClose: () => void
+  /** Runs on Close or a dismissal; defaults to `onClose`. */
+  onDismiss?: () => void
 }
 
 /** Shows a newly minted secret and proves it with its first code. */
@@ -201,14 +205,15 @@ function ProveSecretDialog({
   cancelLabel,
   twoFactor,
   onClose,
+  onDismiss = onClose,
 }: ProveSecretDialogProps) {
   const [code, setCode] = useState('')
-  const setupKey = setupKeyOf(enrollment)
+  const setupKey = readTotpSecret(enrollment.totpURI)
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose()
+        if (!open) onDismiss()
       }}
       title={title}
       description={description}
@@ -223,6 +228,8 @@ function ProveSecretDialog({
           throw error
         }
         toast.success(successMessage)
+        onClose()
+        return false
       }}
     >
       <div className={styles.qr}>
@@ -261,41 +268,69 @@ interface StepUpDialogProps {
   onClose: () => void
 }
 
-/** Asks for a current code, and the password when there is one, before replacing or removing. */
+/**
+ * Asks for a current code, and the password when there is one, before replacing or removing. Once
+ * a new secret or new backup codes exist, the old factor no longer works and they are shown nowhere
+ * else, so closing before Finish or Done asks first.
+ */
 function StepUpDialog({ action, twoFactor, onClose }: StepUpDialogProps) {
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [result, setResult] = useState<StepUpResult | null>(null)
+  const [leaving, setLeaving] = useState(false)
   const step = STEP_UP[action]
   const onOpenChange = (open: boolean) => {
     if (!open) onClose()
   }
 
-  if (result?.kind === 'secret') {
+  if (result && result.kind !== 'done') {
+    const secret = result.kind === 'secret'
     return (
-      <ProveSecretDialog
-        title={step.title}
-        description='Your old app no longer works. Scan the QR code with the new one, then enter its code'
-        enrollment={result.enrollment}
-        confirmLabel='Finish'
-        successMessage='Your new authenticator app is set up'
-        cancelLabel='Close'
-        twoFactor={twoFactor}
-        onClose={onClose}
-      />
-    )
-  }
-  if (result?.kind === 'codes') {
-    return (
-      <Dialog
-        open
-        onOpenChange={onOpenChange}
-        title={step.title}
-        description='Your old backup codes no longer work'
-        cancelLabel='Done'
-      >
-        <BackupCodes codes={result.backupCodes} />
-      </Dialog>
+      <>
+        {result.kind === 'secret' ? (
+          <ProveSecretDialog
+            title={step.title}
+            description='Your old app stopped working. Until you finish, only the backup codes below sign you in'
+            enrollment={result.enrollment}
+            confirmLabel='Finish'
+            successMessage='Your new authenticator app is set up'
+            cancelLabel='Close'
+            twoFactor={twoFactor}
+            onClose={onClose}
+            onDismiss={() => setLeaving(true)}
+          />
+        ) : (
+          <Dialog
+            open
+            onOpenChange={(open) => {
+              if (!open) setLeaving(true)
+            }}
+            title={step.title}
+            description='Your old backup codes no longer work. Save these before you close'
+            confirmLabel='Done'
+            cancelLabel='Close'
+            onConfirm={() => {
+              onClose()
+              return false
+            }}
+          >
+            <BackupCodes codes={result.backupCodes} />
+          </Dialog>
+        )}
+        <AlertDialog
+          target={leaving}
+          onClose={() => setLeaving(false)}
+          title={secret ? 'Close without finishing' : 'Close without saving the codes'}
+          description={
+            secret
+              ? 'Your old app already stopped working. Until you finish, only the backup codes shown here sign you in'
+              : 'Your old backup codes already stopped working, and these are not shown again'
+          }
+          confirmLabel='Close'
+          pendingLabel='Closing…'
+          onConfirm={onClose}
+        />
+      </>
     )
   }
   return (

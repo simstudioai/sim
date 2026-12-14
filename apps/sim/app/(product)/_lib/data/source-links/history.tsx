@@ -3,11 +3,7 @@
 import type { ReactNode } from 'react'
 import { useSession } from '@/lib/auth/client'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
-import {
-  SourceHistoryProvider,
-  SourceOpenSurfaceProvider,
-  useSourceNavigation,
-} from '@/hooks/sim-search/source-history'
+import { SourceHistoryProvider, useSourceNavigation } from '@/hooks/sim-search/source-history'
 
 /**
  * Records what the viewer opens from Search and chat: a knowledge document joins their recently
@@ -25,17 +21,6 @@ export function LiveSourceHistory({ children }: { children: ReactNode }) {
       {children}
     </SourceHistoryProvider>
   )
-}
-
-/** A chat's sources count as opened from its mode: Assistant answers, or the agent's turns. */
-export function ChatSourceSurface({
-  destination,
-  children,
-}: {
-  destination: 'agent' | 'assistant'
-  children: ReactNode
-}) {
-  return <SourceOpenSurfaceProvider surface={destination}>{children}</SourceOpenSurfaceProvider>
 }
 
 interface SourceLink {

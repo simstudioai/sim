@@ -262,10 +262,11 @@ export function ByokProviderList({
           provider.description.toLowerCase().includes(term))
     ),
   }))
-    // The Models section stays while it ends in a way to request a withheld provider.
+    // Without a search, the Models section stays while it ends in a way to request a withheld one.
     .filter(
       (section) =>
-        section.rows.length > 0 || (section.label === MODELS_SECTION && requestAccessHref)
+        section.rows.length > 0 ||
+        (!term && section.label === MODELS_SECTION && requestAccessHref)
     )
 
   return (

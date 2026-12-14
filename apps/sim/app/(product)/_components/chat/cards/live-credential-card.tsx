@@ -9,6 +9,7 @@ import type {
   CredentialCardProps,
   UsageNoticeProps,
 } from '@/app/(product)/_components/chat/message/message-segments'
+import { useChatNavigate } from '@/app/(product)/_components/chat/navigation/navigation'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
 import {
   CredentialWorkspaceProvider,
@@ -22,7 +23,6 @@ import {
   useServiceAccountSetupOffered,
   useUsageLink,
 } from '@/app/(product)/_lib/data/chat-credentials'
-import { useChatNavigate } from '@/app/(product)/_lib/data/chat-navigation'
 import type { SearchConnectionTarget } from '@/app/(product)/_lib/data/chat-types'
 import type { PlatformCredentialRequest } from '@/app/(product)/_lib/data/models/chat'
 

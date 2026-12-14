@@ -40,7 +40,10 @@ import {
   enqueuePersonalOrganizationAuditTx,
   type PersonalOrganizationAuditActor,
 } from '@/lib/organizations/lifecycle-audit'
-import { rehomePersonalOrganizationChatsTx } from '@/lib/organizations/personal-chats'
+import {
+  moveMeetingChatsTx,
+  rehomePersonalOrganizationChatsTx,
+} from '@/lib/organizations/personal-chats'
 import { enqueueOrganizationStoredObjectCleanup } from '@/lib/organizations/resource-cleanup-event'
 import { transferWorkspaceProjects } from '@/lib/projects/membership'
 
@@ -286,6 +289,9 @@ export async function convertPersonalOrganizationToTeamTx(
  *   personal workspace ({@link rehomePersonalOrganizationChatsTx}), staying private workspace chats
  *   that outlive any team. A chat of anyone else, which a personal organization cannot hold, is
  *   left to refuse the join rather than move.
+ * - The owner's meeting chats (with their runs) are the exception: each is read through its
+ *   meeting, so it moves into the target with the meeting ({@link moveMeetingChatsTx}), still
+ *   private to its owner and exported by no drain.
  * - {@link OWNER_PRIVATE_CONTENT} is read only by its owner and whoever they share it with (every
  *   read filters on the owner's user id or an explicit share, as well as the organization) and is
  *   exported by no drain: memory spaces, benchmarks and recorded meetings. It moves into the target
@@ -498,11 +504,11 @@ export async function findCascadingOrganizationContentTx(
 /**
  * Proves nothing would cascade away with the personal organization: every table whose rows its
  * deletion would delete must hold none of them by now (its membership aside), checked in one
- * statement. Every such table is moved (chats and runs into the owner's workspace, the rest into
- * the target), keyed, deleted as organization-bound (above), or refused on personal organizations
- * by migrations 0502 and 0503 (`personal-organization-join.integration.ts` proves the
- * classification is complete), so this only refuses a join over rows written around those guards,
- * rather than losing them.
+ * statement. Every such table is moved (chats and runs into the owner's workspace, meeting chats
+ * and the rest into the target), keyed, deleted as organization-bound (above), or refused on
+ * personal organizations by migrations 0502 and 0503 (`personal-organization-join.integration.ts`
+ * proves the classification is complete), so this only refuses a join over rows written around
+ * those guards, rather than losing them.
  */
 async function assertNothingCascadesTx(tx: DbTransaction, organizationId: string) {
   const members = await tx
@@ -540,7 +546,8 @@ export interface RetirePersonalOrganizationResult {
 /**
  * Retires a person's personal organization as they join another organization, so the
  * one-membership-per-user rule holds without refusing the join and without losing anything:
- * their organization chats move into their own personal workspace (with their runs, which are
+ * their meeting chats move with their meetings into the organization they join, their other
+ * organization chats move into their own personal workspace (with their runs, which are
  * stopped, and attachments), their workspaces return to the organization-less personal state they
  * had before personal organizations (still theirs, still private, still billed to them; an
  * invitation acceptance then moves the ones it disclosed, as it always has), their remaining
@@ -577,6 +584,11 @@ export async function retirePersonalOrganizationTx(
   await acquireOrganizationWorkspaceLocksTx(tx, personalOrganizationId)
   await lockPersonalOrganizationTx(tx, personalOrganizationId)
 
+  const movedMeetingChatCount = await moveMeetingChatsTx(tx, {
+    organizationId: personalOrganizationId,
+    userId,
+    targetOrganizationId,
+  })
   const chats = await rehomePersonalOrganizationChatsTx(tx, {
     organizationId: personalOrganizationId,
     userId,
@@ -607,6 +619,7 @@ export async function retirePersonalOrganizationTx(
       chatWorkspaceId: chats.workspaceId,
       rehomedChatCount: chats.chatCount,
       rehomedAttachmentCount: chats.attachmentCount,
+      movedMeetingChatCount,
       movedCounts: moved,
       deletedCounts: deleted,
     },

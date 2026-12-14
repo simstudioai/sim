@@ -246,8 +246,9 @@ export function useBillingSection(organization: PlatformOrganization) {
     /** While sponsored, the sponsorship's rows say how it is paid. */
     showPortal: !sponsored && !enterpriseSelfServe,
     paymentProblem,
-    paymentMethodLabel: !paymentProblem
-      ? 'Payment method'
+    /** The payment method row's description: the problem to fix when there is one. */
+    paymentMethodDescription: !paymentProblem
+      ? 'Update your card and billing details, and see every invoice, in Stripe'
       : billing?.billingBlockedReason === 'dispute'
         ? 'Usage is paused while a payment dispute is open. Contact support to resolve it'
         : 'Payment failed. Update your payment method to resume usage',
