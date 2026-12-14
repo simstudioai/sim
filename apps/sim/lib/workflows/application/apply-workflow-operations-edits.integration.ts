@@ -1,7 +1,7 @@
 /**
  * Real PostgreSQL coverage for what an operations batch persists when it renames a block, sets a
- * loop or parallel count from a string, or moves a connected block into a loop, read back from
- * the normalized tables.
+ * loop or parallel count from a string, moves a connected block into a loop, or sets an agent's
+ * response format, read back from the normalized tables.
  */
 import { db } from '@sim/db'
 import { auditLog, permissions, user, workflow, workspace } from '@sim/db/schema'
@@ -19,6 +19,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { withPermissionGroupScope } from '@/lib/permission-groups/request-scope.server'
 import { applyWorkflowOperations } from '@/lib/workflows/application/apply-workflow-operations'
+import { readWorkflowOutline } from '@/lib/workflows/application/read-workflow-graph'
 import type { EditWorkflowOperation } from '@/lib/workflows/editing/types'
 import { loadWorkflowFromNormalizedTables } from '@/lib/workflows/persistence/utils'
 
@@ -138,6 +139,57 @@ describe('renaming a block through an operations batch', () => {
       'return { saved: <saveorderedited.row>, all: <saveorderedited.result> }'
     )
     expect(blocks[unrelated].subBlocks.code.value).toBe('return <saveorders.row>')
+  })
+})
+
+describe('setting an agent response format through an operations batch', () => {
+  it('keeps the key order the author wrote, in storage and in the outline the agent reads', async () => {
+    const agent = generateId()
+    const workflowId = await seedWorkflow([block(agent, 'agent', 'Review')])
+    const authored = {
+      name: 'review_step',
+      strict: true,
+      schema: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          summary: { type: 'string' },
+          findings: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                title: { type: 'string' },
+                evidence: { type: 'string' },
+                critical: { type: 'boolean' },
+              },
+              required: ['title', 'evidence', 'critical'],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ['title', 'summary', 'findings'],
+        additionalProperties: false,
+      },
+    }
+
+    await apply(workflowId, [
+      {
+        operation_type: 'edit',
+        block_id: agent,
+        params: { inputs: { responseFormat: JSON.stringify(authored, null, 2) } },
+      },
+    ])
+
+    // JSON.stringify writes keys in object order, so equal text means equal key order.
+    const { blocks } = await stored(workflowId)
+    const storedFormat = blocks[agent].subBlocks.responseFormat?.value
+    expect(JSON.stringify(JSON.parse(String(storedFormat)))).toBe(JSON.stringify(authored))
+
+    const outline = await readWorkflowOutline.execute({ principal, input: { workflowId } })
+    expect(JSON.stringify(outline.blocks[agent]?.inputs?.responseFormat)).toBe(
+      JSON.stringify(authored)
+    )
   })
 })
 
