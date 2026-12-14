@@ -16,7 +16,7 @@ Every model in the catalog behind the Sim [Agent block](/workflows/blocks/agent)
 | Provider | Models | Default model |
 | --- | --- | --- |
 | [TypeSafe](/models/typesafe) | 3 | Jev Latest |
-| [Thinking Machines](/models/thinkingmachines) | 3 | Inkling |
+| [Thinking Machines](/models/thinkingmachines) | 3 | Inkling 2 Small |
 | [MiniMax](/models/minimax) | 2 | MiniMax M3.1 Flash |
 | [Alibaba Cloud](/models/alibaba) | 4 | Qwen 4 Max |
 | [OpenAI](/models/openai) | 36 | GPT-6 Luna |
@@ -72,25 +72,20 @@ OpenRouter, Vercel AI Gateway, Ollama Cloud, vLLM, LiteLLM, Ollama load their mo
 - [GPT-5.5 vs GPT-5.5 Pro](/models/compare/gpt-5-5-vs-gpt-5-5-pro)
 - [GPT-5.4 vs GPT-5.4 Mini](/models/compare/gpt-5-4-vs-gpt-5-4-mini)
 - [GPT-5.4 Mini vs GPT-5.4 Nano](/models/compare/gpt-5-4-mini-vs-gpt-5-4-nano)
-- [GPT-5 vs GPT-5 Mini](/models/compare/gpt-5-vs-gpt-5-mini)
-- [GPT-5 vs GPT-4.1](/models/compare/gpt-5-vs-gpt-4-1)
-- [Gemini 4 Argon vs Gemini 3.8 Flash](/models/compare/gemini-4-argon-vs-gemini-3-8-flash)
+- [Gemini 4 Carbon vs Gemini 3.8 Flash](/models/compare/gemini-4-carbon-vs-gemini-3-8-flash)
 - [Gemini 3.8 Flash vs Gemini 3.5 Flash Lite](/models/compare/gemini-3-8-flash-vs-gemini-3-5-flash-lite)
-- [Gemini 3.1 Pro Preview vs Gemini 2.5 Pro](/models/compare/gemini-3-1-pro-preview-vs-gemini-2-5-pro)
-- [Gemini 2.5 Pro vs Gemini 2.5 Flash](/models/compare/gemini-2-5-pro-vs-gemini-2-5-flash)
-- [Gemini 2.5 Flash vs Gemini 2.5 Flash Lite](/models/compare/gemini-2-5-flash-vs-gemini-2-5-flash-lite)
 - [Claude Opus 5.5 vs GPT-6 Astra](/models/compare/claude-opus-5-5-vs-gpt-6-astra)
-- [Claude Opus 5.5 vs Gemini 4 Argon](/models/compare/claude-opus-5-5-vs-gemini-4-argon)
-- [GPT-6 Astra vs Gemini 4 Argon](/models/compare/gpt-6-astra-vs-gemini-4-argon)
+- [Claude Opus 5.5 vs Gemini 4 Carbon](/models/compare/claude-opus-5-5-vs-gemini-4-carbon)
+- [GPT-6 Astra vs Gemini 4 Carbon](/models/compare/gpt-6-astra-vs-gemini-4-carbon)
 - [Claude Sonnet 5.5 vs GPT-6 Sol](/models/compare/claude-sonnet-5-5-vs-gpt-6-sol)
-- [Claude Sonnet 5.5 vs Gemini 4 Argon](/models/compare/claude-sonnet-5-5-vs-gemini-4-argon)
-- [GPT-6 Sol vs Gemini 4 Argon](/models/compare/gpt-6-sol-vs-gemini-4-argon)
+- [Claude Sonnet 5.5 vs Gemini 4 Carbon](/models/compare/claude-sonnet-5-5-vs-gemini-4-carbon)
+- [GPT-6 Sol vs Gemini 4 Carbon](/models/compare/gpt-6-sol-vs-gemini-4-carbon)
 - [Claude Opus 5.5 vs Grok 4.7](/models/compare/claude-opus-5-5-vs-grok-4-7)
 - [GPT-6 Astra vs Grok 4.7](/models/compare/gpt-6-astra-vs-grok-4-7)
-- [Gemini 4 Argon vs Grok 4.7](/models/compare/gemini-4-argon-vs-grok-4-7)
+- [Gemini 4 Carbon vs Grok 4.7](/models/compare/gemini-4-carbon-vs-grok-4-7)
 - [Claude Opus 5.5 vs DeepSeek V4 Pro](/models/compare/claude-opus-5-5-vs-deepseek-v4-pro)
 - [GPT-6 Sol vs DeepSeek V4 Pro](/models/compare/gpt-6-sol-vs-deepseek-v4-pro)
-- [Gemini 4 Argon vs DeepSeek V4 Pro](/models/compare/gemini-4-argon-vs-deepseek-v4-pro)
+- [Gemini 4 Carbon vs DeepSeek V4 Pro](/models/compare/gemini-4-carbon-vs-deepseek-v4-pro)
 - [DeepSeek V4 Pro vs Kimi K3](/models/compare/deepseek-v4-pro-vs-kimi-k3)
 - [Claude Sonnet 5.5 vs Kimi K3](/models/compare/claude-sonnet-5-5-vs-kimi-k3)
 - [Claude Sonnet 5.5 vs GLM 5.3](/models/compare/claude-sonnet-5-5-vs-glm-5-3)
@@ -99,9 +94,6 @@ OpenRouter, Vercel AI Gateway, Ollama Cloud, vLLM, LiteLLM, Ollama load their mo
 - [Claude Haiku 5.5 vs Gemini 3.8 Flash](/models/compare/claude-haiku-5-5-vs-gemini-3-8-flash)
 - [GPT-6 Luna vs Gemini 3.8 Flash](/models/compare/gpt-6-luna-vs-gemini-3-8-flash)
 - [Gemini 3.8 Flash vs DeepSeek Flash](/models/compare/gemini-3-8-flash-vs-deepseek-flash)
-- [GPT-5 Mini vs Gemini 2.5 Flash](/models/compare/gpt-5-mini-vs-gemini-2-5-flash)
-- [GPT-5 vs Claude Sonnet 4.6](/models/compare/gpt-5-vs-claude-sonnet-4-6)
-- [GPT-5 vs Gemini 2.5 Pro](/models/compare/gpt-5-vs-gemini-2-5-pro)
 
 ## Frequently asked questions
 
@@ -119,7 +111,7 @@ Yes. Input, cached input, and output prices are listed per one million tokens, a
 
 ### Which AI models support tool use and function calling?
 
-Tool use lets an agent call APIs, query databases, run code, or take any action you define. 102 current models in Sim's catalog support tool choice control; each model page lists its capabilities.
+Tool use lets an agent call APIs, query databases, run code, or take any action you define. 100 current models in Sim's catalog support tool choice control; each model page lists its capabilities.
 
 ### How do I add a model to a Sim agent?
 
