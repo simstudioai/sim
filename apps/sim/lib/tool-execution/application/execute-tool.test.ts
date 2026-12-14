@@ -112,6 +112,7 @@ import {
 import { getAllBlocks, getBlock, getBlockMeta } from '@/blocks/registry'
 import type { BlockConfig } from '@/blocks/types'
 import { fileReadTool } from '@/tools/file/get'
+import { getToolParams } from '@/tools/metadata'
 
 const TOOL_METADATA: Record<string, Record<string, unknown>> = {
   file_read: { ...fileReadTool },
@@ -170,7 +171,6 @@ const TOOL_METADATA: Record<string, Record<string, unknown>> = {
         type: 'boolean',
         required: true,
         visibility: 'user-only',
-        requiresHumanConfirmation: true,
       },
     },
   },
@@ -387,6 +387,9 @@ describe('executeToolForCaller', () => {
   })
 
   it("refuses Copilot a tool that needs a person's confirmation, and lets a person run it", async () => {
+    vi.mocked(getToolParams).mockReturnValueOnce({
+      confirmAction: { type: 'boolean', requiresHumanConfirmation: true },
+    })
     const wipe = {
       workspaceId: WORKSPACE_ID,
       toolId: 'device_wipe',

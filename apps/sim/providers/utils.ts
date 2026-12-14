@@ -616,13 +616,6 @@ export function buildBlockToolParamsTransform(config: {
   return { paramsTransform, jsonShapedParamKeys }
 }
 
-/**
- * Transforms a block tool into a provider tool config with operation selection
- *
- * @param block The block to transform
- * @param options Additional options including dependencies and selected operation
- * @returns The provider tool config or null if transform fails
- */
 /** Reads a multi-select value that may still be JSON-encoded from `StoredTool.params`. */
 function readMountedSecretNames(raw: unknown): string[] {
   let value = raw

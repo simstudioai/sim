@@ -21,11 +21,7 @@ import { workflowOperations } from '@/lib/workflows/application/operations'
 import { resolvePrincipalWorkflowContext } from '@/lib/workflows/application/principal-scope'
 import { normalizeWorkflowVariables } from '@/lib/workflows/application/workflow-variables'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
-import {
-  clearHumanConfirmationWrites,
-  findHumanConfirmationWrites,
-  humanConfirmationWriteError,
-} from '@/lib/workflows/editing/human-confirmation'
+import { takeBackHumanConfirmations } from '@/lib/workflows/editing/human-confirmation'
 import type { WorkflowLintReport } from '@/lib/workflows/editing/lint'
 import { buildWorkflowLintReport } from '@/lib/workflows/editing/lint-report'
 import { validateValueForSubBlockType } from '@/lib/workflows/editing/validation'
@@ -163,7 +159,7 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
       const sanitized = validation.sanitizedState ?? candidate
 
       /** Use registry control types, never the caller's subblock type, just as operation edits do. */
-      const blocks = structuredClone(sanitized.blocks) as Record<string, BlockState>
+      let blocks = structuredClone(sanitized.blocks) as Record<string, BlockState>
       const isCopilot = principal.kind === 'delegated' && principal.serviceId === 'copilot'
       const enforceToolBindings =
         isCopilot &&
@@ -231,29 +227,22 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
         }
       }
 
-      /**
-       * A confirmation Copilot gave refuses the write; one it reused on a block it changed is
-       * cleared and reported. Judged against no graph first, so a write that confirms nothing never
-       * loads the saved one.
-       */
+      // Judged against no graph first, so a write that confirms nothing never loads the saved one.
       const confirmationWarnings: string[] = []
-      if (isCopilot && findHumanConfirmationWrites({}, blocks).length > 0) {
+      if (isCopilot && takeBackHumanConfirmations({}, blocks).given.length > 0) {
         saved ??= (await loadWorkflowFromNormalizedTables(context.workflowId)) ?? undefined
-        const writes = findHumanConfirmationWrites(saved?.blocks ?? {}, blocks)
-        const given = writes.find((write) => write.kind === 'given')
+        const confirmations = takeBackHumanConfirmations(saved?.blocks ?? {}, blocks)
+        const [given] = confirmations.given
         if (given) {
-          const name = blocks[given.blockId]?.name || given.blockId
-          throw new OrchestrationError(
-            'validation',
-            `Block ${name}: ${humanConfirmationWriteError(given)}`
-          )
+          const name = blocks[given.blockId].name || given.blockId
+          throw new OrchestrationError('validation', `Block ${name}: ${given.message}`)
         }
-        clearHumanConfirmationWrites(blocks, writes)
-        confirmationWarnings.push(...writes.map(humanConfirmationWriteError))
+        blocks = confirmations.blocks
+        confirmationWarnings.push(...confirmations.cleared.map(({ message }) => message))
       }
 
       const subjectUserId = humanSubjectUserId(principal)
-      await assertNoHiddenPlacement(blocks, context, subjectUserId, previous)
+      await assertNoHiddenPlacement(blocks, context, subjectUserId, saved)
 
       const graph = {
         blocks,

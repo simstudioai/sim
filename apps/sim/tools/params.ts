@@ -76,10 +76,10 @@ export interface LLMToolSchemaResult {
   enrichedDescription?: string
   /**
    * Params the model is never allowed to supply, because the tool declares them
-   * `user-only`, `hidden`, or `requiresHumanConfirmation`. Omitting them from {@link schema} is not enough on
-   * its own — nothing stops a model from emitting an undeclared key, and the
-   * merge downstream seeds from the model's args — so the names travel with the
-   * schema for `prepareToolExecution` to strip.
+   * `user-only`, `hidden`, or `requiresHumanConfirmation`. Omitting them from
+   * {@link schema} is not enough on its own — nothing stops a model from emitting
+   * an undeclared key, and the merge downstream seeds from the model's args — so
+   * the names travel with the schema for `prepareToolExecution` to strip.
    */
   modelBlockedParams?: string[]
 }

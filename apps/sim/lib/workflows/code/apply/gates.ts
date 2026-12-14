@@ -22,10 +22,6 @@ import {
   type GateContext,
   partitionToolEntries,
 } from '@/lib/workflows/editing/gates'
-import {
-  findHumanConfirmationWrites,
-  humanConfirmationWriteError,
-} from '@/lib/workflows/editing/human-confirmation'
 import type {
   EditWorkflowOperation,
   SkippedItem,
@@ -127,9 +123,8 @@ export interface GateSourceDiffArgs {
   subjectUserId: string
   workspaceId: string
   /**
-   * Copilot writes are held to the internal tool-binding authoring contract, may not set a
-   * `hideFromCopilot` field, as the editing engine refuses one, and may not give a person's
-   * confirmation.
+   * Copilot writes are held to the internal tool-binding authoring contract and may not set a
+   * `hideFromCopilot` field, as the editing engine refuses one.
    */
   isCopilot: boolean
 }
@@ -439,10 +434,6 @@ export async function gateSourceDiff(args: GateSourceDiffArgs): Promise<SourceGa
         // A retype lists every kept value; one kept as stored is no write by Copilot.
         if (isEqual(subBlockValue(entry.baseBlock, field), subBlockValue(block, field))) continue
         invalidField(field, serverManagedFieldError(field, block.type))
-      }
-      // A reused confirmation is cleared by the caller (`gateSourceGraph`), not refused.
-      for (const write of findHumanConfirmationWrites(base.blocks, target.blocks, [block.id])) {
-        if (write.kind === 'given') invalidField(write.field, humanConfirmationWriteError(write))
       }
       for (const field of toolInputFields) {
         if (!entry.changedFields.includes(field)) continue

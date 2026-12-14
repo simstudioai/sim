@@ -7,11 +7,7 @@ import { diffGraphs, type SourceGraph } from '@/lib/workflows/code/apply/graph-d
 import { findLiveTriggerRemovals } from '@/lib/workflows/code/apply/live-triggers'
 import { findLockedBlockRefusals } from '@/lib/workflows/code/apply/locked'
 import { findInvalidSchedules } from '@/lib/workflows/code/apply/schedules'
-import {
-  clearHumanConfirmationWrites,
-  findHumanConfirmationWrites,
-  humanConfirmationWriteError,
-} from '@/lib/workflows/editing/human-confirmation'
+import { takeBackHumanConfirmations } from '@/lib/workflows/editing/human-confirmation'
 import { validateEdges } from '@/stores/workflows/workflow/edge-validation'
 
 /** The gates phase's result: the graph diff and every gate's findings. */
@@ -44,6 +40,7 @@ export async function gateSourceGraph(
   const { principal, scope, catalog } = input
   const { state } = input.stored
   const { materialized, keyOf, permissionConfig } = resolved
+  const isCopilot = principal.kind === 'delegated' && principal.serviceId === 'copilot'
 
   const validated = validateEdges(state.edges, state.blocks)
   const storedGraph: SourceGraph = { blocks: state.blocks, edges: validated.valid }
@@ -63,7 +60,7 @@ export async function gateSourceGraph(
       permissionConfig,
       subjectUserId: scope.subjectUserId,
       workspaceId: scope.workspaceId,
-      isCopilot: principal.kind === 'delegated' && principal.serviceId === 'copilot',
+      isCopilot,
     }),
     findLiveTriggerRemovals(
       scope.workflowId,
@@ -92,33 +89,20 @@ export async function gateSourceGraph(
     }
   }
 
-  /**
-   * A confirmation a person gave on a block Copilot changed is cleared, as the edit operations
-   * clear it, so it never stands for something the person did not see.
-   */
-  if (principal.kind === 'delegated' && principal.serviceId === 'copilot') {
-    const changedIds = graphDiff.modified.map((change) => change.id)
-    const reused = findHumanConfirmationWrites(storedGraph.blocks, blocks, changedIds).filter(
-      (write) => write.kind === 'reused'
-    )
-    if (reused.length > 0) {
-      blocks = { ...blocks }
-      for (const blockId of new Set(reused.map((write) => write.blockId))) {
-        blocks[blockId] = structuredClone(blocks[blockId])
-      }
-      clearHumanConfirmationWrites(blocks, reused)
-      for (const write of reused) {
-        const blockKey = keyOf(write.blockId)
-        gateFindings.push({
-          code: 'W_APPLY_VALUE_NORMALIZED',
-          severity: 'warning',
-          message: humanConfirmationWriteError(write),
-          blockId: write.blockId,
-          ...(blockKey === undefined ? {} : { blockKey }),
-          param: write.field,
-        })
+  // Source apply refuses whole, so a confirmation Copilot gave is an error; a reused one is cleared.
+  if (isCopilot) {
+    const confirmations = takeBackHumanConfirmations(storedGraph.blocks, blocks)
+    blocks = confirmations.blocks
+    const report = (
+      findings: typeof confirmations.given,
+      verdict: Pick<Diagnostic, 'code' | 'severity'>
+    ) => {
+      for (const { blockId, field, message } of findings) {
+        gateFindings.push({ ...verdict, message, blockId, blockKey: keyOf(blockId), param: field })
       }
     }
+    report(confirmations.given, { code: 'E_APPLY_INVALID_SUBBLOCK_FIELD', severity: 'error' })
+    report(confirmations.cleared, { code: 'W_APPLY_VALUE_NORMALIZED', severity: 'warning' })
   }
 
   return { storedGraph, droppedStoredEdges, graphDiff, blocks, edges, gateFindings }

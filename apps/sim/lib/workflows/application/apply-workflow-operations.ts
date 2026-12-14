@@ -35,11 +35,7 @@ import {
   decideBlockEnablement,
 } from '@/lib/workflows/editing/block-enablement'
 import { applyOperationsToWorkflowState } from '@/lib/workflows/editing/engine'
-import {
-  clearHumanConfirmationWrites,
-  findHumanConfirmationWrites,
-  humanConfirmationWriteError,
-} from '@/lib/workflows/editing/human-confirmation'
+import { takeBackHumanConfirmations } from '@/lib/workflows/editing/human-confirmation'
 import type { WorkflowLintReport } from '@/lib/workflows/editing/lint'
 import { hasWorkflowLintIssues, summarizeWorkflowLintIssues } from '@/lib/workflows/editing/lint'
 import { buildWorkflowLintReport } from '@/lib/workflows/editing/lint-report'
@@ -313,25 +309,17 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
           workspaceId: context.workspaceId,
         }
       )
-      /** A confirmation Copilot gave is refused; one it reused on a changed block is cleared. */
       const confirmationWarnings: string[] = []
       if (isCopilot) {
-        const { blocks } = asGraph(modifiedGraph)
-        const writes = findHumanConfirmationWrites(asGraph(baseGraph).blocks ?? {}, blocks)
-        clearHumanConfirmationWrites(blocks, writes)
-        for (const write of writes) {
-          if (write.kind === 'reused') {
-            confirmationWarnings.push(humanConfirmationWriteError(write))
-            continue
-          }
-          validationErrors.push({
-            blockId: write.blockId,
-            blockType: write.blockType,
-            field: write.field,
-            value: write.value,
-            error: humanConfirmationWriteError(write),
-          })
-        }
+        const confirmations = takeBackHumanConfirmations(
+          asGraph(baseGraph).blocks ?? {},
+          asGraph(modifiedGraph).blocks
+        )
+        modifiedGraph.blocks = confirmations.blocks
+        validationErrors.push(
+          ...confirmations.given.map(({ message, ...finding }) => ({ ...finding, error: message }))
+        )
+        confirmationWarnings.push(...confirmations.cleared.map(({ message }) => message))
       }
       input.checkAborted?.()
       const applied = appliedOperations + enablement.applied

@@ -17,10 +17,7 @@ import {
 import { workflowStateSchema } from '@/lib/api/contracts/workflows'
 import { serializeZodIssues } from '@/lib/api/server'
 import { collectStrippedWorkspaceBindings } from '@/lib/workflows/credentials/extractor'
-import {
-  findHumanConfirmationWrites,
-  humanConfirmationWriteError,
-} from '@/lib/workflows/editing/human-confirmation'
+import { takeBackHumanConfirmations } from '@/lib/workflows/editing/human-confirmation'
 import { parseWorkflowJson } from '@/lib/workflows/operations/import-export'
 import {
   type PerformCreateWorkflowParams,
@@ -312,8 +309,8 @@ async function executeImportWorkflowIntoWorkspace(
   const workflowState: WorkflowState = { ...parsedState, ...preparedState }
 
   if (params.refuseHumanConfirmations) {
-    const [write] = findHumanConfirmationWrites({}, workflowState.blocks)
-    if (write) return { success: false, status: 400, error: humanConfirmationWriteError(write) }
+    const [given] = takeBackHumanConfirmations({}, workflowState.blocks).given
+    if (given) return { success: false, status: 400, error: given.message }
   }
 
   /**

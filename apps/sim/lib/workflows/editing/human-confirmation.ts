@@ -1,9 +1,9 @@
 import { isPlainRecord, omit } from '@sim/utils/object'
-import type { BlockState } from '@sim/workflow-types/workflow'
+import { scopeCanonicalModesForTool } from '@sim/workflow-code/catalog/canonical-index'
+import type { BlockState, SubBlockState } from '@sim/workflow-types/workflow'
 import { isEqual } from 'es-toolkit'
-import { OPERATION_SUBBLOCK_ID } from '@/lib/permission-groups/operation-access'
-import { buildSubBlockValues } from '@/lib/workflows/subblocks/visibility'
-import { resolveBlockToolId } from '@/lib/workflows/tool-input/identity'
+import { diffBlock } from '@/lib/workflows/code/apply/graph-diff'
+import { coerceObjectArray } from '@/lib/workflows/persistence/remap-internal-ids'
 import { getBlock } from '@/blocks/registry'
 import {
   humanConfirmationMessage,
@@ -11,193 +11,159 @@ import {
   isDeclinedConfirmation,
 } from '@/tools/human-confirmation'
 
-/**
- * Copilot may leave a confirmation a person gave in the editor alone, but never give one or reuse
- * one: a write that leaves a destructive operation confirmed where the stored graph did not have
- * that same confirmation for that same block and tool is Copilot's own (`given`), and a write that
- * changes anything else on a block (or tool entry) a person confirmed would point that
- * confirmation at something the person never saw (`reused`), such as another device.
- */
-
-/** A confirmation a write gives or reuses, on a block field or on one entry of a `tool-input` list. */
-interface HumanConfirmationWrite {
-  kind: 'given' | 'reused'
+/** A confirmation taken back from a Copilot write. */
+interface HumanConfirmationFinding {
   blockId: string
   blockType: string
   /** The subblock written: the confirmation itself, or the `tool-input` list holding it. */
   field: string
-  /** The entry of {@link field}'s tool list, when the confirmation is one of its params. */
-  toolIndex?: number
-  /** The confirmation's key: a subblock id, or a param of the tool entry. */
-  param: string
   value: unknown
+  message: string
 }
 
-type Blocks = Record<string, BlockState | undefined>
+type Blocks = Record<string, BlockState>
 
-/**
- * The tool a block, or a tool-list entry of that type, runs with these values, or `null` when it
- * cannot be told (an unknown type or operation).
- */
-function resolveTool(blockType: unknown, values: Record<string, unknown>, operation?: unknown) {
-  const block = typeof blockType === 'string' ? getBlock(blockType) : undefined
-  if (!block?.tools) return null
-  try {
-    return resolveBlockToolId(block, values, typeof operation === 'string' ? operation : undefined)
-  } catch {
-    return null
-  }
-}
+/** Block attributes that change neither what a block runs nor when, so a confirmation outlives them. */
+const INERT_ATTRIBUTES: ReadonlySet<string> = new Set(['name', 'outputs', 'locked'])
 
-/**
- * The keys a confirmation is stored under, as tool param ids and the subblock ids holding them:
- * the resolved tool's own, or every tool's of the type when the tool cannot be told.
- */
-function confirmationKeys(blockType: unknown, toolId: string | null): Set<string> {
+/** Every key a block type stores a confirmation under: tool param ids and their subblock ids. */
+function confirmationKeys(blockType: unknown): string[] {
   const block = typeof blockType === 'string' ? getBlock(blockType) : undefined
-  const tools = toolId ? [toolId] : (block?.tools?.access ?? [])
-  const params = new Set(tools.flatMap((id) => humanConfirmationParams(id)))
-  if (params.size === 0) return params
-  const keys = new Set(params)
+  const params = new Set((block?.tools?.access ?? []).flatMap((id) => humanConfirmationParams(id)))
+  if (params.size === 0) return []
   for (const subBlock of block?.subBlocks ?? []) {
-    if (params.has(subBlock.canonicalParamId ?? subBlock.id)) keys.add(subBlock.id)
+    if (subBlock.canonicalParamId && params.has(subBlock.canonicalParamId)) params.add(subBlock.id)
   }
-  return keys
+  return [...params]
 }
 
-function subBlockValue(block: BlockState | undefined, field: string): unknown {
-  return block?.subBlocks?.[field]?.value
+/** Whether anything but the block's confirmations differs, unset and null being the same. */
+function changedBesides(keys: string[], before: BlockState, block: BlockState): boolean {
+  const fields = new Set([
+    ...Object.keys(before.subBlocks ?? {}),
+    ...Object.keys(block.subBlocks ?? {}),
+  ])
+  return (
+    [...fields].some(
+      (field) =>
+        !keys.includes(field) &&
+        !isEqual(before.subBlocks?.[field]?.value ?? null, block.subBlocks?.[field]?.value ?? null)
+    ) || Boolean(diffBlock(before, block)?.attributes.some((name) => !INERT_ATTRIBUTES.has(name)))
+  )
 }
 
-function toolEntries(value: unknown): unknown[] {
-  if (Array.isArray(value)) return value
-  if (typeof value !== 'string') return []
-  try {
-    const parsed: unknown = JSON.parse(value)
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
+/** One tool-list entry: the confirmations it holds, and everything else that decides what it runs. */
+interface ConfirmedEntry {
+  index: number
+  confirmations: Record<string, unknown>
+  runs: unknown
 }
 
-function entryParams(entry: unknown): Record<string, unknown> {
-  return isPlainRecord(entry) && isPlainRecord(entry.params) ? entry.params : {}
-}
-
-/** What a tool-list entry runs: its type and tool, or its type and operation when no tool resolves. */
-function entryIdentity(entry: unknown): { type: unknown; toolId: string | null; tool: unknown } {
-  if (!isPlainRecord(entry)) return { type: undefined, toolId: null, tool: undefined }
-  const params = entryParams(entry)
-  const operation = entry.operation ?? params.operation
-  const toolId = resolveTool(entry.type, params, operation)
-  return { type: entry.type, toolId, tool: toolId ?? operation ?? null }
-}
-
-function blockTool(block: BlockState): string | null {
-  return resolveTool(block.type, buildSubBlockValues(block.subBlocks ?? {}))
+function confirmedEntries(block: BlockState | undefined, field: string): ConfirmedEntry[] {
+  const entries = coerceObjectArray(block?.subBlocks?.[field]?.value).array ?? []
+  return entries.flatMap((entry, index) => {
+    if (!isPlainRecord(entry) || !isPlainRecord(entry.params)) return []
+    const { type, params } = entry
+    const given = confirmationKeys(type).filter((key) => !isDeclinedConfirmation(params[key]))
+    if (given.length === 0) return []
+    return {
+      index,
+      confirmations: Object.fromEntries(given.map((key) => [key, params[key]])),
+      runs: {
+        type,
+        operation: entry.operation ?? params.operation,
+        params: omit(params, [...given, 'operation']),
+        usageControl: entry.usageControl ?? 'auto',
+        usageControlExpression: entry.usageControlExpression,
+        canonicalModes: scopeCanonicalModesForTool(
+          block?.data?.canonicalModes,
+          index,
+          typeof type === 'string' ? type : undefined
+        ),
+      },
+    }
+  })
 }
 
 /**
- * Every confirmation `target` gives that `base` (the graph before the write) did not already hold
- * for the same block running the same tool. Only the confirmation of the tool a block or entry
- * now runs is judged, so one left over from another operation is not. Only `blockIds` are judged
- * when given.
+ * Takes back every confirmation a Copilot write from `base` to `blocks` gives or reuses, without
+ * touching either graph. Only a person confirms, and only what they saw, so a confirmation stays
+ * just where the stored block (or tool-list entry) already held it and nothing else on it changed:
+ *
+ * - `given`: the stored graph held no such confirmation. A caller that can refuse a write does.
+ * - `cleared`: a person gave it, and the write changed what it would now confirm.
+ *
+ * A confirmation the block's current operation does not read is judged too: switching the
+ * operation would bring it into effect.
  */
-export function findHumanConfirmationWrites(
+export function takeBackHumanConfirmations(
   base: Blocks,
-  target: Blocks,
-  blockIds: Iterable<string> = Object.keys(target)
-): HumanConfirmationWrite[] {
-  const writes: HumanConfirmationWrite[] = []
-  for (const blockId of blockIds) {
-    const block = target[blockId]
-    if (!block) continue
+  blocks: Blocks
+): { blocks: Blocks; given: HumanConfirmationFinding[]; cleared: HumanConfirmationFinding[] } {
+  const given: HumanConfirmationFinding[] = []
+  const cleared: HumanConfirmationFinding[] = []
+  const result = { ...blocks }
+
+  for (const [blockId, block] of Object.entries(blocks)) {
     const before = base[blockId]?.type === block.type ? base[blockId] : undefined
-    const toolId = blockTool(block)
-    const sameTool =
-      before !== undefined &&
-      isEqual(
-        blockTool(before) ?? subBlockValue(before, OPERATION_SUBBLOCK_ID) ?? null,
-        toolId ?? subBlockValue(block, OPERATION_SUBBLOCK_ID) ?? null
-      )
+    const takeBack = (
+      stored: boolean,
+      field: string,
+      key: string,
+      value: unknown,
+      nextValue: unknown,
+      subject = `Block type "${block.type}"`
+    ) => {
+      const message = stored
+        ? `${subject}: "${key}" was cleared because Copilot changed what a person had confirmed. Ask the user to confirm it again in the workflow editor.`
+        : humanConfirmationMessage(subject, [key])
+      const findings = stored ? cleared : given
+      findings.push({ blockId, blockType: block.type, field, value, message })
+      const { subBlocks } = result[blockId]
+      result[blockId] = {
+        ...result[blockId],
+        subBlocks: {
+          ...subBlocks,
+          [field]: { ...subBlocks[field], value: nextValue as SubBlockState['value'] },
+        },
+      }
+    }
 
-    const keys = confirmationKeys(block.type, toolId)
-    const othersChanged = () =>
-      [...new Set([...Object.keys(before?.subBlocks ?? {}), ...Object.keys(block.subBlocks ?? {})])]
-        .filter((field) => !keys.has(field))
-        .some((field) => !isEqual(subBlockValue(before, field), subBlockValue(block, field)))
-    for (const field of keys) {
-      const value = subBlockValue(block, field)
+    const keys = confirmationKeys(block.type)
+    for (const key of keys) {
+      const value = block.subBlocks?.[key]?.value
       if (isDeclinedConfirmation(value)) continue
-      const kind =
-        !sameTool || !isEqual(subBlockValue(before, field), value)
-          ? 'given'
-          : othersChanged()
-            ? 'reused'
-            : undefined
-      if (kind) writes.push({ kind, blockId, blockType: block.type, field, param: field, value })
+      const stored = before !== undefined && isEqual(before.subBlocks?.[key]?.value, value)
+      if (stored && !changedBesides(keys, before, block)) continue
+      takeBack(stored, key, key, value, null)
     }
 
-    for (const subBlock of getBlock(block.type)?.subBlocks ?? []) {
-      if (subBlock.type !== 'tool-input') continue
-      const field = subBlock.id
-      const previous = toolEntries(subBlockValue(before, field)).map((old) => ({
-        identity: entryIdentity(old),
-        params: entryParams(old),
-      }))
-      toolEntries(subBlockValue(block, field)).forEach((entry, toolIndex) => {
-        const identity = entryIdentity(entry)
-        const params = entryParams(entry)
-        for (const param of confirmationKeys(identity.type, identity.toolId)) {
-          const value = params[param]
-          if (isDeclinedConfirmation(value)) continue
-          const kept = previous.filter(
-            (old) =>
-              old.identity.type === identity.type &&
-              isEqual(old.identity.tool, identity.tool) &&
-              isEqual(old.params[param], value)
+    for (const { id: field, type } of getBlock(block.type)?.subBlocks ?? []) {
+      if (type !== 'tool-input') continue
+      const storedEntries = confirmedEntries(before, field)
+      // Each stored entry vouches for one written entry, so a copy is never confirmed.
+      const claim = (matches: (stored: ConfirmedEntry) => boolean) => {
+        const at = storedEntries.findIndex(matches)
+        if (at >= 0) storedEntries.splice(at, 1)
+        return at >= 0
+      }
+      const changed = confirmedEntries(block, field).filter(
+        ({ index: _index, ...entry }) =>
+          !claim(({ index: _storedIndex, ...stored }) => isEqual(stored, entry))
+      )
+      for (const { index, confirmations } of changed) {
+        const stored = claim((entry) => isEqual(entry.confirmations, confirmations))
+        for (const [key, value] of Object.entries(confirmations)) {
+          const entries = coerceObjectArray(result[blockId].subBlocks[field].value).array ?? []
+          const nextValue = entries.map((entry, at) =>
+            at === index && isPlainRecord(entry) && isPlainRecord(entry.params)
+              ? { ...entry, params: omit(entry.params, [key]) }
+              : entry
           )
-          const fixedArgs = omit(params, [param])
-          const kind =
-            kept.length === 0
-              ? 'given'
-              : kept.some((old) => isEqual(omit(old.params, [param]), fixedArgs))
-                ? undefined
-                : 'reused'
-          if (kind) {
-            writes.push({ kind, blockId, blockType: block.type, field, toolIndex, param, value })
-          }
+          takeBack(stored, field, key, value, nextValue, `Tool ${index + 1} in "${field}"`)
         }
-      })
+      }
     }
   }
-  return writes
-}
-
-/** Why a write's confirmation is refused or cleared, naming the field the person has to set. */
-export function humanConfirmationWriteError(write: HumanConfirmationWrite): string {
-  const where =
-    write.toolIndex === undefined ? '' : ` (tool ${write.toolIndex + 1} in "${write.field}")`
-  const subject = `Block type "${write.blockType}"${where}`
-  if (write.kind === 'given') return humanConfirmationMessage(subject, [write.param])
-  return `${subject}: "${write.param}" was cleared because Copilot changed what a person had confirmed. Ask the user to confirm it again in the workflow editor.`
-}
-
-/** Takes each write's confirmation back out of `blocks`, leaving the operation unconfirmed. */
-export function clearHumanConfirmationWrites(
-  blocks: Blocks,
-  writes: readonly HumanConfirmationWrite[]
-): void {
-  for (const write of writes) {
-    const subBlock = blocks[write.blockId]?.subBlocks?.[write.field]
-    if (!subBlock) continue
-    if (write.toolIndex === undefined) {
-      subBlock.value = null
-      continue
-    }
-    const entries = toolEntries(subBlock.value)
-    const params = entryParams(entries[write.toolIndex])
-    delete params[write.param]
-    subBlock.value = entries as typeof subBlock.value
-  }
+  return { blocks: result, given, cleared }
 }

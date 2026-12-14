@@ -1,123 +1,136 @@
-/**
- * @vitest-environment node
- */
 import type { BlockState } from '@sim/workflow-types/workflow'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  clearHumanConfirmationWrites,
-  findHumanConfirmationWrites,
-} from '@/lib/workflows/editing/human-confirmation'
+import { takeBackHumanConfirmations } from '@/lib/workflows/editing/human-confirmation'
 
 vi.unmock('@/blocks/registry')
 vi.unmock('@/tools/metadata')
 
+type Blocks = Record<string, BlockState>
+
 function block(
   id: string,
   type: string,
-  values: Record<string, unknown>
-): Record<string, BlockState> {
+  values: Record<string, unknown>,
+  attributes: Partial<BlockState> = {}
+): Blocks {
   const subBlocks = Object.fromEntries(
     Object.entries(values).map(([key, value]) => [key, { id: key, type: 'short-input', value }])
   )
+  const state = { id, type, name: id, position: { x: 0, y: 0 }, outputs: {}, enabled: true }
   // double-cast-allowed: stored values (a switch's boolean, a tool list) are wider than `SubBlockState.value` declares.
-  return { [id]: { id, type, name: id, subBlocks } as unknown as BlockState }
+  return { [id]: { ...state, subBlocks, ...attributes } as unknown as BlockState }
 }
 
-const wipe = (confirmAction: unknown) =>
-  block('b1', 'intune', {
-    operation: 'intune_wipe_device',
-    managedDeviceId: 'device-1',
-    confirmAction,
+const wipe = (confirmAction: unknown, managedDeviceId = 'device-1') =>
+  block('b1', 'intune', { operation: 'intune_wipe_device', managedDeviceId, confirmAction })
+
+const wipeTool = (params: Record<string, unknown> = {}, rest: Record<string, unknown> = {}) => ({
+  type: 'intune',
+  operation: 'intune_wipe_device',
+  params: { managedDeviceId: 'device-1', confirmAction: 'true', ...params },
+  ...rest,
+})
+
+const agent = (tools: unknown, attributes?: Partial<BlockState>) =>
+  block('a1', 'agent', { tools }, attributes)
+
+/** What a write from `base` to `target` gave and had cleared, and what of it stays confirmed. */
+function judge(base: Blocks, target: Blocks) {
+  const { blocks, given, cleared } = takeBackHumanConfirmations(base, target)
+  return {
+    given: given.length,
+    cleared: cleared.length,
+    confirmed:
+      JSON.stringify(blocks).match(/"confirmAction":("true"|\{[^}]*"value":true)/g)?.length ?? 0,
+  }
+}
+
+const KEPT = { given: 0, cleared: 0, confirmed: 1 }
+const GIVEN = { given: 1, cleared: 0, confirmed: 0 }
+const CLEARED = { given: 0, cleared: 1, confirmed: 0 }
+
+describe('takeBackHumanConfirmations', () => {
+  it.each<[string, Blocks, Blocks]>([
+    ['a block the write adds', {}, wipe(true)],
+    ['a reference standing in for it', wipe(false), wipe('<start.confirm>')],
+    [
+      'an operation that does not read it yet',
+      block('b1', 'intune', { operation: 'intune_sync_device' }),
+      block('b1', 'intune', { operation: 'intune_sync_device', confirmAction: true }),
+    ],
+    ['a tool entry', agent([wipeTool({ confirmAction: undefined })]), agent([wipeTool()])],
+    ['a JSON-encoded tool list', agent([]), agent(JSON.stringify([wipeTool()]))],
+  ])('takes back a confirmation Copilot gives on %s', (_case, base, target) => {
+    expect(judge(base, target)).toEqual(GIVEN)
   })
 
-const agentWithWipeTool = (params: Record<string, unknown>) =>
-  block('a1', 'agent', {
-    tools: [{ type: 'intune', operation: 'intune_wipe_device', params }],
+  it.each<[string, Blocks, Blocks]>([
+    ['the target', wipe(true), wipe(true, 'device-2')],
+    [
+      'the operation',
+      block('b1', 'intune', { operation: 'intune_reboot_device', confirmAction: true }),
+      block('b1', 'intune', { operation: 'intune_wipe_device', confirmAction: true }),
+    ],
+    [
+      'which member of a basic/advanced pair is active',
+      wipe(true),
+      { b1: { ...wipe(true).b1, data: { canonicalModes: { oauthCredential: 'advanced' } } } },
+    ],
+    ['its container', wipe(true), { b1: { ...wipe(true).b1, data: { parentId: 'loop-1' } } }],
+    ['whether it is enabled', { b1: { ...wipe(true).b1, enabled: false } }, wipe(true)],
+    ["a tool entry's target", agent([wipeTool()]), agent([wipeTool({ managedDeviceId: 'd2' })])],
+    [
+      "a tool entry's operation, through its params",
+      agent([wipeTool({ operation: 'intune_reboot_device' }, { operation: undefined })]),
+      agent([wipeTool({ operation: 'intune_wipe_device' }, { operation: undefined })]),
+    ],
+    [
+      "a tool entry's usage control",
+      agent([wipeTool({}, { usageControl: 'none' })]),
+      agent([wipeTool({}, { usageControl: 'force' })]),
+    ],
+    [
+      "a tool entry's active credential",
+      agent([wipeTool()]),
+      agent([wipeTool()], { data: { canonicalModes: { '0:oauthCredential': 'advanced' } } }),
+    ],
+  ])("clears a person's confirmation when Copilot changes %s", (_case, base, target) => {
+    expect(judge(base, target)).toEqual(CLEARED)
   })
 
-describe('findHumanConfirmationWrites', () => {
-  it('refuses a confirmation on a block the write adds', () => {
-    expect(findHumanConfirmationWrites({}, wipe(true))).toEqual([
-      expect.objectContaining({ blockId: 'b1', field: 'confirmAction', value: true }),
-    ])
+  it.each<[string, Blocks, Blocks]>([
+    ['untouched', wipe(true), wipe(true)],
+    [
+      'only renamed and moved on the canvas',
+      wipe(true),
+      { b1: { ...wipe(true).b1, name: 'Wipe', position: { x: 9, y: 9 } } },
+    ],
+    [
+      'on a tool entry that only shifts position',
+      agent([wipeTool()]),
+      agent([
+        { type: 'exa', params: {} },
+        wipeTool({}, { isExpanded: true, usageControl: 'auto' }),
+      ]),
+    ],
+  ])("keeps a person's confirmation %s", (_case, base, target) => {
+    expect(judge(base, target)).toEqual(KEPT)
   })
 
-  it('refuses a reference standing in for the confirmation', () => {
-    expect(findHumanConfirmationWrites(wipe(false), wipe('<start.confirm>'))).toHaveLength(1)
-  })
-
-  it("keeps a person's confirmation the write leaves as it was", () => {
-    expect(findHumanConfirmationWrites(wipe(true), wipe(true))).toEqual([])
-  })
-
-  it("takes back a person's confirmation when the write retargets the confirmed block", () => {
-    const otherDevice = block('b1', 'intune', {
-      operation: 'intune_wipe_device',
-      managedDeviceId: 'device-2',
-      confirmAction: true,
+  it('confirms only one of two copies of a confirmed tool entry', () => {
+    expect(judge(agent([wipeTool()]), agent([wipeTool(), wipeTool()]))).toEqual({
+      given: 1,
+      cleared: 0,
+      confirmed: 1,
     })
-    expect(findHumanConfirmationWrites(wipe(true), otherDevice)).toEqual([
-      expect.objectContaining({ kind: 'reused', field: 'confirmAction' }),
-    ])
-
-    const entry = (managedDeviceId: string) =>
-      agentWithWipeTool({ managedDeviceId, confirmAction: 'true' })
-    expect(findHumanConfirmationWrites(entry('device-1'), entry('device-2'))).toEqual([
-      expect.objectContaining({ kind: 'reused', toolIndex: 0, param: 'confirmAction' }),
-    ])
   })
 
-  it('allows unconfirming', () => {
-    expect(findHumanConfirmationWrites(wipe(true), wipe(false))).toEqual([])
-  })
+  it('lets Copilot unconfirm, and changes neither graph it is given', () => {
+    expect(judge(wipe(true), wipe(false))).toEqual({ given: 0, cleared: 0, confirmed: 0 })
 
-  it('refuses a confirmation carried onto a different operation', () => {
-    const reboot = block('b1', 'intune', {
-      operation: 'intune_reboot_device',
-      managedDeviceId: 'device-1',
-      confirmAction: true,
-    })
-    expect(findHumanConfirmationWrites(reboot, wipe(true))).toHaveLength(1)
-  })
-
-  it('does not judge a confirmation the block no longer runs', () => {
-    const list = block('b1', 'intune', { operation: 'intune_list_devices', confirmAction: true })
-    expect(findHumanConfirmationWrites(wipe(true), list)).toEqual([])
-    expect(findHumanConfirmationWrites(list, wipe(true))).toHaveLength(1)
-  })
-
-  it("refuses an agent's confirmed tool entry moved to another operation through its params", () => {
-    const entry = (operation: string) =>
-      block('a1', 'agent', {
-        tools: [{ type: 'intune', params: { operation, confirmAction: true } }],
-      })
-    expect(
-      findHumanConfirmationWrites(entry('intune_reboot_device'), entry('intune_wipe_device'))
-    ).toHaveLength(1)
-  })
-
-  it("refuses a confirmation on an agent's tool entry, and keeps a person's", () => {
-    const confirmed = agentWithWipeTool({ managedDeviceId: 'device-1', confirmAction: 'true' })
-    expect(
-      findHumanConfirmationWrites(agentWithWipeTool({ managedDeviceId: 'device-1' }), confirmed)
-    ).toEqual([
-      expect.objectContaining({
-        blockId: 'a1',
-        field: 'tools',
-        toolIndex: 0,
-        param: 'confirmAction',
-      }),
-    ])
-    expect(findHumanConfirmationWrites(confirmed, confirmed)).toEqual([])
-  })
-
-  it('clears what it refuses', () => {
-    const blocks = { ...wipe(true), ...agentWithWipeTool({ confirmAction: true }) }
-    clearHumanConfirmationWrites(blocks, findHumanConfirmationWrites({}, blocks))
-    expect(blocks.b1.subBlocks.confirmAction.value).toBeNull()
-    expect(blocks.a1.subBlocks.tools.value).toEqual([
-      { type: 'intune', operation: 'intune_wipe_device', params: {} },
-    ])
-    expect(findHumanConfirmationWrites({}, blocks)).toEqual([])
+    const target = { ...wipe(true), ...agent([wipeTool()]) }
+    const before = structuredClone(target)
+    takeBackHumanConfirmations({}, target)
+    expect(target).toEqual(before)
   })
 })
