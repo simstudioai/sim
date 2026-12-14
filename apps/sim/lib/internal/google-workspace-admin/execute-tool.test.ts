@@ -7,7 +7,9 @@ async function updateUser(input: Record<string, unknown>) {
   const result = await executeGoogleWorkspaceAdminTool({
     toolId: 'google_workspace_admin_update_user',
     input: { accessToken: 'token', userKey: 'jane@example.com', ...input },
+    headers: new Headers(),
     context: { workflowId: 'workflow-1' },
+    requestId: 'request-1',
   })
   if (!(result instanceof Response)) throw new Error('Expected a JSON response')
   return { status: result.status, body: await result.json() }
