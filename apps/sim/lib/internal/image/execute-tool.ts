@@ -89,5 +89,6 @@ export const executeImageTool: InternalToolOperationHandler = async (request) =>
     requestId: request.requestId,
     signal: request.signal,
     referenceAccess,
+    onFalCost: request.onFalCost,
   })
 }

@@ -1,6 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import type { InternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
+import type { FalAICostMetadata } from '@/lib/tools/falai-pricing'
 import type { ExecutorDelegationOrigin } from '@/executor/types'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import type { ToolResponse } from '@/tools/types'
@@ -66,6 +67,11 @@ export interface InternalToolOperationCall {
   context: InternalToolOperationContext
   requestId: string
   signal?: AbortSignal
+  /**
+   * Receives what fal charged Sim's key as soon as the job completes, before delivery can fail.
+   * Set when the tool executor bills an undelivered job itself; Chat's service meter covers the rest.
+   */
+  onFalCost?: (cost: FalAICostMetadata) => void
 }
 
 export type InternalToolOperationResult = Response | InternalToolFileResult
