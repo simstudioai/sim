@@ -38,7 +38,7 @@ interface MockForcedToolUsage {
  *   `undefined` tools/choice when none), `forcedTools: []`, `hasFilteredTools: false` — the real
  *   result when no tool has a usage control;
  * - `trackForcedToolUsage` / `checkForForcedToolUsageOpenAI` → nothing forced, used list unchanged;
- * - `enforceStrictSchema` and `filterBlacklistedModels` are identity; `isProviderBlacklisted`,
+ * - `enforceStrictSchema` and `filterBlacklistedModels` are identity;
  *   `shouldBillModelUsage` and every `supports*`/`is*Model` capability check → `false`;
  * - `getProviderFromModel` → `'openai'`;
  * - `generateSchemaInstructions` → `'SCHEMA_INSTRUCTIONS'`;
@@ -66,7 +66,6 @@ export const providersUtilsMockFns = {
   mockGetBaseModelProviders: vi.fn((): Record<string, string> => ({})),
   mockGetProviderFromModel: vi.fn((_model: string): string => 'openai'),
   mockGetAllProviderIds: vi.fn((): string[] => []),
-  mockIsProviderBlacklisted: vi.fn((_providerId: string): boolean => false),
   mockFilterBlacklistedModels: vi.fn((models: string[]): string[] => models),
   mockGenerateSchemaInstructions: vi.fn(
     (_schema: unknown, _schemaName?: string): string => 'SCHEMA_INSTRUCTIONS'
@@ -176,7 +175,6 @@ export const providersUtilsMock = {
   getBaseModelProviders: providersUtilsMockFns.mockGetBaseModelProviders,
   getProviderFromModel: providersUtilsMockFns.mockGetProviderFromModel,
   getAllProviderIds: providersUtilsMockFns.mockGetAllProviderIds,
-  isProviderBlacklisted: providersUtilsMockFns.mockIsProviderBlacklisted,
   filterBlacklistedModels: providersUtilsMockFns.mockFilterBlacklistedModels,
   generateSchemaInstructions: providersUtilsMockFns.mockGenerateSchemaInstructions,
   generateStructuredOutputInstructions:

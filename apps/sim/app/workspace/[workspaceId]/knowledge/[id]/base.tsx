@@ -319,7 +319,9 @@ export function KnowledgeBase({
 
   useOAuthReturnForKBConnectors(id)
   const userPermissions = useUserPermissionsContext()
-  const { config: permissionConfig } = usePermissionConfig()
+  const { isCapabilityAllowed, hasAllowedKnowledgeConnector } = usePermissionConfig()
+  const canUploadDocuments = isCapabilityAllowed('knowledge.upload')
+  const canExport = isCapabilityAllowed('knowledge.export')
 
   const { mutate: updateDocumentMutation, mutateAsync: updateDocumentAsync } = useUpdateDocument()
   const { mutate: deleteDocumentMutation } = useDeleteDocument()
@@ -1040,10 +1042,10 @@ export function KnowledgeBase({
 
   const headerActions: ResourceAction[] = useMemo(
     () => [
-      ...(permissionConfig.disableKnowledgeBaseExport
-        ? []
-        : [{ text: 'Export', icon: Download, onSelect: () => downloadKnowledgeBaseExport(id) }]),
-      ...(userPermissions.canEdit || userPermissions.isLoading
+      ...(canExport
+        ? [{ text: 'Export', icon: Download, onSelect: () => downloadKnowledgeBaseExport(id) }]
+        : []),
+      ...(hasAllowedKnowledgeConnector && (userPermissions.canEdit || userPermissions.isLoading)
         ? [
             {
               text: 'New connector',
@@ -1053,17 +1055,23 @@ export function KnowledgeBase({
             },
           ]
         : []),
-      {
-        text: 'New documents',
-        icon: Plus,
-        onSelect: handleAddDocuments,
-        disabled: userPermissions.canEdit !== true,
-        variant: 'primary',
-      },
+      ...(canUploadDocuments
+        ? [
+            {
+              text: 'New documents',
+              icon: Plus,
+              onSelect: handleAddDocuments,
+              disabled: userPermissions.canEdit !== true,
+              variant: 'primary' as const,
+            },
+          ]
+        : []),
     ],
     [
       id,
-      permissionConfig.disableKnowledgeBaseExport,
+      canExport,
+      canUploadDocuments,
+      hasAllowedKnowledgeConnector,
       userPermissions.canEdit,
       userPermissions.isLoading,
       setShowAddConnectorModal,
@@ -1348,7 +1356,7 @@ export function KnowledgeBase({
           emptyState={
             showEmptyState ? (
               <DocumentsEmptyState
-                onAddDocuments={handleAddDocuments}
+                onAddDocuments={canUploadDocuments ? handleAddDocuments : undefined}
                 addDisabled={userPermissions.canEdit !== true}
               />
             ) : undefined
@@ -1472,7 +1480,7 @@ export function KnowledgeBase({
         knowledgeBaseId={id}
       />
 
-      {showAddConnectorModal && knowledgeBase && (
+      {showAddConnectorModal && hasAllowedKnowledgeConnector && knowledgeBase && (
         <AddConnectorModal
           open
           onOpenChange={setShowAddConnectorModal}
@@ -1588,7 +1596,7 @@ export function KnowledgeBase({
               : () => handleDeleteDocument(contextMenuDocument.id)
             : undefined
         }
-        onAddDocument={handleAddDocuments}
+        onAddDocument={canUploadDocuments ? handleAddDocuments : undefined}
         disableRename={!userPermissions.canEdit}
         disableToggleEnabled={
           !userPermissions.canEdit ||

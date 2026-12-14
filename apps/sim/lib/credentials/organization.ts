@@ -21,11 +21,13 @@ export async function getCredentialCreationOrganizationContext(params: {
     ? await query.for('no key update').limit(1)
     : await query.limit(1)
   if (!membership) return null
+  const isAdmin = isOrgAdminRole(membership.role)
   return {
     organizationId: params.organizationId,
     ownerId: null,
     memberUserIds: [params.userId],
-    canWrite: isOrgAdminRole(membership.role),
+    canWrite: isAdmin,
+    canAdmin: isAdmin,
   }
 }
 

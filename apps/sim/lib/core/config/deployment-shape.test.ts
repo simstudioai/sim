@@ -93,3 +93,25 @@ describe('getDeploymentShape on the server', () => {
     expect(getDeploymentShape().hosted).toBe(false)
   })
 })
+
+describe('provider credentials the deployment supplies', () => {
+  it('carries the server answers for Bedrock, Azure and Cohere, on every surface that seeds a shape', () => {
+    setEnvFlags({
+      isBedrockDeploymentCredentialsEnabled: true,
+      isAzureConfigured: true,
+      isCohereConfigured: true,
+    })
+
+    for (const shape of [resolveDeploymentShape(), resolveServerDeploymentShape()]) {
+      expect(shape).toMatchObject({
+        bedrockDeploymentCredentials: true,
+        azureConfigured: true,
+        cohereConfigured: true,
+      })
+    }
+  })
+
+  it('reports Bedrock deployment credentials off by default', () => {
+    expect(resolveDeploymentShape().bedrockDeploymentCredentials).toBe(false)
+  })
+})

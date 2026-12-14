@@ -19,6 +19,7 @@ export const dismissUserRiskTool: ToolConfig<
   oauth: {
     required: true,
     provider: 'microsoft-ad',
+    requiredScopes: ['IdentityRiskyUser.ReadWrite.All'],
   },
   params: {
     accessToken: {

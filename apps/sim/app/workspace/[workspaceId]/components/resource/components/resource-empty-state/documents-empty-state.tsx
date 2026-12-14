@@ -111,8 +111,8 @@ function DocumentsGraphic() {
 }
 
 interface DocumentsEmptyStateProps {
-  /** Opens the file picker — the same action the header's primary chip runs. */
-  onAddDocuments: () => void
+  /** Opens the file picker, as the header's primary chip does. Omit when uploading is not allowed. */
+  onAddDocuments?: () => void
   /** Mirrors the header chip's disabled state: no edit rights on the workspace. */
   addDisabled?: boolean
 }
@@ -126,12 +126,18 @@ export function DocumentsEmptyState({
     <EmptyState
       graphic={<DocumentsGraphic />}
       title='No documents yet'
-      description='Upload documents for your agents to search.'
+      description={
+        onAddDocuments
+          ? 'Upload documents for your agents to search.'
+          : 'Documents your agents can search appear here.'
+      }
       action={
         <>
-          <Chip variant='primary' onClick={onAddDocuments} disabled={addDisabled} leftIcon={Plus}>
-            New documents
-          </Chip>
+          {onAddDocuments && (
+            <Chip variant='primary' onClick={onAddDocuments} disabled={addDisabled} leftIcon={Plus}>
+              New documents
+            </Chip>
+          )}
           <EmptyStateDocsLink href={KNOWLEDGE_DOCS_URL} />
         </>
       }

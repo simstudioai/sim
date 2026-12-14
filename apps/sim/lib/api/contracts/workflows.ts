@@ -6,7 +6,6 @@ import {
 } from '@sim/workflow-types/workflow'
 import { z } from 'zod'
 import {
-  booleanQueryFlagSchema,
   privateSecretProvenanceBundleSchema,
   requiredFieldSchema,
   workflowIdSchema,
@@ -174,7 +173,6 @@ const workflowVariableWriteSchema = z.object({
  * Routes stamping this field:
  * - `apps/sim/app/api/workflows/[id]/route.ts` (GET) on `data.variables`
  * - `apps/sim/app/api/workflows/[id]/state/route.ts` (GET) on `variables`
- * - `apps/sim/app/api/workflows/[id]/variables/route.ts` (GET) on `data`
  */
 const workflowVariableReadSchema = workflowVariableWriteSchema.extend({
   workflowId: z.string(),
@@ -409,15 +407,6 @@ const resumeExecutionParamsSchema = z.object({
   executionId: z.string().min(1),
 })
 
-/**
- * `includeSnapshot=false` leaves out the execution snapshot, which carries every
- * block's output and can run to many megabytes. The resume page asks for that;
- * API callers keep the documented default of receiving it.
- */
-const resumeExecutionQuerySchema = z.object({
-  includeSnapshot: booleanQueryFlagSchema.optional().default(true),
-})
-
 const resumeExecutionContextParamsSchema = z.object({
   workflowId: z.string().min(1),
   executionId: z.string().min(1),
@@ -523,8 +512,6 @@ const pausedWorkflowExecutionsResponseSchema = z.object({
 })
 
 const pausedWorkflowExecutionDetailSchema = pausedWorkflowExecutionSummarySchema.extend({
-  /** Present when the read asked for it; see {@link resumeExecutionQuerySchema}. */
-  executionSnapshot: z.unknown().optional(),
   queue: z.array(z.record(z.string(), z.unknown())),
 })
 
@@ -866,18 +853,6 @@ export const workflowVariablesContract = defineRouteContract({
   },
 })
 
-export const getWorkflowVariablesContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/workflows/[id]/variables',
-  params: workflowIdParamsSchema,
-  response: {
-    mode: 'json',
-    schema: z.object({
-      data: z.record(z.string(), workflowVariableReadSchema),
-    }),
-  },
-})
-
 export const pausedWorkflowExecutionsContract = defineRouteContract({
   method: 'GET',
   path: '/api/workflows/[id]/paused',
@@ -934,7 +909,6 @@ export const resumeWorkflowExecutionContract = defineRouteContract({
   method: 'GET',
   path: '/api/resume/[workflowId]/[executionId]',
   params: resumeExecutionParamsSchema,
-  query: resumeExecutionQuerySchema,
   response: {
     mode: 'json',
     schema: pausedWorkflowExecutionDetailSchema,

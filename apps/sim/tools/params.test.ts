@@ -1,6 +1,7 @@
 import Ajv from 'ajv'
 import { afterAll, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import type { ExecutorDelegationOrigin } from '@/executor/types'
+import { intuneWipeDeviceTool } from '@/tools/intune/wipe-device'
 import { mergeToolParameters } from '@/tools/merge-params'
 import * as toolMetadata from '@/tools/metadata'
 import {
@@ -294,6 +295,14 @@ describe('Tool Parameters Utils', () => {
       expect(schema.properties).not.toHaveProperty('accessToken')
       expect(schema.required).not.toContain('accessToken')
       expect(schema.properties).toHaveProperty('message')
+    })
+
+    it.concurrent("leaves a person's confirmation out of Copilot's schema", () => {
+      const schema = createUserToolSchema(intuneWipeDeviceTool, { surface: 'copilot' })
+
+      expect(schema.properties).not.toHaveProperty('confirmAction')
+      expect(schema.required).not.toContain('confirmAction')
+      expect(schema.properties).toHaveProperty('managedDeviceId')
     })
 
     it.concurrent('keeps the hosted key param optional when hosted keys are supported', () => {

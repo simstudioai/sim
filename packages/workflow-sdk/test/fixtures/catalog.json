@@ -5385,7 +5385,7 @@
             "claude-opus-4-6": false,
             "claude-opus-4-5": false,
             "claude-haiku-4-5": false,
-            "azure/gpt-6.1-terra": false,
+            "azure/gpt-6.1-terra": true,
             "azure/gpt-6.1-sol": true,
             "azure/gpt-6-sol": true,
             "azure/gpt-6-luna": true,
@@ -12168,6 +12168,10 @@
             "value": "update_chunk"
           },
           "options": [
+            {
+              "id": "",
+              "label": "No change"
+            },
             {
               "id": "true",
               "label": "Yes"

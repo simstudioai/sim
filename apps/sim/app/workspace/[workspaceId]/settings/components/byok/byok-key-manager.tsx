@@ -59,6 +59,8 @@ export interface BYOKManagerKey {
 export interface BYOKProviderSection {
   label: string
   ids: string[]
+  /** Shown under the section's rows, and hidden while searching. */
+  footer?: ReactNode
 }
 
 /** Independent key-management actions available to the current viewer. */
@@ -380,11 +382,13 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
               const rows = providers.filter(
                 (p) => section.ids.includes(p.id) && filteredIds.has(p.id)
               )
-              if (rows.length === 0) return null
+              const footer = searchTerm.trim() ? undefined : section.footer
+              if (rows.length === 0 && !footer) return null
 
               return (
                 <SettingsSection key={section.label} label={section.label}>
                   <div className={RESOURCE_LIST_STACK}>{rows.map(renderRow)}</div>
+                  {footer}
                 </SettingsSection>
               )
             })}

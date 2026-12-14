@@ -18,6 +18,9 @@ export type ParamType = 'string' | 'number' | 'boolean' | 'json' | 'array' | 'fi
 
 export type BlockCategory = 'blocks' | 'tools' | 'triggers'
 
+/** Deployment-shape facts meaning the deployment supplies a provider's credentials itself. */
+type DeploymentSuppliedCredential = 'azureConfigured' | 'bedrockDeploymentCredentials'
+
 export enum IntegrationType {
   AI = 'ai',
   Analytics = 'analytics',
@@ -439,7 +442,14 @@ export interface SubBlockConfig {
    */
   showWhenFeature?: EnterpriseFeature
   hideWhenHosted?: boolean // Hide this subblock when running on hosted sim
-  hideWhenEnvSet?: string // Hide this subblock when the named NEXT_PUBLIC_ env var is truthy
+  /**
+   * Hide this subblock when the deployment supplies these credentials itself (Azure's endpoint
+   * and key, or AWS credentials for Bedrock calls without keys) and the block holds no copy of
+   * its own; see `holdsOwnDeploymentSuppliedCredential`. Read through
+   * `getDeploymentShape()`, so it follows the server-resolved shape in the browser and the
+   * deployment's own configuration on the server.
+   */
+  hideWhenDeploymentSupplies?: DeploymentSuppliedCredential
   description?: string
   tooltip?: string // Tooltip text displayed via info icon next to the title
   modalId?: string // Registry key when type is 'modal'; see sub-block/components/modal-registry.ts

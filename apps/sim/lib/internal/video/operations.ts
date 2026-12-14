@@ -34,6 +34,8 @@ export interface VideoOperationContext {
   workspaceId?: string
   workflowId?: string
   executionId?: string
+  /** Set by a caller that bills an undelivered fal job itself, instead of Chat's service meter. */
+  onFalCost?: (cost: FalAICostMetadata) => void
 }
 
 export interface VideoOperationResult {
@@ -152,6 +154,7 @@ export async function executeVideoOperation(
       signal: context.signal,
       onFalCost: (cost) => {
         undeliveredFalCost = cost
+        context.onFalCost?.(cost)
       },
     })
     context.signal?.throwIfAborted()
@@ -174,15 +177,17 @@ export async function executeVideoOperation(
         requestId: context.requestId,
         falaiBilling: undeliveredFalCost,
       })
-      const { requestId, endpointId, costDollars } = undeliveredFalCost
-      await recordServiceMeteringFailure(
-        `Undelivered fal video ${requestId} (${endpointId}): USD ${costDollars} (${undeliveredFalCost.source}); reconciliation required`
-      ).catch((meteringError) => {
-        logger.error('Failed to record undelivered fal video for reconciliation', {
-          requestId: context.requestId,
-          error: getErrorMessage(meteringError),
+      if (!context.onFalCost) {
+        const { requestId, endpointId, costDollars } = undeliveredFalCost
+        await recordServiceMeteringFailure(
+          `Undelivered fal video ${requestId} (${endpointId}): USD ${costDollars} (${undeliveredFalCost.source}); reconciliation required`
+        ).catch((meteringError) => {
+          logger.error('Failed to record undelivered fal video for reconciliation', {
+            requestId: context.requestId,
+            error: getErrorMessage(meteringError),
+          })
         })
-      })
+      }
     }
     throw error
   }

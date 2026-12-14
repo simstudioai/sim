@@ -199,7 +199,7 @@ The chart repository has complete `values-existing-secret.yaml` and `values-exte
 
 ## Cloud example values
 
-`values-aws.yaml` (EKS), `values-azure.yaml` (AKS), and `values-gcp.yaml` (GKE) are starting points, not complete configurations. Fetch the one matching your chart and review every provider field before merging it into your values:
+`values-aws.yaml` (EKS), `values-azure.yaml` (AKS), and `values-gcp.yaml` (GKE) are starting points, not complete configurations. `values-aws-bedrock.yaml` layers on the AWS one to put every model call on Bedrock. Fetch the one matching your chart and review every provider field before merging it into your values:
 
 ```bash
 curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-aws.yaml"

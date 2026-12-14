@@ -35,6 +35,7 @@ import {
   decideBlockEnablement,
 } from '@/lib/workflows/editing/block-enablement'
 import { applyOperationsToWorkflowState } from '@/lib/workflows/editing/engine'
+import { takeBackHumanConfirmations } from '@/lib/workflows/editing/human-confirmation'
 import type { WorkflowLintReport } from '@/lib/workflows/editing/lint'
 import { hasWorkflowLintIssues, summarizeWorkflowLintIssues } from '@/lib/workflows/editing/lint'
 import { buildWorkflowLintReport } from '@/lib/workflows/editing/lint-report'
@@ -269,6 +270,7 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
         getBlockVisibility({ userId: subjectUserId, orgId: context.workspaceOrganizationId }),
       ])
 
+      const isCopilot = principal.kind === 'delegated' && principal.serviceId === 'copilot'
       const { filteredOperations, errors: credentialErrors } = await preValidateCredentialInputs(
         input.operations,
         { userId: subjectUserId, workspaceId: context.workspaceId },
@@ -283,12 +285,7 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
         removedEdges,
         mintedBlockIds,
       } = await withBlockVisibility(blockVisibility, async () =>
-        applyOperationsToWorkflowState(
-          baseGraph,
-          filteredOperations,
-          permissionConfig,
-          principal.kind === 'delegated' && principal.serviceId === 'copilot'
-        )
+        applyOperationsToWorkflowState(baseGraph, filteredOperations, permissionConfig, isCopilot)
       )
       validationErrors.push(...credentialErrors)
 
@@ -312,6 +309,15 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
           workspaceId: context.workspaceId,
         }
       )
+      const confirmationWarnings: string[] = []
+      if (isCopilot) {
+        const confirmations = takeBackHumanConfirmations(asGraph(baseGraph), asGraph(modifiedGraph))
+        modifiedGraph.blocks = confirmations.blocks
+        validationErrors.push(
+          ...confirmations.given.map(({ message, ...finding }) => ({ ...finding, error: message }))
+        )
+        confirmationWarnings.push(...confirmations.cleared.map(({ message }) => message))
+      }
       input.checkAborted?.()
       const applied = appliedOperations + enablement.applied
 
@@ -428,6 +434,7 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
             ...validation.warnings,
             ...prepared.warnings,
             ...removedEdgeWarnings,
+            ...confirmationWarnings,
             ...(Object.keys(mintedBlockIds).length > 0 ? [DRY_RUN_PREVIEW_BLOCK_IDS_WARNING] : []),
             ...lintWarnings,
           ],
@@ -491,6 +498,7 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
           ...validation.warnings,
           ...persisted.warnings,
           ...removedEdgeWarnings,
+          ...confirmationWarnings,
           ...lintWarnings,
         ],
         needsRedeployment: await checkNeedsRedeployment(context.workflowId),

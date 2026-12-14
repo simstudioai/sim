@@ -9,11 +9,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
-import { acceptInvitationContract } from '@/lib/api/contracts/invitations'
+import { acceptInvitationContract, type MyInvitation } from '@/lib/api/contracts/invitations'
 import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
-import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
+import { buildAuthCrossLink, buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { InvitationDisclosure, InviteLayout, InviteStatusCard } from '@/app/invite/components'
 import { useInvitationDetails } from '@/hooks/queries/invitations'
 import { organizationKeys } from '@/hooks/queries/organization'
@@ -121,7 +121,11 @@ type InviteErrorCode =
   | 'invalid-token'
   | 'expired'
   | 'already-processed'
+  | 'already-accepted'
+  | 'declined'
+  | 'cancelled'
   | 'email-mismatch'
+  | 'email-not-verified'
   | 'workspace-not-found'
   | 'disclosure-outdated'
   | 'user-not-found'
@@ -143,6 +147,7 @@ interface InviteError {
   message: string
   requiresAuth?: boolean
   canRetry?: boolean
+  canOpenApp?: boolean
 }
 
 function getInviteError(code: string): InviteError {
@@ -163,10 +168,27 @@ function getInviteError(code: string): InviteError {
       code: 'already-processed',
       message: 'This invitation has already been accepted or declined.',
     },
+    'already-accepted': {
+      code: 'already-accepted',
+      message: 'You have already accepted this invitation.',
+      canOpenApp: true,
+    },
+    declined: {
+      code: 'declined',
+      message: 'You declined this invitation. Ask for a new one to join.',
+    },
+    cancelled: {
+      code: 'cancelled',
+      message: 'This invitation was cancelled. Ask for a new one to join.',
+    },
     'email-mismatch': {
       code: 'email-mismatch',
       message: 'This invitation was sent to a different email address.',
       requiresAuth: true,
+    },
+    'email-not-verified': {
+      code: 'email-not-verified',
+      message: 'Verify your email address to accept this invitation.',
     },
     'workspace-not-found': {
       code: 'workspace-not-found',
@@ -247,6 +269,29 @@ function getInviteError(code: string): InviteError {
       canRetry: true,
     }
   )
+}
+
+const CLOSED_INVITATION_CODES: Record<string, InviteErrorCode> = {
+  accepted: 'already-accepted',
+  rejected: 'declined',
+  cancelled: 'cancelled',
+  expired: 'expired',
+}
+
+/**
+ * Why an invitation can no longer be accepted, or null while it can. A preview means the server
+ * found it unexpired, which outranks a wrong clock in this browser.
+ */
+function closedInvitationError(
+  invitation: Pick<MyInvitation, 'status' | 'expiresAt'>,
+  joinPreview: MyInvitation['joinPreview']
+): InviteError | null {
+  const isPastExpiry =
+    invitation.status === 'pending' &&
+    !joinPreview &&
+    new Date(invitation.expiresAt).getTime() < Date.now()
+  const code = isPastExpiry ? 'expired' : CLOSED_INVITATION_CODES[invitation.status]
+  return code ? getInviteError(code) : null
 }
 
 function codeFromStatus(status: number): InviteErrorCode {
@@ -337,6 +382,9 @@ export default function Invite({ registrationDisabled }: InviteProps) {
     actionError ??
     fetchError ??
     (isWrongAccount ? getInviteError('email-mismatch') : null) ??
+    (invitation && !isAccepting && !accepted
+      ? closedInvitationError(invitation, joinPreview)
+      : null) ??
     (invitationQuery.data ? null : urlError)
 
   const handleAcceptInvitation = async () => {
@@ -461,6 +509,26 @@ export default function Invite({ registrationDisabled }: InviteProps) {
       )
     }
 
+    if (error.code === 'email-not-verified') {
+      return (
+        <InviteLayout>
+          <InviteStatusCard
+            type='warning'
+            title='Verify your email'
+            description={error.message}
+            icon='mail'
+            actions={[
+              {
+                label: 'Verify email',
+                onClick: () => router.push(buildVerifyEmailPath(callbackUrl)),
+              },
+              { label: 'Return home', onClick: returnHome },
+            ]}
+          />
+        </InviteLayout>
+      )
+    }
+
     if (error.code === 'already-in-organization') {
       return (
         <InviteLayout>
@@ -510,16 +578,18 @@ export default function Invite({ registrationDisabled }: InviteProps) {
     if (error.canRetry) {
       actions.push({ label: 'Try again', onClick: () => window.location.reload() })
     }
+    if (error.canOpenApp) {
+      actions.push({ label: 'Open Sim', onClick: () => router.push(APP_ENTRY_PATH) })
+    }
     actions.push({ label: 'Return home', onClick: returnHome })
 
     return (
       <InviteLayout>
         <InviteStatusCard
           type='error'
-          title='Invitation error'
+          title='Invitation unavailable'
           description={error.message}
           icon='error'
-          isExpiredError={error.code === 'expired'}
           actions={actions}
         />
       </InviteLayout>

@@ -30,6 +30,11 @@ import { runFailureMessage } from '@/lib/workflows/executor/failure-message'
 import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
 import { namePausePoints, pauseBaseBlockId } from '@/lib/workflows/executor/pause-block-names'
 import { getAutomaticResumeWaitingMetadata } from '@/lib/workflows/executor/paused-execution-metadata'
+import {
+  RESUME_FAILED_REASON,
+  readableJobError,
+  readableResumeReason,
+} from '@/lib/workflows/executor/resume-policy'
 import type { RunOverrides } from '@/executor/execution/types'
 import type { PauseInputField, PausePoint, ResumeStatus } from '@/executor/types'
 import { TEST_TRIGGER } from '@/stores/logs/filters/types'
@@ -118,7 +123,7 @@ function projectQueueJob(
     deploymentVersion,
     paused: null,
     cost: null,
-    error: status === 'failed' ? (job.error ?? 'Execution failed') : null,
+    error: status === 'failed' ? (readableJobError(job) ?? 'Execution failed') : null,
     finalOutput:
       input.includeOutput && status === 'completed' ? extractJobFinalOutput(job.output) : null,
     blockOutputs: null,
@@ -133,6 +138,7 @@ interface ResumeAttemptRow {
   claimedAt: Date | null
   completedAt: Date | null
   failureReason: string | null
+  failureMessage: string | null
 }
 
 type SettledResumeAttemptRow = ResumeAttemptRow & { status: 'completed' | 'failed' }
@@ -186,8 +192,8 @@ function projectSettledResumeAttempt(
     error: cancelled
       ? null
       : ((run.status === 'failed' ? run.error : null) ??
-        attempt.failureReason ??
-        'Resume execution failed'),
+        readableResumeReason(attempt.failureReason, attempt.failureMessage) ??
+        RESUME_FAILED_REASON),
     finalOutput: null,
     blockOutputs: null,
   }
@@ -436,6 +442,7 @@ async function readWorkflowExecutionStatus(
       claimedAt: resumeQueue.claimedAt,
       completedAt: resumeQueue.completedAt,
       failureReason: resumeQueue.failureReason,
+      failureMessage: resumeQueue.failureMessage,
     })
     .from(resumeQueue)
     .innerJoin(pausedExecutions, eq(resumeQueue.pausedExecutionId, pausedExecutions.id))
@@ -582,7 +589,11 @@ async function readWorkflowExecutionStatus(
       pauseKind: earliest?.pauseKind ?? null,
       blockedOnBlockId: earliest?.blockId ?? null,
       automaticResumeWaitingReason:
-        automaticResumeWaiting?.reason ?? earliest?.automaticResumeWaitingReason ?? null,
+        automaticResumeWaiting?.reason ??
+        readableResumeReason(
+          earliest?.automaticResumeWaitingReason,
+          earliest?.automaticResumeWaitingMessage
+        ),
       pausedExecutionId: pausedRow.id,
       pausePointCount: points.length,
       resumedCount: pausedRow.resumedCount,

@@ -1332,8 +1332,8 @@ describe('executeTool Function', () => {
     })
 
     it('keeps the provider error when no scope is missing or the refusal is something else', async () => {
-      expect((await run(undefined, 403)).error).toContain('Access is denied')
-      expect((await run(['MailboxSettings.Read'], 404)).error).toContain('Access is denied')
+      expect((await run(undefined, 403)).error).toBe('Access is denied')
+      expect((await run(['MailboxSettings.Read'], 404)).error).toBe('Access is denied')
     })
   })
 

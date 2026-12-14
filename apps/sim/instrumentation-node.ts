@@ -404,6 +404,8 @@ export async function register() {
 
   const { reportDeploymentSettings } = await import('@/lib/core/config/deployment-settings-check')
   reportDeploymentSettings(process.env)
+  const { reportAllowedModelProviders } = await import('@/providers/allowlist.server')
+  reportAllowedModelProviders()
 
   await initializeOpenTelemetry()
 

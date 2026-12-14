@@ -2,7 +2,12 @@ import { GoogleTasksIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { parseOptionalBooleanInput, SERVICE_ACCOUNT_SUBBLOCKS } from '@/blocks/utils'
+import {
+  NO_CHANGE_OPTION,
+  noChangeOptionsUnless,
+  parseOptionalBooleanInput,
+  SERVICE_ACCOUNT_SUBBLOCKS,
+} from '@/blocks/utils'
 
 /**
  * Canonical basic/advanced pair for the task list, shared by the card
@@ -10,6 +15,11 @@ import { parseOptionalBooleanInput, SERVICE_ACCOUNT_SUBBLOCKS } from '@/blocks/u
  * an advanced-mode user, who has only the raw id filled.
  */
 const TASK_LIST_FIELD = ['taskListSelector', 'taskListId'] as const
+
+const TASK_STATUS_OPTIONS = [
+  { label: 'Needs Action', id: 'needsAction' },
+  { label: 'Completed', id: 'completed' },
+]
 
 export const GoogleTasksBlock: BlockConfig = {
   type: 'google_tasks',
@@ -153,10 +163,8 @@ Return ONLY the timestamp - no explanations, no extra text.`,
       title: 'Status',
       type: 'dropdown',
       condition: { field: 'operation', value: 'create' },
-      options: [
-        { label: 'Needs Action', id: 'needsAction' },
-        { label: 'Completed', id: 'completed' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(['create'], TASK_STATUS_OPTIONS),
     },
 
     {
@@ -224,10 +232,7 @@ Return ONLY the timestamp - no explanations, no extra text.`,
       title: 'New Status',
       type: 'dropdown',
       condition: { field: 'operation', value: 'update' },
-      options: [
-        { label: 'Needs Action', id: 'needsAction' },
-        { label: 'Completed', id: 'completed' },
-      ],
+      options: [NO_CHANGE_OPTION, ...TASK_STATUS_OPTIONS],
     },
 
     // List Tasks Fields

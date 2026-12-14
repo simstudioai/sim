@@ -22,6 +22,7 @@ import {
   resourceScopeKey,
 } from '@/lib/core/resource-scope'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { allowlistDenies } from '@/lib/permission-groups/capabilities'
 import { getSearchConnectionLabels } from '@/lib/sim-search/connection-labels'
 import { getConnectorAccessAvailability, SEARCH_SOURCE_TYPES } from '@/lib/sim-search/connectors'
 import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
@@ -54,6 +55,9 @@ const AddConnectorModal = dynamic(
 interface SearchSourceSetupProps {
   scope: Extract<ResourceScope, { kind: 'organization' }>
   canAdmin: boolean
+  /** The organization policy's connector allowlist; `null` allows any connector. */
+  allowedConnectors: string[] | null
+  canConnectAccount: boolean
   memberAccessAvailable: boolean
   mirroredAccessAvailable: boolean
 }
@@ -62,6 +66,8 @@ interface SearchSourceSetupProps {
 export function SearchSourceSetup({
   scope,
   canAdmin,
+  allowedConnectors,
+  canConnectAccount,
   memberAccessAvailable,
   mirroredAccessAvailable,
 }: SearchSourceSetupProps) {
@@ -146,11 +152,13 @@ export function SearchSourceSetup({
         isIntegrationAvailabilityReady,
       })
     : undefined
-  const selectedAvailable = selectedAvailability
-    ? selectedAccessMode === 'admin'
-      ? selectedAvailability.admin
-      : selectedAvailability.members
-    : false
+  const selectedAllowed = selectedType === null || !allowlistDenies(allowedConnectors, selectedType)
+  const selectedAvailable =
+    selectedAvailability && selectedAllowed
+      ? selectedAccessMode === 'admin'
+        ? selectedAvailability.admin
+        : selectedAvailability.members
+      : false
   const canPrepareSelected =
     canAdmin &&
     open &&
@@ -193,6 +201,7 @@ export function SearchSourceSetup({
   if (
     !failedQuery &&
     knowledgeBaseId &&
+    selectedAllowed &&
     (isIntegrationAvailabilityReady || integrationAvailability.size > 0)
   ) {
     if (selectedType && session?.user?.id) {
@@ -211,6 +220,7 @@ export function SearchSourceSetup({
           initialConnectorType={selectedType}
           initialAccessMode={accessMode}
           lockConnectorType
+          canConnectAccount={canConnectAccount}
           lockedAccessMode={setupMode}
           setupDraftKey={`${session.user.id}:${resourceScopeKey(scope)}:${knowledgeBaseId}:${selectedType}:${setupMode}`}
           onConnectorTypeChange={(type) =>
@@ -261,6 +271,7 @@ export function SearchSourceSetup({
   const normalizedSearch = search.trim().toLowerCase()
   const visibleTypes = SEARCH_SOURCE_TYPES.filter(
     ([type, meta]) =>
+      !allowlistDenies(allowedConnectors, type) &&
       (setup['source-access'] === 'members' ||
         meta.mirrorsSourceAcls ||
         type === 'slack' ||

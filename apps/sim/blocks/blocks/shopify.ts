@@ -434,14 +434,14 @@ export const ShopifyBlock: BlockConfig = {
       id: 'status',
       title: 'Status',
       type: 'dropdown',
+      dependsOn: ['operation'],
       options: [
+        { label: 'Use default / keep unchanged', id: '' },
         { label: 'Active', id: 'ACTIVE' },
         { label: 'Draft', id: 'DRAFT' },
         { label: 'Archived', id: 'ARCHIVED' },
         { label: 'Unlisted', id: 'UNLISTED' },
-        { label: 'Use default / keep unchanged', id: '' },
       ],
-      value: () => '',
       condition: {
         field: 'operation',
         value: ['shopify_create_product', 'shopify_update_product'],

@@ -114,15 +114,12 @@ export function useChatStreaming() {
         const lastMessage = prev[prev.length - 1]
 
         if (lastMessage && lastMessage.type === 'assistant') {
-          const content = latestContent || lastMessage.content
-          const updatedContent =
-            content + (content ? '\n\n_Response stopped by user._' : '_Response stopped by user._')
-
           return [
             ...prev.slice(0, -1),
             {
               ...lastMessage,
-              content: updatedContent,
+              content: latestContent || lastMessage.content,
+              notice: 'Response stopped by user.',
               // Preserve any thinking / tools received before Stop.
               thinking: latestThinking || lastMessage.thinking,
               toolCalls: latestTools.length > 0 ? latestTools : lastMessage.toolCalls,
@@ -137,9 +134,6 @@ export function useChatStreaming() {
       })
 
       setIsStreamingResponse(false)
-      accumulatedTextRef.current = ''
-      accumulatedThinkingRef.current = ''
-      accumulatedToolCallsRef.current = []
     }
   }
 
@@ -152,6 +146,9 @@ export function useChatStreaming() {
   ) => {
     logger.info('[useChatStreaming] handleStreamedResponse called')
     setIsStreamingResponse(true)
+    accumulatedTextRef.current = ''
+    accumulatedThinkingRef.current = ''
+    accumulatedToolCallsRef.current = []
 
     if (streamingOptions?.abortController) {
       abortControllerRef.current = streamingOptions.abortController
@@ -300,6 +297,7 @@ export function useChatStreaming() {
             }
 
             const errorMessage = json.error || CHAT_ERROR_MESSAGES.GENERIC_ERROR
+            const hasPartialReply = Boolean(accumulatedText.trim()) || outputFiles.size > 0
             settleRunningToolCalls(toolCallsMap, 'error')
             syncToolCallsRef()
             const toolsSnapshot = snapshotToolCalls(toolCallOrder, toolCallsMap)
@@ -308,7 +306,9 @@ export function useChatStreaming() {
                 msg.id === messageId
                   ? {
                       ...msg,
-                      content: errorMessage,
+                      content: hasPartialReply ? accumulatedText : errorMessage,
+                      notice: hasPartialReply ? CHAT_ERROR_MESSAGES.INCOMPLETE_REPLY : undefined,
+                      files: outputFiles.size > 0 ? Array.from(outputFiles.values()) : undefined,
                       thinking: accumulatedThinking || msg.thinking,
                       toolCalls: toolsSnapshot ?? msg.toolCalls,
                       isStreaming: false,
@@ -442,6 +442,7 @@ export function useChatStreaming() {
             }
 
             let finalContent = accumulatedText
+            let notice: string | undefined
 
             if (formattedOutputs.length > 0) {
               const nonEmptyOutputs = formattedOutputs.filter((output) => output.trim())
@@ -453,21 +454,25 @@ export function useChatStreaming() {
               }
             }
 
-            if (!finalContent && outputFiles.size === 0) {
-              if (finalData.error) {
-                if (typeof finalData.error === 'string') {
-                  finalContent = finalData.error
-                } else if (typeof finalData.error?.message === 'string') {
-                  finalContent = finalData.error.message
-                }
-              } else if (!outputConfigs?.length && finalData.success && finalData.output) {
-                const fallbackOutput = Object.values(finalData.output)
+            const errorText =
+              typeof finalData.error === 'string' ? finalData.error : finalData.error?.message
+
+            const isEmptyReply = !finalContent && outputFiles.size === 0
+
+            if (isEmptyReply && errorText) {
+              finalContent = errorText
+            } else if (finalData.success === false) {
+              notice = CHAT_ERROR_MESSAGES.INCOMPLETE_REPLY
+            } else if (
+              isEmptyReply &&
+              !outputConfigs?.length &&
+              finalData.success &&
+              finalData.output
+            ) {
+              finalContent =
+                Object.values(finalData.output)
                   .map((block) => formatChatOutput(block, outputFiles).trim())
-                  .filter(Boolean)[0]
-                if (fallbackOutput) {
-                  finalContent = fallbackOutput
-                }
-              }
+                  .filter(Boolean)[0] ?? ''
             }
 
             setMessages((prev) =>
@@ -479,6 +484,7 @@ export function useChatStreaming() {
                       isThinkingStreaming: false,
                       isToolStreaming: false,
                       content: finalContent ?? msg.content,
+                      notice,
                       thinking: accumulatedThinking || msg.thinking,
                       toolCalls: toolsSnapshot ?? msg.toolCalls,
                       files: outputFiles.size > 0 ? Array.from(outputFiles.values()) : undefined,
@@ -486,10 +492,6 @@ export function useChatStreaming() {
                   : msg
               )
             )
-
-            accumulatedTextRef.current = ''
-            accumulatedThinkingRef.current = ''
-            accumulatedToolCallsRef.current = []
 
             terminated = true
             return true
@@ -554,36 +556,28 @@ export function useChatStreaming() {
         isThinkingStreaming = false
         const toolsSnapshot = snapshotToolCalls(toolCallOrder, toolCallsMap)
         setMessages((prev) =>
-          prev.map((msg) => {
-            if (msg.id !== messageId) return msg
-            // stopStreaming already wrote the stop notice into content; do not clobber it.
-            if (wasAborted) {
-              return {
-                ...msg,
-                isStreaming: false,
-                isThinkingStreaming: false,
-                isToolStreaming: false,
-                thinking: accumulatedThinking || msg.thinking,
-                toolCalls: toolsSnapshot ?? msg.toolCalls,
-              }
-            }
-            return {
-              ...msg,
-              isStreaming: false,
-              isThinkingStreaming: false,
-              isToolStreaming: false,
-              content: accumulatedText || msg.content,
-              thinking: accumulatedThinking || msg.thinking,
-              toolCalls: toolsSnapshot ?? msg.toolCalls,
-            }
-          })
+          prev.map((msg) =>
+            msg.id === messageId
+              ? {
+                  ...msg,
+                  isStreaming: false,
+                  isThinkingStreaming: false,
+                  isToolStreaming: false,
+                  content: accumulatedText || msg.content,
+                  // stopStreaming already set the stop notice; do not clobber it.
+                  notice: wasAborted ? msg.notice : CHAT_ERROR_MESSAGES.INCOMPLETE_REPLY,
+                  thinking: accumulatedThinking || msg.thinking,
+                  toolCalls: toolsSnapshot ?? msg.toolCalls,
+                }
+              : msg
+          )
         )
       }
     } catch (error) {
-      // Stop / timeout abort the shared fetch controller; body read then throws AbortError.
-      // Expected cancel, not a hard failure.
-      if (error instanceof Error && error.name === 'AbortError') {
-        logger.info('Stream aborted by user or timeout')
+      // Stop aborts the shared fetch controller, so the body read throws. Expected, not a failure.
+      const wasAborted = streamAbortSignal.aborted
+      if (wasAborted) {
+        logger.info('Stream aborted by user')
         settleRunningToolCalls(toolCallsMap, 'cancelled')
       } else {
         logger.error('Error processing stream:', error)
@@ -597,6 +591,8 @@ export function useChatStreaming() {
           msg.id === messageId
             ? {
                 ...msg,
+                // stopStreaming already set the stop notice; do not clobber it.
+                notice: wasAborted ? msg.notice : CHAT_ERROR_MESSAGES.INCOMPLETE_REPLY,
                 isStreaming: false,
                 isThinkingStreaming: false,
                 isToolStreaming: false,

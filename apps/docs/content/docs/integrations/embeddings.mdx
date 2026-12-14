@@ -22,7 +22,7 @@ The block accepts at most 1,000 non-empty texts and 1,000,000 total characters p
 
 ## AWS Bedrock
 
-Bedrock runs Amazon Titan Text Embeddings V2 at 1,024 (default), 512, or 256 dimensions, in the AWS Region you enter or, when you leave it empty, the deployment's Bedrock Region. Enter AWS access keys, or on a self-hosted deployment that sets `NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS`, leave them out to use its own AWS credentials. Titan is available in AWS GovCloud (US). Your AWS account pays for the tokens; Sim adds no embedding charge.
+Bedrock runs Amazon Titan Text Embeddings V2 at 1,024 (default), 512, or 256 dimensions, in the AWS Region you enter or, when you leave it empty, the deployment's Bedrock Region. Enter AWS access keys, or on a self-hosted deployment that sets `BEDROCK_USE_DEPLOYMENT_CREDENTIALS=true`, leave them out to use its own AWS credentials. Titan is available in AWS GovCloud (US). Your AWS account pays for the tokens; Sim adds no embedding charge.
 
 ## Ollama
 

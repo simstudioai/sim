@@ -42,8 +42,11 @@ interface OrganizationSurfaceViewer {
   canConnectSearchIntegrations: boolean
   canUsePersonalApiKeys: boolean
   canUseSearchMcp: boolean
+  canConnectPersonalCredentials: boolean
   /** The organization policy's `allowedOAuthApps`: `null` allows any app. */
   allowedOAuthApps: string[] | null
+  /** The organization policy's `allowedKnowledgeConnectors`: `null` allows any connector. */
+  allowedKnowledgeConnectors: string[] | null
 }
 
 /**
@@ -146,7 +149,9 @@ async function resolveOrganizationSurfaceContext(
       canUseSearchMcp:
         !capabilityDeniedBy('oauth_apps.use', config) &&
         !capabilityDeniedBy('knowledge.use', config),
+      canConnectPersonalCredentials: !capabilityDeniedBy('credentials.personal', config),
       allowedOAuthApps: config?.allowedOAuthApps ?? null,
+      allowedKnowledgeConnectors: config?.allowedKnowledgeConnectors ?? null,
     },
     connectedAccountsAvailable,
     meetingsAvailable,

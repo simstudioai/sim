@@ -122,6 +122,8 @@ let container: HTMLDivElement
 let root: Root
 let membershipIntent: 'external' | 'internal'
 let joinPreview: MyInvitation['joinPreview']
+let status: string
+let expiresAt: string
 
 const EXTERNAL_REFRESHED_SESSION = {
   user: { id: 'user-1', email: 'invitee@example.com' },
@@ -178,6 +180,8 @@ beforeEach(() => {
     isPending: false,
   })
   membershipIntent = 'external'
+  status = 'pending'
+  expiresAt = new Date(Date.now() + 60_000).toISOString()
   joinPreview = {
     outcome: 'external',
     organizationName: null,
@@ -200,8 +204,8 @@ beforeEach(() => {
           organizationName: 'External Team',
           membershipIntent,
           role: 'admin',
-          status: 'pending',
-          expiresAt: '2026-07-10T00:00:00.000Z',
+          status,
+          expiresAt,
           createdAt: '2026-07-09T00:00:00.000Z',
           inviterName: 'Inviter',
           inviterEmail: 'inviter@example.com',
@@ -301,6 +305,37 @@ describe('Invite', () => {
       `/login?invite_flow=true&callbackUrl=${encodeURIComponent('/invite/invitation-1?token=token-1')}`
     )
   })
+
+  it('sends an invitee with an unverified email to verify it and back to this invitation', async () => {
+    await renderInvite()
+    mockRequestJson.mockRejectedValue(
+      new ApiClientError({
+        status: 403,
+        message: 'email-not-verified',
+        body: { error: 'email-not-verified' },
+      })
+    )
+    await clickAction('Accept invitation')
+    await clickAction('Verify email')
+
+    expect(mockPush).toHaveBeenCalledWith(
+      `/verify?sendCode=true&redirectAfter=${encodeURIComponent('/invite/invitation-1?token=token-1')}`
+    )
+  })
+
+  it.each(['accepted', 'rejected', 'cancelled', 'expired', 'pending'])(
+    'does not offer to accept a past-expiry %s invitation',
+    async (state) => {
+      membershipIntent = 'internal'
+      joinPreview = null
+      status = state
+      expiresAt = new Date(Date.now() - 60_000).toISOString()
+      await renderInvite()
+
+      expect(actionLabels()).not.toContain('Accept invitation')
+      expect(actionLabels()).not.toContain('Refresh invitation')
+    }
+  )
 
   it('withholds internal acceptance and offers refresh when disclosure is missing', async () => {
     membershipIntent = 'internal'

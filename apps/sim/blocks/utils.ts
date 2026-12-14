@@ -1,15 +1,16 @@
 import type { ComponentType } from 'react'
-import { isTruthyEnv } from '@sim/utils/coerce'
 import { toError } from '@sim/utils/errors'
 import { SimAutoIcon } from '@/components/icons'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { getEnv } from '@/lib/core/config/env'
 import { isOllamaConfigured } from '@/lib/core/config/env-flags'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { SelectorKey } from '@/lib/selectors/manifest'
 import { containsReference } from '@/lib/workflows/sanitization/references'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
-import { isTriggerModeSubBlock } from '@/lib/workflows/subblocks/visibility'
+import {
+  holdsOwnDeploymentSuppliedCredential,
+  isTriggerModeSubBlock,
+} from '@/lib/workflows/subblocks/visibility'
 import type {
   BlockConfig,
   BlockToolParamsContext,
@@ -293,6 +294,14 @@ interface ModelOption {
   displayLabel?: string
   detail?: string
   searchTerms?: readonly string[]
+}
+
+/** Whether a sub-block is a model field offering Sim's model catalog, as the model blocks' are. */
+export function isCatalogModelField(subBlock: Pick<SubBlockConfig, 'id' | 'options'>): boolean {
+  return (
+    subBlock.id === 'model' &&
+    (MODEL_OPTION_SOURCES.has(subBlock.options) || subBlock.options === getAgentModelOptions)
+  )
 }
 
 /** Whether a sub-block is a model field whose options offer Auto (Agent, Router, Evaluator). */
@@ -596,9 +605,23 @@ export function getModelCapabilityCondition(
 export function getApiKeyCondition() {
   return (values?: Record<string, unknown>) => {
     const model = typeof values?.model === 'string' ? values.model : ''
-    const shouldShow = shouldRequireApiKeyForModel(model)
+    const shouldShow = shouldRequireApiKeyForModel(model) || keepsOwnAzureCredentials(model, values)
     return buildModelVisibilityCondition(model, shouldShow)
   }
+}
+
+/**
+ * An Azure block that holds its own endpoint, version or key keeps its API Key field where the
+ * deployment supplies Azure, so the key it signs with is never swapped for the deployment's.
+ */
+function keepsOwnAzureCredentials(
+  model: string,
+  values: Record<string, unknown> | undefined
+): boolean {
+  if (!getDeploymentShape().azureConfigured) return false
+  const provider = findProviderFromModel(model.trim())
+  if (provider !== 'azure-openai' && provider !== 'azure-anthropic') return false
+  return holdsOwnDeploymentSuppliedCredential('azureConfigured', values)
 }
 
 /**
@@ -625,10 +648,10 @@ export function getApiKeyRequiredCondition() {
 /**
  * Visibility condition for the Cohere reranker API key field on the Knowledge block.
  * Hidden on hosted Sim (platform supplies the key via workspace BYOK or rotating env keys)
- * and on self-hosted deployments that have set `NEXT_PUBLIC_COHERE_CONFIGURED=true` to
- * indicate `COHERE_API_KEY` is pre-configured server-side. Otherwise shown (and required)
- * whenever reranking is enabled for a search operation, mirroring the agent block's
- * `getApiKeyCondition` pattern.
+ * and on self-hosted deployments whose server holds `COHERE_API_KEY` (or
+ * `COHERE_API_KEY_1/2/3`), which the deployment shape reports as `cohereConfigured`.
+ * Otherwise shown (and required) whenever reranking is enabled for a search operation,
+ * mirroring the agent block's `getApiKeyCondition` pattern.
  */
 export function getCohereRerankerApiKeyCondition() {
   return () => {
@@ -647,9 +670,9 @@ export function getCohereRerankerApiKeyCondition() {
 /**
  * Whether `model` can only run with credentials that live on the block beyond an
  * API key: a Vertex credential, Bedrock AWS keys, or an Azure endpoint,
- * unless the deployment supplies them server-side (the same env flags that hide
- * those fields). The fields render only while the block's own `model` is in
- * that provider family, so nothing outside the family can inherit them.
+ * unless the deployment supplies them server-side (the same deployment-shape
+ * facts that hide those fields). The fields render only while the block's own
+ * `model` is in that provider family, so nothing outside the family can inherit them.
  */
 export function requiresProviderFamilyCredentials(model: string): boolean {
   return providerRequiresFamilyCredentials(findProviderFromModel(model.trim()))
@@ -662,7 +685,7 @@ export function requiresProviderFamilyCredentials(model: string): boolean {
  */
 export function providerRequiresFamilyCredentials(provider: string | null | undefined): boolean {
   if (provider === 'vertex') return true
-  if (provider === 'bedrock') return !isTruthyEnv(getEnv('NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS'))
+  if (provider === 'bedrock') return getDeploymentShape().bedrockDeploymentCredentials !== true
   if (provider === 'azure-openai' || provider === 'azure-anthropic') {
     return !getDeploymentShape().azureConfigured
   }
@@ -778,7 +801,7 @@ function getBedrockCredentialSubBlocks(savedCredential: boolean): SubBlockConfig
       placeholder: 'Enter your AWS Access Key ID',
       connectionDroppable: false,
       required: true,
-      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      hideWhenDeploymentSupplies: 'bedrockDeploymentCredentials',
       condition: accessKeyCondition,
     },
     {
@@ -789,7 +812,7 @@ function getBedrockCredentialSubBlocks(savedCredential: boolean): SubBlockConfig
       placeholder: 'Enter your AWS Secret Access Key',
       connectionDroppable: false,
       required: true,
-      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      hideWhenDeploymentSupplies: 'bedrockDeploymentCredentials',
       condition: accessKeyCondition,
     },
     {
@@ -857,7 +880,7 @@ export function getProviderCredentialSubBlocks(
       password: true,
       placeholder: 'https://your-resource.services.ai.azure.com',
       connectionDroppable: false,
-      hideWhenEnvSet: 'NEXT_PUBLIC_AZURE_CONFIGURED',
+      hideWhenDeploymentSupplies: 'azureConfigured',
       condition: getModelProviderCondition('azure-openai', 'azure-anthropic'),
     },
     {
@@ -866,7 +889,7 @@ export function getProviderCredentialSubBlocks(
       type: 'short-input',
       placeholder: 'Enter API version',
       connectionDroppable: false,
-      hideWhenEnvSet: 'NEXT_PUBLIC_AZURE_CONFIGURED',
+      hideWhenDeploymentSupplies: 'azureConfigured',
       condition: getModelProviderCondition('azure-openai', 'azure-anthropic'),
     },
     {
@@ -993,6 +1016,38 @@ export function parseOptionalJsonInput<T = unknown>(value: unknown, label: strin
   }
 
   return value as T
+}
+
+interface DropdownOption {
+  label: string
+  id: string
+}
+
+/**
+ * The option an optional dropdown on an update operation leads with. A dropdown seeds its first
+ * option into an untouched field, so without it every run would overwrite the provider's value.
+ */
+export const NO_CHANGE_OPTION: DropdownOption = { label: 'No change', id: '' }
+
+/**
+ * Options for an optional dropdown that create and update operations share. A known
+ * `seedingOperations` operation lists `options` alone, so it still seeds its first option, on the
+ * canvas and in an agent tool row alike. Any other operation leads with "No change". Called without
+ * values (Copilot validation, catalogs), "No change" goes last so the listed default stays first.
+ * Pair it with `dependsOn: ['operation']` so switching the operation clears the value and it
+ * reseeds.
+ */
+export function noChangeOptionsUnless(
+  seedingOperations: readonly string[],
+  options: readonly DropdownOption[]
+): (params?: { values: Record<string, unknown> }) => DropdownOption[] {
+  return (params) => {
+    if (!params) return [...options, NO_CHANGE_OPTION]
+    const operation = params.values.operation
+    return typeof operation === 'string' && seedingOperations.includes(operation)
+      ? [...options]
+      : [NO_CHANGE_OPTION, ...options]
+  }
 }
 
 const COLUMN_SELECTION_LABEL = 'Columns to Return'

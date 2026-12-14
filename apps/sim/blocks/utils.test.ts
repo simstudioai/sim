@@ -64,6 +64,8 @@ vi.mock('@/lib/oauth/utils', () => oauthUtilsMock)
 
 import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-index'
 import { S3Icon } from '@/components/icons'
+import { isSubBlockHidden } from '@/lib/workflows/subblocks/visibility'
+import { EmbeddingsBlock } from '@/blocks/blocks/embeddings'
 import type { BlockConfig } from '@/blocks/types'
 import {
   getAgentModelOptions,
@@ -94,18 +96,19 @@ const BASE_CLOUD_MODELS: Record<string, string> = {
 
 describe('requiresProviderFamilyCredentials', () => {
   beforeEach(() => {
-    setEnvFlags({ isHosted: false, isAzureConfigured: false, isOllamaConfigured: false })
+    setEnvFlags({
+      isHosted: false,
+      isAzureConfigured: false,
+      isOllamaConfigured: false,
+      isBedrockDeploymentCredentialsEnabled: false,
+    })
   })
 
-  it('is true for Vertex, and for Bedrock until the deployment provides default credentials', () => {
+  it('is true for Vertex, and for Bedrock until the deployment lends its AWS credentials', () => {
     expect(requiresProviderFamilyCredentials('vertex/gemini-2.5-pro')).toBe(true)
     expect(requiresProviderFamilyCredentials('bedrock/my-inference-profile')).toBe(true)
-    vi.stubEnv('NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS', 'true')
-    try {
-      expect(requiresProviderFamilyCredentials('bedrock/my-inference-profile')).toBe(false)
-    } finally {
-      vi.unstubAllEnvs()
-    }
+    setEnvFlags({ isBedrockDeploymentCredentialsEnabled: true })
+    expect(requiresProviderFamilyCredentials('bedrock/my-inference-profile')).toBe(false)
   })
 
   it('is true for Azure only until the deployment configures it server-side', () => {
@@ -152,6 +155,46 @@ describe('Bedrock credential fields', () => {
 
   it('shows no Bedrock field for a model of another provider', () => {
     expect(visibleBedrockFields({ model: 'gpt-4o', bedrockAuthMode: 'credential' })).toEqual([])
+  })
+
+  it('hides the access keys, on the Agent and Embeddings blocks, once the deployment lends its AWS credentials', () => {
+    const embeddingsKeys = EmbeddingsBlock.subBlocks.filter((subBlock) =>
+      ['bedrockAccessKeyId', 'bedrockSecretKey'].includes(subBlock.id)
+    )
+    const agentKeys = getProviderCredentialSubBlocks().filter((subBlock) =>
+      ['bedrockAccessKeyId', 'bedrockSecretKey'].includes(subBlock.id)
+    )
+    const keyFields = [...agentKeys, ...embeddingsKeys]
+    expect(keyFields).toHaveLength(4)
+
+    setEnvFlags({ isBedrockDeploymentCredentialsEnabled: false })
+    expect(keyFields.filter((subBlock) => isSubBlockHidden(subBlock))).toEqual([])
+
+    setEnvFlags({ isBedrockDeploymentCredentialsEnabled: true })
+    try {
+      expect(keyFields.filter((subBlock) => !isSubBlockHidden(subBlock))).toEqual([])
+      const ownKeys = { values: { bedrockAccessKeyId: 'AKIAOWN', bedrockSecretKey: '' } }
+      expect(keyFields.filter((subBlock) => isSubBlockHidden(subBlock, ownKeys))).toEqual([])
+    } finally {
+      setEnvFlags({ isBedrockDeploymentCredentialsEnabled: false })
+    }
+  })
+
+  it('hides the Azure endpoint and version once the server holds Azure credentials', () => {
+    const azureFields = getProviderCredentialSubBlocks().filter((subBlock) =>
+      ['azureEndpoint', 'azureApiVersion'].includes(subBlock.id)
+    )
+    expect(azureFields).toHaveLength(2)
+
+    setEnvFlags({ isAzureConfigured: false })
+    expect(azureFields.filter((subBlock) => isSubBlockHidden(subBlock))).toEqual([])
+
+    setEnvFlags({ isAzureConfigured: true })
+    try {
+      expect(azureFields.filter((subBlock) => !isSubBlockHidden(subBlock))).toEqual([])
+    } finally {
+      setEnvFlags({ isAzureConfigured: false })
+    }
   })
 
   it('offers no saved credential, and keeps the access keys, for a block that cannot forward one', () => {

@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { isHosted } from '@/lib/core/config/env-flags'
+import { isBedrockDeploymentCredentialsEnabled, isHosted } from '@/lib/core/config/env-flags'
 import {
   DEFAULT_BEDROCK_EMBEDDING_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
@@ -12,6 +12,8 @@ import {
   resolveDimensions,
   toOllamaEmbeddingModelId,
 } from '@/lib/embeddings'
+import { assertEmbeddingProviderAllowed } from '@/lib/embeddings/client'
+import { EmbeddingProviderNotAllowedError } from '@/lib/embeddings/configuration-error'
 import {
   getOllamaEmbeddingModelMetadata,
   OllamaEmbeddingModelNotFoundError,
@@ -66,8 +68,28 @@ export async function executeEmbedding(
     provider === 'bedrock' && input.bedrockAccessKeyId && input.bedrockSecretKey
       ? { accessKeyId: input.bedrockAccessKeyId, secretAccessKey: input.bedrockSecretKey }
       : undefined
-  if (provider === 'bedrock' && !bedrockAccessKeys && isHosted) {
-    return failureResponse('AWS access keys are required for Bedrock embeddings', 400)
+  /**
+   * Decided before the Bedrock credential policy and the Ollama and OpenRouter catalog reads, so a
+   * refused provider is named as refused and never contacted. The key-bearing providers are left
+   * to `embed`, where an allowed Azure OpenAI override may still serve an OpenAI model.
+   */
+  if (provider === 'bedrock' || provider === 'ollama' || provider === 'openrouter') {
+    try {
+      assertEmbeddingProviderAllowed(provider)
+    } catch (error) {
+      return failureResponse(getErrorMessage(error, 'Embedding provider not allowed'), 403)
+    }
+  }
+  if (provider === 'bedrock' && !bedrockAccessKeys) {
+    if (isHosted) {
+      return failureResponse('AWS access keys are required for Bedrock embeddings', 400)
+    }
+    if (!isBedrockDeploymentCredentialsEnabled) {
+      return failureResponse(
+        'This deployment does not lend its AWS credentials to Bedrock embeddings. Add your AWS access keys.',
+        400
+      )
+    }
   }
   const texts = normalizeEmbeddingInput(input.input)
   if (texts.length === 0) return failureResponse('input must contain at least one text', 400)
@@ -219,6 +241,7 @@ export async function executeEmbedding(
       logger.warn('Embedding output exceeds safe limit', { error: message })
       return failureResponse(message, 413)
     }
+    if (error instanceof EmbeddingProviderNotAllowedError) return failureResponse(message, 403)
     logger.error('Embedding generation failed', { error: message })
     return failureResponse(message, 502)
   }
