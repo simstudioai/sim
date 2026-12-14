@@ -335,6 +335,10 @@ describe('PDF OCR triage', () => {
             }
           : { name: 'APIError', status }
       )
+      expect(mockExecuteMistralParse).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ isBYOK: key === 'workspace' })
+      )
     }
   )
 })

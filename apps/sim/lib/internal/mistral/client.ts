@@ -19,10 +19,12 @@ import { readBoundedHttpErrorPayload, resolveRetryDelayMs } from '@/lib/knowledg
 const logger = createLogger('MistralClient')
 const MISTRAL_ENDPOINT = 'https://api.mistral.ai/v1/ocr'
 
-export interface MistralCapacityOptions {
-  /** Measured by trusted ingestion code, never accepted from a tool's wire input. */
+/** Set only by trusted ingestion code, never accepted from a tool's wire input. */
+export interface MistralRequestOptions {
   expectedPages?: number
   maxAdmissionWaitMs?: number
+  /** A refused customer key is the customer's to fix, so it is logged as a warning. */
+  isBYOK?: boolean
 }
 
 /** Unknown document URLs reserve the provider's maximum; selected pages and images have known cost. */
@@ -47,7 +49,7 @@ export async function submitMistralOcr(
   signal?: AbortSignal,
   maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
   deadlineAt = Date.now() + 120_000,
-  capacity: MistralCapacityOptions = {}
+  options: MistralRequestOptions = {}
 ): Promise<unknown> {
   signal?.throwIfAborted()
   const controller = new AbortController()
@@ -66,7 +68,7 @@ export async function submitMistralOcr(
       throw new ProviderCapacityDeferredError('provider_timeout', { providerId: 'mistral' })
     }
     const config = getMistralCapacityConfig()
-    const pages = requestPages(body, capacity.expectedPages)
+    const pages = requestPages(body, options.expectedPages)
     if (!Number.isSafeInteger(pages) || pages < 1 || pages > MISTRAL_OCR_REQUEST_POLICY.maxPages) {
       throw new MistralOperationError(400, { success: false, error: 'Invalid OCR page count' })
     }
@@ -84,7 +86,7 @@ export async function submitMistralOcr(
       config,
       deadlineAt,
       signal: requestSignal,
-      maxWaitMs: capacity.maxAdmissionWaitMs ?? Math.max(1, deadlineAt - Date.now()),
+      maxWaitMs: options.maxAdmissionWaitMs ?? Math.max(1, deadlineAt - Date.now()),
     })
     requestSignal.throwIfAborted()
     const aborted = new Promise<never>((_, reject) => {
@@ -140,7 +142,8 @@ export async function submitMistralOcr(
           })
         }
         const payload = await readBoundedHttpErrorPayload(response)
-        logger.error('Mistral API error', {
+        const level = options.isBYOK && [401, 402, 403].includes(response.status) ? 'warn' : 'error'
+        logger[level]('Mistral API error', {
           provider: 'mistral',
           operation: 'ocr',
           status: response.status,

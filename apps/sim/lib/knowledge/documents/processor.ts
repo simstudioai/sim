@@ -956,6 +956,7 @@ async function executeMistralOCRRequest(
             maxResponseBytes: MAX_OCR_RESPONSE_BYTES,
             deadlineAt,
             expectedPages,
+            isBYOK,
             requestId: generateId(),
             signal: operationSignal,
             trustedCaller: 'knowledge-ingestion',
