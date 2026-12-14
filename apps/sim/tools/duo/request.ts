@@ -43,8 +43,9 @@ function encodeRfc3986(value: string): string {
 
 function duoQueryString(query: DuoCall['query'] = {}): string {
   return Object.entries(duoFields(query))
-    .flatMap(([key, value]) => [value].flat().map((item) => [key, item]))
-    .map(([key, value]) => [encodeRfc3986(key), encodeRfc3986(String(value))])
+    .flatMap(([key, value]) =>
+      [value].flat().map((item) => [encodeRfc3986(key), encodeRfc3986(String(item))])
+    )
     .sort(([a, x], [b, y]) => compareStrings(a, b) || compareStrings(x, y))
     .map(([key, value]) => `${key}=${value}`)
     .join('&')
