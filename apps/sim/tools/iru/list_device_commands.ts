@@ -1,8 +1,9 @@
-import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
+import { toNumberOrNull } from '@sim/utils/coerce'
 import { toRecord } from '@sim/utils/object'
 import type { IruDevicePageParams, IruListDeviceCommandsResponse } from '@/tools/iru/types'
 import {
   IRU_AUTH_PARAMS,
+  IRU_DEVICE_ID_PARAM,
   IRU_OAUTH,
   IRU_READ_RETRY,
   IRU_REDIRECT_POLICY,
@@ -12,6 +13,7 @@ import {
   iruOffset,
   iruUrl,
   readIruPage,
+  textOrNull,
 } from '@/tools/iru/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -30,12 +32,7 @@ export const iruListDeviceCommandsTool: ToolConfig<
   oauth: IRU_OAUTH,
   params: {
     ...IRU_AUTH_PARAMS,
-    deviceId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Iru device ID, as returned by List Devices',
-    },
+    ...IRU_DEVICE_ID_PARAM,
     limit: {
       type: 'number',
       required: false,
@@ -68,14 +65,14 @@ export const iruListDeviceCommandsTool: ToolConfig<
         commands: page.results.map((value) => {
           const command = toRecord(value)
           return {
-            uuid: toStringOrNull(command.uuid),
-            commandType: toStringOrNull(command.command_type),
-            requestType: toStringOrNull(command.request_type),
+            uuid: textOrNull(command.uuid),
+            commandType: textOrNull(command.command_type),
+            requestType: textOrNull(command.request_type),
             status: toNumberOrNull(command.status),
             attempts: toNumberOrNull(command.attempts),
-            dateRequested: toStringOrNull(command.date_requested),
-            dateCompleted: toStringOrNull(command.date_completed),
-            lastPushed: toStringOrNull(command.last_pushed),
+            dateRequested: textOrNull(command.date_requested),
+            dateCompleted: textOrNull(command.date_completed),
+            lastPushed: textOrNull(command.last_pushed),
           }
         }),
         count: page.count,

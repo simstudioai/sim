@@ -1,5 +1,6 @@
 import { toBooleanOrNull, toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike, toArray, toRecord, toRecordOrNull } from '@sim/utils/object'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
 import type { IruAuthParams } from '@/tools/iru/types'
 import type { OutputProperty, ToolConfig } from '@/tools/types'
@@ -19,12 +20,12 @@ const IRU_DOMAIN_PATTERN =
  * domains so a credential can never point requests elsewhere.
  */
 export function normalizeIruDomain(raw: string): string {
-  const host = raw
-    .trim()
-    .toLowerCase()
-    .replace(/^https:\/\//, '')
-    .replace(/\/+$/, '')
-    .replace(/\/api\/v1$/, '')
+  const host = stripTrailingSlashes(
+    raw
+      .trim()
+      .toLowerCase()
+      .replace(/^https:\/\//, '')
+  ).replace(/\/api\/v1$/, '')
   if (!IRU_DOMAIN_PATTERN.test(host)) {
     throw new Error(
       'Enter your Iru API URL from Access > API tokens, such as https://acme.api.kandji.io'
@@ -48,6 +49,15 @@ export const IRU_AUTH_PARAMS = {
   },
 } as const satisfies ToolConfig['params']
 
+export const IRU_DEVICE_ID_PARAM = {
+  deviceId: {
+    type: 'string',
+    required: true,
+    visibility: 'user-or-llm',
+    description: 'Iru device ID, as returned by List Devices',
+  },
+} as const satisfies ToolConfig['params']
+
 export const IRU_OAUTH = {
   required: true,
   provider: 'iru',
@@ -60,7 +70,7 @@ export const IRU_REDIRECT_POLICY = {
   sendCredentialsOnCrossOriginRedirect: false,
 } as const satisfies HttpRedirectPolicy
 
-/** Reads retry on rate limits and transient failures; device commands are never resent. */
+/** Reads retry on rate limits and transient failures. */
 export const IRU_READ_RETRY = {
   enabled: true,
   maxRetries: 2,
@@ -100,12 +110,16 @@ export function iruDevicePath(deviceId: string, child?: string): string {
   return child ? `/devices/${id}/${child}` : `/devices/${id}`
 }
 
-/** A page size the caller left blank stays unset; anything else must be an integer in range. */
-export function iruLimit(value: unknown, maximum: number): number | undefined {
+/** A page size left blank stays unset; `maximum` is given only where Iru documents one. */
+export function iruLimit(value: unknown, maximum?: number): number | undefined {
   if (value === undefined || value === null || value === '') return undefined
   const limit = Number(value)
-  if (!Number.isInteger(limit) || limit < 1 || limit > maximum) {
-    throw new Error(`Limit must be an integer between 1 and ${maximum}`)
+  if (!Number.isInteger(limit) || limit < 1 || (maximum !== undefined && limit > maximum)) {
+    throw new Error(
+      maximum === undefined
+        ? 'Limit must be a whole number of 1 or more'
+        : `Limit must be an integer between 1 and ${maximum}`
+    )
   }
   return limit
 }
@@ -134,9 +148,8 @@ export function iruNextCursor(next: unknown): string | null {
 }
 
 /** Iru reports a blank value as `""`; outputs report it as null. */
-function textOrNull(value: unknown): string | null {
-  const text = toStringOrNull(value)
-  return text ? text : null
+export function textOrNull(value: unknown): string | null {
+  return toStringOrNull(value) || null
 }
 
 /** A device's `user` is `""` when nobody is assigned, otherwise the assigned directory user. */
@@ -311,17 +324,10 @@ export function readIruPage(value: unknown): {
   hasMore: boolean
 } {
   const data = toRecord(value)
+  if (!Array.isArray(data.results)) throw new Error('Iru returned an unexpected list')
   return {
-    results: toArray(data.results),
+    results: data.results,
     count: toNumberOrNull(data.count),
     hasMore: Boolean(toStringOrNull(data.next)),
   }
 }
-
-/** Device actions answer 200 with an empty body; acceptance means Iru queued the command. */
-export const IRU_ACTION_OUTPUTS = {
-  accepted: {
-    type: 'boolean',
-    description: 'Iru accepted the command; the device carries it out when it next checks in',
-  },
-} as const satisfies Record<string, OutputProperty>

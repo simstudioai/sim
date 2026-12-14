@@ -2,6 +2,7 @@ import { isRecordLike, toRecord } from '@sim/utils/object'
 import type { IruDeviceParams, IruListDeviceAppsResponse } from '@/tools/iru/types'
 import {
   IRU_AUTH_PARAMS,
+  IRU_DEVICE_ID_PARAM,
   IRU_OAUTH,
   IRU_READ_RETRY,
   IRU_REDIRECT_POLICY,
@@ -21,12 +22,7 @@ export const iruListDeviceAppsTool: ToolConfig<IruDeviceParams, IruListDeviceApp
   oauth: IRU_OAUTH,
   params: {
     ...IRU_AUTH_PARAMS,
-    deviceId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Iru device ID, as returned by List Devices',
-    },
+    ...IRU_DEVICE_ID_PARAM,
   },
   request: {
     url: (params) => iruUrl(params, iruDevicePath(params.deviceId, 'apps')),
@@ -35,19 +31,17 @@ export const iruListDeviceAppsTool: ToolConfig<IruDeviceParams, IruListDeviceApp
     redirectPolicy: () => IRU_REDIRECT_POLICY,
     retry: IRU_READ_RETRY,
   },
-  transformResponse: async (response, params) => {
+  transformResponse: async (response) => {
     const data = toRecord(await response.json())
     if (!Array.isArray(data.apps)) throw new Error('Iru returned an unexpected app list')
     return {
       success: true,
       output: {
-        deviceId: params?.deviceId.trim() ?? '',
         apps: data.apps.filter(isRecordLike),
       },
     }
   },
   outputs: {
-    deviceId: { type: 'string', description: 'Iru device ID' },
     apps: {
       type: 'array',
       description:

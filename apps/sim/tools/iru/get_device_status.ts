@@ -1,14 +1,15 @@
-import { toStringOrNull } from '@sim/utils/coerce'
 import { toArray, toRecord } from '@sim/utils/object'
 import type { IruDeviceParams, IruGetDeviceStatusResponse } from '@/tools/iru/types'
 import {
   IRU_AUTH_PARAMS,
+  IRU_DEVICE_ID_PARAM,
   IRU_OAUTH,
   IRU_READ_RETRY,
   IRU_REDIRECT_POLICY,
   iruDevicePath,
   iruHeaders,
   iruUrl,
+  textOrNull,
 } from '@/tools/iru/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -22,12 +23,7 @@ export const iruGetDeviceStatusTool: ToolConfig<IruDeviceParams, IruGetDeviceSta
   oauth: IRU_OAUTH,
   params: {
     ...IRU_AUTH_PARAMS,
-    deviceId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Iru device ID, as returned by List Devices',
-    },
+    ...IRU_DEVICE_ID_PARAM,
   },
   request: {
     url: (params) => iruUrl(params, iruDevicePath(params.deviceId, 'status')),
@@ -36,39 +32,38 @@ export const iruGetDeviceStatusTool: ToolConfig<IruDeviceParams, IruGetDeviceSta
     redirectPolicy: () => IRU_REDIRECT_POLICY,
     retry: IRU_READ_RETRY,
   },
-  transformResponse: async (response, params) => {
+  transformResponse: async (response) => {
     const data = toRecord(await response.json())
+    if (!Array.isArray(data.library_items)) throw new Error('Iru returned an unexpected status')
     return {
       success: true,
       output: {
-        deviceId: params?.deviceId.trim() ?? '',
-        libraryItems: toArray(data.library_items).map((value) => {
+        libraryItems: data.library_items.map((value) => {
           const item = toRecord(value)
           return {
-            itemId: toStringOrNull(item.item_id),
-            name: toStringOrNull(item.name),
-            type: toStringOrNull(item.type),
-            status: toStringOrNull(item.status),
-            reportedAt: toStringOrNull(item.reported_at),
-            log: toStringOrNull(item.log),
-            lastAuditLog: toStringOrNull(item.last_audit_log),
+            itemId: textOrNull(item.item_id),
+            name: textOrNull(item.name),
+            type: textOrNull(item.type),
+            status: textOrNull(item.status),
+            reportedAt: textOrNull(item.reported_at),
+            log: textOrNull(item.log),
+            lastAuditLog: textOrNull(item.last_audit_log),
           }
         }),
         parameters: toArray(data.parameters).map((value) => {
           const parameter = toRecord(value)
           return {
-            itemId: toStringOrNull(parameter.item_id),
-            name: toStringOrNull(parameter.name),
-            category: toStringOrNull(parameter.category),
-            subcategory: toStringOrNull(parameter.subcategory),
-            status: toStringOrNull(parameter.status),
+            itemId: textOrNull(parameter.item_id),
+            name: textOrNull(parameter.name),
+            category: textOrNull(parameter.category),
+            subcategory: textOrNull(parameter.subcategory),
+            status: textOrNull(parameter.status),
           }
         }),
       },
     }
   },
   outputs: {
-    deviceId: { type: 'string', description: 'Iru device ID' },
     libraryItems: {
       type: 'array',
       description: 'Library items on the device and their latest result',

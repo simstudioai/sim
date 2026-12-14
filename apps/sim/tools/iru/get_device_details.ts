@@ -2,6 +2,7 @@ import { isRecordLike } from '@sim/utils/object'
 import type { IruDeviceParams, IruGetDeviceDetailsResponse } from '@/tools/iru/types'
 import {
   IRU_AUTH_PARAMS,
+  IRU_DEVICE_ID_PARAM,
   IRU_OAUTH,
   IRU_READ_RETRY,
   IRU_REDIRECT_POLICY,
@@ -21,12 +22,7 @@ export const iruGetDeviceDetailsTool: ToolConfig<IruDeviceParams, IruGetDeviceDe
   oauth: IRU_OAUTH,
   params: {
     ...IRU_AUTH_PARAMS,
-    deviceId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Iru device ID, as returned by List Devices',
-    },
+    ...IRU_DEVICE_ID_PARAM,
   },
   request: {
     url: (params) => iruUrl(params, iruDevicePath(params.deviceId, 'details')),
@@ -35,16 +31,15 @@ export const iruGetDeviceDetailsTool: ToolConfig<IruDeviceParams, IruGetDeviceDe
     redirectPolicy: () => IRU_REDIRECT_POLICY,
     retry: IRU_READ_RETRY,
   },
-  transformResponse: async (response, params) => {
+  transformResponse: async (response) => {
     const data: unknown = await response.json()
     if (!isRecordLike(data)) throw new Error('Iru returned unexpected device details')
     return {
       success: true,
-      output: { deviceId: params?.deviceId.trim() ?? '', details: data },
+      output: { details: data },
     }
   },
   outputs: {
-    deviceId: { type: 'string', description: 'Iru device ID' },
     details: {
       type: 'json',
       description:

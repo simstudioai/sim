@@ -1,7 +1,7 @@
 import type { IruDeviceActionResponse, IruDeviceParams } from '@/tools/iru/types'
 import {
-  IRU_ACTION_OUTPUTS,
   IRU_AUTH_PARAMS,
+  IRU_DEVICE_ID_PARAM,
   IRU_OAUTH,
   IRU_REDIRECT_POLICY,
   iruDevicePath,
@@ -23,8 +23,8 @@ interface IruDeviceActionDefinition<P extends IruDeviceParams> {
 }
 
 /**
- * Builds a device command tool. Commands are never retried: a resent command would be queued
- * twice, and a reply only means Iru queued it, not that the device has run it.
+ * Builds a device command tool. Commands are never retried, since a lost reply does not show
+ * whether Iru took the command, and a 200 does not confirm the device ran it.
  */
 export function createIruDeviceActionTool<P extends IruDeviceParams>(
   definition: IruDeviceActionDefinition<P>
@@ -38,12 +38,7 @@ export function createIruDeviceActionTool<P extends IruDeviceParams>(
     oauth: IRU_OAUTH,
     params: {
       ...IRU_AUTH_PARAMS,
-      deviceId: {
-        type: 'string',
-        required: true,
-        visibility: 'user-or-llm',
-        description: 'Iru device ID, as returned by List Devices',
-      },
+      ...IRU_DEVICE_ID_PARAM,
       ...definition.params,
     },
     request: {
@@ -51,11 +46,16 @@ export function createIruDeviceActionTool<P extends IruDeviceParams>(
         iruUrl(params, iruDevicePath(params.deviceId, `action/${definition.action}`)),
       method: 'POST',
       headers: iruHeaders,
-      ...(definition.body ? { body: definition.body } : {}),
+      body: definition.body,
       redirectPolicy: () => IRU_REDIRECT_POLICY,
       retry: { enabled: false },
     },
     transformResponse: async () => ({ success: true, output: { accepted: true } }),
-    outputs: IRU_ACTION_OUTPUTS,
+    outputs: {
+      accepted: {
+        type: 'boolean',
+        description: 'Iru accepted the command; this does not confirm the device ran it',
+      },
+    },
   }
 }

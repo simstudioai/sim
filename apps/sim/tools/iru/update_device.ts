@@ -1,6 +1,7 @@
 import type { IruGetDeviceResponse, IruUpdateDeviceParams } from '@/tools/iru/types'
 import {
   IRU_AUTH_PARAMS,
+  IRU_DEVICE_ID_PARAM,
   IRU_DEVICE_PROPERTIES,
   IRU_OAUTH,
   IRU_REDIRECT_POLICY,
@@ -11,7 +12,6 @@ import {
 } from '@/tools/iru/utils'
 import type { ToolConfig } from '@/tools/types'
 
-/** Tags arrive as an array or a comma-separated string; blanks are dropped. */
 function parseTags(value: IruUpdateDeviceParams['tags']): string[] | undefined {
   if (value === undefined || value === null) return undefined
   const items = Array.isArray(value) ? value : String(value).split(',')
@@ -46,12 +46,7 @@ export const iruUpdateDeviceTool: ToolConfig<IruUpdateDeviceParams, IruGetDevice
   oauth: IRU_OAUTH,
   params: {
     ...IRU_AUTH_PARAMS,
-    deviceId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Iru device ID, as returned by List Devices',
-    },
+    ...IRU_DEVICE_ID_PARAM,
     blueprintId: {
       type: 'string',
       required: false,

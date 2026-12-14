@@ -1,6 +1,7 @@
 import type { IruDeviceParams, IruGetDeviceResponse } from '@/tools/iru/types'
 import {
   IRU_AUTH_PARAMS,
+  IRU_DEVICE_ID_PARAM,
   IRU_DEVICE_PROPERTIES,
   IRU_OAUTH,
   IRU_READ_RETRY,
@@ -21,12 +22,7 @@ export const iruGetDeviceTool: ToolConfig<IruDeviceParams, IruGetDeviceResponse>
   oauth: IRU_OAUTH,
   params: {
     ...IRU_AUTH_PARAMS,
-    deviceId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Iru device ID, as returned by List Devices',
-    },
+    ...IRU_DEVICE_ID_PARAM,
   },
   request: {
     url: (params) => iruUrl(params, iruDevicePath(params.deviceId)),

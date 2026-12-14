@@ -41,11 +41,11 @@ export interface IruGetDeviceResponse extends ToolResponse {
 }
 
 export interface IruGetDeviceDetailsResponse extends ToolResponse {
-  output: { deviceId: string; details: Record<string, unknown> }
+  output: { details: Record<string, unknown> }
 }
 
 export interface IruListDeviceAppsResponse extends ToolResponse {
-  output: { deviceId: string; apps: Record<string, unknown>[] }
+  output: { apps: Record<string, unknown>[] }
 }
 
 interface IruDeviceStatusLibraryItem {
@@ -68,7 +68,6 @@ interface IruDeviceStatusParameter {
 
 export interface IruGetDeviceStatusResponse extends ToolResponse {
   output: {
-    deviceId: string
     libraryItems: IruDeviceStatusLibraryItem[]
     parameters: IruDeviceStatusParameter[]
   }

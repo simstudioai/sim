@@ -14,8 +14,6 @@ import {
 } from '@/tools/iru/utils'
 import type { ToolConfig } from '@/tools/types'
 
-const MAX_BLUEPRINTS_PER_PAGE = 300
-
 export const iruListBlueprintsTool: ToolConfig<IruListBlueprintsParams, IruListBlueprintsResponse> =
   {
     id: 'iru_list_blueprints',
@@ -37,7 +35,7 @@ export const iruListBlueprintsTool: ToolConfig<IruListBlueprintsParams, IruListB
         type: 'number',
         required: false,
         visibility: 'user-or-llm',
-        description: `Blueprints per page, 1 to ${MAX_BLUEPRINTS_PER_PAGE}`,
+        description: 'Blueprints per page',
       },
       offset: {
         type: 'number',
@@ -50,7 +48,7 @@ export const iruListBlueprintsTool: ToolConfig<IruListBlueprintsParams, IruListB
       url: (params) =>
         iruUrl(params, '/blueprints', {
           name: params.blueprintName,
-          limit: iruLimit(params.limit, MAX_BLUEPRINTS_PER_PAGE),
+          limit: iruLimit(params.limit),
           offset: iruOffset(params.offset),
         }),
       method: 'GET',

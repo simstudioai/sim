@@ -1,4 +1,3 @@
-import { toStringOrNull } from '@sim/utils/coerce'
 import { toRecord, toRecordOrNull } from '@sim/utils/object'
 import type { IruListAuditEventsParams, IruListAuditEventsResponse } from '@/tools/iru/types'
 import {
@@ -10,6 +9,7 @@ import {
   iruLimit,
   iruNextCursor,
   iruUrl,
+  textOrNull,
 } from '@/tools/iru/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -82,14 +82,14 @@ export const iruListAuditEventsTool: ToolConfig<
         events: data.results.map((value) => {
           const event = toRecord(value)
           return {
-            id: toStringOrNull(event.id),
-            action: toStringOrNull(event.action),
-            occurredAt: toStringOrNull(event.occurred_at),
-            actorId: toStringOrNull(event.actor_id),
-            actorType: toStringOrNull(event.actor_type),
-            targetId: toStringOrNull(event.target_id),
-            targetType: toStringOrNull(event.target_type),
-            targetComponent: toStringOrNull(event.target_component) || null,
+            id: textOrNull(event.id),
+            action: textOrNull(event.action),
+            occurredAt: textOrNull(event.occurred_at),
+            actorId: textOrNull(event.actor_id),
+            actorType: textOrNull(event.actor_type),
+            targetId: textOrNull(event.target_id),
+            targetType: textOrNull(event.target_type),
+            targetComponent: textOrNull(event.target_component),
             newState: toRecordOrNull(event.new_state),
             metadata: toRecordOrNull(event.metadata),
           }

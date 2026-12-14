@@ -986,8 +986,7 @@ export const validateIntercomServiceAccount = tokenCheckValidator({
 /**
  * A one-device list on the tenant host the tools use. A wrong subdomain answers 401 just like a
  * wrong token, so the error help names both. Iru documents 403 for a request it understood but
- * cannot authorize, which is how it answers a valid token without the Device list permission;
- * such a token still connects, since each token's permissions are ticked per endpoint.
+ * cannot authorize, so a JSON 403 is taken as a valid token without the Device list permission.
  */
 export const validateIruServiceAccount = tokenCheckValidator({
   serviceLabel: 'Iru',

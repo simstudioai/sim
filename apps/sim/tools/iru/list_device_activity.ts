@@ -1,8 +1,9 @@
-import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
+import { toNumberOrNull } from '@sim/utils/coerce'
 import { toRecord, toRecordOrNull } from '@sim/utils/object'
 import type { IruDevicePageParams, IruListDeviceActivityResponse } from '@/tools/iru/types'
 import {
   IRU_AUTH_PARAMS,
+  IRU_DEVICE_ID_PARAM,
   IRU_OAUTH,
   IRU_READ_RETRY,
   IRU_REDIRECT_POLICY,
@@ -12,6 +13,7 @@ import {
   iruOffset,
   iruUrl,
   readIruPage,
+  textOrNull,
 } from '@/tools/iru/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -30,12 +32,7 @@ export const iruListDeviceActivityTool: ToolConfig<
   oauth: IRU_OAUTH,
   params: {
     ...IRU_AUTH_PARAMS,
-    deviceId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Iru device ID, as returned by List Devices',
-    },
+    ...IRU_DEVICE_ID_PARAM,
     limit: {
       type: 'number',
       required: false,
@@ -70,11 +67,11 @@ export const iruListDeviceActivityTool: ToolConfig<
           const blueprint = toRecordOrNull(entry.blueprint)
           return {
             id: toNumberOrNull(entry.id),
-            createdAt: toStringOrNull(entry.created_at),
-            actionType: toStringOrNull(entry.action_type),
+            createdAt: textOrNull(entry.created_at),
+            actionType: textOrNull(entry.action_type),
             details: toRecordOrNull(entry.details),
             blueprint: blueprint
-              ? { id: toStringOrNull(blueprint.id), name: toStringOrNull(blueprint.name) }
+              ? { id: textOrNull(blueprint.id), name: textOrNull(blueprint.name) }
               : null,
           }
         }),

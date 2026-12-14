@@ -1,5 +1,6 @@
 import { IruIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, IntegrationType } from '@/blocks/types'
+import { parseOptionalNumberInput } from '@/blocks/utils'
 
 const DEVICE_OPERATIONS = [
   'iru_get_device',
@@ -23,11 +24,6 @@ const OFFSET_PAGED_OPERATIONS = [
 ]
 
 const CURSOR_PAGED_OPERATIONS = ['iru_list_users', 'iru_list_audit_events']
-
-/** A number field's value, or undefined when it was left blank. */
-function optionalNumber(value: unknown): number | undefined {
-  return value === undefined || value === null || value === '' ? undefined : Number(value)
-}
 
 /**
  * Iru (formerly Kandji) device management. Commands that erase, lock, shut down, restart, or
@@ -373,8 +369,8 @@ export const IruBlock: BlockConfig = {
     config: {
       tool: (params) => params.operation,
       params: (params) => ({
-        limit: optionalNumber(params.limit),
-        offset: optionalNumber(params.offset),
+        limit: parseOptionalNumberInput(params.limit, 'Limit'),
+        offset: parseOptionalNumberInput(params.offset, 'Offset'),
       }),
     },
   },
@@ -419,14 +415,6 @@ export const IruBlock: BlockConfig = {
         'Device (deviceId, deviceName, model, serialNumber, platform, osVersion, lastCheckIn, user, assetTag, blueprintId, blueprintName, mdmEnabled, agentInstalled, isMissing, isRemoved, tags)',
       condition: { field: 'operation', value: ['iru_get_device', 'iru_update_device'] },
     },
-    deviceId: {
-      type: 'string',
-      description: 'Iru device ID',
-      condition: {
-        field: 'operation',
-        value: ['iru_get_device_details', 'iru_list_device_apps', 'iru_get_device_status'],
-      },
-    },
     details: {
       type: 'json',
       description: 'Device inventory by section; sections differ by platform',
@@ -439,7 +427,8 @@ export const IruBlock: BlockConfig = {
     },
     libraryItems: {
       type: 'json',
-      description: 'Library items and their status (itemId, name, type, status, reportedAt, log)',
+      description:
+        'Library items and their status (itemId, name, type, status, reportedAt, log, lastAuditLog)',
       condition: { field: 'operation', value: 'iru_get_device_status' },
     },
     parameters: {
@@ -460,7 +449,7 @@ export const IruBlock: BlockConfig = {
     },
     accepted: {
       type: 'boolean',
-      description: 'Iru queued the command; the device carries it out when it next checks in',
+      description: 'Iru accepted the command; this does not confirm the device ran it',
       condition: {
         field: 'operation',
         value: [
@@ -497,15 +486,7 @@ export const IruBlock: BlockConfig = {
     count: {
       type: 'number',
       description: 'Devices on this page, or total results for other list operations',
-      condition: {
-        field: 'operation',
-        value: [
-          'iru_list_devices',
-          'iru_list_device_activity',
-          'iru_list_device_commands',
-          'iru_list_blueprints',
-        ],
-      },
+      condition: { field: 'operation', value: OFFSET_PAGED_OPERATIONS },
     },
     hasMore: {
       type: 'boolean',
