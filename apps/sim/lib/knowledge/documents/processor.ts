@@ -4,7 +4,6 @@ import { sha256Hex } from '@sim/security/hash'
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { PDFDocument } from 'pdf-lib'
-import { getBYOKKey } from '@/lib/api-key/byok'
 import {
   type Chunk,
   ChunkLimitExceededError,
@@ -29,6 +28,8 @@ import {
   isPayloadSizeLimitError,
   readResponseTextWithLimit,
 } from '@/lib/core/utils/stream-limits'
+import { EmbeddingConfigurationError } from '@/lib/embeddings/configuration-error'
+import { type ResolvedEmbeddingKey, resolveProviderKey } from '@/lib/embeddings/keys'
 import {
   addModelInputProvenanceToRequest,
   createModelInputProvenanceRequestMetadata,
@@ -421,7 +422,9 @@ export async function processDocument(
       },
     }
   } catch (error) {
-    logger.error('Error processing document', {
+    // A provider rejection is the customer's to fix and is already recorded on the document.
+    const level = error instanceof OcrRequestRejectedError ? 'warn' : 'error'
+    logger[level]('Error processing document', {
       mimeType,
       errorType: toError(error).name,
     })
@@ -429,15 +432,16 @@ export async function processDocument(
   }
 }
 
-async function getMistralApiKey(workspaceId?: string | null): Promise<string | null> {
-  if (workspaceId) {
-    const byokResult = await getBYOKKey(workspaceId, 'mistral')
-    if (byokResult) {
-      logger.info('Using BYOK key for Mistral OCR', { scope: byokResult.scope })
-      return byokResult.apiKey
-    }
+/** A refused customer key (`isBYOK`) is the customer's to fix, so it ends OCR instead of retrying. */
+async function getMistralOcrCredential(
+  workspaceId?: string | null
+): Promise<ResolvedEmbeddingKey | null> {
+  try {
+    return await resolveProviderKey('mistral', workspaceId)
+  } catch (error) {
+    if (error instanceof EmbeddingConfigurationError) return null
+    throw error
   }
-  return env.MISTRAL_API_KEY || null
 }
 
 /**
@@ -555,9 +559,7 @@ async function parseDocument(
    * `OCR_PROVIDER=mistral` selects it without a key, so the refusal below names the setting.
    */
   const mistralAllowed = isModelProviderAllowlisted('mistral')
-  const mistralApiKey = mistralAllowed
-    ? await getMistralApiKey(workspaceId)
-    : env.MISTRAL_API_KEY || null
+  const mistralCredential = await getMistralOcrCredential(mistralAllowed ? workspaceId : null)
   access.signal?.throwIfAborted()
 
   if (isPDF || isImage) {
@@ -570,7 +572,7 @@ async function parseDocument(
           OCR_AZURE_API_KEY: env.OCR_AZURE_API_KEY,
           OCR_AZURE_ENDPOINT: env.OCR_AZURE_ENDPOINT,
           OCR_AZURE_MODEL_NAME: env.OCR_AZURE_MODEL_NAME,
-          MISTRAL_API_KEY: mistralApiKey,
+          MISTRAL_API_KEY: mistralCredential?.apiKey ?? null,
         }).providerId
     /**
      * An OCR vendor `ALLOWED_MODEL_PROVIDERS` leaves out is never called, a workspace's own Mistral
@@ -601,7 +603,7 @@ async function parseDocument(
       }
 
       logger.info('Using Mistral OCR')
-      return parseWithMistralOCR(buffer, filename, mimeType, access, mistralApiKey)
+      return parseWithMistralOCR(buffer, filename, mimeType, access, mistralCredential)
     }
     if (isImage) {
       throw new Error(
@@ -912,26 +914,25 @@ async function parseWithMistralOCR(
   filename: string,
   mimeType: string,
   access: SourceFileAccess,
-  mistralApiKey?: string | null
+  credential: ResolvedEmbeddingKey | null
 ) {
-  const apiKey = mistralApiKey || env.MISTRAL_API_KEY
-  if (!apiKey) throw new Error('Mistral API key required')
+  if (!credential) throw new Error('Mistral API key required')
   access.signal?.throwIfAborted()
   if (mimeType !== 'application/pdf') {
     const content = await recognizeWithMistralOCR(
       { buffer, filename, mimeType, expectedPages: 1 },
-      apiKey,
+      credential,
       access
     )
     return { content, processingMethod: 'mistral-ocr' as const }
   }
-  return processMistralOCRInBatches(filename, apiKey, buffer, access)
+  return processMistralOCRInBatches(filename, credential, buffer, access)
 }
 
 async function executeMistralOCRRequest(
   params: MistralParserInput,
   access: SourceFileAccess,
-  expectedPages?: number
+  { isBYOK, expectedPages }: { isBYOK: boolean; expectedPages?: number }
 ): Promise<Response> {
   try {
     return await retryWithExponentialBackoff(
@@ -964,8 +965,13 @@ async function executeMistralOCRRequest(
         } catch (error) {
           operationSignal?.throwIfAborted()
           if (error instanceof MistralOperationError) {
-            if (error.source === 'provider' && [400, 415, 422].includes(error.status)) {
-              throw new OcrRequestRejectedError(error.status)
+            if (error.source === 'provider') {
+              if ([400, 415, 422].includes(error.status)) {
+                throw new OcrRequestRejectedError(error.status)
+              }
+              if (isBYOK && [401, 402, 403].includes(error.status)) {
+                throw new OcrRequestRejectedError(error.status, 'ocr_credentials_rejected')
+              }
             }
             if (error.status === 413) {
               throw new PermanentDocumentProcessingError(
@@ -1001,7 +1007,7 @@ async function executeMistralOCRRequest(
 
 async function recognizeWithMistralOCR(
   file: { buffer: Buffer; filename: string; mimeType: string; expectedPages?: number },
-  apiKey: string,
+  credential: ResolvedEmbeddingKey,
   access: SourceFileAccess
 ): Promise<string> {
   access.signal?.throwIfAborted()
@@ -1021,11 +1027,14 @@ async function recognizeWithMistralOCR(
         size: file.buffer.length,
         base64: file.buffer.toString('base64'),
       },
-      apiKey,
+      apiKey: credential.apiKey,
       resultType: 'text',
     }
 
-    const response = await executeMistralOCRRequest(params, access, file.expectedPages)
+    const response = await executeMistralOCRRequest(params, access, {
+      isBYOK: credential.isBYOK,
+      expectedPages: file.expectedPages,
+    })
     const result = (await mistralParserTool.transformResponse!(response, params)) as OCRResult
 
     if (!result.success) {
@@ -1057,7 +1066,8 @@ async function recognizeWithMistralOCR(
     assertOcrOutputTextWithinLimit(content)
     return content
   } catch (error) {
-    logger.error('Mistral OCR failed', {
+    const level = error instanceof OcrRequestRejectedError ? 'warn' : 'error'
+    logger[level]('Mistral OCR failed', {
       errorType: toError(error).name,
     })
     throw error
@@ -1311,7 +1321,7 @@ async function ocrPdfInChunks(
 
 async function processMistralOCRInBatches(
   filename: string,
-  apiKey: string,
+  credential: ResolvedEmbeddingKey,
   pdfBuffer: Buffer,
   access: SourceFileAccess
 ): Promise<{
@@ -1337,7 +1347,7 @@ async function processMistralOCRInBatches(
           expectedPages:
             chunk.endPage >= chunk.startPage ? chunk.endPage - chunk.startPage + 1 : undefined,
         },
-        apiKey,
+        credential,
         access
       ),
     access.signal,
