@@ -141,7 +141,7 @@ const CASES: ReadonlyArray<
   [
     ShopifyBlock,
     'shopify_cancel_order',
-    { orderId: '1', reason: 'OTHER', refundOriginalPayment: 'false' },
+    { orderId: '1', reason: 'OTHER', refundOriginalPayment: 'true' },
     { refundMethod: { originalPaymentMethodsRefund: true } },
   ],
   [SlackBlock, 'invite_to_conversation', { inviteForce: 'false' }, { force: true }],

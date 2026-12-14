@@ -26,6 +26,19 @@
 
 process.env.LOG_LEVEL ??= 'ERROR'
 
+/** A fixed clock, so a mapper that stamps the current time maps the same row the same way twice. */
+const FIXED_NOW = Date.UTC(2026, 0, 1)
+class FixedDate extends Date {
+  constructor(value?: string | number | Date) {
+    super(value ?? FIXED_NOW)
+  }
+
+  static override now() {
+    return FIXED_NOW
+  }
+}
+Object.defineProperty(globalThis, 'Date', { value: FixedDate })
+
 const GITLAB_CLEAR_EXPIRY =
   "The Clear switch only removes an expiry; off means don't clear, and the date is the model's when the row leaves Expires At blank."
 
@@ -52,6 +65,8 @@ const ALLOWED: Record<string, string> = {
     'Explicit dates override the Time Range preset, as the block documents; the preset only fills a missing start.',
   'microsoft_dynamics_365/list_records/entitySetName<-recordType':
     'Record Type is not a tool param, so an agent tool row never shows it; the model names the entity set and the tool validates it.',
+  'shopify/shopify_cancel_order/refundMethod<-refundOriginalPayment':
+    "Off only declines a refund to the original payment; another refund method stays the model's to choose.",
   'slack/ephemeral/text<-messageFormat': SLACK_BLOCKS_TEXT,
   'slack/send/text<-messageFormat': SLACK_BLOCKS_TEXT,
   'slack/update/text<-messageFormat': SLACK_BLOCKS_TEXT,
