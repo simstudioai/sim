@@ -24,6 +24,7 @@ import { createTimeoutAbortController, getExecutionDeadlineAt } from '@/lib/core
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBlock } from '@/blocks/registry'
 import { BlockType } from '@/executor/constants'
+import { ChildWorkflowPauseError } from '@/executor/errors/child-pause'
 import {
   findMissingRequiredCustomBlockInputs,
   remapCustomBlockInputKeys,
@@ -35,6 +36,18 @@ import {
   ResolvedSecretTraceRegistry,
 } from '@/executor/utils/resolved-secret-trace-registry'
 import type { SerializedBlock } from '@/serializer/types'
+
+const CHILD_PAUSE_REFUSAL =
+  "Approvals and async waits aren't supported inside a called workflow yet. Move this block into the parent workflow."
+
+/** A pause the Wait and Human handlers did not refuse, as the engine reports it. */
+const pausedChildResult = {
+  success: true,
+  status: 'paused',
+  output: {},
+  logs: [],
+  pausePoints: [{ contextId: 'approve', blockId: 'approve', blockName: 'Approve' }],
+}
 
 const mockResolveBillingAttribution = billingAttributionMockFns.mockResolveBillingAttribution
 const { mockGetCustomBlockAuthority } = customBlockOperationsMockFns
@@ -55,7 +68,8 @@ const {
   mockExecutorExecute,
   mockResolveSnapshot,
   mockAdmitCustomBlockChildExecution,
-  mockTrackChildRun,
+  mockTrackInFlightWork,
+  mockWaitForInFlightWork,
   mockBuildTraceSpans,
   mockDispose,
   mockReadWorkflowDefinitionAsExecutor,
@@ -64,7 +78,8 @@ const {
   mockExecutorExecute: vi.fn(),
   mockResolveSnapshot: vi.fn(),
   mockAdmitCustomBlockChildExecution: vi.fn(),
-  mockTrackChildRun: vi.fn(),
+  mockTrackInFlightWork: vi.fn(),
+  mockWaitForInFlightWork: vi.fn(),
   mockBuildTraceSpans: vi.fn(),
   mockDispose: vi.fn(),
   mockReadWorkflowDefinitionAsExecutor: vi.fn(),
@@ -79,9 +94,13 @@ vi.mock('@/lib/logs/execution/trace-spans/trace-spans', () => ({
 
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 
+vi.mock('@/lib/execution/in-flight-work', () => ({
+  trackInFlightWork: mockTrackInFlightWork,
+  waitForInFlightWork: mockWaitForInFlightWork,
+}))
+
 vi.mock('@/lib/workflows/custom-blocks/child-execution', () => ({
   admitCustomBlockChildExecution: mockAdmitCustomBlockChildExecution,
-  trackChildRun: mockTrackChildRun,
   buildCustomBlockCorrelation: (params: Record<string, any>) =>
     params.invokerExecutionId
       ? { source: 'custom_block', executionId: params.invokerExecutionId }
@@ -355,6 +374,29 @@ describe('WorkflowBlockHandler', () => {
           '"Score" failed: Child workflow "Score" (child-workflow-id) is not deployed. A deployed run calls the deployed version of each child workflow: deploy "Score" (child-workflow-id), then run again.',
       })
       expect(mockExecutorExecute).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('a child that pauses', () => {
+    it('fails the parent, naming the child and the block that paused', async () => {
+      mockReadWorkflowDefinitionAsExecutor.mockResolvedValue({
+        workflow: { id: 'child-workflow-id', name: 'Offboard', variables: {} },
+        workspaceId: 'workspace-parent',
+        state: { blocks: {}, edges: [], loops: {}, parallels: {} },
+      })
+      mockResolveSnapshot.mockResolvedValue({ id: 'snapshot-1', workflowId: 'w', stateHash: 'h' })
+      mockExecutorExecute.mockResolvedValue(pausedChildResult)
+
+      await expect(
+        handler.execute(
+          { ...mockContext, workspaceId: 'workspace-parent' } as unknown as ExecutionContext,
+          mockBlock,
+          { workflowId: 'child-workflow-id' }
+        )
+      ).rejects.toMatchObject({
+        message: `"Offboard" failed: Approve: ${CHILD_PAUSE_REFUSAL}`,
+      })
+      expect(executorOptions[0].contextExtensions.isChildExecution).toBe(true)
     })
   })
 
@@ -1282,6 +1324,37 @@ describe('WorkflowBlockHandler', () => {
       expect(mockSafeCompleteWithError).not.toHaveBeenCalled()
     })
 
+    it('fails a custom block whose child paused, naming only the custom block', async () => {
+      mockExecutorExecute.mockResolvedValue(pausedChildResult)
+
+      const failure = await handler.execute(customBlockContext(), customBlock(), {}).catch((e) => e)
+
+      expect(failure).toMatchObject({
+        consumerFacing: {
+          errorType: 'unsupported_pause',
+          message:
+            'Custom block "Published Block" pauses for an approval or an async wait, which isn\'t supported inside another workflow yet.',
+        },
+      })
+      expect(failure.message).not.toContain('Approve')
+      expect(mockSafeComplete).not.toHaveBeenCalled()
+      expect(mockSafeCompleteWithError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: expect.objectContaining({ message: `Approve: ${CHILD_PAUSE_REFUSAL}` }),
+        })
+      )
+    })
+
+    it('tells the consumer a custom block child refused to pause', async () => {
+      mockExecutorExecute.mockRejectedValue(
+        new Error(`Approve: ${CHILD_PAUSE_REFUSAL}`, { cause: new ChildWorkflowPauseError() })
+      )
+
+      const failure = await handler.execute(customBlockContext(), customBlock(), {}).catch((e) => e)
+
+      expect(failure.consumerFacing).toMatchObject({ errorType: 'unsupported_pause' })
+    })
+
     it('records the real failure on the child log and hides it from the consumer', async () => {
       mockExecutorExecute.mockRejectedValue(new Error('Function 1: secret internals blew up'))
 
@@ -1319,17 +1392,42 @@ describe('WorkflowBlockHandler', () => {
       // still inside `execute`, so registering after it would find nothing.
       let registeredBeforeExecute = false
       mockExecutorExecute.mockImplementation(async () => {
-        registeredBeforeExecute = mockTrackChildRun.mock.calls.length === 1
+        registeredBeforeExecute = mockTrackInFlightWork.mock.calls.length === 1
         return { success: true, output: { data: 'ok' } }
       })
 
       await handler.execute(customBlockContext(), customBlock(), {})
 
       expect(registeredBeforeExecute).toBe(true)
-      const [invokerId, childRun] = mockTrackChildRun.mock.calls[0]
+      const [invokerId, childRun] = mockTrackInFlightWork.mock.calls[0]
       expect(invokerId).toBe('parent-execution-id')
       // Settled in `finally`, so the invoking run's drain can complete.
       await expect(childRun).resolves.toBeUndefined()
+    })
+
+    it("holds the invoking run until the child's own in-flight work is done", async () => {
+      let finishChildWork: () => void = () => {}
+      mockWaitForInFlightWork.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishChildWork = resolve
+        })
+      )
+      mockExecutorExecute.mockRejectedValue(new Error('stopped'))
+
+      const outcome = handler.execute(customBlockContext(), customBlock(), {}).catch(() => {})
+      await vi.waitFor(() => expect(mockTrackInFlightWork).toHaveBeenCalled())
+      let released = false
+      void mockTrackInFlightWork.mock.calls[0][1].then(() => {
+        released = true
+      })
+      await vi.waitFor(() => expect(mockWaitForInFlightWork).toHaveBeenCalled())
+      expect(released).toBe(false)
+
+      finishChildWork()
+      await outcome
+      expect(released).toBe(true)
+      const [childExecutionId] = mockWaitForInFlightWork.mock.calls[0]
+      expect(childExecutionId).toBe(executorOptions.at(-1)?.contextExtensions.executionId)
     })
 
     it('never leaks the source workflow name when the child returns success: false', async () => {

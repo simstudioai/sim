@@ -34,6 +34,7 @@ import {
   type EnvTarget,
   envValueRefusal,
   generateSecret,
+  holdsReference,
   isPlaceholder,
   isUsableSecret,
   ROOT,
@@ -48,16 +49,6 @@ import { httpHealth, pgProbe, redisPing, selfCheckReport } from './probes'
 import { INERT_BROWSER_FLAGS, LOGIN_PROVIDERS } from './twins'
 
 /**
- * Whether `key` is written with an unescaped `$`, a reference Next, Bun, and
- * Compose expand against the file it sits in. Copied to another file it can
- * resolve differently, and copied as a literal it stops expanding, so doctor
- * leaves such values for the user to mirror by hand.
- */
-function holdsReference(file: EnvFile, key: string): boolean {
-  return /(^|[^\\])\$/.test(file.verbatim.get(key) ?? '')
-}
-
-/**
  * Whether `key` holds the same thing in both files. Parsed values hide the one
  * difference that matters for `$`: `${VAR}` expands while `"\${VAR}"` does not.
  */
@@ -67,7 +58,10 @@ function sameEnvValue(a: EnvFile, b: EnvFile, key: string): boolean {
   return a.verbatim.get(key) === b.verbatim.get(key)
 }
 
-/** Why doctor cannot copy `key` out of `file` for the user, or `undefined` when it can. */
+/**
+ * Why doctor cannot copy `key` out of `file` for the user, or `undefined` when it can. A copied
+ * reference can resolve differently in another file, and copied as a literal it stops expanding.
+ */
 function mirrorBlocker(file: EnvFile, key: string, value: string): string | undefined {
   if (holdsReference(file, key)) {
     return 'it contains a $ reference, so copy it and the variables it uses by hand'

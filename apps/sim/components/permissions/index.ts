@@ -9,6 +9,7 @@ export { MemberRow, type MemberRowAction } from './member-row'
 export type { OrgRole, PermissionType } from './permission-selector'
 export {
   credentialRoleLockReason,
+  organizationRoleLockReason,
   RoleLockTooltip,
   skillEditorLockReason,
   type WorkspaceRoleSource,

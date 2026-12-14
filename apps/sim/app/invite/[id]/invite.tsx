@@ -9,7 +9,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
-import { acceptInvitationContract } from '@/lib/api/contracts/invitations'
+import { acceptInvitationContract, type MyInvitation } from '@/lib/api/contracts/invitations'
 import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
@@ -121,6 +121,9 @@ type InviteErrorCode =
   | 'invalid-token'
   | 'expired'
   | 'already-processed'
+  | 'already-accepted'
+  | 'declined'
+  | 'cancelled'
   | 'email-mismatch'
   | 'email-not-verified'
   | 'workspace-not-found'
@@ -144,6 +147,7 @@ interface InviteError {
   message: string
   requiresAuth?: boolean
   canRetry?: boolean
+  canOpenApp?: boolean
 }
 
 function getInviteError(code: string): InviteError {
@@ -163,6 +167,19 @@ function getInviteError(code: string): InviteError {
     'already-processed': {
       code: 'already-processed',
       message: 'This invitation has already been accepted or declined.',
+    },
+    'already-accepted': {
+      code: 'already-accepted',
+      message: 'You have already accepted this invitation.',
+      canOpenApp: true,
+    },
+    declined: {
+      code: 'declined',
+      message: 'You declined this invitation. Ask for a new one to join.',
+    },
+    cancelled: {
+      code: 'cancelled',
+      message: 'This invitation was cancelled. Ask for a new one to join.',
     },
     'email-mismatch': {
       code: 'email-mismatch',
@@ -254,6 +271,29 @@ function getInviteError(code: string): InviteError {
   )
 }
 
+const CLOSED_INVITATION_CODES: Record<string, InviteErrorCode> = {
+  accepted: 'already-accepted',
+  rejected: 'declined',
+  cancelled: 'cancelled',
+  expired: 'expired',
+}
+
+/**
+ * Why an invitation can no longer be accepted, or null while it can. A preview means the server
+ * found it unexpired, which outranks a wrong clock in this browser.
+ */
+function closedInvitationError(
+  invitation: Pick<MyInvitation, 'status' | 'expiresAt'>,
+  joinPreview: MyInvitation['joinPreview']
+): InviteError | null {
+  const isPastExpiry =
+    invitation.status === 'pending' &&
+    !joinPreview &&
+    new Date(invitation.expiresAt).getTime() < Date.now()
+  const code = isPastExpiry ? 'expired' : CLOSED_INVITATION_CODES[invitation.status]
+  return code ? getInviteError(code) : null
+}
+
 function codeFromStatus(status: number): InviteErrorCode {
   if (status === 401) return 'unauthorized'
   if (status === 403) return 'forbidden'
@@ -342,6 +382,9 @@ export default function Invite({ registrationDisabled }: InviteProps) {
     actionError ??
     fetchError ??
     (isWrongAccount ? getInviteError('email-mismatch') : null) ??
+    (invitation && !isAccepting && !accepted
+      ? closedInvitationError(invitation, joinPreview)
+      : null) ??
     (invitationQuery.data ? null : urlError)
 
   const handleAcceptInvitation = async () => {
@@ -535,16 +578,18 @@ export default function Invite({ registrationDisabled }: InviteProps) {
     if (error.canRetry) {
       actions.push({ label: 'Try again', onClick: () => window.location.reload() })
     }
+    if (error.canOpenApp) {
+      actions.push({ label: 'Open Sim', onClick: () => router.push(APP_ENTRY_PATH) })
+    }
     actions.push({ label: 'Return home', onClick: returnHome })
 
     return (
       <InviteLayout>
         <InviteStatusCard
           type='error'
-          title='Invitation error'
+          title='Invitation unavailable'
           description={error.message}
           icon='error'
-          isExpiredError={error.code === 'expired'}
           actions={actions}
         />
       </InviteLayout>

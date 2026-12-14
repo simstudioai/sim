@@ -14,6 +14,7 @@ import { isOwnerScopedFile } from '@/lib/mothership/file-owners'
 import { projectToolErrorMessageForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
 import { recordSecretUsage } from '@/lib/secrets/usage/record'
 import { executeTool as executeAppTool } from '@/tools'
+import { humanConfirmationMessage, humanConfirmationParams } from '@/tools/human-confirmation'
 import { getToolMetadata } from '@/tools/metadata'
 import { getToolEntry, isClientExecuted, isKnownTool, isSimExecuted } from './router'
 import type { ToolExecutionContext, ToolExecutionResult, ToolHandler } from './types'
@@ -243,6 +244,14 @@ async function executeGatedTool(
       hasHandler(toolId) &&
       (!isKnownTool(toolId) || isSimExecuted(toolId) || usesHeadlessClientFallback)
     if (!canUseRegisteredHandler) {
+      // Only a person confirms a destructive operation, so a tool that needs one never runs here.
+      const confirmationParams = humanConfirmationParams(toolId)
+      if (confirmationParams.length > 0) {
+        return {
+          success: false,
+          error: humanConfirmationMessage(`Tool "${toolId}"`, confirmationParams),
+        }
+      }
       const appParams = buildAppToolParams(params, context)
       const options = {
         ...(context.resolvedSecretTraceRegistry

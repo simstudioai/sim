@@ -56,7 +56,7 @@ import { POST } from '@/app/api/resume/[workflowId]/[executionId]/[contextId]/ro
 import { attachExecutionResult, buildBlockExecutionError } from '@/executor/utils/errors'
 import type { SerializedBlock } from '@/serializer/types'
 
-const { mockEnqueueOrStartResume, mockGetPausedExecutionDetail, mockStartResumeExecution } =
+const { mockEnqueueOrStartResume, mockGetPausedExecutionSnapshot, mockStartResumeExecution } =
   humanInTheLoopManagerMockFns
 const { mockGetWorkspaceBilledAccountUserId: mockGetCurrentPayer } = workspacesUtilsMockFns
 const mockResolvePermission = workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission
@@ -199,7 +199,7 @@ describe('POST /api/resume/[workflowId]/[executionId]/[contextId]', () => {
       runId: EXECUTION_ID,
     })
     mockGetCurrentPayer.mockResolvedValue(WORKSPACE_BILLING_OWNER_ID)
-    mockGetPausedExecutionDetail.mockResolvedValue(createPausedExecution())
+    mockGetPausedExecutionSnapshot.mockResolvedValue(createPausedExecution())
     mockPreprocessExecution.mockResolvedValue({
       success: true,
       actorUserId: PERSISTED_ACTOR_ID,
@@ -229,7 +229,7 @@ describe('POST /api/resume/[workflowId]/[executionId]/[contextId]', () => {
     expect(response.status).toBe(401)
     expect(await response.json()).toMatchObject({ error: 'Unauthorized' })
     expect(mockResolveRunContext).not.toHaveBeenCalled()
-    expect(mockGetPausedExecutionDetail).not.toHaveBeenCalled()
+    expect(mockGetPausedExecutionSnapshot).not.toHaveBeenCalled()
     expect(mockPreprocessExecution).not.toHaveBeenCalled()
   })
 
@@ -263,7 +263,7 @@ describe('POST /api/resume/[workflowId]/[executionId]/[contextId]', () => {
     const response = await POST(request, context)
 
     expect(response.status).toBe(403)
-    expect(mockGetPausedExecutionDetail).not.toHaveBeenCalled()
+    expect(mockGetPausedExecutionSnapshot).not.toHaveBeenCalled()
     expect(mockPreprocessExecution).not.toHaveBeenCalled()
     expect(mockEnqueueOrStartResume).not.toHaveBeenCalled()
   })
@@ -286,7 +286,7 @@ describe('POST /api/resume/[workflowId]/[executionId]/[contextId]', () => {
 
     expect(response.status).toBe(200)
     expect(mockGetCurrentPayer).not.toHaveBeenCalled()
-    expect(mockGetPausedExecutionDetail).toHaveBeenCalledWith({
+    expect(mockGetPausedExecutionSnapshot).toHaveBeenCalledWith({
       workflowId: WORKFLOW_ID,
       executionId: EXECUTION_ID,
     })
@@ -311,11 +311,12 @@ describe('POST /api/resume/[workflowId]/[executionId]/[contextId]', () => {
       userId: WORKSPACE_BILLING_OWNER_ID,
       resumedBy: { subjectUserId: null },
       allowedPauseKinds: ['human'],
+      allowDueTimePause: true,
     })
   })
 
   it('preserves the legacy async job polling response', async () => {
-    mockGetPausedExecutionDetail.mockResolvedValueOnce(
+    mockGetPausedExecutionSnapshot.mockResolvedValueOnce(
       createPausedExecution({ executionMode: 'async' })
     )
     mockEnqueueOrStartResume.mockResolvedValueOnce({
@@ -351,7 +352,7 @@ describe('POST /api/resume/[workflowId]/[executionId]/[contextId]', () => {
   })
 
   it('uses deterministic dispatch for the v2 surface', async () => {
-    mockGetPausedExecutionDetail.mockResolvedValueOnce(
+    mockGetPausedExecutionSnapshot.mockResolvedValueOnce(
       createPausedExecution({ executionMode: 'async' })
     )
     mockEnqueueOrStartResume.mockResolvedValueOnce({
@@ -387,7 +388,7 @@ describe('POST /api/resume/[workflowId]/[executionId]/[contextId]', () => {
   })
 
   it('queues inherited stream-mode resumes when the caller requires JSON', async () => {
-    mockGetPausedExecutionDetail.mockResolvedValueOnce(
+    mockGetPausedExecutionSnapshot.mockResolvedValueOnce(
       createPausedExecution({ executionMode: 'stream' })
     )
     mockEnqueueOrStartResume.mockResolvedValueOnce({
@@ -544,7 +545,7 @@ describe('POST /api/resume/[workflowId]/[executionId]/[contextId]', () => {
   )
 
   it('fails closed when the persisted snapshot has no billing attribution', async () => {
-    mockGetPausedExecutionDetail.mockResolvedValueOnce(
+    mockGetPausedExecutionSnapshot.mockResolvedValueOnce(
       createPausedExecution({ billingAttribution: undefined })
     )
     const { request, context } = makeRequest()
@@ -579,7 +580,7 @@ describe('POST /api/resume/[workflowId]/[executionId]/[contextId]', () => {
       }),
     ],
   ])('rejects a persisted %s attribution mismatch', async (_field, pausedExecution) => {
-    mockGetPausedExecutionDetail.mockResolvedValueOnce(pausedExecution)
+    mockGetPausedExecutionSnapshot.mockResolvedValueOnce(pausedExecution)
     const { request, context } = makeRequest()
 
     const response = await POST(request, context)
@@ -596,7 +597,7 @@ describe('POST /api/resume/[workflowId]/[executionId]/[contextId]', () => {
     ['workflow', createPausedExecution({ snapshotWorkflowId: 'workflow-other' })],
     ['execution', createPausedExecution({ snapshotExecutionId: 'execution-other' })],
   ])('rejects a persisted %s binding mismatch', async (_field, pausedExecution) => {
-    mockGetPausedExecutionDetail.mockResolvedValueOnce(pausedExecution)
+    mockGetPausedExecutionSnapshot.mockResolvedValueOnce(pausedExecution)
     const { request, context } = makeRequest()
 
     const response = await POST(request, context)

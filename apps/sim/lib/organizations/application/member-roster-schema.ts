@@ -23,6 +23,8 @@ export const rosterMemberSchema = z.object({
   image: z.string().nullable(),
   /** Set while a directory deactivation blocks the member's sign-in; access is otherwise intact. */
   suspendedAt: z.string().nullable(),
+  /** The organization's directory owns this role, so a manual change to it is refused. */
+  isRoleDirectoryManaged: z.boolean().optional(),
   workspaces: z.array(rosterWorkspaceAccessSchema),
 })
 

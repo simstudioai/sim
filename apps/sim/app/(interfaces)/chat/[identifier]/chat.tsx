@@ -20,8 +20,13 @@ import {
   EmailAuth,
   PasswordAuth,
 } from '@/app/(interfaces)/chat/components'
-import { CHAT_ERROR_MESSAGES, CHAT_REQUEST_TIMEOUT_MS } from '@/app/(interfaces)/chat/constants'
+import {
+  CHAT_ERROR_MESSAGES,
+  CHAT_REFUSAL_MESSAGES,
+  CHAT_REQUEST_TIMEOUT_MS,
+} from '@/app/(interfaces)/chat/constants'
 import { useChatStreaming } from '@/app/(interfaces)/chat/hooks'
+import { readFileAsDataUrl } from '@/app/(interfaces)/chat/utils'
 import { InterfacesShell } from '@/app/(interfaces)/components'
 import SSOAuth from '@/ee/sso/components/sso-auth'
 import { useDeployedChatConfig } from '@/hooks/queries/chats'
@@ -43,15 +48,6 @@ interface ChatRequestPayload {
   input: string
   conversationId: string
   files?: ChatRequestFile[]
-}
-
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result as string)
-    reader.onerror = reject
-    reader.readAsDataURL(file)
-  })
 }
 
 interface ChatViewportProps {
@@ -175,6 +171,7 @@ export default function ChatClient({ identifier }: { identifier: string }) {
     }
   }, [])
 
+  /** Resolves to false when the server never took the message, so the visitor can resend it. */
   const handleSendMessage = async (
     messageToSend: string,
     files?: Array<{
@@ -185,8 +182,8 @@ export default function ChatClient({ identifier }: { identifier: string }) {
       file: File
       dataUrl?: string
     }>
-  ) => {
-    if ((!messageToSend.trim() && (!files || files.length === 0)) || isLoading) return
+  ): Promise<boolean> => {
+    if ((!messageToSend.trim() && (!files || files.length === 0)) || isLoading) return false
 
     logger.info('Sending message:', {
       messageToSend,
@@ -199,7 +196,7 @@ export default function ChatClient({ identifier }: { identifier: string }) {
 
     const userMessage: ChatMessage = {
       id: generateId(),
-      content: messageToSend || (files && files.length > 0 ? `Sent ${files.length} file(s)` : ''),
+      content: messageToSend,
       type: 'user',
       timestamp: new Date(),
       attachments: files?.map((file) => ({
@@ -222,8 +219,15 @@ export default function ChatClient({ identifier }: { identifier: string }) {
     const abortController = new AbortController()
     abortControllerRef.current = abortController
     const timeoutId = setTimeout(() => {
-      abortController.abort()
+      abortController.abort(new DOMException('Chat request timed out', 'TimeoutError'))
     }, CHAT_REQUEST_TIMEOUT_MS)
+    const showError = (notice: string) => {
+      setIsLoading(false)
+      setMessages((prev) => [
+        ...prev,
+        { id: generateId(), content: '', notice, type: 'assistant', timestamp: new Date() },
+      ])
+    }
 
     try {
       const payloadFiles =
@@ -233,16 +237,29 @@ export default function ChatClient({ identifier }: { identifier: string }) {
                 name: file.name,
                 size: file.size,
                 type: file.type,
-                data: file.dataUrl || (await fileToBase64(file.file)),
+                data: file.dataUrl || (await readFileAsDataUrl(file.file)),
               }))
             )
           : undefined
 
+      /** An image sent before its preview loaded gets it here. */
+      setMessages((prev) =>
+        prev.map((message) =>
+          message.id === userMessage.id
+            ? {
+                ...message,
+                attachments: message.attachments?.map((attachment, index) =>
+                  attachment.type.startsWith('image/')
+                    ? { ...attachment, dataUrl: payloadFiles?.[index].data ?? '' }
+                    : attachment
+                ),
+              }
+            : message
+        )
+      )
+
       const payload: ChatRequestPayload = {
-        input:
-          typeof userMessage.content === 'string'
-            ? userMessage.content
-            : JSON.stringify(userMessage.content),
+        input: messageToSend || `Sent ${files?.length ?? 0} file(s)`,
         conversationId,
         ...(payloadFiles ? { files: payloadFiles } : {}),
       }
@@ -268,9 +285,9 @@ export default function ChatClient({ identifier }: { identifier: string }) {
       clearTimeout(timeoutId)
 
       if (!response.ok) {
-        const errorData = await response.json()
-        logger.error('API error response:', errorData)
-        throw new Error(errorData.error || 'Failed to get response')
+        logger.error('Chat request refused', { status: response.status })
+        showError(CHAT_REFUSAL_MESSAGES[response.status] ?? CHAT_ERROR_MESSAGES.GENERIC_ERROR)
+        return false
       }
 
       if (!response.body) {
@@ -287,28 +304,28 @@ export default function ChatClient({ identifier }: { identifier: string }) {
           abortController,
         }
       )
+      return true
     } catch (error) {
       clearTimeout(timeoutId)
 
       if (error instanceof Error && error.name === 'AbortError') {
-        logger.info('Request aborted by user or timeout')
+        logger.info('Request aborted by user')
         setIsLoading(false)
-        return
+        return true
       }
 
       logger.error('Error sending message:', error)
-      setIsLoading(false)
-      const errorMessage: ChatMessage = {
-        id: generateId(),
-        content: CHAT_ERROR_MESSAGES.GENERIC_ERROR,
-        type: 'assistant',
-        timestamp: new Date(),
-      }
-      setMessages((prev) => [...prev, errorMessage])
+      /** `fetch` rejects with a TypeError when the connection fails. */
+      showError(
+        error instanceof TypeError
+          ? CHAT_ERROR_MESSAGES.CONNECTION_FAILED
+          : CHAT_ERROR_MESSAGES.GENERIC_ERROR
+      )
+      return false
     }
   }
 
-  if (chatConfigError) {
+  if (chatConfigError && !chatConfigResult) {
     logger.error('Error fetching chat config:', chatConfigError)
     return (
       <InterfacesShell>
@@ -355,10 +372,8 @@ export default function ChatClient({ identifier }: { identifier: string }) {
       <div className='relative shrink-0 md:p-4 md:pb-6'>
         <div className='relative mx-auto max-w-3xl md:max-w-[748px]'>
           <ChatInput
-            onSubmit={(value, files) => {
-              void handleSendMessage(value, files)
-            }}
-            isStreaming={isStreamingResponse}
+            onSubmit={handleSendMessage}
+            isBusy={isLoading || isStreamingResponse}
             onStopStreaming={() => stopStreaming(setMessages)}
           />
         </div>
