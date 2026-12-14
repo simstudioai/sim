@@ -862,4 +862,56 @@ describe('async preprocessing correlation threading', () => {
       })
     )
   })
+
+  it('advances each schedule in the timezone of its own block when a workflow has several', async () => {
+    mockLoadDeployedWorkflowState.mockResolvedValue({
+      blocks: {
+        'utc-block': { type: 'schedule', subBlocks: { timezone: { value: 'UTC' } } },
+        'tokyo-block': { type: 'schedule', subBlocks: { timezone: { value: 'Asia/Tokyo' } } },
+      },
+      edges: [],
+      loops: {},
+      parallels: {},
+      deploymentVersionId: 'deployment-1',
+    })
+    mockGetScheduleTimeValues.mockImplementation((block) => ({
+      timezone: block.subBlocks.timezone.value,
+    }))
+    mockPreprocessExecution.mockResolvedValueOnce({
+      success: true,
+      actorUserId: 'actor-1',
+      workflowRecord: {
+        id: 'workflow-1',
+        userId: 'owner-1',
+        workspaceId: 'workspace-1',
+        variables: {},
+      },
+      billingAttribution,
+      executionTimeout: {},
+    })
+    mockExecuteWorkflowCore.mockResolvedValueOnce({
+      success: true,
+      status: 'completed',
+      output: {},
+      metadata: { duration: 10, userId: 'actor-1' },
+    })
+
+    await executeScheduleJob({
+      scheduleId: 'schedule-1',
+      workflowId: 'workflow-1',
+      workspaceId: 'workspace-1',
+      billingAttribution,
+      executionId: 'execution-own-timezone',
+      requestId: 'request-own-timezone',
+      blockId: 'tokyo-block',
+      cronExpression: '0 9 * * *',
+      timezone: 'Asia/Tokyo',
+      now: '2025-01-01T00:00:00.000Z',
+      scheduledFor: '2025-01-01T00:00:00.000Z',
+    })
+
+    const update = dbChainMockFns.set.mock.calls.at(-1)?.[0]
+    expect(update.failedCount).toBe(0)
+    expect(update.nextRunAt.getUTCHours()).toBe(0)
+  })
 })
