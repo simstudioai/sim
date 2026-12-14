@@ -14,20 +14,26 @@ import {
 
 const AUTH = { accessToken: 'key', domain: 'acme.freshservice.com' }
 
-/** What the editor stores for an operation's dropdowns and comboboxes before anyone touches them. */
+const TEXT_FIELDS = new Set(['short-input', 'long-input', 'code'])
+
+/**
+ * What the editor stores for an operation's fields before anyone fills them in: a dropdown's default
+ * or first option, and an empty string for text that was typed and cleared.
+ */
 function untouchedValues(operation: string): Record<string, unknown> {
   const values: Record<string, unknown> = { operation }
   for (const { id, type, options, value, condition, emptyIsValid } of FreshserviceBlock.subBlocks) {
-    if (id === 'operation' || !Array.isArray(options)) continue
-    if (type !== 'dropdown' && (type !== 'combobox' || emptyIsValid)) continue
     const shown = typeof condition === 'object' && [condition.value].flat().includes(operation)
-    if (shown) values[id] = value?.({}) ?? options[0].id
+    if (!shown) continue
+    if (TEXT_FIELDS.has(type) || emptyIsValid) values[id] = ''
+    else if (Array.isArray(options)) values[id] = value?.({}) ?? options[0].id
   }
   return values
 }
 
-function mapped(values: Record<string, unknown>): Record<string, unknown> {
-  return FreshserviceBlock.tools.config?.params?.(values) ?? values
+/** Inputs as the executor hands them to a tool: a key the mapper leaves out keeps its stored value. */
+function mapped(inputs: Record<string, unknown>): Record<string, unknown> {
+  return { ...inputs, ...FreshserviceBlock.tools.config?.params?.(inputs) }
 }
 
 type Params = Record<string, unknown>
