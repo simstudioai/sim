@@ -5,6 +5,7 @@ import type { OutputProperty, ToolRetryConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 /** The signed-in user's own notebooks; group and SharePoint notebooks need `Notes.ReadWrite.All`, which is not requested. */
+/** The signed-in user's OneNote root on the deployment's Microsoft Graph. */
 export function oneNoteBaseUrl(): string {
   return microsoftGraphUrl('/v1.0/me/onenote')
 }

@@ -2058,8 +2058,8 @@ const MICROSOFT_GLOBAL_CLOUD_ONLY_SERVICES: Readonly<Record<string, string>> = {
 
 /**
  * Why a deployment cannot offer an OAuth service whose client is otherwise configured, or `null`
- * when nothing stands in the way. Today only a Microsoft service that runs in the global cloud
- * alone is refused, when `MICROSOFT_CLOUD` names a national cloud.
+ * when nothing stands in the way: a Microsoft service Sim reaches only in the global cloud, when
+ * `MICROSOFT_CLOUD` names a national cloud.
  */
 export function getOAuthServiceCloudRestriction(
   serviceId: string,

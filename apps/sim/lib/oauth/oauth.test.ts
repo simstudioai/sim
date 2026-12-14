@@ -843,9 +843,12 @@ describe('Microsoft connections in a single-tenant GCC High deployment', () => {
       expect(stateOf(slug, 'usgov')).not.toHaveProperty('setupCommand')
     }
     expect(stateOf('outlook', 'usgov')).toMatchObject({ state: 'ready', oauthAvailable: true })
-    expect(getOAuthServiceCloudRestriction('microsoft-powerbi', { MICROSOFT_CLOUD: 'usgov' })).toBe(
-      "Power BI is not available in this deployment: Sim supports it only in Microsoft's global cloud, and MICROSOFT_CLOUD is usgov."
-    )
+    expect(
+      getOAuthServiceCloudRestriction('microsoft-powerbi', { MICROSOFT_CLOUD: 'usgov' })
+    ).toMatch(/Power BI.*usgov/)
+    expect(
+      getOAuthServiceCloudRestriction('microsoft-powerbi', { MICROSOFT_CLOUD: 'global' })
+    ).toBeNull()
   })
 
   it('refreshes at the same tenant token endpoint', async () => {

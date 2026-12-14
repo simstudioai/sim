@@ -8,8 +8,8 @@ import {
 /**
  * The Microsoft endpoints a deployment's member connections use: the Microsoft cloud its tenant
  * lives in (`MICROSOFT_CLOUD`, `global` when unset) and, for a single-tenant Entra app, the tenant
- * to sign in to (`MICROSOFT_TENANT_ID`). With neither set, every URL is exactly what Sim used
- * before these settings existed.
+ * to sign in to (`MICROSOFT_TENANT_ID`). With neither set, URLs use the global cloud and the
+ * multi-tenant `/common` or `/organizations` authority.
  *
  * @see https://learn.microsoft.com/en-us/graph/deployments
  * @see https://learn.microsoft.com/en-us/entra/identity-platform/authentication-national-cloud
@@ -82,7 +82,7 @@ export function isMicrosoftGraphUrl(url: string | URL): boolean {
 
 /**
  * The OAuth 2.0 v2 authorize and token URLs for member sign-in: at the configured tenant, or at
- * `fallback` (`common` or `organizations`, whichever the connection accepted before) for a
+ * `fallback` (`common` or `organizations`, whichever authority the connection signs in at) for a
  * multi-tenant app.
  */
 export function microsoftOAuthEndpoints(fallback: 'common' | 'organizations'): {
