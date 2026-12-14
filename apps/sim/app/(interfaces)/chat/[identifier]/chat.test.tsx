@@ -41,6 +41,8 @@ async function pressEnter() {
 
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  /** The page scrolls on timers that would otherwise fire after the test's DOM is gone. */
+  vi.useFakeTimers()
   vi.stubGlobal('fetch', fetchMock)
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
@@ -64,6 +66,8 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
+  vi.clearAllTimers()
+  vi.useRealTimers()
 })
 
 describe('sending a public chat message', () => {
