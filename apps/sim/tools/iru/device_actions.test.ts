@@ -5,11 +5,11 @@ import { IruBlock } from '@/blocks/blocks/iru'
 import { prepareToolExecution, transformBlockTool } from '@/providers/utils'
 import { humanConfirmationParams } from '@/tools/human-confirmation'
 import * as iruTools from '@/tools/iru'
-import { isInternalToolConfig } from '@/tools/types'
+import { type ExecutableToolConfig, isInternalToolConfig } from '@/tools/types'
 
 vi.unmock('@/tools/metadata')
 
-const TOOLS = Object.values(iruTools)
+const TOOLS: ExecutableToolConfig[] = Object.values(iruTools)
 const DEVICE = {
   accessToken: 'token',
   domain: 'acme.api.kandji.io',
