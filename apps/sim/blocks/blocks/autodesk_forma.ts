@@ -662,9 +662,9 @@ export const AutodeskFormaBlock: BlockConfig = {
       id: 'itemId',
       title: 'Item ID',
       type: 'short-input',
-      placeholder: 'e.g., urn:adsk.wipprod:dm.lineage:abc123',
-      condition: { field: 'operation', value: ITEM_OPERATIONS },
-      required: { field: 'operation', value: REQUIRED_ITEM_OPERATIONS },
+      placeholder: 'File lineage URN (urn:adsk.wipprod:dm.lineage:...) or submittal item ID',
+      condition: { field: 'operation', value: [...ITEM_OPERATIONS, 'get_submittal_item'] },
+      required: { field: 'operation', value: [...REQUIRED_ITEM_OPERATIONS, 'get_submittal_item'] },
     },
     {
       id: 'versionId',
@@ -880,14 +880,6 @@ export const AutodeskFormaBlock: BlockConfig = {
       placeholder: 'RFI ID (UUID)',
       condition: { field: 'operation', value: ['get_rfi', 'update_rfi'] },
       required: { field: 'operation', value: ['get_rfi', 'update_rfi'] },
-    },
-    {
-      id: 'itemId',
-      title: 'Submittal Item ID',
-      type: 'short-input',
-      placeholder: 'Submittal item ID (UUID)',
-      condition: { field: 'operation', value: 'get_submittal_item' },
-      required: { field: 'operation', value: 'get_submittal_item' },
     },
     {
       id: 'title',

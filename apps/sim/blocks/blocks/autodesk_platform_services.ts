@@ -9,10 +9,7 @@ import {
   parseOptionalBooleanInput,
   toolCallArg,
 } from '@/blocks/utils'
-import {
-  AUTODESK_REGION_DROPDOWN_OPTIONS,
-  DESIGN_AUTOMATION_REGION_DROPDOWN_OPTIONS,
-} from '@/tools/autodesk/shared'
+import { AUTODESK_REGION_DROPDOWN_OPTIONS } from '@/tools/autodesk/shared'
 import { getTrigger } from '@/triggers'
 
 const OSS_OPERATIONS = [
@@ -409,7 +406,11 @@ export const AutodeskPlatformServicesBlock: BlockConfig = {
       type: 'dropdown',
       options: AUTODESK_REGION_DROPDOWN_OPTIONS,
       value: () => '',
-      condition: { field: 'operation', value: REGION_OPERATIONS },
+      description: 'Design Automation runs only in US, IND, and DEU.',
+      condition: {
+        field: 'operation',
+        value: [...REGION_OPERATIONS, ...DESIGN_AUTOMATION_OPERATIONS],
+      },
       mode: 'advanced',
     },
     {
@@ -1025,15 +1026,6 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
       type: 'short-input',
       placeholder: 'nextPageToken from the previous page',
       condition: { field: 'operation', value: DESIGN_AUTOMATION_LIST_OPERATIONS },
-      mode: 'advanced',
-    },
-    {
-      id: 'region',
-      title: 'Region',
-      type: 'dropdown',
-      options: [...DESIGN_AUTOMATION_REGION_DROPDOWN_OPTIONS],
-      value: () => '',
-      condition: { field: 'operation', value: DESIGN_AUTOMATION_OPERATIONS },
       mode: 'advanced',
     },
     ...getTrigger('autodesk_model_derivative_translation_finished').subBlocks,

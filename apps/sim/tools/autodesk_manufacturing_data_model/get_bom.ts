@@ -64,8 +64,9 @@ function parseComponent(value: Record<string, unknown>): MfgComponentSummary {
 }
 
 function parseDepth(value: unknown): number {
-  if (value === undefined || value === null || value === '') return DEFAULT_DEPTH
-  const depth = typeof value === 'number' ? value : Number(value)
+  const text = typeof value === 'string' ? value.trim() : value
+  if (text === undefined || text === null || text === '') return DEFAULT_DEPTH
+  const depth = typeof text === 'number' ? text : Number(text)
   if (!Number.isSafeInteger(depth) || depth < 0) {
     throw new Error('depth must be a whole number of 0 or more (0 returns the whole tree)')
   }

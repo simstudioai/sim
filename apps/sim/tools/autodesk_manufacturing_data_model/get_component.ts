@@ -55,7 +55,7 @@ function buildQuery(scope: PropertyScope): string {
 
 function parseScope(value: unknown): PropertyScope {
   const scope = optionalText(value)?.toLowerCase() ?? 'all'
-  if (!(scope in PROPERTY_FIELDS)) {
+  if (!Object.hasOwn(PROPERTY_FIELDS, scope)) {
     throw new Error(`propertyScope must be one of ${Object.keys(PROPERTY_FIELDS).join(', ')}`)
   }
   return scope as PropertyScope

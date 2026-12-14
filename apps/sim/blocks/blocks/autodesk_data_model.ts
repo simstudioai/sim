@@ -3,7 +3,7 @@ import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig, OutputCondition } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { mapperOperation } from '@/blocks/utils'
-import { AEC_REGION_DROPDOWN_OPTIONS, MFG_REGION_DROPDOWN_OPTIONS } from '@/tools/autodesk/shared'
+import { AEC_REGION_DROPDOWN_OPTIONS } from '@/tools/autodesk/shared'
 
 const AEC_TOOL_BY_OPERATION: Record<string, string> = {
   aec_list_hubs: 'autodesk_aec_data_model_list_hubs',
@@ -96,8 +96,9 @@ const AEC_OUTPUT_CONDITION: OutputCondition = { field: 'operation', value: AEC_O
 const MFG_OUTPUT_CONDITION: OutputCondition = { field: 'operation', value: MFG_OPERATIONS }
 
 function optionalNumber(value: unknown): number | undefined {
-  if (value === undefined || value === null || value === '') return undefined
-  return Number(value)
+  const text = typeof value === 'string' ? value.trim() : value
+  if (text === undefined || text === null || text === '') return undefined
+  return Number(text)
 }
 
 function mapAecParams(params: Record<string, unknown>) {
@@ -255,25 +256,35 @@ export const AutodeskDataModelBlock: BlockConfig = {
       id: 'hubId',
       title: 'Hub ID',
       type: 'short-input',
-      placeholder: 'e.g. b.1a2b3c4d-... (from List Hubs)',
-      condition: { field: 'operation', value: 'aec_list_projects' },
-      required: { field: 'operation', value: 'aec_list_projects' },
+      placeholder:
+        'From List Hubs, e.g. b.1a2b3c4d-... (Revit) or urn:adsk.ace:prod.scope:... (Fusion)',
+      condition: { field: 'operation', value: ['aec_list_projects', ...MFG_HUB_OPERATIONS] },
+      required: {
+        field: 'operation',
+        value: ['aec_list_projects', 'mfg_list_projects', 'mfg_get_design', 'mfg_search'],
+      },
     },
     {
       id: 'projectId',
       title: 'Project ID',
       type: 'short-input',
-      placeholder: 'AEC Data Model project ID (from List Projects)',
-      condition: { field: 'operation', value: AEC_PROJECT_OPERATIONS },
-      required: { field: 'operation', value: AEC_PROJECT_OPERATIONS },
+      placeholder: 'From List Projects (Fusion: urn:adsk.workspace:prod.project:...)',
+      condition: {
+        field: 'operation',
+        value: [...AEC_PROJECT_OPERATIONS, ...MFG_FOLDER_OPERATIONS],
+      },
+      required: { field: 'operation', value: [...AEC_PROJECT_OPERATIONS, 'mfg_list_folders'] },
     },
     {
       id: 'folderId',
       title: 'Folder ID',
       type: 'short-input',
-      placeholder: "An element group's parentFolderId (empty for the whole project)",
-      condition: { field: 'operation', value: 'aec_list_element_groups' },
-      mode: 'advanced',
+      placeholder:
+        "Revit: an element group's parentFolderId (empty for the whole project). Fusion: urn:adsk.wipprod:fs.folder:... (empty for the top level)",
+      condition: {
+        field: 'operation',
+        value: ['aec_list_element_groups', ...MFG_FOLDER_OPERATIONS],
+      },
     },
     {
       id: 'elementGroupId',
@@ -347,20 +358,24 @@ export const AutodeskDataModelBlock: BlockConfig = {
       id: 'propertyNames',
       title: 'Property Names',
       type: 'short-input',
-      placeholder: 'Comma-separated, e.g. Length, Width (default: all)',
-      condition: { field: 'operation', value: AEC_PROPERTY_NAMES_OPERATIONS },
+      placeholder:
+        'Comma-separated, e.g. Length, Width (default: all; Fusion: Custom or Base only)',
+      condition: {
+        field: 'operation',
+        value: [...AEC_PROPERTY_NAMES_OPERATIONS, 'mfg_get_component'],
+      },
     },
     {
       id: 'query',
       title: 'GraphQL Query',
       type: 'code',
       placeholder: 'query { hubs { results { id name } } }',
-      condition: { field: 'operation', value: 'aec_custom_query' },
-      required: { field: 'operation', value: 'aec_custom_query' },
+      condition: { field: 'operation', value: ['aec_custom_query', 'mfg_custom_query'] },
+      required: { field: 'operation', value: ['aec_custom_query', 'mfg_custom_query'] },
       wandConfig: {
         enabled: true,
         prompt:
-          'Write a GraphQL query for the Autodesk AEC Data Model API (POST /aec/graphql). Root queries include hubs, projects(hubId), elementGroupsByProject(projectId, filter, pagination), elementGroupsByFolder(projectId, folderId), elementsByElementGroup(elementGroupId, filter: {query}, pagination), elementsByProject(projectId, filter, pagination), elementAtTip(elementId), propertyDefinitionsByElementGroup(elementGroupId), distinctPropertyValuesInElementGroupByName(elementGroupId, name), and distinctPropertyValuesInElementGroupById(elementGroupId, propertyDefinitionId). Element fields include properties(filter: {names}), references { results { name value { id name } } }, and referencedBy(name: "Type"). A query may cost at most 1000 points, so keep page sizes and nested lists small. Lists return { pagination { cursor pageSize } results { ... } }. Return ONLY the GraphQL document.',
+          'Write a GraphQL query for whichever Autodesk API the request is about. Revit model data uses the Autodesk AEC Data Model API (POST /aec/graphql). Root queries include hubs, projects(hubId), elementGroupsByProject(projectId, filter, pagination), elementGroupsByFolder(projectId, folderId), elementsByElementGroup(elementGroupId, filter: {query}, pagination), elementsByProject(projectId, filter, pagination), elementAtTip(elementId), propertyDefinitionsByElementGroup(elementGroupId), distinctPropertyValuesInElementGroupByName(elementGroupId, name), and distinctPropertyValuesInElementGroupById(elementGroupId, propertyDefinitionId). Element fields include properties(filter: {names}), references { results { name value { id name } } }, and referencedBy(name: "Type"). A query may cost at most 1000 points, so keep page sizes and nested lists small. Lists return { pagination { cursor pageSize } results { ... } }. Fusion design data uses the Autodesk Manufacturing Data Model v3 API (POST /mfg/v3/graphql/public). Root queries include hubs, projects(hubId), foldersByProject(projectId), itemsByFolder(hubId, folderId), item(hubId, itemId), model(modelId), component(componentId), componentFromState(state), and searchByHub(hubId, searchCriteria: {query}). Component fields include allProperties, customProperties(filter: {names}), and baseProperties. v3 has no componentVersion: go item -> ... on DesignItem { tipRootModel { id component { id } } }. Names are Property objects: select name { value }. Lists return { pagination { cursor pageSize } results { ... } }. Return ONLY the GraphQL document.',
         placeholder: 'Describe the data you want...',
       },
     },
@@ -369,8 +384,8 @@ export const AutodeskDataModelBlock: BlockConfig = {
       title: 'Variables',
       type: 'code',
       language: 'json',
-      placeholder: '{\n  "elementGroupId": "..."\n}',
-      condition: { field: 'operation', value: 'aec_custom_query' },
+      placeholder: '{\n  "id": "..."\n}',
+      condition: { field: 'operation', value: ['aec_custom_query', 'mfg_custom_query'] },
       wandConfig: {
         enabled: true,
         prompt:
@@ -392,17 +407,6 @@ export const AutodeskDataModelBlock: BlockConfig = {
       title: 'All Regions',
       type: 'switch',
       condition: { field: 'operation', value: 'mfg_list_hubs' },
-    },
-    {
-      id: 'hubId',
-      title: 'Hub ID',
-      type: 'short-input',
-      placeholder: 'urn:adsk.ace:prod.scope:... (from List Hubs)',
-      condition: { field: 'operation', value: MFG_HUB_OPERATIONS },
-      required: {
-        field: 'operation',
-        value: ['mfg_list_projects', 'mfg_get_design', 'mfg_search'],
-      },
     },
     {
       id: 'searchQuery',
@@ -440,21 +444,6 @@ export const AutodeskDataModelBlock: BlockConfig = {
       value: () => '',
       condition: { field: 'operation', value: 'mfg_list_projects' },
       mode: 'advanced',
-    },
-    {
-      id: 'projectId',
-      title: 'Project ID',
-      type: 'short-input',
-      placeholder: 'urn:adsk.workspace:prod.project:... (from List Projects)',
-      condition: { field: 'operation', value: MFG_FOLDER_OPERATIONS },
-      required: { field: 'operation', value: 'mfg_list_folders' },
-    },
-    {
-      id: 'folderId',
-      title: 'Folder ID',
-      type: 'short-input',
-      placeholder: 'urn:adsk.wipprod:fs.folder:... (empty for the top level)',
-      condition: { field: 'operation', value: MFG_FOLDER_OPERATIONS },
     },
     {
       id: 'itemName',
@@ -504,14 +493,6 @@ export const AutodeskDataModelBlock: BlockConfig = {
       ],
       value: () => '',
       condition: { field: 'operation', value: 'mfg_get_component' },
-    },
-    {
-      id: 'propertyNames',
-      title: 'Property Names',
-      type: 'short-input',
-      placeholder: 'Comma-separated, e.g. ERP ID (Custom or Base only)',
-      condition: { field: 'operation', value: 'mfg_get_component' },
-      mode: 'advanced',
     },
     {
       id: 'componentState',
@@ -571,35 +552,6 @@ export const AutodeskDataModelBlock: BlockConfig = {
       mode: 'advanced',
     },
     {
-      id: 'query',
-      title: 'GraphQL Query',
-      type: 'code',
-      placeholder: 'query { hubs { results { id name } } }',
-      condition: { field: 'operation', value: 'mfg_custom_query' },
-      required: { field: 'operation', value: 'mfg_custom_query' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a GraphQL query for the Autodesk Manufacturing Data Model v3 API (POST /mfg/v3/graphql/public). Root queries include hubs, projects(hubId), foldersByProject(projectId), itemsByFolder(hubId, folderId), item(hubId, itemId), model(modelId), component(componentId), componentFromState(state), and searchByHub(hubId, searchCriteria: {query}). Component fields include allProperties, customProperties(filter: {names}), and baseProperties. v3 has no componentVersion: go item -> ... on DesignItem { tipRootModel { id component { id } } }. Names are Property objects: select name { value }. Lists return { pagination { cursor pageSize } results { ... } }. Return ONLY the GraphQL document.',
-        placeholder: 'Describe the data you want...',
-      },
-    },
-    {
-      id: 'variables',
-      title: 'Variables',
-      type: 'code',
-      language: 'json',
-      placeholder: '{\n  "modelId": "..."\n}',
-      condition: { field: 'operation', value: 'mfg_custom_query' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the GraphQL variables JSON object for the query. Return ONLY the JSON object.',
-        placeholder: 'Describe the variable values...',
-        generationType: 'json-object',
-      },
-    },
-    {
       id: 'limit',
       title: 'Page Size',
       type: 'short-input',
@@ -621,16 +573,8 @@ export const AutodeskDataModelBlock: BlockConfig = {
       type: 'dropdown',
       options: AEC_REGION_DROPDOWN_OPTIONS,
       value: () => '',
-      condition: { field: 'operation', value: AEC_OPERATIONS },
-      mode: 'advanced',
-    },
-    {
-      id: 'region',
-      title: 'Region',
-      type: 'dropdown',
-      options: MFG_REGION_DROPDOWN_OPTIONS,
-      value: () => '',
-      condition: { field: 'operation', value: MFG_OPERATIONS },
+      description: 'Fusion data is served only in US, IND, and DEU.',
+      condition: { field: 'operation', value: [...AEC_OPERATIONS, ...MFG_OPERATIONS] },
       mode: 'advanced',
     },
   ],

@@ -44,8 +44,9 @@ const QUERY = `query GetAssembly($modelId: ID!, $depth: Int, $pagination: Pagina
 }`
 
 function parseDepth(value: unknown): number | undefined {
-  if (value === undefined || value === null || value === '') return undefined
-  const depth = typeof value === 'number' ? value : Number(value)
+  const text = typeof value === 'string' ? value.trim() : value
+  if (text === undefined || text === null || text === '') return undefined
+  const depth = typeof text === 'number' ? text : Number(text)
   if (!Number.isSafeInteger(depth) || depth < 0) {
     throw new Error('depth must be a whole number of 0 or more')
   }
