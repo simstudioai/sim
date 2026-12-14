@@ -21,7 +21,7 @@ export const jamfGetMobileDeviceTool: ToolConfig<
   id: 'jamf_get_mobile_device',
   name: 'Jamf Get Mobile Device',
   description:
-    'Read the inventory record of one iPhone, iPad, Apple TV, or Vision Pro: its details, hardware, and assigned person, plus any other sections asked for',
+    'Read the inventory record of one iPhone, iPad, Apple TV, or Vision Pro: its details, hardware, and assigned person, or the sections asked for',
   version: '1.0.0',
   effect: 'read',
   errorExtractor: ErrorExtractorId.JAMF_ERRORS,

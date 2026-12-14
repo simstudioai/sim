@@ -659,7 +659,7 @@ Return ONLY the filter.`,
       id: 'sections',
       title: 'Sections',
       description:
-        'Inventory sections to return, separated by commas. By default you get GENERAL, HARDWARE, and USER_AND_LOCATION, plus OPERATING_SYSTEM for computers. Anything else, such as APPLICATIONS, SECURITY, or EXTENSION_ATTRIBUTES, comes back only when listed.',
+        'Inventory sections to return, separated by commas. By default you get GENERAL, HARDWARE, and USER_AND_LOCATION, plus OPERATING_SYSTEM for computers. Your list replaces that default, so keep GENERAL for the name and management ID. An extension attribute shown in another section needs that section listed too.',
       type: 'short-input',
       placeholder: 'GENERAL,HARDWARE,SECURITY',
       mode: 'advanced',
@@ -841,7 +841,7 @@ Return ONLY the filter.`,
     computers: {
       type: 'json',
       description:
-        'Computers (id, udid, general, hardware, operatingSystem, userAndLocation, plus any other requested section), or group members (id, name, serialNumber, macAddress)',
+        'Computers (id, udid, general, hardware, operatingSystem, userAndLocation; or the requested sections), or group members (id, name, serialNumber, macAddress)',
       condition: {
         field: 'operation',
         value: ['jamf_list_computers', 'jamf_list_computer_group_members'],
@@ -850,13 +850,13 @@ Return ONLY the filter.`,
     computer: {
       type: 'json',
       description:
-        'Computer record (id, udid, general, hardware, operatingSystem, userAndLocation, plus any other requested section)',
+        'Computer record (id, udid, general, hardware, operatingSystem, userAndLocation; or the requested sections)',
       condition: { field: 'operation', value: ['jamf_get_computer'] },
     },
     mobileDevices: {
       type: 'json',
       description:
-        'Mobile devices (mobileDeviceId, deviceType, general, hardware, userAndLocation, plus any other requested section), or group members (mobileDeviceId, managementId, displayName, serialNumber, model, osVersion, username, managed)',
+        'Mobile devices (mobileDeviceId, deviceType, general, hardware, userAndLocation; or the requested sections), or group members (mobileDeviceId, managementId, displayName, serialNumber, model, osVersion, username, managed)',
       condition: {
         field: 'operation',
         value: ['jamf_list_mobile_devices', 'jamf_list_mobile_device_group_members'],
@@ -865,7 +865,7 @@ Return ONLY the filter.`,
     mobileDevice: {
       type: 'json',
       description:
-        'Mobile device record (mobileDeviceId, deviceType, general, hardware, userAndLocation, plus any other requested section)',
+        'Mobile device record (mobileDeviceId, deviceType, general, hardware, userAndLocation; or the requested sections)',
       condition: {
         field: 'operation',
         value: ['jamf_get_mobile_device'],

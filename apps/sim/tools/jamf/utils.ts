@@ -309,7 +309,7 @@ export const jamfComputerSectionsParam = {
     required: false,
     visibility: 'user-or-llm',
     description:
-      'Comma-separated inventory sections to return. Default: GENERAL,HARDWARE,OPERATING_SYSTEM,USER_AND_LOCATION. Anything else, such as APPLICATIONS, SECURITY, DISK_ENCRYPTION, LOCAL_USER_ACCOUNTS, GROUP_MEMBERSHIPS, or EXTENSION_ATTRIBUTES, is returned only when listed',
+      'Comma-separated inventory sections to return, in place of the default. Default: GENERAL,HARDWARE,OPERATING_SYSTEM,USER_AND_LOCATION. Anything else, such as APPLICATIONS, SECURITY, DISK_ENCRYPTION, LOCAL_USER_ACCOUNTS, GROUP_MEMBERSHIPS, or EXTENSION_ATTRIBUTES, is returned only when listed. Keep GENERAL in the list for the name and management ID. An extension attribute shown in another section needs that section listed too',
   },
 } as const satisfies ToolConfig['params']
 
@@ -344,7 +344,7 @@ export const jamfMobileDeviceSectionsParam = {
     required: false,
     visibility: 'user-or-llm',
     description:
-      'Comma-separated inventory sections to return. Default: GENERAL,HARDWARE,USER_AND_LOCATION. Anything else, such as APPLICATIONS, SECURITY, PROFILES, CERTIFICATES, GROUPS, or EXTENSION_ATTRIBUTES, is returned only when listed',
+      'Comma-separated inventory sections to return, in place of the default. Default: GENERAL,HARDWARE,USER_AND_LOCATION. Anything else, such as APPLICATIONS, SECURITY, PROFILES, CERTIFICATES, GROUPS, or EXTENSION_ATTRIBUTES, is returned only when listed. Keep GENERAL in the list for the name and management ID. An extension attribute shown in another section needs that section listed too',
   },
 } as const satisfies ToolConfig['params']
 
@@ -362,7 +362,7 @@ export function jamfRequestedSections(
 ): Record<string, unknown> {
   if (sections.includes('EXTENSION_ATTRIBUTES')) return device
   return Object.fromEntries(
-    Object.entries(device).map(([key, section]) => [
+    Object.entries(omit(device, ['extensionAttributes'])).map(([key, section]) => [
       key,
       isRecordLike(section) ? omit(section, ['extensionAttributes']) : section,
     ])

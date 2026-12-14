@@ -126,10 +126,13 @@ describe.each([
   const read = async (sections?: string) => {
     const general = { name: 'Mac', extensionAttributes: [{ name: 'Salary band' }] }
     const transform = tool.transformResponse as ToolConfig['transformResponse']
-    return transform?.(Response.json(reply({ mobileDeviceId: '7', general })), {
-      ...params,
-      sections,
-    })
+    return transform?.(
+      Response.json(reply({ mobileDeviceId: '7', general, extensionAttributes: ['x'] })),
+      {
+        ...params,
+        sections,
+      }
+    )
   }
 
   it('asks for a small set by default, and for more only when told to', () => {
@@ -142,7 +145,10 @@ describe.each([
   })
 
   it('returns extension attributes only when their section is asked for', async () => {
-    expect(await read()).toHaveProperty(`output.${output}.general`, { name: 'Mac' })
+    expect(await read()).toHaveProperty(`output.${output}`, {
+      mobileDeviceId: '7',
+      general: { name: 'Mac' },
+    })
     expect(await read('general,extension_attributes')).toHaveProperty(
       `output.${output}.general.extensionAttributes`,
       [{ name: 'Salary band' }]

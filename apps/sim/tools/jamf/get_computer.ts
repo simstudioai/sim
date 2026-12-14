@@ -18,7 +18,7 @@ export const jamfGetComputerTool: ToolConfig<JamfGetComputerParams, JamfGetCompu
   id: 'jamf_get_computer',
   name: 'Jamf Get Computer',
   description:
-    'Read the inventory record of one Mac: its details, hardware, operating system, and assigned person, plus any other sections asked for',
+    'Read the inventory record of one Mac: its details, hardware, operating system, and assigned person, or the sections asked for',
   version: '1.0.0',
   effect: 'read',
   errorExtractor: ErrorExtractorId.JAMF_ERRORS,
