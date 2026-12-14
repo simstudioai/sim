@@ -152,8 +152,9 @@ export async function billUndeliveredFalAICost(
 }
 
 /**
- * Writes a fal request's one settlement row to the usage ledger. A charge that outlives the run's billing period
- * bills the payer's current period, since the ended one may already be closed and invoiced.
+ * Writes a fal request's one settlement row to the usage ledger. A charge that outlives the run's
+ * billing period bills the payer's current period, since the ended one may already be closed and
+ * invoiced.
  */
 async function recordFalAICharge(
   ledger: FalAICostSettlementPayload['ledger'],
