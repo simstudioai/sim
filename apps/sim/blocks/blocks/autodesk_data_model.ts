@@ -34,6 +34,7 @@ const MFG_TOOL_BY_OPERATION: Record<string, string> = {
   mfg_custom_query: 'autodesk_manufacturing_data_model_custom_query',
 }
 
+const TOOL_BY_OPERATION = { ...AEC_TOOL_BY_OPERATION, ...MFG_TOOL_BY_OPERATION }
 const AEC_OPERATIONS = Object.keys(AEC_TOOL_BY_OPERATION)
 const MFG_OPERATIONS = Object.keys(MFG_TOOL_BY_OPERATION)
 
@@ -634,18 +635,42 @@ export const AutodeskDataModelBlock: BlockConfig = {
     },
   ],
   tools: {
-    access: [...Object.values(AEC_TOOL_BY_OPERATION), ...Object.values(MFG_TOOL_BY_OPERATION)],
+    access: [
+      'autodesk_aec_data_model_list_hubs',
+      'autodesk_aec_data_model_list_projects',
+      'autodesk_aec_data_model_list_element_groups',
+      'autodesk_aec_data_model_query_elements',
+      'autodesk_aec_data_model_query_project_elements',
+      'autodesk_aec_data_model_get_element',
+      'autodesk_aec_data_model_list_referencing_elements',
+      'autodesk_aec_data_model_list_property_definitions',
+      'autodesk_aec_data_model_get_distinct_property_values',
+      'autodesk_aec_data_model_get_distinct_property_values_by_id',
+      'autodesk_aec_data_model_custom_query',
+      'autodesk_manufacturing_data_model_list_hubs',
+      'autodesk_manufacturing_data_model_list_projects',
+      'autodesk_manufacturing_data_model_list_folders',
+      'autodesk_manufacturing_data_model_list_items',
+      'autodesk_manufacturing_data_model_get_design',
+      'autodesk_manufacturing_data_model_get_component',
+      'autodesk_manufacturing_data_model_get_bom',
+      'autodesk_manufacturing_data_model_get_assembly',
+      'autodesk_manufacturing_data_model_get_physical_properties',
+      'autodesk_manufacturing_data_model_search',
+      'autodesk_manufacturing_data_model_custom_query',
+    ],
     config: {
       tool: (params) => {
         const operation = String(params.operation)
-        if (Object.hasOwn(AEC_TOOL_BY_OPERATION, operation)) return AEC_TOOL_BY_OPERATION[operation]
-        if (Object.hasOwn(MFG_TOOL_BY_OPERATION, operation)) return MFG_TOOL_BY_OPERATION[operation]
-        throw new Error(`Unknown Autodesk Data Model operation: ${operation}`)
+        if (!Object.hasOwn(TOOL_BY_OPERATION, operation)) {
+          throw new Error(`Unknown Autodesk Data Model operation: ${operation}`)
+        }
+        return TOOL_BY_OPERATION[operation]
       },
       params: (params, context) => {
         const operation = mapperOperation(params, context)
-        if (Object.hasOwn(AEC_TOOL_BY_OPERATION, operation)) return mapAecParams(params)
-        if (Object.hasOwn(MFG_TOOL_BY_OPERATION, operation)) return mapMfgParams(params)
+        if (AEC_OPERATIONS.includes(operation)) return mapAecParams(params)
+        if (MFG_OPERATIONS.includes(operation)) return mapMfgParams(params)
         return {}
       },
     },

@@ -1,6 +1,6 @@
 import { AutodeskIcon } from '@/components/icons'
 import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
-import type { BlockConfig, BlockToolParamsContext } from '@/blocks/types'
+import type { BlockConfig, BlockToolParamsContext, OutputCondition } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   blockFieldOrToolArg,
@@ -95,6 +95,7 @@ const REQUIRED_ITEM_OPERATIONS = [
   'copy_version',
 ]
 const PAGED_OPERATIONS = ['list_projects', 'list_folder_contents', 'list_item_versions']
+const PAGE_NUMBER_OPERATIONS = [...PAGED_OPERATIONS, 'search_folder']
 const FILTER_OPERATIONS = [
   'list_hubs',
   'list_projects',
@@ -216,17 +217,25 @@ const TIMESTAMP_WAND = {
 } as const
 
 /** Issue, RFI, submittal, sheet, and admin operations, run by the `autodesk_forma_*` tools. */
-const FORMA_OPERATIONS = [
-  ...ISSUE_OPERATIONS,
-  ...RFI_OPERATIONS,
-  ...SUBMITTAL_OPERATIONS,
-  ...SHEET_OPERATIONS,
-  ...ACCOUNT_OPERATIONS,
-  'list_project_users',
-]
+const FORMA_OPERATIONS = [...FORMA_PROJECT_OPERATIONS, ...ACCOUNT_OPERATIONS]
 
-const DOCS_OPERATION_SET = new Set(DOCS_OPERATIONS)
-const FORMA_OPERATION_SET = new Set(FORMA_OPERATIONS)
+const FORMA_OUTPUT_CONDITION: OutputCondition = { field: 'operation', value: FORMA_OPERATIONS }
+
+const AUTODESK_FORMA_TRIGGER_IDS = [
+  'autodesk_docs_version_added',
+  'autodesk_docs_version_modified',
+  'autodesk_docs_version_deleted',
+  'autodesk_docs_version_moved',
+  'autodesk_docs_version_copied',
+  'autodesk_docs_folder_added',
+  'autodesk_docs_folder_modified',
+  'autodesk_docs_folder_moved',
+  'autodesk_docs_folder_deleted',
+  'autodesk_forma_issue_created',
+  'autodesk_forma_issue_updated',
+  'autodesk_forma_issue_deleted',
+  'autodesk_forma_issue_restored',
+]
 
 const DEFAULT_OPERATION = 'list_folder_contents'
 
@@ -249,12 +258,6 @@ function optionalNumber(value: unknown): number | undefined {
 
 function optionalString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
-}
-
-function optionalBoolean(value: unknown): boolean | undefined {
-  if (value === true || value === 'true') return true
-  if (value === false || value === 'false') return false
-  return undefined
 }
 
 /** The due-date field the active operation shows, collapsed onto the tools' shared `dueDate` param. */
@@ -295,10 +298,10 @@ function mapDocsParams(
     ...rest,
     pageNumber: optionalNumber(params.pageNumber),
     pageLimit: optionalNumber(params.pageLimit),
-    includeHidden: optionalBoolean(params.includeHidden),
-    excludeDeleted: optionalBoolean(params.excludeDeleted),
-    projectFilesOnly: optionalBoolean(params.projectFilesOnly),
-    includePathInProject: optionalBoolean(params.includePathInProject),
+    includeHidden: parseOptionalBooleanInput(params.includeHidden),
+    excludeDeleted: parseOptionalBooleanInput(params.excludeDeleted),
+    projectFilesOnly: parseOptionalBooleanInput(params.projectFilesOnly),
+    includePathInProject: parseOptionalBooleanInput(params.includePathInProject),
   }
   if (operation === 'create_folder') {
     result.parentFolderId = blockFieldOrToolArg(context, folderId, params.parentFolderId)
@@ -850,7 +853,7 @@ export const AutodeskFormaBlock: BlockConfig = {
       type: 'short-input',
       placeholder: '0 (search: 0 to 49)',
       mode: 'advanced',
-      condition: { field: 'operation', value: [...PAGED_OPERATIONS, 'search_folder'] },
+      condition: { field: 'operation', value: PAGE_NUMBER_OPERATIONS },
     },
     {
       id: 'pageLimit',
@@ -1770,19 +1773,7 @@ export const AutodeskFormaBlock: BlockConfig = {
       condition: { field: 'operation', value: REGION_OPERATIONS },
       mode: 'advanced',
     },
-    ...getTrigger('autodesk_docs_version_added').subBlocks,
-    ...getTrigger('autodesk_docs_version_modified').subBlocks,
-    ...getTrigger('autodesk_docs_version_deleted').subBlocks,
-    ...getTrigger('autodesk_docs_version_moved').subBlocks,
-    ...getTrigger('autodesk_docs_version_copied').subBlocks,
-    ...getTrigger('autodesk_docs_folder_added').subBlocks,
-    ...getTrigger('autodesk_docs_folder_modified').subBlocks,
-    ...getTrigger('autodesk_docs_folder_moved').subBlocks,
-    ...getTrigger('autodesk_docs_folder_deleted').subBlocks,
-    ...getTrigger('autodesk_forma_issue_created').subBlocks,
-    ...getTrigger('autodesk_forma_issue_updated').subBlocks,
-    ...getTrigger('autodesk_forma_issue_deleted').subBlocks,
-    ...getTrigger('autodesk_forma_issue_restored').subBlocks,
+    ...AUTODESK_FORMA_TRIGGER_IDS.flatMap((triggerId) => getTrigger(triggerId).subBlocks),
   ],
   tools: {
     access: [
@@ -1838,18 +1829,15 @@ export const AutodeskFormaBlock: BlockConfig = {
     ],
     config: {
       tool: (params) => {
-        const operation =
-          typeof params.operation === 'string' && params.operation
-            ? params.operation
-            : DEFAULT_OPERATION
-        if (DOCS_OPERATION_SET.has(operation)) return `autodesk_docs_${operation}`
-        if (FORMA_OPERATION_SET.has(operation)) return `autodesk_forma_${operation}`
+        const operation = mapperOperation(params, undefined) || DEFAULT_OPERATION
+        if (DOCS_OPERATIONS.includes(operation)) return `autodesk_docs_${operation}`
+        if (FORMA_OPERATIONS.includes(operation)) return `autodesk_forma_${operation}`
         throw new Error(`Invalid Autodesk Forma operation: ${operation}`)
       },
       params: (params, context?: BlockToolParamsContext) => {
         const operation = mapperOperation(params, context) || DEFAULT_OPERATION
-        if (FORMA_OPERATION_SET.has(operation)) return mapFormaParams(params, context, operation)
-        if (DOCS_OPERATION_SET.has(operation)) return mapDocsParams(params, context, operation)
+        if (FORMA_OPERATIONS.includes(operation)) return mapFormaParams(params, context, operation)
+        if (DOCS_OPERATIONS.includes(operation)) return mapDocsParams(params, context, operation)
         return {}
       },
     },
@@ -2086,217 +2074,203 @@ export const AutodeskFormaBlock: BlockConfig = {
     hasMore: {
       type: 'boolean',
       description: 'Whether another page exists',
-      condition: { field: 'operation', value: [...PAGED_OPERATIONS, 'search_folder'] },
+      condition: { field: 'operation', value: PAGE_NUMBER_OPERATIONS },
     },
     nextPageNumber: {
       type: 'number',
       description: 'Page number to request next (null on the last page)',
-      condition: { field: 'operation', value: [...PAGED_OPERATIONS, 'search_folder'] },
+      condition: { field: 'operation', value: PAGE_NUMBER_OPERATIONS },
     },
     issues: {
       type: 'json',
       description:
         'Issues (id, displayId, title, description, status, issueSubtypeId, assignedTo, dueDate, customAttributes, placements, permittedStatuses, ...)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     issue: {
       type: 'json',
       description:
         'The issue (id, displayId, title, description, status, issueTypeId, issueSubtypeId, assignedTo, assignedToType, dueDate, customAttributes, ...)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     issueTypes: {
       type: 'json',
       description: 'Issue types (id, title, isActive, subtypes with id, title, code)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     attributeDefinitions: {
       type: 'json',
       description:
         'Issue custom attribute definitions (id, title, dataType, metadata.list.options)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     rootCauseCategories: {
       type: 'json',
       description: 'Root cause categories (id, title, isActive, rootCauses with id and title)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     comments: {
       type: 'json',
       description: 'Issue comments (id, body, createdAt, createdBy)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     comment: {
       type: 'json',
       description: 'The new comment (id, body, createdAt, createdBy)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     rfis: {
       type: 'json',
       description:
         'RFIs (id, customIdentifier, title, question, status, assignedTo, dueDate, officialResponse, priority, ...)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     rfi: {
       type: 'json',
       description:
         'The RFI (id, customIdentifier, title, question, status, workflowType, assignedTo, dueDate, officialResponse, ...)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     responses: {
       type: 'json',
       description: 'RFI responses (id, state, text, status, createdBy, onBehalf, createdAt, ...)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     draftResponses: {
       type: 'json',
       description: 'RFI draft responses (id, state, text, status, createdBy, createdAt, ...)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     rfiTypes: {
       type: 'json',
       description:
         'RFI types (id, name, wfType, status, isDefault, manager, projectReviewer, discipline, category, ...)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     user: {
       type: 'json',
       description: 'The signed-in user for RFIs (id, name, role)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     workflow: {
       type: 'json',
       description: 'RFI workflow (type, roles)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     defaultRfiType: {
       type: 'string',
       description: 'Default RFI type ID',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     createRfi: {
       type: 'json',
       description:
         'Statuses the user can create RFIs in per workflow (wfUS, wfEU), with required and permitted attributes',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     attributeMappings: {
       type: 'json',
       description:
         'Custom attribute mappings (id, attributeDefinitionId, mappedItemType, mappedItemId, order)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     id: {
       type: 'string',
       description: 'Autodesk ID of the signed-in user',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     isProjectAdmin: {
       type: 'boolean',
       description: 'Whether the user is a project admin',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     permissionLevels: {
       type: 'json',
       description: 'Issue permission levels (create, read, write)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     newIssue: {
       type: 'json',
       description:
         'What the user may set on a new issue (permittedStatuses, permittedAttributes, permittedActions)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     packages: {
       type: 'json',
       description: 'Submittal packages (id, identifier, title, specId, specIdentifier, ...)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     specs: {
       type: 'json',
       description: 'Submittal spec sections (id, identifier, title, ...)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     submittalItems: {
       type: 'json',
       description:
         'Submittal items (id, identifier, title, specIdentifier, stateId, statusId, ballInCourtUsers, dueDate, ...)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     submittalItem: {
       type: 'json',
       description:
         'The submittal item (id, identifier, title, description, stateId, statusId, ballInCourtUsers, dueDate, ...)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     sheets: {
       type: 'json',
       description: 'Sheets (id, number, title, versionSet, isCurrent, tags, viewable, ...)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     versionSets: {
       type: 'json',
       description: 'Version sets (id, name, issuanceDate, collection, ...)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     exportId: {
       type: 'string',
       description: 'Sheet export job ID',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     status: {
       type: 'string',
       description: 'Sheet export status: processing, successful, failed',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     signedUrl: {
       type: 'string',
       description: 'Download URL of the exported PDF (valid one hour)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     exportError: {
       type: 'json',
       description: 'Export failure (code, title, detail)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     users: {
       type: 'json',
       description:
         'Project members (id, autodeskId, email, name, companyName, roles, accessLevels, ...)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     companies: {
       type: 'json',
       description: 'Account companies (id, name, trade, addresses, erpId, ...)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     pagination: {
       type: 'json',
       description: 'Paging details (limit, offset, totalResults, nextUrl, previousUrl)',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
     nextOffset: {
       type: 'number',
       description: 'Offset of the next page, or null on the last',
-      condition: { field: 'operation', value: FORMA_OPERATIONS },
+      condition: FORMA_OUTPUT_CONDITION,
     },
   },
   triggers: {
     enabled: true,
-    available: [
-      'autodesk_docs_version_added',
-      'autodesk_docs_version_modified',
-      'autodesk_docs_version_deleted',
-      'autodesk_docs_version_moved',
-      'autodesk_docs_version_copied',
-      'autodesk_docs_folder_added',
-      'autodesk_docs_folder_modified',
-      'autodesk_docs_folder_moved',
-      'autodesk_docs_folder_deleted',
-      'autodesk_forma_issue_created',
-      'autodesk_forma_issue_updated',
-      'autodesk_forma_issue_deleted',
-      'autodesk_forma_issue_restored',
-    ],
+    available: [...AUTODESK_FORMA_TRIGGER_IDS],
   },
 }

@@ -72,46 +72,6 @@ const USER_OR_APP_CREDENTIAL_OPERATIONS = [
   ...DESIGN_AUTOMATION_WORK_ITEM_OPERATIONS,
 ]
 
-const TOOL_BY_OPERATION: Record<string, string> = {
-  list_buckets: 'autodesk_oss_list_buckets',
-  create_bucket: 'autodesk_oss_create_bucket',
-  get_bucket: 'autodesk_oss_get_bucket',
-  delete_bucket: 'autodesk_oss_delete_bucket',
-  list_objects: 'autodesk_oss_list_objects',
-  get_object: 'autodesk_oss_get_object',
-  upload_object: 'autodesk_oss_upload_object',
-  download_object: 'autodesk_oss_download_object',
-  delete_object: 'autodesk_oss_delete_object',
-  copy_object: 'autodesk_oss_copy_object',
-  create_signed_url: 'autodesk_oss_create_signed_url',
-  translate: 'autodesk_model_derivative_translate',
-  get_manifest: 'autodesk_model_derivative_get_manifest',
-  list_model_views: 'autodesk_model_derivative_list_model_views',
-  get_object_tree: 'autodesk_model_derivative_get_object_tree',
-  get_properties: 'autodesk_model_derivative_get_properties',
-  query_properties: 'autodesk_model_derivative_query_properties',
-  get_thumbnail: 'autodesk_model_derivative_get_thumbnail',
-  check_derivative: 'autodesk_model_derivative_check_derivative',
-  download_derivative: 'autodesk_model_derivative_download_derivative',
-  specify_references: 'autodesk_model_derivative_specify_references',
-  delete_manifest: 'autodesk_model_derivative_delete_manifest',
-  list_formats: 'autodesk_model_derivative_list_formats',
-  list_engines: 'autodesk_design_automation_list_engines',
-  get_engine: 'autodesk_design_automation_get_engine',
-  list_activities: 'autodesk_design_automation_list_activities',
-  get_activity: 'autodesk_design_automation_get_activity',
-  list_activity_aliases: 'autodesk_design_automation_list_activity_aliases',
-  list_activity_versions: 'autodesk_design_automation_list_activity_versions',
-  list_app_bundles: 'autodesk_design_automation_list_app_bundles',
-  get_nickname: 'autodesk_design_automation_get_nickname',
-  get_service_limits: 'autodesk_design_automation_get_service_limits',
-  run_work_item: 'autodesk_design_automation_run_work_item',
-  get_work_item: 'autodesk_design_automation_get_work_item',
-  get_work_item_report: 'autodesk_design_automation_get_work_item_report',
-  get_work_items_status: 'autodesk_design_automation_get_work_items_status',
-  cancel_work_item: 'autodesk_design_automation_cancel_work_item',
-}
-
 const OSS_BUCKET_OPERATIONS = [
   'get_bucket',
   'delete_bucket',
@@ -123,6 +83,7 @@ const OSS_BUCKET_OPERATIONS = [
   'copy_object',
   'create_signed_url',
 ]
+const BUCKET_KEY_OPERATIONS = [...OSS_BUCKET_OPERATIONS, 'create_bucket']
 const OSS_OBJECT_KEY_REQUIRED_OPERATIONS = [
   'get_object',
   'download_object',
@@ -179,7 +140,7 @@ function optionalNumber(value: unknown): number | undefined {
   return Number(value)
 }
 
-function optionalString(value: unknown): string | undefined {
+function nonBlankString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value : undefined
 }
 
@@ -190,14 +151,14 @@ function mapOssParams(params: Record<string, unknown>, operation: string) {
   return {
     ...rest,
     ...(normalizedFile ? { file: normalizedFile } : {}),
-    region: optionalString(params.region),
+    region: nonBlankString(params.region),
     limit: optionalNumber(params.limit),
-    startAt: optionalString(params.startAt),
-    beginsWith: optionalString(params.beginsWith),
-    objectKey: optionalString(params.objectKey),
-    with: optionalString(params.with),
+    startAt: nonBlankString(params.startAt),
+    beginsWith: nonBlankString(params.beginsWith),
+    objectKey: nonBlankString(params.objectKey),
+    with: nonBlankString(params.with),
     minutesExpiration: optionalNumber(params.minutesExpiration),
-    fileName: optionalString(params.fileName),
+    fileName: nonBlankString(params.fileName),
   }
 }
 
@@ -207,29 +168,29 @@ function mapModelDerivativeParams(
   context: BlockToolParamsContext | undefined
 ) {
   return {
-    region: optionalString(params.region),
+    region: nonBlankString(params.region),
     modelGuid:
       operation === 'translate'
-        ? (optionalString(params.objModelGuid) ??
-          toolCallArg(context, optionalString(params.modelGuid)))
-        : optionalString(params.modelGuid),
+        ? (nonBlankString(params.objModelGuid) ??
+          toolCallArg(context, nonBlankString(params.modelGuid)))
+        : nonBlankString(params.modelGuid),
     objectIds: params.objectIds === '' ? undefined : params.objectIds,
     thumbnailSize: optionalNumber(params.thumbnailSize),
     exportColor: parseOptionalBooleanInput(params.exportColor),
     tolerance: optionalNumber(params.tolerance),
-    unit: optionalString(params.unit),
-    exportSettingName: optionalString(params.exportSettingName),
-    rootFilename: optionalString(params.rootFilename),
-    webhookWorkflow: optionalString(params.webhookWorkflow),
+    unit: nonBlankString(params.unit),
+    exportSettingName: nonBlankString(params.exportSettingName),
+    rootFilename: nonBlankString(params.rootFilename),
+    webhookWorkflow: nonBlankString(params.webhookWorkflow),
     objectId: optionalNumber(params.objectId),
     offset: optionalNumber(params.offset),
     limit: optionalNumber(params.limit),
     width: optionalNumber(params.width),
-    fileName: optionalString(params.fileName),
+    fileName: nonBlankString(params.fileName),
     filename:
       operation === 'specify_references'
-        ? (optionalString(params.topFilename) ??
-          toolCallArg(context, optionalString(params.filename)))
+        ? (nonBlankString(params.topFilename) ??
+          toolCallArg(context, nonBlankString(params.filename)))
         : undefined,
   }
 }
@@ -456,8 +417,8 @@ export const AutodeskPlatformServicesBlock: BlockConfig = {
       title: 'Bucket Key',
       type: 'short-input',
       placeholder: 'e.g., acme-models-2026',
-      condition: { field: 'operation', value: [...OSS_BUCKET_OPERATIONS, 'create_bucket'] },
-      required: { field: 'operation', value: [...OSS_BUCKET_OPERATIONS, 'create_bucket'] },
+      condition: { field: 'operation', value: BUCKET_KEY_OPERATIONS },
+      required: { field: 'operation', value: BUCKET_KEY_OPERATIONS },
     },
     {
       id: 'policyKey',
@@ -1121,18 +1082,21 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
     config: {
       tool: (params) => {
         const operation = String(params.operation)
-        if (!Object.hasOwn(TOOL_BY_OPERATION, operation)) {
-          throw new Error(`Unknown Autodesk Platform Services operation: ${operation}`)
+        if (OSS_OPERATIONS.includes(operation)) return `autodesk_oss_${operation}`
+        if (MODEL_DERIVATIVE_OPERATIONS.includes(operation)) {
+          return `autodesk_model_derivative_${operation}`
         }
-        return TOOL_BY_OPERATION[operation]
+        if (DESIGN_AUTOMATION_OPERATIONS.includes(operation)) {
+          return `autodesk_design_automation_${operation}`
+        }
+        throw new Error(`Unknown Autodesk Platform Services operation: ${operation}`)
       },
       params: (params, context?: BlockToolParamsContext) => {
         const operation = mapperOperation(params, context)
-        const mapped = mapFamilyParams(params, operation, context)
-        if (APP_CREDENTIAL_OPERATIONS.includes(operation)) {
-          return { ...mapped, oauthCredential: params.appCredential, appCredential: undefined }
-        }
-        return { ...mapped, appCredential: undefined }
+        const mapped = { ...mapFamilyParams(params, operation, context), appCredential: undefined }
+        return APP_CREDENTIAL_OPERATIONS.includes(operation)
+          ? { ...mapped, oauthCredential: params.appCredential }
+          : mapped
       },
     },
   },
