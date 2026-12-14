@@ -17,14 +17,18 @@ import {
   readResponseTextWithLimit,
 } from '@/lib/core/utils/stream-limits'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import { microsoftGraphUrl, microsoftOAuthEndpoints } from '@/lib/credentials/microsoft-endpoints'
+import {
+  microsoftConfigurationError,
+  microsoftGraphUrl,
+  microsoftOAuthEndpoints,
+} from '@/lib/credentials/microsoft-endpoints'
 import { createApolloProvider } from '@/lib/oauth/apollo'
 import { exchangeAtlassianAuthorizationCode } from '@/lib/oauth/atlassian-token'
 import { getAutodeskUserInfo } from '@/lib/oauth/autodesk.server'
 import { getDocusignOAuthUrl } from '@/lib/oauth/docusign'
 import { createGitHubRepositoriesProvider } from '@/lib/oauth/github-repositories'
 import { createGreenhouseProvider } from '@/lib/oauth/greenhouse'
-import { getMicrosoftUserInfoFromIdToken } from '@/lib/oauth/microsoft'
+import { getMicrosoftUserInfoFromIdToken, isMicrosoftProvider } from '@/lib/oauth/microsoft'
 import {
   assertMicrosoftDataverseLegacyOAuthCallbackScopes,
   bindMicrosoftDataverseEnvironmentToUserInfo,
@@ -185,12 +189,15 @@ function salesforceConnector(providerId: string, loginHost: string): GenericOAut
 }
 
 /**
- * Whether Microsoft member connections are configured. Their entries are dropped otherwise, so the
- * deployment's Microsoft cloud and tenant are resolved only when they are: a mistyped
- * `MICROSOFT_CLOUD` or `MICROSOFT_TENANT_ID` then fails Microsoft connections, not every sign-in.
+ * Whether Microsoft member connections can be offered: a client is configured and the deployment's
+ * Microsoft cloud and tenant are valid. Their entries are dropped otherwise, so a mistyped
+ * `MICROSOFT_CLOUD` or `MICROSOFT_TENANT_ID` switches off Microsoft, not every sign-in method.
  */
 function isMicrosoftClientConfigured(): boolean {
-  return Boolean(env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET)
+  return (
+    Boolean(env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET) &&
+    microsoftConfigurationError() === null
+  )
 }
 
 function microsoftProviderEndpoints(
@@ -3100,7 +3107,16 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
     },
   ]
 
+  const microsoftError =
+    env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET ? microsoftConfigurationError() : null
+  if (microsoftError) {
+    logger.error('Microsoft settings are invalid; Microsoft connections are off', {
+      reason: microsoftError,
+    })
+  }
   return providers.filter(
-    ({ providerId }) => inspectConfiguredOAuthClient(providerId).state === 'ready'
+    ({ providerId }) =>
+      inspectConfiguredOAuthClient(providerId).state === 'ready' &&
+      !(microsoftError && isMicrosoftProvider(providerId))
   )
 }

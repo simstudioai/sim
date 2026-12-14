@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@sim/utils/errors'
 import { env } from '@/lib/core/config/env'
 import {
   MICROSOFT_CLOUD_IDS,
@@ -44,6 +45,21 @@ function getDeploymentMicrosoftTenant(): string | undefined {
     )
   }
   return configured
+}
+
+/**
+ * Why the deployment's Microsoft settings are unusable, or `null` when they are valid. Sign-in
+ * setup checks this so a mistyped cloud or tenant switches off Microsoft alone, not every other
+ * sign-in method.
+ */
+export function microsoftConfigurationError(): string | null {
+  try {
+    getDeploymentMicrosoftCloud()
+    getDeploymentMicrosoftTenant()
+    return null
+  } catch (error) {
+    return getErrorMessage(error)
+  }
 }
 
 /** The Entra sign-in origin of the deployment's cloud, such as `https://login.microsoftonline.us`. */
@@ -126,6 +142,7 @@ export function microsoftOidcUserInfoUrl(): string {
  * sign-in, which would send a national-cloud token out of its cloud, and Sim does not replace it.
  */
 export function microsoftSignInProviderOptions(): { tenantId?: string } | null {
+  if (microsoftConfigurationError() !== null) return null
   if (getDeploymentMicrosoftCloud() !== 'global') return null
   const tenant = getDeploymentMicrosoftTenant()
   return tenant ? { tenantId: tenant } : {}

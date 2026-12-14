@@ -4,6 +4,7 @@
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildConnectorProviders } from '@/lib/auth/connectors/providers'
+import { isMicrosoftProvider } from '@/lib/oauth/microsoft'
 
 describe('a mistyped Microsoft cloud', () => {
   afterEach(resetEnvMock)
@@ -18,13 +19,17 @@ describe('a mistyped Microsoft cloud', () => {
     expect(() => buildConnectorProviders()).not.toThrow()
   })
 
-  it('fails loudly once a Microsoft client is configured', () => {
+  it('switches off only Microsoft when a Microsoft client is configured', () => {
     setEnv({
       NEXT_PUBLIC_APP_URL: 'https://sim.example.com',
       MICROSOFT_CLIENT_ID: 'client',
       MICROSOFT_CLIENT_SECRET: 'secret',
       MICROSOFT_CLOUD: 'gcc-high',
     })
-    expect(() => buildConnectorProviders()).toThrow('MICROSOFT_CLOUD must be one of')
+    const providerIds = buildConnectorProviders().map(({ providerId }) => providerId)
+    expect(providerIds.some(isMicrosoftProvider)).toBe(false)
+
+    setEnv({ MICROSOFT_CLOUD: 'usgov' })
+    expect(buildConnectorProviders().map(({ providerId }) => providerId)).toContain('outlook')
   })
 })
