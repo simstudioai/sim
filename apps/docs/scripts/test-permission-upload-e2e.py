@@ -53,6 +53,7 @@ class ImportFixture(BaseHTTPRequestHandler):
             return self.reply(401, {})
         payload = json.loads(raw)
         if self.path == DISCOVERY:
+            assert self.command == "POST"
             assert payload["sourceId"] == "source-fixture" and payload["expectedRevision"] == 17
             if state["scenario"] == "retry" and state["creates"] and not state.get("throttled"):
                 state["throttled"] = True
@@ -67,6 +68,7 @@ class ImportFixture(BaseHTTPRequestHandler):
         if state["scenario"] == "record-bound" and self.command == "POST":
             assert state["ready"] and payload["discoveryId"] == ("initial" if self.path == PREFIX else "final")
         if self.path == PREFIX:
+            assert self.command == "POST"
             state["creates"] += 1
             if state["scenario"] == "redirect":
                 self.send_response(307)
@@ -77,7 +79,6 @@ class ImportFixture(BaseHTTPRequestHandler):
                 return self.reply(429, {}, {"Retry-After": "1"})
             if state["scenario"] == "create-unavailable":
                 return self.reply(503, {"error": {"message": TOKEN}})
-            assert self.command == "POST"
             assert payload["provider"] == "gitlab" and payload["expectedRevision"] == 17
             state["manifest"] = payload
             return self.reply(201, {"data": {"id": "import-fixture", "expiresAt": "2099-01-01T00:00:00Z"}})
@@ -116,6 +117,7 @@ class ImportFixture(BaseHTTPRequestHandler):
                 return
             return self.reply(200, {"data": {"nextPart": number + 1}})
         if self.path == PREFIX + "/import-fixture/complete":
+            assert self.command == "POST"
             state["completes"] += 1
             assert payload == ({"discoveryId": "final"} if state["scenario"] == "record-bound" else {})
             assert len(state["parts"]) == sum(state["manifest"][key]["parts"] for key in state["rows"])
