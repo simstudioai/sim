@@ -16,6 +16,11 @@ import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { resolveSsoProviderContract } from '@/lib/api/contracts/auth'
 import { client } from '@/lib/auth/client'
+import {
+  ACCESS_RESTRICTED_ERROR_CODE,
+  ACCESS_RESTRICTED_MESSAGE,
+  isAccessRestrictedRedirect,
+} from '@/lib/auth/constants'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
 import { captureClientEvent } from '@/lib/posthog/client'
@@ -64,11 +69,14 @@ interface SSOFormProps {
 
 export default function SSOForm({ registrationDisabled, emailPasswordEnabled }: SSOFormProps) {
   const searchParams = useSearchParams()
-  const errorCode = searchParams?.get('error') ?? null
+  /** The callback appends its own `error` after the generic one the sign-in was started with. */
+  const errorCode = searchParams?.getAll('error').at(-1) ?? null
   const initialError = errorCode
     ? Object.hasOwn(SSO_ERROR_MESSAGES, errorCode)
       ? SSO_ERROR_MESSAGES[errorCode as keyof typeof SSO_ERROR_MESSAGES]
-      : 'Failed to sign in with SSO. Try again.'
+      : isAccessRestrictedRedirect(errorCode)
+        ? ACCESS_RESTRICTED_MESSAGE
+        : 'Failed to sign in with SSO. Try again.'
     : null
 
   return (
@@ -184,7 +192,11 @@ function SSOFormContent({
 
       if (!result || result.error) {
         logger.error('SSO sign-in failed', { error: result?.error, email: emailValue })
-        setFormError(SSO_SIGN_IN_ERROR)
+        setFormError(
+          result?.error?.code === ACCESS_RESTRICTED_ERROR_CODE
+            ? ACCESS_RESTRICTED_MESSAGE
+            : SSO_SIGN_IN_ERROR
+        )
       }
     } catch (err) {
       logger.error('SSO sign-in failed', { error: err, email: emailValue })
