@@ -87,3 +87,37 @@ export function microsoftOAuthEndpoints(fallback: 'common' | 'organizations'): {
     tokenUrl: `${authority}/oauth2/v2.0/token`,
   }
 }
+
+/**
+ * The `iss` of a v2.0 ID token Entra issues to a user of tenant `tenantId` in the deployment's
+ * cloud, as each cloud's OpenID configuration publishes it (`<login origin>/{tenantid}/v2.0`).
+ */
+export function microsoftIdTokenIssuer(tenantId: string): string {
+  return `${microsoftLoginOrigin()}/${tenantId}/v2.0`
+}
+
+/** The signing keys of the deployment cloud's identity platform, for every tenant in it. */
+export function microsoftJwksUrl(): string {
+  return `${microsoftLoginOrigin()}/common/discovery/v2.0/keys`
+}
+
+/**
+ * The OpenID Connect userinfo endpoint, served by the deployment cloud's Microsoft Graph, which
+ * accepts only that cloud's access tokens.
+ */
+export function microsoftOidcUserInfoUrl(): string {
+  return microsoftGraphUrl('/oidc/userinfo')
+}
+
+/**
+ * Options for Better Auth's `microsoft` social provider that sign "Sign in with Microsoft" in at
+ * the deployment's tenant, empty for a multi-tenant app so the provider keeps its `/common`
+ * default. `null` outside the global cloud, where Sim offers no Microsoft sign-in: Better Auth's
+ * stock profile lookup fetches the photo from the global Graph with the user's token on every
+ * sign-in, which would send a national-cloud token out of its cloud, and Sim does not replace it.
+ */
+export function microsoftSignInProviderOptions(): { tenantId?: string } | null {
+  if (getDeploymentMicrosoftCloud() !== 'global') return null
+  const tenant = getDeploymentMicrosoftTenant()
+  return tenant ? { tenantId: tenant } : {}
+}

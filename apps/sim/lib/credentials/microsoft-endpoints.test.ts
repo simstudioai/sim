@@ -2,8 +2,15 @@
  * @vitest-environment node
  */
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
+import { microsoft } from 'better-auth/social-providers'
 import { afterEach, describe, expect, it } from 'vitest'
-import { microsoftGraphUrl, microsoftOAuthEndpoints } from '@/lib/credentials/microsoft-endpoints'
+import {
+  microsoftGraphUrl,
+  microsoftOAuthEndpoints,
+  microsoftSignInProviderOptions,
+} from '@/lib/credentials/microsoft-endpoints'
+
+const TENANT_GUID = '11111111-2222-3333-4444-555555555555'
 
 describe('Microsoft deployment endpoints', () => {
   afterEach(resetEnvMock)
@@ -35,5 +42,41 @@ describe('Microsoft deployment endpoints', () => {
     expect(() => microsoftGraphUrl('/v1.0/me')).toThrow('MICROSOFT_CLOUD must be one of')
     setEnv({ MICROSOFT_CLOUD: undefined, MICROSOFT_TENANT_ID: 'common/../evil' })
     expect(() => microsoftOAuthEndpoints('common')).toThrow('MICROSOFT_TENANT_ID must be')
+  })
+
+  describe('Sign in with Microsoft', () => {
+    async function signInUrl(): Promise<URL> {
+      return microsoft({
+        clientId: 'client-1',
+        clientSecret: 'secret-1',
+        ...(microsoftSignInProviderOptions() ?? {}),
+      }).createAuthorizationURL({
+        state: 'state-1',
+        codeVerifier: 'verifier-1'.repeat(5),
+        redirectURI: 'https://sim.example.com/api/auth/callback/microsoft',
+      })
+    }
+
+    it('keeps Better Auth’s own global /common defaults when nothing is configured', async () => {
+      setEnv({ MICROSOFT_CLOUD: undefined, MICROSOFT_TENANT_ID: undefined })
+      expect(microsoftSignInProviderOptions()).toEqual({})
+      expect((await signInUrl()).href).toMatch(
+        /^https:\/\/login\.microsoftonline\.com\/common\/oauth2\/v2\.0\/authorize\?/
+      )
+    })
+
+    it('signs in at a single tenant in the global cloud', async () => {
+      setEnv({ MICROSOFT_CLOUD: undefined, MICROSOFT_TENANT_ID: TENANT_GUID })
+      expect((await signInUrl()).href).toMatch(
+        new RegExp(
+          `^https://login\\.microsoftonline\\.com/${TENANT_GUID}/oauth2/v2\\.0/authorize\\?`
+        )
+      )
+    })
+
+    it('offers no Microsoft sign-in outside the global cloud', () => {
+      setEnv({ MICROSOFT_CLOUD: 'usgov', MICROSOFT_TENANT_ID: TENANT_GUID })
+      expect(microsoftSignInProviderOptions()).toBeNull()
+    })
   })
 })

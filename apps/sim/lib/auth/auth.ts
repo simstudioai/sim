@@ -3,6 +3,7 @@ import { oauthProvider } from '@better-auth/oauth-provider'
 import { stripe } from '@better-auth/stripe'
 import { db } from '@sim/db'
 import * as schema from '@sim/db/schema'
+import { getOAuthServiceCloudRestriction } from '@sim/deployment-config/env-capabilities'
 import { createLogger, setRequestAuth } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
@@ -166,6 +167,7 @@ import {
   processCredentialDraft,
   refuseConflictingCredentialReconnect,
 } from '@/lib/credentials/draft-processor'
+import { microsoftSignInProviderOptions } from '@/lib/credentials/microsoft-endpoints'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress, getPersonalEmailFrom } from '@/lib/messaging/email/utils'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
@@ -317,6 +319,8 @@ async function propagateFreshSlackConnect(account: {
     logger.error('Failed to propagate Slack token chain', { userId: account.userId, error })
   }
 }
+
+const microsoftSignInOptions = microsoftSignInProviderOptions()
 
 export const auth = betterAuth({
   baseURL: getBaseUrl(),
@@ -867,7 +871,8 @@ export const auth = betterAuth({
       }),
       ...(!isMicrosoftAuthDisabled &&
         env.MICROSOFT_CLIENT_ID &&
-        env.MICROSOFT_CLIENT_SECRET && {
+        env.MICROSOFT_CLIENT_SECRET &&
+        microsoftSignInOptions && {
           microsoft: {
             clientId: env.MICROSOFT_CLIENT_ID,
             clientSecret: env.MICROSOFT_CLIENT_SECRET,
@@ -879,6 +884,7 @@ export const auth = betterAuth({
              */
             prompt: 'select_account' as const,
             mapProfileToUser: mapMicrosoftProfileToUser,
+            ...microsoftSignInOptions,
           },
         }),
     },
@@ -1122,6 +1128,13 @@ export const auth = betterAuth({
                 })
               }
             }
+          }
+        }
+
+        if (ctx.path === '/oauth2/link' && typeof ctx.body?.providerId === 'string') {
+          const cloudRestriction = getOAuthServiceCloudRestriction(ctx.body.providerId, env)
+          if (cloudRestriction) {
+            throw new APIError('BAD_REQUEST', { message: cloudRestriction })
           }
         }
 

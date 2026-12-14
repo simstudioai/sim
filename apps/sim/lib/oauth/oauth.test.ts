@@ -1,6 +1,6 @@
 import { createMockFetch, resetEnvMock, setEnv } from '@sim/testing'
 import { getOAuth2Tokens } from 'better-auth/oauth2'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 beforeAll(() => {
   setEnv({
@@ -35,6 +35,8 @@ beforeAll(() => {
 
 afterAll(resetEnvMock)
 
+import { getOAuthServiceCloudRestriction } from '@sim/deployment-config/env-capabilities'
+import { resolveIntegrationAvailability } from '@sim/deployment-config/integration-availability'
 import { buildConnectorProviders } from '@/lib/auth/connectors/providers'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { DEFAULT_MAX_ERROR_BODY_BYTES } from '@/lib/core/utils/stream-limits'
@@ -796,5 +798,67 @@ describe('OAuth Token Refresh', () => {
       expect(result.ok).toBe(false)
       if (!result.ok) expect(result.errorCode).toBe('190')
     })
+  })
+})
+
+describe('Microsoft connections in a single-tenant GCC High deployment', () => {
+  const TENANT = 'contoso.onmicrosoft.us'
+
+  beforeEach(() => setEnv({ MICROSOFT_CLOUD: 'usgov', MICROSOFT_TENANT_ID: TENANT }))
+  afterEach(() => setEnv({ MICROSOFT_CLOUD: undefined, MICROSOFT_TENANT_ID: undefined }))
+
+  function connector(providerId: string) {
+    return buildConnectorProviders().find((candidate) => candidate.providerId === providerId)
+  }
+
+  it('signs members in at the tenant on the US Government login and reads the US Government Graph', () => {
+    expect(connector('outlook')).toMatchObject({
+      authorizationUrl: `https://login.microsoftonline.us/${TENANT}/oauth2/v2.0/authorize`,
+      tokenUrl: `https://login.microsoftonline.us/${TENANT}/oauth2/v2.0/token`,
+      userInfoUrl: 'https://graph.microsoft.us/v1.0/me',
+    })
+    expect(connector('microsoft-intune')).toMatchObject({
+      authorizationUrl: `https://login.microsoftonline.us/${TENANT}/oauth2/v2.0/authorize`,
+    })
+  })
+
+  it('does not register Power BI or Dataverse, whose hosts Sim has only in the global cloud', () => {
+    expect(connector('microsoft-powerbi')).toBeUndefined()
+    expect(connector('microsoft-dataverse')).toBeUndefined()
+  })
+
+  it('offers Power BI, Dataverse, and Dynamics 365 only through app credentials', () => {
+    const values = {
+      MICROSOFT_CLIENT_ID: 'microsoft_client_id',
+      MICROSOFT_CLIENT_SECRET: 'microsoft_client_secret',
+    }
+    const stateOf = (slug: string, cloud?: string) =>
+      resolveIntegrationAvailability({ ...values, MICROSOFT_CLOUD: cloud }).find(
+        (integration) => integration.slug === slug
+      )
+
+    for (const slug of ['power-bi', 'microsoft-dataverse', 'microsoft-dynamics-365-crm']) {
+      expect(stateOf(slug)).toMatchObject({ state: 'ready', oauthAvailable: true })
+      expect(stateOf(slug, 'usgov')).toMatchObject({ state: 'limited', oauthAvailable: false })
+      expect(stateOf(slug, 'usgov')).not.toHaveProperty('setupCommand')
+    }
+    expect(stateOf('outlook', 'usgov')).toMatchObject({ state: 'ready', oauthAvailable: true })
+    expect(getOAuthServiceCloudRestriction('microsoft-powerbi', { MICROSOFT_CLOUD: 'usgov' })).toBe(
+      "Power BI is not available in this deployment: Sim supports it only in Microsoft's global cloud, and MICROSOFT_CLOUD is usgov."
+    )
+  })
+
+  it('refreshes at the same tenant token endpoint', async () => {
+    const mockFetch = vi.fn(async () =>
+      Response.json({ access_token: 'gov-access', expires_in: 3600 })
+    )
+
+    const result = await withMockFetch(mockFetch, () => refreshOAuthToken('outlook', 'gov-refresh'))
+
+    expect(result.ok).toBe(true)
+    expect(mockFetch).toHaveBeenCalledWith(
+      `https://login.microsoftonline.us/${TENANT}/oauth2/v2.0/token`,
+      expect.anything()
+    )
   })
 })

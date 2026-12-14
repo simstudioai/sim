@@ -13,6 +13,7 @@ import {
   DEFAULT_MAX_ERROR_BODY_BYTES,
   readResponseTextWithLimit,
 } from '@/lib/core/utils/stream-limits'
+import { microsoftOAuthEndpoints } from '@/lib/credentials/microsoft-endpoints'
 import { APOLLO_TOKEN_URL } from '@/lib/oauth/apollo'
 import { getDocusignOAuthUrl } from '@/lib/oauth/docusign'
 import {
@@ -266,7 +267,7 @@ function getProviderAuthConfig(
         'MICROSOFT_CLIENT_SECRET'
       )
       return {
-        tokenEndpoint: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+        tokenEndpoint: microsoftOAuthEndpoints('common').tokenUrl,
         clientId,
         clientSecret,
         useBasicAuth: false,
