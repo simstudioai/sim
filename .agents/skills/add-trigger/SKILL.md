@@ -364,7 +364,7 @@ export function buildOutputs(): Record<string, TriggerOutput> {
 
 Use polling when the service lacks reliable webhooks (e.g., Google Sheets, Google Drive, Google Calendar, Gmail, RSS, IMAP). Polling triggers do NOT use `buildTriggerSubBlocks` — they define subBlocks manually.
 
-Before writing a polling trigger, read `references/polling.md`: directory layout, the `PollingProviderHandler` template and its key patterns (first poll seeds state, idempotency, `ctx.logger`, server-side timestamps), the `poller.ts` config with `polling: true`, the 3 registration places, the Helm cron job plus matching `docker/crontab` line (`bun run check:cron-parity`), and reference implementations.
+Before writing a polling trigger, read `references/polling.md`: directory layout, the `PollingProviderHandler` template and its key patterns (provider-specific first poll, idempotency, `ctx.logger`, server-side timestamps), the `poller.ts` config with `polling: true`, the 3 registration places, the Helm cron job plus matching `docker/crontab` line (`bun run check:cron-parity`), and reference implementations.
 
 ## Option Lists: `selectorKey` or `options`, never a per-block fetcher
 
@@ -412,9 +412,9 @@ registered `InternalToolConfig.operation`; a `directExecution` property fails
 ### Polling Trigger (if applicable)
 - [ ] Handler implements `PollingProviderHandler` at `lib/webhooks/polling/{service}.ts`
 - [ ] Trigger config has `polling: true` and defines subBlocks manually (no `buildTriggerSubBlocks`)
-- [ ] Provider string matches across: trigger config, handler, `POLLING_PROVIDERS`, polling registry
-- [ ] First poll seeds state and emits nothing
-- [ ] Added provider to `POLLING_PROVIDERS` in `triggers/constants.ts`
+- [ ] Provider string matches across: trigger config, handler, `POLLING_PROVIDER_IDS`, polling registry
+- [ ] First poll handles existing data deliberately (seed and emit nothing, or a bounded window)
+- [ ] Added provider to `POLLING_PROVIDER_IDS` in `triggers/constants.ts`
 - [ ] Added handler to `POLLING_HANDLERS` in `lib/webhooks/polling/registry.ts`
 - [ ] Added cron job to `helm/sim/values.yaml` and the matching `docker/crontab` line; `bun run check:cron-parity` passes
 - [ ] Payload shape matches trigger `outputs` schema

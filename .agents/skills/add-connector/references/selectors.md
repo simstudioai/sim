@@ -71,7 +71,7 @@ configFields: [
     id: 'projectSelector',
     title: 'Project',
     type: 'selector',
-    selectorKey: 'jira.projects',
+    selectorKey: 'jira.projectKeys',
     canonicalParamId: 'projectKey',
     mode: 'basic',
     dependsOn: ['domain'],
@@ -108,11 +108,11 @@ connectors:
 | `airtable.bases` | credential | Base ID + name |
 | `airtable.tables` | credential, `baseId` | Table ID + name |
 | `slack.channels` | credential | Channel ID + name |
-| `gmail.labels` | credential | Label ID + name |
-| `google.calendar` | credential | Calendar ID + name |
+| `gmail.labels` | credential, optional `impersonateUserEmail` | Label ID + name |
+| `google.calendar` | credential, optional `impersonateUserEmail` | Calendar ID + name |
 | `linear.teams` | credential | Team ID + name |
 | `linear.projects` | credential, `teamId` | Project ID + name |
-| `jira.projects` | credential, `domain` | Project key + name |
+| `jira.projectKeys` | credential, `domain` | Project key + name |
 | `confluence.spaces` | credential, `domain` | Space key + name |
 | `notion.databases` | credential | Database ID + name |
 | `asana.workspaces` | credential | Workspace GID + name |

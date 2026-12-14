@@ -2,6 +2,9 @@
 
 ## Complete Example
 
+The block config only. The same file must also export `ServiceBlockMeta` (SKILL.md → BlockMeta),
+or `check-block-registry` fails a visible integration block with no BlockMeta.
+
 ```typescript
 import { ServiceIcon } from '@/components/icons'
 import type { BlockConfig } from '@/blocks/types'

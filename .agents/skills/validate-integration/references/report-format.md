@@ -9,7 +9,9 @@ What belongs in each severity tier of the validation report (Step 10).
 - Missing error handling that would cause crashes
 - Tool ID mismatch between tool file, registry, and block `tools.access`
 - OAuth scopes missing in `lib/auth/connectors/providers.ts` that tools need
-- OAuth integration `serviceId` missing from the deployment capability catalog
+- OAuth integration `serviceId` missing from the deployment capability catalog, unless it is in
+  `CREDENTIAL_CONFIGURED_OAUTH_SERVICE_IDS` (such as QuickBooks) or has service-account metadata
+  with no `deploymentRequirement`
 - Capability references an env field absent from the runtime env schema
 - Service-account metadata disagrees with the canonical OAuth service configuration
 - `tools.config.tool` returning wrong tool ID for an operation

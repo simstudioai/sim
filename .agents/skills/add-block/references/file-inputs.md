@@ -118,24 +118,36 @@ inputs: {
 
 ## Multiple Files
 
-For multiple file uploads:
+For multiple file uploads, set `multiple: true` on the basic side of the pair and omit
+`{ single: true }` so `normalizeFileInput` returns an array:
 
 ```typescript
 {
-  id: 'attachments',
+  id: 'attachmentFiles',
   title: 'Attachments',
   type: 'file-upload',
+  canonicalParamId: 'attachments',
+  mode: 'basic',
   multiple: true,  // Allow multiple files
   maxSize: 25,     // Max size in MB per file
   acceptedTypes: 'image/*,application/pdf,.doc,.docx',
-}
+},
+{
+  id: 'attachmentRefs',
+  title: 'Attachments',
+  type: 'short-input',
+  canonicalParamId: 'attachments',
+  mode: 'advanced',
+  placeholder: 'Reference files from previous blocks',
+},
 
 // In tools.config:
-const normalizedFiles = normalizeFileInput(
-  params.attachments || params.attachmentRefs,
-  // No { single: true } - returns array
-)
-if (normalizedFiles) {
-  params.files = normalizedFiles
-}
+params: (params) => {
+  const { attachments, ...rest } = params
+  const files = normalizeFileInput(attachments)
+  return {
+    ...rest,
+    ...(files ? { attachments: files } : {}),
+  }
+},
 ```

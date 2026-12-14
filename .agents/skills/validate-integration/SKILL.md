@@ -290,7 +290,10 @@ Scopes are centralized — the single source of truth is `OAUTH_PROVIDERS` in `l
 ## Step 6: Validate Deployment Availability (if OAuth service)
 
 The deployment UI and setup CLI do not infer OAuth client fields from scopes. They resolve the
-block's generated `oauthServiceId` through the shared deployment capability catalog.
+block's generated `oauthServiceId` through the shared deployment capability catalog. Two kinds of
+service need no capability (`resolveOAuthIntegrationAvailability` in `packages/deployment-config/src/integration-availability.ts`):
+one in `CREDENTIAL_CONFIGURED_OAUTH_SERVICE_IDS` (such as QuickBooks), and one with service-account
+metadata and no `deploymentRequirement`.
 
 - [ ] The visible integration block has exactly one distinct `oauth-input.serviceId`
 - [ ] `resolveOAuthClientCapabilityId(serviceId)` returns the intended provider capability
@@ -367,8 +370,8 @@ bun run check:audits                 # every audit CI enforces, including check:
 bun run apps/sim/scripts/check-block-registry.ts origin/staging  # block ↔ tool param coverage (CI, not in check:audits)
 ```
 
-Which change needs which generator (`generate:tool-metadata` for tool `outputs`/`params`/descriptions,
-`generate:docs` for block metadata, `generate:deployment-config` for OAuth or service-account changes)
+Which change needs which generator (`generate:tool-metadata` for tool metadata such as `outputs`/`params`/descriptions,
+`generate:docs` after it and for block metadata, `generate:deployment-config` for OAuth or service-account changes)
 and what each check catches: read `references/derived-artifacts.md` before regenerating.
 
 **Always diff the regen output before committing — but commit all of it.** The generators also true
@@ -405,8 +408,8 @@ The step checklists above are the full list; this is the final pass before you f
 - [ ] Confirmed legacy persisted data keeps working, tracked invalid provenance fails closed, and ordinary third-party results remain unchanged absent activated Sim provenance
 - [ ] Validated `{Service}BlockMeta` exported with at least 7 templates
 - [ ] Reported all issues grouped by severity, and fixed all critical and warning issues
-- [ ] Ran `bun run generate:tool-metadata` if any tool outputs/params changed, and confirmed `bun run check:tool-metadata` passes
-- [ ] Ran `bun run generate:docs` if any block metadata changed, and committed the full generated diff — including stale-page catch-up for other integrations (`bun run check:docs` fails CI on reverted generator output)
+- [ ] Ran `bun run generate:tool-metadata` if any tool metadata changed (outputs, params, descriptions, effect, …), and confirmed `bun run check:tool-metadata` passes
+- [ ] Ran `bun run generate:docs` if any block or tool metadata changed, and committed the full generated diff — including stale-page catch-up for other integrations (`bun run check:docs` fails CI on reverted generator output)
 - [ ] Regenerated deployment config when block/OAuth metadata changed and ran both catalog checks
 - [ ] Validated the docs page has an accurate `MANUAL-CONTENT-START:intro` section
 - [ ] Every Validation Output item passes, including `bun run lint`, a clean TypeScript compile, and added tests that fail without their fix

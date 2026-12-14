@@ -254,7 +254,7 @@ Before implementing a field an AI model reads, or a tool that writes to Sim-owne
 - An ordinary provider/API field (URL, domain, resource ID, control field, opaque payload) stays unchanged and unannotated, even when the provider is AI-backed.
 - Text or structured content proven to be consumed by an AI model is declared with `mode: 'project'` on `request.modelInput` (external) or `operation.modelInput` (in-process).
 - Opaque model bytes owned by an in-process operation (audio, image, video, document) use `privateInputPaths` or `mode: 'private-provenance'`, and the operation calls `validateOpaqueModelInputProvenance` before downloading or sending them to the model.
-- Writes to tables, Agent memory, knowledge documents, workspace files or child-workflow input carry `operation.secretProvenance`; keep the legacy behavior for rows/files whose provenance marker is `NULL`.
+- A value written to tables, Agent memory, knowledge documents, workspace files or child-workflow input carries `operation.secretProvenance` only when it has a concrete Sim `{{...}}` resolution path and can later reach a model or log boundary; persistence alone is not a reason. Keep the legacy behavior for rows/files whose provenance marker is `NULL`.
 - Never substitute secret plaintext into source, serialize plaintext provenance, hand-roll provenance headers/envelopes, attach private provenance to an external URL, or sanitize arbitrary third-party tool results.
 
 ## Critical Rules for Outputs

@@ -31,7 +31,7 @@ If the block uses an operation dropdown, add an option for each new tool:
 
 ## 3. Add subBlocks for new tool params
 
-For each new tool, add subBlocks covering all its required params (and optional ones where useful). Apply `condition` to show them only for the right operation, and mark required params with `required`:
+For each new tool, add subBlocks covering all its required user-facing params (and optional ones where useful). Skip `visibility: 'hidden'` params such as `accessToken`: the block's credential subBlock supplies them. Apply `condition` to show them only for the right operation, and mark required params with `required`:
 
 ```typescript
 // Required param for new_action
@@ -103,7 +103,7 @@ outputs: {
 
 ## 7. Add new inputs
 
-Add new subBlock param IDs to the block `inputs` section:
+Add the new serialized param IDs to the block `inputs` section: the subBlock `id`, or for a basic/advanced pair its `canonicalParamId` (the serializer deletes the pair's subBlock IDs):
 
 ```typescript
 inputs: {
@@ -117,7 +117,7 @@ inputs: {
 
 - [ ] New tool IDs added to `tools.access`
 - [ ] Operation dropdown has an option for each new tool
-- [ ] SubBlocks cover all required params for each new tool
+- [ ] SubBlocks cover all required user-facing (non-hidden) params for each new tool
 - [ ] SubBlocks have correct `condition` (only show for the right operation)
 - [ ] Optional/rarely-used params set to `mode: 'advanced'`
 - [ ] `tools.config.tool` returns correct ID for every new operation

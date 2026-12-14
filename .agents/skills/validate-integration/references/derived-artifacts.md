@@ -2,7 +2,7 @@
 
 Detail for the "Regenerate Derived Artifacts" part of Step 10. The commands themselves are in SKILL.md.
 
-- **`generate:tool-metadata`** — required whenever a tool's `outputs`, `params`, or descriptions change. CI enforces this with `bun run check:tool-metadata`, which fails with *"Generated tool metadata is stale"*. This is the easiest gate to miss, because nothing in the tool file hints that a generated artifact mirrors it.
+- **`generate:tool-metadata`** — required whenever a tool is added or removed, or its `name`, `description`, `version`, `effect`, `params`, `outputs`, `oauth`, `personalToken`, `assistant`, or `hosting` changes (`scripts/sync-tool-metadata.ts`). Then run `generate:docs` too: the integration `.mdx` action sections are rendered from these generated files. CI enforces this with `bun run check:tool-metadata`, which fails with *"Generated tool metadata is stale"*. This is the easiest gate to miss, because nothing in the tool file hints that a generated artifact mirrors it.
 - **`generate:docs`** — required whenever block metadata changes (`bgColor`, `name`, `description`, operations, outputs). Regenerates the integration `.mdx`, `packages/deployment-config/src/integrations.json`, and the docs copy of `components/icons.tsx`.
 - **`generate:deployment-config`** — required for OAuth or service-account changes. Regenerates provider-ID facts from the canonical OAuth registry and integration catalog; special deployment requirements remain handwritten policy.
 - **`check:integration-catalog`** — loads the executable block registry, derives visible integration

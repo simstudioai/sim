@@ -81,7 +81,7 @@ service id:
    picker and fails on a host-steering param left unmapped or unpinned.
 5. A credential-only block (including a successor) uses `authMode: AuthMode.OAuth`, so the
    generated catalog maps the service; a token-only block that keeps `AuthMode.ApiKey`, as Coda
-   does, is mapped from its picker's `serviceId` once `bun run generate:docs` runs (Step 7). The credential picker
+   does, is mapped from its picker's `serviceId` once `bun run generate:docs` runs (Step 8). The credential picker
    sits directly under the operation dropdown (`add-block` → OAuth/Credentials). A new block
    writes the picker inline, as Higgsfield does: `{ id: 'credential', type: 'oauth-input', serviceId,
    credentialKind: 'service-account', canonicalParamId: 'oauthCredential', mode: 'basic',

@@ -30,5 +30,7 @@ export const {serviceName}{Action}Tool: InternalToolConfig<
 
 The registered handler accepts `InternalToolOperationCall`, validates `request.input`, uses only
 trusted `request.context` for authority, forwards `request.signal`, and returns the same bounded
-`Response` contract expected by the tool executor. It has no URL, method, request headers, fetch
-fallback, or caller-controlled `_context` authority.
+`Response` contract expected by the tool executor. An operation that produces files instead returns
+an `InternalToolFileResult` and is typed `InternalToolOperationHandler<InternalToolOperationResult>`
+(`apps/sim/lib/internal/tool-operations/types.ts`; see `references/file-outputs.md`). It has no URL,
+method, request headers, fetch fallback, or caller-controlled `_context` authority.

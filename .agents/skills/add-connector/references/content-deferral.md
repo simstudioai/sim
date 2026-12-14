@@ -48,24 +48,22 @@ listDocuments: async (accessToken, sourceConfig, cursor) => {
 // 3. getDocument fetches content and returns full doc with SAME contentHash
 getDocument: async (accessToken, sourceConfig, externalId) => {
   const metadata = await fetchWithRetry(metadataUrl, { ... })
+  // null only for a confirmed deletion; any other failure throws
+  if (metadata.status === 404) return null
+  if (!metadata.ok) throw new Error(`Metadata fetch failed: ${metadata.status}`)
   const file = await metadata.json()
   if (file.trashed) return null
 
-  try {
-    const content = await fetchContent(accessToken, file)
-    if (!content.trim()) return null
-    const stub = fileToStub(file)
-    return { ...stub, content, contentDeferred: false }
-  } catch (error) {
-    logger.warn(`Failed to fetch content for: ${file.name}`, { error })
-    return null
-  }
+  // Let content-fetch errors propagate so the engine records a failed hydration
+  const content = await fetchContent(accessToken, file)
+  const stub = fileToStub(file)
+  return { ...stub, content, contentDeferred: false }
 }
 ```
 
 ## Reference Implementations
 
-- **Google Drive**: `connectors/google-drive/google-drive.ts` — file download/export with `modifiedTime` hash
-- **GitHub**: `connectors/github/github.ts` — git blob SHA hash
-- **Notion**: `connectors/notion/notion.ts` — blocks API with `last_edited_time` hash
-- **Confluence**: `connectors/confluence/confluence.ts` — version number hash
+- **Google Drive**: `apps/sim/connectors/google-drive/google-drive.ts` — file download/export with `modifiedTime` hash
+- **GitHub**: `apps/sim/connectors/github/github.ts` — git blob SHA hash
+- **Notion**: `apps/sim/connectors/notion/notion.ts` — blocks API with `last_edited_time` hash
+- **Confluence**: `apps/sim/connectors/confluence/confluence.ts` — version number hash

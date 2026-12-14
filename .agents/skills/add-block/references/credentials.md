@@ -6,7 +6,11 @@ Read with SKILL.md → OAuth/Credentials, which holds the basic `oauth-input` te
 
 A service-account-only picker (a saved token or key credential) instead sets
 `credentialKind: 'service-account'` and `mode: 'basic'` (no scopes), and pairs with an advanced
-twin; `isSavedCredentialPicker` matches only this shape:
+twin. `isSavedCredentialPicker` (`tools/shared/saved-credentials.ts`) treats an `oauth-input` with
+`canonicalParamId: 'oauthCredential'` as a saved-credential picker when it sets
+`credentialKind: 'service-account'`, or `credentialKind: 'any'` with a `serviceId` that has a
+`SAVED_CREDENTIAL_OAUTH` policy (the picker `withSavedCredential` inserts); a mixed picker for an
+ordinary OAuth provider is not one:
 ```typescript
 {
   id: 'credential',
@@ -30,7 +34,7 @@ twin; `isSavedCredentialPicker` matches only this shape:
 }
 ```
 
-**Service accounts (shared, app-level credentials):** A plain `oauth-input` already lets users *select* an existing service account — those credentials fold into the picker automatically (a Google service account created for any Google service appears in every Google block's picker). You only set `credentialKind` when you want to change the *connect* action:
+**Service accounts (shared, app-level credentials):** A plain `oauth-input` already lets users *select* an existing service account — those credentials fold into the picker automatically (a Google service account created for any Google service appears in every Google block's picker). Setting `credentialKind` changes both which credentials the picker lists and which connect actions it offers:
 
 ```typescript
 {
@@ -92,7 +96,9 @@ projected into `packages/deployment-config/src/integrations.json`, then resolved
 When adding or changing an OAuth integration block:
 
 1. Keep exactly one distinct OAuth `serviceId` across the block's `oauth-input` subBlocks.
-2. Confirm that service ID resolves to an entry in `OAUTH_CLIENT_CAPABILITIES`. Google and
+2. For browser OAuth, or a service-account path with `deploymentRequirement: 'oauth-client'`,
+   confirm that service ID resolves to an entry in `OAUTH_CLIENT_CAPABILITIES`. An independent
+   service-account path (no `deploymentRequirement`) needs no capability entry. Google and
    Microsoft service IDs intentionally share their provider-level capability; do not add duplicate
    entries for those aliases.
 3. For a new capability, add its required client fields to `OAUTH_CLIENT_CAPABILITIES` and ensure

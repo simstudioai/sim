@@ -17,8 +17,8 @@ apps/sim/lib/webhooks/polling/
 
 ```typescript
 import { pollingIdempotency } from '@/lib/core/idempotency/service'
-import type { PollingProviderHandler, PollOutcome, PollWebhookContext } from '@/lib/webhooks/polling/types'
-import { markWebhookFailed, markWebhookSuccess, resolveOAuthCredential, updateWebhookProviderConfig } from '@/lib/webhooks/polling/utils'
+import { getProviderConfig, type PollingProviderHandler, type PollOutcome, type PollWebhookContext } from '@/lib/webhooks/polling/types'
+import { markWebhookSuccess, recordPollSourceFailure, resolveOAuthCredential, skipUncountedPollFailure, updateWebhookProviderConfig } from '@/lib/webhooks/polling/utils'
 import { processPolledWebhookEvent } from '@/lib/webhooks/processor'
 
 export const {service}PollingHandler: PollingProviderHandler = {
@@ -28,13 +28,14 @@ export const {service}PollingHandler: PollingProviderHandler = {
   async pollWebhook(ctx: PollWebhookContext): Promise<PollOutcome> {
     const { webhookData, workflowData, requestId, logger } = ctx
     const webhookId = webhookData.id
+    const pollStartedAt = Date.now()
 
     try {
-      // For OAuth services:
-      const accessToken = await resolveOAuthCredential(webhookData, '{service}', requestId)
-      const config = webhookData.providerConfig as unknown as {Service}WebhookConfig
+      // For OAuth services: the OAuth provider ID, which can differ from the polling provider (Gmail polls as `gmail` but passes `google-email`)
+      const accessToken = await resolveOAuthCredential(webhookData, '{oauthProviderId}', requestId)
+      const config = getProviderConfig<{Service}WebhookConfig>(webhookData.providerConfig)
 
-      // First poll: seed state, emit nothing
+      // Initial state is provider-specific. A seeding source stores its cursor and emits nothing:
       if (!config.lastCheckedTimestamp) {
         await updateWebhookProviderConfig(webhookId, { lastCheckedTimestamp: new Date().toISOString() }, logger)
         await markWebhookSuccess(webhookId, logger)
@@ -47,8 +48,10 @@ export const {service}PollingHandler: PollingProviderHandler = {
       await markWebhookSuccess(webhookId, logger)
       return 'success'
     } catch (error) {
-      logger.error('Error processing {service} webhook:', error)
-      await markWebhookFailed(webhookId, logger)
+      // Admission refusals and egress outages are skipped, never counted as failures
+      const skipped = skipUncountedPollFailure(error, logger, webhookId)
+      if (skipped) return skipped
+      await recordPollSourceFailure(webhookData, pollStartedAt, error, 'Error processing {service} webhook:', logger)
       return 'failure'
     }
   },
@@ -56,7 +59,7 @@ export const {service}PollingHandler: PollingProviderHandler = {
 ```
 
 **Key patterns:**
-- First poll seeds state and emits nothing (avoids flooding with existing data)
+- Choose the first-poll behavior per source: Google Calendar, Drive, and Sheets seed state and emit nothing; RSS emits items newer than the webhook's `createdAt`, Gmail searches recent mail, and IMAP looks back a fixed window
 - Use `pollingIdempotency.executeWithIdempotency(provider, key, callback)` for dedup
 - Use `processPolledWebhookEvent(webhookData, workflowData, payload, requestId)` to fire the workflow
 - Log through `ctx.logger` (already bound with `webhookId` and `pollId`, which equals `ctx.requestId`). Never add `{ requestId }` to a log line; the poll route's request context owns that field and overwrites it
@@ -79,6 +82,7 @@ export const {service}PollingTrigger: TriggerConfig = {
   polling: true,               // REQUIRED — routes to polling infrastructure
 
   subBlocks: [
+    // OAuth services only; RSS and IMAP instead define the config fields their handler reads (feed URL, host, password)
     { id: 'triggerCredentials', type: 'oauth-input', title: 'Credentials', serviceId: '{service}', canonicalParamId: 'oauthCredential', requiredScopes: [], required: true, mode: 'trigger' },
     // ... service-specific config fields (dropdowns, inputs, switches) ...
     { id: 'triggerInstructions', type: 'text', title: 'Setup Instructions', hideFromPreview: true, mode: 'trigger', defaultValue: '...' },
@@ -92,7 +96,7 @@ export const {service}PollingTrigger: TriggerConfig = {
 
 ## Registration (3 places)
 
-1. **`apps/sim/triggers/constants.ts`** — add provider to `POLLING_PROVIDERS` Set
+1. **`apps/sim/triggers/constants.ts`** — add provider to the `POLLING_PROVIDER_IDS` array (`POLLING_PROVIDERS` and the `PollingProvider` type derive from it)
 2. **`apps/sim/lib/webhooks/polling/registry.ts`** — import handler, add to `POLLING_HANDLERS`
 3. **`apps/sim/triggers/registry.ts`** — import trigger config, add to `TRIGGER_REGISTRY`
 
@@ -104,14 +108,12 @@ Add to `helm/sim/values.yaml` under the existing polling cron jobs:
 {service}WebhookPoll:
   enabled: true
   name: {service}-webhook-poll
+  description: "Polls {Service} for the {Service} trigger"
   schedule: "*/1 * * * *"
   path: "/api/webhooks/poll/{service}"
-  concurrencyPolicy: Forbid
-  successfulJobsHistoryLimit: 3
-  failedJobsHistoryLimit: 1
 ```
 
-Mirror the existing `rssWebhookPoll` entry, and add the matching line to `docker/crontab` under
+Mirror the existing `rssWebhookPoll` entry (`check:cron-parity` requires `name`, `description`, `schedule`, and `path`; concurrency and history limits default in `helm/sim/templates/cronjobs.yaml`), and add the matching line to `docker/crontab` under
 `# Polling triggers` (copy the existing `rss` line's format). `bun run check:cron-parity` fails when
 the two disagree.
 

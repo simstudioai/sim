@@ -56,7 +56,7 @@ Templates for each subBlock type and the full syntax of `condition`, `dependsOn`
   id: 'code',
   title: 'Code',
   type: 'code',
-  language: 'javascript',  // 'javascript' | 'json' | 'python'
+  language: 'javascript',  // 'javascript' | 'json' | 'python' | 'shell'
   placeholder: '// Enter code...',
 }
 ```
@@ -239,7 +239,7 @@ Enables AI-assisted field generation.
 }
 ```
 
-### Generation Types
+### Generation Types (common values; the full list is `GenerationType` in `apps/sim/blocks/types.ts`)
 - `'javascript-function-body'` - JS code generation
 - `'json-object'` - Raw JSON (adds "no markdown" instruction)
 - `'json-schema'` - JSON Schema definitions
