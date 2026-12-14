@@ -31,9 +31,11 @@ import {
   classifyAutomaticResumeFailure,
   isResumeDue,
   normalizeAutomaticResumeWaitingReason,
+  RESUME_TEMPORARILY_UNAVAILABLE_REASON,
 } from '@/lib/workflows/executor/resume-policy'
 import { ExecutionSnapshot } from '@/executor/execution/snapshot'
 import type { PausePoint } from '@/executor/types'
+import { projectResolvedSecretDiagnosticError } from '@/executor/utils/resolved-secret-content-projection'
 
 const logger = createLogger('TimePauseResumePoll')
 
@@ -265,10 +267,10 @@ async function loadLegacyResumeMetadata(
             getLegacyExecutorUserId(sourceRow.metadata)
           ),
         })
-      } catch (error) {
+      } catch {
         results.set(snapshotRow.id, {
           resumeMetadata: null,
-          resumeMetadataError: toError(error).message,
+          resumeMetadataError: 'Legacy paused execution snapshot could not be read',
         })
       }
     }
@@ -331,6 +333,21 @@ async function dispatchRowSafely(row: PreparedDueRow, now: Date): Promise<RowRes
       failures: [{ executionId: row.executionId, contextId, error: message }],
     }
   }
+}
+
+/** The reason and kind recorded for a caught error, whose own text is never stored on the run. */
+function unexpectedRefusal(
+  row: DueRow,
+  error: unknown
+): [reason: string, failure: AutomaticResumeFailureKind] {
+  logger.warn('Failed to check a due paused run', {
+    executionId: row.executionId,
+    errorName: toError(error).name,
+    ...projectResolvedSecretDiagnosticError(error, undefined),
+  })
+  return isRetryableInfrastructureError(error)
+    ? [RESUME_TEMPORARILY_UNAVAILABLE_REASON, 'transient']
+    : ['Sim could not check whether this run can resume', 'permanent']
 }
 
 async function recordAutomaticAdmissionWait(
@@ -410,13 +427,11 @@ async function dispatchRow(row: PreparedDueRow, now: Date): Promise<RowResult> {
         })
       }
     } catch (error) {
-      const message = toError(error).message
       const contextId = queuedPoint?.contextId ?? 'queued-resume'
       const waitingReason = await recordAutomaticAdmissionWait(
         row,
         contextId,
-        message,
-        isRetryableInfrastructureError(error) ? 'transient' : 'permanent'
+        ...unexpectedRefusal(row, error)
       )
       failures.push({
         executionId: row.executionId,
@@ -450,8 +465,7 @@ async function dispatchRow(row: PreparedDueRow, now: Date): Promise<RowResult> {
     const waitingReason = await recordAutomaticAdmissionWait(
       row,
       contextIds[0] ?? 'automatic-resume',
-      toError(error).message,
-      isRetryableInfrastructureError(error) ? 'transient' : 'permanent'
+      ...unexpectedRefusal(row, error)
     )
     for (const contextId of contextIds) {
       failures.push({

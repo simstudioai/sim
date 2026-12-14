@@ -94,6 +94,8 @@ export interface PausePoint {
   /** The caller who resumed this point, recorded when the resume is admitted. */
   resumedBy?: ExecutionResumer
   automaticResumeWaitingReason?: string
+  /** A copy of the waiting reason when Sim wrote it; readers return the reason only if they match. */
+  automaticResumeWaitingMessage?: string
   snapshotReady: boolean
   parallelScope?: ParallelPauseScope
   loopScope?: LoopPauseScope

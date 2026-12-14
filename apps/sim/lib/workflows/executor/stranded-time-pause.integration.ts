@@ -338,6 +338,39 @@ describe('a due timed wait that is not admitted', () => {
     })
   })
 
+  it('tells the workspace a fixed reason when reading the run throws', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000))
+    const value = 'sk-12345'
+    await db
+      .update(pausedExecutions)
+      .set({ metadata: {}, executionSnapshot: { snapshot: value, triggerIds: [] } })
+      .where(eq(pausedExecutions.id, wait.id))
+
+    expect((await poll()).status).toBe(200)
+
+    expect(deliverEvent).toHaveBeenCalledOnce()
+    const event = JSON.stringify(deliverEvent.mock.calls)
+    expect(event).toContain('Legacy paused execution snapshot could not be read')
+    expect(event).not.toContain(value)
+  })
+
+  it('stores and tells the workspace a fixed reason when admission throws', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000))
+    mockPreprocessExecution.mockRejectedValueOnce(new Error('Failed query: params sk-12345'))
+
+    expect((await poll()).status).toBe(200)
+
+    const reason =
+      'Automatic resume requires manual intervention: Sim could not check whether this run can resume'
+    const row = await readRow(wait.id)
+    expect(row.metadata).toMatchObject({ automaticResumeWaiting: { reason, message: reason } })
+    expect(JSON.stringify([row.metadata, row.pausePoints])).not.toContain('sk-12345')
+    expect(deliverEvent).toHaveBeenCalledOnce()
+    const event = JSON.stringify(deliverEvent.mock.calls)
+    expect(event).toContain(reason)
+    expect(event).not.toContain('sk-12345')
+  })
+
   it('reports nothing for a run the Sim trigger started, so subscribers cannot loop', async () => {
     const wait = await pausedWait(new Date(Date.now() - 1000), 0, { trigger: 'sim' })
 

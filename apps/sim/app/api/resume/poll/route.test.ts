@@ -370,7 +370,7 @@ describe('time-pause resume admission', () => {
     expect(setAutomaticResumeWaitingMock).toHaveBeenCalledWith({
       pausedExecutionId: 'paused-1',
       contextId: 'context-1',
-      reason: 'Snapshot JSON is invalid',
+      reason: 'Legacy paused execution snapshot could not be read',
       failure: 'permanent',
     })
   })
