@@ -87,7 +87,7 @@ The other sign-in controls:
 
 | Variable | Effect |
 | --- | --- |
-| `ALLOWED_LOGIN_DOMAINS` | Comma-separated email domain allowlist, such as `acme.com,acme.co.uk`. Applies to email/password and email OTP sign-in as well as email signup. |
+| `ALLOWED_LOGIN_DOMAINS` | Comma-separated email domain allowlist, such as `acme.com,acme.co.uk`. Applies to every signup and sign-in method, including social login and SSO. Subdomains must be listed separately. |
 | `ALLOWED_LOGIN_EMAILS` | Comma-separated address allowlist. An address or its domain may satisfy the allowlists. |
 | `BLOCKED_SIGNUP_DOMAINS` | Comma-separated blocked domains. Blocks signup, sign-in, and executions for addresses in those domains, including subdomains. |
 | `BLOCKED_EMAILS` | Comma-separated banned addresses. Blocks signup, sign-in, and executions. |
@@ -95,7 +95,7 @@ The other sign-in controls:
 | `BLOCKED_EMAIL_MX_HOSTS` | MX-host substrings to reject when MX validation is enabled. |
 
 <Callout type="warn">
-  Email allowlists do not filter first-time Google, GitHub, or Microsoft sign-in. To restrict social access, disable login providers you have not vetted or restrict membership through your identity provider and use SSO. MX validation applies only to email/password signup, not sign-in or email OTP. The `closed` registration modes and the blocked-domain/address controls also cover social accounts.
+  The allowlists are checked when an account is created and at each sign-in. Adding or narrowing one does not end sessions that are already open. Include the email domains of your SSO users, or they cannot sign in. The check trusts the address the sign-in method reports, so turn on email verification for password signup, and disable Microsoft login unless your app registration is limited to your own tenant. MX validation applies only to email/password signup, not sign-in or email OTP.
 </Callout>
 
 For example, an installation using SSO while allowing existing company email accounts to sign in can set:
@@ -106,7 +106,7 @@ REGISTRATION_MODE=no-email-signup
 SSO_ENABLED=true
 ```
 
-This does not restrict enabled social providers to `acme.com`. Configure or disable those login methods separately.
+This also restricts SSO and any enabled social provider to `acme.com` addresses.
 
 ## SSO (SAML and OIDC)
 

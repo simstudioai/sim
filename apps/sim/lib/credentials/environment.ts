@@ -62,6 +62,7 @@ async function getWorkspaceMembership(
 export interface CredentialCreationWorkspaceContext extends WorkspaceMembership {
   organizationId: string | null
   canWrite: boolean
+  canAdmin: boolean
 }
 
 /**
@@ -111,13 +112,14 @@ export async function getCredentialCreationWorkspaceContext(params: {
     organizationId: workspaceRow.organizationId,
     memberUserIds: [...memberUserIds],
     canWrite: permissionSatisfies(effectivePermission, 'write'),
+    canAdmin: permissionSatisfies(effectivePermission, 'admin'),
   }
 }
 
 export interface WorkspaceEnvKeyAdminAccess {
   /** Keys for which the caller is an active credential admin. */
   adminKeys: Set<string>
-  /** Keys that already have an `env_workspace` credential (regardless of role). */
+  /** Keys that already exist in the workspace: a stored value, an `env_workspace` credential, or both. */
   knownKeys: Set<string>
 }
 
@@ -182,37 +184,39 @@ export async function getPersonalEnvKeyRawAccess(params: {
   return { ownedKeys, adminKeys }
 }
 
-/**
- * Whether the workspace holds a value under this env key, read from the authoritative
- * `workspace_environment.variables` map.
- *
- * Deliberately NOT {@link getWorkspaceEnvKeyAdminAccess}'s `knownKeys`, which answers the
- * narrower "does an `env_workspace` credential row exist". A legacy value written before the
- * credential ACL existed has no such row yet still wins at run time, so a gate that reads
- * `knownKeys` as "there is no workspace secret here" would let a non-admin through on exactly
- * the keys that predate the ACL. Callers deciding whether a NAME belongs to the workspace must
- * ask this; callers deciding who may administer an ACL keep asking `knownKeys`.
- */
-export async function hasWorkspaceEnvValue(params: {
-  workspaceId: string
-  envKey: string
-}): Promise<boolean> {
-  const [row] = await db
+/** The workspace's env names, read from the authoritative `workspace_environment.variables` map. */
+async function getStoredWorkspaceEnvKeys(
+  workspaceId: string,
+  executor: DbOrTx = db
+): Promise<Set<string>> {
+  const [row] = await executor
     .select({ variables: workspaceEnvironment.variables })
     .from(workspaceEnvironment)
-    .where(eq(workspaceEnvironment.workspaceId, params.workspaceId))
+    .where(eq(workspaceEnvironment.workspaceId, workspaceId))
     .limit(1)
 
   const variables = row?.variables
-  if (!variables || typeof variables !== 'object') return false
-  return Object.hasOwn(variables as Record<string, unknown>, params.envKey)
+  return new Set(variables && typeof variables === 'object' ? Object.keys(variables) : [])
+}
+
+/** Whether the workspace holds a value under this env key, with or without a credential row. */
+export async function hasWorkspaceEnvValue(params: {
+  workspaceId: string
+  envKey: string
+  executor?: DbOrTx
+}): Promise<boolean> {
+  return (await getStoredWorkspaceEnvKeys(params.workspaceId, params.executor)).has(params.envKey)
 }
 
 /**
  * For a set of workspace env keys, resolves which the caller may administer
- * (active `credential_member` with role `admin`) and which already have an
- * `env_workspace` credential at all. Keys absent from `knownKeys` have no ACL
- * yet (new or legacy), letting routes fall back to a workspace-permission gate.
+ * (active `credential_member` with role `admin`) and which already exist. Only a
+ * key absent from `knownKeys` is new, letting routes fall back to a
+ * workspace-permission gate.
+ *
+ * Existence counts stored values as well as credential rows: a legacy value
+ * written before the credential ACL has no row, so it is in `knownKeys` with no
+ * possible admin key and only a workspace admin may change it.
  */
 export async function getWorkspaceEnvKeyAdminAccess(params: {
   workspaceId: string
@@ -220,29 +224,32 @@ export async function getWorkspaceEnvKeyAdminAccess(params: {
   userId: string
 }): Promise<WorkspaceEnvKeyAdminAccess> {
   const { workspaceId, envKeys, userId } = params
-  const keys = Array.from(new Set(envKeys.filter(Boolean)))
+  const keys = Array.from(new Set(envKeys))
   if (keys.length === 0) return { adminKeys: new Set(), knownKeys: new Set() }
 
-  const rows = await db
-    .select({
-      envKey: credential.envKey,
-      role: credentialMember.role,
-      status: credentialMember.status,
-    })
-    .from(credential)
-    .leftJoin(
-      credentialMember,
-      and(eq(credentialMember.credentialId, credential.id), eq(credentialMember.userId, userId))
-    )
-    .where(
-      and(
-        eq(credential.workspaceId, workspaceId),
-        eq(credential.type, 'env_workspace'),
-        inArray(credential.envKey, keys)
+  const [rows, storedKeys] = await Promise.all([
+    db
+      .select({
+        envKey: credential.envKey,
+        role: credentialMember.role,
+        status: credentialMember.status,
+      })
+      .from(credential)
+      .leftJoin(
+        credentialMember,
+        and(eq(credentialMember.credentialId, credential.id), eq(credentialMember.userId, userId))
       )
-    )
+      .where(
+        and(
+          eq(credential.workspaceId, workspaceId),
+          eq(credential.type, 'env_workspace'),
+          inArray(credential.envKey, keys)
+        )
+      ),
+    getStoredWorkspaceEnvKeys(workspaceId),
+  ])
 
-  const knownKeys = new Set<string>()
+  const knownKeys = new Set(keys.filter((key) => storedKeys.has(key)))
   const adminKeys = new Set<string>()
   for (const row of rows) {
     if (!row.envKey) continue

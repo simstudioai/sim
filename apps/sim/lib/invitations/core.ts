@@ -1,6 +1,7 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import {
+  foldedEmail,
   type InvitationKind,
   type InvitationMembershipIntent,
   type InvitationStatus,
@@ -43,6 +44,7 @@ import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { syncWorkspaceEnvCredentials } from '@/lib/credentials/environment'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
+import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
@@ -595,6 +597,7 @@ type AcceptInvitationFailure =
   | { kind: 'already-processed' }
   | { kind: 'expired' }
   | { kind: 'email-mismatch' }
+  | { kind: 'email-not-verified' }
   | { kind: 'invalid-token' }
   | { kind: 'already-in-organization' }
   | { kind: 'no-seats-available' }
@@ -785,6 +788,36 @@ async function getInvitationAcceptanceWorkspaceLockIds(
   }
 }
 
+/**
+ * Why the caller may not answer an invitation sent to `invitedEmail`, or null when they may.
+ *
+ * A matching address is not proof of owning it: Microsoft sign-in creates accounts under addresses
+ * any Entra tenant can assert. The link's token is not proof either, because links are copied and
+ * forwarded. Deployments that cannot send a verification code keep the address check alone.
+ */
+async function findInviteeIdentityFailure(
+  tx: DbTransaction,
+  input: Pick<AcceptInvitationInput, 'userId' | 'userEmail'>,
+  invitedEmail: string
+): Promise<'email-mismatch' | 'email-not-verified' | null> {
+  const recipientEmail = normalizeEmail(invitedEmail)
+  if (normalizeEmail(input.userEmail) !== recipientEmail) return 'email-mismatch'
+  if (!isEmailVerificationEffectivelyEnabled()) return null
+
+  const [verified] = await tx
+    .select({ id: user.id })
+    .from(user)
+    .where(
+      and(
+        eq(user.id, input.userId),
+        eq(user.emailVerified, true),
+        eq(foldedEmail(user.email), recipientEmail)
+      )
+    )
+    .limit(1)
+  return verified ? null : 'email-not-verified'
+}
+
 export async function acceptInvitation(
   input: AcceptInvitationInput
 ): Promise<AcceptInvitationResult> {
@@ -832,9 +865,8 @@ export async function acceptInvitation(
           .where(and(eq(invitation.id, inv.id), eq(invitation.status, 'pending')))
         return { success: false, kind: 'expired' }
       }
-      if (normalizeEmail(input.userEmail) !== normalizeEmail(inv.email)) {
-        return { success: false, kind: 'email-mismatch' }
-      }
+      const identityFailure = await findInviteeIdentityFailure(tx, input, inv.email)
+      if (identityFailure) return { success: false, kind: identityFailure }
 
       const lockPlan = await getInvitationAcceptanceWorkspaceLockIds(tx, inv, input.userId)
       await acquireInvitationMutationLocks(tx, {
@@ -1709,9 +1741,8 @@ export async function rejectInvitation(
         kind: expired.length > 0 ? 'expired' : 'already-processed',
       }
     }
-    if (normalizeEmail(input.userEmail) !== normalizeEmail(inv.email)) {
-      return { success: false, kind: 'email-mismatch' }
-    }
+    const identityFailure = await findInviteeIdentityFailure(tx, input, inv.email)
+    if (identityFailure) return { success: false, kind: identityFailure }
 
     const now = new Date()
     const rejected = await tx
