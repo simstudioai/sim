@@ -2256,6 +2256,11 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
             ? trimmedOf(blockFieldOrToolArg(context, updatePermissionRole, rest.role))
             : rest.role
 
+        const rolePinned =
+          operation === 'update_permission'
+            ? Boolean(updatePermissionRole)
+            : operation === 'share' && Boolean(context?.pinnedParams?.has('role'))
+
         let operationParams: Record<string, unknown> = {}
         switch (operation) {
           case 'reply_comment':
@@ -2364,8 +2369,7 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
             ? fieldOrToolArg(shareExpirationTime, 'expirationTime')
             : rest.expirationTime,
           // A role the row pins decides the ownership transfer; the model's flag cannot add one.
-          ...(operation === 'update_permission' &&
-            updatePermissionRole &&
+          ...(rolePinned &&
             isToolCall(context) && {
               transferOwnership: effectiveRole === 'owner' ? true : undefined,
             }),

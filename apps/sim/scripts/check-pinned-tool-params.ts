@@ -29,6 +29,9 @@ process.env.LOG_LEVEL ??= 'ERROR'
 const SLACK_BLOCKS_TEXT =
   'With blocks format the text is only a blank fallback; the person pins the blocks, not the text.'
 
+/** Blocks whose tool is the model provider, resolved per run rather than from the registry. */
+const MODEL_BLOCKS = new Set(['agent', 'evaluator', 'router', 'router_v2'])
+
 /** `block/operation/toolParam<-blockField` pairs where the model's argument rightly wins. */
 const ALLOWED: Record<string, string> = {
   'file_v5/file_update_folder/destinationPath<-folderPath':
@@ -110,7 +113,7 @@ function seededValue(subBlock: SubBlock, values: Params): string | undefined {
 function pinValues(subBlock: SubBlock, values: Params): Array<[string, string]> {
   if (SKIPPED_FIELD_TYPES.has(subBlock.type)) return []
   const seeded = seededValue(subBlock, values)
-  if (subBlock.type === 'switch' || subBlock.type === 'checkbox') {
+  if (subBlock.type === 'switch') {
     return [
       ['true', 'false'],
       ['false', 'true'],
@@ -153,6 +156,7 @@ const same = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b)
 
 const violations: string[] = []
 const matchedAllowances = new Set<string>()
+const unresolved: string[] = []
 let pairsChecked = 0
 
 for (const block of getAllBlocks()) {
@@ -169,12 +173,16 @@ for (const block of getAllBlocks()) {
     let toolId: string | null = null
     try {
       toolId = resolveBlockToolId(block, operation ? { operation } : {}, operation)
-    } catch {
+    } catch {}
+    const tool = toolId ? getTool(toolId) : undefined
+    if (!tool) {
+      if (!MODEL_BLOCKS.has(block.type)) unresolved.push(`${block.type}/${operation ?? '-'}`)
       continue
     }
-    const tool = toolId ? getTool(toolId) : undefined
-    if (!tool) continue
-    const toolParams = tool.params as Record<string, { type?: string; visibility?: string }>
+    const toolParams = tool.params as Record<
+      string,
+      { type?: string; visibility?: string; requiresHumanConfirmation?: boolean }
+    >
     const operationValues: Params = operation ? { operation } : {}
 
     const seeded: Params = { ...operationValues }
@@ -221,7 +229,10 @@ for (const block of getAllBlocks()) {
 
         const modelParams = Object.entries(toolParams).filter(
           ([paramId, param]) =>
-            (param.visibility === 'user-or-llm' || param.visibility === 'llm-only') &&
+            // An undeclared visibility is offered to the model, as `createLLMToolSchema` reads it.
+            (param.visibility ?? 'user-or-llm') !== 'user-only' &&
+            param.visibility !== 'hidden' &&
+            !param.requiresHumanConfirmation &&
             !isNonEmpty(stored[paramId])
         )
         // Every argument the model could send at once, so a different param that overrides the
@@ -260,7 +271,13 @@ const staleAllowances = blockFilter
   ? []
   : Object.keys(ALLOWED).filter((key) => !matchedAllowances.has(key))
 
-if (violations.length > 0 || staleAllowances.length > 0) {
+if (violations.length > 0 || staleAllowances.length > 0 || unresolved.length > 0) {
+  if (unresolved.length > 0) {
+    console.error(
+      `✗ ${unresolved.length} operation(s) resolve to no registered tool, so they went unchecked:`
+    )
+    for (const operation of unresolved) console.error(`  ${operation}`)
+  }
   if (violations.length > 0) {
     console.error(
       `✗ ${violations.length} tool param(s) let the model's argument replace a value pinned under a block-only field:`
