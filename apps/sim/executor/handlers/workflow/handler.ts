@@ -15,7 +15,7 @@ import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.ser
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { getExecutionEnvironment } from '@/lib/environment/utils'
 import { buildNextCallChain, validateCallChain } from '@/lib/execution/call-chain'
-import { trackInFlightWork } from '@/lib/execution/in-flight-work'
+import { trackInFlightWork, waitForInFlightWork } from '@/lib/execution/in-flight-work'
 import { readWorkflowDefinitionAsExecutor } from '@/lib/internal/workflows/read-definition'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { snapshotService } from '@/lib/logs/execution/snapshot/service'
@@ -1122,6 +1122,9 @@ export class WorkflowBlockHandler implements BlockHandler {
       // A custom block inside a loop would otherwise leak one abort listener and
       // one cancellation subscription per iteration.
       childCancellation?.dispose()
+      // A stopped child abandons its own in-flight work, which is tracked under its own
+      // execution id, so only this handler can wait for it.
+      await waitForInFlightWork(childExecutionId)
       // Releases the invoking run's drain: reached on every exit path, including
       // when this handler's promise was abandoned by a cancelled parent engine.
       settleChildRun?.()

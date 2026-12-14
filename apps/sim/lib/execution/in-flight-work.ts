@@ -33,7 +33,9 @@ export function trackInFlightWork(executionId: string | undefined, work: Promise
     .catch(() => {})
     .finally(() => {
       pending.delete(work)
-      if (pending.size === 0) inFlightWork.delete(executionId)
+      if (pending.size === 0 && inFlightWork.get(executionId) === pending) {
+        inFlightWork.delete(executionId)
+      }
     })
 }
 
@@ -45,10 +47,7 @@ export function trackInFlightWork(executionId: string | undefined, work: Promise
  * never settles from wedging the run.
  */
 export async function waitForInFlightWork(executionId: string | undefined): Promise<void> {
-  if (!executionId) return
-
-  const pending = inFlightWork.get(executionId)
-  if (!pending || pending.size === 0) return
+  if (!executionId || !inFlightWork.has(executionId)) return
 
   let timer: ReturnType<typeof setTimeout> | undefined
   const timedOut = new Promise<'timeout'>((resolve) => {
@@ -56,8 +55,12 @@ export async function waitForInFlightWork(executionId: string | undefined): Prom
   })
 
   const drained = (async () => {
-    // Re-check: nested work can still register while we await.
-    while (pending.size > 0) {
+    // Re-read: nested work can still register while we await, in a fresh set.
+    for (
+      let pending = inFlightWork.get(executionId);
+      pending?.size;
+      pending = inFlightWork.get(executionId)
+    ) {
       await Promise.allSettled([...pending])
     }
     return 'drained' as const
@@ -67,11 +70,10 @@ export async function waitForInFlightWork(executionId: string | undefined): Prom
     if ((await Promise.race([drained, timedOut])) === 'timeout') {
       logger.warn('Abandoned work did not finish before the run ended', {
         executionId,
-        outstanding: pending.size,
+        outstanding: inFlightWork.get(executionId)?.size,
       })
-      return
+      inFlightWork.delete(executionId)
     }
-    inFlightWork.delete(executionId)
   } finally {
     if (timer) clearTimeout(timer)
   }
