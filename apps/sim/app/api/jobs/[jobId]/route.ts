@@ -73,7 +73,8 @@ export const GET = withRouteHandler(
       }
 
       if (job.output !== undefined) response.output = job.output
-      if (job.error !== undefined) response.error = readableJobError(job)
+      const error = readableJobError(job)
+      if (error !== undefined) response.error = error
 
       return NextResponse.json(response)
     } catch (error: unknown) {

@@ -39,7 +39,7 @@ import {
   cancelledExecutionLogFields,
   terminalExecutionLogFields,
 } from '@/lib/logs/execution/cancellation'
-import { forceFailedExecutionDataSql, LoggingSession } from '@/lib/logs/execution/logging-session'
+import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { isTerminalWorkflowExecutionStatus } from '@/lib/logs/types'
 import { cleanupExecutionBase64Cache } from '@/lib/uploads/utils/user-file-base64.server'
 import { executeWorkflowCore } from '@/lib/workflows/executor/execution-core'
@@ -2542,7 +2542,14 @@ export class PauseResumeManager {
           .set({
             ...terminalExecutionLogFields('failed', now),
             level: 'error',
-            executionData: forceFailedExecutionDataSql(RESUME_UNRECORDED_FAILURE),
+            // Sets no projection version: on a log without secret provenance it would hide the rest.
+            executionData: sql`COALESCE(${workflowExecutionLogs.executionData}, '{}'::jsonb) || ${JSON.stringify(
+              {
+                error: RESUME_UNRECORDED_FAILURE,
+                finalOutput: { error: RESUME_UNRECORDED_FAILURE },
+                finalizationPath: 'force_failed',
+              }
+            )}::jsonb`,
           })
           .where(
             and(

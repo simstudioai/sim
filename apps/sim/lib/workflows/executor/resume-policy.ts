@@ -136,8 +136,9 @@ export function readableResumeReason(
 }
 
 /** A background job's error as a reader may see it. A resume job rejects with whatever its run threw. */
-export function readableJobError(job: Pick<Job, 'type' | 'error'>): string | undefined {
-  return job.type === 'resume-execution' && job.error ? RESUME_FAILED_REASON : job.error
+export function readableJobError(job: Pick<Job, 'type' | 'status' | 'error'>): string | undefined {
+  if (job.type !== 'resume-execution') return job.error
+  return job.status === 'failed' || job.error ? RESUME_FAILED_REASON : undefined
 }
 
 export function normalizeAutomaticResumeWaitingReason(reason: string): string {

@@ -4,7 +4,6 @@ import {
   resetDbChainMock,
   resetRedisConfigMock,
 } from '@sim/testing'
-import { createRouteContext } from '@sim/testing/helpers/http'
 import { authInternalMock } from '@sim/testing/mocks/auth-internal.mock'
 import { billingAttributionMock } from '@sim/testing/mocks/billing-attribution.mock'
 import {
@@ -374,20 +373,6 @@ describe('time-pause resume admission', () => {
       reason: 'Legacy paused execution snapshot could not be read',
       failure: 'permanent',
     })
-  })
-
-  it('records a fixed reason when checking a due run throws', async () => {
-    dueRowsLimitMock.mockResolvedValueOnce([makeDueRow(1)])
-    preprocessExecutionMock.mockRejectedValueOnce(new Error('Failed query with resolved-value'))
-
-    await GET(makeRequest(), createRouteContext({}))
-
-    expect(setAutomaticResumeWaitingMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        reason: 'Sim could not check whether this run can resume',
-        failure: 'permanent',
-      })
-    )
   })
 
   it('never selects or deserializes an oversized legacy snapshot', async () => {

@@ -251,26 +251,32 @@ afterAll(async () => {
 })
 
 describe('reads of a run whose resume failed', () => {
-  it("returns a fixed error from the status of a background resume's job", async () => {
-    const jobId = generateId()
-    await db.insert(asyncJobs).values({
-      id: jobId,
-      type: 'resume-execution',
-      payload: {},
-      status: 'failed',
-      error: `Request to ${SECRET} failed`,
-      metadata: { workflowId, workspaceId, userId: ownerId },
-    })
-    signInAs(readerId)
+  it.each([
+    { stored: 'the thrown text', error: `Request to ${SECRET} failed` },
+    { stored: 'no error', error: null },
+  ])(
+    'returns a fixed error from a background resume job that stored $stored',
+    async ({ error }) => {
+      const jobId = generateId()
+      await db.insert(asyncJobs).values({
+        id: jobId,
+        type: 'resume-execution',
+        payload: {},
+        status: 'failed',
+        error,
+        metadata: { workflowId, workspaceId, userId: ownerId },
+      })
+      signInAs(readerId)
 
-    const response = await getJobStatus(
-      createMockRequest({ url: `/api/jobs/${jobId}` }),
-      createRouteContext({ jobId })
-    )
+      const response = await getJobStatus(
+        createMockRequest({ url: `/api/jobs/${jobId}` }),
+        createRouteContext({ jobId })
+      )
 
-    expect(await response.json()).toMatchObject({ status: 'failed', error: RESUME_FAILED_REASON })
-    await db.delete(asyncJobs).where(eq(asyncJobs.id, jobId))
-  })
+      expect(await response.json()).toMatchObject({ status: 'failed', error: RESUME_FAILED_REASON })
+      await db.delete(asyncJobs).where(eq(asyncJobs.id, jobId))
+    }
+  )
 
   it('returns a fixed reason for a block error, which the run log holds redacted', async () => {
     const executionId = await pausedRun()
@@ -284,34 +290,46 @@ describe('reads of a run whose resume failed', () => {
     expect(JSON.stringify(reads.run.error)).toContain('{{API_KEY}}')
   })
 
-  it('records why in the run log when the resume fails before any block runs', async () => {
-    const executionId = await pausedRun()
-    const started = await PauseResumeManager.enqueueOrStartResume({
-      executionId,
-      workflowId,
-      contextId: CONTEXT_ID,
-      resumeInput: {},
-      userId: ownerId,
-    })
-    if (started.status !== 'starting') throw new Error('Expected the resume to start')
-
-    await expect(
-      PauseResumeManager.startResumeExecution({
-        ...started,
-        pausedExecution: {
-          ...started.pausedExecution,
-          executionSnapshot: {
-            snapshot: JSON.stringify({ version: SECRET, metadata: {} }),
-            triggerIds: [],
-          },
-        },
+  it.each([
+    { log: 'a current log', dropsProvenance: false },
+    { log: 'a log from before secret provenance', dropsProvenance: true },
+  ])(
+    'records why in $log when the resume fails before any block runs',
+    async ({ dropsProvenance }) => {
+      const executionId = await pausedRun()
+      if (dropsProvenance) {
+        await db
+          .update(workflowExecutionLogs)
+          .set({ executionData: { traceSpans: [] } })
+          .where(eq(workflowExecutionLogs.executionId, executionId))
+      }
+      const started = await PauseResumeManager.enqueueOrStartResume({
+        executionId,
+        workflowId,
+        contextId: CONTEXT_ID,
+        resumeInput: {},
+        userId: ownerId,
       })
-    ).rejects.toThrow(SECRET)
+      if (started.status !== 'starting') throw new Error('Expected the resume to start')
 
-    const reads = await readEverywhere(executionId, started.resumeExecutionId)
-    expect(reads.text).not.toContain(SECRET)
-    expect(JSON.stringify(reads.run.error)).toContain(RESUME_UNRECORDED_FAILURE)
-  })
+      await expect(
+        PauseResumeManager.startResumeExecution({
+          ...started,
+          pausedExecution: {
+            ...started.pausedExecution,
+            executionSnapshot: {
+              snapshot: JSON.stringify({ version: SECRET, metadata: {} }),
+              triggerIds: [],
+            },
+          },
+        })
+      ).rejects.toThrow(SECRET)
+
+      const reads = await readEverywhere(executionId, started.resumeExecutionId)
+      expect(reads.text).not.toContain(SECRET)
+      expect(JSON.stringify(reads.run.error)).toContain(RESUME_UNRECORDED_FAILURE)
+    }
+  )
 
   it('returns a refusal Sim wrote as it is', async () => {
     const executionId = await pausedRun()

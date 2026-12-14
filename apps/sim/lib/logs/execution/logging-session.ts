@@ -2,7 +2,7 @@ import { dbFor } from '@sim/db'
 import { workflowExecutionLogs } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { describeError, getPostgresErrorCode, toError } from '@sim/utils/errors'
-import { and, eq, type SQL, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import { FOREIGN_KEY_VIOLATION } from '@/lib/core/errors/database-query-error'
@@ -206,27 +206,6 @@ export interface LoggingSessionOptions {
    * already paid by its invoker, so it adds no second execution fee.
    */
   baseExecutionCharge?: number
-}
-
-/** The log's `execution_data` with a force-fail error recorded, which readers are shown as it is. */
-export function forceFailedExecutionDataSql(message: string): SQL {
-  return sql`jsonb_set(
-    jsonb_set(
-      jsonb_set(
-        jsonb_set(
-          COALESCE(execution_data, '{}'::jsonb),
-          ARRAY['secretProjectionVersion'],
-          to_jsonb(${SECRET_PROJECTION_VERSION}::integer)
-        ),
-        ARRAY['error'],
-        to_jsonb(${message}::text)
-      ),
-      ARRAY['finalOutput'],
-      jsonb_build_object('error', ${message}::text)
-    ),
-    ARRAY['finalizationPath'],
-    to_jsonb('force_failed'::text)
-  )`
 }
 
 export class LoggingSession {
@@ -1688,7 +1667,23 @@ export class LoggingSession {
 
       const markers = await getProgressMarkers(executionId)
 
-      let executionData = forceFailedExecutionDataSql(message)
+      let executionData = sql`jsonb_set(
+            jsonb_set(
+              jsonb_set(
+                jsonb_set(
+                  COALESCE(execution_data, '{}'::jsonb),
+                  ARRAY['secretProjectionVersion'],
+                  to_jsonb(${SECRET_PROJECTION_VERSION}::integer)
+                ),
+                ARRAY['error'],
+                to_jsonb(${message}::text)
+              ),
+              ARRAY['finalOutput'],
+              jsonb_build_object('error', ${message}::text)
+            ),
+            ARRAY['finalizationPath'],
+            to_jsonb('force_failed'::text)
+          )`
       if (markers?.lastStartedBlock) {
         const startedAt = markers.lastStartedBlock.startedAt
         const startedJson = JSON.stringify(markers.lastStartedBlock)
