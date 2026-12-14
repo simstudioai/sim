@@ -4,6 +4,10 @@ import {
   mothershipAsyncRunsMock,
   mothershipAsyncRunsMockFns,
 } from '@sim/testing/mocks/mothership-async-runs.mock'
+import {
+  mothershipWorkspaceTargetMock,
+  mothershipWorkspaceTargetMockFns,
+} from '@sim/testing/mocks/mothership-workspace-target.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
   workspaceFileReferenceMock,
@@ -20,6 +24,7 @@ const { createFile } = vi.hoisted(() => ({ createFile: vi.fn() }))
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/mothership/async-runs/repository', () => mothershipAsyncRunsMock)
+vi.mock('@/lib/mothership/application/workspace-target', () => mothershipWorkspaceTargetMock)
 vi.mock(
   '@/lib/workspace-files/application/resolve-workspace-file-reference',
   () => workspaceFileReferenceMock
@@ -46,6 +51,7 @@ const mocks = {
   getRunSegment: mothershipAsyncRunsMockFns.mockGetRunSegment,
   claimDownload: mothershipAsyncRunsMockFns.mockClaimBrowserDownloadSave,
   resolveReference: workspaceFileReferenceMockFns.mockResolveReferencedWorkspaceFileContext,
+  resolveTarget: mothershipWorkspaceTargetMockFns.mockResolveInvocationWorkspace,
   createFile,
 }
 const resolvePermission = workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission
@@ -276,5 +282,123 @@ describe('browser file transfer use cases', () => {
       })
     ).rejects.toMatchObject({ code: 'not_found' })
     expect(mocks.createFile).toHaveBeenCalledTimes(1)
+  })
+
+  describe('in an organization chat, which has no workspace of its own', () => {
+    const organizationRun = {
+      id: 'run-1',
+      userId: 'user-1',
+      workspaceId: null,
+      organizationId: 'org-1',
+      chatId: 'chat-1',
+    }
+
+    beforeEach(() => {
+      mocks.getRunSegment.mockResolvedValue(organizationRun)
+      mocks.resolveTarget.mockResolvedValue({ workspaceId: 'workspace-2', userId: 'user-1' })
+    })
+
+    it('reads from the workspace the call names, once authorized as a target of the chat', async () => {
+      mocks.getAsyncToolCall.mockResolvedValue(
+        claimedCall('browser_upload_file', {
+          paths: ['files/resume.pdf'],
+          workspaceId: 'workspace-2',
+        })
+      )
+
+      await expect(
+        readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
+      ).resolves.toEqual({ file, content: Buffer.from('pdf') })
+
+      expect(mocks.resolveTarget).toHaveBeenCalledWith(
+        { userId: 'user-1', chatId: 'chat-1', workspaceId: undefined, organizationId: 'org-1' },
+        'workspace-2'
+      )
+      expect(mocks.resolveReference).toHaveBeenCalledWith(
+        principal,
+        { workspaceId: 'workspace-2', reference: 'files/resume.pdf', chatId: 'chat-1' },
+        { includeChatUploads: true }
+      )
+    })
+
+    it('saves a download into the workspace the call names', async () => {
+      mocks.getAsyncToolCall.mockResolvedValue(
+        claimedCall('browser_save_download', { downloadId: 'd1', workspaceId: 'workspace-2' })
+      )
+
+      await saveBrowserDownload.execute({
+        principal,
+        input: { toolCallId: 'call-1', name: 'report.csv', content: Buffer.from('a,b') },
+      })
+
+      expect(loadWorkspace).toHaveBeenCalledWith('workspace-2')
+      expect(mocks.createFile).toHaveBeenCalledOnce()
+    })
+
+    it('tells the model to name a workspace when the call has none', async () => {
+      mocks.getAsyncToolCall.mockResolvedValue(
+        claimedCall('browser_upload_file', { paths: ['files/resume.pdf'] })
+      )
+
+      await expect(
+        readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
+      ).rejects.toMatchObject({
+        code: 'validation',
+        message: expect.stringContaining('workspaceId'),
+      })
+      expect(mocks.resolveTarget).not.toHaveBeenCalled()
+      expect(mocks.resolveReference).not.toHaveBeenCalled()
+    })
+
+    it('moves nothing when the named workspace is not a target of the chat', async () => {
+      mocks.getAsyncToolCall.mockResolvedValue(
+        claimedCall('browser_save_download', { downloadId: 'd1', workspaceId: 'workspace-9' })
+      )
+      mocks.resolveTarget.mockRejectedValue(
+        Object.assign(new Error('Workspace not found'), { code: 'not_found' })
+      )
+
+      await expect(
+        saveBrowserDownload.execute({
+          principal,
+          input: { toolCallId: 'call-1', name: 'report.csv', content: Buffer.from('a,b') },
+        })
+      ).rejects.toMatchObject({ code: 'not_found' })
+      expect(mocks.claimDownload).not.toHaveBeenCalled()
+      expect(mocks.createFile).not.toHaveBeenCalled()
+    })
+
+    it('conceals a run with neither a workspace nor an organization', async () => {
+      mocks.getRunSegment.mockResolvedValue({ ...organizationRun, organizationId: null })
+      mocks.getAsyncToolCall.mockResolvedValue(
+        claimedCall('browser_upload_file', {
+          paths: ['files/resume.pdf'],
+          workspaceId: 'workspace-2',
+        })
+      )
+
+      await expect(
+        readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
+      ).rejects.toMatchObject({ code: 'not_found' })
+      expect(mocks.resolveTarget).not.toHaveBeenCalled()
+    })
+  })
+
+  it('checks a workspace chat call that names a workspace against the chat', async () => {
+    mocks.getAsyncToolCall.mockResolvedValue(
+      claimedCall('browser_upload_file', { paths: ['files/resume.pdf'], workspaceId: 'other' })
+    )
+    mocks.resolveTarget.mockRejectedValue(
+      Object.assign(new Error('Workspace not found in this conversation'), { code: 'not_found' })
+    )
+
+    await expect(
+      readBrowserUploadFile.execute({ principal, input: { toolCallId: 'call-1', index: 0 } })
+    ).rejects.toMatchObject({ code: 'not_found' })
+    expect(mocks.resolveTarget).toHaveBeenCalledWith(
+      { userId: 'user-1', chatId: 'chat-1', workspaceId: 'workspace-1', organizationId: undefined },
+      'other'
+    )
+    expect(mocks.resolveReference).not.toHaveBeenCalled()
   })
 })

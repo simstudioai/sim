@@ -591,6 +591,7 @@ describe('browser-agent file input handles', () => {
     const wrapper = { input, document }
     const behavior = {
       rejectEvaluation: false,
+      evaluationException: 'Ref expired',
       rejectSet: false,
       rejectReadback: false,
       beforeSet: async () => {},
@@ -606,7 +607,9 @@ describe('browser-agent file input handles', () => {
         if (behavior.rejectEvaluation) {
           return {
             result: { objectId: 'exception' },
-            exceptionDetails: { exception: { objectId: 'exception', description: 'Ref expired' } },
+            exceptionDetails: {
+              exception: { objectId: 'exception', description: behavior.evaluationException },
+            },
           }
         }
         return { result: { objectId: 'wrapper' } }
@@ -746,6 +749,28 @@ describe('browser-agent file input handles', () => {
       .filter(([method]) => method === 'Runtime.releaseObject')
       .map(([, params]) => params?.objectId)
     expect(released).toEqual(phase === 'evaluation' ? ['exception'] : ['exception', 'wrapper'])
+  })
+
+  it.each([
+    [
+      'Error: The selected element has no nearby file input.\n    at resolveFileInputTarget (<anonymous>:42:21)\n    at <anonymous>:45:3',
+      'The selected element has no nearby file input.',
+    ],
+    [
+      "TypeError: Cannot read properties of null (reading 'files')\n    at <anonymous>:3:9",
+      "TypeError: Cannot read properties of null (reading 'files')",
+    ],
+    ['Ref expired', 'Ref expired'],
+  ])('reports a page exception without its stack (%#)', async (description, message) => {
+    const { contents, frame, behavior } = await fileInputFixture()
+    behavior.rejectEvaluation = true
+    behavior.evaluationException = description
+
+    const error = await resolveFileInput(contents, frame, 'captureUploadInput(4)').catch(
+      (caught: unknown) => caught
+    )
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toBe(message)
   })
 
   it('reports pending dispatch while acknowledgement is held, then acknowledges before readback', async () => {

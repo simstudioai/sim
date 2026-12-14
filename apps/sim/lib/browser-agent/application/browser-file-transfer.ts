@@ -2,6 +2,7 @@ import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/princip
 import { BROWSER_FILE_TRANSFER_MAX_BYTES } from '@sim/browser-protocol'
 import { toRecord } from '@sim/utils/object'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import { ASYNC_TOOL_STATUS, DESKTOP_TOOL_CLAIM_OWNER } from '@/lib/mothership/async-runs/lifecycle'
 import {
   claimBrowserDownloadSave,
@@ -35,6 +36,8 @@ interface BrowserFileTransferBinding {
  * The claimed browser tool call a transfer belongs to. Only the desktop that claimed the call, acting
  * as the run's own user, may move its bytes, and only while the call is still executing — the
  * workspace, chat, and file references all come from the server-persisted row, never the request.
+ * A workspace chat's files live in its own workspace. An organization chat has none, so its call
+ * names one (`workspaceId`), authorized as a target of that chat like every organization-mode tool.
  */
 async function loadBrowserFileTransferBinding(
   principal: Principal,
@@ -51,10 +54,34 @@ async function loadBrowserFileTransferBinding(
     throw new OrchestrationError('not_found', 'Browser file transfer not found')
   }
   const run = await getRunSegment(toolCall.runId)
-  if (!run?.workspaceId || !run.chatId || run.userId !== resolvePrincipalSubjectUserId(principal)) {
+  if (
+    !run?.chatId ||
+    (!run.workspaceId && !run.organizationId) ||
+    run.userId !== resolvePrincipalSubjectUserId(principal)
+  ) {
     throw new OrchestrationError('not_found', 'Browser file transfer not found')
   }
-  return { workspaceId: run.workspaceId, chatId: run.chatId, args: toRecord(toolCall.args) }
+  const args = toRecord(toolCall.args)
+  const requestedWorkspaceId = typeof args.workspaceId === 'string' ? args.workspaceId : undefined
+  if (run.workspaceId && requestedWorkspaceId === undefined) {
+    return { workspaceId: run.workspaceId, chatId: run.chatId, args }
+  }
+  if (requestedWorkspaceId === undefined) {
+    throw new OrchestrationError(
+      'validation',
+      'This organization chat has no workspace of its own, so the call must name one with workspaceId.'
+    )
+  }
+  const target = await resolveInvocationWorkspace(
+    {
+      userId: run.userId,
+      chatId: run.chatId,
+      workspaceId: run.workspaceId ?? undefined,
+      organizationId: run.organizationId ?? undefined,
+    },
+    requestedWorkspaceId
+  )
+  return { workspaceId: target.workspaceId, chatId: run.chatId, args }
 }
 
 export interface ReadBrowserUploadFileInput {
