@@ -138,8 +138,8 @@ function hasValidGrouping(text: string, separator: string): boolean {
 /** A decimal/grouping separator followed by whitespace — a list, not an amount. */
 const SEPARATOR_THEN_SPACE = /[.,]\s/
 
-/** An `e` with a digit on both sides — an exponent marker, however spaced. */
-const INTERIOR_EXPONENT = /\d\s*[eE][+-]?\s*\d/
+/** The exponent marker in a numeric literal, including a signed exponent. */
+const EXPONENT_MARKER = /(\d)[eE](?=[+-]?\d)/g
 
 /** ISO 4217 alphabetic code: exactly three letters. */
 const CURRENCY_CODE_PATTERN = /^[A-Za-z]{3}$/
@@ -230,26 +230,9 @@ export function parseCurrencyInput(raw: unknown, currencyCode?: string): number 
   // multi-select column of numeric option names would convert to nonsense.
   if (SEPARATOR_THEN_SPACE.test(body)) return null
 
-  // Exponent form is taken at face value. `String()` emits it for any magnitude
-  // past 1e21, so a stored amount round-trips through the editor as `1e+21` —
-  // and stripping the `e` as decoration would read that back as 121, silently
-  // losing 19 orders of magnitude.
-  const exponentCandidate = body.replace(/[^\d.,\-+eE]/g, '')
-  if (EXPONENT_LITERAL.test(exponentCandidate)) {
-    const parsed = Number(exponentCandidate)
-    if (Number.isFinite(parsed)) return parenthesized ? -Math.abs(parsed) : parsed
-  }
-  // An `e` sitting between digits is an exponent marker, not decoration. If the
-  // string is not a clean literal we cannot read it unambiguously, and dropping
-  // the `e` would join the digit groups and change the magnitude (`1e5 EUR`
-  // would become 15) — so refuse instead of guessing. The digit on BOTH sides
-  // is what distinguishes this from the `E` inside an ISO code like `12 EUR`.
-  if (INTERIOR_EXPONENT.test(body)) return null
-
-  // A letter touching a digit means this is an identifier, not an amount —
-  // `SKU400`, `ABC1234`. Currency markers are always separated from the number
-  // by a space or a symbol, so this distinguishes them without a symbol list.
-  if (LETTER_TOUCHING_DIGIT.test(body)) return null
+  // A digit touching a letter marks an identifier (SKU400). Exempt only an
+  // exponent marker between digits, keeping the rest of the identifier intact.
+  if (LETTER_TOUCHING_DIGIT.test(body.replace(EXPONENT_MARKER, '$1 '))) return null
 
   // Strip the currency marker: up to three letters (an ISO code, `kr`, `zł`)
   // optionally joined to a symbol (`R$`, `CHF`), at either end. Only a marker
@@ -271,6 +254,15 @@ export function parseCurrencyInput(raw: unknown, currencyCode?: string): number 
       hadMarker = true
       return ''
     })
+  // Only remove recognized currency markers before parsing scientific notation.
+  // Stripping arbitrary letters would turn "1 item 2" into "1e2".
+  const literal = withoutMarkers.trim()
+  if (EXPONENT_LITERAL.test(literal)) {
+    const parsed = Number(literal)
+    if (!Number.isFinite(parsed)) return null
+    return parenthesized ? -Math.abs(parsed) : parsed
+  }
+
   const cleaned = withoutMarkers.replace(/[\s\u2019']/gu, '')
   // What remains must be ONLY digits and separators. Anything else — a
   // US-format date, leftover prose — is not an amount.
