@@ -37,13 +37,15 @@ import {
   renderWelcomeEmail,
 } from '@/components/emails'
 import { readAttributionProperties } from '@/lib/analytics/attribution'
-import { getAccessControlConfig, isEmailBlockedByAccessControl } from '@/lib/auth/access-control'
+import { getAccessControlConfig, isEmailAdmittedByAccessControl } from '@/lib/auth/access-control'
 import { enqueueAdminRemovedChatCleanup } from '@/lib/auth/admin-removal-chat-cleanup'
 import { holdAdminRemovalStops, stopAdminRemovedRuns } from '@/lib/auth/admin-removal-stops'
 import { createAnonymousSession, ensureAnonymousUserExists } from '@/lib/auth/anonymous'
 import { stableExternalAccountId } from '@/lib/auth/connectors/account-id'
 import { buildConnectorProviders } from '@/lib/auth/connectors/providers'
 import {
+  ACCESS_RESTRICTED_ERROR_CODE,
+  ACCESS_RESTRICTED_MESSAGE,
   applyRegistrationGate,
   getRequestedSignInProviderId,
   isSignInProviderAllowed,
@@ -76,6 +78,7 @@ import { getMemberOrganizationId } from '@/lib/auth/security-policy'
 import { prepareSessionForCreation } from '@/lib/auth/session-hooks'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
+import { assertSignInNotLocked, clearFailedSignIns } from '@/lib/auth/sign-in-lockout'
 import { createSimAuthAdapter } from '@/lib/auth/sim-auth-adapter'
 import { admitSsoUser } from '@/lib/auth/sso/application/admit-sso-user'
 import { refuseSsoCallbackEmailOutsideProviderDomain } from '@/lib/auth/sso/callback-email-domain'
@@ -365,8 +368,11 @@ export const auth = betterAuth({
       create: {
         before: async (user, context) => {
           const accessControl = await getAccessControlConfig()
-          if (isEmailBlockedByAccessControl(user.email, accessControl)) {
-            throw new Error('Sign-ups from this email are not allowed.')
+          if (!isEmailAdmittedByAccessControl(user.email, accessControl)) {
+            throw new APIError('FORBIDDEN', {
+              code: ACCESS_RESTRICTED_ERROR_CODE,
+              message: ACCESS_RESTRICTED_MESSAGE,
+            })
           }
           if (isHosted) await refuseDisposableAccountEmail(user.email, context?.path)
           await refuseSsoCallbackEmailOutsideProviderDomain(user.email, context)
@@ -1016,6 +1022,7 @@ export const auth = betterAuth({
     onPasswordReset: async ({ user: resetUser }, request) => {
       await db.delete(schema.session).where(eq(schema.session.userId, resetUser.id))
       await revokeUserOAuthGrants(resetUser.id)
+      await clearFailedSignIns(resetUser.email)
       await recordPasswordResetAudit({ kind: 'completed', userId: resetUser.id, request })
     },
   },
@@ -1148,29 +1155,22 @@ export const auth = betterAuth({
           // Banning an existing account is owned by better-auth's admin plugin (a
           // `session.create.before` hook that blocks banned users at sign-in across
           // all providers), so it is not re-checked here.
-          const hasAllowlist =
-            accessControl.allowedLoginEmails.length > 0 ||
-            accessControl.allowedLoginDomains.length > 0
-          if (hasAllowlist && requestEmail) {
-            const emailDomain = requestEmail.split('@')[1]
-            const isAllowed =
-              accessControl.allowedLoginEmails.includes(requestEmail) ||
-              (!!emailDomain && accessControl.allowedLoginDomains.includes(emailDomain))
-            if (!isAllowed) {
-              throw new APIError('FORBIDDEN', {
-                message: 'Access restricted. Please contact your administrator.',
-              })
-            }
+
+          // Early refusal only: a social sign-in has no email in the body here, so the user and
+          // session create hooks are what enforce this for every method.
+          if (requestEmail && !isEmailAdmittedByAccessControl(requestEmail, accessControl)) {
+            throw new APIError('FORBIDDEN', {
+              code: ACCESS_RESTRICTED_ERROR_CODE,
+              message: ACCESS_RESTRICTED_MESSAGE,
+            })
           }
 
-          // Blocked emails/domains gate both signup and sign-in. OAuth/SSO sign-ins
-          // have no email in the body here; the session.create.before hook covers them.
-          if (isEmailBlockedByAccessControl(requestEmail, accessControl)) {
-            throw new APIError('FORBIDDEN', {
-              message: isSignUp
-                ? 'Sign-ups from this email are not allowed.'
-                : 'Access restricted. Please contact your administrator.',
-            })
+          if (
+            ctx.path === '/sign-in/email' &&
+            requestEmail &&
+            typeof ctx.body.password === 'string'
+          ) {
+            await assertSignInNotLocked(requestEmail)
           }
 
           if (
@@ -1257,6 +1257,10 @@ export const auth = betterAuth({
       }
     }),
     after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === '/sign-in/email' && ctx.context.newSession) {
+        await clearFailedSignIns(ctx.context.newSession.user.email)
+      }
+
       if (
         ctx.path === '/change-password' &&
         ctx.body?.revokeOtherSessions === true &&

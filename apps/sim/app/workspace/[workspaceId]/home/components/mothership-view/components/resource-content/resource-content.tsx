@@ -41,7 +41,10 @@ import {
   type PreviewMode,
   resolveFileCategory,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
-import { ShareModal } from '@/app/workspace/[workspaceId]/files/components/share-modal'
+import {
+  ShareModal,
+  useCanOpenFileShare,
+} from '@/app/workspace/[workspaceId]/files/components/share-modal'
 import type { BrowserPanelOverlayController } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-panel-occlusion'
 import { BrowserSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session'
 import { GenericResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/generic-resource-content'
@@ -79,6 +82,7 @@ import {
   createProjectFileContentSource,
   createWorkspaceFileContentSource,
 } from '@/hooks/use-file-content-source'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import { useExecutionStore } from '@/stores/execution/store'
 import { useTableViewPinStore } from '@/stores/table/view-pin/store'
@@ -682,6 +686,7 @@ interface EmbeddedTableActionsProps {
 
 function EmbeddedTableActions({ workspaceId, tableId }: EmbeddedTableActionsProps) {
   const router = useRouter()
+  const { isCapabilityAllowed } = usePermissionConfig()
 
   const handleOpenTable = () => {
     router.push(`/workspace/${workspaceId}/tables/${tableId}`)
@@ -707,20 +712,22 @@ function EmbeddedTableActions({ workspaceId, tableId }: EmbeddedTableActionsProp
           <p>Open table</p>
         </Tooltip.Content>
       </Tooltip.Root>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction
-            variant='subtle'
-            onClick={() => void handleExport()}
-            aria-label='Export table as CSV'
-          >
-            <Download className={RESOURCE_TAB_ICON_CLASS} />
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
-          <p>Export CSV</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
+      {isCapabilityAllowed('tables.export') && (
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>
+            <TabStripAction
+              variant='subtle'
+              onClick={() => void handleExport()}
+              aria-label='Export table as CSV'
+            >
+              <Download className={RESOURCE_TAB_ICON_CLASS} />
+            </TabStripAction>
+          </Tooltip.Trigger>
+          <Tooltip.Content side='bottom'>
+            <p>Export CSV</p>
+          </Tooltip.Content>
+        </Tooltip.Root>
+      )}
     </>
   )
 }
@@ -757,6 +764,7 @@ function EmbeddedFileActions({
   const { canEdit } = useUserPermissionsContext()
   const [isShareOpen, setIsShareOpen] = useState(false)
   const { file } = useEmbeddedWorkspaceFile(workspaceId, fileId, filePath)
+  const canShare = useCanOpenFileShare(workspaceId, file?.id)
   const isUpload = file?.vfsNamespace === 'uploads'
 
   const handleDownload = async () => {
@@ -801,7 +809,7 @@ function EmbeddedFileActions({
           <p>Download</p>
         </Tooltip.Content>
       </Tooltip.Root>
-      {file && !isUpload && canEdit && (
+      {file && !isUpload && canEdit && canShare && (
         <>
           <Tooltip.Root>
             <Tooltip.Trigger asChild>

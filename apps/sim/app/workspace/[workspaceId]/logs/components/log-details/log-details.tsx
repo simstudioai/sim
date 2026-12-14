@@ -329,7 +329,8 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
   const router = useRouter()
   const { workspaceId } = useParams<{ workspaceId: string }>()
 
-  const { config: permissionConfig } = usePermissionConfig()
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const canViewTrace = isCapabilityAllowed('logs.trace_spans')
 
   const isInitialTabMountRef = useRef(true)
   /**
@@ -359,12 +360,9 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
 
   const hasCostInfo = !!(isWorkflowExecutionLog && log.cost)
   const showWorkflowState =
-    isWorkflowExecutionLog &&
-    !!log.executionId &&
-    log.trigger !== 'mothership' &&
-    !permissionConfig.hideTraceSpans
+    isWorkflowExecutionLog && !!log.executionId && log.trigger !== 'mothership' && canViewTrace
 
-  const showTraceTab = !permissionConfig.hideTraceSpans && isLikelyExecution
+  const showTraceTab = canViewTrace && isLikelyExecution
   // double-cast-allowed: contract schema makes duration/startTime optional for legacy persisted JSON; runtime data always supplies them.
   const traceSpans = log.executionData?.traceSpans as unknown as TraceSpan[] | undefined
 
@@ -614,7 +612,7 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
               </div>
 
               {/* Workflow Input */}
-              {isWorkflowExecutionLog && workflowInput && !permissionConfig.hideTraceSpans && (
+              {isWorkflowExecutionLog && workflowInput && canViewTrace && (
                 <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
                   <span className='text-[var(--text-tertiary)] text-caption'>Workflow Input</span>
                   <WorkflowOutputSection output={workflowInput} />
@@ -622,7 +620,7 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
               )}
 
               {/* Workflow Output */}
-              {isWorkflowExecutionLog && workflowOutput && !permissionConfig.hideTraceSpans && (
+              {isWorkflowExecutionLog && workflowOutput && canViewTrace && (
                 <div className='flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
                   <span
                     className={cn(

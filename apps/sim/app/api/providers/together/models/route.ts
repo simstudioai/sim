@@ -3,14 +3,14 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { togetherProviderModelsQuerySchema } from '@/lib/api/contracts/providers'
 import { validationErrorResponse } from '@/lib/api/server'
 import { authenticateOptionalInternalSession } from '@/lib/api/server/routes'
+import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { listProviderModels } from '@/lib/provider-models/application/list-models'
-import { isProviderBlacklisted } from '@/providers/utils'
 
 const logger = createLogger('TogetherModelsAPI')
 
 export const GET = withRouteHandler(async (request: NextRequest) => {
-  if (isProviderBlacklisted('together')) {
+  if (isModelProviderHidden('together')) {
     logger.info('Together provider is blacklisted, returning empty models')
     return NextResponse.json({ models: [] })
   }

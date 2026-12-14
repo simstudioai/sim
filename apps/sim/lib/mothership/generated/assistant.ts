@@ -2,6 +2,7 @@
 // Regenerate with `bun run contracts:sync` in the worker.
 
 import { z } from "zod";
+import { ChatPolicy } from "./chat-policy";
 import { workspaceSearchFiltersSchema } from "./sim-assistant-tools.generated";
 
 export const AssistantSearchLevel = z.enum(["fast", "adaptive", "max"]);
@@ -32,5 +33,6 @@ export const AssistantSettings = z.strictObject({
   search: AssistantSearch.optional(),
   fast: z.boolean().optional(),
   searchLevel: AssistantSearchLevel.optional(),
+  policy: ChatPolicy.optional(),
 });
 export type AssistantSettings = z.infer<typeof AssistantSettings>;

@@ -16,6 +16,8 @@ import type { ToolConfig, ToolOutputProperty } from '@/tools/types'
 
 type EventDateTime = GoogleCalendarEventRequestBody['start']
 
+type AttendeeInput = NonNullable<GoogleCalendarEventRequestBody['attendees']>[number]
+
 const DEFAULT_TIME_ZONE = 'America/Los_Angeles'
 const TZ_OFFSET_PATTERN = /([+-]\d{2}:?\d{2}|Z)$/
 
@@ -48,17 +50,29 @@ export function buildEventDateTime(value: string, timeZone: string | undefined):
   return result
 }
 
-/** Normalize a comma/newline-separated string or array of attendee emails into `[{ email }]`. */
-export function normalizeAttendees(
-  attendees: string | string[] | undefined
-): Array<{ email: string }> {
-  if (!attendees) return []
+/**
+ * Normalizes attendees into `[{ email, optional? }]`: comma-separated emails, a list of emails or of another
+ * event's attendee objects, or either list as JSON text. Entries without an email are skipped.
+ */
+export function normalizeAttendees(attendees: unknown): AttendeeInput[] {
+  return attendeeEntries(attendees).flatMap((entry) => {
+    const guest: Record<string, unknown> = isRecordLike(entry) ? entry : { email: entry }
+    const email = trimmed(guest.email)
+    return email ? [{ email, ...(guest.optional === true && { optional: true }) }] : []
+  })
+}
 
-  const list = Array.isArray(attendees)
-    ? attendees
-    : attendees.split(',').map((email) => email.trim())
-
-  return list.filter((email) => email.length > 0).map((email) => ({ email }))
+/** The entries of an attendee list, which a resolved reference may deliver as JSON text. */
+function attendeeEntries(attendees: unknown): unknown[] {
+  if (Array.isArray(attendees)) return attendees
+  if (typeof attendees !== 'string') return []
+  if (attendees.trim().startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(attendees)
+      if (Array.isArray(parsed)) return parsed
+    } catch {}
+  }
+  return attendees.split(',')
 }
 
 /**

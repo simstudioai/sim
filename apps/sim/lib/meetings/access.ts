@@ -1,15 +1,11 @@
 import { db } from '@sim/db'
-import { meeting, meetingShare, organization } from '@sim/db/schema'
-import { and, eq, isNotNull, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm'
-import { z } from 'zod'
+import { meeting, meetingShare, member, organization } from '@sim/db/schema'
+import { and, asc, eq, inArray, isNotNull, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm'
 import { requireOrganizationSubjectMembership } from '@/lib/core/application/organization-authorization'
 import type { DbTransaction } from '@/lib/db/types'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
-
-const HOUR_MS = 3_600_000
-
-const settingsSchema = z.object({ transcriptSharing: z.boolean().default(true) })
-const transcriptRetentionSchema = z.number().positive().nullish()
+import { transcriptCutoff } from '@/lib/meetings/retention'
+import { parseMeetingSettings } from '@/lib/meetings/settings'
 
 /** An organization's rules for reading its meetings, as they stand now. */
 interface MeetingPolicy {
@@ -42,6 +38,21 @@ export async function holdMembership(
   })
 }
 
+/** Which of these people are members, each held until commit as {@link holdMembership} does. */
+export async function holdMembers(
+  tx: DbTransaction,
+  organizationId: string,
+  userIds: string[]
+): Promise<string[]> {
+  const rows = await tx
+    .select({ userId: member.userId })
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), inArray(member.userId, userIds)))
+    .orderBy(asc(member.userId))
+    .for('share')
+  return rows.map((row) => row.userId)
+}
+
 /** A setting that does not fit its schema throws, so a bad one never widens who can read. */
 async function loadMeetingPolicy(organizationId: string): Promise<MeetingPolicy> {
   const [row] = await db
@@ -53,12 +64,9 @@ async function loadMeetingPolicy(organizationId: string): Promise<MeetingPolicy>
     .where(eq(organization.id, organizationId))
     .limit(1)
   if (!row) throw new MeetingNotFoundError()
-  const retentionHours = transcriptRetentionSchema.parse(
-    row.retention?.meetingTranscriptRetentionHours
-  )
   return {
-    ...settingsSchema.parse(row.settings ?? {}),
-    transcriptCutoff: retentionHours ? new Date(Date.now() - retentionHours * HOUR_MS) : null,
+    transcriptSharing: parseMeetingSettings(row.settings).transcriptSharing,
+    transcriptCutoff: transcriptCutoff(row.retention),
   }
 }
 

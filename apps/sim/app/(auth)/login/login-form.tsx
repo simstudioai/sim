@@ -216,11 +216,12 @@ export default function LoginPage({
             }
 
             /**
-             * A policy refusal explains itself — an organization requiring single sign-on, or a
-             * suspended account. It belongs in the form-level slot: the password is not what is
-             * wrong, so marking that field would send the person to reset a password that is fine.
+             * A policy refusal explains itself — an organization requiring single sign-on, a
+             * suspended account, or too many attempts. It belongs in the form-level slot: the
+             * password is not what is wrong, so marking that field would send the person to reset a
+             * password that is fine.
              */
-            if (ctx.error.status === 403 && ctx.error.message) {
+            if ((ctx.error.status === 403 || ctx.error.status === 429) && ctx.error.message) {
               errorHandled = true
               setResetSuccessMessage(null)
               setPasswordErrors([])
@@ -253,16 +254,8 @@ export default function LoginPage({
               errorMessage.push('Email and password sign-in is disabled.')
             } else if (ctx.error.code?.includes('FAILED_TO_CREATE_SESSION')) {
               errorMessage.push('Failed to sign in. Try again later.')
-            } else if (ctx.error.code?.includes('too many attempts')) {
-              errorMessage.push(
-                'Too many sign-in attempts. Try again later or reset your password.'
-              )
-            } else if (ctx.error.code?.includes('account locked')) {
-              errorMessage.push('Your account has been locked for security. Reset your password.')
             } else if (ctx.error.code?.includes('network')) {
               errorMessage.push('Network error. Check your connection and try again.')
-            } else if (ctx.error.message?.includes('rate limit')) {
-              errorMessage.push('Too many requests. Wait a moment and try again.')
             }
 
             setResetSuccessMessage(null)

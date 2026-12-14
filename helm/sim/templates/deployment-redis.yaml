@@ -16,21 +16,18 @@ metadata:
   name: {{ include "sim.fullname" . }}-redis
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: redis
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "redis") | nindent 4 }}
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      {{- include "sim.selectorLabels" . | nindent 6 }}
-      app.kubernetes.io/component: redis
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "redis") | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "sim.selectorLabels" . | nindent 8 }}
-        app.kubernetes.io/component: redis
+        {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "redis") | nindent 8 }}
     spec:
       serviceAccountName: {{ include "sim.serviceAccountName" . }}
       automountServiceAccountToken: false
@@ -91,8 +88,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-redis
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: redis
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "redis") | nindent 4 }}
 spec:
   type: ClusterIP
   ports:
@@ -101,6 +97,5 @@ spec:
       targetPort: redis
       protocol: TCP
   selector:
-    {{- include "sim.selectorLabels" . | nindent 4 }}
-    app.kubernetes.io/component: redis
+    {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "redis") | nindent 4 }}
 {{- end }}

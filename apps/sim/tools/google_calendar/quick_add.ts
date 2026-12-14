@@ -7,11 +7,55 @@ import {
   type GoogleCalendarQuickAddParams,
   type GoogleCalendarQuickAddResponse,
 } from '@/tools/google_calendar/types'
-import { buildEventDetails, EVENT_DETAIL_OUTPUTS } from '@/tools/google_calendar/utils'
+import {
+  buildEventDetails,
+  EVENT_DETAIL_OUTPUTS,
+  normalizeAttendees,
+} from '@/tools/google_calendar/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('GoogleCalendarQuickAddTool')
+
+/**
+ * Quick Add takes no attendees, so they are added to the created event by a second request. Its
+ * failure is logged rather than thrown: the event exists, and a retry would create another.
+ */
+async function addAttendees(
+  data: GoogleCalendarApiEventResponse,
+  params: GoogleCalendarQuickAddParams | undefined
+): Promise<GoogleCalendarApiEventResponse> {
+  const attendees = normalizeAttendees(params?.attendees)
+  if (!params || attendees.length === 0) return data
+  try {
+    const calendarId = params.calendarId || 'primary'
+    const eventId = data.id
+
+    const updateQueryParams = new URLSearchParams()
+    if (params.sendUpdates !== undefined) {
+      updateQueryParams.append('sendUpdates', params.sendUpdates)
+    }
+
+    const updateUrl = `${CALENDAR_API_BASE}/calendars/${safeUrlPathSegment(calendarId, 'calendarId')}/events/${safeUrlPathSegment(eventId, 'eventId')}${updateQueryParams.toString() ? `?${updateQueryParams.toString()}` : ''}`
+
+    const updateResponse = await outboundFetch(updateUrl, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${params.accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ attendees }),
+    })
+
+    if (updateResponse.ok) return await updateResponse.json()
+    logger.warn('Failed to add attendees to quick-added event', {
+      error: await updateResponse.text(),
+    })
+  } catch (error) {
+    logger.warn('Error adding attendees to quick-added event', { error })
+  }
+  return data
+}
 
 export const quickAddTool: ToolConfig<
   GoogleCalendarQuickAddParams,
@@ -85,57 +129,7 @@ export const quickAddTool: ToolConfig<
   transformResponse: async (response: Response, params) => {
     const data: GoogleCalendarApiEventResponse = await response.json()
 
-    let finalEventData: GoogleCalendarApiEventResponse = data
-    if (params?.attendees) {
-      let attendeeList: string[] = []
-      const attendees = params.attendees as string | string[]
-
-      if (Array.isArray(attendees)) {
-        attendeeList = attendees.filter((email: string) => email && email.trim().length > 0)
-      } else if (typeof attendees === 'string' && attendees.trim().length > 0) {
-        attendeeList = attendees
-          .split(',')
-          .map((email: string) => email.trim())
-          .filter((email: string) => email.length > 0)
-      }
-
-      if (attendeeList.length > 0) {
-        try {
-          const calendarId = params.calendarId || 'primary'
-          const eventId = data.id
-
-          const updateData = {
-            attendees: attendeeList.map((email: string) => ({ email })),
-          }
-
-          const updateQueryParams = new URLSearchParams()
-          if (params.sendUpdates !== undefined) {
-            updateQueryParams.append('sendUpdates', params.sendUpdates)
-          }
-
-          const updateUrl = `${CALENDAR_API_BASE}/calendars/${safeUrlPathSegment(calendarId, 'calendarId')}/events/${safeUrlPathSegment(eventId, 'eventId')}${updateQueryParams.toString() ? `?${updateQueryParams.toString()}` : ''}`
-
-          const updateResponse = await outboundFetch(updateUrl, {
-            method: 'PATCH',
-            headers: {
-              Authorization: `Bearer ${params.accessToken}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(updateData),
-          })
-
-          if (updateResponse.ok) {
-            finalEventData = await updateResponse.json()
-          } else {
-            logger.warn('Failed to add attendees to quick-added event', {
-              error: await updateResponse.text(),
-            })
-          }
-        } catch (error) {
-          logger.warn('Error adding attendees to quick-added event', { error })
-        }
-      }
-    }
+    const finalEventData = await addAttendees(data, params)
 
     return {
       success: true,
@@ -217,57 +211,7 @@ export const quickAddV2Tool: ToolConfig<
   transformResponse: async (response: Response, params) => {
     const data: GoogleCalendarApiEventResponse = await response.json()
 
-    let finalEventData: GoogleCalendarApiEventResponse = data
-    if (params?.attendees) {
-      let attendeeList: string[] = []
-      const attendees = params.attendees as string | string[]
-
-      if (Array.isArray(attendees)) {
-        attendeeList = attendees.filter((email: string) => email && email.trim().length > 0)
-      } else if (typeof attendees === 'string' && attendees.trim().length > 0) {
-        attendeeList = attendees
-          .split(',')
-          .map((email: string) => email.trim())
-          .filter((email: string) => email.length > 0)
-      }
-
-      if (attendeeList.length > 0) {
-        try {
-          const calendarId = params.calendarId || 'primary'
-          const eventId = data.id
-
-          const updateData = {
-            attendees: attendeeList.map((email: string) => ({ email })),
-          }
-
-          const updateQueryParams = new URLSearchParams()
-          if (params.sendUpdates !== undefined) {
-            updateQueryParams.append('sendUpdates', params.sendUpdates)
-          }
-
-          const updateUrl = `${CALENDAR_API_BASE}/calendars/${safeUrlPathSegment(calendarId, 'calendarId')}/events/${safeUrlPathSegment(eventId, 'eventId')}${updateQueryParams.toString() ? `?${updateQueryParams.toString()}` : ''}`
-
-          const updateResponse = await outboundFetch(updateUrl, {
-            method: 'PATCH',
-            headers: {
-              Authorization: `Bearer ${params.accessToken}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(updateData),
-          })
-
-          if (updateResponse.ok) {
-            finalEventData = await updateResponse.json()
-          } else {
-            logger.warn('Failed to add attendees to quick-added event', {
-              error: await updateResponse.text(),
-            })
-          }
-        } catch (error) {
-          logger.warn('Error adding attendees to quick-added event', { error })
-        }
-      }
-    }
+    const finalEventData = await addAttendees(data, params)
 
     return {
       success: true,

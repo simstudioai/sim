@@ -3,6 +3,7 @@ import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server'
 import { NextRequest } from 'next/server'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { deploymentAuthCookieName } from '@/lib/core/security/deployment'
 import { config, proxy, resolveApiCorsPolicy } from '@/proxy'
 
 setEnv({
@@ -50,22 +51,33 @@ const EXPOSED_HEADERS =
   'Retry-After, WWW-Authenticate, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-Request-Id, X-Run-Id'
 
 function makeRequest(pathname: string, origin?: string): NextRequest {
-  return {
-    nextUrl: { pathname },
-    headers: {
-      get: (name: string) => (name.toLowerCase() === 'origin' ? (origin ?? null) : null),
-    },
-  } as unknown as NextRequest
+  return new NextRequest(`https://app.sim.test${pathname}`, {
+    headers: origin ? { origin } : undefined,
+  })
 }
 
 describe('resolveApiCorsPolicy', () => {
-  it('reflects origin for chat embeds with credentials enabled', () => {
-    const paths = ['/api/chat/abc', '/api/chat/abc/otp', '/api/chat/abc/sso']
-    for (const path of paths) {
-      const policy = resolveApiCorsPolicy(makeRequest(path, 'https://customer.example'))
+  afterEach(() => setEnv({ TRUSTED_ORIGINS: undefined, BROWSER_EXTENSION_IDS: undefined }))
+
+  it.each([
+    ['another site', 'https://customer.example', false],
+    ['a sibling subdomain', 'https://evil.sim.test', false],
+    ['a lookalike host', 'https://app.sim.test.evil.example', false],
+    ['another scheme', 'http://app.sim.test', false],
+    ['a sandboxed frame', 'null', false],
+    ['the app itself', 'https://app.sim.test', true],
+    ['a trusted origin', 'https://portal.sim.test', true],
+    ['its own extension', 'chrome-extension://abcdefghijklmnopabcdefghijklmnop', true],
+  ])('lets %s call a chat, with cookies only when approved', (_, origin, credentials) => {
+    setEnv({
+      TRUSTED_ORIGINS: 'https://portal.sim.test',
+      BROWSER_EXTENSION_IDS: 'abcdefghijklmnopabcdefghijklmnop',
+    })
+    for (const path of ['/api/chat/abc', '/api/chat/abc/otp', '/api/chat/abc/sso']) {
+      const policy = resolveApiCorsPolicy(makeRequest(path, origin))
       expect(policy).toEqual({
-        origin: 'https://customer.example',
-        credentials: true,
+        origin,
+        credentials,
         methods: 'GET, POST, PUT, OPTIONS',
         headers: 'Content-Type, X-Requested-With',
         exposeHeaders: EXPOSED_HEADERS,
@@ -292,6 +304,7 @@ describe('cookie-authenticated API mutations from other origins', () => {
   afterEach(() => setEnv({ TRUSTED_ORIGINS: undefined, BROWSER_EXTENSION_IDS: undefined }))
 
   const SESSION_COOKIE = 'better-auth.session_token=session-token.signature'
+  const CHAT_COOKIE = `${deploymentAuthCookieName('chat', '1')}=token`
   const mutate = (headers: Record<string, string>, method = 'POST') =>
     proxy(
       new NextRequest('https://app.sim.test/api/workspaces', {
@@ -356,10 +369,49 @@ describe('cookie-authenticated API mutations from other origins', () => {
     const response = await mutate({
       'sec-fetch-site': 'cross-site',
       origin: 'https://customer.example',
-      authorization: 'Bearer token',
     })
     expect(response.status).toBe(200)
   })
+
+  const post = (path: string, cookie: string, site = 'same-site') =>
+    proxy(
+      new NextRequest(`https://app.sim.test${path}`, {
+        method: 'POST',
+        headers: { cookie, 'sec-fetch-site': site, origin: 'https://portal.sim.test' },
+      })
+    )
+
+  it.each([
+    ['a public chat', '/api/chat/support'],
+    ['a SAML sign-in callback', '/api/auth/sso/saml2/callback/okta'],
+    ['a webhook trigger', '/api/webhooks/trigger/inbound'],
+  ])("lets another page post to %s, without the visitor's sign-in", (_, path) => {
+    const cookies = [CHAT_COOKIE, SESSION_COOKIE, `__Secure-${SESSION_COOKIE}`]
+    for (const cookie of [...cookies, cookies.join('; ')]) {
+      const response = post(path, `theme=dark; ${cookie}`)
+      expect(response.status).toBe(200)
+      expect(response.headers.get('x-middleware-override-headers')?.split(',')).toContain('cookie')
+      expect(response.headers.get('x-middleware-request-cookie')).toBe('theme=dark')
+    }
+  })
+
+  it('keeps chat access for a trusted origin', () => {
+    setEnv({ TRUSTED_ORIGINS: 'https://portal.sim.test' })
+    const response = post('/api/chat/support', CHAT_COOKIE)
+    expect(response.headers.get('x-middleware-override-headers')).toBeNull()
+  })
+
+  it("keeps the visitor signed in on the app's own chat page", () => {
+    const response = post('/api/chat/support', `${CHAT_COOKIE}; ${SESSION_COOKIE}`, 'same-origin')
+    expect(response.headers.get('x-middleware-override-headers')).toBeNull()
+  })
+
+  it.each(['/api/chat/manage/1', '/api/auth/sign-out', '/api/webhooks'])(
+    'still refuses another page posting to %s',
+    (path) => {
+      expect(post(path, SESSION_COOKIE).status).toBe(403)
+    }
+  )
 
   it.each([
     ['an API key', { 'x-api-key': 'sk-sim-key' }],

@@ -70,7 +70,7 @@ export function AccessControl({
     isFetching: groupsFetching,
     refetch: refetchGroups,
   } = usePermissionGroups(organizationId, !!organizationId && isOrganizationAdmin)
-  const permissionGroups = permissionGroupsData ?? []
+  const permissionGroups = permissionGroupsData?.groups ?? []
   const { data: organizationWorkspaces = [], isPending: workspacesLoading } =
     useOrganizationWorkspaces(organizationId, !!organizationId && isOrganizationAdmin)
 
@@ -224,6 +224,7 @@ export function AccessControl({
         <GroupDetail
           key={selectedGroup.id}
           group={selectedGroup}
+          unavailableFeatures={permissionGroupsData?.unavailableFeatures ?? []}
           organizationId={organizationId}
           workspaceId={workspaceId}
           workspaceOptions={workspaceOptions}

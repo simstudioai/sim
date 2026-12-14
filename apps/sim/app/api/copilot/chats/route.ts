@@ -7,6 +7,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { createWorkflowCopilotChatContract } from '@/lib/api/contracts/copilot'
 import { parseRequest, validationErrorResponse } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { notAboutMeeting } from '@/lib/mothership/chat/kind'
 import { resolveOrCreateChat } from '@/lib/mothership/chat/lifecycle'
 import { reconcileChatStreamMarkers } from '@/lib/mothership/chat/stream-liveness'
 import { chatPubSub } from '@/lib/mothership/chat-status'
@@ -65,6 +66,7 @@ export const GET = withRouteHandler(async (_request: NextRequest) => {
         and(
           eq(copilotChats.userId, userId),
           isNull(copilotChats.deletedAt),
+          notAboutMeeting(),
           or(
             and(isNull(copilotChats.workflowId), isNull(copilotChats.workspaceId)),
             inAccessibleWorkspace

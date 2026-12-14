@@ -23,6 +23,7 @@
     "@sim/audit": "workspace:*",
     "@sim/auth": "workspace:*",
     "@sim/db": "workspace:*",
+    "@sim/deployment-config": "workspace:*",
     "@sim/logger": "workspace:*",
     "@sim/platform-authz": "workspace:*",
     "@sim/realtime-protocol": "workspace:*",
@@ -42,7 +43,6 @@
     "zod": "4.3.6"
   },
   "devDependencies": {
-    "@sim/deployment-config": "workspace:*",
     "@sim/testing": "workspace:*",
     "@sim/tsconfig": "workspace:*",
     "@types/node": "24.19.2",

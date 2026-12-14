@@ -5,8 +5,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-test-connection
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: test
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "test") | nindent 4 }}
     simstudio.ai/component-group: helm-test
   annotations:
     "helm.sh/hook": test

@@ -1216,7 +1216,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
           processedParams.destinationCalendarId = effectiveDestinationCalendarId
         }
 
-        if (attendees && typeof attendees === 'string' && attendees.trim().length > 0) {
+        if (typeof attendees === 'string' && !attendees.trim().startsWith('[')) {
           const attendeeList = attendees
             .split(',')
             .map((email) => email.trim())
@@ -1225,8 +1225,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
           if (attendeeList.length > 0) {
             processedParams.attendees = attendeeList
           }
-        }
-        if (operation === 'import_event' && Array.isArray(attendees) && attendees.length > 0) {
+        } else if (attendees) {
           processedParams.attendees = attendees
         }
 

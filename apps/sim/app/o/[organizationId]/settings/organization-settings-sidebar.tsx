@@ -29,8 +29,14 @@ interface OrganizationSettingsSidebarProps {
 }
 
 export function OrganizationSettingsSidebar(props: OrganizationSettingsSidebarProps) {
-  const { organization, viewer, connectedAccountsAvailable, searchAccess, settingsFeatures } =
-    useOrganizationContext()
+  const {
+    organization,
+    viewer,
+    connectedAccountsAvailable,
+    meetingsAvailable,
+    searchAccess,
+    settingsFeatures,
+  } = useOrganizationContext()
   const knowledgeGraphs = useFeatureFlag('mothership-memory-spaces')
   const pathname = usePathname()
   const hydrated = useHydrated()
@@ -78,6 +84,7 @@ export function OrganizationSettingsSidebar(props: OrganizationSettingsSidebarPr
         {
           connectedAccounts: connectedAccountsAvailable,
           search: searchAccess.memberScoped,
+          meetings: meetingsAvailable,
           knowledgeGraphs,
           desktopSettings: hydrated && hasDesktopSettings(),
         },

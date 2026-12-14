@@ -366,6 +366,19 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
       { allowedOAuthApps: ['claude'] },
       false,
     ],
+    ['no callbacks', [], { allowedOAuthApps: ['claude'] }, false],
+    [
+      "Cursor's cloud and loopback callbacks with only command-line apps listed",
+      ['https://www.cursor.com/agents/mcp/oauth/callback', 'http://localhost:8787/callback'],
+      { allowedOAuthApps: ['command-line'] },
+      false,
+    ],
+    [
+      "Cursor's cloud and loopback callbacks with both listed",
+      ['https://www.cursor.com/agents/mcp/oauth/callback', 'http://localhost:8787/callback'],
+      { allowedOAuthApps: ['cursor', 'command-line'] },
+      true,
+    ],
     [
       'a listed custom origin',
       ['https://partner.example/oauth/callback'],

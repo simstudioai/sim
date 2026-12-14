@@ -4,8 +4,11 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { resolveSimMcpHostPath } from '@/lib/api/mcp/host-routing'
 import { SIM_MCP_ROUTE_PATH } from '@/lib/api/mcp/urls'
 import {
+  dropSignInCookies,
   foreignSessionMutationResponse,
   getRequestHost,
+  isApprovedOrigin,
+  isForeignMutation,
   isForeignSessionMutation,
 } from '@/lib/core/security/csrf'
 import { getBrowserExtensionOrigins } from '@/lib/core/security/extension'
@@ -106,6 +109,19 @@ function isEmbedPath(pathname: string): boolean {
   return true
 }
 
+/**
+ * Public endpoints that other sites' pages may post to: chat embeds, webhook triggers, and SAML
+ * responses from an identity provider. None needs the visitor's sign-in, except a protected chat,
+ * which answers such a post as signed out.
+ */
+function acceptsForeignPosts(pathname: string): boolean {
+  return (
+    isEmbedPath(pathname) ||
+    pathname.startsWith('/api/webhooks/trigger/') ||
+    pathname.startsWith('/api/auth/sso/saml2/')
+  )
+}
+
 interface CorsRule {
   match: (pathname: string) => boolean
   policy: (request: NextRequest) => CorsPolicy
@@ -145,7 +161,7 @@ const CORS_RULES: readonly CorsRule[] = [
       const requestOrigin = request.headers.get('origin')
       return {
         origin: requestOrigin || '*',
-        credentials: !!requestOrigin,
+        credentials: requestOrigin !== null && isApprovedOrigin(request, requestOrigin),
         methods: 'GET, POST, PUT, OPTIONS',
         headers: 'Content-Type, X-Requested-With',
       }
@@ -364,7 +380,8 @@ export function proxy(request: NextRequest) {
     if (request.method === 'OPTIONS') {
       return buildPreflightResponse(policy)
     }
-    if (isForeignSessionMutation(request)) {
+    const isPublic = acceptsForeignPosts(url.pathname)
+    if (!isPublic && isForeignSessionMutation(request)) {
       logger.warn('Refused a session request from an unapproved origin', {
         method: request.method,
         path: url.pathname,
@@ -375,7 +392,9 @@ export function proxy(request: NextRequest) {
       applyCorsHeaders(refused, policy)
       return refused
     }
-    const response = NextResponse.next()
+    const isAnonymous = isPublic && isForeignMutation(request)
+    if (isAnonymous) dropSignInCookies(request)
+    const response = NextResponse.next(isAnonymous ? { request } : undefined)
     applyCorsHeaders(response, policy)
     return response
   }

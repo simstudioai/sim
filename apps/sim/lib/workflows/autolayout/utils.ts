@@ -212,7 +212,7 @@ function getVisiblePreviewSubBlocks(block: BlockState): {
     // this filter has to agree with `workflow-block.tsx`'s or blocks lay out
     // with a phantom row of space.
     if (isToolInputOnlySubBlock(subBlock)) return false
-    if (isSubBlockHidden(subBlock)) return false
+    if (isSubBlockHidden(subBlock, { values: rawValues })) return false
 
     if (effectiveTrigger) {
       const isValidTriggerSubblock = isPureTriggerBlock

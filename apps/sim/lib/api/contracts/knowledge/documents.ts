@@ -253,15 +253,27 @@ const updateDocumentBodySchema = z.object({
 
 const updateDocumentTagsBodySchema = z.record(z.string(), z.string())
 
+/**
+ * The filters of the list a bulk selection was made from. `search` and
+ * `tagFilters` are required so a client that omits one is refused rather than
+ * acting on documents its list was not showing.
+ */
+const bulkDocumentFilterSchema = z.object({
+  enabledFilter: z.enum(['all', 'enabled', 'disabled']),
+  search: z.string(),
+  tagFilters: z.array(documentTagFilterSchema),
+})
+export type BulkDocumentFilter = z.input<typeof bulkDocumentFilterSchema>
+
 const bulkDocumentOperationBodySchema = z
   .object({
     operation: z.enum(['enable', 'disable', 'delete']),
     documentIds: z.array(z.string()).min(1).max(100).optional(),
-    selectAll: z.boolean().optional(),
-    enabledFilter: z.enum(['all', 'enabled', 'disabled']).optional(),
+    /** Every document matching these filters, across all pages. */
+    filter: bulkDocumentFilterSchema.optional(),
   })
-  .refine((data) => data.selectAll || (data.documentIds && data.documentIds.length > 0), {
-    message: 'Either selectAll must be true or documentIds must be provided',
+  .refine((data) => Boolean(data.filter) !== Boolean(data.documentIds), {
+    message: 'Provide either documentIds or filter. Refresh the page and try again.',
   })
 
 const bulkDocumentOperationDataSchema = z.object({

@@ -1,6 +1,6 @@
 'use client'
 
-import { Chip, OverflowText, toast } from '@sim/emcn'
+import { Chip, cn, OverflowText, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
@@ -45,7 +45,7 @@ export function EnterprisePaymentMethodRow({
     if (isPending) return '—'
     if (autoPay) return `Auto-pay · ${data?.paymentMethod?.label ?? 'payment method on file'}`
     if (isConfirmingAutoPay) return 'Confirming payment method…'
-    return 'Paid by invoice'
+    return 'Paid by invoice. Add a card or US bank account to pay renewals, seats, and overage automatically.'
   }
 
   const handleSetUp = () => {
@@ -67,18 +67,34 @@ export function EnterprisePaymentMethodRow({
     )
   }
 
+  const loaded = !isPending && !isError
+  const promptAutoPay = canManage && !autoPay
+
   return (
-    <div className='flex items-center justify-between gap-3'>
+    <div
+      className={cn(
+        'flex items-center justify-between gap-3',
+        promptAutoPay && 'rounded-xl border border-[var(--border)] px-4 py-3'
+      )}
+    >
       <div className='flex min-w-0 flex-col'>
         <span className='text-[var(--text-body)] text-small'>Payment method</span>
-        <OverflowText label={describe()} className='text-[var(--text-muted)] text-caption' />
+        {promptAutoPay ? (
+          <span className='text-[var(--text-muted)] text-caption'>{describe()}</span>
+        ) : (
+          <OverflowText label={describe()} className='text-[var(--text-muted)] text-caption' />
+        )}
       </div>
-      <Chip
-        disabled={!canManage || isPending || isError || startAutoPay.isPending}
-        onClick={handleSetUp}
-      >
-        {autoPay ? 'Update' : 'Set up auto-pay'}
-      </Chip>
+      {canManage && (
+        <Chip
+          variant={promptAutoPay ? 'primary' : undefined}
+          className='shrink-0'
+          disabled={!loaded || startAutoPay.isPending}
+          onClick={handleSetUp}
+        >
+          {autoPay ? 'Update' : 'Set up auto-pay'}
+        </Chip>
+      )}
     </div>
   )
 }

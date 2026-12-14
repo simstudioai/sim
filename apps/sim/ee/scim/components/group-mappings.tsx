@@ -186,9 +186,9 @@ export function GroupMappings({
     isFetching,
     refetch,
   } = useScimGroupMappings(organizationId, active)
-  const { data: allPermissionGroups = [] } = usePermissionGroups(organizationId, active)
+  const { data: permissionGroupList } = usePermissionGroups(organizationId, active)
   /** The default group governs by having no members, so it cannot be a membership target. */
-  const permissionGroups = allPermissionGroups.filter((group) => !group.isDefault)
+  const permissionGroups = (permissionGroupList?.groups ?? []).filter((group) => !group.isDefault)
   const { data: workspaces = [] } = useOrganizationWorkspaces(organizationId, active)
   const deleteMapping = useDeleteScimGroupMapping()
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null)
