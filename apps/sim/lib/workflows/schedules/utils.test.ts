@@ -377,6 +377,35 @@ describe('Schedule Utilities', () => {
   })
 
   describe('createDateWithTimezone', () => {
+    it.concurrent('uses the offset at the requested time after a DST transition', () => {
+      const spring = createDateWithTimezone('2026-03-08', '04:30', 'America/New_York')
+      const fall = createDateWithTimezone('2026-11-01', '03:30', 'America/New_York')
+
+      expect(spring.toISOString()).toBe('2026-03-08T08:30:00.000Z')
+      expect(fall.toISOString()).toBe('2026-11-01T08:30:00.000Z')
+    })
+
+    it.concurrent('keeps the skipped and repeated hour choices in New York', () => {
+      const spring = createDateWithTimezone('2026-03-08', '02:30', 'America/New_York')
+      const fall = createDateWithTimezone('2026-11-01', '01:30', 'America/New_York')
+
+      expect(spring.toISOString()).toBe('2026-03-08T07:30:00.000Z')
+      expect(fall.toISOString()).toBe('2026-11-01T05:30:00.000Z')
+    })
+
+    it.concurrent('preserves the second occurrence in Berlin and fixes times before it', () => {
+      const before = createDateWithTimezone('2026-10-25', '01:30', 'Europe/Berlin')
+      const repeated = createDateWithTimezone('2026-10-25', '02:30', 'Europe/Berlin')
+
+      expect(before.toISOString()).toBe('2026-10-24T23:30:00.000Z')
+      expect(repeated.toISOString()).toBe('2026-10-25T01:30:00.000Z')
+    })
+
+    it.concurrent('keeps single-digit hours and minutes across a half-hour offset', () => {
+      const start = createDateWithTimezone('2026-12-14', '00:05', 'Asia/Kolkata')
+      expect(start.toISOString()).toBe('2026-12-13T18:35:00.000Z')
+    })
+
     it.concurrent('should correctly handle UTC timezone', () => {
       const date = createDateWithTimezone(
         '2025-04-21T00:00:00.000Z',
