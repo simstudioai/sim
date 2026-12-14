@@ -728,25 +728,17 @@ export async function readSlack(
     !/^[A-Z0-9]+$/.test(channel)
   )
     throw new NativeSearchError('unavailable', 'Invalid Slack message reference.')
-  const data = slackResult(
-    await client.json('/api/conversations.replies', {
-      query: {
-        channel,
-        ts: threadId ?? id,
-        limit: '100',
-        ...(threadId && threadId !== id ? { oldest: id, inclusive: 'true' } : {}),
-      },
-    })
-  )
-  if (
-    array(data.messages).length === 0 ||
-    (threadId && !array(data.messages).some((message) => string(message.ts) === id))
-  )
-    throw new NativeSearchError('unavailable', 'The message is no longer accessible.')
+  const thread = await readSlackThread(client, channel, id, threadId, signal)
   const [link, authors] = await Promise.all([
     client.json('/api/chat.getPermalink', { query: { channel, message_ts: id } }).then(slackResult),
-    slackAuthorNames(client, array(data.messages)),
+    slackAuthorNames(client, thread.messages),
   ])
+  const line = (m: Record<string, unknown>) =>
+    `${authors.get(string(m.user)) || string(m.username) || SLACK_MEMBER}: ${slackPlainText(string(m.text), authors)}`
+  const coverage = (omitted: string[]) =>
+    omitted.length
+      ? [`Coverage incomplete: ${omitted.join('; ')}. Open the source for the remaining messages.`]
+      : []
   return {
     id,
     container: channel,
@@ -756,14 +748,172 @@ export async function readSlack(
     containerUrl: slackConversationUrl(string(link.permalink), channel),
     url: string(link.permalink),
     modifiedAt: new Date(Number(id) * 1000).toISOString(),
-    content:
-      array(data.messages)
-        .map(
-          (m) =>
-            `${authors.get(string(m.user)) || string(m.username) || SLACK_MEMBER}: ${slackPlainText(string(m.text), authors)}`
-        )
-        .join('\n') +
-      (data.has_more ? '\n[Thread continues; open the source for the remaining messages.]' : ''),
+    /**
+     * A reply read with its thread is quoted first, so the first window holds it however long the
+     * thread, and marked where it sits.
+     */
+    content: [
+      ...coverage(thread.before),
+      ...(thread.requested ? [`Requested message: ${line(thread.requested)}`, ''] : []),
+      ...thread.messages.map(
+        (m) => `${m === thread.requested ? '[Requested message] ' : ''}${line(m)}`
+      ),
+      ...coverage(thread.after),
+    ].join('\n'),
+  }
+}
+
+/**
+ * Pages of a thread one read follows. Each window of a long read reads the thread again, so a few
+ * pages keep paging through it well inside the Tier 3 rate (50+ calls a minute) that
+ * `conversations.replies` has for the internal and Marketplace apps Real-time Search requires.
+ */
+const MAX_THREAD_PAGES = 3
+/** Messages per `conversations.replies` page, as a read has always requested. */
+const THREAD_PAGE_SIZE = '100'
+
+interface SlackThreadPage {
+  messages: Record<string, unknown>[]
+  /** Slack has more messages after this page, whether or not it returned a cursor to them. */
+  more: boolean
+  cursor?: string
+}
+
+async function slackThreadPage(
+  client: NativeClient,
+  query: Record<string, string>
+): Promise<SlackThreadPage> {
+  const data = slackResult(
+    await client.json('/api/conversations.replies', {
+      query: { ...query, limit: THREAD_PAGE_SIZE },
+    })
+  )
+  const cursor = string(object(data.response_metadata).next_cursor) || undefined
+  return {
+    messages: array(data.messages),
+    more: data.has_more === true || Boolean(cursor),
+    ...(cursor ? { cursor } : {}),
+  }
+}
+
+/**
+ * Says which part of a thread a failed page left out, and why.
+ * @throws the error itself on cancellation or a grant Slack no longer accepts, which fail the read
+ * as they would on its first request.
+ */
+function unreadPart(part: string, error: unknown, signal: AbortSignal | undefined): string {
+  if (signal?.aborted || (error instanceof NativeSearchError && error.status === 'reconnect'))
+    throw error
+  const reason = !(error instanceof NativeSearchError)
+    ? 'Slack did not respond'
+    : error.status === 'rate_limited'
+      ? 'Slack rate-limited the request'
+      : error.message.replace(/\.$/, '')
+  return `${part} could not be read (${reason})`
+}
+
+/** A thread read, with what it left out before and after its messages. */
+interface SlackThread {
+  messages: Record<string, unknown>[]
+  /** Said before the messages: the same for every window of a read Slack answered in full. */
+  before: string[]
+  /**
+   * Said after the messages: a page that failed in one window's read leaves the text before it
+   * as other windows read it, so their offsets still line up.
+   */
+  after: string[]
+  /** The requested message, when it is not the thread's first. */
+  requested?: Record<string, unknown>
+}
+
+/**
+ * The thread a message belongs to, from its first message. Slack can answer a reply's timestamp
+ * with only that reply, or only part of its thread, so a reply read without its thread's timestamp
+ * is always read again from the `thread_ts` Slack reports for it, in the same channel. The thread
+ * is read for up to {@link MAX_THREAD_PAGES} pages; a requested reply past them is added with the
+ * replies after it. A cap or a page Slack does not return keeps what was read and says so.
+ */
+async function readSlackThread(
+  client: NativeClient,
+  channel: string,
+  id: string,
+  threadId: string | undefined,
+  signal: AbortSignal | undefined
+): Promise<SlackThread> {
+  let ts = threadId ?? id
+  const start = await slackThreadPage(client, { channel, ts })
+  if (!start.messages.length)
+    throw new NativeSearchError('unavailable', 'The message is no longer accessible.')
+  const before: string[] = []
+  const after: string[] = []
+  const anchor = start.messages.find((message) => string(message.ts) === id)
+  const root = threadId ?? (string(anchor?.thread_ts) || id)
+  let page = start
+  if (root !== ts) {
+    try {
+      page = await slackThreadPage(client, { channel, ts: root })
+      ts = root
+    } catch (error) {
+      before.push(unreadPart("the thread's earlier messages", error, signal))
+    }
+  }
+  /** Keyed by timestamp, which every Slack message has, so a message on two pages is kept once. */
+  const messages = new Map<string, Record<string, unknown>>()
+  const add = (rows: Record<string, unknown>[]) => {
+    for (const row of rows) if (!messages.has(string(row.ts))) messages.set(string(row.ts), row)
+  }
+  add(page.messages)
+  const cursors = new Set<string>()
+  let capped = false
+  let failure: unknown
+  for (let read = 1; page.more; read++) {
+    if (!page.cursor || cursors.has(page.cursor) || read >= MAX_THREAD_PAGES) {
+      capped = true
+      break
+    }
+    cursors.add(page.cursor)
+    try {
+      page = await slackThreadPage(client, { channel, ts, cursor: page.cursor })
+    } catch (error) {
+      after.push(unreadPart("the thread's later messages", error, signal))
+      failure = error
+      break
+    }
+    add(page.messages)
+  }
+  if (!messages.has(id)) {
+    /** Past the cap the requested reply is read on its own; after a failed page it is not retried. */
+    let later: SlackThreadPage | undefined
+    if (capped)
+      try {
+        later = await slackThreadPage(client, { channel, ts, oldest: id, inclusive: 'true' })
+      } catch (error) {
+        const part = unreadPart('the replies after the requested reply', error, signal)
+        failure = error
+        if (anchor) after.push(part)
+      }
+    if (later?.messages.some((message) => string(message.ts) === id)) {
+      before.push(
+        `messages between the first ${messages.size} and the requested reply are left out`
+      )
+      add(later.messages)
+      if (later.more) after.push('the thread continues after the messages read here')
+      capped = false
+    } else if (anchor) {
+      add([anchor])
+    } else {
+      /** Without the message, a thread named by the reference alone is not shown in its place. */
+      throw failure ?? new NativeSearchError('unavailable', 'The message is no longer accessible.')
+    }
+  }
+  if (capped) before.push(`the thread has more than the ${messages.size} messages read here`)
+  const rows = [...messages.values()]
+  const requested = messages.get(id)
+  return {
+    messages: rows,
+    before,
+    after,
+    ...(requested && rows[0] !== requested ? { requested } : {}),
   }
 }
 
