@@ -890,7 +890,7 @@ async function readSlackThread(
         failure = error
         if (anchor) omitted.push(part)
       }
-    /** Said in the same place whether the replies after the requested reply were read or not. */
+    /** Said in the same place however the pages before the requested reply ran out. */
     const skipped = {
       at: read,
       note: `messages between the first ${read} and the requested reply are left out`,
@@ -901,7 +901,7 @@ async function readSlackThread(
       if (later.more) omitted.push('the thread continues after the messages read here')
       capped = false
     } else if (anchor) {
-      if (capped) gap = skipped
+      if (capped || failure !== undefined) gap = skipped
       add([anchor])
     } else {
       /** Without the message, a thread named by the reference alone is not shown in its place. */

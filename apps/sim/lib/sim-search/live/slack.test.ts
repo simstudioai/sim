@@ -369,6 +369,18 @@ describe('Slack thread reads', () => {
       'Coverage incomplete: the replies after the requested reply could not be read: Slack rate-limited the request; the thread has more than the 300 messages read here. Open the source for the remaining messages.',
     ])
   })
+  it('states the gap before a requested reply that a failed page left out', async () => {
+    const limited = new NativeSearchError('rate_limited', 'Provider rate limit reached.', 30)
+    const api = slackThreads({ C1: thread(250) }, { fail: (query) => query.cursor && limited })
+    const read = lines((await readSlack(api, ts(150), 'C1')).content)
+    expect(read.slice(0, 2)).toEqual(['Requested message: Ann: reply 150', ''])
+    expect(read.slice(101)).toEqual([
+      'Bob: reply 99',
+      'Coverage incomplete: messages between the first 100 and the requested reply are left out. Open the source for the remaining messages.',
+      '[Requested message] Ann: reply 150',
+      "Coverage incomplete: the thread's later messages could not be read: Slack rate-limited the request. Open the source for the remaining messages.",
+    ])
+  })
   it('keeps the pages read and says why after them when a later page fails', async () => {
     const whole = lines((await readSlack(slackThreads({ C1: thread(250) }), ts(0), 'C1')).content)
     for (const [failure, reason] of [
