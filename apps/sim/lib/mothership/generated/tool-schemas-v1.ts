@@ -7891,6 +7891,25 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
           minLength: 1,
           maxLength: 200,
         },
+        costCenter: {
+          description: 'Only people whose cost center contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        division: {
+          description: 'Only people whose division contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
+        employeeType: {
+          description:
+            'Only people whose employee type, such as Employee or Contractor, contains this text.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+        },
         managerPersonId: {
           description: 'Only the direct reports of this personId.',
           type: 'string',

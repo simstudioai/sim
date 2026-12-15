@@ -77,11 +77,15 @@ function reportFacts(report: PersonSummary & { department: string | null; report
 export function personFacts(
   person: DirectoryIdentity & Partial<Pick<PersonRecord, 'startDate' | 'timezone'>>
 ) {
-  const { department, location, startDate, timezone, slackUserId, slackTeamId, manager } = person
+  const { department, costCenter, division, employeeType, location, startDate, timezone } = person
+  const { slackUserId, slackTeamId, manager } = person
   return {
     ...summaryFacts(person),
     email: person.email,
     ...(department ? { department } : {}),
+    ...(costCenter ? { costCenter } : {}),
+    ...(division ? { division } : {}),
+    ...(employeeType ? { employeeType } : {}),
     ...(location ? { location } : {}),
     ...(startDate ? { startDate } : {}),
     ...(timezone ? { timezone } : {}),

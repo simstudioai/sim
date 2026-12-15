@@ -51,7 +51,7 @@ const OUTPUTS: Record<OrganizationToolName, NonNullable<ToolDefinition['outputs'
     people: {
       type: 'array',
       description:
-        'Matching people: personId, name, title, email, department, location, startDate, timezone, slackUserId, manager, managerPersonId, managerEmail, totalDirectReports',
+        'Matching people: personId, name, title, email, department, location, startDate, timezone, costCenter, division, employeeType, slackUserId, manager, managerPersonId, managerEmail, totalDirectReports',
     },
     person: {
       type: 'json',

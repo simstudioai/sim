@@ -171,14 +171,17 @@ beforeAll(async () => {
     department,
     title: 'Engineer',
   })
-  await db
-    .insert(peopleDirectoryEntry)
-    .values([
-      { ...entry(billingLead, 'Billing Lead', 'Payments'), managerExternalId: billingLead },
-      { ...entry(billingDev, 'Pat Developer', 'Platform'), managerExternalId: billingLead },
-      entry(namesake, 'Sam Same', 'Payments'),
-      { ...entry(generateId(), 'Sam Same', 'Design') },
-    ])
+  await db.insert(peopleDirectoryEntry).values([
+    {
+      ...entry(billingLead, 'Billing Lead', 'Payments'),
+      managerExternalId: billingLead,
+      costCenter: 'CC-100',
+      employeeType: 'Employee',
+    },
+    { ...entry(billingDev, 'Pat Developer', 'Platform'), managerExternalId: billingLead },
+    entry(namesake, 'Sam Same', 'Payments'),
+    { ...entry(generateId(), 'Sam Same', 'Design') },
+  ])
   await db.insert(peopleSlackIdentity).values({
     organizationId,
     slackTeamId: 'T1',
@@ -214,6 +217,8 @@ it('ranks people by their contributions across sources, with profiles and eviden
   expect(result.experts[0]).toMatchObject({
     name: 'Billing Lead',
     department: 'Payments',
+    costCenter: 'CC-100',
+    employeeType: 'Employee',
     slackUserId: 'U-LEAD',
     score: 100,
     contributions: expect.arrayContaining([
