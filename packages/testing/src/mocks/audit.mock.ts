@@ -27,6 +27,8 @@ const AuditAction = {
   API_KEY_REVOKED: 'api_key.revoked',
   PERSONAL_API_KEY_CREATED: 'personal_api_key.created',
   PERSONAL_API_KEY_REVOKED: 'personal_api_key.revoked',
+  ORGANIZATION_API_KEY_CREATED: 'organization_api_key.created',
+  ORGANIZATION_API_KEY_REVOKED: 'organization_api_key.revoked',
   OAUTH_APP_REVOKED: 'oauth_app.revoked',
   BYOK_KEY_CREATED: 'byok_key.created',
   BYOK_KEY_UPDATED: 'byok_key.updated',

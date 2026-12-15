@@ -97,6 +97,12 @@ const LIVE_SETTINGS = [
         icon: 'I041',
         description: 'Manage your organization’s go links',
       },
+      {
+        key: 'api-keys',
+        title: 'API keys',
+        icon: 'I137',
+        description: 'Create keys for your organization’s automation',
+      },
     ],
   },
   {

@@ -1,4 +1,4 @@
-{{- if .Values.autoscaling.enabled }}
+{{- if and .Values.app.enabled .Values.autoscaling.enabled }}
 ---
 # HorizontalPodAutoscaler for main application
 apiVersion: autoscaling/v2

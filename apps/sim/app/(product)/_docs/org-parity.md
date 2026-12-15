@@ -218,6 +218,7 @@ Every API behind these sections keeps its own server gate; the navigation entry 
 | Data drains | List, search, deep link holds first paint, states | `ee/data-drains/components/data-drains-settings.tsx` | Unverified | No live check yet |
 | Data drains | Create with all eight destinations; credentials write-only | `ee/data-drains/destinations/specs.ts` | Unverified | "a data drain withholds Create" proves the guard and the masked secret field for one destination; no drain has been created |
 | Data drains | Detail: enabled, Run now, Test connection, schedule, destination, runs, delete | `data-drain-detail.tsx` | Unverified | No live check yet |
+| API keys | Organization-owned keys: list with scopes, create with name, scopes and expiry, the key shown once, delete; admins only, same entitlement as creation | `hooks/queries/organization-api-keys.ts` | Unverified | No live check yet. `sections/api-keys/api-keys-section.tsx`; `scripts/test-organization-api-keys-e2e.ts` covers the API |
 | Settings | Unsaved-changes guard | `hooks/use-settings-unsaved-guard.ts` | Unverified | No live check yet. Every editor registers with the shared dirty store through `useSettingsUnsavedGuard`; one dialog (`_components/session-state/settings-leave-guard.tsx`) covers them all, and the SCIM enable switch reads the shared navigation block. Not exercised in `settings-b.spec.ts` |
 
 Status is one of:

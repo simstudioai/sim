@@ -53,6 +53,16 @@ function renderTopics(topics: SummaryAnswer['topics']): string[] {
   })
 }
 
+/**
+ * Who a next step is for, as the model named them. The prompt says a voice the transcript labels
+ * ("Speaker 2", "Others") is never a name; an owner that is only such labels is left out.
+ */
+function ownerName(owner: string): string {
+  const name = plain(owner, 100)
+  const parts = name.split(/[,&()]|\band\b/i).map((part) => part.trim())
+  return parts.every((part) => !part || /^(?:others|speaker ?\d+)$/i.test(part)) ? '' : name
+}
+
 function renderNextSteps(steps: SummaryAnswer['nextSteps'], input: SummaryInput): string[] {
   const spoken = new Map(
     input.lines.filter((line) => line.kind === 'speech').map((line) => [line.seq, line.startMs])
@@ -64,7 +74,7 @@ function renderNextSteps(steps: SummaryAnswer['nextSteps'], input: SummaryInput)
   }
   const bullets = steps.slice(0, MAX_NEXT_STEPS).flatMap(({ owner, task, line }) => {
     const text = plain(task)
-    const name = plain(owner, 100)
+    const name = ownerName(owner)
     return text ? [listItem(`${name ? `${name}: ` : ''}${text}`) + source(line)] : []
   })
   return bullets.length > 0 ? [`### Next steps\n\n${bullets.join('\n')}`] : []

@@ -32,7 +32,7 @@ import {
   useUserPermissionConfig,
 } from '@/app/(product)/_lib/data/api-keys'
 import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
-import { formatInstantDate } from '@/app/(product)/_lib/shared/time'
+import { apiKeyCaption } from '@/app/(product)/_lib/shared/api-keys'
 
 const logger = createLogger('ApiKeysSection')
 
@@ -54,18 +54,10 @@ interface ApiKeyRowProps {
 }
 
 function ApiKeyRow({ apiKey, overridden = false, canDelete, onDelete }: ApiKeyRowProps) {
-  const lastUsed = apiKey.lastUsed ? formatInstantDate(apiKey.lastUsed) : 'never'
-  const expiry = apiKey.expiresAt
-    ? Date.parse(apiKey.expiresAt) <= Date.now()
-      ? ' · expired'
-      : ` · expires ${formatInstantDate(apiKey.expiresAt)}`
-    : ''
   return (
     <SettingsRow
       label={apiKey.name}
-      description={`${apiKey.displayKey} · last used ${lastUsed}${expiry}${
-        overridden ? ' · a workspace key has this name' : ''
-      }`}
+      description={`${apiKeyCaption(apiKey)}${overridden ? ' · a workspace key has this name' : ''}`}
     >
       <>
         {apiKey.access === 'read' && <StatusTag label='Read only' />}

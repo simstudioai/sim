@@ -9,7 +9,7 @@ import { Callout } from '@sim/emcn-docs/callout'
 Sim sends workspace invitations, email verification, password resets, and notifications through a mail provider, from a sender address that provider is authorized to send as.
 
 <Callout type="warn">
-  Without a mail provider, Sim skips delivery and reports success. At INFO log level it records recipient, subject, and sender, but not the message body. Invitations and password resets will not arrive; the message cannot be recovered from those logs. Email verification is enforced only when a provider is configured.
+  Without a mail provider, Sim skips delivery and reports success. It logs only the warning `Email not sent: no email service configured`, with no recipient, subject, or body. Invitations and password resets do not arrive and cannot be recovered. Email verification is enforced only when a provider is configured.
 </Callout>
 
 ## Provider selection
@@ -123,11 +123,7 @@ jq -c . service-account-key.json
 
 ## Apply configuration
 
-For Compose, save provider settings in `.env` beside the Compose file and recreate the app:
-
-```bash
-docker compose -f docker-compose.prod.yml up -d --force-recreate simstudio
-```
+For Compose, save provider settings in `.env` beside the Compose file, then recreate the containers (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`).
 
 For a source checkout, save them in `apps/sim/.env` and restart the app.
 
@@ -155,7 +151,7 @@ kubectl rollout restart deployment/sim-app -n simstudio
 
 Invite a test member from workspace settings, confirm the message arrives, and accept it. If verification is required, also test a new account's verification message and a password reset.
 
-Skipped sends are logged only at `LOG_LEVEL=INFO` or lower (the production default is `ERROR`); set it and recreate the app first.
+A skipped send logs a warning, which appears only at `LOG_LEVEL=WARN` or lower; see [Logs](/platform/self-hosting/observability#logs).
 
 ```bash
 kubectl logs -n simstudio -l app.kubernetes.io/component=app --tail=100 | grep -i mail
@@ -167,7 +163,7 @@ For Compose, use `docker compose -f docker-compose.prod.yml logs simstudio`.
 
 | Failure | Action |
 | --- | --- |
-| Log line with recipient, subject, and sender but no provider | Sim skipped delivery. Configure a usable provider. |
+| `Email not sent: no email service configured` | Sim skipped delivery. Configure a usable provider. |
 | Provider error | Check that provider's credentials, sender, permissions, and quotas. Later configured providers may be tried. |
 | Provider accepted, no message | Check its delivery status, recipient filtering, SPF, DKIM, and DMARC. |
 | Gmail `unauthorized_client` or delegation denied | Match the JSON `client_id` to the Workspace delegation entry and confirm the exact `gmail.send` scope and impersonated user. |

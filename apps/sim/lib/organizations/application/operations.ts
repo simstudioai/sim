@@ -47,8 +47,9 @@ export const organizationOperations = {
     id: 'organizations.members.list',
     minimumRole: 'member',
     capability: 'none',
-    principalKinds: ['session', 'personal_api_key', 'oauth_access_token'],
+    principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'organization_api_key'],
     oauthScope: 'api:read',
+    organizationApiKeyScope: 'org-members:read',
   }),
   /**
    * permission-group-exempt: organization administrators manage member roles independently of member-directory visibility.

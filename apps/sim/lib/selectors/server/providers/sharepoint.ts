@@ -2,6 +2,7 @@ import {
   validateMicrosoftGraphId,
   validateSharePointSiteId,
 } from '@/lib/core/security/input-validation'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type { ServerSelectorKey } from '@/lib/selectors/manifest'
 import { resolveSelectorOAuthAccessToken } from '@/lib/selectors/server/credentials'
 import {
@@ -110,7 +111,9 @@ async function getSiteResourceOption(
   const requestedId = requireGraphResourceId(resourceId)
   const resource = await getGraphDetail<Record<string, unknown>>(
     args,
-    `https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(siteId)}/${collection}/${encodeURIComponent(requestedId)}?$select=id,${nameField}`
+    microsoftGraphUrl(
+      `/v1.0/sites/${encodeURIComponent(siteId)}/${collection}/${encodeURIComponent(requestedId)}?$select=id,${nameField}`
+    )
   )
   const providerId = typeof resource.id === 'string' ? resource.id.trim() : ''
   const name = resource[nameField]
@@ -123,7 +126,7 @@ async function listDrives(args: ExecuteServerSelectorArgs) {
   const siteId = requireSiteId(args.context.siteId)
   const page = await fetchGraphPage<{ id: string; name: string }>(
     args,
-    `https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(siteId)}/drives?$select=id,name&$top=999`
+    microsoftGraphUrl(`/v1.0/sites/${encodeURIComponent(siteId)}/drives?$select=id,name&$top=999`)
   )
   return {
     items: page.items.map((drive) => ({ id: drive.id, label: drive.name || drive.id })),
@@ -142,7 +145,9 @@ async function getSite(
     displayName?: string | null
   }>(
     args,
-    `https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(requestedId)}?$select=id,name,displayName,webUrl`
+    microsoftGraphUrl(
+      `/v1.0/sites/${encodeURIComponent(requestedId)}?$select=id,name,displayName,webUrl`
+    )
   )
   const providerId = typeof site.id === 'string' ? site.id.trim() : ''
   const displayName = typeof site.displayName === 'string' ? site.displayName.trim() : ''
@@ -160,7 +165,9 @@ async function listLists(args: ExecuteServerSelectorArgs) {
     list?: { hidden?: boolean }
   }>(
     args,
-    `https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(siteId)}/lists?$select=id,displayName,description,webUrl,list&$top=999`
+    microsoftGraphUrl(
+      `/v1.0/sites/${encodeURIComponent(siteId)}/lists?$select=id,displayName,description,webUrl,list&$top=999`
+    )
   )
   return {
     items: page.items
@@ -172,7 +179,7 @@ async function listLists(args: ExecuteServerSelectorArgs) {
 
 async function listSites(args: ExecuteServerSelectorArgs) {
   const request = requireListRequest(args.selectorKey, args.request)
-  const url = new URL('https://graph.microsoft.com/v1.0/sites')
+  const url = new URL(microsoftGraphUrl('/v1.0/sites'))
   url.searchParams.set('search', request.search?.trim() || '*')
   url.searchParams.set('$select', 'id,name,displayName,webUrl,createdDateTime,lastModifiedDateTime')
   url.searchParams.set('$top', '999')

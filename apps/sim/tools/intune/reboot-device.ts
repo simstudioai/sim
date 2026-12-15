@@ -13,8 +13,7 @@ export const intuneRebootDeviceTool: ToolConfig<
 > = {
   id: 'intune_reboot_device',
   name: 'Microsoft Intune Reboot Device',
-  description:
-    'Request a device restart after explicit confirmation; may interrupt the signed-in user',
+  description: 'Request a device restart; may interrupt the signed-in user',
   version: '1.0.0',
   effect: 'write',
   oauth: { required: true, provider: 'microsoft-intune' },
@@ -26,17 +25,9 @@ export const intuneRebootDeviceTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Intune managed device ID (not the Microsoft Entra device ID)',
     },
-    confirmAction: {
-      type: 'boolean',
-      required: true,
-      visibility: 'user-only',
-      requiresHumanConfirmation: true,
-      description: 'Explicit user confirmation to perform this disruptive device action',
-    },
   },
   request: {
-    url: (params) =>
-      buildIntuneActionUrl(params.managedDeviceId, 'rebootNow', params.confirmAction),
+    url: (params) => buildIntuneActionUrl(params.managedDeviceId, 'rebootNow'),
     method: 'POST',
     headers: intuneHeaders,
     retry: { enabled: false },

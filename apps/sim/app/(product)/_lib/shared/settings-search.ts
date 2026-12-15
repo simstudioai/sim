@@ -205,6 +205,13 @@ const SETTINGS_SEARCH_INDEX: Readonly<Record<string, readonly IndexedEntry[]>> =
     { label: 'Users', row: 'User management', terms: 'platform admin ban impersonate super user' },
   ],
   mothership: [{ label: 'Licenses', terms: 'platform admin byok environment overview' }],
+  'api-keys': [
+    {
+      label: 'Organization API keys',
+      row: 'New key',
+      terms: 'api key token automation scope org members',
+    },
+  ],
   'sim-chat': [
     {
       label: 'Sim Chat keys',

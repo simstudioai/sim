@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdCreateRoleAssignmentParams,
   MicrosoftAdCreateRoleAssignmentResponse,
@@ -49,7 +50,7 @@ export const createRoleAssignmentTool: ToolConfig<
     },
   },
   request: {
-    url: 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments',
+    url: () => microsoftGraphUrl('/v1.0/roleManagement/directory/roleAssignments'),
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

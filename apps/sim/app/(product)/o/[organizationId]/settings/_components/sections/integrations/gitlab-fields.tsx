@@ -3,11 +3,13 @@
 import { Button } from '@sim/emcn/button'
 import { FileField } from '@sim/emcn/field/file-field'
 import { ToggleGroup } from '@sim/emcn/toggle-group'
-import { Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
+import { ActionRow, Muted } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
+  type DiscoveryWait,
   GITLAB_CSV_FILES,
   GITLAB_TOKEN_TABS,
   type GitLabPermissionForm,
+  useDiscoveryProgress,
 } from '@/app/(product)/_lib/data/knowledge/connectors'
 import { saveFile } from '@/app/(product)/_lib/data/search-sources'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
@@ -27,6 +29,41 @@ export function GitLabTokenTabs({ form, disabled }: GitLabFieldsProps) {
         if (!disabled) form.setMode(value)
       }}
     />
+  )
+}
+
+interface GitLabDiscoveryProgressProps {
+  wait: DiscoveryWait | null
+}
+
+interface DiscoveryStatusProps {
+  wait: DiscoveryWait
+}
+
+/**
+ * A GitLab group's projects are listed before the source saves, and the save waits while this page
+ * stays open. Rendered outside the form's disabled fieldset so Stop waiting stays usable.
+ */
+export function GitLabDiscoveryProgress({ wait }: GitLabDiscoveryProgressProps) {
+  return wait ? <DiscoveryStatus wait={wait} /> : null
+}
+
+function DiscoveryStatus({ wait }: DiscoveryStatusProps) {
+  const progress = useDiscoveryProgress(wait)
+  const listed = progress ? progress.projects.toLocaleString(LOCALE) : '0'
+  const total = progress?.total !== undefined ? ` of ${progress.total.toLocaleString(LOCALE)}` : ''
+  return (
+    <ActionRow>
+      <Button size='sm' onClick={() => wait.controller.abort()}>
+        Stop waiting
+      </Button>
+      <div role='status'>
+        <Muted>
+          Discovering GitLab projects… {listed}
+          {total} listed. Keep this page open to finish saving.
+        </Muted>
+      </div>
+    </ActionRow>
   )
 }
 

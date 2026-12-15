@@ -19,7 +19,7 @@ The shipped schedulers call the app's internal address; keep these endpoints off
 
 ## Kubernetes
 
-CronJobs are on by default (`cronjobs.enabled`); with inline secrets, the chart refuses to render without `CRON_SECRET`. Each Job runs `curl` against the app Service with three attempts, each with curl retries, a 60-second request timeout (longer for a few slow jobs), and a 300-second Job deadline. Kubernetes keeps three successful and one failed Job for 600 seconds; collect logs before they go.
+CronJobs are on by default (`cronjobs.enabled`); with inline secrets, the chart refuses to render without `CRON_SECRET`. Each Job runs `curl` against the app Service with three attempts, each with curl retries, a 60-second request timeout, and a 300-second Job deadline. A few slow jobs set longer ones, up to an 810-second request timeout and a 900-second deadline (`requestTimeoutSeconds` and `activeDeadlineSeconds` in `cronjobs.jobs`). Kubernetes keeps three successful and one failed Job for 600 seconds; collect logs before they go.
 
 Turn off a job you do not need, such as billing reconciliation without billing:
 
@@ -42,7 +42,7 @@ A stale `LAST SCHEDULE` points to suspension, controller, or deadline settings; 
 
 ## Docker Compose
 
-The `cron` service runs [supercronic](https://github.com/aptible/supercronic) with the schedules in `docker/crontab`. Without `CRON_SECRET` in `.env` it prints what to set and exits; add the value and run `docker compose -f docker-compose.prod.yml up -d`.
+The `cron` service runs [supercronic](https://github.com/aptible/supercronic) with the schedules in `docker/crontab`. Without `CRON_SECRET` in `.env` it prints what to set and exits; add the value and recreate the containers (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`).
 
 ```bash
 docker compose -f docker-compose.prod.yml logs -f cron

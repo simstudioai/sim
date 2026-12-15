@@ -25,6 +25,11 @@ export async function createSpeechSession(
     model_id: MEETING_STT_MODEL,
     audio_format: `pcm_${SAMPLE_RATE}`,
     commit_strategy: 'vad',
+    /**
+     * Ends a line at a half-second pause rather than the 1.5 s default, so a line is one person's
+     * turn: people seldom pause longer between turns, and diarization labels a line by one voice.
+     */
+    vad_silence_threshold_secs: '0.5',
     include_timestamps: 'true',
     multilang_mode: 'true',
     /** Has it answer even silence, which is how the desktop knows its sound arrives. */

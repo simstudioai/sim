@@ -195,6 +195,8 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
     'A one-time secret: the key is shown once, so the warning to copy it cannot live anywhere else',
   [`${PRODUCT_ROUTES}_components/workspace/create-api-key-modal/create-api-key-modal.tsx#API key`]:
     'One-time secret: the key is not shown again',
+  [`${ORGANIZATION_ROUTES}settings/_components/sections/api-keys/api-keys-section.tsx#API key`]:
+    'One-time secret: the organization key is not shown again',
   [`${PRODUCT_ROUTES}_components/oauth-connect-modal/oauth-connect-modal.tsx#Environment`]:
     'Picking the wrong Salesforce login server fails as a plain bad-password error',
 }

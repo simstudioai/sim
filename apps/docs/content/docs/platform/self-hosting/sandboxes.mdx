@@ -117,6 +117,18 @@ MOTHERSHIP_E2B_TEMPLATE_ID=<shell-template-ref>
 DAYTONA_SHELL_SNAPSHOT_ID=<shell-snapshot-ref>
 ```
 
+Chat's document generation runs Python on a separate document image. Without one, documents compile through a JavaScript path in the app instead.
+
+```dotenv
+# E2B document image
+MOTHERSHIP_E2B_DOC_TEMPLATE_ID=<doc-template-ref>
+
+# Daytona document image
+DAYTONA_DOC_SNAPSHOT_ID=<doc-snapshot-ref>
+```
+
+Each takes effect with its provider's API key: `E2B_API_KEY` or `DAYTONA_API_KEY`.
+
 Shell, Function, document, and Pi images have separate package contracts and release cadences. Pi runs on its own image, `E2B_PI_TEMPLATE_ID` or `DAYTONA_PI_SNAPSHOT_ID`. The Pi block's cloud modes appear when the selected provider is enabled and has its Pi image: on Daytona, `DAYTONA_API_KEY` and `DAYTONA_PI_SNAPSHOT_ID`. On E2B, `E2B_ENABLED` alone reveals them, but runs fail closed until `E2B_PI_TEMPLATE_ID` is set.
 
 ## Kubernetes (no third party) [#kubernetes-no-third-party]
@@ -171,7 +183,7 @@ sandbox:
         effect: NoSchedule
 ```
 
-Leave `SANDBOX_PROVIDER`, `E2B_*`, and `DAYTONA_*` unset in `app.env`: the chart sets `SANDBOX_PROVIDER=kubernetes`. Keep `cronjobs.enabled` and `cronjobs.jobs.cleanupSessionSandboxes.enabled` on, or idle session pods run until their 24-hour limit. For custom sandboxes on a billing-disabled deployment, also set `SANDBOXES_ENABLED=true`. Then run `helm test` ([Verify your install](#verify-your-install)).
+Leave `SANDBOX_PROVIDER`, `E2B_*`, and `DAYTONA_*` unset in `app.env`: the chart sets `SANDBOX_PROVIDER=kubernetes`. Keep `cronjobs.enabled` and `cronjobs.jobs.cleanupSessionSandboxes.enabled` on, or idle session pods run until their 24-hour limit. For custom sandboxes on a billing-disabled deployment, also set `SANDBOXES_ENABLED=true`. Then run `helm test` ([Verify sandboxes](#verify-your-install)).
 
 Installing needs cluster-scoped rights as well as rights in the release namespace: the chart creates a ClusterRole and ClusterRoleBinding, the sandbox Namespace (with `namespace.create: true`), a RuntimeClass (with `runtimeClass.create: true`), the ValidatingAdmissionPolicy and its binding, and, with `warmCapacity.sandboxes` above 0, a PriorityClass. It renders:
 
@@ -181,7 +193,7 @@ Installing needs cluster-scoped rights as well as rights in the release namespac
 - **A NetworkPolicy** for every pod in the sandbox namespace (see [Network access](#network-access)).
 - **A ResourceQuota and LimitRange** (see [Capacity and cost](#capacity-and-cost)).
 - **A ValidatingAdmissionPolicy and its binding**, scoped to the sandbox namespace. It admits only pods shaped like the app's own: the configured RuntimeClass, `automountServiceAccountToken: false`, only `emptyDir` volumes, no host network, PID, or IPC namespace, and no sysctls; and in every container, no privilege or privilege escalation, no capabilities beyond the six below, no `hostPort`, the `Default` procMount, and the `RuntimeDefault` seccomp profile (an unset profile runs `Unconfined` on most clusters, so it is refused). GKE Sandbox does not apply seccomp profiles, so there gVisor is the boundary. The policy does not rely on Pod Security, so it holds in an unlabeled namespace. It needs Kubernetes 1.30 or later; on an older cluster set `admissionPolicy.enabled: false` (which needs `namespace.create: true`). Upgrade the chart and app image together: a policy from another release can refuse the app's pods.
-- **With `runtimeClass.create: true`, or a `runtimeClass.handler` naming an existing class's handler**, that handler is passed to the app as `SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS`, so a VM runtime Sim does not recognise is accepted. The app still compares it with the RuntimeClass's real handler, and the chart refuses `runc` and `crun`.
+- **With `runtimeClass.create: true`, or a `runtimeClass.handler` naming an existing class's handler**, that handler is passed to the app as `SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS`, so a VM runtime Sim does not recognize is accepted. The app still compares it with the RuntimeClass's real handler, and the chart refuses `runc` and `crun`.
 
 The app pod mounts its ServiceAccount token only when the provider is enabled. With `networkPolicy.enabled: true`, the app's own policy also allows egress to the sandbox namespace on port 49983, the network gate's probes on 19984 both ways, and the Kubernetes API on 443 and 6443; narrow the API to your server addresses with `sandbox.kubernetes.apiServerEgress.cidrs`.
 
@@ -206,7 +218,7 @@ Ingress to sandbox pods is denied except from the Sim app pods to the agent port
 
 | Profile | Allows |
 |---|---|
-| `internet` (default) | DNS, and any public IPv4 or IPv6 address on any port, as E2B sandboxes have. It excludes RFC 1918 ranges, `100.64.0.0/10`, link-local, and Azure's WireServer `168.63.129.16` ([Azure: IP address 168.63.129.16](https://learn.microsoft.com/en-us/azure/virtual-network/what-is-ip-address-168-63-129-16)), which blocks the cloud metadata endpoints `169.254.169.254` and `fd00:ec2::254`. IPv6 is limited to global unicast, `2000::/3`, leaving out unique-local, link-local, and the NAT64 prefixes ([RFC 6052](https://www.rfc-editor.org/rfc/rfc6052), [RFC 8215](https://www.rfc-editor.org/rfc/rfc8215)). Add pod, Service, and node CIDRs outside those ranges to `egress.clusterCidrs`. |
+| `internet` (default) | DNS, and any public IPv4 or IPv6 address on any port, as E2B sandboxes have. It excludes the CIDRs in `sandbox.kubernetes.egress.blockedCidrs`: by default RFC 1918 ranges, `100.64.0.0/10`, link-local, and Azure's WireServer `168.63.129.16` ([Azure: IP address 168.63.129.16](https://learn.microsoft.com/en-us/azure/virtual-network/what-is-ip-address-168-63-129-16)), which blocks the cloud metadata endpoints `169.254.169.254` and `fd00:ec2::254`. IPv6 is limited to global unicast, `2000::/3`, leaving out unique-local, link-local, and the NAT64 prefixes ([RFC 6052](https://www.rfc-editor.org/rfc/rfc6052), [RFC 8215](https://www.rfc-editor.org/rfc/rfc8215)). Add pod, Service, and node CIDRs outside those ranges to `egress.clusterCidrs`. |
 | `restricted` | DNS, plus only the CIDRs in `egress.allowedCidrs`. Package installs and outbound requests from user code fail unless you allow their destinations. |
 
 DNS is TCP and UDP port 53, to `egress.dns` when it names resolvers. When it is empty:
@@ -337,7 +349,7 @@ With Nitro Sandboxes (`runtimeClass.preset: isolated-sandbox`), Auto Mode also n
 - **Instance metadata.** A Nitro Sandbox serves its own IMDSv2-only metadata at `169.254.169.254` inside the guest, where NetworkPolicy does not apply. It answers only region, Availability Zone, and partition paths; instance ID, user data, and IAM credentials return 404 ([AWS: Pod Identity and credentials](https://docs.aws.amazon.com/eks/latest/userguide/sandboxing-metadata-credentials.html)). Sandbox pods mount no service account token, so EKS Pod Identity gives them no credentials unless you inject one (for example with a Pod Identity association on the sandbox namespace). Sim does not set the `sandbox.amazonaws.com/policy` annotation that turns the metadata surrogate off.
 - **Capacity.** The scheduler counts each sandbox's requests plus the RuntimeClass overhead (`kubectl get runtimeclass isolated-sandbox -o yaml`). Pre-pulling helps less than on gVisor, because the image still loads into each microVM at start.
 
-### Verify your install
+### Verify sandboxes [#verify-your-install]
 
 ```bash
 helm test <release> -n <namespace> --logs --timeout 10m

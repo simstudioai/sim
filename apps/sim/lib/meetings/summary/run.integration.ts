@@ -298,6 +298,35 @@ afterAll(() => {
 })
 
 describe('writing a summary', () => {
+  it('names nobody where the model gave a voice or the call instead of a person', async () => {
+    const id = await stopped()
+    answers(
+      draft({
+        nextSteps: [
+          { owner: 'Speaker 2', task: 'write it down for legal', line: null },
+          { owner: 'others', task: 'check the contract', line: null },
+          { owner: 'Others, Speaker 1', task: 'book the venue', line: null },
+          { owner: 'Others (Speaker2)', task: 'send the deck', line: null },
+          { owner: 'Speaker 1 and Speaker 3', task: 'agree the date', line: null },
+          { owner: 'Speaker 2 and Priya', task: 'review the budget', line: null },
+        ],
+      })
+    )
+
+    await run(id)
+
+    expect((await summary(id)).body).toContain(
+      [
+        '- write it down for legal',
+        '- check the contract',
+        '- book the venue',
+        '- send the deck',
+        '- agree the date',
+        '- Speaker 2 and Priya: review the budget',
+      ].join('\n')
+    )
+  })
+
   it('writes the summary, linking next steps to their lines and charging the organization', async () => {
     const id = await stopped()
     await db.insert(meetingNote).values({ meetingId: id, content: 'Book the room' })

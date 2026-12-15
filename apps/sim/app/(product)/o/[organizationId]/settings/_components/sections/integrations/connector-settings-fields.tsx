@@ -19,6 +19,7 @@ import { ContentCredentialField } from '@/app/(product)/o/[organizationId]/setti
 import { GitHubConnectionField } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/github-connection-field'
 import {
   GitLabCsvUploads,
+  GitLabDiscoveryProgress,
   GitLabTokenTabs,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/gitlab-fields'
 
@@ -322,6 +323,7 @@ export function ConnectorSettingsFields({
       {gitlabPermissions && (
         <GitLabCsvUploads form={gitlabPermissions} disabled={isSaving || !canAdmin} />
       )}
+      {gitlabPermissions && <GitLabDiscoveryProgress wait={gitlabPermissions.discovery} />}
       {gitlabPermissions && configFieldsProps && (
         <Collapsible
           chevron

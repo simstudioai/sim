@@ -120,7 +120,7 @@ export function mergeToolParameters(
 
 /**
  * Drops model-supplied arguments for params the tool declares off-limits to the
- * model (`user-only`, `hidden`, or a person's confirmation).
+ * model (`user-only` or `hidden`).
  *
  * Deliberately keyed on the declared visibility rather than on "absent from
  * `parameters.properties`": an MCP or custom tool may legitimately accept keys

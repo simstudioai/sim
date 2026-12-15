@@ -75,6 +75,7 @@ const ENTERPRISE_GATED_SECTION_LABELS: Record<OrganizationSettingsSection, strin
   'data-retention': 'data retention policies',
   'data-drains': 'data drains',
   meetings: null,
+  'api-keys': 'organization API keys',
 }
 
 /**

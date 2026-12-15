@@ -1918,6 +1918,7 @@ export const OAUTH_CLIENT_CAPABILITIES = {
   reddit: ['REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET'],
   ramp: ['RAMP_CLIENT_ID', 'RAMP_CLIENT_SECRET'],
   helpscout: ['HELPSCOUT_CLIENT_ID', 'HELPSCOUT_CLIENT_SECRET'],
+  autodesk: ['AUTODESK_CLIENT_ID', 'AUTODESK_CLIENT_SECRET'],
   wealthbox: ['WEALTHBOX_CLIENT_ID', 'WEALTHBOX_CLIENT_SECRET'],
   webflow: ['WEBFLOW_CLIENT_ID', 'WEBFLOW_CLIENT_SECRET'],
   asana: ['ASANA_CLIENT_ID', 'ASANA_CLIENT_SECRET'],
@@ -1983,6 +1984,8 @@ export const DEPLOYMENT_CONFIGURATION_KEYS: readonly string[] = [
     ...DEPLOYMENT_SETTINGS.map((setting) => setting.key),
     ...ENV_CAPABILITIES.flatMap(capabilityKeys),
     'REDIS_TLS_SERVERNAME',
+    'MICROSOFT_CLOUD',
+    'MICROSOFT_TENANT_ID',
     'COPILOT_API_KEY',
     'EMAIL_VERIFICATION_ENABLED',
     'NEXT_PUBLIC_CHAT_DISABLED',
@@ -2043,6 +2046,34 @@ const MICROSOFT_OAUTH_SERVICES = new Set([
   'microsoft-word',
 ])
 
+/**
+ * Microsoft services whose APIs are not Microsoft Graph and which Sim reaches only at their global
+ * hosts (Power BI at `api.powerbi.com`; Dataverse and Dynamics 365 at `*.dynamics.com`). Their
+ * national-cloud hosts differ, so they are offered only when `MICROSOFT_CLOUD` is `global`.
+ */
+const MICROSOFT_GLOBAL_CLOUD_ONLY_SERVICES: Readonly<Record<string, string>> = {
+  'microsoft-powerbi': 'Power BI',
+  'microsoft-dataverse': 'Dataverse and Dynamics 365',
+}
+
+/**
+ * Why a deployment cannot offer an OAuth service whose client is otherwise configured, or `null`
+ * when nothing stands in the way: a Microsoft service Sim reaches only in the global cloud, when
+ * `MICROSOFT_CLOUD` names a national cloud.
+ */
+export function getOAuthServiceCloudRestriction(
+  serviceId: string,
+  values: EnvCapabilityValues
+): string | null {
+  const normalized = serviceId.toLowerCase().replace(/_/g, '-')
+  const label = MICROSOFT_GLOBAL_CLOUD_ONLY_SERVICES[normalized]
+  if (!label) return null
+  const cloud = readValue(values, 'MICROSOFT_CLOUD')
+  const configured = typeof cloud === 'string' ? cloud.trim() : ''
+  if (!configured || configured === 'global') return null
+  return `${label} is not available in this deployment: Sim supports it only in Microsoft's global cloud, and MICROSOFT_CLOUD is ${configured}.`
+}
+
 export function resolveOAuthClientCapabilityId(serviceId: string): OAuthClientCapabilityId | null {
   const normalized = serviceId.toLowerCase().replace(/_/g, '-')
   if (GOOGLE_OAUTH_SERVICES.has(normalized)) return 'google'
@@ -2073,6 +2104,8 @@ export interface OAuthClientCapabilityInspection {
   state: ProviderConfigurationState
   missingFields: readonly string[]
   setupCommand: string
+  /** Set when the service is unavailable for a reason configuring its client cannot fix. */
+  unavailableReason?: string
 }
 
 function readOAuthClientFieldValue(values: EnvCapabilityValues, key: string): string | null {
@@ -2085,6 +2118,15 @@ export function inspectOAuthClientCapability(
   providerId: string,
   values: EnvCapabilityValues
 ): OAuthClientCapabilityInspection {
+  const unavailableReason = getOAuthServiceCloudRestriction(providerId, values)
+  if (unavailableReason) {
+    return {
+      state: 'absent',
+      missingFields: [],
+      setupCommand: `npx sim-setup add integration ${providerId}`,
+      unavailableReason,
+    }
+  }
   const capabilityId = resolveOAuthClientCapabilityId(providerId)
   const fields = capabilityId ? OAUTH_CLIENT_CAPABILITIES[capabilityId] : null
   if (!fields) {
@@ -2116,6 +2158,9 @@ export function requireOAuthClientCapability(
   values: EnvCapabilityValues
 ): ConfiguredOAuthClient {
   const inspection = inspectOAuthClientCapability(providerId, values)
+  if (inspection.unavailableReason) {
+    throw new EnvCapabilityConfigurationError('oauth', inspection.unavailableReason)
+  }
   if (inspection.state !== 'ready') {
     const detail =
       inspection.state === 'partial' || inspection.state === 'invalid'

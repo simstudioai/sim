@@ -537,6 +537,7 @@ async function resolveCredentialToken(
               status: 400,
               code: error.code,
               error:
+                error.userMessage ??
                 'This credential signs in to a different Microsoft cloud than this service calls. Choose a credential registered in the cloud this service runs in',
             }
           }

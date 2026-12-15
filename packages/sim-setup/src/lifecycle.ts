@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { toRecordOrNull } from '@sim/utils/object'
-import { directoryOverride } from './arguments'
+import { directoryOverride, type LifecycleCommand } from './arguments'
 import {
   adoptUnmanagedComposeFile,
   ensureProductionComposeFile,
@@ -27,7 +27,13 @@ import { DB_CONTAINER, type Detection, REDIS_CONTAINER, runDetection } from './d
 import { archiveEnvFile, archiveFile, parseEnv, ROOT, upsertEnv, writeEnvFile } from './env-files'
 import { SetupError } from './errors'
 import { executableExists } from './executables'
-import { forwardCommands, isLocalKubeContext } from './modes/k8s'
+import {
+  forwardCommands,
+  isLocalKubeContext,
+  NAMESPACE as K8S_NAMESPACE,
+  RELEASE as K8S_RELEASE,
+  shq,
+} from './modes/k8s'
 import { httpHealth } from './probes'
 import * as p from './prompter'
 import { glyph, theme } from './theme'
@@ -36,29 +42,6 @@ import { APP_URL, configuredAppUrl, signupUrl } from './urls'
 const REALTIME_HEALTH = 'http://localhost:3002/health'
 const POSTGRES_VOLUME = 'sim-postgres-data'
 const COMPOSE_FILES = ['docker-compose.prod.yml', 'docker-compose.local.yml'] as const
-const K8S_RELEASE = 'sim-dev'
-const K8S_NAMESPACE = 'sim-dev'
-
-const LIFECYCLE_COMMANDS = [
-  'start',
-  'stop',
-  'restart',
-  'update',
-  'status',
-  'logs',
-  'down',
-  'reset',
-] as const
-export type LifecycleCommand = (typeof LIFECYCLE_COMMANDS)[number]
-
-/**
- * POSIX-quote a value for a copyable shell hint — a kube-context can contain
- * whitespace or metacharacters that would break a copied command.
- */
-function shq(value: string): string {
-  if (/^[A-Za-z0-9._/-]+$/.test(value)) return value
-  return `'${value.replace(/'/g, `'\\''`)}'`
-}
 
 /** Is the Docker daemon reachable? Distinguishes "nothing installed" from "can't see". */
 function dockerReachable(): boolean {
@@ -392,7 +375,7 @@ function scopeInstallsToInvocation(installs: Install[]): Install[] {
 function describeInstall(install: Install): string {
   if (install.kind === 'compose')
     return `Docker Compose (project ${install.project} in ${install.dir})`
-  if (install.kind === 'dev') return 'Local dev (managed Postgres/Redis)'
+  if (install.kind === 'dev') return 'Local dev (managed PostgreSQL/Redis)'
   // Naming a non-local cluster is the guard against acting on the wrong one after
   // an ambient context switch — every destructive confirm renders this string.
   const scope = install.local ? '' : ' — NOT a verified-local cluster'
@@ -773,7 +756,7 @@ async function down(install: Install, yes: boolean): Promise<void> {
     const names = managedNames(install)
     if (names.length) {
       dockerRun(['rm', '-f', ...names], 'docker rm failed')
-      p.log.step(`Removed ${names.join(', ')} (Postgres volume ${POSTGRES_VOLUME} kept)`)
+      p.log.step(`Removed ${names.join(', ')} (PostgreSQL volume ${POSTGRES_VOLUME} kept)`)
     } else {
       p.log.info('No managed containers to remove.')
     }
@@ -848,7 +831,7 @@ async function reset(install: Install | null, yes: boolean): Promise<void> {
         `could not remove the ${POSTGRES_VOLUME} volume: ${removal.stderr.trim()}`
       )
     }
-    p.log.step('Managed containers and Postgres volume removed')
+    p.log.step('Managed containers and PostgreSQL volume removed')
   } else if (install?.kind === 'k8s') {
     const uninstall = spawnSync(
       'helm',

@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   MicrosoftPlannerListPlansResponse,
@@ -48,9 +49,11 @@ export const listPlansTool: ToolConfig<
     url: (params) => {
       const groupId = params.groupId?.trim()
       if (groupId) {
-        return `https://graph.microsoft.com/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}/planner/plans`
+        return microsoftGraphUrl(
+          `/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}/planner/plans`
+        )
       }
-      return 'https://graph.microsoft.com/v1.0/me/planner/plans'
+      return microsoftGraphUrl('/v1.0/me/planner/plans')
     },
     method: 'GET',
     headers: (params) => {

@@ -1,6 +1,6 @@
 import type { ApiKeyAccess } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { apiKey as apiKeyTable, user as userTable } from '@sim/db/schema'
+import { apiKey as apiKeyTable, organizationApiKey, user as userTable } from '@sim/db/schema'
 import { createLogger, setRequestAuth } from '@sim/logger'
 import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import { hashApiKey } from '@/lib/api-key/crypto'
@@ -183,5 +183,33 @@ async function writeLastUsed(keyId: string): Promise<void> {
       )
   } catch (error) {
     logger.error('Error updating API key last used:', error)
+  }
+}
+
+const touchOrganizationApiKeyLastUsed = createDetachedTouch({
+  label: 'Organization API key last used',
+  write: writeOrganizationApiKeyLastUsed,
+  debounce: { intervalMs: LAST_USED_STALENESS_WINDOW_MS, maxKeys: 10_000 },
+})
+
+/** {@link updateApiKeyLastUsed} for an organization API key. */
+export function updateOrganizationApiKeyLastUsed(keyId: string): void {
+  touchOrganizationApiKeyLastUsed(keyId)
+}
+
+async function writeOrganizationApiKeyLastUsed(keyId: string): Promise<void> {
+  try {
+    const staleBefore = new Date(Date.now() - LAST_USED_STALENESS_WINDOW_MS)
+    await db
+      .update(organizationApiKey)
+      .set({ lastUsed: new Date() })
+      .where(
+        and(
+          eq(organizationApiKey.id, keyId),
+          or(isNull(organizationApiKey.lastUsed), lt(organizationApiKey.lastUsed, staleBefore))
+        )
+      )
+  } catch (error) {
+    logger.error('Error updating organization API key last used:', error)
   }
 }

@@ -5,15 +5,15 @@ description: Run Agent blocks and embeddings on Ollama, LM Studio, vLLM, or Lite
 
 import { Callout } from '@sim/emcn-docs/callout'
 
-Point Sim at a model server you run. Set these on the app, then recreate it; models appear in the model picker.
+Point Sim at a model server you run. Set these on the app, then recreate it; models appear in the model picker. Hosted providers are configured in [AI providers](/platform/self-hosting/environment-variables#ai-providers).
 
 | Server | Variables | Models appear as |
 | --- | --- | --- |
 | Ollama | `OLLAMA_URL` | `ollama/<model>` |
 | vLLM or LM Studio | `VLLM_BASE_URL`, optional `VLLM_API_KEY` | `vllm/<model>` |
-| LiteLLM | `LITELLM_BASE_URL`, optional `LITELLM_API_KEY` | Models the proxy serves |
+| LiteLLM | `LITELLM_BASE_URL`, optional `LITELLM_API_KEY` | `litellm/<model>` |
 
-`VLLM_BASE_URL` accepts the server root or its `/v1` URL. A workspace admin can also add a LiteLLM or other OpenAI-compatible server for one workspace under **Workspace settings → BYOK → LiteLLM**; it takes precedence over `LITELLM_BASE_URL` in that workspace. A private address there is refused unless it is listed in `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES`. Knowledge bases can embed on Ollama too; see [Knowledge bases](/platform/self-hosting/environment-variables#knowledge-bases).
+`VLLM_BASE_URL` accepts the server root or its `/v1` URL. A workspace admin can also add a LiteLLM or other OpenAI-compatible server for one workspace under **Workspace settings → BYOK → LiteLLM**; it takes precedence over `LITELLM_BASE_URL` in that workspace. A private address there is refused unless it is listed in `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES`; see [the SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary). Knowledge bases can embed on Ollama too; see [Knowledge bases](/platform/self-hosting/environment-variables#knowledge-bases).
 
 <Callout type="warn">
   Inside a container, `localhost` is the container itself. Use `host.docker.internal` for a server on the Docker host: the Compose files map it to the host on every platform.
@@ -21,13 +21,13 @@ Point Sim at a model server you run. Set these on the app, then recreate it; mod
 
 ## Ollama on the Docker host
 
-Save the address in `.env` beside `docker-compose.prod.yml`, then recreate the app:
+Save the address in `.env` beside `docker-compose.prod.yml`:
 
 ```bash
 OLLAMA_URL=http://host.docker.internal:11434
 ```
 
-Ollama must listen where the container reaches the host. On Linux, bind it to the Docker bridge address, usually `OLLAMA_HOST=172.17.0.1:11434` (check with `ip -4 addr show docker0`). Its API has no authentication, so bind `0.0.0.0` only behind a firewall that blocks port 11434 from outside the host.
+Then recreate the containers (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`). Ollama must listen where the container reaches the host. On Linux, bind it to the Docker bridge address, usually `OLLAMA_HOST=172.17.0.1:11434` (check with `ip -4 addr show docker0`). Its API has no authentication, so bind `0.0.0.0` only behind a firewall that blocks port 11434 from outside the host.
 
 ## Ollama in the Compose stack
 
@@ -74,10 +74,4 @@ Select the discovered `vllm/<model>` entry in the model picker. A raw model ID t
 docker compose -f docker-compose.prod.yml exec simstudio printenv OLLAMA_URL VLLM_BASE_URL
 ```
 
-Each variable the container received prints one line. A missing line means it never reached the container: confirm it is in `.env` and recreate the app with `docker compose -f docker-compose.prod.yml up -d`.
-
-## Related docs
-
-- [Environment variables: AI providers](/platform/self-hosting/environment-variables#ai-providers)
-- [Knowledge bases](/platform/self-hosting/environment-variables#knowledge-bases)
-- [The SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary)
+Each variable the container received prints one line. A missing line means it never reached the container: confirm it is in `.env` and recreate the containers (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`).

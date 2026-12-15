@@ -1,0 +1,4 @@
+.scopes {
+  display: grid;
+  gap: var(--gap-icon);
+}

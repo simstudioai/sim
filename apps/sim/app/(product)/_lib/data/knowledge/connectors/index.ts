@@ -43,10 +43,12 @@ export type {
   ConfigFieldValue,
 } from '@/hooks/kb/connectors/use-connector-config-fields'
 export {
+  type DiscoveryWait,
   isConnectorSyncingOrPending,
   useConnectorDetail,
   useConnectorDocuments,
   useConnectorList,
+  useDiscoveryProgress,
   useExcludeConnectorDocument,
   useRestoreConnectorDocument,
   useStartConnectorMemberEnrollment,

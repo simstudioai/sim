@@ -164,6 +164,7 @@ export const SETTINGS_SECTIONS: Record<SettingsSectionKey, SettingsSectionEntry>
   'data-retention': {},
   'data-drains': {},
   meetings: {},
+  'api-keys': {},
 }
 
 /** Whether a section renders in the browser, where `OrganizationSettingsSection` loads it. */

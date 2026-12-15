@@ -579,7 +579,12 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     )
     return candidates.filter((project) => grants.has(`project:${project.id}`))
   }
-  const group = object(await client.json(`/api/v4/groups/${metadata.group.id}`, { memo: true }))
+  const group = object(
+    await client.json(`/api/v4/groups/${metadata.group.id}`, {
+      query: { with_projects: 'false' },
+      memo: true,
+    })
+  )
   if (
     string(group.id) !== String(metadata.group.id) ||
     string(group.full_path) !== metadata.group.path

@@ -1,6 +1,6 @@
 # Sim Development Guidelines
 
-This file (also `AGENTS.md`) holds the repo-wide rules: Global Standards, Architecture (incl. the Application Operation Boundary), Code Conventions, API Contracts and Routes, Testing, Integrations, and How your work is checked (the local gate to run before calling a change done). Area detail lives in `.claude/rules/*.md`, indexed in `apps/sim/AGENTS.md`: Claude loads each one by path, and any other agent reads the file a section points to before editing in that area. Skills live in `.agents/skills/`.
+This file (also `AGENTS.md`) holds the repo-wide rules: Global Standards, Architecture (incl. the Application Operation Boundary), Code Conventions, API Contracts and Routes, Testing, Integrations, How your work is checked (the local gate to run before calling a change done), and Before opening a PR. Area detail lives in `.claude/rules/*.md`, indexed in `apps/sim/AGENTS.md`: Claude loads each one by path, and any other agent reads the file a section points to before editing in that area. Skills live in `.agents/skills/`.
 
 Most rules here are enforced by a `check:*` audit or biome. When one fails, its message and its script's header say what the rule protects and how to fix it: fix the code, never the check, and never add an annotation (`// boundary-raw-fetch:`, `// double-cast-allowed:`, …) to silence a fixable finding.
 
@@ -83,6 +83,14 @@ bun run apps/sim/scripts/check-block-registry.ts origin/staging
 A generated artifact gets a `generate:<x>` / `check:<x>` pair in the root package.json; `bun run generate` and `check:audits` pick it up from there (`check:generators`), so never regenerate one from a test.
 
 Author a `packages/db` schema change or migration with the `db-migrate` skill and run `bun run check:migrations` (not in `check:audits`). Ratchet baselines (`scripts/*baseline.json`) only shrink: regenerate one with `--update` after removing violations. The one exception is `check:tool-registry-boundary`, whose module-count baseline is re-recorded with `--update-baseline` when growth is deliberate (see the `tool-registry-boundary` skill).
+
+## Before opening a PR
+
+Aim for a PR that comes back from review with little or nothing to fix: every review round costs a teammate's time and a paid bot run. This applies to draft PRs and to subagents (put it in their brief). Where a command below is Claude Code only, do the same by hand.
+
+1. Finish the work, then run `/simplify`, and `/cleanup` if UI code changed.
+2. Review the whole diff, reading every changed line and the code it affects, for correctness, edge cases, security, compatibility with existing users and data, tests, and these rules. Fix what you find and review again: at least two rounds, until one finds nothing worth fixing. Make one round a fresh look by a subagent or new session given only the diff and the goal. For an integration, run `/validate-integration` and the matching trigger, connector or selector skill in each round.
+3. Open the PR with `/ship`, then run `/babysit` until review is clean. Review each round of fixes yourself before its one push.
 
 ## Tickets
 

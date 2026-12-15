@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   CleanedOutlookMessage,
   OutlookMessagesResponse,
@@ -87,7 +88,7 @@ export const outlookSearchTool: ToolConfig<OutlookSearchParams, OutlookSearchRes
         $search: toSearchClause(query),
         $top: String(maxResults),
       })
-      return `https://graph.microsoft.com/v1.0/me/messages?${searchParams.toString()}`
+      return microsoftGraphUrl(`/v1.0/me/messages?${searchParams.toString()}`)
     },
     method: 'GET',
     headers: (params) => {

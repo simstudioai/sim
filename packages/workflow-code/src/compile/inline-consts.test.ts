@@ -47,6 +47,12 @@ describe('literal consts', () => {
       "const a = api('A', { url: 'u', headers: { Accept: 'json', 2: -2 } })",
     ],
     [
+      'a number spliced into a t template',
+      'const N = 5',
+      "const a = api('A', { url: t`n=${N}` })",
+      "const a = api('A', { url: t`n=5` })",
+    ],
+    [
       'a const named like an output, read beside that output',
       "const status = 'ok'",
       "const a = api('A', { url: 'u' })\nconst b = api('B', { url: t`${a.status} ${status}` })",
@@ -146,16 +152,19 @@ describe('literal consts', () => {
     expect(result.workflow).toBeNull()
   })
 
-  it('stops with E_LIMIT_EXCEEDED when consts that read each other would grow the file without bound', () => {
-    const doubling = Array.from(
-      { length: 40 },
-      (_, index) => `const c${index + 1} = t\`\${c${index}}\${c${index}}\``
+  it('stops with E_LIMIT_EXCEEDED when a const spliced into a template read many times grows the file past the limit', () => {
+    const reads = Array.from(
+      { length: 20 },
+      (_, index) => `const a${index} = api('A${index}', { url: P })`
     )
     const result = compile(
       '',
-      [START, 'const c0 = t`${start.input}`', ...doubling, "const a = api('A', { url: c40 })"].join(
-        '\n'
-      ),
+      [
+        START,
+        `const c = '${'x'.repeat(1_000)}'`,
+        `const P = t\`${'${c}'.repeat(10)}\``,
+        ...reads,
+      ].join('\n'),
       { limits: { maxTotalBytes: 100_000 } }
     )
     expect(result.workflow).toBeNull()
@@ -230,6 +239,55 @@ describe('literal consts', () => {
     expect(
       result.diagnostics.filter((d) => d.code === 'W_COMMENT_MOVED').map((d) => d.span?.line)
     ).toEqual([6, 7, 9])
+  })
+
+  it.each([
+    [
+      'a trailing comment on the statement above it',
+      ["const a = api('A', { url: 'u' }) // note on a", "const X = 'x'"],
+    ],
+    ['a comment on its own line below it', ["const X = 'x'", '// about b']],
+  ])('does not warn on %s, which stays put without the const', (_, lines) => {
+    const result = compile('', [START, ...lines, "const b = api('B', { url: X })"].join('\n'))
+    expect(result.workflow).not.toBeNull()
+    expect(result.diagnostics.filter((d) => d.code === 'W_COMMENT_MOVED')).toEqual([])
+  })
+
+  it.each([
+    ['a boolean', 'true'],
+    ['null', 'null'],
+    ['a negative number', '-5'],
+    ['an array', '[1]'],
+    ['an object', '{ v: 1 }'],
+    ['an SDK template', 't`hi`'],
+  ])("refuses a const holding %s at its read in a template's ${}", (_, value) => {
+    const body = `${START}\nconst X = ${value}\nconst a = api('A', { url: t\`\${X}\` })`
+    const result = compile('', body)
+    expect(result.workflow).toBeNull()
+    expect(result.diagnostics.map((d) => [d.code, d.span?.start])).toEqual([
+      ['E_UNSUPPORTED_SYNTAX', source('', body).indexOf('${X}') + 2],
+    ])
+  })
+
+  it("leaves a read in an untagged template's ${} to the untagged-template refusal", () => {
+    const result = compile('', `${START}\nconst X = true\nconst a = api('A', { url: \`n=\${X}\` })`)
+    expect(result.diagnostics.map((d) => d.message)).toEqual([
+      'An untagged template is not supported in a workflow file.',
+    ])
+  })
+
+  it("refuses once a read in a template's ${} copied with the const that holds it", () => {
+    const body = [
+      START,
+      'const X = true',
+      'const P = t`${X}`',
+      "const a = api('A', { url: P })",
+      "const b = api('B', { url: P })",
+    ].join('\n')
+    const errors = compile('', body).diagnostics.filter((d) => d.code.startsWith('E_'))
+    expect(errors.map((d) => [d.code, d.span?.start])).toEqual([
+      ['E_UNSUPPORTED_SYNTAX', source('', body).indexOf('${X}') + 2],
+    ])
   })
 
   it('still refuses a const whose name is bound twice', () => {

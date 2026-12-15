@@ -288,6 +288,7 @@ sim organizations search sources permissions imports create <sourceId> [options]
 | `--expected-revision <value>` | Yes | Permission revision pinned before exporting the CSVs. |
 | `--user-mapping <json\|@file>` | Yes | Complete user identity mapping. (JSON, or @path / @- to read a file or stdin). |
 | `--project-permissions <json\|@file>` | Yes | Complete project membership snapshot. (JSON, or @path / @- to read a file or stdin). |
+| `--discovery-id <value>` | No | Completed permission discovery for this source and revision. |
 
 </CommandTable>
 
@@ -324,7 +325,7 @@ sim organizations search sources permissions upload <sourceId> [options]
 
 </CommandTable>
 
-API request and response schemas: [createSourcePermissionImport](/api-reference/organizations/createSourcePermissionImport), [putSourcePermissionImportPart](/api-reference/organizations/putSourcePermissionImportPart), [completeSourcePermissionImport](/api-reference/organizations/completeSourcePermissionImport).
+API request and response schemas: [startSearchSourceDiscovery](/api-reference/organizations/startSearchSourceDiscovery), [getSearchSourceDiscovery](/api-reference/organizations/getSearchSourceDiscovery), [createSourcePermissionImport](/api-reference/organizations/createSourcePermissionImport), [putSourcePermissionImportPart](/api-reference/organizations/putSourcePermissionImportPart), [completeSourcePermissionImport](/api-reference/organizations/completeSourcePermissionImport).
 
 ### Complete source permission import
 
@@ -352,6 +353,7 @@ sim organizations search sources permissions imports complete <sourceId> <import
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
+| `--discovery-id <value>` | No | Fresh discovery started after the final part for this import. |
 | `-y, --yes` | Yes | Confirm this operation. |
 
 </CommandTable>
@@ -417,6 +419,7 @@ sim organizations search sources permissions replace <sourceId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
+| `--discovery-id <value>` | No | Completed permission discovery for this source and revision. |
 | `--expected-revision <value>` | Yes | Permission revision read before exporting the grants. |
 | `--permissions <json\|@file>` | Yes | Complete permission grants in the source provider’s format. (JSON, or @path / @- to read a file or stdin). |
 | `-y, --yes` | Yes | Confirm this operation. |
@@ -1263,6 +1266,34 @@ sim organizations search sources list [options]
 
 API request and response schemas: [listSearchSources](/api-reference/organizations/listSearchSources).
 
+### Get search source discovery
+
+```bash
+sim organizations search sources discoveries get <discoveryId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `discoveryId` | Yes | Identifier returned when starting discovery. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getSearchSourceDiscovery](/api-reference/organizations/getSearchSourceDiscovery).
+
 ### Get search source
 
 ```bash
@@ -1380,6 +1411,28 @@ sim organizations search sources delete <sourceId> [options]
 </CommandTable>
 
 API request and response schemas: [deleteSearchSource](/api-reference/organizations/deleteSearchSource).
+
+### Start search source discovery
+
+```bash
+sim organizations search sources discoveries start [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--source-id <value>` | No | Existing source ID. Omit only for new group setup. |
+| `--expected-revision <value>` | No | Current permission revision obtained before generating this snapshot. |
+| `--import-id <value>` | No | Set only after uploading all parts, to discover again for import completion. |
+| `--setup <json\|@file>` | No | Supply only for a new or edited group connection. Omit for a permission refresh. (JSON, or @path / @- to read a file or stdin). |
+
+</CommandTable>
+
+API request and response schemas: [startSearchSourceDiscovery](/api-reference/organizations/startSearchSourceDiscovery).
 
 ### Prepare search sources
 

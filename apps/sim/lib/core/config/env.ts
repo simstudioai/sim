@@ -567,6 +567,8 @@ export const env = createEnv({
     DOCUSIGN_AUTH_HOST:                    z.string().optional(),                  // DocuSign auth host: account-d.docusign.com (demo, default) or account.docusign.com (production)
     MICROSOFT_CLIENT_ID:                   z.string().optional(),                  // Microsoft OAuth client ID for Office 365/Teams
     MICROSOFT_CLIENT_SECRET:               z.string().optional(),                  // Microsoft OAuth client secret
+    MICROSOFT_CLOUD:                       z.string().optional(),                  // Microsoft cloud the deployment's tenant lives in: global (default), usgov (GCC High), usgov_dod (DoD) or china. Validated in lib/credentials/microsoft-endpoints.ts
+    MICROSOFT_TENANT_ID:                   z.string().optional(),                  // Tenant ID or verified domain of a single-tenant Entra app; unset signs in at /common (or /organizations)
     HUBSPOT_MCP_CLIENT_ID:                 z.string().optional(),                  // HubSpot member MCP OAuth client ID
     HUBSPOT_MCP_CLIENT_SECRET:             z.string().optional(),                  // HubSpot member MCP OAuth client secret
     HUBSPOT_CLIENT_ID:                     z.string().optional(),                  // HubSpot OAuth client ID
@@ -604,6 +606,8 @@ export const env = createEnv({
     RAMP_CLIENT_SECRET:                    z.string().optional(),
     HELPSCOUT_CLIENT_ID:                   z.string().optional(),                  // Help Scout OAuth app ID
     HELPSCOUT_CLIENT_SECRET:               z.string().optional(),                  // Help Scout OAuth app secret
+    AUTODESK_CLIENT_ID:                    z.string().optional(),                  // Autodesk Platform Services app client ID
+    AUTODESK_CLIENT_SECRET:                z.string().optional(),                  // Autodesk Platform Services app client secret
     WEBFLOW_CLIENT_ID:                     z.string().optional(),                  // Webflow OAuth client ID
     WEBFLOW_CLIENT_SECRET:                 z.string().optional(),                  // Webflow OAuth client secret
     TRELLO_API_KEY:                        z.string().optional(),                  // Trello API Key

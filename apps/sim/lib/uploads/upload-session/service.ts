@@ -733,6 +733,8 @@ export function createUploadSessionAuthBinding(
         'forbidden',
         'Directory provisioning credentials cannot create uploads'
       )
+    case 'organization_api_key':
+      throw new UploadSessionError('forbidden', 'Organization API keys cannot create uploads')
     case 'system':
       throw new UploadSessionError('forbidden', 'System principals cannot create uploads')
   }

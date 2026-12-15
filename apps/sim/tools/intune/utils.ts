@@ -1,6 +1,7 @@
 import { toBooleanOrNull, toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   IntuneDetectedApp,
   IntuneDeviceActionResult,
@@ -14,7 +15,6 @@ import type {
 import { INTUNE_OBLITERATION_BEHAVIORS } from '@/tools/intune/types'
 import type { ToolResponseContext } from '@/tools/types'
 
-const GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0/'
 const MAX_PAGE_SIZE = 1000
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
@@ -59,7 +59,7 @@ export function buildIntuneCollectionUrl(
 ): string {
   if (params.nextLink?.trim()) {
     const next = new URL(params.nextLink.trim())
-    const expected = new URL(path, GRAPH_BASE_URL)
+    const expected = new URL(path, microsoftGraphUrl('/v1.0/'))
     if (
       next.origin !== expected.origin ||
       next.username ||
@@ -75,7 +75,7 @@ export function buildIntuneCollectionUrl(
     if (nextTop !== null) validatePageSize(Number(nextTop))
     return next.toString()
   }
-  const url = new URL(path, GRAPH_BASE_URL)
+  const url = new URL(path, microsoftGraphUrl('/v1.0/'))
   url.searchParams.set('$top', String(validatePageSize(params.top ?? 100)))
   if (filter?.trim()) url.searchParams.set('$filter', filter.trim())
   return url.toString()
@@ -90,20 +90,14 @@ function validatePageSize(top: number): number {
 
 /** Builds a fixed Microsoft Graph v1.0 URL for a single Intune resource. */
 export function buildIntuneResourceUrl(path: string): string {
-  return new URL(path, GRAPH_BASE_URL).toString()
+  return new URL(path, microsoftGraphUrl('/v1.0/')).toString()
 }
 
-/** Requires user-owned confirmation before an action that interrupts, retires, or erases a device. */
+/** Builds the Graph v1.0 URL for an action on one managed device. */
 export function buildIntuneActionUrl(
   managedDeviceId: string,
-  action: 'syncDevice' | 'rebootNow' | 'remoteLock' | 'retire' | 'wipe',
-  confirmAction?: unknown
+  action: 'syncDevice' | 'rebootNow' | 'remoteLock' | 'retire' | 'wipe'
 ): string {
-  if (action !== 'syncDevice' && confirmAction !== true) {
-    throw new Error(
-      'Confirm the device action before rebooting, locking, retiring, or wiping a device'
-    )
-  }
   return buildIntuneResourceUrl(
     buildIntuneResourcePath('deviceManagement/managedDevices', managedDeviceId, action)
   )

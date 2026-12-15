@@ -167,7 +167,7 @@ async function resolveOrganizationSurfaceContext(
       .select({ memberCount: count() })
       .from(member)
       .where(eq(member.organizationId, organizationId)),
-    deployment.hosted && viewer.isAdmin
+    (deployment.hosted || deployment.billingEnabled) && viewer.isAdmin
       ? isOrganizationOnEnterprisePlan(organizationId)
       : Promise.resolve(false),
     /**

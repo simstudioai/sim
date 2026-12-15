@@ -31,6 +31,7 @@ import { ContentCredentialField } from '@/app/(product)/o/[organizationId]/setti
 import { GitHubConnectionField } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/github-connection-field'
 import {
   GitLabCsvUploads,
+  GitLabDiscoveryProgress,
   GitLabTokenTabs,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/gitlab-fields'
 
@@ -165,7 +166,9 @@ export function SourceSetupForm({
     <SectionStack>
       <DetailHeader
         backLabel={backLabel}
-        onBack={() => form.closeSetup(false)}
+        onBack={() => {
+          if (!isCreating) form.closeSetup(false)
+        }}
         title={form.modalTitle}
       >
         {form.docsUrl && (
@@ -371,6 +374,7 @@ export function SourceSetupForm({
           </ActionRow>
         )}
       </FormFieldset>
+      <GitLabDiscoveryProgress wait={gitlabPermissions.discovery} />
       {form.serviceAccountField && serviceAccount && (
         <ServiceAccountModal
           open

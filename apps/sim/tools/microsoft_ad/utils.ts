@@ -1,4 +1,5 @@
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 /**
@@ -52,8 +53,8 @@ export function buildGraphCollectionUrl(
   if (options.orderby) queryParts.push(`$orderby=${encodeURIComponent(options.orderby)}`)
   if (options.count) queryParts.push('$count=true')
   return queryParts.length > 0
-    ? `https://graph.microsoft.com/v1.0/${path}?${queryParts.join('&')}`
-    : `https://graph.microsoft.com/v1.0/${path}`
+    ? microsoftGraphUrl(`/v1.0/${path}?${queryParts.join('&')}`)
+    : microsoftGraphUrl(`/v1.0/${path}`)
 }
 
 /**
@@ -167,7 +168,7 @@ export async function resolveGraphUserObjectId(
   if (isGraphObjectId(identifier)) return identifier
 
   const response = await outboundFetch(
-    `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(identifier, 'userId')}?$select=id`,
+    microsoftGraphUrl(`/v1.0/users/${safeUrlPathSegment(identifier, 'userId')}?$select=id`),
     { headers: { Authorization: `Bearer ${accessToken}` }, signal }
   )
   const body = await response.json().catch(() => ({}))
@@ -267,7 +268,9 @@ export const DIRECTORY_OBJECT_MEMBER_SELECT = 'id,displayName,mail,userPrincipal
 /** The `@odata.id` body Graph's `$ref` endpoints take to link a directory object. */
 export function directoryObjectRef(objectId: string, paramName: string): { '@odata.id': string } {
   return {
-    '@odata.id': `https://graph.microsoft.com/v1.0/directoryObjects/${safeUrlPathSegment(objectId, paramName)}`,
+    '@odata.id': microsoftGraphUrl(
+      `/v1.0/directoryObjects/${safeUrlPathSegment(objectId, paramName)}`
+    ),
   }
 }
 

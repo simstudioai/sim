@@ -1,4 +1,5 @@
 import { toStringOrNull } from '@sim/utils/coerce'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   CleanedOutlookContact,
@@ -86,7 +87,7 @@ export const outlookCreateContactTool: ToolConfig<
   },
 
   request: {
-    url: () => 'https://graph.microsoft.com/v1.0/me/contacts',
+    url: () => microsoftGraphUrl('/v1.0/me/contacts'),
     method: 'POST',
     headers: (params) => outlookGraphHeaders(params.accessToken, true),
     body: (params) => {

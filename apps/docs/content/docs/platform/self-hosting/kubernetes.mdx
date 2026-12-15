@@ -69,7 +69,7 @@ externalDatabase:
   sslMode: "require"
 ```
 
-Decide before installing: switching later means migrating the data. An inline password must use only letters, digits, `.`, `_`, or `-`. If anything pools connections in front of the database, also set a direct [migration URL](/platform/self-hosting/upgrades#migration-environment).
+Decide before installing: switching later means migrating the data. An inline password must use only letters, digits, `.`, `_`, or `-`; under External Secrets, map `externalSecrets.remoteRefs.externalDatabase.password` instead, or the render fails. The chart builds `DATABASE_URL` from these values and sets it on the container, so `app.env.DATABASE_URL` has no effect. If anything pools connections in front of the database, also set a direct [migration URL](/platform/self-hosting/upgrades#migration-environment).
 
 ## 4. Generate secrets
 
@@ -115,7 +115,7 @@ postgresql:
 - Realtime admits `NEXT_PUBLIC_APP_URL` and any `TRUSTED_ORIGINS` (and, outside production, `http://localhost:3000` and `3001`). In existing-Secret mode, set `NEXT_PUBLIC_APP_URL` in the Secret or `app.env`; a realtime image older than the chart also needs `BETTER_AUTH_URL` there.
 - Realtime is served on the app host under `/socket.io`. For a separate realtime host, set `ingress.realtime.host`; the chart points the app at it with `NEXT_PUBLIC_SOCKET_URL` (in existing-Secret mode, set that yourself). Cover both hosts with the certificate.
 - The `null` removes the chart's default ingress-nginx annotation. Configure your controller's own HTTPS redirect, body size, WebSocket, timeout, and streaming settings; see [Networking](/platform/self-hosting/networking).
-- Add [object storage](/platform/self-hosting/object-storage), [email](/platform/self-hosting/email), and model provider keys through the same secret strategy. The chart refuses more than one app replica without object storage.
+- Add [object storage](/platform/self-hosting/object-storage), [email](/platform/self-hosting/email), and model provider keys through the same secret strategy. The chart [refuses more than one app replica](/platform/self-hosting/object-storage#more-than-one-app-replica) without object storage.
 - The chart bundles Redis. To use your own, see [Redis](/platform/self-hosting/redis#configuration).
 
 Create the namespace and the TLS Secret, or let your certificate manager populate `sim-tls`:

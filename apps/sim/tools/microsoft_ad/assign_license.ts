@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdAssignLicenseParams,
   MicrosoftAdAssignLicenseResponse,
@@ -61,7 +62,7 @@ export const assignLicenseTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/assignLicense`
+      return microsoftGraphUrl(`/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/assignLicense`)
     },
     method: 'POST',
     headers: (params) => ({

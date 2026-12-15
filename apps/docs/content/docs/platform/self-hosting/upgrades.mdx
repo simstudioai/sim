@@ -14,7 +14,7 @@ The app, realtime, and migrations images must run the same release; they share t
 <Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
   <Tab value="Docker Compose">
 
-Set `SIM_VERSION` in `.env` to a `vX.Y.Z` release tag from the [releases page](https://github.com/simstudioai/sim/releases) (e.g. the release marked Latest), not a `helm-chart-*` tag. One variable drives all three images; without it they track `latest`.
+Set `SIM_VERSION` in `.env` to a `vX.Y.Z` release tag from the [releases page](https://github.com/simstudioai/sim/releases) (such as the release marked Latest), not a `helm-chart-*` tag. One variable drives all three images; without it they track `latest`.
 
 ```bash
 SIM_VERSION=<release-tag>
@@ -44,7 +44,7 @@ Read every entry between your current release and the target. Chart-only value c
 
 | Change | What to do |
 | --- | --- |
-| On/off settings also read `yes`, `on`, `no`, and `off`, in any case. A value a setting used to ignore now takes effect: `EMAIL_PASSWORD_SIGNUP_ENABLED=no` turns email/password and OTP sign-in off, `DISABLE_REGISTRATION=yes` closes sign-up, and `DISABLE_AUTH=yes` turns authentication off. | Before upgrading, search your environment for those words and set what you mean as `true` or `false`. |
+| On/off settings also read `yes`, `on`, `no`, and `off`, in any case. A value a setting used to ignore now takes effect: `EMAIL_PASSWORD_SIGNUP_ENABLED=no` turns email/password and OTP sign-in off, `DISABLE_REGISTRATION=yes` closes signup, and `DISABLE_AUTH=yes` turns authentication off. | Before upgrading, search your environment for those words and set what you mean as `true` or `false`. |
 
 ### v0.9.74
 

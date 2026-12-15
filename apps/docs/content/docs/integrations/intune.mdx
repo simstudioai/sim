@@ -10,7 +10,7 @@ import { ReferenceDetails } from "@sim/emcn-docs/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Microsoft Intune](https://www.microsoft.com/en-us/security/business/microsoft-intune) to inspect managed devices, detected applications, compliance policy statuses, and device configuration metadata. Request device sync, restart, remote lock, or retirement; restart, lock, and retirement require explicit confirmation.
+Use [Microsoft Intune](https://www.microsoft.com/en-us/security/business/microsoft-intune) to inspect managed devices, detected applications, compliance policy statuses, and device configuration metadata. Request device sync, restart, remote lock, retirement, or wipe.
 
 Connect a Microsoft work or school account with an appropriate Intune role. The tenant needs an active Intune license and administrator consent for the delegated permissions below. To connect through OAuth, self-hosted deployments require `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, and the matching `/api/auth/oauth2/callback/microsoft-intune` callback.
 
@@ -507,7 +507,7 @@ Request a device check-in to receive pending Intune policies and actions
 
 ### Microsoft Intune Reboot Device
 
-Request a device restart after explicit confirmation; may interrupt the signed-in user
+Request a device restart; may interrupt the signed-in user
 
 <ReferenceDetails>
 
@@ -516,7 +516,6 @@ Request a device restart after explicit confirmation; may interrupt the signed-i
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `managedDeviceId` | string | Yes | Intune managed device ID \(not the Microsoft Entra device ID\) |
-| `confirmAction` | boolean | Yes | Explicit user confirmation to perform this disruptive device action |
 
 #### Output
 
@@ -528,7 +527,7 @@ Request a device restart after explicit confirmation; may interrupt the signed-i
 
 ### Microsoft Intune Remote Lock Device
 
-Request a remote device lock after explicit confirmation on supported platforms
+Request a remote device lock on supported platforms
 
 <ReferenceDetails>
 
@@ -537,7 +536,6 @@ Request a remote device lock after explicit confirmation on supported platforms
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `managedDeviceId` | string | Yes | Intune managed device ID \(not the Microsoft Entra device ID\) |
-| `confirmAction` | boolean | Yes | Explicit user confirmation to perform this disruptive device action |
 
 #### Output
 
@@ -549,7 +547,7 @@ Request a remote device lock after explicit confirmation on supported platforms
 
 ### Microsoft Intune Retire Device
 
-Retire a device after explicit confirmation, removing company data and management
+Retire a device, removing company data and management
 
 <ReferenceDetails>
 
@@ -558,7 +556,6 @@ Retire a device after explicit confirmation, removing company data and managemen
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `managedDeviceId` | string | Yes | Intune managed device ID \(not the Microsoft Entra device ID\) |
-| `confirmAction` | boolean | Yes | Explicit user confirmation to perform this disruptive device action |
 
 #### Output
 
@@ -570,7 +567,7 @@ Retire a device after explicit confirmation, removing company data and managemen
 
 ### Microsoft Intune Wipe Device
 
-Factory reset a device after explicit confirmation, erasing its data and settings. This cannot be undone
+Factory reset a device, erasing its data and settings. This cannot be undone
 
 <ReferenceDetails>
 
@@ -579,7 +576,6 @@ Factory reset a device after explicit confirmation, erasing its data and setting
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `managedDeviceId` | string | Yes | Intune managed device ID \(not the Microsoft Entra device ID\) |
-| `confirmAction` | boolean | Yes | Explicit user confirmation to erase this device |
 | `keepEnrollmentData` | boolean | No | Keep the device enrolled in Intune after the wipe \(Windows\) |
 | `keepUserData` | boolean | No | Keep user data and accounts while removing policies and settings \(Windows\) |
 | `persistEsimDataPlan` | boolean | No | Keep the eSIM cellular data plan on the device |

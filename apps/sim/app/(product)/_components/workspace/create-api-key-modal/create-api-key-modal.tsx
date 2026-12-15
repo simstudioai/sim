@@ -11,26 +11,17 @@ import {
   type ApiKeyAccessLevel,
   type CreatedApiKey,
   createLogger,
-  DAY_MS,
   useCreateApiKey,
 } from '@/app/(product)/_lib/data/api-keys'
+import {
+  API_KEY_EXPIRY_OPTIONS,
+  type ApiKeyExpiry,
+  apiKeyExpiresAt,
+} from '@/app/(product)/_lib/shared/api-keys'
 
 const logger = createLogger('CreateApiKeyModal')
 
 type KeyType = 'personal' | 'workspace'
-
-const EXPIRY_OPTIONS = [
-  { value: '30', label: '30 days' },
-  { value: '90', label: '90 days' },
-  { value: '365', label: '1 year' },
-  { value: 'never', label: 'Never' },
-] as const
-
-type ExpiryOption = (typeof EXPIRY_OPTIONS)[number]['value']
-
-function expiresAtFor(expiry: ExpiryOption): string | null {
-  return expiry === 'never' ? null : new Date(Date.now() + Number(expiry) * DAY_MS).toISOString()
-}
 
 interface CreateApiKeyModalProps {
   workspaceId: string
@@ -63,7 +54,7 @@ export function CreateApiKeyModal({
   const [name, setName] = useState('')
   const [keyType, setKeyType] = useState<KeyType>(defaultKeyType)
   const [access, setAccess] = useState<ApiKeyAccessLevel>('write')
-  const [expiry, setExpiry] = useState<ExpiryOption>('never')
+  const [expiry, setExpiry] = useState<ApiKeyExpiry>('never')
   const canChooseAccess = !fullAccessOnly
   const [created, setCreated] = useState<CreatedApiKey | null>(null)
   const canCreate =
@@ -81,7 +72,7 @@ export function CreateApiKeyModal({
         name: trimmed,
         source,
         access: canChooseAccess ? access : 'write',
-        expiresAt: expiresAtFor(expiry),
+        expiresAt: apiKeyExpiresAt(expiry),
       } as const
       const data = await createApiKey.mutateAsync(
         keyType === 'workspace'
@@ -160,7 +151,7 @@ export function CreateApiKeyModal({
           )}
           <SelectField
             label='Expires'
-            options={EXPIRY_OPTIONS}
+            options={API_KEY_EXPIRY_OPTIONS}
             value={expiry}
             onValueChange={setExpiry}
           />

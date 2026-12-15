@@ -5,7 +5,7 @@ import type {
 } from '@/tools/microsoft_onenote/types'
 import {
   mapSection,
-  ONENOTE_BASE_URL,
+  oneNoteBaseUrl,
   oneNoteHeaders,
   oneNoteIdSegment,
   requireDisplayName,
@@ -53,7 +53,7 @@ export const createSectionTool: ToolConfig<
 
   request: {
     url: (params) =>
-      `${ONENOTE_BASE_URL}/notebooks/${oneNoteIdSegment(params.notebookId, 'notebookId')}/sections`,
+      `${oneNoteBaseUrl()}/notebooks/${oneNoteIdSegment(params.notebookId, 'notebookId')}/sections`,
     method: 'POST',
     headers: (params) => oneNoteHeaders(params.accessToken, 'application/json'),
     body: (params) => ({ displayName: requireDisplayName(params.displayName, 'Section name') }),

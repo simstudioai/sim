@@ -63,6 +63,7 @@ export type OrganizationSettingsSection =
   | 'data-retention'
   | 'data-drains'
   | 'meetings'
+  | 'api-keys'
 
 export type WorkspaceSettingsSection =
   | 'requests'
@@ -773,6 +774,7 @@ const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, Organizat
     usage: 'organization',
     'recently-deleted': 'organization',
     requests: 'organization',
+    'api-keys': 'organization',
     'audit-logs': 'governance',
     'access-control': 'governance',
     sso: 'governance',
@@ -831,6 +833,15 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
       label: 'Meeting notes',
       description: 'Manage meeting recording and sharing.',
       icon: Mic,
+      group,
+    }
+  }
+  if (id === 'api-keys') {
+    return {
+      id,
+      label: 'API keys',
+      description: "Create keys for your organization's automation.",
+      icon: TerminalWindow,
       group,
     }
   }
@@ -927,6 +938,7 @@ export function getOrganizationSettingsFeatures(
       'data-retention': features.dataRetention,
       'data-drains': features.dataDrains,
       usage: features.usageMonitoring,
+      'api-keys': !deployment.billingEnabled || hasEnterprisePlan,
     },
   }
 }

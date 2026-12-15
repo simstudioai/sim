@@ -88,9 +88,8 @@ export function isOAuthServiceDeploymentAvailable(serviceId: string): boolean {
   const normalized = serviceId.toLowerCase()
   const cached = oauthServiceAvailability.get(normalized)
   if (cached !== undefined) return cached
-  const capabilityId = resolveOAuthClientCapabilityId(normalized)
-  const available = capabilityId
-    ? inspectOAuthClientCapability(capabilityId, env).state === 'ready'
+  const available = resolveOAuthClientCapabilityId(normalized)
+    ? inspectOAuthClientCapability(normalized, env).state === 'ready'
     : true
   oauthServiceAvailability.set(normalized, available)
   return available

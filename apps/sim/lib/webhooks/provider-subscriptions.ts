@@ -98,6 +98,9 @@ const SYSTEM_MANAGED_FIELDS = new Set([
   // createSubscription (not a user trigger field), so it must not count as a
   // config change that forces delete/recreate.
   'apiDomain',
+  // Autodesk provider-managed: the APS region the hook was created in (the selected hub's
+  // region when the trigger's Region is blank), set by createSubscription and read on delete.
+  'hookRegion',
 ])
 
 /**

@@ -17,6 +17,11 @@ import type { EventRecorder } from '@/main/observability'
 const logger = createLogger('DesktopSessionLifecycle')
 
 const SESSION_PROBE_TIMEOUT_MS = 5000
+/**
+ * Asking who is signed in is not activity, so it must not slide the session:
+ * a slide re-sends the session cookie, and an idle timeout would never lapse.
+ */
+const SESSION_READ_PATH = '/api/auth/get-session?disableRefresh=true'
 const START_ROUTE_PROBE_TIMEOUT_MS = 1500
 const TEARDOWN_COOLDOWN_MS = 3000
 const TEARDOWN_WAIT_TIMEOUT_MS = 5000
@@ -41,8 +46,30 @@ export type SessionProbeResult = 'valid' | 'invalid' | 'unknown'
  * a Sim UI redirect URL, and it catches every sign-out path (settings, invite
  * page, stale-session recovery) uniformly.
  */
-export function isSessionCookieName(name: string): boolean {
+function isSessionCookieName(name: string): boolean {
   return name.endsWith('session_token')
+}
+
+/**
+ * Calls `onChange` when the partition's session token takes a new value: a
+ * sign-in or a token rotation. Better Auth re-sends the same token with a later
+ * expiry each time it slides a session forward, which for a session an
+ * organization's idle timeout keeps short is every read of it; answering that
+ * resend with another read would never stop. Electron reports a resend as an
+ * `overwrite` removal followed by the set, so only a real removal forgets the token.
+ */
+export function onSessionTokenChanged(session: Session, onChange: () => void): void {
+  let token: string | undefined
+  session.cookies.on('changed', (_event, cookie, cause, removed) => {
+    if (!isSessionCookieName(cookie.name)) return
+    if (removed) {
+      if (cause !== 'overwrite') token = undefined
+      return
+    }
+    if (cookie.value === token) return
+    token = cookie.value
+    onChange()
+  })
 }
 
 /**
@@ -143,7 +170,7 @@ export async function probeSession(
   // outlive the timeout.
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await session.fetch(`${origin}/api/auth/get-session`, {
+    const response = await session.fetch(`${origin}${SESSION_READ_PATH}`, {
       signal: controller.signal,
       headers: { accept: 'application/json' },
       cache: 'no-store',
@@ -212,7 +239,7 @@ async function readSession(
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await session.fetch(`${origin}/api/auth/get-session`, {
+    const response = await session.fetch(`${origin}${SESSION_READ_PATH}`, {
       signal: controller.signal,
       headers: { accept: 'application/json' },
       cache: 'no-store',

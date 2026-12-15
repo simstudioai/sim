@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type { OutlookForwardParams, OutlookForwardResponse } from '@/tools/outlook/types'
 import { buildOutlookRecipientMessage } from '@/tools/outlook/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -56,7 +57,9 @@ export const outlookForwardTool: ToolConfig<OutlookForwardParams, OutlookForward
 
   request: {
     url: (params) => {
-      return `https://graph.microsoft.com/v1.0/me/messages/${safeUrlPathSegment(params.messageId, 'messageId', { allowSeparators: true })}/forward`
+      return microsoftGraphUrl(
+        `/v1.0/me/messages/${safeUrlPathSegment(params.messageId, 'messageId', { allowSeparators: true })}/forward`
+      )
     },
     method: 'POST',
     headers: (params) => {

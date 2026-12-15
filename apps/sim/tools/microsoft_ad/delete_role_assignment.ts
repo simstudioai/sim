@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdDeleteRoleAssignmentParams,
   MicrosoftAdDeleteRoleAssignmentResponse,
@@ -38,7 +39,9 @@ export const deleteRoleAssignmentTool: ToolConfig<
     url: (params) => {
       const roleAssignmentId = params.roleAssignmentId?.trim()
       if (!roleAssignmentId) throw new Error('Role assignment ID is required')
-      return `https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments/${safeUrlPathSegment(roleAssignmentId, 'roleAssignmentId')}`
+      return microsoftGraphUrl(
+        `/v1.0/roleManagement/directory/roleAssignments/${safeUrlPathSegment(roleAssignmentId, 'roleAssignmentId')}`
+      )
     },
     method: 'DELETE',
     headers: (params) => ({
