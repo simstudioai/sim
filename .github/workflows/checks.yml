@@ -106,12 +106,14 @@ jobs:
     # vitest.shared.ts). Database-package checks run alongside them, so their longest files do
     # not delay application tests. Each job has its own database, and within a job files run in
     # parallel, one worker per core, each against its own clone of that database
-    # (packages/db/testing/worker-databases.ts) and its own Redis database. Application shards run
-    # on 8 vCPU so each gets eight workers; the database shard's files are few and short.
+    # (packages/db/testing/worker-databases.ts) and its own Redis database. Every shard runs on
+    # 4 vCPU: the suite waits mostly on Postgres, so 8 vCPU finished the slowest shard ~1 min sooner
+    # (2.5 vs 3.4 min) for ~60% more runner cost, and integration ends minutes before the e2e
+    # path the queue waits on either way.
     name: integration (${{ matrix.provision }}, ${{ matrix.shard == 'db' && 'db' || format('{0}/6', matrix.shard) }})
     needs: changes
     if: needs.changes.outputs.integration == 'true'
-    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && (matrix.shard == 'db' && 'blacksmith-4vcpu-ubuntu-2404' || 'blacksmith-8vcpu-ubuntu-2404') || 'ubuntu-24.04' }}
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     timeout-minutes: 17 # serial-era p95 7.8 min, p99 9.6, slowest 14.3; parallel workers (#10884) run 2-3 min
     strategy:
       fail-fast: false
