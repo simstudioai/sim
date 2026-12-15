@@ -1,6 +1,7 @@
 import { toRecord } from '@sim/utils/object'
 import { normalizeStringArray } from '@/lib/core/utils/arrays'
 import {
+  MAX_ERROR_MESSAGE_LENGTH,
   type QualysCredential,
   readQualysJson,
   readQualysText,
@@ -27,10 +28,16 @@ const TRUNCATION_WARNING_CODE = '1980'
 
 type QueryValue = string | number | undefined
 
+/**
+ * Reads a VMDR reply and returns its root only when it is the list the endpoint documents.
+ * Qualys can answer 200 with a `SIMPLE_RETURN` error and a proxy with an HTML page, and either
+ * would otherwise read as an empty list.
+ */
 async function vmdrXml(
   credential: QualysCredential,
   path: string,
   query: Record<string, QueryValue>,
+  expectedRoot: string,
   signal?: AbortSignal
 ): Promise<QualysXmlElement> {
   const response = await sendQualysRequest(
@@ -38,7 +45,20 @@ async function vmdrXml(
     { service: 'vmdr', method: 'GET', path, query, accept: 'application/xml' },
     signal
   )
-  return parseQualysXml(await readQualysText(response, signal))
+  const root = parseQualysXml(await readQualysText(response, signal))
+  if (root.name === expectedRoot) return root
+  if (root.name === 'SIMPLE_RETURN') {
+    const reply = xmlChild(root, 'RESPONSE')
+    const code = xmlText(reply, 'CODE')
+    const detail = xmlText(reply, 'TEXT')?.slice(0, MAX_ERROR_MESSAGE_LENGTH)
+    throw new QualysOperationError(
+      502,
+      [`Qualys returned an error instead of results${code ? ` (code ${code})` : ''}.`, detail]
+        .filter(Boolean)
+        .join(' ')
+    )
+  }
+  throw new QualysOperationError(502, 'Qualys sent an unexpected reply instead of results.')
 }
 
 /** Tag filter parameters for host selection by tag name. */
@@ -166,6 +186,7 @@ export async function listQualysHostDetections(
       id_min: input.idMin,
       ...tagQuery(input),
     },
+    'HOST_LIST_VM_DETECTION_OUTPUT',
     signal
   )
   const response = xmlChild(root, 'RESPONSE')
@@ -213,6 +234,7 @@ export async function listQualysHosts(
       os_pattern: input.osPattern,
       ...tagQuery(input),
     },
+    'HOST_LIST_OUTPUT',
     signal
   )
   const response = xmlChild(root, 'RESPONSE')
@@ -258,6 +280,7 @@ export async function getQualysKbVulnerabilities(
     credential,
     '/api/4.0/fo/knowledge_base/vuln/',
     { action: 'list', ids: input.qids, details: input.details ?? 'Basic' },
+    'KNOWLEDGE_BASE_VULN_LIST_OUTPUT',
     signal
   )
   const vulnerabilities = xmlChildren(xmlPath(root, 'RESPONSE', 'VULN_LIST'), 'VULN').map(

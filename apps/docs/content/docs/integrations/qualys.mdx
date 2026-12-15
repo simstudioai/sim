@@ -77,8 +77,24 @@ List Qualys Patch Management deployment jobs for one platform, one page at a tim
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `jobs` | array | Jobs in this page |
+|   ↳ `id` | string | Job ID |
+|   ↳ `name` | string | Job name |
+|   ↳ `type` | string | Job type, such as Install |
+|   ↳ `status` | string | Job status, such as Disabled |
+|   ↳ `platform` | string | Windows or Linux |
+|   ↳ `scheduleType` | string | How the job is scheduled, such as On-demand |
+|   ↳ `isRecurring` | boolean | Whether the job repeats |
+|   ↳ `startDateTime` | string | Scheduled start |
 |   ↳ `lastScheduleDateTime` | json | When the job last ran, as Qualys sends it |
 |   ↳ `nextScheduleDateTime` | json | When the job runs next, as Qualys sends it |
+|   ↳ `timezone` | string | Time zone of the schedule |
+|   ↳ `timezoneType` | string | Whether the schedule follows the device or a fixed time zone |
+|   ↳ `assetCount` | number | Devices the job targets |
+|   ↳ `applicableAssetCount` | number | Targeted devices the job applies to |
+|   ↳ `taggedAssetCount` | number | Devices targeted through tags |
+|   ↳ `patchCount` | number | Patches in the job |
+|   ↳ `createdBy` | string | User who created the job |
+|   ↳ `createdDate` | number | When the job was created, in epoch milliseconds |
 | `pageNumber` | number | Page returned, counting from 0 |
 | `pageSize` | number | Rows asked for per page |
 | `count` | number | Rows in this page; fewer than pageSize means this is the last page |
@@ -102,8 +118,36 @@ Get one Qualys Patch Management job: the devices and tags it targets, the patche
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `job` | object | The job |
+|   ↳ `id` | string | Job ID |
+|   ↳ `name` | string | Job name |
+|   ↳ `type` | string | Job type, such as Install |
+|   ↳ `status` | string | Job status, such as Disabled |
+|   ↳ `platform` | string | Windows or Linux |
+|   ↳ `scheduleType` | string | How the job is scheduled, such as On-demand |
+|   ↳ `isRecurring` | boolean | Whether the job repeats |
+|   ↳ `startDateTime` | string | Scheduled start |
 |   ↳ `lastScheduleDateTime` | json | When the job last ran, as Qualys sends it |
 |   ↳ `nextScheduleDateTime` | json | When the job runs next, as Qualys sends it |
+|   ↳ `timezone` | string | Time zone of the schedule |
+|   ↳ `timezoneType` | string | Whether the schedule follows the device or a fixed time zone |
+|   ↳ `assetCount` | number | Devices the job targets |
+|   ↳ `applicableAssetCount` | number | Targeted devices the job applies to |
+|   ↳ `taggedAssetCount` | number | Devices targeted through tags |
+|   ↳ `patchCount` | number | Patches in the job |
+|   ↳ `createdBy` | string | User who created the job |
+|   ↳ `createdDate` | number | When the job was created, in epoch milliseconds |
+|   ↳ `description` | string | Job description |
+|   ↳ `recurring` | boolean | Whether the job repeats |
+|   ↳ `timeout` | number | How long a run may take |
+|   ↳ `timeoutUnit` | string | Unit of timeout |
+|   ↳ `assetIds` | array | Devices the job targets directly |
+|   ↳ `assetTagIds` | array | Tags whose devices the job targets |
+|   ↳ `exclusionAssetIds` | array | Devices the job leaves out |
+|   ↳ `exclusionTagIds` | array | Tags whose devices the job leaves out |
+|   ↳ `approvedPatches` | array | Patch IDs the job deploys; look them up with Get Patch Details |
+|   ↳ `dynamicPatchesQQL` | string | Query that selects patches at run time, when used |
+|   ↳ `continueOnPatchFailure` | boolean | Whether the job goes on after a patch fails |
+|   ↳ `completionPercent` | number | Percent of the current run complete |
 
 </ReferenceDetails>
 
@@ -152,6 +196,48 @@ Get per-device results of a Qualys Patch Management job run, one page at a time:
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `jobId` | string | Job ID |
+| `jobName` | string | Job name |
+| `assetCount` | number | Devices in the job |
+| `createdBy` | string | User who created the job |
+| `createdOn` | number | When the job was created, in epoch milliseconds |
+| `assets` | array | Per-device results in this page |
+|   ↳ `asset` | object | The device |
+|     ↳ `id` | string | Patch Management asset ID |
+|     ↳ `name` | string | Device name |
+|     ↳ `operatingSystem` | string | Operating system |
+|     ↳ `lastLoggedOnUser` | string | Last user to log on |
+|     ↳ `tagIds` | array | Tag IDs on the device |
+|     ↳ `addresses` | array | IP addresses of the device |
+|     ↳ `installedPatches` | number | Patches installed in this run |
+|     ↳ `failedPatches` | number | Patches that failed in this run |
+|     ↳ `supersededPatches` | number | Patches skipped as superseded |
+|     ↳ `notApplicablePatches` | number | Patches that do not apply to the device |
+|     ↳ `skippedPatches` | number | Patches skipped |
+|     ↳ `pendingReboot` | number | Patches waiting for a reboot |
+|   ↳ `status` | string | Result status as Qualys names it, such as Completed With Failure |
+|   ↳ `statusLabel` | string | What the status means, in plain words |
+|   ↳ `statusCode` | string | Qualys status code |
+|   ↳ `startDateTime` | number | Run start on the device, in epoch milliseconds |
+|   ↳ `endDateTime` | number | Run end on the device, in epoch milliseconds |
+|   ↳ `statusDateTime` | number | When the status last changed, in epoch milliseconds |
+|   ↳ `scanDateTime` | number | Last scan of the device, in epoch milliseconds |
+|   ↳ `failedActionsCount` | number | Failed actions |
+|   ↳ `successfulActionsCount` | number | Successful actions |
+|   ↳ `skippedActionsCount` | number | Skipped actions |
+|   ↳ `jobInstanceId` | number | Run this result belongs to |
+|   ↳ `osIdentifier` | string | Operating system identifier |
+|   ↳ `jobSentOn` | number | When the job reached the agent, in epoch milliseconds |
+|   ↳ `installed` | array | Patch IDs installed |
+|   ↳ `failed` | array | Patch IDs that failed |
+|   ↳ `superseded` | array | Patch IDs skipped as superseded |
+|   ↳ `notApplicable` | array | Patch IDs that did not apply |
+|   ↳ `runId` | number | Run number |
+|   ↳ `pendingForRebootInAnotherJob` | boolean | Whether another job holds a pending reboot |
+|   ↳ `pendingForRebootInAnotherJobName` | string | Name of the job holding the reboot |
+| `pageNumber` | number | Page returned, counting from 0 |
+| `pageSize` | number | Rows asked for per page |
+| `count` | number | Rows in this page; fewer than pageSize means this is the last page |
 | `patchCount` | number | Patches in the job |
 
 </ReferenceDetails>
@@ -225,16 +311,16 @@ Download a ready Qualys Patch Management report as a CSV file, with the table of
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `reasonCodes` | array | Patch failure reason codes a job progress report can carry, with what each means \(Windows 3-15, Mac 301-314\) |
-|   ↳ `code` | number | Reason code |
-|   ↳ `platform` | string | Windows or Mac |
-|   ↳ `name` | string | Qualys name for the code |
-|   ↳ `meaning` | string | What the code means |
 | `file` | file | The report CSV, stored in execution files |
 | `reportId` | string | Report ID |
 | `name` | string | File name |
 | `size` | number | File size in bytes |
 | `compression` | string | How Qualys sent the file before Sim unpacked it: gzip, zip or none |
+| `reasonCodes` | array | Patch failure reason codes a job progress report can carry, with what each means \(Windows 3-15, Mac 301-314\) |
+|   ↳ `code` | number | Reason code |
+|   ↳ `platform` | string | Windows or Mac |
+|   ↳ `name` | string | Qualys name for the code |
+|   ↳ `meaning` | string | What the code means |
 
 </ReferenceDetails>
 
@@ -256,6 +342,33 @@ Get Qualys patch catalog details for patch IDs: title, vendor severity, KB, CVEs
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `patches` | array | The patches |
+|   ↳ `id` | string | Qualys patch ID |
+|   ↳ `title` | string | Patch title |
+|   ↳ `vendor` | string | Vendor |
+|   ↳ `vendorSeverity` | string | Vendor severity, such as Critical |
+|   ↳ `category` | string | Patch category |
+|   ↳ `type` | string | Patch type, such as OS or Application |
+|   ↳ `platform` | string | Windows or Linux |
+|   ↳ `kb` | string | Microsoft KB number, when there is one |
+|   ↳ `bulletin` | string | Vendor bulletin |
+|   ↳ `isSecurity` | boolean | Whether it is a security patch |
+|   ↳ `rebootRequired` | boolean | Whether it needs a reboot |
+|   ↳ `isSuperseded` | boolean | Whether a later patch replaces it |
+|   ↳ `isRollback` | boolean | Whether it can be rolled back |
+|   ↳ `isFeatureUpdate` | boolean | Whether it is a feature update |
+|   ↳ `enabled` | boolean | Whether it can be deployed |
+|   ↳ `downloadMethod` | string | How the agent gets it, such as Automatic or AcquireFromVendor |
+|   ↳ `qid` | array | QIDs the patch fixes |
+|   ↳ `cve` | array | CVEs the patch fixes |
+|   ↳ `appFamily` | array | Application families |
+|   ↳ `product` | array | Products |
+|   ↳ `architecture` | array | Architectures |
+|   ↳ `supersedes` | array | Patch IDs this patch replaces |
+|   ↳ `supersededBy` | array | Patch IDs that replace this patch |
+|   ↳ `vendorLink` | string | Vendor page for the patch |
+|   ↳ `publishedDate` | number | Vendor release date, in epoch milliseconds |
+|   ↳ `modifiedDate` | number | Last change, in epoch milliseconds |
+|   ↳ `qualysPublishedDate` | number | When Qualys added it, in epoch milliseconds |
 | `count` | number | Patches returned |
 
 </ReferenceDetails>
@@ -282,6 +395,28 @@ List devices in Qualys Patch Management, one page at a time, with missing and in
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `assets` | array | Devices in this page |
+|   ↳ `id` | string | Patch Management asset ID |
+|   ↳ `name` | string | Device name |
+|   ↳ `operatingSystem` | string | Operating system |
+|   ↳ `osIdentifier` | string | Operating system identifier |
+|   ↳ `platform` | string | Windows or Linux |
+|   ↳ `architecture` | string | Architecture |
+|   ↳ `lastLoggedOnUser` | string | Last user to log on |
+|   ↳ `assetStatus` | string | Asset status |
+|   ↳ `scanStatus` | string | Last patch scan status |
+|   ↳ `statusCode` | string | Qualys status code |
+|   ↳ `statusDateTime` | number | When the status last changed, in epoch milliseconds |
+|   ↳ `scanDateTime` | number | Last patch scan, in epoch milliseconds |
+|   ↳ `agentVersion` | string | Cloud Agent version |
+|   ↳ `hardwareManufacturer` | string | Hardware manufacturer |
+|   ↳ `hardwareModel` | string | Hardware model |
+|   ↳ `addresses` | array | IP addresses |
+|   ↳ `tagIds` | array | Tag IDs |
+|   ↳ `activatedModules` | array | Qualys modules active on the agent |
+|   ↳ `missingCount` | number | Missing patches |
+|   ↳ `installedCount` | number | Installed patches |
+|   ↳ `missingPatches` | array | Missing patch IDs |
+|   ↳ `installedPatches` | array | Installed patch IDs |
 | `pageNumber` | number | Page returned, counting from 0 |
 | `pageSize` | number | Rows asked for per page |
 | `count` | number | Rows in this page; fewer than pageSize means this is the last page |
@@ -310,6 +445,33 @@ List patches in Qualys Patch Management for your devices, one page at a time, wi
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `patches` | array | Patches in this page |
+|   ↳ `id` | string | Qualys patch ID |
+|   ↳ `title` | string | Patch title |
+|   ↳ `vendor` | string | Vendor |
+|   ↳ `vendorSeverity` | string | Vendor severity, such as Critical |
+|   ↳ `category` | string | Patch category |
+|   ↳ `type` | string | Patch type, such as OS or Application |
+|   ↳ `platform` | string | Windows or Linux |
+|   ↳ `kb` | string | Microsoft KB number, when there is one |
+|   ↳ `bulletin` | string | Vendor bulletin |
+|   ↳ `isSecurity` | boolean | Whether it is a security patch |
+|   ↳ `rebootRequired` | boolean | Whether it needs a reboot |
+|   ↳ `isSuperseded` | boolean | Whether a later patch replaces it |
+|   ↳ `isRollback` | boolean | Whether it can be rolled back |
+|   ↳ `isFeatureUpdate` | boolean | Whether it is a feature update |
+|   ↳ `enabled` | boolean | Whether it can be deployed |
+|   ↳ `downloadMethod` | string | How the agent gets it, such as Automatic or AcquireFromVendor |
+|   ↳ `qid` | array | QIDs the patch fixes |
+|   ↳ `cve` | array | CVEs the patch fixes |
+|   ↳ `appFamily` | array | Application families |
+|   ↳ `product` | array | Products |
+|   ↳ `architecture` | array | Architectures |
+|   ↳ `supersedes` | array | Patch IDs this patch replaces |
+|   ↳ `supersededBy` | array | Patch IDs that replace this patch |
+|   ↳ `vendorLink` | string | Vendor page for the patch |
+|   ↳ `publishedDate` | number | Vendor release date, in epoch milliseconds |
+|   ↳ `modifiedDate` | number | Last change, in epoch milliseconds |
+|   ↳ `qualysPublishedDate` | number | When Qualys added it, in epoch milliseconds |
 |   ↳ `missingCount` | number | Devices missing the patch |
 |   ↳ `installedCount` | number | Devices with the patch |
 | `pageNumber` | number | Page returned, counting from 0 |
@@ -379,8 +541,24 @@ List Qualys mitigation jobs (configuration changes that reduce risk where no pat
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `jobs` | array | Jobs in this page |
+|   ↳ `id` | string | Job ID |
+|   ↳ `name` | string | Job name |
+|   ↳ `type` | string | Job type, such as Install |
+|   ↳ `status` | string | Job status, such as Disabled |
+|   ↳ `platform` | string | Windows or Linux |
+|   ↳ `scheduleType` | string | How the job is scheduled, such as On-demand |
+|   ↳ `isRecurring` | boolean | Whether the job repeats |
+|   ↳ `startDateTime` | string | Scheduled start |
 |   ↳ `lastScheduleDateTime` | json | When the job last ran, as Qualys sends it |
 |   ↳ `nextScheduleDateTime` | json | When the job runs next, as Qualys sends it |
+|   ↳ `timezone` | string | Time zone of the schedule |
+|   ↳ `timezoneType` | string | Whether the schedule follows the device or a fixed time zone |
+|   ↳ `assetCount` | number | Devices the job targets |
+|   ↳ `applicableAssetCount` | number | Targeted devices the job applies to |
+|   ↳ `taggedAssetCount` | number | Devices targeted through tags |
+|   ↳ `patchCount` | number | Patches in the job |
+|   ↳ `createdBy` | string | User who created the job |
+|   ↳ `createdDate` | number | When the job was created, in epoch milliseconds |
 |   ↳ `subCategory` | string | Mitigation job subcategory |
 |   ↳ `mitigationActionCount` | number | Mitigation actions in the job |
 | `pageNumber` | number | Page returned, counting from 0 |
@@ -409,37 +587,35 @@ Get per-device results of a Qualys mitigation job, one page at a time, with each
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `jobs` | array | Jobs in this page |
-| `job` | json | Job definition: targets, approved patches and schedule |
-| `runs` | array | Runs of the job \(jobInstanceId, scheduledDateTime\) |
 | `jobId` | string | Job ID |
 | `jobName` | string | Job name |
 | `assetCount` | number | Devices in the job |
-| `patchCount` | number | Patches in the job |
 | `createdBy` | string | User who created the job |
 | `createdOn` | number | When the job was created, in epoch milliseconds |
-| `assets` | array | Per-device job results, Patch Management devices, or CSAM assets, by operation |
-| `reportId` | string | Report ID |
-| `reports` | array | Reports with their status |
-| `file` | file | The report CSV, stored in execution files |
-| `name` | string | Report file name |
-| `size` | number | Report file size in bytes |
-| `compression` | string | How Qualys sent the report: gzip, zip or none |
-| `reasonCodes` | array | Patch failure reason codes the report can contain, with their meaning |
-| `patches` | array | Patches with severity, KB, CVEs, QIDs and supersedence |
-| `insights` | array | Patches that fix each device and QID pair |
-| `hosts` | array | Hosts in this page, with detections for List Host Detections |
-| `hostCount` | number | Hosts in this page |
-| `truncated` | boolean | Whether more hosts remain |
-| `nextIdMin` | string | Pass as idMin to get the next page of hosts |
-| `vulnerabilities` | array | KnowledgeBase entries with CVEs, CVSS and the CISA KEV flag |
-| `scores` | array | QVS scores with CVSS, EPSS and the CISA KEV flag |
-| `asset` | json | The asset, with operating system and hardware lifecycle |
-| `hasMore` | boolean | Whether more assets match |
-| `lastSeenAssetId` | string | Pass back as Start After Asset ID to get the next page |
-| `pageNumber` | number | Page returned, from 0 |
+| `assets` | array | Per-device results in this page |
+|   ↳ `asset` | object | The device |
+|     ↳ `id` | string | Patch Management asset ID |
+|     ↳ `name` | string | Device name |
+|     ↳ `operatingSystem` | string | Operating system |
+|     ↳ `lastLoggedOnUser` | string | Last user to log on |
+|     ↳ `tagIds` | array | Tag IDs on the device |
+|     ↳ `addresses` | array | IP addresses of the device |
+|   ↳ `status` | string | Result status as Qualys names it, such as Completed With Failure |
+|   ↳ `statusLabel` | string | What the status means, in plain words |
+|   ↳ `statusCode` | string | Qualys status code |
+|   ↳ `startDateTime` | number | Run start on the device, in epoch milliseconds |
+|   ↳ `endDateTime` | number | Run end on the device, in epoch milliseconds |
+|   ↳ `statusDateTime` | number | When the status last changed, in epoch milliseconds |
+|   ↳ `scanDateTime` | number | Last scan of the device, in epoch milliseconds |
+|   ↳ `failedActionsCount` | number | Failed actions |
+|   ↳ `successfulActionsCount` | number | Successful actions |
+|   ↳ `skippedActionsCount` | number | Skipped actions |
+|   ↳ `jobInstanceId` | number | Run this result belongs to |
+|   ↳ `osIdentifier` | string | Operating system identifier |
+|   ↳ `partialActionsCount` | number | Partly applied mitigation actions |
+| `pageNumber` | number | Page returned, counting from 0 |
 | `pageSize` | number | Rows asked for per page |
-| `count` | number | Rows returned, or matching assets for Count Assets |
+| `count` | number | Rows in this page; fewer than pageSize means this is the last page |
 
 </ReferenceDetails>
 
@@ -470,18 +646,50 @@ List vulnerability detections per host from Qualys VMDR, with the Qualys Detecti
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `hosts` | array | Hosts in this page, each with its detections |
+|   ↳ `id` | string | VMDR host ID |
+|   ↳ `assetId` | string | Asset ID shared with CSAM and Patch Management insights |
+|   ↳ `ip` | string | IP address |
+|   ↳ `dns` | string | DNS name |
+|   ↳ `netbios` | string | NetBIOS name |
+|   ↳ `os` | string | Operating system |
+|   ↳ `trackingMethod` | string | How the host is tracked, such as IP |
+|   ↳ `agentId` | string | Cloud Agent host ID |
 |   ↳ `tags` | array | Asset tags on the host |
+|     ↳ `id` | string | Tag ID |
+|     ↳ `name` | string | Tag name |
+|   ↳ `lastScanDateTime` | string | Last scan |
+|   ↳ `lastVmScannedDate` | string | Last vulnerability scan |
+|   ↳ `lastVmAuthScannedDate` | string | Last authenticated vulnerability scan |
 |   ↳ `detections` | array | Detections on the host |
+|     ↳ `uniqueVulnId` | string | Detection ID |
+|     ↳ `qid` | number | QID; look it up with Get Vulnerability Details |
+|     ↳ `type` | string | Confirmed, Potential or Info |
+|     ↳ `severity` | number | Qualys severity, 1 to 5 |
+|     ↳ `status` | string | New, Active, Fixed or Re-Opened |
+|     ↳ `port` | number | Port, for network detections |
+|     ↳ `protocol` | string | Protocol, for network detections |
+|     ↳ `firstFoundDateTime` | string | First detected |
+|     ↳ `lastFoundDateTime` | string | Last detected |
+|     ↳ `timesFound` | number | Times detected |
+|     ↳ `lastTestDateTime` | string | Last tested |
+|     ↳ `lastUpdateDateTime` | string | Last updated |
+|     ↳ `lastFixedDateTime` | string | Last fixed, for fixed detections |
 |     ↳ `isIgnored` | boolean | Whether the detection is ignored |
 |     ↳ `isDisabled` | boolean | Whether the QID is disabled |
+|     ↳ `qds` | number | Qualys Detection Score, 1 to 100 |
+|     ↳ `qdsSeverity` | string | QDS band, such as CRITICAL or HIGH |
 |     ↳ `qdsFactors` | array | The factors behind the QDS |
 |       ↳ `name` | string | Factor name |
 |       ↳ `value` | string | Factor value |
 |     ↳ `cisaVuln` | boolean | Whether the vulnerability is in the CISA Known Exploited Vulnerabilities catalog |
+|     ↳ `cisaDueDate` | number | CISA remediation due date, in epoch milliseconds |
+|     ↳ `cisaAddedDate` | number | When CISA added it to the catalog, in epoch milliseconds |
+|     ↳ `results` | string | Scan evidence, when includeResults is on |
 |     ↳ `resultsTruncated` | boolean | Whether results was cut short |
 |   ↳ `detectionCount` | number | Detections on the host in this reply |
 | `hostCount` | number | Hosts in this page |
 | `truncated` | boolean | Whether more hosts remain |
+| `nextIdMin` | string | Pass as idMin to get the next page; null on the last page |
 
 </ReferenceDetails>
 
@@ -503,9 +711,40 @@ Look up QIDs in the Qualys KnowledgeBase: title, severity, CVEs, CVSS, whether a
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `vulnerabilities` | array | One entry per QID found |
+|   ↳ `qid` | number | QID |
+|   ↳ `type` | string | Vulnerability, Potential Vulnerability or Information Gathered |
+|   ↳ `severity` | number | Qualys severity, 1 to 5 |
+|   ↳ `title` | string | Title |
+|   ↳ `category` | string | Category |
 |   ↳ `patchable` | boolean | Whether a patch exists |
+|   ↳ `patchPublishedDate` | string | When the patch was published |
+|   ↳ `publishedDateTime` | string | When Qualys published the QID |
+|   ↳ `lastServiceModificationDateTime` | string | When Qualys last changed the QID |
+|   ↳ `cves` | array | CVEs the QID covers |
+|     ↳ `id` | string | ID |
+|     ↳ `url` | string | Link |
+|   ↳ `vendorReferences` | array | Vendor advisories |
+|     ↳ `id` | string | ID |
+|     ↳ `url` | string | Link |
+|   ↳ `cvss` | object | CVSS v2 |
+|     ↳ `base` | number | Base score |
+|     ↳ `temporal` | number | Temporal score |
+|     ↳ `vector` | string | Vector string |
+|   ↳ `cvssV3` | object | CVSS v3 |
+|     ↳ `base` | number | Base score |
+|     ↳ `temporal` | number | Temporal score |
+|     ↳ `vector` | string | Vector string |
+|   ↳ `cvssV4` | object | CVSS v4 |
+|     ↳ `base` | number | Base score |
+|     ↳ `temporal` | number | Temporal score |
+|     ↳ `vector` | string | Vector string |
 |   ↳ `threatIntel` | array | Threat intelligence flags |
+|     ↳ `id` | string | Flag ID |
+|     ↳ `label` | string | Flag name |
 |   ↳ `isCisaKev` | boolean | Whether the QID is in the CISA Known Exploited Vulnerabilities catalog |
+|   ↳ `diagnosis` | string | What the vulnerability is, with details=All |
+|   ↳ `consequence` | string | What exploiting it does, with details=All |
+|   ↳ `solution` | string | How to fix it, with details=All |
 | `count` | number | QIDs returned |
 
 </ReferenceDetails>
@@ -529,7 +768,21 @@ Get the Qualys Vulnerability Score (QVS) for CVEs, with CVSS, EPSS, exploit matu
 | --------- | ---- | ----------- |
 | `scores` | array | One entry per CVE Qualys scored |
 |   ↳ `cve` | string | CVE ID |
+|   ↳ `qvs` | number | Qualys Vulnerability Score, 1 to 100 |
+|   ↳ `qvsLastChangedDate` | number | When the QVS last changed, in epoch seconds |
+|   ↳ `nvdPublishedDate` | number | When NVD published the CVE, in epoch seconds |
+|   ↳ `cvss` | number | CVSS score |
+|   ↳ `cvssVersion` | string | CVSS version |
+|   ↳ `cvssVector` | string | CVSS vector |
+|   ↳ `epss` | number | EPSS probability of exploitation, 0 to 1 |
+|   ↳ `exploitMaturity` | array | Exploit maturity, such as poc or weaponized |
+|   ↳ `threatActors` | array | Threat actors known to use it |
+|   ↳ `trending` | array | Where it is trending |
+|   ↳ `malwareNames` | array | Malware that uses it |
+|   ↳ `rti` | array | Real-time threat indicators |
 |   ↳ `cisaVuln` | boolean | Whether the CVE is in the CISA Known Exploited Vulnerabilities catalog |
+|   ↳ `cisaDueDate` | number | CISA remediation due date, in epoch milliseconds |
+|   ↳ `cisaAddedDate` | number | When CISA added it, in epoch milliseconds |
 | `count` | number | CVEs returned |
 
 </ReferenceDetails>
@@ -556,9 +809,30 @@ List hosts from Qualys VMDR with TruRisk score, asset criticality, agent status 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `hosts` | array | Hosts in this page |
+|   ↳ `id` | string | VMDR host ID |
+|   ↳ `assetId` | string | Asset ID shared with CSAM and Patch Management insights |
+|   ↳ `ip` | string | IP address |
+|   ↳ `dns` | string | DNS name |
+|   ↳ `netbios` | string | NetBIOS name |
+|   ↳ `os` | string | Operating system |
+|   ↳ `trackingMethod` | string | How the host is tracked, such as IP |
+|   ↳ `agentId` | string | Cloud Agent host ID |
 |   ↳ `tags` | array | Asset tags on the host |
+|     ↳ `id` | string | Tag ID |
+|     ↳ `name` | string | Tag name |
+|   ↳ `truriskScore` | number | TruRisk score of the host |
+|   ↳ `assetCriticalityScore` | number | Asset criticality score, 1 to 5 |
+|   ↳ `firstFoundDate` | string | First seen |
+|   ↳ `lastActivity` | string | Last agent activity |
+|   ↳ `lastBoot` | string | Last boot |
+|   ↳ `agentStatus` | string | Cloud Agent status |
+|   ↳ `lastVulnScanDateTime` | string | Last vulnerability scan |
+|   ↳ `lastVmScannedDate` | string | Last vulnerability scan end |
+|   ↳ `lastVmAuthScannedDate` | string | Last authenticated vulnerability scan |
+|   ↳ `lastComplianceScanDateTime` | string | Last compliance scan |
 | `hostCount` | number | Hosts in this page |
 | `truncated` | boolean | Whether more hosts remain |
+| `nextIdMin` | string | Pass as idMin to get the next page; null on the last page |
 
 </ReferenceDetails>
 
@@ -583,14 +857,68 @@ Search the Qualys CyberSecurity Asset Management inventory (Windows, Linux and M
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `assets` | array | Assets in this page |
+|   ↳ `assetId` | number | CSAM asset ID |
+|   ↳ `assetUuid` | string | Asset UUID |
+|   ↳ `hostId` | string | VMDR host ID |
+|   ↳ `assetName` | string | Asset name |
+|   ↳ `assetType` | string | Asset type, such as HOST |
+|   ↳ `dnsName` | string | DNS name |
+|   ↳ `netbiosName` | string | NetBIOS name |
+|   ↳ `address` | string | IP address |
+|   ↳ `lastLoggedOnUser` | string | Last user to log on |
+|   ↳ `lastBoot` | string | Last boot |
+|   ↳ `biosSerialNumber` | string | BIOS serial number |
+|   ↳ `hardwareUuid` | string | Hardware UUID |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `createdDate` | string | When CSAM first recorded the asset |
+|   ↳ `lastModifiedDate` | string | When the asset record last changed |
+|   ↳ `lastInventoryDate` | string | Last inventory from a sensor |
+|   ↳ `criticalityScore` | number | Asset criticality, 1 to 5 |
 |   ↳ `operatingSystem` | object | Operating system and its support lifecycle |
+|     ↳ `name` | string | Operating system |
+|     ↳ `category` | string | Category |
+|     ↳ `publisher` | string | Publisher |
+|     ↳ `version` | string | Version |
+|     ↳ `architecture` | string | Architecture |
 |     ↳ `lifecycle` | object | Support lifecycle |
+|       ↳ `gaDate` | string | General availability date |
+|       ↳ `eolDate` | string | End-of-life date |
+|       ↳ `eosDate` | string | End-of-support date |
+|       ↳ `stage` | string | Lifecycle stage, such as GA, EOL or EOL/EOS |
+|       ↳ `eolSupportStage` | string | Support level after end of life |
+|       ↳ `eosSupportStage` | string | Support level after end of support |
 |   ↳ `hardware` | object | Hardware and its lifecycle |
+|     ↳ `name` | string | Hardware |
+|     ↳ `category` | string | Category |
+|     ↳ `manufacturer` | string | Manufacturer |
+|     ↳ `model` | string | Model |
 |     ↳ `lifecycle` | object | Hardware lifecycle |
+|       ↳ `introDate` | string | Introduction date |
+|       ↳ `gaDate` | string | General availability date |
+|       ↳ `eosDate` | string | End-of-support date |
+|       ↳ `obsoleteDate` | string | Obsolete date |
+|       ↳ `stage` | string | Lifecycle stage, such as GA, EOL or EOL/EOS |
 |   ↳ `agent` | object | Cloud Agent state |
+|     ↳ `version` | string | Agent version |
+|     ↳ `lastActivity` | number | Last activity, in epoch milliseconds |
+|     ↳ `lastCheckedIn` | number | Last check-in, in epoch milliseconds |
+|     ↳ `lastInventory` | number | Last inventory, in epoch milliseconds |
+|     ↳ `errorStatus` | boolean | Whether the agent reports an error |
 |   ↳ `tags` | array | Asset tags |
+|     ↳ `id` | number | Tag ID |
+|     ↳ `name` | string | Tag name |
+|     ↳ `criticalityScore` | number | Criticality the tag sets |
 |   ↳ `software` | array | Installed software, when includeSoftware is on |
+|     ↳ `name` | string | Software |
+|     ↳ `productName` | string | Product |
+|     ↳ `publisher` | string | Publisher |
+|     ↳ `version` | string | Version |
+|     ↳ `category` | string | Category |
+|     ↳ `installDate` | string | Install date |
 |     ↳ `lifecycle` | object | Support lifecycle |
+|       ↳ `eolDate` | string | End-of-life date |
+|       ↳ `eosDate` | string | End-of-support date |
+|       ↳ `stage` | string | Lifecycle stage, such as GA, EOL or EOL/EOS |
 | `count` | number | Assets in this page |
 | `hasMore` | boolean | Whether more assets match |
 | `lastSeenAssetId` | string | Pass as lastSeenAssetId to get the next page |
@@ -636,14 +964,68 @@ Get one asset from the Qualys CyberSecurity Asset Management inventory by its as
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `asset` | object | The asset |
+|   ↳ `assetId` | number | CSAM asset ID |
+|   ↳ `assetUuid` | string | Asset UUID |
+|   ↳ `hostId` | string | VMDR host ID |
+|   ↳ `assetName` | string | Asset name |
+|   ↳ `assetType` | string | Asset type, such as HOST |
+|   ↳ `dnsName` | string | DNS name |
+|   ↳ `netbiosName` | string | NetBIOS name |
+|   ↳ `address` | string | IP address |
+|   ↳ `lastLoggedOnUser` | string | Last user to log on |
+|   ↳ `lastBoot` | string | Last boot |
+|   ↳ `biosSerialNumber` | string | BIOS serial number |
+|   ↳ `hardwareUuid` | string | Hardware UUID |
+|   ↳ `timeZone` | string | Time zone |
+|   ↳ `createdDate` | string | When CSAM first recorded the asset |
+|   ↳ `lastModifiedDate` | string | When the asset record last changed |
+|   ↳ `lastInventoryDate` | string | Last inventory from a sensor |
+|   ↳ `criticalityScore` | number | Asset criticality, 1 to 5 |
 |   ↳ `operatingSystem` | object | Operating system and its support lifecycle |
+|     ↳ `name` | string | Operating system |
+|     ↳ `category` | string | Category |
+|     ↳ `publisher` | string | Publisher |
+|     ↳ `version` | string | Version |
+|     ↳ `architecture` | string | Architecture |
 |     ↳ `lifecycle` | object | Support lifecycle |
+|       ↳ `gaDate` | string | General availability date |
+|       ↳ `eolDate` | string | End-of-life date |
+|       ↳ `eosDate` | string | End-of-support date |
+|       ↳ `stage` | string | Lifecycle stage, such as GA, EOL or EOL/EOS |
+|       ↳ `eolSupportStage` | string | Support level after end of life |
+|       ↳ `eosSupportStage` | string | Support level after end of support |
 |   ↳ `hardware` | object | Hardware and its lifecycle |
+|     ↳ `name` | string | Hardware |
+|     ↳ `category` | string | Category |
+|     ↳ `manufacturer` | string | Manufacturer |
+|     ↳ `model` | string | Model |
 |     ↳ `lifecycle` | object | Hardware lifecycle |
+|       ↳ `introDate` | string | Introduction date |
+|       ↳ `gaDate` | string | General availability date |
+|       ↳ `eosDate` | string | End-of-support date |
+|       ↳ `obsoleteDate` | string | Obsolete date |
+|       ↳ `stage` | string | Lifecycle stage, such as GA, EOL or EOL/EOS |
 |   ↳ `agent` | object | Cloud Agent state |
+|     ↳ `version` | string | Agent version |
+|     ↳ `lastActivity` | number | Last activity, in epoch milliseconds |
+|     ↳ `lastCheckedIn` | number | Last check-in, in epoch milliseconds |
+|     ↳ `lastInventory` | number | Last inventory, in epoch milliseconds |
+|     ↳ `errorStatus` | boolean | Whether the agent reports an error |
 |   ↳ `tags` | array | Asset tags |
+|     ↳ `id` | number | Tag ID |
+|     ↳ `name` | string | Tag name |
+|     ↳ `criticalityScore` | number | Criticality the tag sets |
 |   ↳ `software` | array | Installed software, when includeSoftware is on |
+|     ↳ `name` | string | Software |
+|     ↳ `productName` | string | Product |
+|     ↳ `publisher` | string | Publisher |
+|     ↳ `version` | string | Version |
+|     ↳ `category` | string | Category |
+|     ↳ `installDate` | string | Install date |
 |     ↳ `lifecycle` | object | Support lifecycle |
+|       ↳ `eolDate` | string | End-of-life date |
+|       ↳ `eosDate` | string | End-of-support date |
+|       ↳ `stage` | string | Lifecycle stage, such as GA, EOL or EOL/EOS |
 
 </ReferenceDetails>
 

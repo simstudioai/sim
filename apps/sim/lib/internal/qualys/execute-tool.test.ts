@@ -192,6 +192,42 @@ describe('executeQualysTool', () => {
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['qualys_list_hosts', {}],
+    ['qualys_list_host_detections', {}],
+    ['qualys_get_kb_vulnerabilities', { qids: '91541' }],
+  ])('fails %s when a 200 carries an HTML page instead of results', async (toolId, input) => {
+    mockFetch.mockImplementation(
+      async () =>
+        new Response('<html><body><h1>Service unavailable</h1></body></html>', {
+          headers: { 'Content-Type': 'text/html' },
+        })
+    )
+
+    const { status, body } = await json(await executeQualysTool(call(toolId, input)))
+
+    expect(status).toBe(502)
+    expect(body.error).toContain('unexpected reply')
+  })
+
+  it('surfaces the code and text of a Qualys error sent with a 200', async () => {
+    mockFetch.mockImplementation(
+      async () =>
+        new Response(
+          '<SIMPLE_RETURN><RESPONSE><CODE>999</CODE><TEXT>Internal error. Please contact customer support.</TEXT></RESPONSE></SIMPLE_RETURN>',
+          { headers: { 'Content-Type': 'text/xml' } }
+        )
+    )
+
+    const { status, body } = await json(
+      await executeQualysTool(call('qualys_list_host_detections'))
+    )
+
+    expect(status).toBe(502)
+    expect(body.error).toContain('code 999')
+    expect(body.error).toContain('Internal error')
+  })
+
   it("turns Qualys's 409 rate limit into a 429 that carries the wait", async () => {
     mockFetch.mockImplementation(
       async () =>

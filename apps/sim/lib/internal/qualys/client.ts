@@ -15,7 +15,7 @@ import { findQualysPlatform } from '@/tools/qualys/platforms'
  * times their size, so a reply past this asks the caller for a smaller page instead.
  */
 const MAX_QUALYS_RESPONSE_BYTES = 8 * 1024 * 1024
-const MAX_ERROR_MESSAGE_LENGTH = 300
+export const MAX_ERROR_MESSAGE_LENGTH = 300
 
 /**
  * The family a call belongs to. VMDR calls go to the platform's API server and PM and CSAM calls

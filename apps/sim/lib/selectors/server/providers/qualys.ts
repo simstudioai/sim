@@ -2,6 +2,7 @@ import { truncate } from '@sim/utils/string'
 import type { QualysCredential } from '@/lib/internal/qualys/client'
 import { QualysOperationError } from '@/lib/internal/qualys/errors'
 import { getQualysPmJob, listQualysPmJobs } from '@/lib/internal/qualys/pm'
+import { pathId } from '@/lib/internal/qualys/values'
 import type { ServerSelectorKey } from '@/lib/selectors/manifest'
 import {
   SelectorConnectionUnavailableError,
@@ -61,6 +62,15 @@ function jobOption(job: {
   return { id: job.id, label: truncate(job.platform ? `${name} (${job.platform})` : name, 200) }
 }
 
+/** A saved job ID that could not name a job is bad context, not a Qualys outage. */
+function savedJobId(value: string): string {
+  try {
+    return pathId(value, 'Job ID')
+  } catch {
+    throw new SelectorContextUnavailableError()
+  }
+}
+
 /** `<platform index>:<page number>`, starting at Windows page 0. */
 function parseCursor(cursor: string | undefined): { platformIndex: number; pageNumber: number } {
   if (!cursor) return { platformIndex: 0, pageNumber: 0 }
@@ -75,7 +85,7 @@ export const qualysSelectorAttachments = {
     destination: { kind: 'credential-bound', prepare: prepareQualysDestination },
     execute: async (args, destination) => {
       if (args.request.kind === 'detail') {
-        const jobId = args.request.id
+        const jobId = savedJobId(args.request.id)
         const found = await callQualys(args, () =>
           getQualysPmJob(destination, jobId, args.signal).catch((error: unknown) => {
             if (error instanceof QualysOperationError && error.status === 404) return null
