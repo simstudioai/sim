@@ -1,7 +1,7 @@
 import type { permissionAccessRequest } from '@sim/db/schema'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
-import { emitOrganizationWebhookEventTx } from '@/lib/organization-webhooks/emit'
+import { emitOrganizationWebhookEventTx } from '@/lib/organization-webhooks'
 import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,

@@ -1,8 +1,10 @@
 import { v2RotateOrganizationWebhookSecretContract } from '@/lib/api/contracts/v2/organization-webhooks'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2OrganizationErrorPolicy } from '@/lib/api/server/routes/organizations'
-import { rotateOrganizationWebhookSecret } from '@/lib/organization-webhooks/application/endpoints'
-import { organizationWebhookOperations } from '@/lib/organization-webhooks/application/operations'
+import {
+  organizationWebhookOperations,
+  rotateOrganizationWebhookSecret,
+} from '@/lib/organization-webhooks/application'
 
 export const POST = defineV2JsonRoute({
   contract: v2RotateOrganizationWebhookSecretContract,

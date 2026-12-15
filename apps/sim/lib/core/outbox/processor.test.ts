@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/core/outbox/service', () => outboxServiceMock)
 vi.mock('@/lib/core/outbox/retention', () => ({ pruneCompletedOutboxEvents: mocks.prune }))
-vi.mock('@/lib/organization-webhooks/retention', () => ({
+vi.mock('@/lib/organization-webhooks', () => ({
   pruneOrganizationWebhookHistory: mocks.pruneWebhooks,
 }))
 vi.mock('@/lib/knowledge/documents/processing-recovery', () => ({
