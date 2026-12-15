@@ -879,7 +879,7 @@ describe('doctor --fix with a placeholder database URL', () => {
 
   beforeEach(() => rmSync(fakeRoot, { recursive: true, force: true }))
 
-  it('does not copy a URL whose password is still the example placeholder', async () => {
+  it('reports the mismatch but does not copy a URL whose password is still the placeholder', async () => {
     const realDsn = 'postgresql://postgres:real-password@localhost:5432/simstudio'
     for (const [file, content] of [
       [simFile, 'DATABASE_URL=postgresql://postgres:your_password@localhost:5432/simstudio\n'],
@@ -893,5 +893,8 @@ describe('doctor --fix with a placeholder database URL', () => {
     for (const finding of findings) finding.autofix?.()
 
     expect(parseEnv(readFileSync(dbFile, 'utf8')).get('DATABASE_URL')).toBe(realDsn)
+    expect(
+      findings.find((finding) => finding.message.startsWith('DATABASE_URL differs'))?.status
+    ).toBe('fail')
   })
 })

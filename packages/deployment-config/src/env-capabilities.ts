@@ -16,6 +16,7 @@ import {
   SANDBOX_RELEASE_GENERATION_ERROR,
 } from '@sim/utils/sandbox-references'
 import { DEPLOYMENT_SETTINGS } from './deployment-settings'
+import { MICROSOFT_CLOUD_IDS } from './microsoft-clouds'
 
 export type EnvCapabilityValue = string | number | boolean | null | undefined
 
@@ -2056,11 +2057,6 @@ const MICROSOFT_GLOBAL_CLOUD_ONLY_SERVICES: Readonly<Record<string, string>> = {
   'microsoft-dataverse': 'Dataverse and Dynamics 365',
 }
 
-/** The Microsoft clouds `MICROSOFT_CLOUD` accepts; `global` (the default) includes Microsoft 365 GCC. */
-export const MICROSOFT_DEPLOYMENT_CLOUDS = ['global', 'usgov', 'usgov_dod', 'china'] as const
-
-export type MicrosoftDeploymentCloud = (typeof MICROSOFT_DEPLOYMENT_CLOUDS)[number]
-
 /** A tenant GUID, or a verified domain such as `contoso.onmicrosoft.com`. */
 const MICROSOFT_TENANT_ID_PATTERN =
   /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})$/i
@@ -2070,20 +2066,26 @@ function readTrimmed(values: EnvCapabilityValues, key: string): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+/** Why `MICROSOFT_CLOUD` is unusable, or `null` when it is a known cloud or unset (`global`). */
+export function getMicrosoftCloudProblem(values: EnvCapabilityValues): string | null {
+  const cloud = readTrimmed(values, 'MICROSOFT_CLOUD')
+  if (!cloud || (MICROSOFT_CLOUD_IDS as readonly string[]).includes(cloud)) return null
+  return `MICROSOFT_CLOUD must be one of ${MICROSOFT_CLOUD_IDS.join(', ')}; got "${cloud}"`
+}
+
+/** Why `MICROSOFT_TENANT_ID` is unusable, or `null` when it is a tenant GUID, a domain, or unset. */
+export function getMicrosoftTenantProblem(values: EnvCapabilityValues): string | null {
+  const tenant = readTrimmed(values, 'MICROSOFT_TENANT_ID')
+  if (!tenant || MICROSOFT_TENANT_ID_PATTERN.test(tenant)) return null
+  return 'MICROSOFT_TENANT_ID must be a tenant ID (a GUID) or a verified domain such as contoso.onmicrosoft.com'
+}
+
 /**
  * Why `MICROSOFT_CLOUD` or `MICROSOFT_TENANT_ID` is unusable, or `null` when both are valid or
  * unset. Member Microsoft connections are off while either is invalid.
  */
 export function getMicrosoftConfigurationProblem(values: EnvCapabilityValues): string | null {
-  const cloud = readTrimmed(values, 'MICROSOFT_CLOUD')
-  if (cloud && !(MICROSOFT_DEPLOYMENT_CLOUDS as readonly string[]).includes(cloud)) {
-    return `MICROSOFT_CLOUD must be one of ${MICROSOFT_DEPLOYMENT_CLOUDS.join(', ')}; got "${cloud}"`
-  }
-  const tenant = readTrimmed(values, 'MICROSOFT_TENANT_ID')
-  if (tenant && !MICROSOFT_TENANT_ID_PATTERN.test(tenant)) {
-    return 'MICROSOFT_TENANT_ID must be a tenant ID (a GUID) or a verified domain such as contoso.onmicrosoft.com'
-  }
-  return null
+  return getMicrosoftCloudProblem(values) ?? getMicrosoftTenantProblem(values)
 }
 
 /**

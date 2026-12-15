@@ -201,7 +201,8 @@ podDisruptionBudget:
 # Network policies (restricts pod-to-pod communication for security)
 networkPolicy:
   enabled: true
-  # The telemetry collector below exports to in-cluster Prometheus (port 80) and Jaeger (4317).
+  # The telemetry collector below exports to in-cluster Prometheus and Jaeger. NetworkPolicy
+  # matches the pods' ports, not the Services': Prometheus listens on 9090, Jaeger's OTLP on 4317.
   # These rules apply to the app and realtime pods too, so keep them scoped to the namespace
   # that runs your monitoring stack (here `monitoring`).
   egress:
@@ -211,7 +212,7 @@ networkPolicy:
               kubernetes.io/metadata.name: monitoring
       ports:
         - protocol: TCP
-          port: 80
+          port: 9090
         - protocol: TCP
           port: 4317
 

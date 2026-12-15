@@ -1,35 +1,31 @@
 import {
+  getMicrosoftCloudProblem,
   getMicrosoftConfigurationProblem,
-  type MicrosoftDeploymentCloud,
+  getMicrosoftTenantProblem,
 } from '@sim/deployment-config/env-capabilities'
+import type { MicrosoftCloudId } from '@sim/deployment-config/microsoft-clouds'
 import { env } from '@/lib/core/config/env'
-import { MICROSOFT_CLOUDS, type MicrosoftCloudId } from '@/lib/credentials/microsoft-clouds'
+import { MICROSOFT_CLOUDS } from '@/lib/credentials/microsoft-clouds'
 
 /**
  * The Microsoft endpoints a deployment's member connections use: the Microsoft cloud its tenant
  * lives in (`MICROSOFT_CLOUD`, `global` when unset) and, for a single-tenant Entra app, the tenant
  * to sign in to (`MICROSOFT_TENANT_ID`). With neither set, URLs use the global cloud and the
- * multi-tenant `/common` or `/organizations` authority.
+ * multi-tenant `/common` or `/organizations` authority. Both settings are validated by the rules
+ * the integration catalog applies, in `@sim/deployment-config`.
  *
  * @see https://learn.microsoft.com/en-us/graph/deployments
  * @see https://learn.microsoft.com/en-us/entra/identity-platform/authentication-national-cloud
  */
 
 /**
- * The deployment's Microsoft settings, validated by the same rule the integration catalog applies
- * (`getMicrosoftConfigurationProblem`). Throws while either is invalid.
+ * The Microsoft cloud this deployment's tenant lives in. Throws on a value Sim doesn't know; the
+ * tenant setting is not consulted, since app credentials carry their own tenant.
  */
-function readMicrosoftSettings(): { cloud: MicrosoftCloudId; tenant: string | undefined } {
-  const problem = getMicrosoftConfigurationProblem(env)
-  if (problem) throw new Error(problem)
-  const cloud: MicrosoftDeploymentCloud = (env.MICROSOFT_CLOUD?.trim() ||
-    'global') as MicrosoftDeploymentCloud
-  return { cloud, tenant: env.MICROSOFT_TENANT_ID?.trim() || undefined }
-}
-
-/** The Microsoft cloud this deployment's tenant lives in. Throws on a value Sim doesn't know. */
 export function getDeploymentMicrosoftCloud(): MicrosoftCloudId {
-  return readMicrosoftSettings().cloud
+  const problem = getMicrosoftCloudProblem(env)
+  if (problem) throw new Error(problem)
+  return (env.MICROSOFT_CLOUD?.trim() || 'global') as MicrosoftCloudId
 }
 
 /**
@@ -37,7 +33,9 @@ export function getDeploymentMicrosoftCloud(): MicrosoftCloudId {
  * multi-tenant app. Throws on a value that is neither a tenant GUID nor a domain.
  */
 function getDeploymentMicrosoftTenant(): string | undefined {
-  return readMicrosoftSettings().tenant
+  const problem = getMicrosoftTenantProblem(env)
+  if (problem) throw new Error(problem)
+  return env.MICROSOFT_TENANT_ID?.trim() || undefined
 }
 
 /**

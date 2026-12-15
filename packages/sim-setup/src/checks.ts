@@ -255,7 +255,7 @@ function autofixForMissing(
   return undefined
 }
 
-/** Whether a database URL still carries a `.env.example` placeholder password, which is never mirrored. */
+/** Whether a database URL still carries the `.env.example` placeholder password. */
 function hasPlaceholderPassword(dsn: string): boolean {
   try {
     return isPlaceholder(new URL(dsn).password)
@@ -460,13 +460,10 @@ function checkConsistency(ctx: CheckContext): Finding[] {
   if (sim.exists && db.exists) {
     const simDsn = sim.vars.get('DATABASE_URL')
     const dbDsn = db.vars.get('DATABASE_URL')
-    if (
-      simDsn &&
-      dbDsn &&
-      !hasPlaceholderPassword(simDsn) &&
-      !sameEnvValue(sim, db, 'DATABASE_URL')
-    ) {
-      const blocker = mirrorBlocker(sim, 'DATABASE_URL', simDsn)
+    if (simDsn && dbDsn && !sameEnvValue(sim, db, 'DATABASE_URL')) {
+      const blocker = hasPlaceholderPassword(simDsn)
+        ? 'its password is still the .env.example placeholder, so set the real one first'
+        : mirrorBlocker(sim, 'DATABASE_URL', simDsn)
       findings.push({
         group: 'consistency',
         status: 'fail',
