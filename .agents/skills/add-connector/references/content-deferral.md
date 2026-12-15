@@ -1,6 +1,6 @@
 # Deferred-content implementation
 
-Detail for the add-connector SKILL.md section Content Deferral. The `contentHash` must be identical whether produced by `listDocuments` (stub) or `getDocument` (full doc); both should use the same stub function to guarantee this.
+Detail for the add-connector SKILL.md section Content Deferral. `getDocument` return values (`markSkipped`, `null`, throw) and body caps are in SKILL.md under What `getDocument` returns. The `contentHash` must be identical whether produced by `listDocuments` (stub) or `getDocument` (full doc); both should use the same stub function to guarantee this.
 
 ## Content hash examples
 
@@ -56,12 +56,19 @@ getDocument: async (accessToken, sourceConfig, externalId) => {
   const file = await metadata.json()
   if (file.trashed) return null
 
-  // Let content-fetch errors propagate so the engine records a failed hydration
-  const content = await fetchContent(accessToken, file)
   const stub = fileToStub(file)
+  // Let content-fetch errors propagate so the engine records a failed hydration
+  const content = await fetchContent(accessToken, file) // reads under a byte cap
+  if (!content.trim()) return markSkipped(stub, 'Document has no text content')
   return { ...stub, content, contentDeferred: false }
 }
 ```
+
+## When the content endpoint has no metadata
+
+If only the listing carries title, URL, or tag fields, `getDocument` may return just what the content endpoint gives. `mergeHydratedDocument` in `apps/sim/lib/knowledge/connectors/sync-primitives.ts` lays the hydrated document over the listed stub: an empty `title` and an undefined `sourceUrl` keep the stub's, and `metadata` is merged. `mimeType` and `contentHash` are taken from the hydrated document, so still set both (the listed hash, built the same way).
+
+The same `syncContext` object is passed to `listDocuments` and `getDocument` within one sync run (`apps/sim/lib/knowledge/connectors/sync-engine.ts`), and it may hold a `Map`. To reuse listing fields at hydration, cache them there: `cacheHeader` / `readCachedHeader` in `apps/sim/connectors/fathom/fathom.ts`.
 
 ## Reference Implementations
 

@@ -139,9 +139,9 @@ Declare one response interface per tool, imported by that tool's `ToolConfig<Par
 - `visibility: 'hidden'` for OAuth tokens
 - `visibility: 'user-only'` for API keys and user credentials
 - `visibility: 'user-or-llm'` for operation parameters
-- Always use `?? null` for nullable API response fields
+- Always use `?? null` for nullable API response fields, and mark those outputs `nullable: true`
 - Always use `?? []` for optional array fields
-- Set `optional: true` for outputs that may not exist
+- Set `optional: true` for outputs the response may omit entirely
 - Never output raw JSON dumps - extract meaningful fields
 - When using `type: 'json'` and you know the object shape, define `properties` with the inner fields so downstream consumers know the structure. Only use bare `type: 'json'` when the shape is truly dynamic
 
@@ -288,7 +288,7 @@ Import the triggers from `@/triggers/{service}` and add each to `TRIGGER_REGISTR
 
 Do this for every integration that uses the shared credential picker. Before setting the block's
 `authMode` or `oauth-input.serviceId`, or adding OAuth scopes, read `references/deployment-availability.md`:
-it covers `authMode` per auth type (token-only blocks may keep `AuthMode.ApiKey`), `OAUTH_CLIENT_CAPABILITIES` and `OAUTH_CLIENT_SETUP_FIELDS` for browser OAuth,
+it covers `authMode` per auth type (token-only blocks may keep `AuthMode.ApiKey`), `OAUTH_CLIENT_CAPABILITIES` and `OAUTH_CLIENT_SETUP_FIELDS` for browser OAuth, every file a new browser OAuth provider touches (type unions, v2 provider list, refresh case, Better Auth connector and its `getUserInfo`),
 `service-account-metadata.ts` `deploymentRequirement`, and the centralized scope system
 (`getCanonicalScopesForProvider`, `getScopesForService`). Never add a permissive fallback for
 missing capability metadata, and never hardcode scope arrays.
@@ -345,7 +345,7 @@ Before creating V2 versions of an integration (API-aligned outputs) or sunsettin
 - [ ] All params have correct visibility
 - [ ] Every tool declares `effect` from its documented semantics; `bun run check:tool-effects` passes
 - [ ] All nullable fields use `?? null`
-- [ ] All optional outputs have `optional: true`
+- [ ] `T | null` outputs have `nullable: true`; only fields the response may omit have `optional: true`
 - [ ] Created `index.ts` barrel export
 - [ ] Registered all tools in `tools/registry.ts`
 - [ ] Ran `bun run generate:tool-metadata` and committed the regenerated artifacts
@@ -435,7 +435,7 @@ When the integration uploads or downloads files, read `references/file-handling.
 
 ## Block Input Conventions
 
-Optional fields that are rarely used (pagination tokens, time range filters, sort order, max results, reply settings) go in `mode: 'advanced'` so they don't clutter the basic UI. Fields that are hard to fill out manually get `wandConfig`: `generationType: 'timestamp'` for timestamps (injects the current date), `generationType: 'json-object'` for JSON arrays, and a descriptive prompt stating the expected format for complex queries (e.g. `'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.'`). Examples are in `add-block` → WandConfig and Advanced Mode for Optional Fields (code in `add-block/references/subblock-types.md`).
+Optional fields that are rarely used (optional list filters such as status or assignee, pagination tokens, time range filters, sort order, max results, reply settings) go in `mode: 'advanced'` so they don't clutter the basic UI. Fields that are hard to fill out manually get `wandConfig`: `generationType: 'timestamp'` for timestamps (injects the current date), `generationType: 'json-object'` for JSON arrays, and a descriptive prompt stating the expected format for complex queries (e.g. `'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.'`). Examples are in `add-block` → WandConfig and Advanced Mode for Optional Fields (code in `add-block/references/subblock-types.md`).
 
 ## Common Gotchas
 
