@@ -7905,7 +7905,7 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
         },
         employeeType: {
           description:
-            'Only people whose employee type, such as Employee or Contractor, contains this text.',
+            'Only people with this employee type, such as Employee or Contractor, ignoring case.',
           type: 'string',
           minLength: 1,
           maxLength: 200,

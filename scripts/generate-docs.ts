@@ -4566,6 +4566,7 @@ export async function getToolInfo(
         toolPrefix === 'sailpoint' ||
         toolPrefix === 'otter' ||
         toolPrefix === 'plane' ||
+        toolPrefix === 'qualys' ||
         toolName === 'file_edit' ||
         hasWrappedToolBase(toolName, toolFileContent)
           ? (generatedOutputs ?? sourceInfo?.outputs ?? {})

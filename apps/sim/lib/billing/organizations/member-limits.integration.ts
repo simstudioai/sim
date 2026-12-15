@@ -41,7 +41,7 @@ beforeAll(async () => {
     CREATE TABLE organization (id text PRIMARY KEY, kind text NOT NULL DEFAULT 'team');
     INSERT INTO organization (id) VALUES ('org');
     CREATE TABLE member (id text PRIMARY KEY, organization_id text, user_id text, role text DEFAULT 'member');
-    CREATE TABLE workspace (id text PRIMARY KEY, organization_id text, archived_at timestamp);
+    CREATE TABLE workspace (id text PRIMARY KEY, organization_id text, archived_at timestamp, retired_at timestamp);
     CREATE TABLE permissions (id text PRIMARY KEY, user_id text, entity_type text, entity_id text);
     CREATE TABLE "user" (id text PRIMARY KEY);
     INSERT INTO "user" VALUES ('unrelated');
@@ -53,7 +53,7 @@ beforeAll(async () => {
       set_by text, created_at timestamp DEFAULT now(), updated_at timestamp DEFAULT now(),
       UNIQUE(organization_id, user_id)
     );
-    INSERT INTO workspace VALUES
+    INSERT INTO workspace (id, organization_id, archived_at) VALUES
       ('local', 'org', null), ('foreign', 'other', null), ('archived', 'org', now());
     INSERT INTO permissions VALUES
       ('p1', 'external', 'workspace', 'local'),

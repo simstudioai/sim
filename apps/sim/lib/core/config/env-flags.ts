@@ -11,6 +11,7 @@ import {
   ENTERPRISE_MASTER_ENV_VAR,
   type EnterpriseFeature,
   type EnterpriseFeatureState,
+  isEnterpriseFeatureConfigured,
   resolveEnterpriseFeatures,
 } from '@sim/deployment-config/enterprise-features'
 import {
@@ -431,10 +432,32 @@ export const isAccessControlEnabled = enterpriseFeatures.accessControl
 export const isOrganizationsEnabled = enterpriseFeatures.organizations
 
 /**
- * Is inbox (Sim Mailer) enabled. On by default without billing; usable only with
- * `COPILOT_API_KEY`, which the inbox gates check separately.
+ * Whether deployment configuration entitles inbox (Sim Mailer): `INBOX_ENABLED`, the
+ * enterprise switch, or the billing-off default. Says nothing about whether the keys
+ * it needs are set, so it decides retention of provisioned inboxes, not availability.
+ * Server-only in meaning: the browser's projection carries {@link isInboxEnabled}.
  */
-export const isInboxEnabled = enterpriseFeatures.inbox
+export const isInboxDeploymentEntitled = enterpriseFeatures.inbox
+
+/**
+ * Whether every key Sim Mailer needs is set (the inbox registry entry's `requiresEnv`:
+ * `COPILOT_API_KEY` and `AGENTMAIL_API_KEY`): tasks run on the Chat service and mail goes
+ * through AgentMail, so without both an inbox can neither receive nor answer. The one
+ * configuration check every inbox gate uses. Server-only: the browser holds neither key.
+ */
+export const isInboxConfigured = isEnterpriseFeatureConfigured('inbox', getEnv)
+
+/**
+ * Whether Sim Mailer is available on this deployment. Off the hosted platform that is
+ * the entitlement plus {@link isInboxConfigured}, so settings never offer an inbox the
+ * deployment cannot run. Sim Cloud keeps the entitlement alone: there the plan decides,
+ * at the inbox gates. The browser reads the server's combined answer, the deployment
+ * shape's `inbox`.
+ */
+export const isInboxEnabled =
+  typeof window === 'undefined'
+    ? isInboxDeploymentEntitled && (isHosted || isInboxConfigured)
+    : isInboxDeploymentEntitled
 
 /**
  * Whether deployment configuration entitles custom Function sandboxes.

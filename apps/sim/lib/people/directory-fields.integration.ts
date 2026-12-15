@@ -140,7 +140,7 @@ it('lists each person with their manager, direct report count, start date, time 
   })
 })
 
-it('narrows by each field, matching anywhere in it and ignoring case', async () => {
+it('narrows by each field ignoring case, matching employee type whole and the rest anywhere', async () => {
   const ids = async (filters: Filters) => {
     const result = await find(filters)
     return 'people' in result ? result.people.map((p) => p.personId) : [result.person.personId]
@@ -154,7 +154,8 @@ it('narrows by each field, matching anywhere in it and ignoring case', async () 
   ])
   expect(await ids({ costCenter: 'cc-100' })).toEqual([lead, engineer])
   expect(await ids({ division: 'PRODUCT' })).toEqual([lead])
-  expect(await ids({ employeeType: 'contract' })).toEqual([engineer])
+  expect(await ids({ employeeType: 'CONTRACTOR' })).toEqual([engineer])
+  expect(await ids({ employeeType: 'contract' })).toEqual([])
   expect(await ids({ costCenter: 'engineering', employeeType: 'employee' })).toEqual([lead])
 })
 

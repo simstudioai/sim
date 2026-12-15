@@ -263,15 +263,18 @@ export const ComboBox = memo(function ComboBox({
   const choices = useMemo(() => evaluatedOptions.map(toChoice), [evaluatedOptions])
   const createAction = config.createAction && !isPreview && !disabled ? config.createAction : null
 
-  const deploymentDefaultModel = deploymentShape.defaultModel ?? DEFAULT_BLOCK_MODEL
+  const modelDefaults = deploymentShape.modelDefaults
+  const deploymentDefaultModel = modelDefaults?.[DEFAULT_BLOCK_MODEL] ?? DEFAULT_BLOCK_MODEL
 
-  // A model field declaring the built-in default runs the deployment's default instead.
+  // A model field declaring a built-in default runs the deployment's for it instead.
   const defaultOptionValue = useMemo(() => {
     const values = evaluatedOptions.map(optionValue)
     const declaredDefault =
-      subBlockId === 'model' && defaultValue === DEFAULT_BLOCK_MODEL
-        ? deploymentDefaultModel
+      subBlockId === 'model' && defaultValue !== undefined
+        ? (modelDefaults?.[defaultValue] ?? defaultValue)
         : defaultValue
+    // The deployment maps this default to no model it can run, so the field starts empty.
+    if (subBlockId === 'model' && declaredDefault === '') return undefined
     if (declaredDefault !== undefined && values.includes(declaredDefault)) return declaredDefault
     if (subBlockId === 'model' && values.includes(deploymentDefaultModel))
       return deploymentDefaultModel
@@ -279,7 +282,14 @@ export const ComboBox = memo(function ComboBox({
     if (config.emptyIsValid) return undefined
     const first = evaluatedOptions.find((option) => typeof option === 'string' || !option.hidden)
     return first === undefined ? undefined : optionValue(first)
-  }, [defaultValue, deploymentDefaultModel, evaluatedOptions, subBlockId, config.emptyIsValid])
+  }, [
+    defaultValue,
+    deploymentDefaultModel,
+    modelDefaults,
+    evaluatedOptions,
+    subBlockId,
+    config.emptyIsValid,
+  ])
 
   const displayValue = useMemo(() => {
     const raw = value?.toString() ?? ''

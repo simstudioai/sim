@@ -15,6 +15,7 @@ import {
   AutodeskIcon,
   AzureDataExplorerIcon,
   AzureIcon,
+  BambooHRIcon,
   BitbucketIcon,
   BoxCompanyIcon,
   BrexIcon,
@@ -44,6 +45,7 @@ import {
   DocuSignIcon,
   DropboxIcon,
   DubIcon,
+  DuoIcon,
   DynatraceIcon,
   ElevenLabsIcon,
   EmailBisonIcon,
@@ -54,6 +56,7 @@ import {
   FivetranIcon,
   FlintIcon,
   FlowIcon,
+  FreshserviceIcon,
   GammaIcon,
   GaugeIcon,
   GithubIcon,
@@ -74,6 +77,7 @@ import {
   GoogleSheetsIcon,
   GoogleTasksIcon,
   GoogleVaultIcon,
+  GoogleWorkspaceAdminIcon,
   GrafanaIcon,
   GrainIcon,
   GranolaIcon,
@@ -91,9 +95,12 @@ import {
   InstantlyIcon,
   IntercomIcon,
   IntuneIcon,
+  IruIcon,
   JamaIcon,
+  JamfIcon,
   JiraIcon,
   JotformIcon,
+  JumpCloudIcon,
   JupyterIcon,
   KalshiIcon,
   LangsmithIcon,
@@ -140,6 +147,7 @@ import {
   ProfoundIcon,
   PulseIcon,
   QdrantIcon,
+  QualysIcon,
   QuartrIcon,
   QuickBooksIcon,
   QuiverIcon,
@@ -421,6 +429,39 @@ const JIRA_DEFAULT_TOOL_SCOPES = [
   'read:cmdb-attribute:jira',
 ]
 
+const GOOGLE_GROUPS_DEFAULT_TOOL_SCOPES = [
+  'https://www.googleapis.com/auth/userinfo.email',
+  'https://www.googleapis.com/auth/userinfo.profile',
+  'https://www.googleapis.com/auth/admin.directory.group',
+  'https://www.googleapis.com/auth/admin.directory.group.member',
+]
+
+/**
+ * The Groups Settings API scope, used only by Get and Update Settings. Optional and not requested
+ * at consent, so Google Groups connections keep their existing consent screen; a
+ * domain-wide-delegation service account mints it only for those two operations.
+ *
+ * @see https://developers.google.com/workspace/admin/groups-settings/auth
+ */
+const GOOGLE_GROUPS_SETTINGS_SCOPES = ['https://www.googleapis.com/auth/apps.groups.settings']
+
+const GOOGLE_WORKSPACE_ADMIN_DEFAULT_TOOL_SCOPES = [
+  'https://www.googleapis.com/auth/userinfo.email',
+  'https://www.googleapis.com/auth/userinfo.profile',
+]
+
+/** Each Google Workspace Admin tool declares the one of these it needs. */
+const GOOGLE_WORKSPACE_ADMIN_TOOL_SCOPES = [
+  'https://www.googleapis.com/auth/admin.directory.user',
+  'https://www.googleapis.com/auth/admin.directory.user.security',
+  'https://www.googleapis.com/auth/admin.directory.orgunit',
+  'https://www.googleapis.com/auth/apps.licensing',
+  'https://www.googleapis.com/auth/admin.datatransfer',
+  'https://www.googleapis.com/auth/admin.reports.audit.readonly',
+  'https://www.googleapis.com/auth/admin.directory.device.mobile.readonly',
+  'https://www.googleapis.com/auth/admin.directory.device.chromeos.readonly',
+]
+
 export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
   greenhouse: {
     name: 'Greenhouse',
@@ -691,12 +732,9 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         providerId: 'google-groups',
         icon: GoogleGroupsIcon,
         baseProviderIcon: GoogleIcon,
-        scopes: [
-          'https://www.googleapis.com/auth/userinfo.email',
-          'https://www.googleapis.com/auth/userinfo.profile',
-          'https://www.googleapis.com/auth/admin.directory.group',
-          'https://www.googleapis.com/auth/admin.directory.group.member',
-        ],
+        scopes: GOOGLE_GROUPS_DEFAULT_TOOL_SCOPES,
+        defaultToolScopes: GOOGLE_GROUPS_DEFAULT_TOOL_SCOPES,
+        optionalScopes: GOOGLE_GROUPS_SETTINGS_SCOPES,
         serviceAccountProviderId: 'google-service-account',
       },
       /**
@@ -732,6 +770,27 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
           'https://www.googleapis.com/auth/meetings.space.created',
           'https://www.googleapis.com/auth/meetings.space.readonly',
         ],
+        serviceAccountProviderId: 'google-service-account',
+      },
+      /**
+       * Its own service id, so Google Groups connections keep their scopes and nobody reconnects.
+       * Each tool asks only for its own scope: a domain-wide-delegation service account mints a
+       * token for just the call it makes, and an OAuth connection missing one admin scope is asked
+       * to reconnect only for the operations that use it.
+       */
+      'google-workspace-admin': {
+        name: 'Google Workspace Admin',
+        description:
+          'Manage Google Workspace users, sign-in security, org units, licenses, data transfers, devices, and audit logs.',
+        providerId: 'google-workspace-admin',
+        icon: GoogleWorkspaceAdminIcon,
+        baseProviderIcon: GoogleIcon,
+        scopes: [
+          ...GOOGLE_WORKSPACE_ADMIN_DEFAULT_TOOL_SCOPES,
+          ...GOOGLE_WORKSPACE_ADMIN_TOOL_SCOPES,
+        ],
+        defaultToolScopes: GOOGLE_WORKSPACE_ADMIN_DEFAULT_TOOL_SCOPES,
+        optionalScopes: GOOGLE_WORKSPACE_ADMIN_TOOL_SCOPES,
         serviceAccountProviderId: 'google-service-account',
       },
       'google-service-account': {
@@ -1329,6 +1388,42 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'dropbox',
+  },
+  bamboohr: {
+    name: 'BambooHR',
+    icon: BambooHRIcon,
+    services: {
+      bamboohr: {
+        name: 'BambooHR',
+        description: 'Read and update employees in BambooHR.',
+        providerId: 'bamboohr',
+        icon: BambooHRIcon,
+        baseProviderIcon: BambooHRIcon,
+        scopes: [
+          'openid',
+          'offline_access',
+          'public.user',
+          'employee',
+          'employee.write',
+          'employee:job',
+          'employee:job.write',
+          'employee_directory',
+          'field',
+          'report',
+          'user',
+          'webhooks',
+          'webhooks.write',
+          'time_off',
+          'time_off:requests',
+          'time_off:requests.write',
+          'employee:file',
+          'employee:file.write',
+          'hiring:applications',
+          'hiring:applications.write',
+        ],
+      },
+    },
+    defaultService: 'bamboohr',
   },
   shopify: {
     name: 'Shopify',
@@ -1972,6 +2067,24 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
     },
     defaultService: 'vanta',
   },
+  qualys: {
+    name: 'Qualys',
+    icon: QualysIcon,
+    services: {
+      qualys: {
+        name: 'Qualys',
+        description:
+          'Read Qualys patch jobs, vulnerabilities, threat intelligence, and asset inventory.',
+        providerId: 'qualys',
+        serviceAccountProviderId: 'qualys-service-account',
+        authType: 'service_account',
+        icon: QualysIcon,
+        baseProviderIcon: QualysIcon,
+        scopes: [],
+      },
+    },
+    defaultService: 'qualys',
+  },
   helpscout: {
     name: 'Help Scout',
     icon: HelpScoutIcon,
@@ -2064,6 +2177,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
     },
     defaultService: 'jama',
   },
+  jamf: {
+    name: 'Jamf Pro',
+    icon: JamfIcon,
+    services: {
+      jamf: {
+        name: 'Jamf Pro',
+        description: 'Connect a Jamf Pro API client.',
+        providerId: 'jamf',
+        serviceAccountProviderId: 'jamf-service-account',
+        icon: JamfIcon,
+        baseProviderIcon: JamfIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'jamf',
+  },
   flow: {
     name: 'Flow Engineering',
     icon: FlowIcon,
@@ -2080,6 +2210,40 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'flow',
+  },
+  freshservice: {
+    name: 'Freshservice',
+    icon: FreshserviceIcon,
+    services: {
+      freshservice: {
+        name: 'Freshservice',
+        description: 'Manage tickets, service requests and approvals in Freshservice.',
+        providerId: 'freshservice',
+        serviceAccountProviderId: 'freshservice-service-account',
+        icon: FreshserviceIcon,
+        baseProviderIcon: FreshserviceIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'freshservice',
+  },
+  iru: {
+    name: 'Iru',
+    icon: IruIcon,
+    services: {
+      iru: {
+        name: 'Iru',
+        description: 'Find and manage devices, users, and blueprints in Iru (formerly Kandji).',
+        providerId: 'iru',
+        serviceAccountProviderId: 'iru-service-account',
+        icon: IruIcon,
+        baseProviderIcon: IruIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'iru',
   },
   coda: {
     name: 'Coda',
@@ -2148,6 +2312,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'kalshi',
+  },
+  duo: {
+    name: 'Duo',
+    icon: DuoIcon,
+    services: {
+      duo: {
+        name: 'Duo',
+        description: 'Confirm people with Duo and manage Duo users, phones, and groups.',
+        providerId: 'duo',
+        serviceAccountProviderId: 'duo-service-account',
+        icon: DuoIcon,
+        baseProviderIcon: DuoIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'duo',
   },
   splunk: {
     name: 'Splunk',
@@ -3883,6 +4064,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'okta',
+  },
+  jumpcloud: {
+    name: 'JumpCloud',
+    icon: JumpCloudIcon,
+    services: {
+      jumpcloud: {
+        name: 'JumpCloud',
+        description: 'Manage users, groups, and devices in JumpCloud.',
+        providerId: 'jumpcloud',
+        serviceAccountProviderId: 'jumpcloud-service-account',
+        icon: JumpCloudIcon,
+        baseProviderIcon: JumpCloudIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'jumpcloud',
   },
   infisical: {
     name: 'Infisical',

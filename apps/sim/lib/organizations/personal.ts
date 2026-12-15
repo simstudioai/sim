@@ -549,7 +549,7 @@ export async function findCascadingOrganizationContentTx(
  * deletion would delete must hold none of them by now (its membership aside), checked in one
  * statement. Every such table is moved (chats and runs into the owner's workspace, meeting chats
  * and the rest into the target), keyed, deleted as organization-bound (above), or refused on
- * personal organizations by migrations 0505 and 0506 (`personal-organization-join.integration.ts`
+ * personal organizations by migrations 0508 and 0509 (`personal-organization-join.integration.ts`
  * proves the classification is complete), so this only refuses a join over rows written around
  * those guards, rather than losing them.
  */

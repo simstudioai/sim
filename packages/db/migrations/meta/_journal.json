@@ -3526,36 +3526,57 @@
     {
       "idx": 504,
       "version": "7",
-      "when": 1797299326616,
-      "tag": "0504_personal_organizations",
+      "when": 1797301421201,
+      "tag": "0504_member_workspaces",
       "breakpoints": true
     },
     {
       "idx": 505,
       "version": "7",
-      "when": 1797299327616,
-      "tag": "0505_personal_organization_team_settings",
+      "when": 1797309415455,
+      "tag": "0505_retired_workspaces",
       "breakpoints": true
     },
     {
       "idx": 506,
       "version": "7",
-      "when": 1797299328616,
-      "tag": "0506_personal_organization_team_only_tables",
+      "when": 1797318024639,
+      "tag": "0506_organization_managed_workspaces",
       "breakpoints": true
     },
     {
       "idx": 507,
       "version": "7",
-      "when": 1797299329616,
-      "tag": "0507_personal_organization_single_owner",
+      "when": 1797318025639,
+      "tag": "0507_personal_organizations",
       "breakpoints": true
     },
     {
       "idx": 508,
       "version": "7",
-      "when": 1797299330616,
-      "tag": "0508_personal_chats_rehomed_workspace",
+      "when": 1797318026639,
+      "tag": "0508_personal_organization_team_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 509,
+      "version": "7",
+      "when": 1797318027639,
+      "tag": "0509_personal_organization_team_only_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 510,
+      "version": "7",
+      "when": 1797318028639,
+      "tag": "0510_personal_organization_single_owner",
+      "breakpoints": true
+    },
+    {
+      "idx": 511,
+      "version": "7",
+      "when": 1797318029639,
+      "tag": "0511_personal_chats_rehomed_workspace",
       "breakpoints": true
     }
   ]

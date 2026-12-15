@@ -26,10 +26,10 @@ import {
   optionalNumber,
   pageResults,
   sheetsHeaders,
-  splitList,
   withQuery,
 } from '@/tools/autodesk_forma/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
+import { splitList } from '@/tools/shared/list'
 import type { ToolConfig } from '@/tools/types'
 
 export const autodeskFormaListSheetsTool: ToolConfig<

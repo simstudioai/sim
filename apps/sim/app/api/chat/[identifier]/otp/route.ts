@@ -23,6 +23,7 @@ import { afterResponse } from '@/lib/core/utils/after-response'
 import { generateRequestId, getClientIp } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { sendEmail } from '@/lib/messaging/email/mailer'
+import { workflowWorkspaceNotRetired } from '@/lib/workspaces/retirement/state'
 import { setChatAuthCookie } from '@/app/api/chat/utils'
 import { createCodedErrorResponse, createSuccessResponse } from '@/app/api/workflows/utils'
 
@@ -116,7 +117,12 @@ export const POST = withRouteHandler(
         })
         .from(chat)
         .where(
-          and(eq(chat.identifier, identifier), eq(chat.isActive, true), isNull(chat.archivedAt))
+          and(
+            eq(chat.identifier, identifier),
+            eq(chat.isActive, true),
+            isNull(chat.archivedAt),
+            workflowWorkspaceNotRetired(chat.workflowId)
+          )
         )
         .limit(1)
 
@@ -184,7 +190,12 @@ export const PUT = withRouteHandler(
         })
         .from(chat)
         .where(
-          and(eq(chat.identifier, identifier), eq(chat.isActive, true), isNull(chat.archivedAt))
+          and(
+            eq(chat.identifier, identifier),
+            eq(chat.isActive, true),
+            isNull(chat.archivedAt),
+            workflowWorkspaceNotRetired(chat.workflowId)
+          )
         )
         .limit(1)
 

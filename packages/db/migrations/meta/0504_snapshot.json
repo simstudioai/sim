@@ -1,5 +1,5 @@
 {
-  "id": "cdfacabd-64d1-439b-a192-6f6d5217ff34",
+  "id": "4b90fbcc-2d07-493c-8d0e-ac1dde1dae6f",
   "prevId": "bad9ce41-b7c9-4662-a210-2c0e11c676cf",
   "version": "7",
   "dialect": "postgresql",
@@ -19505,6 +19505,13 @@
           "notNull": true,
           "default": false
         },
+        "member_workspaces_enabled": {
+          "name": "member_workspaces_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "data_retention_settings": {
           "name": "data_retention_settings",
           "type": "json",
@@ -19563,14 +19570,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "kind": {
-          "name": "kind",
-          "type": "organization_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'team'"
         }
       },
       "indexes": {},
@@ -34703,6 +34702,12 @@
           "notNull": true,
           "default": false
         },
+        "member_user_id": {
+          "name": "member_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -34800,6 +34805,44 @@
           "method": "btree",
           "with": {}
         },
+        "workspace_member_user_unique": {
+          "name": "workspace_member_user_unique",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "member_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"workspace\".\"member_user_id\" IS NOT NULL AND \"workspace\".\"archived_at\" IS NULL",
+          "concurrently": true,
+          "method": "btree",
+          "with": {}
+        },
+        "workspace_member_user_id_idx": {
+          "name": "workspace_member_user_id_idx",
+          "columns": [
+            {
+              "expression": "member_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"workspace\".\"member_user_id\" IS NOT NULL",
+          "concurrently": true,
+          "method": "btree",
+          "with": {}
+        },
         "workspace_forked_from_workspace_id_idx": {
           "name": "workspace_forked_from_workspace_id_idx",
           "columns": [
@@ -34891,6 +34934,19 @@
           "tableTo": "workspace",
           "columnsFrom": [
             "forked_from_workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "workspace_member_user_id_user_id_fk": {
+          "name": "workspace_member_user_id_user_id_fk",
+          "tableFrom": "workspace",
+          "tableTo": "user",
+          "columnsFrom": [
+            "member_user_id"
           ],
           "columnsTo": [
             "id"
@@ -39008,14 +39064,6 @@
         "skill",
         "sandbox",
         "workflow"
-      ]
-    },
-    "public.organization_kind": {
-      "name": "organization_kind",
-      "schema": "public",
-      "values": [
-        "personal",
-        "team"
       ]
     }
   },

@@ -307,6 +307,7 @@ vi.mock('@/lib/api/server/routes/v2-api-key-auth', async (importOriginal) => ({
 vi.mock('@sim/platform-authz/workspace', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sim/platform-authz/workspace')>()),
   resolveEffectiveWorkspacePermission: async () => fixture.permission,
+  resolveEffectiveWorkspaceAccess: async () => ({ permission: fixture.permission, retired: false }),
 }))
 vi.mock('@/lib/core/rate-limiter', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/rate-limiter')>()),

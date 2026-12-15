@@ -57,6 +57,7 @@ export const credentialOperations = {
   startPersonalConnection: defineWorkspaceOperation({
     id: 'credentials.personal.connect',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'integrations.manage',
     principalKinds: ['session'],

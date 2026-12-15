@@ -8,7 +8,7 @@ import {
 import {
   type PermissionType,
   permissionSatisfies,
-  resolveEffectiveWorkspacePermission,
+  resolveEffectiveWorkspaceAccess,
 } from '@sim/platform-authz/workspace'
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
@@ -27,6 +27,7 @@ import {
 } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
+import { isWorkspaceRetired, WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 
 /**
  * The person whose permission group governs `principal`, or `null` when no
@@ -84,6 +85,11 @@ export interface WorkspaceDelegationPolicy<C extends WorkspaceAuthorizationConte
 export interface WorkspaceAuthorizationOptions<C extends WorkspaceAuthorizationContext> {
   executor?: DbOrTx
   forUpdate?: boolean
+  /**
+   * Lets the check pass in a retired workspace, for the few changes that only take access away
+   * (removing a member), which an admin must still be able to make there.
+   */
+  allowRetired?: boolean
   delegation?: WorkspaceDelegationPolicy<C>
 }
 
@@ -104,6 +110,14 @@ export class NoWorkspaceAccessError extends OrchestrationError {
   constructor() {
     super('forbidden', 'Insufficient workspace permissions')
     this.name = 'NoWorkspaceAccessError'
+  }
+}
+
+/** The workspace is retired: it stays readable, and nothing in it can change. */
+class WorkspaceRetiredError extends ForbiddenOperationError {
+  constructor() {
+    super('WORKSPACE_RETIRED', WORKSPACE_RETIRED_MESSAGE)
+    this.name = 'WorkspaceRetiredError'
   }
 }
 
@@ -356,9 +370,11 @@ export async function requireCurrentHumanRole<C extends WorkspaceAuthorizationCo
   userId: string,
   context: C,
   required: PermissionType,
-  options?: WorkspaceAuthorizationOptions<C>
+  options?: WorkspaceAuthorizationOptions<C>,
+  /** Whether the check guards a change; defaults to anything stricter than `read`. */
+  mutates: boolean = required !== 'read'
 ): Promise<PermissionType> {
-  const permission = await resolveEffectiveWorkspacePermission(
+  const { permission, retired } = await resolveEffectiveWorkspaceAccess(
     userId,
     context.workspaceId,
     context.workspaceOrganizationId,
@@ -366,7 +382,34 @@ export async function requireCurrentHumanRole<C extends WorkspaceAuthorizationCo
     { forUpdate: options?.forUpdate }
   )
   requirePermission(permission, required)
-  return permission
+  /** After the role check, so only someone who could otherwise act learns the workspace is retired. */
+  if (retired && mutates && !options?.allowRetired) throw new WorkspaceRetiredError()
+  return retired && !options?.allowRetired ? 'read' : permission
+}
+
+/**
+ * Whether an operation changes anything. Most say so through a role stricter than `read`; a few
+ * need only `read` and say so with `api:write`, the marker read-only API keys go by, or with
+ * `mutates` when they admit no OAuth.
+ */
+function operationMutates(operation: WorkspaceOperation): boolean {
+  return (
+    operation.minimumRole !== 'read' ||
+    operation.oauthScope === 'api:write' ||
+    operation.mutates === true
+  )
+}
+
+/** For principals with no person to resolve a role for: a retired workspace refuses every write. */
+async function refuseRetiredWorkspaceWrite(
+  workspaceId: string,
+  operation: WorkspaceOperation,
+  options?: { executor?: DbOrTx; allowRetired?: boolean }
+): Promise<void> {
+  if (options?.allowRetired || !operationMutates(operation)) return
+  if (await isWorkspaceRetired(workspaceId, options?.executor)) {
+    throw new WorkspaceRetiredError()
+  }
 }
 
 /**
@@ -382,7 +425,13 @@ async function requireCurrentHumanAccess<C extends WorkspaceAuthorizationContext
   operation: WorkspaceOperation,
   options?: WorkspaceAuthorizationOptions<C>
 ): Promise<void> {
-  await requireCurrentHumanRole(userId, context, operation.minimumRole, options)
+  await requireCurrentHumanRole(
+    userId,
+    context,
+    operation.minimumRole,
+    options,
+    operationMutates(operation)
+  )
   await requireCapability(userId, context, operation, options?.executor)
 }
 
@@ -423,7 +472,13 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
        * capability: the remedies differ, and the narrower one is worth naming
        * first.
        */
-      await requireCurrentHumanRole(principal.userId, context, operation.minimumRole, options)
+      await requireCurrentHumanRole(
+        principal.userId,
+        context,
+        operation.minimumRole,
+        options,
+        operationMutates(operation)
+      )
       if (!context.allowPersonalApiKeys) {
         throw new PersonalApiKeysDisabledError()
       }
@@ -432,7 +487,13 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
       return
     /** OAuth scopes and expiry were checked before loading protected context. */
     case 'oauth_access_token': {
-      await requireCurrentHumanRole(principal.userId, context, operation.minimumRole, options)
+      await requireCurrentHumanRole(
+        principal.userId,
+        context,
+        operation.minimumRole,
+        options,
+        operationMutates(operation)
+      )
       if (!context.allowPersonalApiKeys) {
         throw new PersonalApiKeysDisabledError()
       }
@@ -458,6 +519,7 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
       ) {
         throw new WorkspaceApiKeyAuthorizationError()
       }
+      await refuseRetiredWorkspaceWrite(context.workspaceId, operation, options)
       return
     case 'resource_delegated':
     case 'organization_delegated':
@@ -494,7 +556,13 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
          * person, so it must not reach what the person may not.
          */
         if (principal.serviceId === 'executor') {
-          await requireCurrentHumanRole(subject.userId, context, operation.minimumRole, options)
+          await requireCurrentHumanRole(
+            subject.userId,
+            context,
+            operation.minimumRole,
+            options,
+            operationMutates(operation)
+          )
           return
         }
         await requireCurrentHumanAccess(subject.userId, context, operation, options)
@@ -524,6 +592,7 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
        * to do, which is a policy question this exemption deliberately leaves
        * open.
        */
+      await refuseRetiredWorkspaceWrite(context.workspaceId, operation, options)
       return
     }
   }

@@ -112,6 +112,7 @@ export const admitChatTurn = defineAuthorizedChatUseCase({
   operation: defineWorkspaceOperation({
     id: 'mothership.chats.admit_turn',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'copilot.use',
     principalKinds: ['session'],

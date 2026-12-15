@@ -2247,7 +2247,7 @@ Trigger workflow when a comment is deleted from a Jira issue
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Jira using HMAC signature |
-| `jqlFilter` | string | No | Filter which comment deletions trigger this workflow using JQL. Sim does not evaluate this filter: enter the same JQL in the Jira webhook's JQL field so Jira only sends matching events. |
+| `jqlFilter` | string | No | Sim does not filter events with this. Enter the JQL in the Jira webhook's JQL field so Jira only sends matching events. |
 
 #### Output
 
@@ -2334,7 +2334,7 @@ Trigger workflow when a comment is updated on a Jira issue
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Jira using HMAC signature |
-| `jqlFilter` | string | No | Filter which comment updates trigger this workflow using JQL. Sim does not evaluate this filter: enter the same JQL in the Jira webhook's JQL field so Jira only sends matching events. |
+| `jqlFilter` | string | No | Sim does not filter events with this. Enter the JQL in the Jira webhook's JQL field so Jira only sends matching events. |
 
 #### Output
 
@@ -2421,7 +2421,7 @@ Trigger workflow when a comment is added to a Jira issue
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Jira using HMAC signature |
-| `jqlFilter` | string | No | Filter which issue comments trigger this workflow using JQL. Sim does not evaluate this filter: enter the same JQL in the Jira webhook's JQL field so Jira only sends matching events. |
+| `jqlFilter` | string | No | Sim does not filter events with this. Enter the JQL in the Jira webhook's JQL field so Jira only sends matching events. |
 
 #### Output
 
@@ -2508,7 +2508,7 @@ Trigger workflow when a new issue is created in Jira
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Jira using HMAC signature |
-| `jqlFilter` | string | No | Filter which issues trigger this workflow using JQL \(Jira Query Language\). Sim does not evaluate this filter: enter the same JQL in the Jira webhook's JQL field so Jira only sends matching events. |
+| `jqlFilter` | string | No | Sim does not filter events with this. Enter the JQL in the Jira webhook's JQL field so Jira only sends matching events. |
 
 #### Output
 
@@ -2583,7 +2583,7 @@ Trigger workflow when an issue is deleted in Jira
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Jira using HMAC signature |
-| `jqlFilter` | string | No | Filter which issue deletions trigger this workflow using JQL. Sim does not evaluate this filter: enter the same JQL in the Jira webhook's JQL field so Jira only sends matching events. |
+| `jqlFilter` | string | No | Sim does not filter events with this. Enter the JQL in the Jira webhook's JQL field so Jira only sends matching events. |
 
 #### Output
 
@@ -2658,7 +2658,7 @@ Trigger workflow when an issue is updated in Jira
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Jira using HMAC signature |
-| `jqlFilter` | string | No | Filter which issue updates trigger this workflow using JQL. Sim does not evaluate this filter: enter the same JQL in the Jira webhook's JQL field so Jira only sends matching events. |
+| `jqlFilter` | string | No | Sim does not filter events with this. Enter the JQL in the Jira webhook's JQL field so Jira only sends matching events. |
 | `fieldFilters` | string | No | Comma-separated list of Jira field names. Only trigger when one of these fields changes. Leave empty to trigger on any field change. |
 
 #### Output
@@ -3047,7 +3047,7 @@ Trigger workflow when time is logged on a Jira issue
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Jira using HMAC signature |
-| `jqlFilter` | string | No | Filter which worklog entries trigger this workflow using JQL. Sim does not evaluate this filter: enter the same JQL in the Jira webhook's JQL field so Jira only sends matching events. |
+| `jqlFilter` | string | No | Sim does not filter events with this. Enter the JQL in the Jira webhook's JQL field so Jira only sends matching events. |
 
 #### Output
 
@@ -3138,7 +3138,7 @@ Trigger workflow when a worklog entry is deleted from a Jira issue
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Jira using HMAC signature |
-| `jqlFilter` | string | No | Filter which worklog deletions trigger this workflow using JQL. Sim does not evaluate this filter: enter the same JQL in the Jira webhook's JQL field so Jira only sends matching events. |
+| `jqlFilter` | string | No | Sim does not filter events with this. Enter the JQL in the Jira webhook's JQL field so Jira only sends matching events. |
 
 #### Output
 
@@ -3229,7 +3229,7 @@ Trigger workflow when a worklog entry is updated on a Jira issue
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `webhookSecret` | string | No | Optional secret to validate webhook deliveries from Jira using HMAC signature |
-| `jqlFilter` | string | No | Filter which worklog updates trigger this workflow using JQL. Sim does not evaluate this filter: enter the same JQL in the Jira webhook's JQL field so Jira only sends matching events. |
+| `jqlFilter` | string | No | Sim does not filter events with this. Enter the JQL in the Jira webhook's JQL field so Jira only sends matching events. |
 
 #### Output
 

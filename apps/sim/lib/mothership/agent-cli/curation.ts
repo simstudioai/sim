@@ -23,7 +23,7 @@ import { getBlockOutputs } from '@/lib/workflows/blocks/outputs'
 import { inputFormatValueSchema } from '@/lib/workflows/input-format-schema'
 import { getUserPermissionConfig } from '@/ee/access-control/utils/permission-check'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
-import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
+import { resolveModelDefaults } from '@/providers/deployment-default-model'
 import { isAutoModel } from '@/providers/model-lookup'
 
 export interface CurationViewer {
@@ -79,11 +79,21 @@ async function curatePermittedBlockDetail(
 }
 
 /**
+ * What a declared default the viewer's group denies falls back to: the deployment's default for
+ * it with the group's gate applied (for Pi, the first Pi model both allow, or `''` when there is
+ * none), else the built-in default.
+ */
+function gatedFallbackDefault(declared: string, isModelUsable: (model: string) => boolean): string {
+  return resolveModelDefaults(isModelUsable)[declared] ?? DEFAULT_BLOCK_MODEL
+}
+
+/**
  * The model a new block of this viewer's actually starts on, as block creation decides it
  * (`createBlockFromParams`): the group's Agent default, then the published default unless
- * the group denies it. A field that starts on the built-in default (or on Auto, which only those
- * fields offer) takes the deployment's default for both; a block with its own default, such as
- * Pi, falls back to the built-in one, which its narrower model list supports.
+ * the group denies it. The published default is the one the deployment maps the declared
+ * default to (`resolveModelDefaults`); Auto, which only built-in-default fields offer, falls back
+ * like the built-in default. A denied default falls back as {@link gatedFallbackDefault} says, and
+ * a field left with no model the viewer may run publishes no default.
  */
 function withViewerModelDefault(
   detail: V2BlockDetail,
@@ -91,23 +101,27 @@ function withViewerModelDefault(
 ): V2BlockDetail {
   const field = detail.inputSchema.find((candidate) => candidate.id === 'model')
   if (typeof field?.defaultValue !== 'string') return detail
+  const declared = field.defaultValue
+  const isModelUsable = createModelAccessGate(config)
   const groupDefault = detail.id === 'agent' ? resolveAvailableAgentDefaultModel(config) : null
-  const startsOnBuiltInDefault =
-    field.defaultValue === DEFAULT_BLOCK_MODEL || isAutoModel(field.defaultValue)
-  const fallbackDefault = startsOnBuiltInDefault
-    ? resolveDeploymentDefaultModel()
-    : DEFAULT_BLOCK_MODEL
-  const publishedDefault =
-    field.defaultValue === DEFAULT_BLOCK_MODEL ? fallbackDefault : field.defaultValue
+  const publishedDefault = isAutoModel(declared)
+    ? declared
+    : (resolveModelDefaults()[declared] ?? declared)
   const viewerDefault =
     groupDefault ??
-    (createModelAccessGate(config)(publishedDefault) ? publishedDefault : fallbackDefault)
+    (isModelUsable(publishedDefault)
+      ? publishedDefault
+      : gatedFallbackDefault(isAutoModel(declared) ? DEFAULT_BLOCK_MODEL : declared, isModelUsable))
   if (viewerDefault === field.defaultValue) return detail
   return {
     ...detail,
-    inputSchema: detail.inputSchema.map((candidate) =>
-      candidate === field ? { ...candidate, defaultValue: viewerDefault } : candidate
-    ),
+    inputSchema: detail.inputSchema.map((candidate) => {
+      if (candidate !== field) return candidate
+      // No model the viewer may run: publish no default, so a new block starts empty.
+      return viewerDefault
+        ? { ...candidate, defaultValue: viewerDefault }
+        : omit(candidate, ['defaultValue'])
+    }),
   }
 }
 

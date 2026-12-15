@@ -564,7 +564,7 @@ test.describe('desktop tools against a live Sim', () => {
     return { page, firstUpload, callId: () => callId }
   }
 
-  test('an import that runs longer than the default tool budget still completes', async ({
+  test('an import that runs longer than the default tool budget still completes @long-import', async ({
     desktop,
   }) => {
     test.setTimeout(420_000)

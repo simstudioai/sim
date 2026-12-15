@@ -69,6 +69,7 @@ export default function LoginPage({
   microsoftAvailable,
   emailPasswordEnabled,
   ssoEnabled,
+  passwordResetAvailable,
 }: {
   githubAvailable: boolean
   googleAvailable: boolean
@@ -77,6 +78,8 @@ export default function LoginPage({
   emailPasswordEnabled: boolean
   /** Whether SAML/OIDC single sign-on is enabled for this deployment. */
   ssoEnabled: boolean
+  /** Whether the deployment can email a reset link; without an email provider it cannot. */
+  passwordResetAvailable: boolean
 }) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -371,6 +374,17 @@ export default function LoginPage({
         title='Sign-in is unavailable'
         description='Ask your admin to enable a sign-in method.'
       />
+    )
+
+  if (forgotPasswordOpen && !passwordResetAvailable)
+    return (
+      <AuthStack>
+        <AuthHeader
+          title='Password reset is unavailable'
+          description='Ask your admin to reset your password.'
+        />
+        <AuthTextLink onClick={() => setForgotPasswordOpen(false)}>Back to sign in</AuthTextLink>
+      </AuthStack>
     )
 
   if (forgotPasswordOpen)

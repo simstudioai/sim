@@ -23,6 +23,7 @@ vi.mock('@/lib/core/config/env-flags', () => ({
   isHosted: true,
   isBillingEnabled: true,
   isAccessControlEnabled: false,
+  isInboxDeploymentEntitled: false,
   isInboxEnabled: false,
   isSandboxDeploymentEntitled: false,
   isSandboxesEnabled: false,

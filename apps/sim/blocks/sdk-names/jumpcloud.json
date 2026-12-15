@@ -1,0 +1,47 @@
+{
+  "namespace": "jumpcloud",
+  "methods": {
+    "jumpcloud_activate_user": "activateUser",
+    "jumpcloud_add_group_to_application": "addGroupToApplication",
+    "jumpcloud_add_user_to_application": "addUserToApplication",
+    "jumpcloud_add_user_to_group": "addUserToGroup",
+    "jumpcloud_create_user": "createUser",
+    "jumpcloud_delete_device": "deleteDevice",
+    "jumpcloud_delete_user": "deleteUser",
+    "jumpcloud_erase_device": "eraseDevice",
+    "jumpcloud_expire_user_password": "expireUserPassword",
+    "jumpcloud_get_command_result": "getCommandResult",
+    "jumpcloud_get_device": "getDevice",
+    "jumpcloud_get_user": "getUser",
+    "jumpcloud_list_application_groups": "listApplicationGroups",
+    "jumpcloud_list_applications": "listApplications",
+    "jumpcloud_list_device_users": "listDeviceUsers",
+    "jumpcloud_list_group_members": "listGroupMembers",
+    "jumpcloud_list_user_devices": "listUserDevices",
+    "jumpcloud_list_user_groups": "listUserGroups",
+    "jumpcloud_list_user_memberships": "listUserMemberships",
+    "jumpcloud_lock_device": "lockDevice",
+    "jumpcloud_query_events": "queryEvents",
+    "jumpcloud_remove_group_from_application": "removeGroupFromApplication",
+    "jumpcloud_remove_user_from_application": "removeUserFromApplication",
+    "jumpcloud_remove_user_from_device": "removeUserFromDevice",
+    "jumpcloud_remove_user_from_group": "removeUserFromGroup",
+    "jumpcloud_resend_activation_email": "resendActivationEmail",
+    "jumpcloud_reset_user_mfa": "resetUserMfa",
+    "jumpcloud_restart_device": "restartDevice",
+    "jumpcloud_run_command": "runCommand",
+    "jumpcloud_search_command_results": "searchCommandResults",
+    "jumpcloud_search_commands": "searchCommands",
+    "jumpcloud_search_devices": "searchDevices",
+    "jumpcloud_search_users": "searchUsers",
+    "jumpcloud_shutdown_device": "shutDownDevice",
+    "jumpcloud_suspend_user": "suspendUser",
+    "jumpcloud_unlock_user": "unlockUser",
+    "jumpcloud_update_user": "updateUser"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

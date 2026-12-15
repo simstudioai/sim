@@ -53,7 +53,8 @@ export const IAMBlock: BlockConfig = {
   sunset: { status: 'legacy', replacedBy: 'iam_v2' },
   name: 'AWS IAM',
   description: 'Manage AWS IAM users, roles, policies, and groups',
-  longDescription: 'Create and manage users, roles, policies, groups, and access keys.',
+  longDescription:
+    'Create and manage users, roles, policies, groups, and access keys, and remove everything AWS requires before a user can be deleted.',
   docsLink: 'https://docs.sim.ai/integrations/iam',
   category: 'tools',
   integrationType: IntegrationType.Security,
@@ -142,6 +143,62 @@ export const IAMBlock: BlockConfig = {
           { text: 'List policies attached to user', field: 'userName', core: true },
           { text: ', under path', field: 'pathPrefix' },
         ],
+        list_groups_for_user: [{ text: 'List groups of user', field: 'userName', core: true }],
+        delete_login_profile: [
+          { text: 'Remove the console password of user', field: 'userName', core: true },
+        ],
+        list_mfa_devices: ['List MFA devices', { text: ', for user', field: 'userName' }],
+        deactivate_mfa_device: [
+          { text: 'Deactivate MFA device', field: 'serialNumber', core: true },
+          { text: 'for user', field: 'userName', core: true },
+        ],
+        delete_virtual_mfa_device: [
+          { text: 'Delete virtual MFA device', field: 'serialNumber', core: true },
+        ],
+        list_user_policies: [
+          { text: 'List inline policies of user', field: 'userName', core: true },
+        ],
+        delete_user_policy: [
+          { text: 'Delete inline policy', field: 'policyName', core: true },
+          { text: 'from user', field: 'userName', core: true },
+        ],
+        list_signing_certificates: [
+          'List signing certificates',
+          { text: ', for user', field: 'userName' },
+        ],
+        delete_signing_certificate: [
+          { text: 'Delete signing certificate', field: 'certificateId', core: true },
+          { text: 'from user', field: 'userName', core: true },
+        ],
+        list_ssh_public_keys: ['List SSH public keys', { text: ', for user', field: 'userName' }],
+        delete_ssh_public_key: [
+          { text: 'Delete SSH public key', field: 'sshPublicKeyId', core: true },
+          { text: 'from user', field: 'userName', core: true },
+        ],
+        list_service_specific_credentials: [
+          'List service-specific credentials',
+          { text: ', for user', field: 'userName' },
+          { text: ', for service', field: 'serviceName' },
+        ],
+        delete_service_specific_credential: [
+          {
+            text: 'Delete service-specific credential',
+            field: 'serviceSpecificCredentialId',
+            core: true,
+          },
+          { text: 'from user', field: 'userName', core: true },
+        ],
+        get_access_key_last_used: [
+          { text: 'Check when access key', field: 'accessKeyIdToCheck', core: true },
+          'was last used',
+        ],
+        delete_user_permissions_boundary: [
+          { text: 'Remove the permissions boundary of user', field: 'userName', core: true },
+        ],
+        list_virtual_mfa_devices: [
+          'List virtual MFA devices',
+          { text: ', with status', field: 'assignmentStatus' },
+        ],
         simulate_principal_policy: [
           { text: 'Simulate', field: 'actionNames', core: true },
           { text: 'for', field: 'policySourceArn', core: true },
@@ -180,6 +237,22 @@ export const IAMBlock: BlockConfig = {
         { label: 'List Attached Role Policies', id: 'list_attached_role_policies' },
         { label: 'List Attached User Policies', id: 'list_attached_user_policies' },
         { label: 'Simulate Principal Policy', id: 'simulate_principal_policy' },
+        { label: 'List Groups for User', id: 'list_groups_for_user' },
+        { label: 'Delete Login Profile', id: 'delete_login_profile' },
+        { label: 'List MFA Devices', id: 'list_mfa_devices' },
+        { label: 'Deactivate MFA Device', id: 'deactivate_mfa_device' },
+        { label: 'Delete Virtual MFA Device', id: 'delete_virtual_mfa_device' },
+        { label: 'List User Inline Policies', id: 'list_user_policies' },
+        { label: 'Delete User Inline Policy', id: 'delete_user_policy' },
+        { label: 'List Signing Certificates', id: 'list_signing_certificates' },
+        { label: 'Delete Signing Certificate', id: 'delete_signing_certificate' },
+        { label: 'List SSH Public Keys', id: 'list_ssh_public_keys' },
+        { label: 'Delete SSH Public Key', id: 'delete_ssh_public_key' },
+        { label: 'List Service-Specific Credentials', id: 'list_service_specific_credentials' },
+        { label: 'Delete Service-Specific Credential', id: 'delete_service_specific_credential' },
+        { label: 'Get Access Key Last Used', id: 'get_access_key_last_used' },
+        { label: 'Delete User Permissions Boundary', id: 'delete_user_permissions_boundary' },
+        { label: 'List Virtual MFA Devices', id: 'list_virtual_mfa_devices' },
       ],
       value: () => 'list_users',
     },
@@ -226,6 +299,19 @@ export const IAMBlock: BlockConfig = {
           'add_user_to_group',
           'remove_user_from_group',
           'list_attached_user_policies',
+          'list_groups_for_user',
+          'delete_login_profile',
+          'list_mfa_devices',
+          'deactivate_mfa_device',
+          'list_user_policies',
+          'delete_user_policy',
+          'list_signing_certificates',
+          'delete_signing_certificate',
+          'list_ssh_public_keys',
+          'delete_ssh_public_key',
+          'list_service_specific_credentials',
+          'delete_service_specific_credential',
+          'delete_user_permissions_boundary',
         ],
       },
       required: {
@@ -238,6 +324,15 @@ export const IAMBlock: BlockConfig = {
           'add_user_to_group',
           'remove_user_from_group',
           'list_attached_user_policies',
+          'list_groups_for_user',
+          'delete_login_profile',
+          'deactivate_mfa_device',
+          'list_user_policies',
+          'delete_user_policy',
+          'delete_signing_certificate',
+          'delete_ssh_public_key',
+          'delete_service_specific_credential',
+          'delete_user_permissions_boundary',
         ],
       },
     },
@@ -353,6 +448,99 @@ export const IAMBlock: BlockConfig = {
       value: () => 'Inactive',
       condition: { field: 'operation', value: 'update_access_key' },
       required: { field: 'operation', value: 'update_access_key' },
+    },
+    {
+      id: 'accessKeyIdToCheck',
+      title: 'Access Key ID to Check',
+      canvasNoun: 'an access key ID',
+      type: 'short-input',
+      placeholder: 'AKIA...',
+      condition: { field: 'operation', value: 'get_access_key_last_used' },
+      required: { field: 'operation', value: 'get_access_key_last_used' },
+    },
+    {
+      id: 'serialNumber',
+      title: 'MFA Device Serial Number',
+      type: 'short-input',
+      placeholder: 'arn:aws:iam::123456789012:mfa/device-name',
+      condition: {
+        field: 'operation',
+        value: ['deactivate_mfa_device', 'delete_virtual_mfa_device'],
+      },
+      required: {
+        field: 'operation',
+        value: ['deactivate_mfa_device', 'delete_virtual_mfa_device'],
+      },
+    },
+    {
+      id: 'policyName',
+      title: 'Inline Policy Name',
+      type: 'short-input',
+      placeholder: 'my-inline-policy',
+      condition: { field: 'operation', value: 'delete_user_policy' },
+      required: { field: 'operation', value: 'delete_user_policy' },
+    },
+    {
+      id: 'certificateId',
+      title: 'Signing Certificate ID',
+      type: 'short-input',
+      placeholder: 'Certificate ID from List Signing Certificates',
+      condition: { field: 'operation', value: 'delete_signing_certificate' },
+      required: { field: 'operation', value: 'delete_signing_certificate' },
+    },
+    {
+      id: 'sshPublicKeyId',
+      title: 'SSH Public Key ID',
+      type: 'short-input',
+      placeholder: 'APKA...',
+      condition: { field: 'operation', value: 'delete_ssh_public_key' },
+      required: { field: 'operation', value: 'delete_ssh_public_key' },
+    },
+    {
+      id: 'serviceSpecificCredentialId',
+      title: 'Service-Specific Credential ID',
+      type: 'short-input',
+      placeholder: 'ACCA...',
+      condition: { field: 'operation', value: 'delete_service_specific_credential' },
+      required: { field: 'operation', value: 'delete_service_specific_credential' },
+    },
+    {
+      id: 'allUsers',
+      title: 'All Users',
+      type: 'dropdown',
+      options: [
+        { label: 'No (default)', id: '' },
+        { label: 'Yes', id: 'true' },
+      ],
+      value: () => '',
+      tooltip:
+        'List the credentials of every IAM user, optionally only those for one Service Name. Leave User Name blank when this is set.',
+      condition: { field: 'operation', value: 'list_service_specific_credentials' },
+      required: false,
+      mode: 'advanced',
+    },
+    {
+      id: 'serviceName',
+      title: 'Service Name',
+      type: 'short-input',
+      placeholder: 'codecommit.amazonaws.com',
+      condition: { field: 'operation', value: 'list_service_specific_credentials' },
+      required: false,
+      mode: 'advanced',
+    },
+    {
+      id: 'assignmentStatus',
+      title: 'Assignment Status',
+      type: 'dropdown',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Assigned', id: 'Assigned' },
+        { label: 'Unassigned', id: 'Unassigned' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'list_virtual_mfa_devices' },
+      required: false,
+      mode: 'advanced',
     },
     {
       id: 'path',
@@ -523,6 +711,13 @@ export const IAMBlock: BlockConfig = {
           'list_attached_user_policies',
           'list_access_keys',
           'simulate_principal_policy',
+          'list_groups_for_user',
+          'list_mfa_devices',
+          'list_user_policies',
+          'list_signing_certificates',
+          'list_ssh_public_keys',
+          'list_service_specific_credentials',
+          'list_virtual_mfa_devices',
         ],
       },
       required: false,
@@ -544,6 +739,13 @@ export const IAMBlock: BlockConfig = {
           'list_attached_user_policies',
           'list_access_keys',
           'simulate_principal_policy',
+          'list_groups_for_user',
+          'list_mfa_devices',
+          'list_user_policies',
+          'list_signing_certificates',
+          'list_ssh_public_keys',
+          'list_service_specific_credentials',
+          'list_virtual_mfa_devices',
         ],
       },
       required: false,
@@ -576,6 +778,22 @@ export const IAMBlock: BlockConfig = {
       'iam_list_attached_role_policies',
       'iam_list_attached_user_policies',
       'iam_simulate_principal_policy',
+      'iam_list_groups_for_user',
+      'iam_delete_login_profile',
+      'iam_list_mfa_devices',
+      'iam_deactivate_mfa_device',
+      'iam_delete_virtual_mfa_device',
+      'iam_list_user_policies',
+      'iam_delete_user_policy',
+      'iam_list_signing_certificates',
+      'iam_delete_signing_certificate',
+      'iam_list_ssh_public_keys',
+      'iam_delete_ssh_public_key',
+      'iam_list_service_specific_credentials',
+      'iam_delete_service_specific_credential',
+      'iam_get_access_key_last_used',
+      'iam_delete_user_permissions_boundary',
+      'iam_list_virtual_mfa_devices',
     ],
     config: {
       tool: (params) => {
@@ -628,6 +846,38 @@ export const IAMBlock: BlockConfig = {
             return 'iam_list_attached_user_policies'
           case 'simulate_principal_policy':
             return 'iam_simulate_principal_policy'
+          case 'list_groups_for_user':
+            return 'iam_list_groups_for_user'
+          case 'delete_login_profile':
+            return 'iam_delete_login_profile'
+          case 'list_mfa_devices':
+            return 'iam_list_mfa_devices'
+          case 'deactivate_mfa_device':
+            return 'iam_deactivate_mfa_device'
+          case 'delete_virtual_mfa_device':
+            return 'iam_delete_virtual_mfa_device'
+          case 'list_user_policies':
+            return 'iam_list_user_policies'
+          case 'delete_user_policy':
+            return 'iam_delete_user_policy'
+          case 'list_signing_certificates':
+            return 'iam_list_signing_certificates'
+          case 'delete_signing_certificate':
+            return 'iam_delete_signing_certificate'
+          case 'list_ssh_public_keys':
+            return 'iam_list_ssh_public_keys'
+          case 'delete_ssh_public_key':
+            return 'iam_delete_ssh_public_key'
+          case 'list_service_specific_credentials':
+            return 'iam_list_service_specific_credentials'
+          case 'delete_service_specific_credential':
+            return 'iam_delete_service_specific_credential'
+          case 'get_access_key_last_used':
+            return 'iam_get_access_key_last_used'
+          case 'delete_user_permissions_boundary':
+            return 'iam_delete_user_permissions_boundary'
+          case 'list_virtual_mfa_devices':
+            return 'iam_list_virtual_mfa_devices'
           default:
             throw new Error(`Invalid IAM operation: ${params.operation}`)
         }
@@ -650,7 +900,8 @@ export const IAMBlock: BlockConfig = {
 
         const result: Record<string, unknown> = { ...connectionConfig }
 
-        switch (mapperOperation(params, context)) {
+        const operation = mapperOperation(params, context)
+        switch (operation) {
           case 'list_users':
           case 'list_roles':
           case 'list_groups':
@@ -665,6 +916,8 @@ export const IAMBlock: BlockConfig = {
             if (rest.userName) result.userName = rest.userName
             break
           case 'delete_user':
+          case 'delete_login_profile':
+          case 'delete_user_permissions_boundary':
             result.userName = rest.userName
             break
           case 'create_user': {
@@ -727,7 +980,17 @@ export const IAMBlock: BlockConfig = {
             if (rest.userName) result.userName = rest.userName
             break
           case 'list_access_keys':
+          case 'list_groups_for_user':
+          case 'list_user_policies':
+          case 'list_mfa_devices':
+          case 'list_signing_certificates':
+          case 'list_ssh_public_keys':
+          case 'list_service_specific_credentials':
             if (rest.userName) result.userName = rest.userName
+            if (operation === 'list_service_specific_credentials') {
+              if (rest.allUsers === true || rest.allUsers === 'true') result.allUsers = true
+              if (rest.serviceName) result.serviceName = rest.serviceName
+            }
             if (maxItems) {
               const parsed = Number.parseInt(String(maxItems), 10)
               if (!Number.isNaN(parsed)) result.maxItems = parsed
@@ -786,6 +1049,40 @@ export const IAMBlock: BlockConfig = {
             }
             if (rest.marker) result.marker = rest.marker
             break
+          case 'deactivate_mfa_device':
+            result.userName = rest.userName
+            result.serialNumber = rest.serialNumber
+            break
+          case 'delete_virtual_mfa_device':
+            result.serialNumber = rest.serialNumber
+            break
+          case 'delete_user_policy':
+            result.userName = rest.userName
+            result.policyName = rest.policyName
+            break
+          case 'delete_signing_certificate':
+            result.userName = rest.userName
+            result.certificateId = rest.certificateId
+            break
+          case 'delete_ssh_public_key':
+            result.userName = rest.userName
+            result.sshPublicKeyId = rest.sshPublicKeyId
+            break
+          case 'delete_service_specific_credential':
+            result.userName = rest.userName
+            result.serviceSpecificCredentialId = rest.serviceSpecificCredentialId
+            break
+          case 'get_access_key_last_used':
+            result.accessKeyIdToCheck = rest.accessKeyIdToCheck
+            break
+          case 'list_virtual_mfa_devices':
+            if (rest.assignmentStatus) result.assignmentStatus = rest.assignmentStatus
+            if (maxItems) {
+              const parsed = Number.parseInt(String(maxItems), 10)
+              if (!Number.isNaN(parsed)) result.maxItems = parsed
+            }
+            if (rest.marker) result.marker = rest.marker
+            break
         }
 
         return result
@@ -832,6 +1129,27 @@ export const IAMBlock: BlockConfig = {
       type: 'json',
       description:
         'Condition context keys supplied to the simulation, as a JSON array of { contextKeyName, contextKeyValues, contextKeyType }',
+    },
+    accessKeyIdToCheck: { type: 'string', description: 'Access key ID to check last use of' },
+    serialNumber: {
+      type: 'string',
+      description: 'MFA device serial number (the ARN for a virtual device)',
+    },
+    policyName: { type: 'string', description: 'Inline policy name' },
+    certificateId: { type: 'string', description: 'Signing certificate ID' },
+    sshPublicKeyId: { type: 'string', description: 'SSH public key ID' },
+    serviceSpecificCredentialId: { type: 'string', description: 'Service-specific credential ID' },
+    allUsers: {
+      type: 'string',
+      description: 'Whether to list the service-specific credentials of every user',
+    },
+    serviceName: {
+      type: 'string',
+      description: 'AWS service to list service-specific credentials for',
+    },
+    assignmentStatus: {
+      type: 'string',
+      description: 'Virtual MFA devices to list (Assigned, Unassigned, or blank for any)',
     },
   },
   outputs: {
@@ -980,6 +1298,53 @@ export const IAMBlock: BlockConfig = {
       type: 'number',
       description: 'Number of entities using the policy as a permissions boundary',
     },
+    mfaDevices: {
+      type: 'json',
+      description: 'MFA devices enabled for the user (userName, serialNumber, enableDate)',
+      condition: { field: 'operation', value: 'list_mfa_devices' },
+    },
+    policyNames: {
+      type: 'json',
+      description: 'Names of the inline policies embedded in the user',
+      condition: { field: 'operation', value: 'list_user_policies' },
+    },
+    certificates: {
+      type: 'json',
+      description: 'Signing certificates of the user (userName, certificateId, status, uploadDate)',
+      condition: { field: 'operation', value: 'list_signing_certificates' },
+    },
+    sshPublicKeys: {
+      type: 'json',
+      description: 'SSH public keys of the user (userName, sshPublicKeyId, status, uploadDate)',
+      condition: { field: 'operation', value: 'list_ssh_public_keys' },
+    },
+    serviceSpecificCredentials: {
+      type: 'json',
+      description:
+        'Service-specific credentials of the user (userName, serviceName, serviceUserName, serviceCredentialAlias, serviceSpecificCredentialId, status, createDate, expirationDate). Passwords are never returned.',
+      condition: { field: 'operation', value: 'list_service_specific_credentials' },
+    },
+    virtualMfaDevices: {
+      type: 'json',
+      description:
+        'Virtual MFA devices in the account (serialNumber, enableDate, userName, userArn); userName is null for an unassigned device',
+      condition: { field: 'operation', value: 'list_virtual_mfa_devices' },
+    },
+    lastUsedDate: {
+      type: 'string',
+      description: 'When the access key was last used; null if never used since IAM began tracking',
+      condition: { field: 'operation', value: 'get_access_key_last_used' },
+    },
+    serviceName: {
+      type: 'string',
+      description: 'Service the access key was last used with, or N/A',
+      condition: { field: 'operation', value: 'get_access_key_last_used' },
+    },
+    region: {
+      type: 'string',
+      description: 'Region the access key was last used in, or N/A',
+      condition: { field: 'operation', value: 'get_access_key_last_used' },
+    },
     evaluationResults: {
       type: 'json',
       description:
@@ -1083,6 +1448,20 @@ export const IAMBlockMeta = {
         'Create an IAM user or role, attach managed policies, and place users into groups to grant scoped access. Use for onboarding and standing up service roles.',
       content:
         '# Provision IAM Principal\n\nStand up a new IAM user or role with the right permissions.\n\n## Steps\n1. Decide whether to create a user (for a person or app) or a role (for a service or cross-account access).\n2. For a user, create the user, then add them to the relevant groups or attach the needed managed policy ARNs. For a role, create the role with a trust policy that names the allowed principal, then attach the policy ARNs.\n3. Prefer attaching existing managed policies over broad wildcards; grant only the actions required.\n4. Confirm the result by listing the attached user or role policies.\n\n## Output\nReport the created principal name and ARN and the policies now attached. Do not print any generated secret values.',
+    },
+    {
+      name: 'remove-iam-user',
+      description:
+        'Strip an IAM user of every credential, policy, and group, then delete the user. Use for offboarding, since AWS refuses Delete User while anything is still attached.',
+      content:
+        '# Remove IAM User\n\nDelete an IAM user completely. AWS rejects Delete User with a DeleteConflict while the user still has any of the items below, so remove them first.\n\n## Steps\n1. Delete the login profile to remove the console password. AWS answers NoSuchEntity when the user has no console password (common for service users); after confirming the user exists, treat that as done.\n2. List access keys and delete each one.\n3. List signing certificates, SSH public keys, and service-specific credentials, and delete each one.\n4. List MFA devices and deactivate each. Then delete the virtual ones: devices whose serial number is an ARN containing :mfa/. Passkeys and security keys are not virtual devices and need no delete.\n5. List the user inline policies and delete each; list attached user policies and detach each.\n6. List groups for the user and remove the user from each group.\n7. Delete the user.\n\n## Output\nReport the user and everything removed at each step. If Delete User still fails, quote the conflict AWS names and remove that item.',
+    },
+    {
+      name: 'find-unused-access-keys',
+      description:
+        'Find IAM access keys that have not been used recently and deactivate them. Use for credential hygiene reviews.',
+      content:
+        '# Find Unused Access Keys\n\nLocate stale long-term credentials.\n\n## Steps\n1. List users, then list the access keys of each user.\n2. For each key, get access key last used. A key with no last-used date has not been used since IAM began tracking.\n3. Flag keys unused past your threshold, and deactivate them by updating their status to Inactive before any deletion.\n\n## Output\nA table of user, key ID, status, created date, and last used date and service, with the keys that were deactivated.',
     },
     {
       name: 'rotate-access-keys',

@@ -196,8 +196,59 @@ it('pages through a large org once each, and rejects a cursor minted for another
   )
 })
 
-it('reports how many synced people have no manager in the directory', async () => {
+it('reports how many synced people have no manager and lead no one', async () => {
+  const id = () => generateId()
+  // A synced leader whose only report is a native member, matched to their account by email.
+  const [soloEntry, soloUser, soloMember, soloReportUser, soloReport] = [
+    id(),
+    id(),
+    id(),
+    id(),
+    id(),
+  ]
+  // A synced person whose only report is a stale profile link from Blake Vice, whom the directory
+  // places under the chief: the chart follows the directory, so this person leads no one.
+  const [staleEntry, staleUser, staleMember] = [id(), id(), id()]
+  users.push(soloUser, soloReportUser, staleUser)
+  const now = new Date()
+  await db.insert(user).values(
+    [
+      [soloUser, email(soloEntry)],
+      [soloReportUser, email(soloReportUser)],
+      [staleUser, email(staleEntry)],
+    ].map(([userId, address]) => ({
+      id: userId,
+      name: 'Count fixture',
+      email: address,
+      emailVerified: true,
+      createdAt: now,
+      updatedAt: now,
+    }))
+  )
+  await db.insert(member).values([
+    { id: soloMember, organizationId, userId: soloUser, role: 'member' },
+    { id: soloReport, organizationId, userId: soloReportUser, role: 'member' },
+    { id: staleMember, organizationId, userId: staleUser, role: 'member' },
+  ])
+  await db.insert(memberProfile).values([
+    { memberId: soloReport, managerMemberId: soloMember },
+    { memberId: viceMember, managerMemberId: staleMember },
+  ])
+  await db.insert(peopleDirectoryEntry).values(
+    [
+      [soloEntry, 'Solo Lead'],
+      [staleEntry, 'Stale Lead'],
+    ].map(([entryId, name]) => ({
+      id: entryId,
+      organizationId,
+      source: 'okta' as const,
+      externalId: entryId,
+      email: email(entryId),
+      name,
+    }))
+  )
   const { sync } = await getPeopleSync.execute({ principal, input: { organizationId } })
-  // The chief, the depth chain's head, the wide org's root, and a report whose manager left.
-  expect(sync?.peopleWithoutManager).toBe(4)
+  // The report whose manager left and the stale leader. The chief, the depth chain's head, the
+  // wide org's root and the solo leader lead someone, so they are not counted.
+  expect(sync?.peopleWithoutManager).toBe(2)
 })

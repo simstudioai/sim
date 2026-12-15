@@ -30,8 +30,12 @@ vi.mock('@/lib/workspaces/create', () => ({
   listWorkspacesEnsuringDefault: mockListWorkspacesEnsuringDefault,
 }))
 
+vi.mock('@/lib/workspaces/member-workspaces/provision', () => ({
+  ensureViewerMemberWorkspace: vi.fn().mockResolvedValue(false),
+}))
+
 vi.mock('@/lib/workspaces/list', () => ({
-  listWorkspacesForViewer: vi.fn(),
+  listWorkspacesForViewer: vi.fn().mockResolvedValue({ workspaces: [] }),
 }))
 
 vi.mock('@/lib/posthog/server', () => posthogServerMock)

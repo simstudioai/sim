@@ -80,7 +80,7 @@ describe('fork lock ordering in PostgreSQL', () => {
     // Exactly the tables `lockForkRevision` locks, so the production helper runs unmodified.
     await setup.unsafe(`
       SET search_path TO ${testSchema};
-      CREATE TABLE workspace (id text PRIMARY KEY, updated_at timestamp DEFAULT now());
+      CREATE TABLE workspace (id text PRIMARY KEY, updated_at timestamp DEFAULT now(), retired_at timestamp);
       CREATE TABLE workflow (id text PRIMARY KEY, workspace_id text);
       CREATE TABLE workflow_blocks (id text PRIMARY KEY, workflow_id text);
       CREATE TABLE workflow_edges (id text PRIMARY KEY, workflow_id text);

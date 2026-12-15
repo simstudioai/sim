@@ -15,6 +15,7 @@ import type { DeletedTableRow } from '@/lib/table/rows/ordering'
 import { withLockedTable } from '@/lib/table/service'
 import { fireTableTrigger } from '@/lib/table/trigger'
 import type { RowData, TableSchema } from '@/lib/table/types'
+import { workspaceNotRetired } from '@/lib/workspaces/retirement/state'
 
 const logger = createLogger('CleanupTableRowTtl')
 const cleanupDb = dbFor('cleanup')
@@ -72,6 +73,7 @@ async function listExpiredTtlTables(nowUtc: string): Promise<ExpiredTtlTableRef[
     FROM ${userTableDefinitions}
     WHERE ${userTableDefinitions.archivedAt} IS NULL
       AND ${userTableDefinitions.deleteLocked} = false
+      AND ${workspaceNotRetired(userTableDefinitions.workspaceId)}
       AND EXISTS (
         SELECT 1
         FROM jsonb_array_elements(
@@ -160,6 +162,7 @@ async function deleteExpiredTableRowBatch(
       FROM ${userTableRows} AS table_row
       WHERE table_row.table_id = ${tableId}
         AND table_row.workspace_id = ${workspaceId}
+        AND ${workspaceNotRetired(sql`table_row.workspace_id`)}
         ${
           after
             ? sql`AND (table_row.created_at, table_row.id) > (${after.createdAt}::timestamp, ${after.id})`

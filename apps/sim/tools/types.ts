@@ -151,6 +151,8 @@ export interface OAuthConfig {
   personalTokenSupported?: false
   /** Restricts execution to one stored credential kind after authorized token resolution. */
   credentialKind?: 'oauth' | 'service-account'
+  /** What to tell a caller whose credential `credentialKind` refuses: which credential to select instead. */
+  credentialKindHint?: string
   /** Retry one rejected internal operation after re-authorizing its saved credential. */
   retryOnUnauthorized?: boolean
   /**

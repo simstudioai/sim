@@ -1,6 +1,12 @@
+import { isRecordLike } from '@sim/utils/object'
 import type { NormalizedBlockOutput, StreamingExecution } from '@/executor/types'
 import type { AgentStreamEvent, AgentStreamFormat } from '@/providers/stream-events'
 import type { TimeSegment } from '@/providers/types'
+
+/** Whether a provider result is a {@link StreamingExecution} rather than a settled response. */
+export function isStreamingExecution(value: unknown): value is StreamingExecution {
+  return isRecordLike(value) && 'stream' in value && 'execution' in value
+}
 
 /**
  * Provider-agnostic assembly of the {@link StreamingExecution} object that every

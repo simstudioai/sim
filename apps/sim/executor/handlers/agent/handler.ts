@@ -13,7 +13,7 @@ import {
 import { NonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
 import { readAvailableCustomToolsByIdsAsExecutor } from '@/lib/internal/custom-tools/read-available-by-id-or-title'
 import { resolveExecutorFileMaterializationContext } from '@/lib/internal/file/materialization-context'
-import { discoverMcpServerToolsAsExecutor } from '@/lib/internal/mcp/discover-tools'
+import { discoverMcpToolsForOperation } from '@/lib/internal/mcp/discover-tools'
 import {
   readWorkflowInputFieldsForTool,
   readWorkflowMetadataForTool,
@@ -691,7 +691,7 @@ export class AgentBlockHandler implements BlockHandler {
             findUnreadableUserAttachment(candidate.model, messagesWithInputFiles) !== null
         )
       ) {
-        throw new Error(unreadableAttachment)
+        throw new NonRetryableExecutionError(unreadableAttachment)
       }
       /**
        * The primary hydrates before the registries settle and fork, as it always
@@ -1415,7 +1415,7 @@ export class AgentBlockHandler implements BlockHandler {
       entry: IndexedToolInput
     ) => ProviderToolConfig | null
   ): Promise<Array<ProviderToolConfig | null>> {
-    const byServer = new Map<string, Awaited<ReturnType<typeof discoverMcpServerToolsAsExecutor>>>()
+    const byServer = new Map<string, Awaited<ReturnType<typeof discoverMcpToolsForOperation>>>()
     const results: Array<ProviderToolConfig | null> = []
     for (const entry of mcpTools) {
       const { serverId, toolName } = resolveMcpToolBinding(entry.tool)
@@ -1474,7 +1474,7 @@ export class AgentBlockHandler implements BlockHandler {
       throw new Error('workflowId is required for MCP tool discovery')
     }
 
-    return discoverMcpServerToolsAsExecutor({
+    return discoverMcpToolsForOperation({
       workspaceId: ctx.workspaceId,
       context: {
         workflowId: ctx.workflowId,
@@ -1491,7 +1491,7 @@ export class AgentBlockHandler implements BlockHandler {
 
   private async createMcpToolFromDiscoveredData(
     tool: ToolInput,
-    mcpTool: Awaited<ReturnType<typeof discoverMcpServerToolsAsExecutor>>[number],
+    mcpTool: Awaited<ReturnType<typeof discoverMcpToolsForOperation>>[number],
     serverId: string
   ): Promise<ProviderToolConfig> {
     const { toolName } = resolveMcpToolBinding(tool)

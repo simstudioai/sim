@@ -1,7 +1,12 @@
 import { IdentityCenterIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, toolCallArg, withSavedCredential } from '@/blocks/utils'
+import {
+  blockFieldOrToolArg,
+  mapperOperation,
+  toolCallArg,
+  withSavedCredential,
+} from '@/blocks/utils'
 
 export const IdentityCenterBlock: BlockConfig = {
   type: 'identity_center',
@@ -10,7 +15,7 @@ export const IdentityCenterBlock: BlockConfig = {
   name: 'AWS Identity Center',
   description: 'Manage account access in AWS IAM Identity Center',
   longDescription:
-    'Assign and revoke access to AWS accounts via IAM Identity Center (SSO). Assign permission sets to users or groups, look up users by email, and list accounts and permission sets for access request workflows.',
+    'Assign and revoke access to AWS accounts via IAM Identity Center (SSO). Assign permission sets to users or groups, create and delete users, add and remove group members, look up users by email, and list accounts and permission sets for access request workflows.',
   docsLink: 'https://docs.sim.ai/integrations/identity_center',
   category: 'tools',
   integrationType: IntegrationType.Security,
@@ -54,6 +59,22 @@ export const IdentityCenterBlock: BlockConfig = {
         list_group_memberships: [
           { text: 'List the members of group', field: 'groupId', core: true },
         ],
+        list_users: ['List Identity Store users', { text: 'in', field: 'identityStoreId' }],
+        create_user: [
+          { text: 'Create user', field: 'userName', core: true },
+          { text: 'named', field: 'userDisplayName' },
+        ],
+        delete_user: [{ text: 'Delete the user with ID', field: 'userId', core: true }],
+        create_group_membership: [
+          { text: 'Add user', field: 'userId', core: true },
+          { text: 'to group', field: 'groupId', core: true },
+        ],
+        delete_group_membership: [
+          { text: 'Remove group membership', field: 'membershipId', core: true },
+        ],
+        list_group_memberships_for_member: [
+          { text: 'List the groups of user', field: 'userId', core: true },
+        ],
       },
     },
   },
@@ -80,6 +101,12 @@ export const IdentityCenterBlock: BlockConfig = {
         { label: 'Check Assignment Deletion Status', id: 'check_assignment_deletion_status' },
         { label: 'List Account Assignments For Principal', id: 'list_account_assignments' },
         { label: 'List Assignments For Account', id: 'list_assignments_for_account' },
+        { label: 'List Users', id: 'list_users' },
+        { label: 'Create User', id: 'create_user' },
+        { label: 'Delete User', id: 'delete_user' },
+        { label: 'Add User to Group', id: 'create_group_membership' },
+        { label: 'Remove User from Group', id: 'delete_group_membership' },
+        { label: 'List Group Memberships For User', id: 'list_group_memberships_for_member' },
       ],
       value: () => 'list_instances',
     },
@@ -123,6 +150,12 @@ export const IdentityCenterBlock: BlockConfig = {
           'describe_group',
           'list_groups',
           'list_group_memberships',
+          'list_users',
+          'create_user',
+          'delete_user',
+          'create_group_membership',
+          'delete_group_membership',
+          'list_group_memberships_for_member',
         ],
         not: true,
       },
@@ -138,6 +171,12 @@ export const IdentityCenterBlock: BlockConfig = {
           'describe_group',
           'list_groups',
           'list_group_memberships',
+          'list_users',
+          'create_user',
+          'delete_user',
+          'create_group_membership',
+          'delete_group_membership',
+          'list_group_memberships_for_member',
         ],
         not: true,
       },
@@ -156,6 +195,12 @@ export const IdentityCenterBlock: BlockConfig = {
           'describe_user',
           'describe_group',
           'list_group_memberships',
+          'list_users',
+          'create_user',
+          'delete_user',
+          'create_group_membership',
+          'delete_group_membership',
+          'list_group_memberships_for_member',
         ],
       },
       required: {
@@ -167,6 +212,12 @@ export const IdentityCenterBlock: BlockConfig = {
           'describe_user',
           'describe_group',
           'list_group_memberships',
+          'list_users',
+          'create_user',
+          'delete_user',
+          'create_group_membership',
+          'delete_group_membership',
+          'list_group_memberships_for_member',
         ],
       },
     },
@@ -175,7 +226,7 @@ export const IdentityCenterBlock: BlockConfig = {
       title: 'Email Address',
       type: 'short-input',
       placeholder: 'user@example.com',
-      condition: { field: 'operation', value: 'get_user' },
+      condition: { field: 'operation', value: ['get_user', 'create_user'] },
       required: { field: 'operation', value: 'get_user' },
     },
     {
@@ -191,16 +242,87 @@ export const IdentityCenterBlock: BlockConfig = {
       title: 'User ID',
       type: 'short-input',
       placeholder: 'Identity Store user ID',
-      condition: { field: 'operation', value: 'describe_user' },
-      required: { field: 'operation', value: 'describe_user' },
+      condition: {
+        field: 'operation',
+        value: [
+          'describe_user',
+          'delete_user',
+          'create_group_membership',
+          'list_group_memberships_for_member',
+        ],
+      },
+      required: {
+        field: 'operation',
+        value: [
+          'describe_user',
+          'delete_user',
+          'create_group_membership',
+          'list_group_memberships_for_member',
+        ],
+      },
     },
     {
       id: 'groupId',
       title: 'Group ID',
       type: 'short-input',
       placeholder: 'Identity Store group ID',
-      condition: { field: 'operation', value: ['describe_group', 'list_group_memberships'] },
-      required: { field: 'operation', value: ['describe_group', 'list_group_memberships'] },
+      condition: {
+        field: 'operation',
+        value: ['describe_group', 'list_group_memberships', 'create_group_membership'],
+      },
+      required: {
+        field: 'operation',
+        value: ['describe_group', 'list_group_memberships', 'create_group_membership'],
+      },
+    },
+    {
+      id: 'membershipId',
+      title: 'Membership ID',
+      type: 'short-input',
+      placeholder: 'Membership ID from List Group Memberships For User',
+      condition: { field: 'operation', value: 'delete_group_membership' },
+      required: { field: 'operation', value: 'delete_group_membership' },
+    },
+    {
+      id: 'userName',
+      title: 'User Name',
+      type: 'short-input',
+      placeholder: 'jane.doe',
+      condition: { field: 'operation', value: 'create_user' },
+      required: { field: 'operation', value: 'create_user' },
+    },
+    {
+      id: 'userDisplayName',
+      title: 'Display Name',
+      type: 'short-input',
+      placeholder: 'Jane Doe',
+      condition: { field: 'operation', value: 'create_user' },
+      required: { field: 'operation', value: 'create_user' },
+    },
+    {
+      id: 'givenName',
+      title: 'Given Name',
+      type: 'short-input',
+      placeholder: 'Jane',
+      condition: { field: 'operation', value: 'create_user' },
+      required: { field: 'operation', value: 'create_user' },
+    },
+    {
+      id: 'familyName',
+      title: 'Family Name',
+      type: 'short-input',
+      placeholder: 'Doe',
+      condition: { field: 'operation', value: 'create_user' },
+      required: { field: 'operation', value: 'create_user' },
+    },
+    {
+      id: 'title',
+      title: 'Job Title',
+      type: 'short-input',
+      placeholder: 'Software Engineer',
+      condition: { field: 'operation', value: 'create_user' },
+      required: false,
+      mode: 'advanced',
     },
     {
       id: 'accountId',
@@ -334,6 +456,8 @@ export const IdentityCenterBlock: BlockConfig = {
           'list_assignments_for_account',
           'list_groups',
           'list_group_memberships',
+          'list_users',
+          'list_group_memberships_for_member',
         ],
       },
       required: false,
@@ -354,6 +478,8 @@ export const IdentityCenterBlock: BlockConfig = {
           'list_assignments_for_account',
           'list_groups',
           'list_group_memberships',
+          'list_users',
+          'list_group_memberships_for_member',
         ],
       },
       required: false,
@@ -378,6 +504,12 @@ export const IdentityCenterBlock: BlockConfig = {
       'identity_center_check_assignment_deletion_status',
       'identity_center_list_account_assignments',
       'identity_center_list_assignments_for_account',
+      'identity_center_list_users',
+      'identity_center_create_user',
+      'identity_center_delete_user',
+      'identity_center_create_group_membership',
+      'identity_center_delete_group_membership',
+      'identity_center_list_group_memberships_for_member',
     ],
     config: {
       tool: (params) => {
@@ -414,6 +546,18 @@ export const IdentityCenterBlock: BlockConfig = {
             return 'identity_center_list_account_assignments'
           case 'list_assignments_for_account':
             return 'identity_center_list_assignments_for_account'
+          case 'list_users':
+            return 'identity_center_list_users'
+          case 'create_user':
+            return 'identity_center_create_user'
+          case 'delete_user':
+            return 'identity_center_delete_user'
+          case 'create_group_membership':
+            return 'identity_center_create_group_membership'
+          case 'delete_group_membership':
+            return 'identity_center_delete_group_membership'
+          case 'list_group_memberships_for_member':
+            return 'identity_center_list_group_memberships_for_member'
           default:
             throw new Error(`Invalid Identity Center operation: ${params.operation}`)
         }
@@ -460,6 +604,7 @@ export const IdentityCenterBlock: BlockConfig = {
             result.email = rest.email
             break
           case 'describe_user':
+          case 'delete_user':
             result.identityStoreId = rest.identityStoreId
             result.userId = rest.userId
             break
@@ -481,6 +626,7 @@ export const IdentityCenterBlock: BlockConfig = {
             if (rest.nextToken) result.nextToken = rest.nextToken
             break
           case 'list_groups':
+          case 'list_users':
             result.identityStoreId = rest.identityStoreId
             if (maxResults) {
               const parsed = Number.parseInt(String(maxResults), 10)
@@ -523,6 +669,37 @@ export const IdentityCenterBlock: BlockConfig = {
             }
             if (rest.nextToken) result.nextToken = rest.nextToken
             break
+          case 'list_group_memberships_for_member':
+            result.identityStoreId = rest.identityStoreId
+            result.userId = rest.userId
+            if (maxResults) {
+              const parsed = Number.parseInt(String(maxResults), 10)
+              if (!Number.isNaN(parsed)) result.maxResults = parsed
+            }
+            if (rest.nextToken) result.nextToken = rest.nextToken
+            break
+          case 'create_user':
+            result.identityStoreId = rest.identityStoreId
+            result.userName = rest.userName
+            result.displayName = blockFieldOrToolArg(
+              context,
+              rest.userDisplayName,
+              rest.displayName
+            )
+            result.givenName = rest.givenName
+            result.familyName = rest.familyName
+            result.email = rest.email || undefined
+            result.title = rest.title || undefined
+            break
+          case 'create_group_membership':
+            result.identityStoreId = rest.identityStoreId
+            result.groupId = rest.groupId
+            result.userId = rest.userId
+            break
+          case 'delete_group_membership':
+            result.identityStoreId = rest.identityStoreId
+            result.membershipId = rest.membershipId
+            break
         }
 
         return result
@@ -536,8 +713,16 @@ export const IdentityCenterBlock: BlockConfig = {
     secretAccessKey: { type: 'string', description: 'AWS secret access key' },
     instanceArn: { type: 'string', description: 'Identity Center instance ARN' },
     identityStoreId: { type: 'string', description: 'Identity Store ID' },
-    email: { type: 'string', description: 'User email address' },
-    displayName: { type: 'string', description: 'Group display name' },
+    email: {
+      type: 'string',
+      description:
+        'User email address (the lookup key for get_user, the primary email for create_user)',
+    },
+    displayName: {
+      type: 'string',
+      description:
+        'Group display name (Get Group), or the new user display name on Create User tool calls',
+    },
     accountId: { type: 'string', description: 'AWS account ID' },
     permissionSetArn: { type: 'string', description: 'Permission set ARN' },
     principalType: { type: 'string', description: 'Principal type: USER or GROUP' },
@@ -554,6 +739,12 @@ export const IdentityCenterBlock: BlockConfig = {
       description: 'Maximum number of results to return (1-100; List Accounts allows at most 20)',
     },
     nextToken: { type: 'string', description: 'Pagination token from previous request' },
+    membershipId: { type: 'string', description: 'Identity Store group membership ID' },
+    userName: { type: 'string', description: 'User name for a new Identity Store user' },
+    userDisplayName: { type: 'string', description: 'Display name for a new user' },
+    givenName: { type: 'string', description: 'Given (first) name for a new user' },
+    familyName: { type: 'string', description: 'Family (last) name for a new user' },
+    title: { type: 'string', description: 'Job title for a new user' },
   },
   outputs: {
     message: { type: 'string', description: 'Operation status message' },
@@ -578,6 +769,22 @@ export const IdentityCenterBlock: BlockConfig = {
     memberships: {
       type: 'json',
       description: 'List of group memberships (membershipId, groupId, userId)',
+    },
+    users: {
+      type: 'json',
+      description:
+        'List of Identity Store users (userId, userName, displayName, email, givenName, familyName, userStatus, title, externalIds)',
+      condition: { field: 'operation', value: 'list_users' },
+    },
+    membershipId: {
+      type: 'string',
+      description: 'ID of the group membership created by Add User to Group',
+      condition: { field: 'operation', value: 'create_group_membership' },
+    },
+    identityStoreId: {
+      type: 'string',
+      description: 'Identity Store ID',
+      condition: { field: 'operation', value: ['create_user', 'create_group_membership'] },
     },
     userId: { type: 'string', description: 'Identity Store user ID (use as principalId)' },
     userName: { type: 'string', description: 'Username in the Identity Store' },
@@ -707,6 +914,13 @@ export const IdentityCenterBlockMeta = {
         'Remove a permission set assignment from a user or group in Identity Center and confirm deletion. Use to wind down temporary or expired access.',
       content:
         '# Revoke Access\n\nRemove an account assignment to revoke access.\n\n## Steps\n1. List account assignments for principal to confirm the principal currently holds the permission set on the account.\n2. Delete the account assignment for that principal, permission set, and account.\n3. Poll check assignment deletion status until it reports SUCCEEDED.\n4. Re-list assignments to verify the grant is gone.\n\n## Output\nConfirm what was revoked and the final deletion status. Note if the assignment did not exist.',
+    },
+    {
+      name: 'offboard-identity-center-user',
+      description:
+        'Remove a departing user from every Identity Center group and account assignment, then delete the user. Use for offboarding when Identity Center is the user directory.',
+      content:
+        '# Offboard Identity Center User\n\nRemove a user and all of their AWS access.\n\n## Steps\n1. Get the user by email to find the user ID.\n2. List group memberships for the user, and remove the user from each group by its membership ID.\n3. List account assignments for the user as principal, delete each, and poll check assignment deletion status until it reports SUCCEEDED.\n4. If access must end now, revoke the active sessions of the user in the Identity Center console before deleting; they cannot be revoked there afterwards.\n5. Delete the user.\n\n## Output\nReport the groups and assignments removed and confirm the user was deleted. Note that a session already open can keep working until it ends. If users are synced from an external identity provider, remove the user there too; a later SCIM sync may not correct the difference.',
     },
     {
       name: 'access-audit-report',

@@ -6,7 +6,7 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, isNull } from 'drizzle-orm'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import { PlatformEvents } from '@/lib/core/telemetry'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { createProjectRecord } from '@/lib/projects/membership'
 import { buildDefaultWorkflowArtifacts } from '@/lib/workflows/defaults'
 import { insertNewWorkflowRow } from '@/lib/workflows/persistence/new-workflow-row'
@@ -27,6 +27,7 @@ export const WORKSPACE_USER_FK_CONSTRAINTS = new Set([
   'project_owner_id_user_id_fk',
   'workspace_owner_id_user_id_fk',
   'workspace_billed_account_user_id_user_id_fk',
+  'workspace_member_user_id_user_id_fk',
 ])
 
 const logger = createLogger('WorkspaceCreate')
@@ -82,9 +83,30 @@ export interface TransactionalCreateWorkspaceParams extends CreateWorkspaceParam
    * Required rather than optional: the `workspace.create` capability is enforced
    * under that organization's permission-group lock inside this transaction, and
    * a silently-omitted value would skip the gate rather than fail to compile.
+   * Not read with an {@link organizationGrant}, which the capability does not govern.
    */
   governingPermissionGroupOrganizationId: string | null
+  /** The organization authorizes this creation for `userId`, in place of their role. */
+  organizationGrant?: OrganizationWorkspaceGrant
 }
+
+/**
+ * How an organization authorizes a workspace for one of its members, in place of their role and
+ * the `workspace.create` capability.
+ */
+type OrganizationWorkspaceGrant =
+  /**
+   * The member's own workspace, from the organization's setting. The organization owner gets no
+   * explicit grant: their role already makes them an admin of every organization workspace.
+   */
+  | { kind: 'member' }
+  /** Created by the organization through its API; only its owners and admins delete it. */
+  | {
+      kind: 'managed'
+      externalRef: string | null
+      /** Hash of the creating request, kept only with an `externalRef`, the one thing that replays it. */
+      requestFingerprint: string | null
+    }
 
 /**
  * Canonical transaction-enlisted workspace creation primitive.
@@ -108,8 +130,11 @@ export async function createWorkspaceWithProjectInTransaction(
     workspaceMode,
     billedAccountUserId,
     governingPermissionGroupOrganizationId,
+    organizationGrant,
   }: TransactionalCreateWorkspaceParams & { projectName?: string }
 ): Promise<{ projectId: string; workspace: CreatedWorkspace }> {
+  const memberWorkspace = organizationGrant?.kind === 'member'
+  const managed = organizationGrant?.kind === 'managed' ? organizationGrant : null
   const workspaceId = generateId()
   const workflowId = generateId()
   const now = new Date()
@@ -119,7 +144,10 @@ export async function createWorkspaceWithProjectInTransaction(
     userId,
     organizationId,
     observedOrganizationId,
-    governingPermissionGroupOrganizationId,
+    governingPermissionGroupOrganizationId: organizationGrant
+      ? null
+      : governingPermissionGroupOrganizationId,
+    grant: organizationGrant?.kind,
   })
   const committedBilledAccountUserId =
     workspaceMode === WORKSPACE_MODE.ORGANIZATION
@@ -142,6 +170,10 @@ export async function createWorkspaceWithProjectInTransaction(
     workspaceMode,
     billedAccountUserId: committedBilledAccountUserId,
     allowPersonalApiKeys: true,
+    memberUserId: memberWorkspace ? userId : null,
+    managedByOrganization: managed !== null,
+    externalRef: managed?.externalRef ?? null,
+    externalRequestFingerprint: managed?.requestFingerprint ?? null,
     createdAt: now,
     updatedAt: now,
   })
@@ -157,7 +189,11 @@ export async function createWorkspaceWithProjectInTransaction(
       updatedAt: now,
     },
   ]
-  if (workspaceMode === WORKSPACE_MODE.ORGANIZATION && committedBilledAccountUserId !== userId) {
+  if (
+    workspaceMode === WORKSPACE_MODE.ORGANIZATION &&
+    committedBilledAccountUserId !== userId &&
+    !memberWorkspace
+  ) {
     permissionRows.push({
       id: generateId(),
       entityType: 'workspace' as const,
@@ -289,7 +325,8 @@ export async function createWorkspace(params: CreateWorkspaceParams) {
   }
 }
 
-function defaultWorkspaceName(userName: string | null | undefined): string {
+/** Initial name of a workspace Sim creates on a person's behalf. */
+export function defaultWorkspaceName(userName: string | null | undefined): string {
   const firstName = userName?.split(' ')[0] || null
   return firstName ? `${firstName}'s Workspace` : 'My Workspace'
 }
@@ -321,6 +358,18 @@ export async function createDefaultPersonalWorkspaceInTransaction(
     billedAccountUserId: params.userId,
     governingPermissionGroupOrganizationId: null,
   })
+}
+
+/** Moves the workflows the user made before workspaces existed into their first workspace. */
+export async function adoptWorkspacelessWorkflows(
+  userId: string,
+  workspaceId: string,
+  executor: DbOrTx = db
+): Promise<void> {
+  await executor
+    .update(workflow)
+    .set({ workspaceId, updatedAt: new Date() })
+    .where(and(eq(workflow.userId, userId), isNull(workflow.workspaceId)))
 }
 
 /** Whether the user holds a permission on a workspace that is not archived. */
@@ -380,10 +429,7 @@ export async function listWorkspacesEnsuringDefault({
         governingPermissionGroupOrganizationId:
           creationPolicy.governingPermissionGroupOrganizationId,
       })
-      await tx
-        .update(workflow)
-        .set({ workspaceId: defaultWorkspace.id, updatedAt: new Date() })
-        .where(and(eq(workflow.userId, userId), isNull(workflow.workspaceId)))
+      await adoptWorkspacelessWorkflows(userId, defaultWorkspace.id, tx)
       return defaultWorkspace
     })
     if (created) {

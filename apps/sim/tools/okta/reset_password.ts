@@ -44,6 +44,12 @@ export const oktaResetPasswordTool: ToolConfig<OktaResetPasswordParams, OktaRese
         description:
           'Send password reset email to the user. Okta requires this parameter and declares no default of its own; leaving it blank sends the email',
       },
+      revokeSessions: {
+        type: 'boolean',
+        required: false,
+        visibility: 'user-or-llm',
+        description: 'Also sign the user out of every existing session (default: false)',
+      },
     },
 
     request: {
@@ -51,7 +57,8 @@ export const oktaResetPasswordTool: ToolConfig<OktaResetPasswordParams, OktaRese
         const domain = validateOktaDomain(params.domain)
         const sendEmail =
           params.sendEmail === undefined ? true : isOktaFlagEnabled(params.sendEmail)
-        return `https://${domain}/api/v1/users/${safeUrlPathSegment(params.userId, 'userId')}/lifecycle/reset_password?sendEmail=${sendEmail}`
+        const revokeSessions = isOktaFlagEnabled(params.revokeSessions)
+        return `https://${domain}/api/v1/users/${safeUrlPathSegment(params.userId, 'userId')}/lifecycle/reset_password?sendEmail=${sendEmail}${revokeSessions ? '&revokeSessions=true' : ''}`
       },
       method: 'POST',
       headers: (params) => oktaHeaders(params.apiKey),

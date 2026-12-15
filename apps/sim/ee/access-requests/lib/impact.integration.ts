@@ -14,14 +14,14 @@ async function createFixture() {
   await client.unsafe(`CREATE SCHEMA "${schema}"`)
   await client.unsafe(`SET search_path TO "${schema}"`)
   await client.unsafe(`
-    CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text, archived_at timestamp);
+    CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text, archived_at timestamp, retired_at timestamp);
     CREATE TABLE permission_group (id text PRIMARY KEY, organization_id text, is_default boolean, updated_at timestamp, membership_mode text, created_at timestamp DEFAULT now());
     CREATE TABLE permissions (id text PRIMARY KEY, user_id text, entity_id text, entity_type text, permission_type text, updated_at timestamp);
     CREATE TABLE member (id text PRIMARY KEY, user_id text, organization_id text, role text);
     CREATE TABLE permission_group_member (id text PRIMARY KEY, organization_id text, permission_group_id text, user_id text);
     CREATE TABLE permission_group_workspace (id text PRIMARY KEY, organization_id text, permission_group_id text, workspace_id text);
     INSERT INTO permission_group VALUES ('group', 'org', false, now(), 'explicit');
-    INSERT INTO workspace VALUES ('one', 'One', 'org', null), ('two', 'Two', 'org', null), ('foreign', 'Foreign', 'another-org', null);
+    INSERT INTO workspace (id, name, organization_id, archived_at) VALUES ('one', 'One', 'org', null), ('two', 'Two', 'org', null), ('foreign', 'Foreign', 'another-org', null);
     INSERT INTO permission_group_workspace VALUES ('scope', 'org', 'group', 'one');
     INSERT INTO member VALUES ('m1', 'admin', 'org', 'admin'), ('m2', 'member', 'org', 'member'), ('m3', 'outside', 'another-org', 'admin');
     INSERT INTO permissions VALUES ('p1', 'admin', 'one', 'workspace', 'read', now()), ('p2', 'guest', 'one', 'workspace', 'read', now()), ('p3', 'guest', 'two', 'workspace', 'read', now()), ('p4', 'outside', 'foreign', 'workspace', 'read', now());
@@ -157,7 +157,7 @@ describe('access request impact on PostgreSQL', () => {
       await fixture.client`UPDATE workspace SET name = 'Renamed' WHERE id = 'one'`
       const renamed = await load()
       expect(renamed.revision).not.toBe(promoted.revision)
-      await fixture.client`INSERT INTO workspace SELECT 'ws-' || n, 'Workspace ' || n, 'org', null FROM generate_series(1, 150) n`
+      await fixture.client`INSERT INTO workspace (id, name, organization_id, archived_at) SELECT 'ws-' || n, 'Workspace ' || n, 'org', null FROM generate_series(1, 150) n`
       await fixture.client`UPDATE permission_group SET is_default = true WHERE id = 'group'`
       const large = await load()
       expect(large.impact.workspaceCount).toBe(152)

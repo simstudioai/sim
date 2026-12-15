@@ -22,6 +22,7 @@ export const changeChatResources = defineAuthorizedChatUseCase({
   operation: defineWorkspaceOperation({
     id: 'mothership.chats.change_resources',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'none',
     principalKinds: ['session'],

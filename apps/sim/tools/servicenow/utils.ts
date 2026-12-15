@@ -1,12 +1,15 @@
 import { filterUndefined, isRecordLike } from '@sim/utils/object'
+import { ErrorExtractorId, extractErrorMessage } from '@/tools/error-extractors'
 import { DEFAULT_DISPLAY_VALUE } from '@/tools/servicenow/constants'
 import type {
   ServiceNowAuthParams,
   ServiceNowEnvelope,
+  ServiceNowListPaging,
   ServiceNowReadOptions,
   ServiceNowRecord,
   ServiceNowWriteOptions,
 } from '@/tools/servicenow/types'
+import { parseJsonParam } from '@/tools/shared/json-param'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 /**
@@ -170,18 +173,21 @@ export async function parseServiceNowResponse(response: Response): Promise<Servi
   const data = (await response.json()) as ServiceNowEnvelope
 
   if (!response.ok) {
-    throw new Error(serviceNowErrorMessage(data))
+    throw new Error(serviceNowErrorMessage(response, data))
   }
 
   return data
 }
 
-/** Pulls the instance's own message out of a `{ error: { message, detail } }` body. */
-function serviceNowErrorMessage(data: unknown): string {
-  const error = (data as ServiceNowEnvelope)?.error ?? data
-  return typeof error === 'string'
-    ? error
-    : ((error as { message?: string })?.message ?? JSON.stringify(error))
+/**
+ * Formats a failed response's body exactly as the `servicenow-errors` extractor
+ * formats a failed tool call: `message: detail`.
+ */
+function serviceNowErrorMessage(response: Response, data: unknown): string {
+  return extractErrorMessage(
+    { status: response.status, statusText: response.statusText, data },
+    ErrorExtractorId.SERVICENOW_ERRORS
+  )
 }
 
 /**
@@ -207,7 +213,7 @@ export async function throwServiceNowError(response: Response): Promise<never> {
   } catch {
     throw new Error(body)
   }
-  throw new Error(serviceNowErrorMessage(parsed))
+  throw new Error(serviceNowErrorMessage(response, parsed))
 }
 
 /**
@@ -291,7 +297,7 @@ export async function transformRecordListResponse(response: Response) {
     success: true as const,
     output: {
       records,
-      metadata: { recordCount: records.length },
+      metadata: { recordCount: records.length, ...readListPaging(response) },
     },
   }
 }
@@ -383,4 +389,95 @@ export function buildIdentifierQuery(
   const clauses = [sysId ? `sys_id=${sysId}` : `number=${number}`]
   if (extraQuery) clauses.push(extraQuery)
   return clauses.join('^')
+}
+
+/**
+ * Checks a caller-supplied instance path such as `/api/now/table/incident?sysparm_limit=1` and
+ * returns it. Only paths under `/api/` on the connected instance are allowed. The path itself may
+ * hold only letters, digits and `_.~/-`: no scheme, host, percent-encoding, `;` path parameters
+ * (which the servlet container drops before resolving `..`), dot segments or empty segments, so
+ * the request and its credential can only reach the instance's REST APIs.
+ * @throws when the path is anything else
+ */
+export function checkInstanceApiPath(raw: unknown): string {
+  const value = typeof raw === 'string' ? raw.trim() : ''
+  const path = value.split('?', 1)[0]
+  if (
+    !/^\/api\/[A-Za-z0-9_.~/-]*$/.test(path) ||
+    /\/\/|\/\.{1,2}(?:\/|$)/.test(path) ||
+    /[\s\\#]/.test(value)
+  ) {
+    throw new Error(
+      'The path must be a ServiceNow REST path starting with /api/, such as /api/now/table/incident: only letters, digits and _ . ~ / -, with no "..", "//", ";", percent-encoding or fragment'
+    )
+  }
+  if (/^\/api\/now\/(?:v\d+\/)?batch\/?$/i.test(path)) {
+    throw new Error('Use the Batch Request operation, which checks every request in the batch')
+  }
+  return value
+}
+
+/**
+ * The paging facts a Table API list response carries in its headers: `X-Total-Count`, and the
+ * offset in the `Link` header's `rel="next"` URL, null when there is no such link.
+ */
+export function readListPaging(response: Response): ServiceNowListPaging {
+  const total = response.headers?.get('X-Total-Count')?.trim()
+  const next = /<([^>]*)>\s*;\s*rel="?next"?/i.exec(response.headers?.get('Link') ?? '')?.[1]
+  let nextOffset: number | null = null
+  let offset: string | null = null
+  try {
+    offset = next
+      ? new URL(next, 'https://instance.invalid').searchParams.get('sysparm_offset')
+      : null
+  } catch {}
+  if (offset && /^\d+$/.test(offset)) nextOffset = Number(offset)
+  return { totalCount: total && /^\d+$/.test(total) ? Number(total) : null, nextOffset }
+}
+
+/** {@link parseJsonParam} for a param that must be a JSON object. */
+export function parseJsonObjectParam(value: unknown, name: string): ServiceNowRecord | undefined {
+  const parsed = parseJsonParam(value, name)
+  if (parsed !== undefined && !isRecord(parsed)) throw new Error(`${name} must be a JSON object`)
+  return parsed
+}
+
+/**
+ * Reads the sys_id of a Change Management API record. Its fields are `{value, display_value}`
+ * objects, but the documented samples for the normal, emergency and approvals endpoints show
+ * `sys_id` as a bare string, so both forms are read.
+ */
+export function readChangeSysId(record: ServiceNowRecord | null): string | null {
+  if (!record) return null
+  return readString(toRecordObject(record.sys_id), 'value') ?? readString(record, 'sys_id')
+}
+
+/**
+ * Reads the record a Change Management API write answers with: its sys_id and the fields it
+ * ignored. The documented samples spell the ignored list both nested (`__meta.ignoredFields`) and
+ * as one flat key.
+ */
+export async function transformChangeRecordWrite(response: Response) {
+  const data = await parseServiceNowResponse(response)
+  const record = toRecordArray(data.result)[0] ?? null
+  const rawIgnored =
+    toRecordObject(record?.__meta).ignoredFields ?? record?.['__meta.ignoredFields']
+  return {
+    success: true as const,
+    output: {
+      sysId: readChangeSysId(record),
+      record,
+      ignoredFields: Array.isArray(rawIgnored) ? rawIgnored.map(String) : [],
+    },
+  }
+}
+
+/** Field values the Change Management API takes as query parameters. */
+export function changeFieldQuery(values: unknown): URLSearchParams {
+  const searchParams = new URLSearchParams()
+  for (const [name, value] of Object.entries(parseJsonObjectParam(values, 'values') ?? {})) {
+    if (value === undefined || value === null) continue
+    searchParams.append(name, typeof value === 'object' ? JSON.stringify(value) : String(value))
+  }
+  return searchParams
 }

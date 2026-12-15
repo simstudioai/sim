@@ -15,11 +15,13 @@ import { ReferenceDetails } from "@sim/emcn-docs/reference-details"
 `Simulate Principal Policy` returns one result per action regardless of how many resource ARNs you pass. The top-level decision is the **aggregate** across every resource — most restrictive wins — and the top-level resource name is an ARN *template* for the resource type, not one of your ARNs. Per-resource answers live in `resourceSpecificResults`, and when you supply concrete ARNs, missing context keys are reported there too rather than at the top level. Read `resourceSpecificResults` whenever you simulate against more than one resource: the aggregate alone will tell you a principal is denied when it is in fact allowed on some of them.
 
 The secret half of a new access key is returned once and is hidden from block output display and execution logs. It stays resolvable downstream, so rotation workflows can pass it straight to the system that needs it — but a block you pass it into will log it under that block's own inputs.
+
+AWS refuses `Delete User` while the user still has a console password, access keys, signing certificates, SSH public keys, service-specific credentials, MFA devices, inline or attached policies, or group memberships. Remove each with its own operation first (`Delete Login Profile`, `Delete Access Key`, `Deactivate MFA Device` then `Delete Virtual MFA Device`, `Delete User Inline Policy`, `Detach User Policy`, `Remove User from Group`, and so on), then delete the user. `Delete Login Profile`, `Deactivate MFA Device`, `Delete Signing Certificate`, and `Delete Service-Specific Credential` require a user name here even though AWS would default to the caller. `Delete Access Key` still defaults to the caller, so always set its user name. `Get Access Key Last Used` reports no date, and `N/A` for service and region, for a key never used since IAM began tracking.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
 
-Create and manage users, roles, policies, groups, and access keys.
+Create and manage users, roles, policies, groups, and access keys, and remove everything AWS requires before a user can be deleted.
 
 ## Actions
 
@@ -110,7 +112,7 @@ Create a new IAM user
 
 ### IAM Delete User
 
-Delete an IAM user
+Delete an IAM user. AWS refuses the call until the user has no console password, access keys, signing certificates, SSH public keys, service-specific credentials, MFA devices, inline or attached policies, or group memberships
 
 <ReferenceDetails>
 
@@ -638,6 +640,415 @@ Simulate whether a user, role, or group is allowed to perform specific AWS actio
 | `isTruncated` | boolean | Whether there are more results available |
 | `marker` | string | Pagination marker for the next page of results |
 | `count` | number | Number of evaluation results returned |
+
+</ReferenceDetails>
+
+### IAM List Groups for User
+
+List the IAM groups a user belongs to
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `userName` | string | Yes | The name of the IAM user whose groups to list |
+| `maxItems` | number | No | Maximum number of items to return \(1-1000\) |
+| `marker` | string | No | Pagination marker from a previous request |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `groups` | array | Groups the user belongs to |
+|   ↳ `groupName` | string | Group name |
+|   ↳ `groupId` | string | Group ID |
+|   ↳ `arn` | string | Group ARN |
+|   ↳ `path` | string | Group path |
+|   ↳ `createDate` | string | Group creation date |
+| `isTruncated` | boolean | Whether there are more results |
+| `marker` | string | Pagination marker for the next page |
+| `count` | number | Number of items returned |
+
+</ReferenceDetails>
+
+### IAM Delete Login Profile
+
+Remove the console password of an IAM user so they can no longer sign in to the AWS Management Console. Fails with an AWS NoSuchEntity error when the user has no console password, as with users that only have programmatic access; connect the error path of the block when the user may not have one
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `userName` | string | Yes | The name of the IAM user. Required so the call never falls back to the user the credential belongs to |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Operation status message |
+
+</ReferenceDetails>
+
+### IAM List MFA Devices
+
+List the MFA devices enabled for an IAM user
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `userName` | string | No | The name of the IAM user. Leave blank only to list the credential’s own IAM user; always set it when acting on someone else |
+| `maxItems` | number | No | Maximum number of items to return \(1-1000\) |
+| `marker` | string | No | Pagination marker from a previous request |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `mfaDevices` | array | MFA devices enabled for the user |
+|   ↳ `userName` | string | User the device belongs to |
+|   ↳ `serialNumber` | string | Device serial number; for a virtual device, its ARN |
+|   ↳ `enableDate` | string | Date the device was enabled |
+| `isTruncated` | boolean | Whether there are more results |
+| `marker` | string | Pagination marker for the next page |
+| `count` | number | Number of items returned |
+
+</ReferenceDetails>
+
+### IAM Deactivate MFA Device
+
+Deactivate an MFA device and remove it from its IAM user. A virtual device still exists afterwards; delete it with Delete Virtual MFA Device
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `userName` | string | Yes | The name of the IAM user. Required so the call never falls back to the user the credential belongs to |
+| `serialNumber` | string | Yes | Serial number of the MFA device; for a virtual device, its ARN |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Operation status message |
+
+</ReferenceDetails>
+
+### IAM Delete Virtual MFA Device
+
+Delete a virtual MFA device. Deactivate it first if it is still assigned to a user
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `serialNumber` | string | Yes | ARN of the virtual MFA device \(its serial number\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Operation status message |
+
+</ReferenceDetails>
+
+### IAM List User Inline Policies
+
+List the names of the inline policies embedded in an IAM user. Managed policies are listed by List Attached User Policies
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `userName` | string | Yes | The name of the IAM user |
+| `maxItems` | number | No | Maximum number of items to return \(1-1000\) |
+| `marker` | string | No | Pagination marker from a previous request |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `policyNames` | array | Names of the inline policies embedded in the user |
+| `isTruncated` | boolean | Whether there are more results |
+| `marker` | string | Pagination marker for the next page |
+| `count` | number | Number of items returned |
+
+</ReferenceDetails>
+
+### IAM Delete User Inline Policy
+
+Delete an inline policy embedded in an IAM user. Use Detach User Policy for managed policies
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `userName` | string | Yes | The name of the IAM user the policy is embedded in |
+| `policyName` | string | Yes | The name of the inline policy to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Operation status message |
+
+</ReferenceDetails>
+
+### IAM List Signing Certificates
+
+List the X.509 signing certificates of an IAM user
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `userName` | string | No | The name of the IAM user. Leave blank only to list the credential’s own IAM user; always set it when acting on someone else |
+| `maxItems` | number | No | Maximum number of items to return \(1-1000\) |
+| `marker` | string | No | Pagination marker from a previous request |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `certificates` | array | Signing certificates of the user |
+|   ↳ `userName` | string | User the certificate belongs to |
+|   ↳ `certificateId` | string | Certificate ID |
+|   ↳ `status` | string | Certificate status \(Active, Inactive, or Expired\) |
+|   ↳ `uploadDate` | string | Date the certificate was uploaded |
+| `isTruncated` | boolean | Whether there are more results |
+| `marker` | string | Pagination marker for the next page |
+| `count` | number | Number of items returned |
+
+</ReferenceDetails>
+
+### IAM Delete Signing Certificate
+
+Delete a signing certificate from an IAM user
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `userName` | string | Yes | The name of the IAM user. Required so the call never falls back to the user the credential belongs to |
+| `certificateId` | string | Yes | ID of the signing certificate to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Operation status message |
+
+</ReferenceDetails>
+
+### IAM List SSH Public Keys
+
+List the SSH public keys of an IAM user (used for AWS CodeCommit)
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `userName` | string | No | The name of the IAM user. Leave blank only to list the credential’s own IAM user; always set it when acting on someone else |
+| `maxItems` | number | No | Maximum number of items to return \(1-1000\) |
+| `marker` | string | No | Pagination marker from a previous request |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sshPublicKeys` | array | SSH public keys of the user |
+|   ↳ `userName` | string | User the key belongs to |
+|   ↳ `sshPublicKeyId` | string | SSH public key ID |
+|   ↳ `status` | string | Key status \(Active, Inactive, or Expired\) |
+|   ↳ `uploadDate` | string | Date the key was uploaded |
+| `isTruncated` | boolean | Whether there are more results |
+| `marker` | string | Pagination marker for the next page |
+| `count` | number | Number of items returned |
+
+</ReferenceDetails>
+
+### IAM Delete SSH Public Key
+
+Delete an SSH public key from an IAM user
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `userName` | string | Yes | The name of the IAM user the key belongs to |
+| `sshPublicKeyId` | string | Yes | ID of the SSH public key to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Operation status message |
+
+</ReferenceDetails>
+
+### IAM List Service-Specific Credentials
+
+List the service-specific credentials of an IAM user or of every user, such as CodeCommit Git credentials. Passwords are never returned
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `userName` | string | No | The name of the IAM user. Leave blank only to list the credential’s own IAM user; always set it when acting on someone else. Leave blank when All Users is set |
+| `allUsers` | boolean | No | List the credentials of every IAM user in the account instead of one user |
+| `serviceName` | string | No | Only list credentials for this AWS service \(e.g., codecommit.amazonaws.com\) |
+| `maxItems` | number | No | Maximum number of items to return \(1-1000\) |
+| `marker` | string | No | Pagination marker from a previous request |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `serviceSpecificCredentials` | array | Service-specific credentials of the user |
+|   ↳ `userName` | string | User the credential belongs to |
+|   ↳ `serviceName` | string | Service the credential is for |
+|   ↳ `serviceUserName` | string | Generated user name for the credential |
+|   ↳ `serviceCredentialAlias` | string | Public part of a Bedrock or CloudWatch Logs API key \(user name plus a version suffix\) |
+|   ↳ `serviceSpecificCredentialId` | string | Credential ID |
+|   ↳ `status` | string | Credential status \(Active, Inactive, or Expired\) |
+|   ↳ `createDate` | string | Date the credential was created |
+|   ↳ `expirationDate` | string | Date the credential expires, when it has one |
+| `isTruncated` | boolean | Whether there are more results |
+| `marker` | string | Pagination marker for the next page |
+| `count` | number | Number of items returned |
+
+</ReferenceDetails>
+
+### IAM Delete Service-Specific Credential
+
+Delete a service-specific credential, such as a CodeCommit Git credential, from an IAM user
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `userName` | string | Yes | The name of the IAM user. Required so the call never falls back to the user the credential belongs to |
+| `serviceSpecificCredentialId` | string | Yes | ID of the service-specific credential to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Operation status message |
+
+</ReferenceDetails>
+
+### IAM Get Access Key Last Used
+
+Get when an access key was last used, and with which service and region. A key never used since IAM began tracking has no date and N/A for service and region
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `accessKeyIdToCheck` | string | Yes | The access key ID to check \(e.g., AKIA...\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `userName` | string | IAM user that owns the access key |
+| `lastUsedDate` | string | When the key was last used; null if never used since IAM began tracking |
+| `serviceName` | string | Service the key was last used with, or N/A |
+| `region` | string | Region the key was last used in, or N/A |
+
+</ReferenceDetails>
+
+### IAM Delete User Permissions Boundary
+
+Remove the permissions boundary from an IAM user. This can widen what the user may do, since only their permissions policies then limit them
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `userName` | string | Yes | The name of the IAM user to remove the permissions boundary from |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Operation status message |
+
+</ReferenceDetails>
+
+### IAM List Virtual MFA Devices
+
+List the virtual MFA devices in the AWS account — filter to Unassigned to find devices left behind after their user was deactivated or deleted
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `region` | string | Yes | AWS region \(e.g., us-east-1\) |
+| `assignmentStatus` | string | No | Which devices to list: Assigned, Unassigned, or Any \(default Any\) |
+| `maxItems` | number | No | Maximum number of items to return \(1-1000\) |
+| `marker` | string | No | Pagination marker from a previous request |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `virtualMfaDevices` | array | Virtual MFA devices in the account |
+|   ↳ `serialNumber` | string | Device serial number \(its ARN\) |
+|   ↳ `enableDate` | string | Date the device was enabled |
+|   ↳ `userName` | string | User the device is assigned to; null when unassigned |
+|   ↳ `userArn` | string | ARN of the user the device is assigned to; null when unassigned |
+| `isTruncated` | boolean | Whether there are more results |
+| `marker` | string | Pagination marker for the next page |
+| `count` | number | Number of items returned |
 
 </ReferenceDetails>
 

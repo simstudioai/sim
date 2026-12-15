@@ -19,10 +19,10 @@ import {
   optionalString,
   pageResults,
   parseJsonValue,
-  splitList,
   userApiHeaders,
 } from '@/tools/autodesk_forma/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
+import { splitList } from '@/tools/shared/list'
 import type { ToolConfig } from '@/tools/types'
 
 function buildSearchBody(params: AutodeskFormaSearchRfisParams): Record<string, unknown> {

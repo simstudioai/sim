@@ -113,6 +113,7 @@ export const takeOverStreamRun = defineAuthorizedChatUseCase({
   operation: defineWorkspaceOperation({
     id: 'mothership.runs.takeover',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'copilot.use',
     contentDelivery: 'none',

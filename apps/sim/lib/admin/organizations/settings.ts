@@ -15,10 +15,13 @@ import {
   isOrganizationFeatureEntitled,
   organizationFeatureRefusal,
 } from '@/lib/billing/core/subscription'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isSessionPoliciesEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { saveDataRetention } from '@/lib/organizations/data-retention'
+import { MEMBER_WORKSPACE_BACKFILL_EVENT } from '@/lib/workspaces/member-workspaces/events'
 
 const settingsUpdated = (organizationId: string) => ({
   data: { success: true as const, organizationId },
@@ -116,6 +119,61 @@ export const updateAdminOrganizationSessionPolicy = defineAdminUseCase(
       resourceName: existing.name,
       description: `Admin API updated the session policy for "${existing.name}"`,
       metadata: { changes: policy },
+      request,
+    })
+
+    return settingsUpdated(organizationId)
+  }
+)
+
+export const updateAdminOrganizationMemberWorkspaces = defineAdminUseCase(
+  adminOrganizationOperations.updateMemberWorkspaces,
+  async ({ input, request }: AdminUseCaseArgs<{ organizationId: string; enabled: boolean }>) => {
+    const { organizationId, enabled } = input
+    const existing = await requireAdminTeamOrganization(organizationId)
+
+    /**
+     * The setting and the backfill that applies it to existing members commit together, under the
+     * lock every join holds while it reads the setting: a member joining meanwhile is either
+     * queued by their join or walked by the backfill. Creation itself rechecks the plan, so a
+     * downgrade that lands after this commit creates nothing.
+     */
+    await db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, organizationId)
+      if (
+        enabled &&
+        !(await isOrganizationFeatureEntitled(organizationId, true, tx, { onError: 'throw' }))
+      ) {
+        throw new OrchestrationError(
+          'forbidden',
+          'Member workspaces are available on Enterprise plans only'
+        )
+      }
+      const [updated] = await tx
+        .update(organization)
+        .set({ memberWorkspacesEnabled: enabled, updatedAt: new Date() })
+        .where(eq(organization.id, organizationId))
+        .returning({ id: organization.id })
+      if (!updated) throw new OrchestrationError('not_found', 'Organization not found')
+      if (enabled) {
+        /**
+         * Always a fresh walk from the first member: a pending walk's cursor may already be past
+         * members it skipped while the setting was off. Walks read only members still missing a
+         * workspace, so an overlapping one costs little.
+         */
+        await enqueueOutboxEvent(tx, MEMBER_WORKSPACE_BACKFILL_EVENT, { organizationId })
+      }
+    })
+
+    recordAudit({
+      workspaceId: null,
+      actorId: ADMIN_API_ACTOR_ID,
+      action: AuditAction.ORGANIZATION_UPDATED,
+      resourceType: AuditResourceType.ORGANIZATION,
+      resourceId: organizationId,
+      resourceName: existing.name,
+      description: `Admin API turned member workspaces ${enabled ? 'on' : 'off'} for "${existing.name}"`,
+      metadata: { memberWorkspacesEnabled: enabled },
       request,
     })
 

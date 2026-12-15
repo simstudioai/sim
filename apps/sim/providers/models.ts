@@ -1302,18 +1302,18 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         id: 'gpt-5.6-sol',
         pricing: {
-          input: 4.0,
-          cachedInput: 0.4,
-          output: 20.0,
+          input: 5.0,
+          cachedInput: 0.5,
+          output: 30.0,
           tiers: [
             {
               aboveInputTokens: 272000,
-              input: 8.0,
-              cachedInput: 0.8,
-              output: 30.0,
+              input: 10.0,
+              cachedInput: 1.0,
+              output: 45.0,
             },
           ],
-          updatedAt: '2026-09-04',
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           reasoningEffort: {
@@ -2610,10 +2610,10 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         id: 'gemini-4-carbon',
         pricing: {
-          input: 2,
-          cachedInput: 0.1,
-          output: 10,
-          updatedAt: '2026-11-20',
+          input: 4,
+          cachedInput: 0.2,
+          output: 20,
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           thinking: {
@@ -2629,10 +2629,10 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         id: 'gemini-4-argon',
         pricing: {
-          input: 2,
-          cachedInput: 0.1,
-          output: 10,
-          updatedAt: '2026-10-13',
+          input: 4,
+          cachedInput: 0.2,
+          output: 20,
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           thinking: {
@@ -2651,7 +2651,13 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           input: 0.75,
           cachedInput: 0.075,
           output: 3.75,
-          updatedAt: '2026-09-02',
+          scheduled: {
+            effectiveFrom: '2027-01-01T00:00:00-08:00',
+            input: 1.5,
+            cachedInput: 0.15,
+            output: 7.5,
+          },
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           temperature: { min: 0, max: 2 },
@@ -2672,7 +2678,13 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           input: 0.75,
           cachedInput: 0.075,
           output: 3.75,
-          updatedAt: '2026-09-14',
+          scheduled: {
+            effectiveFrom: '2027-01-01T00:00:00-08:00',
+            input: 1.5,
+            cachedInput: 0.15,
+            output: 7.5,
+          },
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           temperature: { min: 0, max: 2 },
@@ -2692,7 +2704,13 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           input: 0.75,
           cachedInput: 0.075,
           output: 3.75,
-          updatedAt: '2026-09-14',
+          scheduled: {
+            effectiveFrom: '2027-01-01T00:00:00-08:00',
+            input: 1.5,
+            cachedInput: 0.15,
+            output: 7.5,
+          },
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           temperature: { min: 0, max: 2 },
@@ -2777,8 +2795,10 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         pricing: {
           input: 0.25,
           cachedInput: 0.025,
+          audioInput: 0.5,
+          cachedAudioInput: 0.05,
           output: 1.5,
-          updatedAt: '2026-06-11',
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           temperature: { min: 0, max: 2 },
@@ -2797,8 +2817,10 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         pricing: {
           input: 0.5,
           cachedInput: 0.05,
+          audioInput: 1.0,
+          cachedAudioInput: 0.1,
           output: 3.0,
-          updatedAt: '2026-06-11',
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           temperature: { min: 0, max: 2 },
@@ -2864,8 +2886,10 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         pricing: {
           input: 0.1,
           cachedInput: 0.01,
+          audioInput: 0.3,
+          cachedAudioInput: 0.03,
           output: 0.4,
-          updatedAt: '2026-06-11',
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           temperature: { min: 0, max: 2 },
@@ -2954,17 +2978,17 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         mirrorOf: 'gemini-4-carbon',
         id: 'vertex/gemini-4-carbon',
-        pricing: { updatedAt: '2026-11-20' },
+        pricing: { updatedAt: '2026-12-14' },
       },
       {
         mirrorOf: 'gemini-4-argon',
         id: 'vertex/gemini-4-argon',
-        pricing: { updatedAt: '2026-11-20' },
+        pricing: { updatedAt: '2026-12-14' },
       },
       {
         mirrorOf: 'gemini-3.8-flash',
         id: 'vertex/gemini-3.8-flash',
-        pricing: { updatedAt: '2026-09-14' },
+        pricing: { updatedAt: '2026-12-14' },
         capabilities: {
           temperature: undefined,
         },
@@ -2973,7 +2997,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         mirrorOf: 'gemini-3.7-flash',
         id: 'vertex/gemini-3.7-flash',
-        pricing: { updatedAt: '2026-09-14' },
+        pricing: { updatedAt: '2026-12-14' },
         capabilities: {
           temperature: undefined,
         },
@@ -2982,7 +3006,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         mirrorOf: 'gemini-3.6-flash',
         id: 'vertex/gemini-3.6-flash',
-        pricing: { updatedAt: '2026-09-14' },
+        pricing: { updatedAt: '2026-12-14' },
         capabilities: {
           temperature: undefined,
         },
@@ -3010,7 +3034,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         mirrorOf: 'gemini-3.1-flash-lite',
         id: 'vertex/gemini-3.1-flash-lite',
-        pricing: { updatedAt: '2026-06-11' },
+        pricing: { updatedAt: '2026-12-14' },
         speedOptimized: true,
       },
       {
@@ -3035,7 +3059,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         mirrorOf: 'gemini-3-flash-preview',
         id: 'vertex/gemini-3-flash-preview',
-        pricing: { updatedAt: '2026-06-11' },
+        pricing: { updatedAt: '2026-12-14' },
       },
       {
         mirrorOf: 'gemini-2.5-pro',
@@ -3058,7 +3082,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         mirrorOf: 'gemini-2.5-flash-lite',
         id: 'vertex/gemini-2.5-flash-lite',
-        pricing: { updatedAt: '2026-06-11' },
+        pricing: { updatedAt: '2026-12-14' },
         capabilities: {
           maxOutputTokens: 65535,
         },
@@ -6627,10 +6651,18 @@ export function getModelPricing(modelId: string): ModelPricing | null {
   for (const provider of Object.values(PROVIDER_DEFINITIONS)) {
     const model = provider.models.find((m) => m.id.toLowerCase() === modelId.toLowerCase())
     if (model) {
-      return model.pricing
+      return resolveScheduledPricing(model.pricing)
     }
   }
   return null
+}
+
+/** The rates in force now: the scheduled ones once their `effectiveFrom` has passed. */
+function resolveScheduledPricing(pricing: ModelPricing): ModelPricing {
+  const { scheduled, ...listed } = pricing
+  if (!scheduled || Date.now() < Date.parse(scheduled.effectiveFrom)) return listed
+  const { effectiveFrom, ...rates } = scheduled
+  return { ...rates, updatedAt: pricing.updatedAt }
 }
 
 export function getModelCapabilities(modelId: string): ModelCapabilities | null {

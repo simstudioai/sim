@@ -1,5 +1,7 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { SessionPrincipal } from '@sim/auth/principal'
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
 import {
   assertOperationPrincipal,
@@ -10,15 +12,22 @@ import { requireOrganizationMembership } from '@/lib/core/application/organizati
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { ensureViewerOrganization } from '@/lib/organizations/application/viewer-organization'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
-import { createWorkspace, listWorkspacesEnsuringDefault } from '@/lib/workspaces/create'
+import {
+  adoptWorkspacelessWorkflows,
+  createWorkspace,
+  listWorkspacesEnsuringDefault,
+} from '@/lib/workspaces/create'
 import type { CreateWorkspaceInput } from '@/lib/workspaces/create-input'
 import { listWorkspacesForViewer, type WorkspaceListPayload } from '@/lib/workspaces/list'
+import { ensureViewerMemberWorkspace } from '@/lib/workspaces/member-workspaces/provision'
 import {
   getWorkspaceCreationPolicy,
   WorkspaceCreationCapabilityWithheldError,
   WorkspaceCreationContextChangedError,
 } from '@/lib/workspaces/policy'
 import type { WorkspaceScope } from '@/lib/workspaces/utils'
+
+const logger = createLogger('ViewerWorkspaces')
 
 const viewerWorkspaceOperations = {
   // permission-group-exempt: the signed-in person's own workspace list; a default workspace it creates is gated by `workspace.create` inside the creation policy
@@ -58,8 +67,8 @@ interface ListViewerWorkspacesInput {
 }
 
 /**
- * The viewer's workspaces in `scope`. The active list creates their default workspace first when
- * they have none and may create one.
+ * The viewer's workspaces in `scope`. An empty active list gets the viewer's member workspace when
+ * their organization gives one, else their default workspace when they may create one.
  */
 export const listViewerWorkspaces: OperationUseCase<
   typeof viewerWorkspaceOperations.list,
@@ -74,8 +83,34 @@ export const listViewerWorkspaces: OperationUseCase<
     if (input.scope !== 'active') {
       return listWorkspacesForViewer({ userId, activeOrganizationId, scope: input.scope })
     }
+    const payload = await listWorkspacesForViewer({ userId, activeOrganizationId, scope: 'active' })
+    if (payload.workspaces.length > 0) return payload
+    /** Checked before the creation policy: a member who may not create still gets theirs. */
+    if (await memberWorkspaceApplies(userId)) {
+      const refreshed = await listWorkspacesForViewer({
+        userId,
+        activeOrganizationId,
+        scope: 'active',
+      })
+      const [first] = refreshed.workspaces
+      if (first) await adoptWorkspacelessWorkflows(userId, first.id)
+      return refreshed
+    }
     return listWorkspacesEnsuringDefault({ userId, activeOrganizationId })
   },
+}
+
+/** A failed lookup leaves the viewer on the default-workspace path. */
+async function memberWorkspaceApplies(userId: string): Promise<boolean> {
+  try {
+    return await ensureViewerMemberWorkspace(userId)
+  } catch (error) {
+    logger.warn('Could not check the viewer member workspace on first load', {
+      userId,
+      error: getErrorMessage(error),
+    })
+    return false
+  }
 }
 
 /** Creates a workspace for the viewer, in the organization {@link resolveViewerOrganizationId} decides. */

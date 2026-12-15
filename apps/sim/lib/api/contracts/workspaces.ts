@@ -38,6 +38,8 @@ export const workspaceSchema = z.object({
   archivedAt: z.string().datetime().nullable().optional(),
   organizationAssignedAt: z.string().datetime().nullable().optional(),
   forkSyncNewWorkflowsExcluded: z.boolean().optional(),
+  /** Created by the organization through its API: only organization owners and admins delete it. */
+  managedByOrganization: z.boolean().optional(),
   createdAt: z.string().datetime().optional(),
   updatedAt: z.string().datetime().optional(),
   inviteMembersEnabled: z.boolean().optional(),
@@ -296,12 +298,16 @@ export const deploymentShapeSchema = z.object({
    */
   bedrockDeploymentCredentials: z.boolean().optional(),
   /**
-   * The model new Agent, Router and Evaluator blocks start on: `DEFAULT_MODEL` once the server
-   * has checked it against the catalog and the deployment's blacklists. Projected only by
+   * The model each built-in declared default runs on this deployment (`resolveModelDefaults`),
+   * keyed by the declared default: the Agent, Router and Evaluator default maps to the
+   * deployment's default model (`DEFAULT_MODEL`, checked against the catalog and the
+   * deployment's model settings), and Pi's to the first model Pi can run here, or `''` when it
+   * can run none, so the field starts empty. A model field
+   * declaring a key starts on, and when empty runs, its value. Projected only by
    * `resolveServerDeploymentShape`, since the catalog is too heavy for the browser's graph.
-   * Optional for rolling compatibility; readers treat absent as the built-in default.
+   * Optional for rolling compatibility; readers treat an absent map or key as the declared default.
    */
-  defaultModel: z.string().min(1).optional(),
+  modelDefaults: z.record(z.string(), z.string()).optional(),
 })
 
 export type DeploymentShape = z.output<typeof deploymentShapeSchema>

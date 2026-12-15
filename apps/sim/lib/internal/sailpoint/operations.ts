@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { toStringOrNull } from '@sim/utils/coerce'
 import { getErrorMessage } from '@sim/utils/errors'
 import { filterUndefined, isRecordLike, toRecordOrNull } from '@sim/utils/object'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
@@ -44,8 +45,10 @@ type ResourceKey =
   | 'source'
   | 'task'
 type ResultKind =
+  | 'account-task'
   | 'aggregate'
   | 'count'
+  | 'lifecycle-state'
   | 'list'
   | 'request-access'
   | 'search'
@@ -67,6 +70,12 @@ const RESOURCE_KEYS = new Set<ResultKind>([
   'source',
   'task',
 ])
+
+const ACCOUNT_STATE_ACTIONS = {
+  sailpoint_disable_account: 'disable',
+  sailpoint_enable_account: 'enable',
+  sailpoint_unlock_account: 'unlock',
+} as const
 
 function queryString(params: Record<string, unknown>): string {
   const query = new URLSearchParams()
@@ -208,6 +217,30 @@ function outputForResult(result: SailPointFetchResult, kind: ResultKind): Respon
       return failureResponse('SailPoint returned an invalid resource response', 502)
     }
     return Response.json({ success: true, output: { [kind]: result.data } })
+  }
+
+  if (kind === 'account-task') {
+    const body = toRecordOrNull(result.data)
+    return Response.json({
+      success: true,
+      output: {
+        accepted: true,
+        status: result.status,
+        taskId: toStringOrNull(body?.id),
+      },
+    })
+  }
+
+  if (kind === 'lifecycle-state') {
+    const body = toRecordOrNull(result.data)
+    return Response.json({
+      success: true,
+      output: {
+        accepted: true,
+        status: result.status,
+        accountActivityId: toStringOrNull(body?.accountActivityId),
+      },
+    })
   }
 
   if (kind === 'request-access') {
@@ -726,6 +759,78 @@ export async function executeSailPointOperation(
         'write'
       )
     }
+    case 'sailpoint_disable_account':
+    case 'sailpoint_enable_account':
+    case 'sailpoint_unlock_account': {
+      const action = ACCOUNT_STATE_ACTIONS[input.operation]
+      const body = filterUndefined({
+        forceProvisioning: input.forceProvisioning,
+        unlockIDNAccount:
+          input.operation === 'sailpoint_unlock_account' ? input.unlockIdnAccount : undefined,
+      })
+      return executeRequest(
+        credentials,
+        context,
+        (hosts) => ({
+          url: `${hosts.apiBaseUrl}/accounts/v1/${encodeId(input.id, 'id')}/${action}`,
+          init: jsonRequest(body),
+        }),
+        'account-task'
+      )
+    }
+    case 'sailpoint_remove_account':
+      return executeRequest(
+        credentials,
+        context,
+        (hosts) => ({
+          url: `${hosts.apiBaseUrl}/accounts/v1/${encodeId(input.id, 'id')}/remove`,
+          init: { method: 'POST' },
+        }),
+        'account-task'
+      )
+    case 'sailpoint_disable_identity':
+    case 'sailpoint_enable_identity': {
+      const action = input.operation === 'sailpoint_disable_identity' ? 'disable' : 'enable'
+      return executeRequest(
+        credentials,
+        context,
+        (hosts) => ({
+          url: `${hosts.apiBaseUrl}/identities-accounts/v1/${encodeId(input.id, 'id')}/${action}`,
+          init: { method: 'POST' },
+        }),
+        'write'
+      )
+    }
+    case 'sailpoint_list_identity_profiles':
+      return executeRequest(
+        credentials,
+        context,
+        (hosts) => ({
+          url: `${hosts.apiBaseUrl}/identity-profiles/v1${queryString({ filters: input.filters, sorters: input.sorters, limit: input.limit, offset: input.offset, count: input.count })}`,
+          init: { method: 'GET' },
+        }),
+        'list'
+      )
+    case 'sailpoint_list_lifecycle_states':
+      return executeRequest(
+        credentials,
+        context,
+        (hosts) => ({
+          url: `${hosts.apiBaseUrl}/identity-profiles/v1/${encodeId(input.identityProfileId, 'identityProfileId')}/lifecycle-states${queryString({ sorters: input.sorters, limit: input.limit, offset: input.offset, count: input.count })}`,
+          init: { method: 'GET' },
+        }),
+        'list'
+      )
+    case 'sailpoint_set_lifecycle_state':
+      return executeRequest(
+        credentials,
+        context,
+        (hosts) => ({
+          url: `${hosts.apiBaseUrl}/identities/v1/${encodeId(input.identityId, 'identityId')}/set-lifecycle-state`,
+          init: jsonRequest({ lifecycleStateId: input.lifecycleStateId }),
+        }),
+        'lifecycle-state'
+      )
     case 'sailpoint_get_task_status':
       return executeRequest(
         credentials,

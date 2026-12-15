@@ -81,6 +81,7 @@ assert(
     group === 'native' ||
     group === 'navigation' ||
     group === 'composer' ||
+    group === 'capture' ||
     group === 'access',
   'Unknown extension E2E group'
 )
@@ -196,7 +197,7 @@ function submittedPages(body: Record<string, unknown>) {
 }
 
 async function check(
-  owner: 'navigation' | 'composer' | 'access',
+  owner: 'navigation' | 'composer' | 'capture' | 'access',
   name: string,
   run: () => Promise<void>
 ) {
@@ -221,6 +222,7 @@ async function check(
 }
 const checkNavigation = (name: string, run: () => Promise<void>) => check('navigation', name, run)
 const checkComposer = (name: string, run: () => Promise<void>) => check('composer', name, run)
+const checkCapture = (name: string, run: () => Promise<void>) => check('capture', name, run)
 const checkAccess = (name: string, run: () => Promise<void>) => check('access', name, run)
 
 /**
@@ -717,8 +719,8 @@ try {
       timeout: 120_000,
     })
   })
-  if (group === 'access' || group === 'composer') await signInAndSeed()
-  if (group === 'composer') {
+  if (group === 'access' || group === 'composer' || group === 'capture') await signInAndSeed()
+  if (group === 'composer' || group === 'capture') {
     await navigate(`${base.origin}/extension/${alphaId}`)
     await expect(frame().getByRole('textbox', { name: 'Message', exact: true })).toBeVisible()
   }
@@ -2421,6 +2423,12 @@ try {
     )
     assert.equal(active.status(), 200)
   }
+  /** The organization state the composer checks leave, for groups that start after them. */
+  const seedOrganizationState = async () => {
+    await seedOtherOrganization()
+    await seedHostedWorkspace()
+    await setActiveOrganization()
+  }
   await checkComposer(
     'A shared workspace returns to the viewer’s own organization chat',
     async () => {
@@ -2446,7 +2454,11 @@ try {
       await screenshot('shared-workspace-organization-navigation')
     }
   )
-  await checkComposer(
+  if (group === 'capture') {
+    await seedOrganizationState()
+    await setPanelViewport(390, 844)
+  }
+  await checkCapture(
     'A delayed extension handshake lets ordinary and manually attached messages through',
     async () => {
       const endpoint = `${base.origin}/api/mothership/chat`
@@ -2566,7 +2578,7 @@ try {
       }
     }
   )
-  await checkComposer(
+  await checkCapture(
     'Reference current page captures the active tab only on Send and preserves denied drafts in both composers',
     async () => {
       const endpoint = `${base.origin}/api/mothership/chat`
@@ -2708,7 +2720,7 @@ try {
       }
     }
   )
-  await checkComposer(
+  await checkCapture(
     'Pending page reference freezes body file drops in workspace and organization chat',
     async () => {
       for (const scope of ['workspace', 'organization'] as const) {
@@ -2729,7 +2741,7 @@ try {
       }
     }
   )
-  await checkComposer(
+  await checkCapture(
     'A screenshot dropped on the workspace or organization chat body uploads once and can be sent by itself',
     async () => {
       // A previous rejected send can be restored from tab session storage on navigation.
@@ -2819,7 +2831,7 @@ try {
       }
     }
   )
-  await checkComposer(
+  await checkCapture(
     'A first-open toolbar capture survives authenticated organization landing',
     async () => {
       await source.bringToFront()
@@ -2857,7 +2869,7 @@ try {
       await screenshot('organization-first-open-capture')
     }
   )
-  await checkComposer('The current-page shortcut attaches in both shared composers', async () => {
+  await checkCapture('The current-page shortcut attaches in both shared composers', async () => {
     for (const path of [`/extension/${alphaId}`, `/extension/o/${organizationId}`]) {
       await navigate(`${base.origin}${path}`)
       await expect(attachments()).toHaveCount(0)
@@ -2876,7 +2888,7 @@ try {
       await attachments().first().getByRole('button', { name: 'Remove page context' }).click()
     }
   })
-  await checkComposer(
+  await checkCapture(
     'Large attachment stacks keep the composer reachable without nested desktop scrolling',
     async () => {
       const names = Array.from(
@@ -2988,7 +3000,7 @@ try {
     }
   )
   if (liveChat) {
-    await checkComposer(
+    await checkCapture(
       'Organization live admission preserves queued pages, files, and the admitted conversation mode',
       () =>
         verifyLiveChat({
@@ -3000,7 +3012,7 @@ try {
         })
     )
   }
-  await checkComposer(
+  await checkCapture(
     'Page controls stay reachable above a long organization workspace list',
     async () => {
       const workspaces = await sql`select id from workspace
@@ -3047,11 +3059,7 @@ try {
       }
     }
   )
-  if (group === 'access') {
-    await seedOtherOrganization()
-    await seedHostedWorkspace()
-    await setActiveOrganization()
-  }
+  if (group === 'access') await seedOrganizationState()
   if ((group === 'all' || group === 'access') && !liveChat) {
     // Install timers before app code in a fresh context; live provider checks keep native timing.
     await browserContext.close()
@@ -3650,7 +3658,7 @@ try {
     group === 'access'
       ? cleanupFixtures()
       : check(
-          group === 'navigation' ? 'navigation' : 'composer',
+          group === 'navigation' || group === 'capture' ? group : 'composer',
           'Disposable database fixtures are removed',
           cleanupFixtures
         )

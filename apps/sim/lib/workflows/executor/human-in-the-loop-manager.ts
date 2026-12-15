@@ -423,14 +423,16 @@ const REFUSED_RESUME_COLUMNS = {
 }
 
 /**
- * A usage limit holds back only a timed wait. A person who resumed a pause while over the limit
- * was refused and can try again, so their input is not replayed later on its own.
+ * A usage limit or a retired workspace holds back only a timed wait. A person who resumed a pause
+ * while refused can try again, so their input is not replayed later on its own.
  */
 function automaticRetryPolicyFor(
   failure: AutomaticResumeFailureKind | undefined,
   pauseKind: string | null
 ): AutomaticResumeFailureKind {
-  if (failure === 'usage_limited' && pauseKind !== 'time') return 'permanent'
+  if ((failure === 'usage_limited' || failure === 'workspace_retired') && pauseKind !== 'time') {
+    return 'permanent'
+  }
   return failure ?? 'permanent'
 }
 

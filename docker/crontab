@@ -76,6 +76,9 @@ SHELL=/bin/sh
 # Deletes organization adoption history past its retention
 45 4 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-activity-history"
 
+# Archives member workspaces retired more than 90 days ago
+50 4 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/archive-retired-workspaces"
+
 # Deletes workspace source blobs staged for an apply that never came
 30 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-source-staging"
 

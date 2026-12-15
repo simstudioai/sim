@@ -494,11 +494,12 @@ const LEGACY_COMMAND_ANCHORS: Record<string, string> = {
 
 /**
  * Reference-page anchors a renamed command keeps, so links to the spelling it
- * shipped under still land on it. `workspaces members` became a group whose
- * default subcommand is `list`.
+ * shipped under still land on it. `workspaces members` and
+ * `organizations workspaces` became groups whose default subcommand is `list`.
  */
 const LEGACY_REFERENCE_ANCHORS: Record<string, string> = {
   'workspaces members list': 'sim-workspaces-members',
+  'organizations workspaces list': 'sim-organizations-workspaces',
 }
 
 const VERB_ORDER = [

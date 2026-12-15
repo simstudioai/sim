@@ -863,8 +863,8 @@ async function readSlackThread(
   const cursors = new Set<string>()
   let capped = false
   let failure: unknown
-  for (let read = 1; page.more; read++) {
-    if (!page.cursor || cursors.has(page.cursor) || read >= MAX_THREAD_PAGES) {
+  for (let pages = 1; page.more; pages++) {
+    if (!page.cursor || cursors.has(page.cursor) || pages >= MAX_THREAD_PAGES) {
       capped = true
       break
     }

@@ -50,6 +50,7 @@ describe('authentication audit history in PostgreSQL', () => {
     email = `${userId}@authentication-audit.test`
     additionalUserIds = []
     const now = new Date()
+    emailMailerMockFns.mockHasEmailService.mockReturnValue(true)
     emailMailerMockFns.mockSendEmail.mockResolvedValue({ success: true })
     await db.insert(user).values({
       id: userId,
