@@ -298,13 +298,13 @@ export const transferRetiredWorkspace = defineAuthorizedOrganizationUseCase({
   }),
 })
 
-/** Archives a retired workspace unless it was restored or transferred since it was read. */
-async function archiveRetiredWorkspace(workspaceId: string, requestId: string) {
-  return archiveWorkspace(workspaceId, {
-    requestId,
-    requireRetired: true,
-    deliverStops: deliverRunStops,
-  })
+/** Archives a workspace retired before `retiredBefore`, as long as it still is under its lock. */
+async function archiveRetiredWorkspace(
+  workspaceId: string,
+  retiredBefore: Date,
+  requestId: string
+) {
+  return archiveWorkspace(workspaceId, { requestId, retiredBefore, deliverStops: deliverRunStops })
 }
 
 /** Deletes a retired workspace now instead of at the end of its retention window. */
@@ -315,6 +315,7 @@ export const deleteRetiredWorkspace = defineAuthorizedOrganizationUseCase({
     const retired = await findRetiredWorkspace(input.organizationId, input.workspaceId)
     const result = await archiveRetiredWorkspace(
       retired.id,
+      new Date(),
       `retired-workspace-delete-${retired.id}`
     )
     if (!result.archived) throw new OrchestrationError('not_found', 'Retired workspace not found')
@@ -338,13 +339,14 @@ export const deleteRetiredWorkspace = defineAuthorizedOrganizationUseCase({
 export async function archiveExpiredRetiredWorkspaces(
   now: Date = new Date()
 ): Promise<{ archived: number; failed: number }> {
+  const cutoff = new Date(now.getTime() - RETENTION_MS)
   const expired = await db
     .select({ id: workspace.id })
     .from(workspace)
     .where(
       and(
         isNotNull(workspace.retiredAt),
-        lt(workspace.retiredAt, new Date(now.getTime() - RETENTION_MS)),
+        lt(workspace.retiredAt, cutoff),
         isNull(workspace.archivedAt)
       )
     )
@@ -357,7 +359,7 @@ export async function archiveExpiredRetiredWorkspaces(
   for (const { id } of expired) {
     if (Date.now() >= stopAt) break
     try {
-      const result = await archiveRetiredWorkspace(id, `retired-workspace-expiry-${id}`)
+      const result = await archiveRetiredWorkspace(id, cutoff, `retired-workspace-expiry-${id}`)
       if (result.archived) archived++
     } catch (error) {
       failed++

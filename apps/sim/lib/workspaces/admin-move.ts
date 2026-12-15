@@ -1087,6 +1087,11 @@ export async function moveWorkspaceToOrganization(params: {
          * `FOR KEY SHARE` on it. See the module header of
          * `lib/billing/storage/tracking.ts`.
          */
+        /**
+         * Moving ends a retirement, so a departed member's leftovers are handed over first. Before
+         * the workspace row lock below, in the project-then-workspace order archiving takes.
+         */
+        await handOverRetiredWorkspacesTx(tx, [params.workspaceId])
         const [workspaceRow] = await tx
           .select({
             id: workspace.id,
@@ -1395,9 +1400,6 @@ export async function moveWorkspaceToOrganization(params: {
               sourceOrganizationId,
             })
           : { detachedPermissionGroupIds: [] }
-
-        /** Moving ends a retirement, so a departed member's leftovers are handed over first. */
-        await handOverRetiredWorkspacesTx(tx, [params.workspaceId])
 
         await transferWorkspaceProjects(
           tx,

@@ -162,7 +162,11 @@ export const POST = withRouteHandler(
       const deployment = deploymentResult[0]
 
       if (!deployment.isActive || deployment.workspaceRetired) {
-        logger.warn(`Chat is not active: ${identifier}`)
+        logger.warn(
+          deployment.workspaceRetired
+            ? `Chat's workspace is retired: ${identifier}`
+            : `Chat is not active: ${identifier}`
+        )
         return createCodedErrorResponse('This chat is currently unavailable', 403)
       }
 
@@ -460,7 +464,11 @@ export const GET = withRouteHandler(
       const deployment = deploymentResult[0]
 
       if (!deployment.isActive || deployment.workspaceRetired) {
-        logger.warn(`Chat is not active: ${identifier}`)
+        logger.warn(
+          deployment.workspaceRetired
+            ? `Chat's workspace is retired: ${identifier}`
+            : `Chat is not active: ${identifier}`
+        )
         return createCodedErrorResponse('This chat is currently unavailable', 403)
       }
 

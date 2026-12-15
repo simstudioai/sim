@@ -837,6 +837,7 @@ async function executeWebhookJobInternal(
         requestId,
         workflowId: payload.workflowId,
       })
+      await releaseExecutionSlot(executionId)
       return {
         success: false,
         skipped: true,

@@ -545,9 +545,7 @@ async function runWorkflowAndWriteTerminal(
        * un-run rather than being marked failed, so it runs normally if the workspace is restored.
        */
       if (await isWorkspaceRetired(workspaceId)) {
-        logger.info(
-          `Workspace is retired — halting cell (table=${tableId} row=${rowId} group=${groupId})`
-        )
+        logger.info('Workspace is retired; halting the cell', { tableId, rowId, groupId })
         const { updateRow } = await import('@/lib/table/rows/service')
         await updateRow(
           buildTableUsageLimitClear({ tableId, rowId, workspaceId, groupId, executionId }),
@@ -559,8 +557,8 @@ async function runWorkflowAndWriteTerminal(
           })
         )
         if (dispatchId) {
-          const { completeDispatchIfActive } = await import('@/lib/table/dispatcher')
-          await completeDispatchIfActive(dispatchId)
+          const { completeDispatchFromCell } = await import('@/lib/table/dispatcher')
+          await completeDispatchFromCell(dispatchId)
         }
         return 'blocked'
       }

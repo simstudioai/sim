@@ -50,8 +50,11 @@ export interface EnvironmentArchiveEffects {
 interface ArchiveWorkspaceOptions {
   requestId: string
   expectedOwnerId?: string
-  /** Archives only while the workspace is still retired, so a concurrent restore wins. */
-  requireRetired?: boolean
+  /**
+   * Archives only a workspace retired before this time, so a concurrent restore wins and a
+   * workspace retired again since it was read keeps its full retention window.
+   */
+  retiredBefore?: Date
   /**
    * Starts delivering the Stop the archive committed for its live Chat runs, before the slower
    * post-commit cleanup. Injected because this module sits in page graphs that must not load
@@ -90,7 +93,12 @@ export async function archiveWorkspace(
       .for('no key update')
     if (!current) return null
     if (options.expectedOwnerId && current.ownerId !== options.expectedOwnerId) return null
-    if (options.requireRetired && !current.retiredAt) return null
+    if (
+      options.retiredBefore &&
+      !(current.retiredAt && current.retiredAt < options.retiredBefore)
+    ) {
+      return null
+    }
     const projectArchived =
       owningProject !== null &&
       (await archiveProjectWithLastEnvironment(tx, owningProject.id, workspaceId, now))

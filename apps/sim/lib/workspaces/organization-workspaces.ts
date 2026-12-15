@@ -541,15 +541,13 @@ export async function detachOrganizationWorkspacesTx(
 
   /**
    * A detached workspace is no longer retired (see `memberMarkerResets`), so a retired member
-   * workspace hands over what its departed member left first. An ownerless organization has no
-   * one to hand it to; it stays theirs until their account is deleted.
+   * workspace hands over what its departed member left first. With no one to hand it to, the
+   * detach is refused rather than reviving the workspace with the departed member's resources.
    */
-  if (organizationOwnerId) {
-    await handOverRetiredWorkspacesTx(
-      tx,
-      organizationWorkspaces.map((organizationWorkspace) => organizationWorkspace.id)
-    )
-  }
+  await handOverRetiredWorkspacesTx(
+    tx,
+    organizationWorkspaces.map((organizationWorkspace) => organizationWorkspace.id)
+  )
 
   const detachedWorkspaceIds = await (async () => {
     const now = new Date()

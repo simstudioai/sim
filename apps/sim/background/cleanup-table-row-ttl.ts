@@ -162,6 +162,7 @@ async function deleteExpiredTableRowBatch(
       FROM ${userTableRows} AS table_row
       WHERE table_row.table_id = ${tableId}
         AND table_row.workspace_id = ${workspaceId}
+        AND ${workspaceNotRetired(sql`table_row.workspace_id`)}
         ${
           after
             ? sql`AND (table_row.created_at, table_row.id) > (${after.createdAt}::timestamp, ${after.id})`

@@ -1,18 +1,11 @@
 import { type ExternalUserSubject, serializePrincipal } from '@sim/auth/principal'
-import {
-  db,
-  webhook,
-  webhookPathClaim,
-  workflow,
-  workflowDeploymentVersion,
-  workspace,
-} from '@sim/db'
+import { db, webhook, webhookPathClaim, workflow, workflowDeploymentVersion } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
-import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import { and, eq, isNull, or, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
@@ -405,7 +398,9 @@ export async function findAllWebhooksForPath(
     .where(
       and(
         eq(webhook.path, options.path),
-        deliverableWebhookPredicate(webhook),
+        deliverableWebhookPredicate(webhook, 'active_unarchived', {
+          includeRetiredWorkspaces: true,
+        }),
         isNull(workflow.archivedAt),
         or(
           eq(webhook.deploymentVersionId, workflowDeploymentVersion.id),
@@ -480,30 +475,6 @@ async function findWebhookPathClaimOwner(path: string): Promise<string | null> {
 }
 
 /**
- * Whether a path's live webhooks all belong to a retired workspace. Delivery skips them, and the
- * caller acknowledges instead of answering not-found so the provider does not disable an
- * endpoint that will work again once the workspace is restored.
- */
-export async function isWebhookPathInRetiredWorkspace(path: string): Promise<boolean> {
-  const [row] = await db
-    .select({ id: webhook.id })
-    .from(webhook)
-    .innerJoin(workflow, eq(webhook.workflowId, workflow.id))
-    .innerJoin(workspace, eq(workspace.id, workflow.workspaceId))
-    .where(
-      and(
-        eq(webhook.path, path),
-        eq(webhook.isActive, true),
-        isNull(webhook.archivedAt),
-        isNull(workflow.archivedAt),
-        isNotNull(workspace.retiredAt)
-      )
-    )
-    .limit(1)
-  return Boolean(row)
-}
-
-/**
  * Finds all active `slack_app` webhooks for a Slack `team_id` (the routing key).
  *
  * Unlike path-based lookup, multi-workflow fan-out is legitimate here: a single
@@ -540,7 +511,9 @@ export async function findWebhooksByRoutingKey(
       and(
         eq(webhook.routingKey, routingKey),
         eq(webhook.provider, provider),
-        deliverableWebhookPredicate(webhook),
+        deliverableWebhookPredicate(webhook, 'active_unarchived', {
+          includeRetiredWorkspaces: true,
+        }),
         isNull(workflow.archivedAt),
         or(
           eq(webhook.deploymentVersionId, workflowDeploymentVersion.id),

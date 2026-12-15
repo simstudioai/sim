@@ -1007,9 +1007,23 @@ export async function executeSync(
   if (!requiresConnectorIndexing(kbRows[0].isSearchIndex))
     return { ...result, skipReason: 'connector_not_syncable' }
 
-  /** Queued before its workspace retired; the cron selects none while it is retired. */
+  /**
+   * Queued before its workspace retired; the cron selects none while it is retired. Its claim is
+   * released, not failed, so the connector syncs as it was once the workspace is restored.
+   */
   if (kbRows[0].workspaceId && (await isWorkspaceRetired(kbRows[0].workspaceId))) {
     logger.info('Skipping sync: workspace is retired', { connectorId })
+    if (options.dispatchToken) {
+      await db
+        .update(knowledgeConnector)
+        .set({ syncLockToken: null, syncLockLeaseAt: null, updatedAt: new Date() })
+        .where(
+          and(
+            eq(knowledgeConnector.id, connectorId),
+            eq(knowledgeConnector.syncLockToken, options.dispatchToken)
+          )
+        )
+    }
     return { ...result, skipReason: 'connector_not_syncable' }
   }
 

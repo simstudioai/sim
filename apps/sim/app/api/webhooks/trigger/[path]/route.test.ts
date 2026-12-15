@@ -225,7 +225,6 @@ vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
 vi.mock('@/lib/workflows/persistence/utils', () => workflowsPersistenceUtilsMock)
 
 vi.mock('@/lib/webhooks/processor', () => ({
-  isWebhookPathInRetiredWorkspace: vi.fn().mockResolvedValue(false),
   findAllWebhooksForPath: vi.fn().mockImplementation(async (options: { path: string }) => {
     // Filter webhooks by path from testData
     const matchingWebhooks = testData.webhooks.filter(

@@ -12,7 +12,7 @@
 export const ADMISSION_REJECTION_CODE = {
   USAGE_LIMIT_EXCEEDED: 'USAGE_LIMIT_EXCEEDED',
   ACCOUNT_SUSPENDED: 'ACCOUNT_SUSPENDED',
-  /** Holds until an organization admin restores, transfers or deletes the workspace. */
+  /** Holds until the member rejoins, or an organization admin transfers or deletes the workspace. */
   WORKSPACE_RETIRED: 'WORKSPACE_RETIRED',
 } as const
 

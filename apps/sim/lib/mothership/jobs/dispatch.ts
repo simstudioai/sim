@@ -109,7 +109,10 @@ async function dispatchQueuedOccurrence(executionId: string): Promise<JobDispatc
     await endUnstartedJobRun(executionId, 'blocked', 'The job was turned off before this run.')
     return 'blocked'
   }
-  /** Ends this run without counting a failure, so the job resumes untouched if the workspace is restored. */
+  /**
+   * Ends this occurrence without counting a failure. The job stays as it was, so its later
+   * occurrences run once the workspace is restored.
+   */
   if (await isWorkspaceRetired(workspaceId)) {
     await endUnstartedJobRun(executionId, 'blocked', WORKSPACE_RETIRED_MESSAGE)
     return 'blocked'

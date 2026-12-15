@@ -454,7 +454,7 @@ export function registerRollupFixture() {
       CREATE TABLE activity_rollup_dirty (LIKE public.activity_rollup_dirty INCLUDING ALL);
       CREATE TABLE activity_rollup_inflight (LIKE public.activity_rollup_inflight INCLUDING ALL);
       CREATE TABLE activity_rollup_blocked (LIKE public.activity_rollup_blocked INCLUDING ALL);
-      INSERT INTO workspace VALUES ('ws1', 'Support', 'org-a', NULL), ('ws2', 'Sales', 'org-a', NULL),
+      INSERT INTO workspace (id, name, organization_id, archived_at) VALUES ('ws1', 'Support', 'org-a', NULL), ('ws2', 'Sales', 'org-a', NULL),
         ('ws3', 'Ops', 'org-a', NULL), ('ws4', 'Archive', 'org-a', now()),
         ('ws5', 'Elsewhere', 'org-b', NULL), ('ws6', 'Private', 'org-foreign', NULL);
       INSERT INTO workflow SELECT 'wf' || i, CASE WHEN i % 3 = 0 THEN 'Same name' ELSE 'Flow ' || i END

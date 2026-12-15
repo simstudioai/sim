@@ -32,7 +32,6 @@ async function loadRuntime() {
     retired,
     { claimDueWorkflowSchedules },
     { fetchActiveWebhooks },
-    { isWebhookPathInRetiredWorkspace },
     { resolveEffectiveWorkspacePermission },
     { authorizeWorkspaceOperation },
     { defineWorkspaceOperation },
@@ -49,7 +48,6 @@ async function loadRuntime() {
     import('@/lib/workspaces/member-workspaces/retired'),
     import('@/lib/workflows/schedules/claim'),
     import('@/lib/webhooks/polling/utils'),
-    import('@/lib/webhooks/processor'),
     import('@sim/platform-authz/workspace'),
     import('@/lib/core/application/workspace-authorization'),
     import('@/lib/core/application/workspace-operation'),
@@ -58,6 +56,7 @@ async function loadRuntime() {
     import('@/lib/workspaces/application/remove-member'),
     import('@/lib/workspaces/organization-workspaces'),
   ])
+  // permission-group-exempt: a test-only operation that exercises the retired-workspace gate
   const writeOperation = defineWorkspaceOperation({
     id: 'retired_workspace_suite.write',
     minimumRole: 'write',
@@ -65,6 +64,7 @@ async function loadRuntime() {
     capability: 'none',
     principalKinds: ['session', 'workspace_api_key'],
   })
+  // permission-group-exempt: a test-only operation that exercises the retired-workspace gate
   const readOperation = defineWorkspaceOperation({
     id: 'retired_workspace_suite.read',
     minimumRole: 'read',
@@ -81,7 +81,6 @@ async function loadRuntime() {
     ...retired,
     claimDueWorkflowSchedules,
     fetchActiveWebhooks,
-    isWebhookPathInRetiredWorkspace,
     resolveEffectiveWorkspacePermission,
     authorizeWorkspaceOperation,
     writeOperation,
@@ -330,14 +329,11 @@ describe('retired member workspaces in PostgreSQL', () => {
     expect((await rt.fetchActiveWebhooks(provider)).map((row) => row.workflow.id)).toEqual([
       workflowId,
     ])
-    expect(await rt.isWebhookPathInRetiredWorkspace(webhookPath)).toBe(false)
 
     await removeLeaver()
 
     expect(await claimableScheduleIds()).not.toContain(scheduleId)
     expect(await rt.fetchActiveWebhooks(provider)).toEqual([])
-    /** The path still answers 2xx, so the provider keeps the endpoint for the restore. */
-    expect(await rt.isWebhookPathInRetiredWorkspace(webhookPath)).toBe(true)
     const refused = await rt.preprocessExecution({
       workflowId,
       userId: 'unknown',
@@ -463,9 +459,10 @@ describe('retired member workspaces in PostgreSQL', () => {
           input: { organizationId: otherOrganizationId, workspaceId },
         })
       ).rejects.toMatchObject({ code: 'not_found' })
+      /** A non-member is told the organization does not exist. */
       await expect(
         rt.listRetiredWorkspaces.execute({ principal: otherAdmin, input: { organizationId } })
-      ).rejects.toMatchObject({ code: 'forbidden' })
+      ).rejects.toMatchObject({ code: 'not_found' })
     } finally {
       await rt.db
         .delete(rt.schema.organization)
@@ -548,7 +545,7 @@ describe('retired member workspaces in PostgreSQL', () => {
       .set({ retiredAt: null })
       .where(rt.eq(rt.schema.workspace.id, workspaceId))
     expect(
-      await rt.archiveWorkspace(workspaceId, { requestId: generateId(), requireRetired: true })
+      await rt.archiveWorkspace(workspaceId, { requestId: generateId(), retiredBefore: new Date() })
     ).toMatchObject({ archived: false })
 
     await rt.db

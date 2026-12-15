@@ -18,7 +18,11 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
   try {
     const result = await archiveExpiredRetiredWorkspaces()
     logger.info('Archived expired retired workspaces', result)
-    return NextResponse.json({ success: true, ...result })
+    /** A failed archive fails the run, so monitoring sees it; the next run retries it. */
+    return NextResponse.json(
+      { success: result.failed === 0, ...result },
+      { status: result.failed === 0 ? 200 : 500 }
+    )
   } catch (error) {
     logger.error('Failed to archive expired retired workspaces', { error })
     return NextResponse.json(

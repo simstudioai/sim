@@ -51,7 +51,7 @@ beforeAll(async () => {
       set_by text, created_at timestamp DEFAULT now(), updated_at timestamp DEFAULT now(),
       UNIQUE(organization_id, user_id)
     );
-    INSERT INTO workspace VALUES
+    INSERT INTO workspace (id, organization_id, archived_at) VALUES
       ('local', 'org', null), ('foreign', 'other', null), ('archived', 'org', now());
     INSERT INTO permissions VALUES
       ('p1', 'external', 'workspace', 'local'),

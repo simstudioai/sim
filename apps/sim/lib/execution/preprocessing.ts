@@ -596,9 +596,7 @@ export async function preprocessExecution(
     }
   }
   if (workspaceRetired) {
-    logger.info(`Workflow ${workflowId} is in a retired workspace; execution refused`, {
-      requestId,
-    })
+    logger.info('Workflow is in a retired workspace; execution refused', { requestId, workflowId })
     return {
       success: false,
       error: {

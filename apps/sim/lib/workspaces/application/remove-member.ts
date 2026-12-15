@@ -15,11 +15,14 @@ export const removeWorkspaceMember = defineAuthorizedWorkspaceUseCase({
   operation: workspaceMemberOperations.remove,
   resolveContext: ({ input }: { input: RemoveWorkspaceMemberInput }) =>
     resolveActiveWorkspaceApplicationContext(input.workspaceId),
-  authorizationOptions: { delegation: { audience: 'sim:settings', isWithinScope: () => true } },
+  /** Taking access away stays possible in a retired workspace, so an admin can still cut it off. */
+  authorizationOptions: {
+    delegation: { audience: 'sim:settings', isWithinScope: () => true },
+    allowRetired: true,
+  },
   async execute({ principal, input, context }) {
     const actorId = requirePrincipalSubjectUserId(principal)
     if (!input.userId) throw new OrchestrationError('validation', 'User ID is required')
-    /** Taking access away stays possible in a retired workspace, so an admin can still cut it off. */
     if (input.userId !== actorId) {
       await requireCurrentHumanRole(actorId, context, 'admin', { allowRetired: true })
     }

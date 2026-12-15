@@ -16,13 +16,20 @@ export type LegacyWebhookDeliveryPolicy = 'active_unarchived' | 'active_only'
  */
 export function deliverableWebhookPredicate(
   columns: WebhookDeliveryColumns,
-  policy: LegacyWebhookDeliveryPolicy = 'active_unarchived'
+  policy: LegacyWebhookDeliveryPolicy = 'active_unarchived',
+  options: {
+    /**
+     * Push deliveries still resolve a retired workspace's webhooks: admission then refuses them
+     * with a code each provider's `acknowledgeAdmissionRejections` answers, as for a usage limit.
+     */
+    includeRetiredWorkspaces?: boolean
+  } = {}
 ) {
   const activePredicate = eq(columns.isActive, true)
   if (policy === 'active_only') return activePredicate
   return and(
     activePredicate,
     isNull(columns.archivedAt),
-    workflowWorkspaceNotRetired(columns.workflowId)
+    options.includeRetiredWorkspaces ? undefined : workflowWorkspaceNotRetired(columns.workflowId)
   )
 }

@@ -26,25 +26,28 @@ export const WORKSPACE_RETIRED_MESSAGE =
  * selects from `workflow` or `workspace`, and are plain SQL so they hold no connection.
  */
 export function workspaceNotRetired(workspaceIdColumn: AnyPgColumn | SQL): SQL {
-  return sql`NOT EXISTS (SELECT 1 FROM ${workspace} AS retired_workspace WHERE retired_workspace.id = ${workspaceIdColumn} AND retired_workspace.retired_at IS NOT NULL)`
+  return sql`NOT EXISTS (SELECT 1 FROM ${workspace} AS retired_workspace WHERE retired_workspace.id = ${workspaceIdColumn} AND retired_workspace.retired_at IS NOT NULL AND retired_workspace.archived_at IS NULL)`
 }
 
 /** Rows whose workflow (named by `workflowIdColumn`) is not in a retired workspace. */
 export function workflowWorkspaceNotRetired(workflowIdColumn: AnyPgColumn | SQL): SQL {
-  return sql`NOT EXISTS (SELECT 1 FROM ${workflow} AS retired_workflow INNER JOIN ${workspace} AS retired_workspace ON retired_workspace.id = retired_workflow.workspace_id WHERE retired_workflow.id = ${workflowIdColumn} AND retired_workspace.retired_at IS NOT NULL)`
+  return sql`NOT EXISTS (SELECT 1 FROM ${workflow} AS retired_workflow INNER JOIN ${workspace} AS retired_workspace ON retired_workspace.id = retired_workflow.workspace_id WHERE retired_workflow.id = ${workflowIdColumn} AND retired_workspace.retired_at IS NOT NULL AND retired_workspace.archived_at IS NULL)`
 }
 
-/** Whether the workspace is retired. A workspace that does not exist is not. */
+/**
+ * Whether the workspace is retired. Archiving ends a retirement: an archived workspace is handled
+ * as archived from then on. A workspace that does not exist is not retired.
+ */
 export async function isWorkspaceRetired(
   workspaceId: string,
   executor: Pick<DbOrTx, 'select'> = db
 ): Promise<boolean> {
   const [row] = await executor
-    .select({ retiredAt: workspace.retiredAt })
+    .select({ retiredAt: workspace.retiredAt, archivedAt: workspace.archivedAt })
     .from(workspace)
     .where(eq(workspace.id, workspaceId))
     .limit(1)
-  return Boolean(row?.retiredAt)
+  return Boolean(row?.retiredAt && !row.archivedAt)
 }
 
 /** Whether this person has a retired member workspace in the organization waiting for them. */

@@ -24,57 +24,38 @@ export async function resolveEffectiveWorkspaceAccess(
   executor: Pick<typeof db, 'select'> = db,
   options?: { forUpdate?: boolean }
 ): Promise<{ permission: PermissionType | null; retired: boolean }> {
-  const grantOf = and(
-    eq(permissions.userId, userId),
-    eq(permissions.entityType, 'workspace'),
-    eq(permissions.entityId, workspaceId)
-  )
-  let explicit: PermissionType | null
-  let retired: boolean
-  if (options?.forUpdate) {
-    const [permissionRow] = await executor
-      .select({ permissionType: permissions.permissionType })
-      .from(permissions)
-      .where(grantOf)
-      .for('update')
-      .limit(1)
-    const [workspaceRow] = await executor
-      .select({ retiredAt: workspace.retiredAt })
-      .from(workspace)
-      .where(eq(workspace.id, workspaceId))
-      .limit(1)
-    explicit = (permissionRow?.permissionType as PermissionType | undefined) ?? null
-    retired = Boolean(workspaceRow?.retiredAt)
-  } else {
-    /** One round trip: the workspace's retired state with the caller's grant beside it. */
-    const [row] = await executor
-      .select({
-        retiredAt: workspace.retiredAt,
-        permissionType: sql<
-          string | null
-        >`(SELECT ${permissions.permissionType} FROM ${permissions} WHERE ${grantOf} LIMIT 1)`,
-      })
-      .from(workspace)
-      .where(eq(workspace.id, workspaceId))
-      .limit(1)
-    explicit = (row?.permissionType as PermissionType | null | undefined) ?? null
-    retired = Boolean(row?.retiredAt)
-  }
+  /** Rides on whichever row answers, so the retired state costs no query of its own. */
+  const retiredAt = sql<Date | null>`(SELECT ${workspace.retiredAt} FROM ${workspace} WHERE ${workspace.id} = ${workspaceId})`
+  const permissionQuery = executor
+    .select({ permissionType: permissions.permissionType, retiredAt })
+    .from(permissions)
+    .where(
+      and(
+        eq(permissions.userId, userId),
+        eq(permissions.entityType, 'workspace'),
+        eq(permissions.entityId, workspaceId)
+      )
+    )
+  const [permissionRow] = options?.forUpdate
+    ? await permissionQuery.for('update').limit(1)
+    : await permissionQuery.limit(1)
+
+  const explicit = (permissionRow?.permissionType as PermissionType | undefined) ?? null
 
   if (workspaceOrganizationId && explicit !== 'admin') {
     const memberQuery = executor
-      .select({ role: member.role })
+      .select({ role: member.role, retiredAt })
       .from(member)
       .where(and(eq(member.userId, userId), eq(member.organizationId, workspaceOrganizationId)))
     const [memberRow] = options?.forUpdate
       ? await memberQuery.for('update').limit(1)
       : await memberQuery.limit(1)
     if (isOrgAdminRole(memberRow?.role)) {
-      return { permission: 'admin', retired }
+      return { permission: 'admin', retired: Boolean(memberRow?.retiredAt) }
     }
   }
 
-  return { permission: explicit, retired }
+  return { permission: explicit, retired: Boolean(permissionRow?.retiredAt) }
 }
 
 /**
