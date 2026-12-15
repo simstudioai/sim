@@ -106,7 +106,10 @@ function joinByTranscript(parts: Part[], transcript: Transcript): MeetingParts[]
     if (openedWithRecording(first, transcript) && writtenAfter) {
       return [{ notes: first, summary: second }]
     }
-    if (first.readsAsSummary !== second.readsAsSummary) {
+    const clear =
+      first.readsAsSummary !== second.readsAsSummary &&
+      !openedWithRecording(first.readsAsSummary ? first : second, transcript)
+    if (clear) {
       return [
         first.readsAsSummary
           ? { summary: first, notes: second }

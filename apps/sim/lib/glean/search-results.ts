@@ -25,7 +25,9 @@ export interface GleanSearchPage {
 
 const HEADER = /^# Search Results \((\d+) found(, more available)?\)$/m
 const NEXT_CURSOR = /^_More results available\. Call again with cursor="([^"]+)"/m
-const RESULT_HEADING = /^## (\d+)\.(?: (.*))?$/
+/** Without the `m` flag, for which U+2028 inside a document would start a line too. */
+const RULE = /(?:^|\n)---(?=\n|$)/
+const RESULT_HEADING = /^## (\d+)\.(?: (.*))?$/s
 const FAILED_SOURCES = /^federatedSearchErrors\b/m
 const failedSourcesSchema = z.object({
   federatedSearchErrors: z.array(z.object({ datasource: z.string() })),
@@ -82,7 +84,7 @@ function parseResult(title: string, lines: string[]): GleanSearchResult {
  * field or a cursor.
  */
 export function parseGleanSearchResults(text: string): GleanSearchPage {
-  const [preamble, ...blocks] = text.replaceAll('\r\n', '\n').split(/^---$/m)
+  const [preamble, ...blocks] = text.replaceAll('\r\n', '\n').split(RULE)
   const failedSources = failedSourcesIn(blocks.at(-1) ?? '')
 
   const header = HEADER.exec(preamble)

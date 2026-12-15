@@ -89,6 +89,23 @@ describe('decodeToon', () => {
     })
   })
 
+  it('takes a Unicode line separator for text, which is what it is inside a value', () => {
+    expect(
+      decodeToon('notes[1]: "one\u2028two"\nitems[1]:\n  - a\u2029b\ntitle: x\u2028y')
+    ).toEqual({
+      notes: ['one\u2028two'],
+      items: ['a\u2029b'],
+      title: 'x\u2028y',
+    })
+  })
+
+  it('reads a string of several megabytes', () => {
+    const text = 'a "quoted" word\n'.repeat(800_000)
+
+    expect(decodeToon(`content: ${JSON.stringify(text)}`)).toEqual({ content: text })
+    expect(decodeToon(`parts[1]:\n  - ${JSON.stringify(text)}`)).toEqual({ parts: [text] })
+  })
+
   it('leaves an unquoted ID that only looks partly numeric as text', () => {
     expect(decodeToon('id: 19e47d9c3a4e478e928f8db9c0f619d4\nrevision: 007')).toEqual({
       id: '19e47d9c3a4e478e928f8db9c0f619d4',

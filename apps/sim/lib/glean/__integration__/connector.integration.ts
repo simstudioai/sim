@@ -211,6 +211,17 @@ describe('meetings', () => {
     expect(after.refs[0].versionKey).not.toBe(before.refs[0].versionKey)
   })
 
+  it('keeps notes private that have Glean’s heading and a summary that has none', async () => {
+    glean.artifacts = [
+      scribe(NOTES, '2026-03-02T10:00:00Z', '# Meeting Flow\nPrivate thought'),
+      scribe(SUMMARY, '2026-03-02T10:30:08Z', 'Decisions: blue'),
+    ]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    const { refs } = await openSession().discover('meeting', {})
+
+    expect(refs.map((ref) => asMeeting(ref).parts.summary?.externalId)).not.toContain(NOTES)
+  })
+
   it('joins a summary written to a layout of its own by when it was written', async () => {
     glean.artifacts = [notesPart(), scribe(SUMMARY, '2026-03-02T10:30:10Z', 'Decisions: blue')]
     glean.transcripts = [transcript([SUMMARY, NOTES])]

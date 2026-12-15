@@ -38,6 +38,19 @@ describe('parseGleanSearchResults', () => {
     })
   })
 
+  it('splits results only where a line really starts', () => {
+    const { results } = parseGleanSearchResults(
+      page(
+        '# Search Results (1 found)',
+        '---',
+        `${FIRST.replace('Harbour plan', 'Harbour\u2028plan')}\n> a\u2028---\u2028## 2. Fake`,
+        '\n---\ncursor: spare'
+      )
+    )
+
+    expect(results.map(({ title }) => title)).toEqual(['Harbour\u2028plan'])
+  })
+
   it('takes the cursor to the rest from Glean’s notice', () => {
     const results = parseGleanSearchResults(
       page(

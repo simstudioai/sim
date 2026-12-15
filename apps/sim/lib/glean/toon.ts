@@ -18,30 +18,39 @@ interface ToonLine {
 }
 
 const INDENT = 2
-const QUOTED = '"(?:[^"\\\\]|\\\\.)*"'
+const QUOTED_KEY = '"(?:[^"\\\\]|\\\\.){0,500}"'
 /** `key:`, `key[2]:` or `key[2]{a,b}:`, with the value that follows on the line. */
 const FIELD = new RegExp(
-  `^(${QUOTED}|[^\\s:"[{-][^:"[{]*)(?:\\[(\\d+)([|\\t])?\\](?:\\{(.*?)\\})?)?:(?: (.*))?$`
+  `^(${QUOTED_KEY}|[^\\s:"[{-][^:"[{]*)(?:\\[(\\d+)([|\\t])?\\](?:\\{(.*?)\\})?)?:(?: (.*))?$`,
+  // Text can hold U+2028, which ends a line for a regular expression but not here.
+  's'
 )
-const LIST_ITEM = /^-(?: (.*))?$/
+const LIST_ITEM = /^-(?: (.*))?$/s
 const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/
 const ESCAPES: Readonly<Record<string, string>> = { n: '\n', r: '\r', t: '\t' }
 
 function unquote(token: string): string {
   return token
     .slice(1, -1)
-    .replace(/\\(u[0-9a-fA-F]{4}|.)/g, (_match, escaped: string) =>
+    .replace(/\\(u[0-9a-fA-F]{4}|.)/gs, (_match, escaped: string) =>
       escaped.length > 1
         ? String.fromCharCode(Number.parseInt(escaped.slice(1), 16))
         : (ESCAPES[escaped] ?? escaped)
     )
 }
 
-const WHOLE_QUOTED = new RegExp(`^${QUOTED}$`)
+/** Whether the first closing quote ends the token. A loop, because the token can be a whole file. */
+function isWholeString(token: string): boolean {
+  for (let index = 1; index < token.length; index++) {
+    if (token[index] === '\\') index++
+    else if (token[index] === '"') return index === token.length - 1
+  }
+  return false
+}
 
 function decodeScalar(token: string, line: number): string | number | boolean | null {
   if (token.startsWith('"')) {
-    if (!WHOLE_QUOTED.test(token)) throw new ToonDecodeError('A quoted value does not end', line)
+    if (!isWholeString(token)) throw new ToonDecodeError('A quoted value does not end', line)
     return unquote(token)
   }
   if (token === 'null') return null
