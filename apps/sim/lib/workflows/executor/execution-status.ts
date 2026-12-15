@@ -10,6 +10,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { v2RunOverridesSchema } from '@/lib/api/contracts/v2/workflows'
 import type { WorkflowExecutionStatusResponse } from '@/lib/api/contracts/workflows'
 import { getJobQueue } from '@/lib/core/async-jobs'
+import { RESUME_FAILED_REASON, readableJobError } from '@/lib/core/async-jobs/readable-error'
 import type { Job } from '@/lib/core/async-jobs/types'
 import {
   type FailedTraceBlock,
@@ -30,11 +31,7 @@ import { runFailureMessage } from '@/lib/workflows/executor/failure-message'
 import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
 import { namePausePoints, pauseBaseBlockId } from '@/lib/workflows/executor/pause-block-names'
 import { getAutomaticResumeWaitingMetadata } from '@/lib/workflows/executor/paused-execution-metadata'
-import {
-  RESUME_FAILED_REASON,
-  readableJobError,
-  readableResumeReason,
-} from '@/lib/workflows/executor/resume-policy'
+import { readableResumeReason } from '@/lib/workflows/executor/resume-policy'
 import type { RunOverrides } from '@/executor/execution/types'
 import type { PauseInputField, PausePoint, ResumeStatus } from '@/executor/types'
 import { TEST_TRIGGER } from '@/stores/logs/filters/types'

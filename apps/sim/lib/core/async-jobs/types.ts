@@ -8,6 +8,9 @@ export const JOB_RETENTION_HOURS = 24
 /** Queue-wait lease before a database job that never started is considered abandoned. */
 export const JOB_PENDING_RETENTION_HOURS = 14 * 24
 
+/** The error of a database job abandoned after {@link JOB_PENDING_RETENTION_HOURS} unstarted. */
+export const STALE_PENDING_JOB_ERROR = `Job terminated: stuck in pending state for more than ${JOB_PENDING_RETENTION_HOURS} hours (never started)`
+
 /** Trigger.dev's minimum supported per-run duration. */
 export const MIN_JOB_DURATION_SECONDS = 5
 /** Largest duration accepted by queue backends, keeping persisted-second arithmetic bounded. */
@@ -105,6 +108,11 @@ export interface Job<TPayload = unknown, TOutput = unknown> {
   attempts: number
   maxAttempts: number
   error?: string
+  /**
+   * Whether Sim wrote `error`, set only for a failure the run recorded in its output (a thrown
+   * error has none). Readers of a workflow job show a recorded error only when this is true.
+   */
+  errorWrittenBySim?: boolean
   output?: TOutput
   metadata: JobMetadata
 }
