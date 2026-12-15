@@ -7,7 +7,7 @@ import {
   seedDeploymentShape,
 } from '@/lib/core/config/deployment-shape'
 import { resolveServerDeploymentShape } from '@/lib/core/config/deployment-shape.server'
-import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { DEFAULT_BLOCK_MODEL, PI_DEFAULT_MODEL } from '@/providers/default-model'
 import { isKnownModelId, PROVIDER_DEFINITIONS } from '@/providers/models'
 
 afterEach(() => {
@@ -22,7 +22,7 @@ const ENUM_FIELDS: Record<string, readonly string[]> = {
 
 /**
  * Maps whose keys and values may only be catalog model ids, which every visitor may see in the
- * pickers anyway.
+ * pickers anyway; an empty value means no model.
  */
 const MODEL_ID_MAP_FIELDS = new Set(['modelDefaults'])
 
@@ -49,7 +49,7 @@ function nonPublicValues(shape: Record<string, unknown>): string[] {
     }
     if (MODEL_ID_MAP_FIELDS.has(key) && value && typeof value === 'object') {
       for (const [declared, resolved] of Object.entries(value)) {
-        if (!isPublicModelId(declared) || !isPublicModelId(resolved)) {
+        if (!isPublicModelId(declared) || (resolved !== '' && !isPublicModelId(resolved))) {
           findings.push(`${key}.${declared}: ${JSON.stringify(resolved)}`)
         }
       }
@@ -128,10 +128,11 @@ describe('provider credentials the deployment supplies', () => {
 })
 
 describe('model defaults the server projects for the browser', () => {
-  it('leaves Pi out when the deployment allows no model it can run', () => {
+  it('maps Pi to no model when the deployment allows none it can run', () => {
     envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
     expect(resolveServerDeploymentShape().modelDefaults).toEqual({
       [DEFAULT_BLOCK_MODEL]: PROVIDER_DEFINITIONS.bedrock.defaultModel,
+      [PI_DEFAULT_MODEL]: '',
     })
   })
 })

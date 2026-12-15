@@ -10,6 +10,7 @@ import { isModelBlacklisted } from '@/providers/model-blacklist'
 import {
   findProviderFromModel,
   getModelSunsetStatus,
+  getProviderModels,
   isAutoModel,
   isEvaluationModel,
   isKnownModelId,
@@ -157,8 +158,10 @@ export function resolveDeploymentDefaultModel(): string {
  * The model a Pi Coding Agent block runs when none is picked, or `null` when the deployment
  * allows no model Pi can run (Pi runs only the providers in `PI_PROVIDER_CONFIGS`, never Bedrock,
  * Vertex or Azure). In order, the first that `isUsable` accepts and the deployment can run:
- * {@link PI_DEFAULT_MODEL}, the deployment's default model, {@link DEFAULT_BLOCK_MODEL}, then the
- * default model of each provider `ALLOWED_MODEL_PROVIDERS` names that Pi supports. With nothing
+ * {@link PI_DEFAULT_MODEL}, the deployment's default model, {@link DEFAULT_BLOCK_MODEL}, the
+ * default model of each provider `ALLOWED_MODEL_PROVIDERS` names, then any other model of those
+ * providers (of every provider when `isUsable` is given), so `null` means neither the deployment
+ * nor the gate allows any model Pi supports. With nothing
  * restricted that is always {@link PI_DEFAULT_MODEL}. Cached on the deployment's model settings
  * when called without a gate.
  *
@@ -174,6 +177,10 @@ export function resolvePiDefaultModel(isUsable?: (model: string) => boolean): st
       resolveDeploymentDefaultModel(),
       DEFAULT_BLOCK_MODEL,
       ...allowedProviderDefaults(allowedProviders),
+      // With a gate, every model its own restriction could leave, even without an env allowlist.
+      ...(allowedProviders ?? (isUsable ? Object.keys(PROVIDER_DEFINITIONS) : [])).flatMap(
+        (providerId) => getProviderModels(providerId)
+      ),
     ],
     blockedProviders,
     { supports: isPiRunnable, isUsable }
@@ -185,9 +192,10 @@ export function resolvePiDefaultModel(isUsable?: (model: string) => boolean): st
 /**
  * The model each built-in declared default runs on this deployment: {@link DEFAULT_BLOCK_MODEL}
  * (Agent, Router, Evaluator) runs {@link resolveDeploymentDefaultModel}, and
- * {@link PI_DEFAULT_MODEL} (Pi) runs {@link resolvePiDefaultModel}, left out when Pi has no
- * model. A model field declaring one of these keys starts on, and when empty runs, its value;
- * any other declared default stands for itself. Projected to the browser as the deployment
+ * {@link PI_DEFAULT_MODEL} (Pi) runs {@link resolvePiDefaultModel}, or `''` when Pi has no model
+ * here, so a new Pi block starts empty rather than on a model the deployment refuses. A model
+ * field declaring one of these keys starts on, and when empty runs, its value; any other declared
+ * default stands for itself. Projected to the browser as the deployment
  * shape's `modelDefaults`.
  *
  * @param isUsable - A further gate on the Pi default, such as a permission group's model policy.
@@ -195,10 +203,9 @@ export function resolvePiDefaultModel(isUsable?: (model: string) => boolean): st
 export function resolveModelDefaults(
   isUsable?: (model: string) => boolean
 ): Record<string, string> {
-  const piDefault = resolvePiDefaultModel(isUsable)
   return {
     [DEFAULT_BLOCK_MODEL]: resolveDeploymentDefaultModel(),
-    ...(piDefault ? { [PI_DEFAULT_MODEL]: piDefault } : {}),
+    [PI_DEFAULT_MODEL]: resolvePiDefaultModel(isUsable) ?? '',
   }
 }
 

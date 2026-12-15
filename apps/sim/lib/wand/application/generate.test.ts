@@ -269,6 +269,52 @@ describe('generateWandInWorkspace model selection', () => {
     expect(entry).toMatchObject({ description: 'wand-prod', cost: 2 * 0.005 + 2 * 0.015 })
   })
 
+  it('bills a stream the client cancels on its estimated usage', async () => {
+    setEnv({ OPENAI_API_KEY: 'sk-platform' })
+    setEnvFlags({ isBillingEnabled: true })
+    const execution: StreamingExecution['execution'] = {
+      success: true,
+      output: { tokens: { input: 0, output: 0, total: 0 } },
+      logs: [],
+    }
+    executeProvider.mockResolvedValue({
+      // Never finishes, so the provider never reports usage.
+      stream: new ReadableStream<AgentStreamEvent>({
+        start(controller) {
+          controller.enqueue({ type: 'text_delta', text: 'amount > 100 and status = paid' })
+        },
+      }),
+      streamFormat: 'agent-events-v1',
+      execution,
+    })
+
+    const result = await generate({ stream: true })
+    if (result.kind !== 'stream') throw new Error('Expected a stream')
+    const reader = result.body.getReader()
+    await reader.read()
+    await reader.cancel()
+
+    await vi.waitFor(() => expect(billingUsageLogMockFns.mockRecordUsage).toHaveBeenCalledTimes(1))
+    const [entry] = billingUsageLogMockFns.mockRecordUsage.mock.calls[0][0].entries
+    expect(entry.description).toBe('gpt-4o')
+    expect(entry.metadata.inputTokens).toBeGreaterThan(0)
+    expect(entry.metadata.outputTokens).toBeGreaterThan(0)
+    expect(entry.cost).toBeGreaterThan(0)
+  })
+
+  it("asks for no more output than the model allows, and gpt-4o's usual budget", async () => {
+    setEnv({ DEFAULT_MODEL: 'bedrock/meta.llama3-3-70b-instruct-v1:0' })
+    setEnvFlags({ isBedrockDeploymentCredentialsEnabled: true })
+
+    await generate()
+    expect(executeProvider.mock.calls[0][1].maxTokens).toBe(4096)
+
+    executeProvider.mockClear()
+    setEnv({ OPENAI_API_KEY: 'sk-platform' })
+    await generate()
+    expect(executeProvider.mock.calls[0][1]).toMatchObject({ model: 'gpt-4o', maxTokens: 10_000 })
+  })
+
   it("streams from the allowlisted provider's default on a Bedrock-only deployment", async () => {
     envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
     executeProvider.mockResolvedValue(streamingAnswer(['amount ', '> 100']))

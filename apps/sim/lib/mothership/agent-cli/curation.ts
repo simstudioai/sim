@@ -22,7 +22,7 @@ import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 import { getBlockOutputs } from '@/lib/workflows/blocks/outputs'
 import { inputFormatValueSchema } from '@/lib/workflows/input-format-schema'
 import { getUserPermissionConfig } from '@/ee/access-control/utils/permission-check'
-import { DEFAULT_BLOCK_MODEL, PI_DEFAULT_MODEL } from '@/providers/default-model'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { resolveModelDefaults } from '@/providers/deployment-default-model'
 import { isAutoModel } from '@/providers/models'
 
@@ -80,15 +80,11 @@ async function curatePermittedBlockDetail(
 
 /**
  * What a declared default the viewer's group denies falls back to: the deployment's default for
- * it with the group's gate applied (for Pi, the first Pi model both allow). With none, Pi keeps
- * its declared default, since the built-in default was already among Pi's candidates, and any
- * other block takes the built-in default.
+ * it with the group's gate applied (for Pi, the first Pi model both allow, or `''` when there is
+ * none), else the built-in default.
  */
 function gatedFallbackDefault(declared: string, isModelUsable: (model: string) => boolean): string {
-  return (
-    resolveModelDefaults(isModelUsable)[declared] ??
-    (declared === PI_DEFAULT_MODEL ? declared : DEFAULT_BLOCK_MODEL)
-  )
+  return resolveModelDefaults(isModelUsable)[declared] ?? DEFAULT_BLOCK_MODEL
 }
 
 /**
@@ -96,7 +92,8 @@ function gatedFallbackDefault(declared: string, isModelUsable: (model: string) =
  * (`createBlockFromParams`): the group's Agent default, then the published default unless
  * the group denies it. The published default is the one the deployment maps the declared
  * default to (`resolveModelDefaults`); Auto, which only built-in-default fields offer, falls back
- * like the built-in default. A denied default falls back as {@link gatedFallbackDefault} says.
+ * like the built-in default. A denied default falls back as {@link gatedFallbackDefault} says, and
+ * a field left with no model the viewer may run publishes no default.
  */
 function withViewerModelDefault(
   detail: V2BlockDetail,
@@ -118,9 +115,13 @@ function withViewerModelDefault(
   if (viewerDefault === field.defaultValue) return detail
   return {
     ...detail,
-    inputSchema: detail.inputSchema.map((candidate) =>
-      candidate === field ? { ...candidate, defaultValue: viewerDefault } : candidate
-    ),
+    inputSchema: detail.inputSchema.map((candidate) => {
+      if (candidate !== field) return candidate
+      // No model the viewer may run: publish no default, so a new block starts empty.
+      return viewerDefault
+        ? { ...candidate, defaultValue: viewerDefault }
+        : omit(candidate, ['defaultValue'])
+    }),
   }
 }
 

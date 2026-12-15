@@ -2,7 +2,13 @@
  * Tests for forget password API route
  */
 
-import { createMockRequest, requestUtilsMockFns, resetEnvMock, setEnv } from '@sim/testing'
+import {
+  createMockRequest,
+  createRouteContext,
+  requestUtilsMockFns,
+  resetEnvMock,
+  setEnv,
+} from '@sim/testing'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
@@ -60,7 +66,10 @@ describe('Forget Password API Route', () => {
     const resetAt = new Date(Date.now() + 900_000)
     exhaust(':recipient:', resetAt)
 
-    const response = await POST(createMockRequest('POST', { email: 'test@example.com' }))
+    const response = await POST(
+      createMockRequest('POST', { email: 'test@example.com' }),
+      createRouteContext({})
+    )
 
     expect(response.status).toBe(429)
     expect(response.headers.get('Retry-After')).toBe('900')
@@ -68,15 +77,15 @@ describe('Forget Password API Route', () => {
   })
 
   it('buckets addresses that normalize to the same recipient together', async () => {
-    await POST(createMockRequest('POST', { email: 'Test@Example.com' }))
-    await POST(createMockRequest('POST', { email: 'test@example.com' }))
+    await POST(createMockRequest('POST', { email: 'Test@Example.com' }), createRouteContext({}))
+    await POST(createMockRequest('POST', { email: 'test@example.com' }), createRouteContext({}))
 
     const [first, second] = recipientKeys()
     expect(first).toBe(second)
   })
 
   it('keys the recipient bucket by hash, never the raw address', async () => {
-    await POST(createMockRequest('POST', { email: 'test@example.com' }))
+    await POST(createMockRequest('POST', { email: 'test@example.com' }), createRouteContext({}))
 
     const [key] = recipientKeys()
     expect(key).toMatch(/^route:forget-password:recipient:[0-9a-f]{64}$/)
@@ -85,7 +94,10 @@ describe('Forget Password API Route', () => {
   it('short-circuits on the per-IP budget before spending the recipient budget', async () => {
     exhaust(':ip:', new Date(Date.now() + 60_000))
 
-    const response = await POST(createMockRequest('POST', { email: 'test@example.com' }))
+    const response = await POST(
+      createMockRequest('POST', { email: 'test@example.com' }),
+      createRouteContext({})
+    )
 
     expect(response.status).toBe(429)
     expect(recipientKeys()).toHaveLength(0)
@@ -95,7 +107,10 @@ describe('Forget Password API Route', () => {
   it('uses the recipient backstop when the client IP cannot be resolved', async () => {
     requestUtilsMockFns.mockGetClientIp.mockReturnValueOnce(null)
 
-    const response = await POST(createMockRequest('POST', { email: 'test@example.com' }))
+    const response = await POST(
+      createMockRequest('POST', { email: 'test@example.com' }),
+      createRouteContext({})
+    )
 
     expect(response.status).toBe(200)
     expect(recipientKeys()).toHaveLength(1)
@@ -107,7 +122,7 @@ describe('Forget Password API Route', () => {
 
     const responses = await Promise.all(
       ['registered@example.com', 'unknown@example.com'].map((email) =>
-        POST(createMockRequest('POST', { email }))
+        POST(createMockRequest('POST', { email }), createRouteContext({}))
       )
     )
     const bodies = await Promise.all(responses.map((response) => response.json()))
@@ -124,7 +139,7 @@ describe('Forget Password API Route', () => {
       redirectTo: 'https://evil.com/phishing',
     })
 
-    const response = await POST(req)
+    const response = await POST(req, createRouteContext({}))
     const data = await response.json()
 
     expect(response.status).toBe(400)
@@ -143,7 +158,10 @@ describe('Forget Password API Route', () => {
       new APIError('BAD_REQUEST', { message: 'invalid email' })
     )
 
-    const response = await POST(createMockRequest('POST', { email: 'someone@example.com' }))
+    const response = await POST(
+      createMockRequest('POST', { email: 'someone@example.com' }),
+      createRouteContext({})
+    )
 
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual({ success: true })

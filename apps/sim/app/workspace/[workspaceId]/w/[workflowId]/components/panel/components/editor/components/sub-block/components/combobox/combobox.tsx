@@ -338,6 +338,8 @@ export const ComboBox = memo(function ComboBox({
       subBlockId === 'model' && defaultValue !== undefined
         ? (modelDefaults?.[defaultValue] ?? defaultValue)
         : defaultValue
+    // The deployment maps this default to no model it can run, so the field starts empty.
+    if (subBlockId === 'model' && declaredDefault === '') return undefined
     if (declaredDefault !== undefined) {
       // Validate that the default value exists in the available (filtered) options
       const defaultInOptions = evaluatedOptions.find(

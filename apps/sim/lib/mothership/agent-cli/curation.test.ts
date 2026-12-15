@@ -18,6 +18,7 @@ const { permissionConfig, denied } = vi.hoisted(() => ({
     current: null as {
       deniedTools?: string[]
       deniedModels?: string[]
+      allowedModelProviders?: string[]
       defaultAgentModel?: string
     } | null,
   },
@@ -249,6 +250,24 @@ describe('curateBlockDetail', () => {
       } finally {
         resetEnvMock()
       }
+    })
+
+    it('publishes a Pi model of the one provider the group allows', async () => {
+      permissionConfig.current = { allowedModelProviders: ['openai'] }
+      const pi = agentWithAutoDefault()
+      pi.id = 'pi'
+      pi.inputSchema[0].defaultValue = PI_DEFAULT_MODEL
+      const result = await curateBlockDetail(ok(JSON.stringify(pi)), viewer)
+      expect(JSON.parse(result.stdout).inputSchema[0].defaultValue).toMatch(/^gpt-/)
+    })
+
+    it('publishes no Pi default when the group allows no model Pi can run', async () => {
+      permissionConfig.current = { allowedModelProviders: ['bedrock'] }
+      const pi = agentWithAutoDefault()
+      pi.id = 'pi'
+      pi.inputSchema[0].defaultValue = PI_DEFAULT_MODEL
+      const result = await curateBlockDetail(ok(JSON.stringify(pi)), viewer)
+      expect(JSON.parse(result.stdout).inputSchema[0]).not.toHaveProperty('defaultValue')
     })
 
     it("publishes a Pi model of an allowed provider when the deployment hides Pi's own default", async () => {

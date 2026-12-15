@@ -57,6 +57,7 @@ export async function readInboxSettingsRecord(workspaceId: string) {
       mountedSecrets: ws.inboxMountedSecrets,
     }),
     entitled,
+    configured: isInboxConfigured,
     taskStats: stats,
   }
 }

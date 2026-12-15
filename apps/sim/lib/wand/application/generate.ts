@@ -28,6 +28,7 @@ import { enrichSandboxCapabilities } from '@/lib/execution/remote-sandbox/wand-e
 import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/capabilities'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { enrichTableSchema } from '@/lib/table/llm/wand'
+import { estimateTokenCount } from '@/lib/tokenization'
 import { wandOperations } from '@/lib/wand/application/operations'
 import {
   type ActiveWorkspaceApplicationContext,
@@ -41,6 +42,7 @@ import {
   resolveProxiedModelCost,
 } from '@/providers/cost-policy'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
+import { getModelCapabilities } from '@/providers/models'
 import { priceTokenUsage } from '@/providers/pricing'
 import { projectStreamingExecutionToByteStream } from '@/providers/stream-pump'
 import { isStreamingExecution } from '@/providers/streaming-execution'
@@ -221,23 +223,26 @@ interface WandUsage {
 }
 
 /**
- * The charge for a wand call. The provider layer prices the call with every cache tier and the
- * billing policy (Sim-hosted models only, at the cost multiplier), so its cost stands, except for
- * a workspace key, which is never billed, and Sim's Azure OpenAI deployment: the provider prices
- * `azure/<deployment>` as a model Sim does not host, so wand prices those tokens under the
- * deployment's model name with the same shared pricing and policy, or at
- * {@link UNPRICED_AZURE_WAND_PRICING} when that name has no catalog pricing.
+ * The charge for a wand call. The provider layer prices a call it settles with every cache tier
+ * and the billing policy (Sim-hosted models only, at the cost multiplier), so its cost stands,
+ * except for a workspace key, which is never billed. Tokens with no provider cost (a stream the
+ * client cancelled, whose usage wand estimated, or any response that carries none) and Sim's
+ * Azure OpenAI deployment, which the
+ * provider prices as `azure/<deployment>`, a model Sim does not host, are priced under the billing
+ * model's name with the same shared pricing and policy; an Azure deployment name with no catalog
+ * pricing bills at {@link UNPRICED_AZURE_WAND_PRICING}.
  */
 function wandCost(target: WandTarget, { tokens, cost }: WandUsage): number {
   if (target.isBYOK) return 0
-  if (target.model === target.billingModel) return resolveProxiedModelCost(cost).total
+  const isAzureDeployment = target.model !== target.billingModel
+  if (cost !== undefined && !isAzureDeployment) return resolveProxiedModelCost(cost).total
   const usage = {
     input: tokens?.input ?? 0,
     output: tokens?.output ?? 0,
     cacheRead: tokens?.cacheRead ?? 0,
     cacheWrites: [{ tokens: tokens?.cacheWrite ?? 0, inputRateMultiplier: 1 }],
   }
-  if (!getModelPricing(target.billingModel)) {
+  if (isAzureDeployment && !getModelPricing(target.billingModel)) {
     // Every prompt token at one rate, cached or not.
     const promptTokens = usage.input + usage.cacheRead + (tokens?.cacheWrite ?? 0)
     return priceTokenUsage(
@@ -248,6 +253,23 @@ function wandCost(target: WandTarget, { tokens, cost }: WandUsage): number {
   }
   return priceModelUsage(target.billingModel, usage, resolveModelCostPolicy(target.billingModel))
     .total
+}
+
+/**
+ * Token usage for a stream the client cancelled: the provider stops before it reports usage, so
+ * the prompt and the answer streamed so far are estimated, as streaming block logs are when a
+ * provider reports none (`@/lib/tokenization`).
+ */
+function estimateCancelledUsage(
+  target: WandTarget,
+  systemPrompt: string,
+  messages: Message[],
+  streamedText: string
+): WandUsage {
+  const prompt = [systemPrompt, ...messages.map((message) => message.content ?? '')].join('\n')
+  const input = estimateTokenCount(prompt, target.providerId).count
+  const output = estimateTokenCount(streamedText, target.providerId).count
+  return { tokens: { input, output, total: input + output } }
 }
 
 /** Records a wand call's usage and charge against the workspace when billing is enabled. */
@@ -452,17 +474,27 @@ async function resolveWorkflowWorkspaceId(workflowId: string): Promise<string> {
 /**
  * Relays a provider stream's answer text as `data: {chunk}` events, closing with `data: {done}`
  * and recording usage once the provider has settled it. A failure mid-stream closes with
- * `data: {error, done}` after recording whatever usage the provider reported.
+ * `data: {error, done}` after recording whatever usage the provider reported; a client that
+ * cancels is billed on {@link estimateCancelledUsage}.
  */
 function relayProviderStream(
   streaming: StreamingExecution,
-  recordUsageOnce: (usage: WandUsage) => Promise<void>
+  recordUsage: (usage: WandUsage) => Promise<void>,
+  recordCancelledUsage: (streamedText: string) => Promise<void>
 ): ReadableStream<Uint8Array> {
   const decoder = new TextDecoder()
   const answer = projectStreamingExecutionToByteStream(streaming)
   const reader = answer.getReader()
 
   let cancelled = false
+  let streamedText = ''
+  let usageRecorded = false
+  /** Records the call's usage once: on completion, failure or cancellation, whichever is first. */
+  const recordOnce = async (record: () => Promise<void>) => {
+    if (usageRecorded) return
+    usageRecorded = true
+    await record()
+  }
 
   return new ReadableStream({
     async start(controller) {
@@ -475,13 +507,14 @@ function relayProviderStream(
           if (!chunk) continue
           chunkCount++
           if (chunkCount === 1) logger.info('Received first content chunk')
+          streamedText += chunk
           controller.enqueue(encodeSSE({ chunk }))
         }
         if (cancelled) return
         const tail = decoder.decode()
         if (tail) controller.enqueue(encodeSSE({ chunk: tail }))
         logger.info('Stream completed', { chunkCount })
-        await recordUsageOnce(streaming.execution.output)
+        await recordOnce(() => recordUsage(streaming.execution.output))
         controller.enqueue(encodeSSE({ done: true }))
         controller.close()
       } catch (streamError) {
@@ -493,7 +526,7 @@ function relayProviderStream(
         })
 
         try {
-          await recordUsageOnce(streaming.execution.output)
+          await recordOnce(() => recordUsage(streaming.execution.output))
         } catch (usageError) {
           logger.warn('Failed to record usage after stream error', usageError)
         }
@@ -507,6 +540,10 @@ function relayProviderStream(
     cancel(reason) {
       cancelled = true
       void reader.cancel(reason).catch(() => {})
+      // The provider stops before reporting usage, so the call is billed on an estimate.
+      void recordOnce(() => recordCancelledUsage(streamedText)).catch((usageError) =>
+        logger.warn('Failed to record usage after the client cancelled', usageError)
+      )
     },
   })
 }
@@ -623,7 +660,11 @@ async function executeWandGeneration<I extends GenerateWandInput>({
     systemPrompt: finalSystemPrompt,
     messages,
     temperature: WAND_TEMPERATURE,
-    maxTokens: WAND_MAX_OUTPUT_TOKENS,
+    // Within the model's own output limit where the catalog knows it.
+    maxTokens: Math.min(
+      WAND_MAX_OUTPUT_TOKENS,
+      getModelCapabilities(target.model)?.maxOutputTokens ?? WAND_MAX_OUTPUT_TOKENS
+    ),
   }
 
   const recordWandUsage = (usage: WandUsage) =>
@@ -647,7 +688,12 @@ async function executeWandGeneration<I extends GenerateWandInput>({
       )
     }
     if (isStreamingExecution(result)) {
-      return { kind: 'stream', body: relayProviderStream(result, recordWandUsage) }
+      return {
+        kind: 'stream',
+        body: relayProviderStream(result, recordWandUsage, (streamedText) =>
+          recordWandUsage(estimateCancelledUsage(target, finalSystemPrompt, messages, streamedText))
+        ),
+      }
     }
     await recordWandUsage(result)
     return { kind: 'stream', body: settledAnswerStream(result.content) }
