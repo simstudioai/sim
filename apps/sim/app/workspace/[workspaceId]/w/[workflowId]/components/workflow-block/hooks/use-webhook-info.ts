@@ -1,6 +1,10 @@
 import { useCallback } from 'react'
 import { createLogger } from '@sim/logger'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
+import {
+  readWebhookDisableReason,
+  type WebhookDisableReason,
+} from '@/lib/webhooks/polling/disable-reasons'
 import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import { useReactivateWebhook, useWebhookQuery } from '@/hooks/queries/webhooks'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
@@ -21,10 +25,10 @@ export interface UseWebhookInfoReturn {
   webhookPath: string | undefined
   /** Whether the webhook is disabled */
   isDisabled: boolean
-  /** The webhook ID if it exists in the database */
-  webhookId: string | undefined
-  /** Reactivates a disabled webhook; absent when the viewer's permission group withholds it */
-  reactivateWebhook: ((webhookId: string) => Promise<void>) | undefined
+  /** Why Sim turned the webhook off; null when it is on, or a person turned it off */
+  disabledReason: WebhookDisableReason | null
+  /** Turns the disabled webhook back on; absent when it is on or the viewer's permission group withholds it */
+  reactivate: (() => void) | undefined
 }
 
 /**
@@ -33,12 +37,14 @@ export interface UseWebhookInfoReturn {
  * @param blockId - The ID of the block
  * @param workflowId - The current workflow ID
  * @param workspaceId - The workspace whose permission group governs reactivation
+ * @param deploysTrigger - Whether the block deploys as a trigger, so its deployment owns a webhook row
  * @returns Webhook configuration status and details
  */
 export function useWebhookInfo(
   blockId: string,
   workflowId: string,
-  workspaceId: string
+  workspaceId: string,
+  deploysTrigger: boolean
 ): UseWebhookInfoReturn {
   const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
 
@@ -76,9 +82,13 @@ export function useWebhookInfo(
     )
   )
 
-  const { data: webhook } = useWebhookQuery(workflowId, blockId, isWebhookConfigured)
-  const isDisabled = isWebhookConfigured && webhook?.isActive === false
-  const webhookId = isWebhookConfigured ? webhook?.id : undefined
+  const hasWebhook = isWebhookConfigured || deploysTrigger
+  const { data: webhook } = useWebhookQuery(workflowId, blockId, hasWebhook)
+  const isDisabled = hasWebhook && webhook?.isActive === false
+  const disabledReason = hasWebhook
+    ? readWebhookDisableReason(webhook?.isActive, webhook?.disabledReason)
+    : null
+  const webhookId = isDisabled ? webhook?.id : undefined
 
   const { data: permissions } = useUserPermissionConfig(isDisabled ? workspaceId : undefined)
   const canReactivate =
@@ -88,23 +98,21 @@ export function useWebhookInfo(
     }) || !capabilityDeniedBy('triggers.webhook', permissions?.config ?? null)
 
   const reactivateMutation = useReactivateWebhook()
-  const reactivateWebhook = useCallback(
-    async (id: string) => {
-      try {
-        await reactivateMutation.mutateAsync({ webhookId: id, workflowId, blockId })
-      } catch (error) {
-        logger.error('Error reactivating webhook:', error)
-      }
-    },
-    [workflowId, blockId]
-  )
+  const reactivateWebhook = useCallback(async () => {
+    if (!webhookId) return
+    try {
+      await reactivateMutation.mutateAsync({ webhookId, workflowId, blockId })
+    } catch (error) {
+      logger.error('Error reactivating webhook:', error)
+    }
+  }, [webhookId, workflowId, blockId])
 
   return {
     isWebhookConfigured,
     webhookProvider,
     webhookPath,
     isDisabled,
-    webhookId,
-    reactivateWebhook: canReactivate ? reactivateWebhook : undefined,
+    disabledReason,
+    reactivate: webhookId && canReactivate ? () => void reactivateWebhook() : undefined,
   }
 }

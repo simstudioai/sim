@@ -38,6 +38,7 @@ import { createMcpToolId } from '@/lib/mcp/shared'
 import { sendMothershipMessage } from '@/lib/mothership/events'
 import { getProviderIdFromServiceId } from '@/lib/oauth'
 import { captureEvent } from '@/lib/posthog/client'
+import { describeWebhookDisable } from '@/lib/webhooks/polling/disable-reasons'
 import { getCardSubBlocks } from '@/lib/workflows/blocks/canvas-card-fields'
 import { resolveCanvasBlockPresentation } from '@/lib/workflows/blocks/canvas-presentation'
 import {
@@ -133,6 +134,7 @@ import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 import { formatParameterLabel } from '@/tools/params'
 import { TRIGGER_REGISTRY } from '@/triggers/registry'
+import { resolveBlockTriggerId } from '@/triggers/webhook-url'
 
 /** Stable empty object to avoid creating new references */
 const EMPTY_SUBBLOCK_VALUES = {} as Record<string, any>
@@ -702,14 +704,22 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       currentWorkflow.blocks
     )
 
+  const deploysTrigger = useMemo(
+    () =>
+      !data.isPreview &&
+      !data.isEmbedded &&
+      currentBlock !== undefined &&
+      resolveBlockTriggerId(currentBlock) !== undefined,
+    [currentBlock, data.isPreview, data.isEmbedded]
+  )
   const {
     isWebhookConfigured,
     webhookProvider,
     webhookPath,
     isDisabled: isWebhookDisabled,
-    webhookId,
-    reactivateWebhook,
-  } = useWebhookInfo(id, currentWorkflowId, workspaceId)
+    disabledReason: webhookDisabledReason,
+    reactivate: reactivateWebhook,
+  } = useWebhookInfo(id, currentWorkflowId, workspaceId, deploysTrigger)
 
   const { scheduleInfo, isLoading: isLoadingScheduleInfo } = useScheduleInfo(
     currentWorkflowId,
@@ -1334,11 +1344,16 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       webhookProvider={webhookProvider}
       webhookPath={webhookPath}
       webhookProviderName={webhookProviderName}
-      isWebhookConfigured={isWebhookConfigured}
       isWebhookDisabled={isWebhookDisabled}
-      webhookId={webhookId}
-      onReactivateWebhook={
-        webhookId && reactivateWebhook ? () => void reactivateWebhook(webhookId) : undefined
+      webhookDisabledReason={
+        webhookDisabledReason ? describeWebhookDisable(webhookDisabledReason) : undefined
+      }
+      webhookBadgeAction={
+        webhookDisabledReason === 'credential_revoked' && canEditWorkflow
+          ? { hint: 'Click to reconnect', onClick: handleClick }
+          : canEditWorkflow && reactivateWebhook
+            ? { hint: 'Click to reactivate', onClick: reactivateWebhook }
+            : undefined
       }
       onSelect={handleClick}
       contentRef={contentRef}

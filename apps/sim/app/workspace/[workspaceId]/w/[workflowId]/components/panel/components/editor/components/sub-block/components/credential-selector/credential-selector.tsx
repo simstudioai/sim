@@ -16,6 +16,7 @@ import {
   getMissingRequiredScopes,
   getServiceConfigByServiceId,
 } from '@/lib/oauth/utils'
+import { readWebhookDisableReason } from '@/lib/webhooks/polling/disable-reasons'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import {
   ConnectServiceAccountModal,
@@ -34,6 +35,7 @@ import type { SubBlockConfig } from '@/blocks/types'
 import { useWorkspaceCredential, useWorkspaceCredentials } from '@/hooks/queries/credentials'
 import { useIntegrationAvailability } from '@/hooks/queries/integration-availability'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
+import { useWebhookQuery } from '@/hooks/queries/webhooks'
 import { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-triggers'
 import { useIntegrationAccess } from '@/hooks/use-integration-access'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
@@ -242,14 +244,61 @@ export function CredentialSelector({
   const missingRequiredScopes = hasOAuthSelection
     ? getMissingRequiredScopes(selectedCredential!, requiredScopes || [])
     : []
+  const canPromptReauthorize =
+    !isServiceAccount && !effectiveDisabled && !isPreview && !credentialsLoading
   const needsUpdate =
-    !isServiceAccount &&
+    canPromptReauthorize &&
     (dataversePolicy.hasInvalidEnvironment ||
       (hasOAuthSelection &&
-        (missingRequiredScopes.length > 0 || dataversePolicy.requiresSeparateCredential))) &&
-    !effectiveDisabled &&
-    !isPreview &&
-    !credentialsLoading
+        (missingRequiredScopes.length > 0 || dataversePolicy.requiresSeparateCredential)))
+
+  const { data: triggerWebhook } = useWebhookQuery(
+    activeWorkflowId ?? '',
+    blockId,
+    isTriggerMode && !isPreview && Boolean(selectedId)
+  )
+  const needsReconnect =
+    canPromptReauthorize &&
+    hasOAuthSelection &&
+    isTriggerMode &&
+    triggerWebhook?.providerConfig?.credentialId === selectedId &&
+    readWebhookDisableReason(triggerWebhook.isActive, triggerWebhook.disabledReason) ===
+      'credential_revoked'
+
+  const openReauthorize = () => {
+    writeOAuthReturnContext({
+      origin: 'workflow',
+      workflowId: activeWorkflowId || '',
+      displayName: selectedCredential?.name ?? getProviderName(provider),
+      providerId: effectiveProviderId,
+      preCount: credentials.filter((c) => c.type !== 'service_account').length,
+      workspaceId,
+      reconnect: true,
+      requestedAt: Date.now(),
+    })
+    setShowOAuthModal(true)
+  }
+
+  const credentialNotice = needsUpdate
+    ? {
+        message: dataversePolicy.message,
+        action:
+          !dataversePolicy.hasInvalidEnvironment &&
+          (!dataversePolicy.requiresSeparateCredential || oauthConnectAvailable)
+            ? {
+                label: dataversePolicy.actionLabel,
+                onClick: dataversePolicy.requiresSeparateCredential
+                  ? () => setShowConnectModal(true)
+                  : openReauthorize,
+              }
+            : null,
+      }
+    : needsReconnect
+      ? {
+          message: 'Access to this account was revoked',
+          action: { label: 'Reconnect', onClick: openReauthorize },
+        }
+      : null
 
   useEffect(() => {
     if (showOAuthModal && selectedId && !selectedCredential && !credentialsLoading) {
@@ -501,38 +550,17 @@ export function CredentialSelector({
         className={overlayContent ? 'pl-7' : ''}
       />
 
-      {needsUpdate && (
+      {credentialNotice && (
         <div className='mt-2 flex flex-col gap-1 rounded-sm border bg-[var(--surface-2)] px-2 py-1.5'>
           <div className='flex items-center text-caption'>
             <span className='mr-1.5 inline-block size-[6px] rounded-xs bg-[var(--caution)]' />
-            {dataversePolicy.message}
+            {credentialNotice.message}
           </div>
-          {!dataversePolicy.hasInvalidEnvironment &&
-            (!dataversePolicy.requiresSeparateCredential || oauthConnectAvailable) && (
-              <Chip
-                variant='primary'
-                fullWidth
-                onClick={() => {
-                  if (dataversePolicy.requiresSeparateCredential) {
-                    setShowConnectModal(true)
-                    return
-                  }
-                  writeOAuthReturnContext({
-                    origin: 'workflow',
-                    workflowId: activeWorkflowId || '',
-                    displayName: selectedCredential?.name ?? getProviderName(provider),
-                    providerId: effectiveProviderId,
-                    preCount: credentials.filter((c) => c.type !== 'service_account').length,
-                    workspaceId,
-                    reconnect: true,
-                    requestedAt: Date.now(),
-                  })
-                  setShowOAuthModal(true)
-                }}
-              >
-                {dataversePolicy.actionLabel}
-              </Chip>
-            )}
+          {credentialNotice.action && (
+            <Chip variant='primary' fullWidth onClick={credentialNotice.action.onClick}>
+              {credentialNotice.action.label}
+            </Chip>
+          )}
         </div>
       )}
 
