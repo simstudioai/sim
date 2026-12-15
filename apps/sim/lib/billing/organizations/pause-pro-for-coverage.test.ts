@@ -76,10 +76,7 @@ describe('pauseProSubscriptionForOrgCoverage', () => {
   })
 
   it('reports covered even when no entitled personal Pro row exists', async () => {
-    queueWhereResponses([
-      [{ plan: 'team_6000', referenceId: 'org-1' }],
-      [],
-    ])
+    queueWhereResponses([[{ plan: 'team_6000', referenceId: 'org-1' }], []])
 
     const result = await pauseProSubscriptionForOrgCoverage('user-1')
 
