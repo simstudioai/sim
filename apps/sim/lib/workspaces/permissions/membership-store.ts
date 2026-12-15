@@ -299,11 +299,10 @@ export async function setWorkspaceMembershipTx(
     }
   }
 
-  for (const invitationId of locks.invitationIds) {
-    await revokeInvitationWorkspaceGrantTx(tx, { invitationId, workspaceId })
-  }
-
   if (outcome !== 'unchanged') {
+    for (const invitationId of locks.invitationIds) {
+      await revokeInvitationWorkspaceGrantTx(tx, { invitationId, workspaceId })
+    }
     await recordUseCaseAuditTx(
       tx,
       { ...input.audit, workspaceId, organizationId },

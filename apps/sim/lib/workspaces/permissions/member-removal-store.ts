@@ -83,11 +83,12 @@ export async function removeWorkspaceMemberRecord(
        *
        * Mirrored by `workspaceMemberRemovalLockReason` on the client, and by the
        * same guard on `PATCH /api/workspaces/[id]/permissions`, which refuses to
-       * re-role an organization admin for the same reason.
+       * re-role an organization admin for the same reason. The role is read under a
+       * shared lock, so a concurrent promotion waits for this removal or is seen by it.
        */
       if (
         workspaceRow.organizationId &&
-        (await isOrganizationAdminOrOwner(userId, workspaceRow.organizationId, tx))
+        (await isOrganizationAdminOrOwner(userId, workspaceRow.organizationId, tx, 'share'))
       ) {
         throw new OrchestrationError(
           'validation',

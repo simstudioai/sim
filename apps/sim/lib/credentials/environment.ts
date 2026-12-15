@@ -376,7 +376,7 @@ async function ensureWorkspaceCredentialMemberships(
 export async function syncWorkspaceEnvCredentials(params: {
   workspaceId: string
   envKeys: string[]
-  /** Recorded as the creator of any record this adds; `null` when no person acted. */
+  /** Creator of any record this adds; the workspace owner when no person acted. */
   actingUserId: string | null
 }) {
   const { workspaceId, envKeys, actingUserId } = params
@@ -418,7 +418,7 @@ export async function syncWorkspaceEnvCredentials(params: {
           type: 'env_workspace' as const,
           displayName: envKey,
           envKey,
-          createdBy: actingUserId,
+          createdBy: actingUserId ?? ownerId,
           createdAt: now,
           updatedAt: now,
         }))
