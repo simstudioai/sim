@@ -91,6 +91,7 @@ async function candidateMetadata(
   candidates: { id: string; kind: string }[]
 ): Promise<{ documents: NativeDocument[]; dropped: boolean; interrupted: boolean }> {
   let failure: { error: unknown } | undefined
+  let providerError: NativeSearchError | undefined
   let dropped = false
   const read = await mapWithConcurrency(candidates, METADATA_CONCURRENCY, async (candidate) => {
     if (failure) return undefined
@@ -100,12 +101,13 @@ async function candidateMetadata(
       dropped = true
     } catch (error) {
       failure ??= { error }
+      if (error instanceof NativeSearchError) providerError ??= error
     }
     return undefined
   })
+  if (providerError) throw providerError
   const documents = read.filter((document) => document !== undefined)
-  if (failure && (!documents.length || failure.error instanceof NativeSearchError))
-    throw failure.error
+  if (failure && !documents.length) throw failure.error
   return { documents, dropped, interrupted: Boolean(failure) }
 }
 

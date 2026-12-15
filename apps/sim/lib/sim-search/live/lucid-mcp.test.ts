@@ -148,6 +148,20 @@ describe('searchLucidMcp', () => {
     ).rejects.toBe(limited)
   })
 
+  it('reports a provider rate limit even when another read was aborted first', async () => {
+    const limited = new NativeSearchError('rate_limited', 'Provider rate limit reached.', 30)
+    const failures = new Map<string, Error>([
+      [SEARCH_IDS[1], aborted],
+      [SEARCH_IDS[2], limited],
+    ])
+    await expect(
+      searchLucidMcp(
+        searchClient(SEARCH_IDS, (id) => failures.get(id)),
+        { query: 'roadmap', limit: 10, scopes: [] }
+      )
+    ).rejects.toBe(limited)
+  })
+
   it('fails the search when no metadata read finished', async () => {
     await expect(
       searchLucidMcp(

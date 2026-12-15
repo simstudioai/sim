@@ -189,7 +189,7 @@ export class McpClient {
       }
       // Closing the session ends its streams; that is not a fault.
       if (this.closing) {
-        logger.debug(`MCP transport closed for ${this.config.name}`, fields)
+        logger.debug('MCP transport closed', fields)
       } else {
         logger.warn(`MCP transport error for ${this.config.name}`, fields)
       }
