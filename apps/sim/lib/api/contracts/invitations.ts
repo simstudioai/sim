@@ -143,6 +143,7 @@ export const batchInvitationResultSchema = z.object({
           ),
       })
     )
+    .default([])
     .describe(
       'Invitations that became requests for an organization admin to approve, one per recipient and workspace, where your permission group requires invitation approval.'
     ),

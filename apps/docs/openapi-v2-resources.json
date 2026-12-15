@@ -30070,6 +30070,8 @@
             "description": "Invitation and immediate-access results for successful recipients."
           },
           "requested": {
+            "default": [],
+            "description": "Invitations that became requests for an organization admin to approve, one per recipient and workspace, where your permission group requires invitation approval.",
             "type": "array",
             "items": {
               "type": "object",
@@ -30093,8 +30095,7 @@
               },
               "required": ["email", "workspaceId", "requestId", "alreadyPending"],
               "additionalProperties": false
-            },
-            "description": "Invitations that became requests for an organization admin to approve, one per recipient and workspace, where your permission group requires invitation approval."
+            }
           }
         },
         "required": ["success", "successful", "added", "failed", "invitations", "requested"],

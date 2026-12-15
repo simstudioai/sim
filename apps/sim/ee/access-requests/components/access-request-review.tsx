@@ -201,7 +201,14 @@ export function AccessRequestReview({
                       {membership.workspace.name}
                     </p>
                   </ChipModalField>
-                  <ChipModalField type='custom' title='Current permission'>
+                  <ChipModalField
+                    type='custom'
+                    title={
+                      data.request.status === 'fulfilled'
+                        ? 'Previous permission'
+                        : 'Current permission'
+                    }
+                  >
                     <p className='text-[var(--text-body)] text-sm'>
                       {membership.currentPermission
                         ? permissionLabel(membership.currentPermission)

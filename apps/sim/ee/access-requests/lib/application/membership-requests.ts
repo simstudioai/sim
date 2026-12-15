@@ -53,6 +53,8 @@ export interface FileWorkspaceMembershipRequestInput {
   permission: PermissionType
   /** The invitation operation and caller, which the request's audit record names. */
   audit: Omit<UseCaseAuditSource, 'workspaceId' | 'organizationId'>
+  /** Reauthorizes the calling credential against the workspace once its rows are locked. */
+  authorizeLocked?: (tx: DbTransaction) => Promise<void>
 }
 
 export type FileWorkspaceMembershipRequestResult =
@@ -137,6 +139,7 @@ export async function fileWorkspaceMembershipRequest(
       await acquireOrganizationMutationLock(tx, organizationId)
       await beginAccessRequestFiling(tx, organizationId)
       const workspaceName = await assertInviterMayRequest(tx, input)
+      await input.authorizeLocked?.(tx)
 
       const membership = await loadAccessRequestMembership(
         tx,

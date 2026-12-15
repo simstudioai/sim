@@ -438,6 +438,14 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     const result = await invite('orgAdmin', ['target'])
 
     expect(result).toMatchObject({ added: [emailOf('target')], requested: [], failed: [] })
+    expect(result.invitations).toMatchObject([
+      {
+        email: emailOf('target'),
+        instantAdd: true,
+        outcome: 'added',
+        workspaceIds: [f.workspaceIds.main],
+      },
+    ])
     expect(await roleOf('target')).toBe('write')
     expect(await requestsFor('target')).toHaveLength(0)
   })
@@ -460,6 +468,44 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
       ],
     })
     expect(await roleOf('target')).toBeNull()
+  })
+
+  it('refuses a direct add through the dialog once approval is turned on mid-batch', async () => {
+    await setGroupConfig({ invitationApproval: 'required' })
+    /** Selection still sees no approval; the write transaction reads the group as it now is. */
+    groupRequiresInvitationApproval.mockResolvedValueOnce(false)
+
+    const result = await invite('wsAdmin', ['target'])
+
+    expect(result).toMatchObject({
+      added: [],
+      requested: [],
+      failed: [
+        {
+          email: emailOf('target'),
+          error:
+            'Your organization now requires approval for invitations. Send the invitation again.',
+        },
+      ],
+    })
+    expect(await roleOf('target')).toBeNull()
+  })
+
+  it('stops a personal API key filing once the workspace stops allowing personal keys', async () => {
+    groupRequiresInvitationApproval.mockImplementationOnce(async () => {
+      await db
+        .update(workspace)
+        .set({ allowPersonalApiKeys: false })
+        .where(eq(workspace.id, f.workspaceIds.main))
+      return true
+    })
+
+    const response = await inviteViaV2(['target'])
+
+    expect(response.status).toBe(200)
+    expect(response.body.data.requested).toEqual([])
+    expect(response.body.data.failed).toHaveLength(1)
+    expect(await requestsFor('target')).toHaveLength(0)
   })
 
   it('still refuses an organization admin inviting someone outside the organization', async () => {

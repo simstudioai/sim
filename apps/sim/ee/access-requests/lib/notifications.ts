@@ -156,11 +156,11 @@ async function deliverNotification(
   if (
     recipient === 'inviter' &&
     (!request.workspaceId ||
-      !(await resolveEffectiveWorkspacePermission(
+      (await resolveEffectiveWorkspacePermission(
         recipientUserId,
         request.workspaceId,
         request.organizationId
-      )))
+      )) !== 'admin')
   )
     return
   context.signal.throwIfAborted()

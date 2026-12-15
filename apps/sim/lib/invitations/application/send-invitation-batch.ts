@@ -29,6 +29,7 @@ import {
   OrchestrationError,
   type OrchestrationRequestContext,
 } from '@/lib/core/orchestration/types'
+import type { DbOrTx } from '@/lib/db/types'
 import {
   invitationAuthorityOperations,
   invitationOperations,
@@ -52,9 +53,14 @@ import { createOrganizationInvitation } from '@/lib/organizations/application/in
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
 import {
   type ActiveWorkspaceApplicationContext,
+  loadWorkspaceApplicationContext,
   resolveActiveWorkspaceApplicationContext,
 } from '@/lib/workspaces/application/context'
-import { getWorkspaceWithOwner, hasWorkspaceAdminAccess } from '@/lib/workspaces/permissions/utils'
+import {
+  getWorkspaceWithOwner,
+  hasWorkspaceAdminAccess,
+  type WorkspaceWithOwner,
+} from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy } from '@/lib/workspaces/policy'
 import { InvitationsNotAllowedError } from '@/ee/access-control/utils/permission-check'
 import {
@@ -102,11 +108,13 @@ interface ApprovalWorkspace {
  */
 async function selectApprovalWorkspaces(
   inviterId: string,
-  contexts: ReadonlyMap<string, ActiveWorkspaceApplicationContext>
+  workspaceIds: readonly string[]
 ): Promise<{ workspaces: ApprovalWorkspace[]; inviterIsApprover: boolean }> {
   const approval: ApprovalWorkspace[] = []
-  for (const [workspaceId, context] of contexts) {
-    const organizationId = context.workspaceOrganizationId
+  for (const workspaceId of workspaceIds) {
+    /** A missing workspace is left to the invitation path, which reports it as before. */
+    const organizationId = (await loadWorkspaceApplicationContext(workspaceId))
+      ?.workspaceOrganizationId
     if (
       !organizationId ||
       !(await groupRequiresInvitationApproval(inviterId, workspaceId, organizationId))
@@ -182,11 +190,19 @@ async function executeInvitationBatch(
       status: 400,
     })
   }
-  const workspaceContexts = new Map<string, ActiveWorkspaceApplicationContext>()
-  for (const workspaceId of new Set(input.workspaceIds))
-    workspaceContexts.set(workspaceId, await resolveActiveWorkspaceApplicationContext(workspaceId))
+  const workspaceIds = [...new Set(input.workspaceIds)]
+  /** A credential caller is authorized against each workspace's canonical context, read once. */
+  let credentialContexts: Map<string, ActiveWorkspaceApplicationContext> | undefined
   const authorizeCredential = async () => {
     if (!isUserCredentialPrincipal(principal)) return
+    if (!credentialContexts) {
+      credentialContexts = new Map()
+      for (const workspaceId of workspaceIds)
+        credentialContexts.set(
+          workspaceId,
+          await resolveActiveWorkspaceApplicationContext(workspaceId)
+        )
+    }
     if (organizationOnly && input.organizationId) {
       await authorizeOrganizationOperation(
         principal,
@@ -197,7 +213,7 @@ async function executeInvitationBatch(
         { executor: db }
       )
     }
-    for (const [workspaceId, context] of workspaceContexts) {
+    for (const [workspaceId, context] of credentialContexts) {
       await authorizeWorkspaceOperation(
         principal,
         invitationAuthorityOperations.workspace,
@@ -216,11 +232,11 @@ async function executeInvitationBatch(
   await authorizeCredential()
   const { workspaces: approvalWorkspaces, inviterIsApprover } = await selectApprovalWorkspaces(
     actorId,
-    workspaceContexts
+    workspaceIds
   )
   if (approvalWorkspaces.length > 0 && isInvitationsDisabled) throw new InvitationsNotAllowedError()
   const approvalWorkspaceIds = new Set(approvalWorkspaces.map((target) => target.workspaceId))
-  const directWorkspaceIds = [...workspaceContexts.keys()].filter(
+  const directWorkspaceIds = workspaceIds.filter(
     (workspaceId) => !approvalWorkspaceIds.has(workspaceId)
   )
   const approvalOrganizationId = approvalWorkspaces[0]?.organizationId ?? null
@@ -302,6 +318,23 @@ async function executeInvitationBatch(
       status: 400,
     })
   }
+  /** A credential caller's authority over the workspace, read again in the write transaction. */
+  const authorizeLockedCredential = async (
+    tx: DbOrTx,
+    workspace: Pick<WorkspaceWithOwner, 'id' | 'organizationId' | 'allowPersonalApiKeys'>
+  ) => {
+    if (!isUserCredentialPrincipal(principal)) return
+    await authorizeWorkspaceOperation(
+      principal,
+      invitationAuthorityOperations.workspace,
+      {
+        workspaceId: workspace.id,
+        workspaceOrganizationId: workspace.organizationId,
+        allowPersonalApiKeys: workspace.allowPersonalApiKeys,
+      },
+      { executor: tx, forUpdate: true }
+    )
+  }
   /**
    * Rechecks admission in each write transaction: the inviter's authority for a credential
    * caller, the send capability on the invitation path, an approver's organization role on
@@ -320,17 +353,7 @@ async function executeInvitationBatch(
           status: 409,
         })
       }
-      if (isUserCredentialPrincipal(principal))
-        await authorizeWorkspaceOperation(
-          principal,
-          invitationAuthorityOperations.workspace,
-          {
-            workspaceId: workspace.id,
-            workspaceOrganizationId: workspace.organizationId,
-            allowPersonalApiKeys: workspace.allowPersonalApiKeys,
-          },
-          { executor: tx, forUpdate: true }
-        )
+      await authorizeLockedCredential(tx, workspace)
       if (admission === 'send') {
         await assertWorkspaceCapability(
           actorId,
@@ -438,7 +461,7 @@ async function executeInvitationBatch(
     const invitee = await findInvitee(normalizedEmail, approvalOrganizationId)
     if (!invitee?.organizationRole) {
       return inviterIsApprover
-        ? [{ kind: 'invite', workspaceIds: [...workspaceContexts.keys()] }]
+        ? [{ kind: 'invite', workspaceIds }]
         : [{ kind: 'refuse', error: notInOrganizationRefusal(normalizedEmail) }, ...direct]
     }
     return [
@@ -466,19 +489,13 @@ async function executeInvitationBatch(
       })
     }
     const context = await invitationContextFor(workspaceIds)
-    /** An invitation reaching an approval workspace is always rechecked under lock. */
-    const recheck =
-      isUserCredentialPrincipal(principal) ||
-      workspaceIds.some((workspaceId) => approvalWorkspaceIds.has(workspaceId))
     return createWorkspaceInvitation({
       context,
       email,
       permission: input.permission,
       membership: input.membership,
       request,
-      validateLockedWorkspace: recheck
-        ? lockedWorkspaceCheck(context.organizationId, 'send')
-        : undefined,
+      validateLockedWorkspace: lockedWorkspaceCheck(context.organizationId, 'send'),
     })
   }
   const runRoute = async (route: InvitationRoute, email: string, normalizedEmail: string) => {
@@ -504,8 +521,15 @@ async function executeInvitationBatch(
           request,
           validateLockedWorkspace: lockedWorkspaceCheck(route.workspace.organizationId, 'approver'),
         })
-        if (granted.outcome === 'added' && !result.added.includes(normalizedEmail))
-          result.added.push(normalizedEmail)
+        recordInvitation({
+          id: route.inviteeId,
+          email: normalizedEmail,
+          workspaceIds: granted.outcome === 'unchanged' ? [] : [route.workspace.workspaceId],
+          permission: granted.permission,
+          membershipIntent: 'internal',
+          instantAdd: true,
+          outcome: granted.outcome,
+        })
         return
       }
       case 'request': {
@@ -517,6 +541,13 @@ async function executeInvitationBatch(
           invitee: { id: route.inviteeId, email: normalizedEmail },
           permission,
           audit: { operation, principal, request },
+          authorizeLocked: async (tx) => {
+            const workspace = await getWorkspaceWithOwner(route.workspace.workspaceId, {
+              executor: tx,
+            })
+            if (!workspace) throw new OrchestrationError('not_found', 'Workspace not found')
+            await authorizeLockedCredential(tx, workspace)
+          },
         })
         if (filed.outcome === 'refused') {
           result.failed.push({ email: normalizedEmail, error: filed.error })

@@ -32,8 +32,8 @@ export async function loadWorkspaceScope(
     .from(workspace)
     .where(eq(workspace.id, workspaceId))
   const [row] = options.lock ? await query.for(options.lock).limit(1) : await query.limit(1)
-  if (!row || row.archivedAt || row.organizationId !== organizationId)
-    return { name: row?.name ?? null, state: 'gone' }
+  if (!row || row.organizationId !== organizationId) return { name: null, state: 'gone' }
+  if (row.archivedAt) return { name: row.name, state: 'gone' }
   return {
     name: row.name,
     state: row.retiredAt ? 'retired' : row.memberUserId ? 'member' : 'live',

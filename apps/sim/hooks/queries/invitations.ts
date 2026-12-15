@@ -34,6 +34,7 @@ import {
 } from '@/lib/api/contracts/workspaces'
 import { organizationKeys } from '@/hooks/queries/organization'
 import { refreshSessionQuery } from '@/hooks/queries/session'
+import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
 import { LEAVE_WORKSPACE_MUTATION_KEY, workspaceKeys } from '@/hooks/queries/workspace'
@@ -275,6 +276,9 @@ export function useSendWorkspaceInvitations() {
       }
     },
     onSettled: (_data, _error, variables) => {
+      /** An invitation needing approval files a request the queue and discovery show. */
+      queryClient.invalidateQueries({ queryKey: accessRequestKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       for (const workspaceId of variables.workspaceIds) {
         queryClient.invalidateQueries({ queryKey: invitationKeys.list(workspaceId) })
         queryClient.invalidateQueries({ queryKey: workspaceKeys.permissions(workspaceId) })
