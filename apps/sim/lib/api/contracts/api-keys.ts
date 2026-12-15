@@ -182,6 +182,8 @@ const organizationApiKeyScopeSchema = z.enum([
   'workspaces:create',
   'workspace-members:write',
   'usage:read',
+  'access-requests:create',
+  'access-requests:review',
 ])
 export type OrganizationApiKeyScopeValue = z.output<typeof organizationApiKeyScopeSchema>
 export const ORGANIZATION_API_KEY_SCOPES = organizationApiKeyScopeSchema.options

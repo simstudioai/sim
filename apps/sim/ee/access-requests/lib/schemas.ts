@@ -153,3 +153,39 @@ export const storedAccessRequestDecisionSchema = z.object({
   ),
 })
 export type AccessRequestDecision = z.output<typeof storedAccessRequestDecisionSchema>
+
+/**
+ * The filer's own record of a request, stored with it and its audit record. The same shape as the
+ * request context of `POST /api/v2/organizations/{id}/workspaces`.
+ */
+export const storedAccessRequestContextSchema = z
+  .object({
+    externalRef: z
+      .string()
+      .trim()
+      .min(1, 'context.externalRef cannot be empty')
+      .max(200, 'context.externalRef cannot exceed 200 characters')
+      .optional()
+      .describe('Your reference for the request, such as an approval or ticket identifier.'),
+    reason: z
+      .string()
+      .trim()
+      .max(2000, 'context.reason cannot exceed 2000 characters')
+      .optional()
+      .describe('Why your system filed the request.'),
+    approvedBy: z
+      .string()
+      .trim()
+      .max(320, 'context.approvedBy cannot exceed 320 characters')
+      .optional()
+      .describe('Who approved the request, as your system names them.'),
+    evidence: z
+      .array(
+        z.string().trim().min(1).max(2048, 'Each evidence entry cannot exceed 2048 characters')
+      )
+      .max(20, 'context.evidence cannot have more than 20 entries')
+      .optional()
+      .describe('Links or notes supporting the request.'),
+  })
+  .strict()
+export type AccessRequestFilingContext = z.output<typeof storedAccessRequestContextSchema>

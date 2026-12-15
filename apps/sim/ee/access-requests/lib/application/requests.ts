@@ -2,6 +2,7 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import {
   organizationAccessRequestSettings,
   permissionAccessRequest,
+  user,
   workspace,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
@@ -16,9 +17,13 @@ import type { AccessRequestContext } from '@/ee/access-requests/lib/application/
 import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
 import {
   admitWorkspaceDelegation,
+  defineAuthorizedAccessRequestAdministrationUseCase,
   defineAuthorizedAccessRequestUseCase,
 } from '@/ee/access-requests/lib/application/authorized-use-case'
-import { accessRequestOperations } from '@/ee/access-requests/lib/application/operations'
+import {
+  type AccessRequestPrincipal,
+  accessRequestOperations,
+} from '@/ee/access-requests/lib/application/operations'
 import { prepareAccessRequestPolicy } from '@/ee/access-requests/lib/application/prepare'
 import {
   listAccessRequestTargets,
@@ -54,6 +59,7 @@ import {
 } from '@/ee/access-requests/lib/targets'
 import type {
   AccessRequestDiscovery,
+  AccessRequestFiler,
   AccessRequestPaging,
   AccessRequestRecord,
   AccessRequestSettings,
@@ -118,14 +124,15 @@ async function hasCurrentMemberLimitMembership(
 export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
   operation: accessRequestOperations.discover,
   scope: (input: DiscoverAccessRequestsInput) => input,
-  async execute({ input, actorUserId, context, executor }): Promise<AccessRequestDiscovery> {
+  subject: (input) => ({ field: 'forUserId', userId: input.forUserId }),
+  async execute({ input, subjectUserId, context, executor }): Promise<AccessRequestDiscovery> {
     const organizationId = context.organizationId
     if (!organizationId)
       return { enabled: false, organizationId, entries: [], total: 0, hasMore: false }
     const enabled = await isAccessRequestEnabled(organizationId, executor)
     const catalog = await loadAccessRequestCatalog(
       {
-        userId: actorUserId,
+        userId: subjectUserId,
         organizationId,
         workspaceId: context.workspaceId,
       },
@@ -143,7 +150,7 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
       )
     })
     const offset = input.offset ?? 0
-    const policy = await loadAccessRequestPolicy(executor, context, actorUserId)
+    const policy = await loadAccessRequestPolicy(executor, context, subjectUserId)
     const pending = await executor
       .select({
         id: permissionAccessRequest.id,
@@ -156,7 +163,7 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
       .where(
         and(
           eq(permissionAccessRequest.organizationId, organizationId),
-          eq(permissionAccessRequest.requesterId, actorUserId),
+          eq(permissionAccessRequest.requesterId, subjectUserId),
           or(
             eq(permissionAccessRequest.scopeKey, accessRequestScopeKey(input)),
             eq(permissionAccessRequest.scopeKey, memberLimitScopeKey(organizationId))
@@ -168,7 +175,7 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
       .limit(ACCESS_REQUEST_MAX_PENDING)
     const pendingMemberLimit = pending.find((row) => row.targetKey === 'usage_limit:member')
     const memberLimitMembershipMatches = pendingMemberLimit
-      ? await hasCurrentMemberLimitMembership(executor, context, actorUserId, pendingMemberLimit)
+      ? await hasCurrentMemberLimitMembership(executor, context, subjectUserId, pendingMemberLimit)
       : false
     const pendingByTarget = new Map(
       pending
@@ -185,7 +192,7 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
       const result = await evaluateAccessRequestTarget(
         executor,
         context,
-        actorUserId,
+        subjectUserId,
         input,
         target,
         catalog,
@@ -229,15 +236,50 @@ interface MutationResult {
   changed: boolean
 }
 
+function filingColumns(filer: AccessRequestFiler | null) {
+  return {
+    filedByKind: filer?.kind ?? null,
+    filedByUserId: filer?.kind === 'user' ? filer.id : null,
+    filedByApiKeyId: filer?.kind === 'organization_api_key' ? filer.id : null,
+    filedByName: filer?.name ?? null,
+  }
+}
+
+/** Who filed a request for someone else, named as at filing; null when the requester filed it. */
+async function describeFiler(
+  executor: DbOrTx,
+  principal: AccessRequestPrincipal,
+  actorUserId: string | null,
+  subjectUserId: string
+): Promise<AccessRequestFiler | null> {
+  if (principal.kind === 'organization_api_key')
+    return { kind: 'organization_api_key', id: principal.keyId, name: principal.keyName }
+  if (!actorUserId || actorUserId === subjectUserId) return null
+  const [filer] = await executor
+    .select({ name: user.name, email: user.email })
+    .from(user)
+    .where(eq(user.id, actorUserId))
+    .limit(1)
+  if (!filer) throw new OrchestrationError('not_found', 'Access request scope not found')
+  return { kind: 'user', id: actorUserId, name: filer.name || filer.email }
+}
+
 export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
   operation: accessRequestOperations.create,
   scope: (input: CreateAccessRequestInput) => input.scope,
-  prepare: ({ actorUserId, context, input }) =>
-    prepareAccessRequestPolicy(context, actorUserId, input.target.kind),
+  subject: (input) => ({
+    field: 'requesterUserId',
+    userId: input.requesterUserId,
+    withContext: Boolean(input.context),
+  }),
+  prepare: ({ subjectUserId, context, input }) =>
+    prepareAccessRequestPolicy(context, subjectUserId, input.target.kind),
   mutation: true,
   async execute({
     input,
+    principal,
     actorUserId,
+    subjectUserId,
     context,
     executor,
     prepared,
@@ -260,7 +302,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       target.kind === 'usage_limit'
         ? await loadAccessRequestMembership(
             executor,
-            actorUserId,
+            subjectUserId,
             { kind: 'organization', organizationId },
             organizationId
           )
@@ -274,13 +316,13 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
     const currentPolicy = await loadAccessRequestPolicy(
       executor,
       context,
-      actorUserId,
+      subjectUserId,
       prepared.entitled
     )
     const policy = await evaluateAccessRequestTarget(
       executor,
       context,
-      actorUserId,
+      subjectUserId,
       input.scope,
       target,
       catalog,
@@ -292,7 +334,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       .where(
         and(
           eq(permissionAccessRequest.organizationId, organizationId),
-          eq(permissionAccessRequest.requesterId, actorUserId),
+          eq(permissionAccessRequest.requesterId, subjectUserId),
           eq(permissionAccessRequest.scopeKey, scopeKey),
           eq(permissionAccessRequest.targetKey, targetKey),
           eq(permissionAccessRequest.status, 'pending')
@@ -321,7 +363,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       const membership = origin
         ? await loadAccessRequestMembership(
             executor,
-            actorUserId,
+            subjectUserId,
             { kind: 'workspace', workspaceId: pending.workspaceId },
             organizationId
           )
@@ -368,7 +410,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       .where(
         and(
           eq(permissionAccessRequest.organizationId, organizationId),
-          eq(permissionAccessRequest.requesterId, actorUserId),
+          eq(permissionAccessRequest.requesterId, subjectUserId),
           eq(permissionAccessRequest.status, 'pending')
         )
       )
@@ -383,7 +425,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       .where(
         and(
           eq(permissionAccessRequest.organizationId, organizationId),
-          eq(permissionAccessRequest.requesterId, actorUserId),
+          eq(permissionAccessRequest.requesterId, subjectUserId),
           gte(
             permissionAccessRequest.createdAt,
             new Date(Date.now() - ACCESS_REQUEST_SUBMISSION_WINDOW_MS)
@@ -400,7 +442,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       .values({
         id: generateId(),
         organizationId,
-        requesterId: actorUserId,
+        requesterId: subjectUserId,
         workspaceId: requestWorkspaceId,
         scopeKey,
         targetKey,
@@ -410,6 +452,8 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
         groupId: policy.group?.permissionGroupId ?? null,
         groupName: policy.group?.groupName ?? null,
         reason: input.reason ?? '',
+        ...filingColumns(await describeFiler(executor, principal, actorUserId, subjectUserId)),
+        requestContext: input.context ?? null,
       })
       .returning()
     await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_CREATED_EVENT, {
@@ -439,7 +483,12 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
             resourceType: AuditResourceType.PERMISSION_ACCESS_REQUEST,
             resourceId: result.request.id,
             workspaceId: result.request.workspaceId,
-            metadata: { target: result.request.target },
+            metadata: {
+              target: result.request.target,
+              requesterId: result.request.requester.id,
+              filedBy: result.request.filedBy,
+              requestContext: result.request.context,
+            },
           },
         ]
       : [],
@@ -456,13 +505,13 @@ interface ListMineInput {
 export const listMyAccessRequests = defineAuthorizedAccessRequestUseCase({
   operation: accessRequestOperations.listMine,
   scope: (input: ListMineInput) => input.scope,
-  async execute({ input, actorUserId, context, executor }) {
+  async execute({ input, subjectUserId, context, executor }) {
     if (!context.organizationId) return { requests: [], total: 0, hasMore: false }
     return listAccessRequestRecords(
       executor,
       and(
         eq(permissionAccessRequest.organizationId, context.organizationId),
-        eq(permissionAccessRequest.requesterId, actorUserId),
+        eq(permissionAccessRequest.requesterId, subjectUserId),
         input.requestId ? eq(permissionAccessRequest.id, input.requestId) : undefined,
         input.status ? eq(permissionAccessRequest.status, input.status) : undefined,
         or(
@@ -486,7 +535,12 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
   operation: accessRequestOperations.cancel,
   scope: (input: CancelInput) => input.scope,
   mutation: true,
-  async execute({ input, actorUserId, executor, context }): Promise<MutationResult> {
+  async execute({
+    input,
+    subjectUserId: callerUserId,
+    executor,
+    context,
+  }): Promise<MutationResult> {
     const row = await loadStoredAccessRequest(
       executor,
       requireOrganization(context.organizationId),
@@ -494,7 +548,7 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
       true
     )
     if (
-      row.requesterId !== actorUserId ||
+      (row.requesterId !== callerUserId && row.filedByUserId !== callerUserId) ||
       (row.scopeKey !== accessRequestScopeKey(input.scope) &&
         row.scopeKey !== memberLimitScopeKey(row.organizationId))
     )
@@ -505,7 +559,7 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
       .update(permissionAccessRequest)
       .set({
         status: 'cancelled',
-        decidedBy: actorUserId,
+        decidedBy: callerUserId,
         decidedAt: new Date(),
         updatedAt: new Date(),
       })
@@ -552,7 +606,7 @@ const organizationScope = (input: OrganizationInput): AccessRequestScope => ({
   organizationId: input.organizationId,
 })
 
-export const listOrganizationAccessRequests = defineAuthorizedAccessRequestUseCase({
+export const listOrganizationAccessRequests = defineAuthorizedAccessRequestAdministrationUseCase({
   operation: accessRequestOperations.listOrganization,
   scope: (input: OrganizationListInput) => organizationScope(input),
   execute: ({ input, executor }) =>
@@ -569,14 +623,14 @@ export const listOrganizationAccessRequests = defineAuthorizedAccessRequestUseCa
     ),
 })
 
-export const getAccessRequestSettings = defineAuthorizedAccessRequestUseCase({
+export const getAccessRequestSettings = defineAuthorizedAccessRequestAdministrationUseCase({
   operation: accessRequestOperations.getSettings,
   scope: organizationScope,
   execute: ({ input, executor }) => readAccessRequestSettings(input.organizationId, executor),
 })
 
 interface UpdateSettingsInput extends OrganizationInput, AccessRequestSettings {}
-export const updateAccessRequestSettings = defineAuthorizedAccessRequestUseCase({
+export const updateAccessRequestSettings = defineAuthorizedAccessRequestAdministrationUseCase({
   operation: accessRequestOperations.updateSettings,
   scope: (input: UpdateSettingsInput) => organizationScope(input),
   mutation: true,

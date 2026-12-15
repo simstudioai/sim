@@ -11,7 +11,7 @@ import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
-import { defineAuthorizedAccessRequestUseCase } from '@/ee/access-requests/lib/application/authorized-use-case'
+import { defineAuthorizedAccessRequestAdministrationUseCase } from '@/ee/access-requests/lib/application/authorized-use-case'
 import { accessRequestOperations } from '@/ee/access-requests/lib/application/operations'
 import {
   type PreparedAccessRequestPolicy,
@@ -223,7 +223,7 @@ async function loadReviewPreview(
   return { preview, policy }
 }
 
-export const previewAccessRequest = defineAuthorizedAccessRequestUseCase({
+export const previewAccessRequest = defineAuthorizedAccessRequestAdministrationUseCase({
   operation: accessRequestOperations.preview,
   scope: organizationScope,
   prepare: async ({ input }) => {
@@ -241,7 +241,7 @@ export const previewAccessRequest = defineAuthorizedAccessRequestUseCase({
   },
 })
 
-export const resolveAccessRequest = defineAuthorizedAccessRequestUseCase({
+export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationUseCase({
   operation: accessRequestOperations.resolve,
   scope: (input: ResolveInput) => organizationScope(input),
   mutation: true,
@@ -306,7 +306,7 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestUseCase({
         row.organizationId,
         row.requesterId,
         creditsToDollars(newLimitCredits),
-        actorUserId,
+        actorUserId ?? undefined,
         executor
       )
     } else {
@@ -371,6 +371,8 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestUseCase({
         metadata: {
           target: result.request.target,
           requesterId: result.request.requester.id,
+          filedBy: result.request.filedBy,
+          externalRef: result.request.context?.externalRef ?? null,
           ...(decision ? { decision } : {}),
         },
       },

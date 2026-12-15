@@ -1,8 +1,13 @@
 import { AuditAction, recordAudit } from '@sim/audit'
-import type { SessionPrincipal } from '@sim/auth/principal'
+import type {
+  OrganizationApiKeyPrincipal,
+  OrganizationApiKeyScope,
+  SessionPrincipal,
+} from '@sim/auth/principal'
 import * as schema from '@sim/db/schema'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { createDelegatedPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
@@ -65,6 +70,16 @@ const admin = session('admin')
 const scope = { kind: 'workspace', workspaceId: 'primary' } as const
 const target = { kind: 'feature', configKey: 'hideTablesTab' } as const
 const page = { limit: 10, offset: 0 }
+const organizationKey = (
+  scopes: OrganizationApiKeyScope[] = ['access-requests:create', 'access-requests:review'],
+  organizationId = 'org'
+): OrganizationApiKeyPrincipal => ({
+  kind: 'organization_api_key',
+  organizationId,
+  keyId: `${organizationId}-key`,
+  keyName: organizationId === 'org' ? 'Provisioning bot' : 'Other bot',
+  scopes,
+})
 
 beforeAll(async () => {
   await connection.unsafe(`CREATE SCHEMA "${schemaName}"`)
@@ -126,6 +141,10 @@ beforeAll(async () => {
       organization_id text PRIMARY KEY REFERENCES organization(id),
       allow_requests boolean DEFAULT true, updated_at timestamp DEFAULT now(), updated_by text
     );
+    CREATE TABLE organization_api_key (
+      id text PRIMARY KEY, organization_id text NOT NULL REFERENCES organization(id),
+      name text NOT NULL
+    );
     CREATE TABLE permission_access_request (
       id text PRIMARY KEY, organization_id text NOT NULL REFERENCES organization(id),
       requester_id text NOT NULL REFERENCES "user"(id), workspace_id text,
@@ -133,6 +152,9 @@ beforeAll(async () => {
       target_label text NOT NULL, membership_id text NOT NULL, group_id text, group_name text,
       reason text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'pending',
       decision_reason text, decided_by text REFERENCES "user"(id), decision jsonb,
+      filed_by_kind text, filed_by_user_id text REFERENCES "user"(id) ON DELETE SET NULL,
+      filed_by_api_key_id text REFERENCES organization_api_key(id) ON DELETE SET NULL,
+      filed_by_name text, request_context jsonb,
       created_at timestamp NOT NULL DEFAULT now(), updated_at timestamp NOT NULL DEFAULT now(),
       decided_at timestamp,
       CHECK (status IN ('pending', 'fulfilled', 'declined', 'cancelled', 'closed'))
@@ -157,12 +179,14 @@ beforeEach(async () => {
     TRUNCATE "user", organization, member, user_stats, subscription, workspace, permissions,
       permission_group, permission_group_workspace, permission_group_member,
       organization_member_usage_limit, organization_access_request_settings,
-      permission_access_request, outbox_event;
+      organization_api_key, permission_access_request, outbox_event;
     INSERT INTO "user" (id, name, email) VALUES
       ('admin', 'Admin', 'admin@example.test'), ('member', 'Member', 'member@example.test'),
       ('peer', 'Peer', 'peer@example.test'), ('external', 'External', 'external@example.test'),
       ('outsider', 'Outsider', 'outsider@example.test');
     INSERT INTO organization VALUES ('org'), ('other');
+    INSERT INTO organization_api_key VALUES
+      ('org-key', 'org', 'Provisioning bot'), ('other-key', 'other', 'Other bot');
     INSERT INTO member VALUES
       ('admin-membership', 'org', 'admin', 'owner'),
       ('member-membership', 'org', 'member', 'member'),
@@ -712,5 +736,332 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
         input: { scope, requestId: request.id },
       })
     ).toMatchObject({ changed: true, request: { status: 'cancelled' } })
+  })
+})
+
+describe('access requests filed for a member on PostgreSQL', () => {
+  function fileFor(
+    principal: Parameters<typeof createAccessRequest.execute>[0]['principal'],
+    requesterUserId = 'member',
+    input = {}
+  ) {
+    return createAccessRequest.execute({
+      principal,
+      input: {
+        scope,
+        target,
+        reason: 'Provisioned from the access portal',
+        requesterUserId,
+        ...input,
+      },
+    })
+  }
+
+  async function filedRows() {
+    return connection`
+      SELECT requester_id, status, decided_by, filed_by_kind, filed_by_user_id,
+        filed_by_api_key_id, filed_by_name, request_context
+      FROM permission_access_request ORDER BY created_at, id
+    `
+  }
+
+  it('files for a member as the member, recording the key and its context', async () => {
+    const context = {
+      externalRef: 'REQ-1',
+      approvedBy: 'Approver',
+      evidence: ['https://example.test/1'],
+    }
+    const { request } = await fileFor(organizationKey(), 'member', { context })
+    expect(request).toMatchObject({
+      requester: { id: 'member' },
+      filedBy: { kind: 'organization_api_key', id: 'org-key', name: 'Provisioning bot' },
+      context,
+    })
+    expect(await filedRows()).toMatchObject([
+      {
+        requester_id: 'member',
+        filed_by_kind: 'organization_api_key',
+        filed_by_api_key_id: 'org-key',
+        filed_by_user_id: null,
+      },
+    ])
+    expect(vi.mocked(recordAudit).mock.calls.map(([entry]) => entry)).toMatchObject([
+      {
+        action: AuditAction.PERMISSION_ACCESS_REQUEST_CREATED,
+        actorId: null,
+        actorName: 'Provisioning bot',
+        metadata: {
+          requesterId: 'member',
+          filedBy: { kind: 'organization_api_key' },
+          requestContext: context,
+        },
+      },
+    ])
+  })
+
+  it('refuses an ordinary member filing for someone else without recording anything', async () => {
+    await expect(fileFor(session('peer'))).rejects.toMatchObject({
+      detailCode: 'ORGANIZATION_ADMIN_REQUIRED',
+    })
+    await expect(
+      createAccessRequest.execute({
+        principal: member,
+        input: { scope, target, context: { approvedBy: 'Someone important' } },
+      })
+    ).rejects.toMatchObject({ detailCode: 'ORGANIZATION_ADMIN_REQUIRED' })
+    expect(await filedRows()).toEqual([])
+    expect((await storedState()).events).toEqual([])
+  })
+
+  it('refuses Chat acting for one member from naming another', async () => {
+    const chat = createDelegatedPrincipal({
+      subjectUserId: 'member',
+      workspaceId: 'primary',
+      audience: 'sim:settings',
+    })
+    await expect(fileFor(chat, 'peer')).rejects.toMatchObject({
+      detailCode: 'PRINCIPAL_KIND_NOT_PERMITTED',
+    })
+    expect(await filedRows()).toEqual([])
+  })
+
+  it.each([
+    {
+      name: 'a key without the filing scope',
+      principal: organizationKey(['access-requests:review']),
+    },
+    { name: "another organization's key", principal: organizationKey(undefined, 'other') },
+  ])('answers $name as missing', async ({ principal }) => {
+    await expect(fileFor(principal)).rejects.toMatchObject({ code: 'not_found' })
+    await expect(
+      discoverAccessRequests.execute({
+        principal,
+        input: { kind: 'organization', organizationId: 'org', forUserId: 'member', ...page },
+      })
+    ).rejects.toMatchObject({ code: 'not_found' })
+    expect(await filedRows()).toEqual([])
+  })
+
+  it("answers a key on another organization's workspace exactly like a missing workspace", async () => {
+    const onForeign = createAccessRequest.execute({
+      principal: organizationKey(),
+      input: {
+        scope: { kind: 'workspace', workspaceId: 'foreign' },
+        target,
+        requesterUserId: 'external',
+      },
+    })
+    const onMissing = createAccessRequest.execute({
+      principal: organizationKey(),
+      input: {
+        scope: { kind: 'workspace', workspaceId: 'missing' },
+        target,
+        requesterUserId: 'member',
+      },
+    })
+    const [foreign, missing] = await Promise.allSettled([onForeign, onMissing])
+    expect(foreign).toMatchObject({ status: 'rejected', reason: { code: 'not_found' } })
+    expect(foreign.status === 'rejected' && foreign.reason.message).toBe(
+      missing.status === 'rejected' && missing.reason.message
+    )
+    expect(await filedRows()).toEqual([])
+  })
+
+  it.each([
+    {
+      name: 'no member',
+      requesterUserId: undefined,
+      message: 'requesterUserId is required with an organization API key',
+    },
+    {
+      name: 'someone outside the organization',
+      requesterUserId: 'outsider',
+      message: 'requesterUserId is not a member of this organization',
+    },
+    {
+      name: 'a workspace collaborator from another organization',
+      requesterUserId: 'external',
+      message: 'requesterUserId is not a member of this organization',
+    },
+  ])('refuses a key naming $name', async ({ requesterUserId, message }) => {
+    await expect(
+      createAccessRequest.execute({
+        principal: organizationKey(),
+        input: { scope, target, requesterUserId },
+      })
+    ).rejects.toMatchObject({ code: 'validation', message })
+    expect(await filedRows()).toEqual([])
+  })
+
+  it('refuses a member without access to the workspace', async () => {
+    await expect(
+      createAccessRequest.execute({
+        principal: admin,
+        input: {
+          scope: { kind: 'workspace', workspaceId: 'secondary' },
+          target,
+          requesterUserId: 'peer',
+        },
+      })
+    ).rejects.toMatchObject({
+      code: 'validation',
+      message: 'requesterUserId is not a member of this workspace',
+    })
+    expect(await filedRows()).toEqual([])
+  })
+
+  it('evaluates the member, not the caller: what the member cannot request is refused', async () => {
+    await connection`UPDATE permissions SET permission_type = 'read' WHERE id = 'member-primary'`
+    const writeOnly = { kind: 'feature', configKey: 'disableTableCreation' } as const
+    const lookup = {
+      ...scope,
+      targetKind: 'feature',
+      targetKey: 'feature:disableTableCreation',
+      ...page,
+    } as const
+    const adminView = await discoverAccessRequests.execute({ principal: admin, input: lookup })
+    expect(adminView.entries).toMatchObject([{ target: writeOnly, state: 'requestable' }])
+    for (const principal of [admin, organizationKey()]) {
+      const memberView = await discoverAccessRequests.execute({
+        principal,
+        input: { ...lookup, forUserId: 'member' },
+      })
+      expect(memberView.entries).toMatchObject([
+        {
+          target: writeOnly,
+          state: 'unavailable',
+          reason: 'Your workspace role does not permit this action.',
+        },
+      ])
+      await expect(
+        createAccessRequest.execute({
+          principal,
+          input: { scope, target: writeOnly, requesterUserId: 'member' },
+        })
+      ).rejects.toMatchObject({ code: 'conflict' })
+    }
+    expect(await filedRows()).toEqual([])
+  })
+
+  it('keeps one pending request when the key and then the member file the same target, and lets the member cancel it', async () => {
+    const filed = await fileFor(organizationKey())
+    const own = await create()
+    expect(own).toMatchObject({ changed: false, request: { id: filed.request.id } })
+    expect(await filedRows()).toHaveLength(1)
+    const discovery = await discoverAccessRequests.execute({
+      principal: organizationKey(),
+      input: { ...scope, targetKey: 'feature:hideTablesTab', forUserId: 'member', ...page },
+    })
+    expect(discovery.entries).toMatchObject([{ pendingRequestId: filed.request.id }])
+    expect(
+      await cancelAccessRequest.execute({
+        principal: member,
+        input: { scope, requestId: filed.request.id },
+      })
+    ).toMatchObject({ changed: true, request: { status: 'cancelled' } })
+    expect(await filedRows()).toMatchObject([{ status: 'cancelled', decided_by: 'member' }])
+  })
+
+  it('lets an administrator file for a member, shows the member who filed it, and lets the filer cancel', async () => {
+    const { request } = await fileFor(admin)
+    expect(request.filedBy).toEqual({ kind: 'user', id: 'admin', name: 'Admin' })
+    const mine = await listMyAccessRequests.execute({
+      principal: member,
+      input: { scope, ...page },
+    })
+    expect(mine.requests).toMatchObject([{ id: request.id, filedBy: { name: 'Admin' } }])
+    await expect(
+      cancelAccessRequest.execute({
+        principal: session('peer'),
+        input: { scope, requestId: request.id },
+      })
+    ).rejects.toMatchObject({ code: 'not_found' })
+    expect(
+      await cancelAccessRequest.execute({
+        principal: admin,
+        input: { scope, requestId: request.id },
+      })
+    ).toMatchObject({ changed: true, request: { status: 'cancelled' } })
+  })
+
+  it("keeps the filer's name after the key is revoked", async () => {
+    const { request } = await fileFor(organizationKey())
+    await connection`DELETE FROM organization_api_key WHERE id = 'org-key'`
+    const mine = await listMyAccessRequests.execute({
+      principal: member,
+      input: { scope, ...page },
+    })
+    expect(mine.requests).toMatchObject([
+      {
+        id: request.id,
+        filedBy: { kind: 'organization_api_key', id: null, name: 'Provisioning bot' },
+      },
+    ])
+  })
+
+  it('lets the same key file and resolve a request, naming the key in both audit records', async () => {
+    const key = organizationKey()
+    const { request } = await fileFor(key)
+    const prepared = await previewAccessRequest.execute({
+      principal: key,
+      input: { organizationId: 'org', requestId: request.id },
+    })
+    expect(
+      await resolveAccessRequest.execute({
+        principal: key,
+        input: {
+          organizationId: 'org',
+          requestId: request.id,
+          decision: { action: 'apply', expectedFingerprint: prepared.fingerprint },
+        },
+      })
+    ).toMatchObject({ changed: true, request: { status: 'fulfilled' } })
+    expect(await filedRows()).toMatchObject([{ status: 'fulfilled', decided_by: null }])
+    expect(
+      vi.mocked(recordAudit).mock.calls.map(([entry]) => ({
+        action: entry.action,
+        actorId: entry.actorId,
+        actorName: entry.actorName,
+      }))
+    ).toEqual([
+      {
+        action: AuditAction.PERMISSION_ACCESS_REQUEST_CREATED,
+        actorId: null,
+        actorName: 'Provisioning bot',
+      },
+      {
+        action: AuditAction.PERMISSION_ACCESS_REQUEST_FULFILLED,
+        actorId: null,
+        actorName: 'Provisioning bot',
+      },
+      {
+        action: AuditAction.PERMISSION_GROUP_UPDATED,
+        actorId: null,
+        actorName: 'Provisioning bot',
+      },
+    ])
+  })
+
+  it('refuses review to a key that may only file', async () => {
+    const key = organizationKey(['access-requests:create'])
+    const { request } = await fileFor(key)
+    const persisted = await storedState()
+    await expect(
+      resolveAccessRequest.execute({
+        principal: key,
+        input: {
+          organizationId: 'org',
+          requestId: request.id,
+          decision: { action: 'decline', reason: 'Not needed' },
+        },
+      })
+    ).rejects.toMatchObject({ code: 'not_found' })
+    await expect(
+      listOrganizationAccessRequests.execute({
+        principal: key,
+        input: { organizationId: 'org', ...page },
+      })
+    ).rejects.toMatchObject({ code: 'not_found' })
+    expect(await storedState()).toEqual(persisted)
   })
 })

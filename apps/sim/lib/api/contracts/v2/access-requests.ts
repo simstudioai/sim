@@ -11,6 +11,7 @@ import {
 } from '@/lib/api/contracts/access-requests'
 import {
   noInputSchema,
+  nonEmptyIdSchema,
   organizationIdSchema,
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
@@ -22,6 +23,7 @@ import {
   v2SearchSchema,
   v2SortFields,
 } from '@/lib/api/contracts/v2/shared'
+import { storedAccessRequestContextSchema } from '@/ee/access-requests/lib/schemas'
 import { ACCESS_REQUEST_TARGET_KINDS } from '@/ee/access-requests/lib/targets'
 
 const v2AccessRequestSchema = accessRequestRecordSchema.meta({ id: 'V2AccessRequest' })
@@ -80,6 +82,11 @@ const v2DiscoverAccessRequestsQuerySchema = z
       .describe(
         'Filter by the acting user’s current access. Requestable items can be submitted for review.'
       ),
+    forUserId: nonEmptyIdSchema
+      .optional()
+      .describe(
+        'User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.'
+      ),
     ...v2SortFields(['label'] as const, { sortBy: 'label', sortOrder: 'asc' }),
     ...v2PaginationFields({ description: 'Maximum access items to return per page.' }),
   })
@@ -91,8 +98,18 @@ const v2CreateAccessRequestBodySchema = createAccessRequestBodySchema
       'Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable.'
     ),
     reason: createAccessRequestBodySchema.shape.reason.describe(
-      'Why the acting user needs this access.'
+      'Why the requester needs this access. Shown to reviewers.'
     ),
+    requesterUserId: nonEmptyIdSchema
+      .optional()
+      .describe(
+        'User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.'
+      ),
+    context: storedAccessRequestContextSchema
+      .optional()
+      .describe(
+        'Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`.'
+      ),
   })
   .strict()
 export const v2ResolveAccessRequestBodySchema = z.discriminatedUnion('action', [

@@ -35,7 +35,15 @@ const requestExample = {
   decidedAt: null,
   groupName: 'Engineering',
   requester: { id: 'user-123', name: 'Alex Example', email: 'alex@example.com' },
+  filedBy: null,
+  context: null,
 } as const
+
+const FOR_MEMBER_DISCOVERY =
+  'Organization owners and Admins, and organization API keys with `access-requests:create`, can pass `forUserId` to see what one of the organization’s members can request, as that member sees it in Sim; a key must name a member.'
+const FOR_MEMBER_CREATE =
+  'Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. When the member already has a matching pending request, it is returned unchanged, without this call’s `context`.'
+const REVIEW_KEY = 'or an organization API key with `access-requests:review`'
 
 export const accessRequestOpenApiRoutes = [
   defineOpenApiRoute(
@@ -44,7 +52,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.discover,
       operationId: 'discoverWorkspaceAccessRequests',
       summary: 'Discover workspace access requests',
-      description: `Discover the acting user’s access to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires access to the workspace; external collaborators use their workspace grant. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Discover the acting user’s access to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires access to the workspace; external collaborators use their workspace grant. ${FOR_MEMBER_DISCOVERY} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -129,7 +137,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.create,
       operationId: 'createWorkspaceAccessRequest',
       summary: 'Create workspace access request',
-      description: `Request access using a target from Discover workspace access requests. Requires access to an organization-owned workspace with requests enabled; external collaborators use their workspace grant. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Request access using a target from Discover workspace access requests. Requires access to an organization-owned workspace with requests enabled; external collaborators use their workspace grant. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. ${FOR_MEMBER_CREATE} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -155,8 +163,20 @@ export const accessRequestOpenApiRoutes = [
         v2CreateWorkspaceAccessRequestContract.body,
         'CreateWorkspaceAccessRequestBody',
         'Create workspace access request body',
-        'A discovered access target and an optional reason for the request.',
-        [{ target: requestExample.target, reason: 'Maintain team data' }]
+        'A discovered access target, an optional reason, and, when filing for a member, `requesterUserId` and `context`.',
+        [
+          { target: requestExample.target, reason: 'Maintain team data' },
+          {
+            target: requestExample.target,
+            reason: 'Maintain team data',
+            requesterUserId: 'user-123',
+            context: {
+              externalRef: 'REQ-4821',
+              approvedBy: 'jane.doe@example.com',
+              evidence: ['https://example.com/requests/4821'],
+            },
+          },
+        ]
       ),
       response: documentedSchema(
         v2CreateWorkspaceAccessRequestContract.response.schema,
@@ -213,7 +233,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.discover,
       operationId: 'discoverOrganizationAccessRequests',
       summary: 'Discover organization access requests',
-      description: `Discover the acting user’s access to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires organization membership. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Discover the acting user’s access to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires organization membership. ${FOR_MEMBER_DISCOVERY} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -298,7 +318,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.create,
       operationId: 'createOrganizationAccessRequest',
       summary: 'Create organization access request',
-      description: `Request access using a target from Discover organization access requests. Requires organization membership and requests enabled. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Request access using a target from Discover organization access requests. Requires organization membership and requests enabled. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. ${FOR_MEMBER_CREATE} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -324,8 +344,20 @@ export const accessRequestOpenApiRoutes = [
         v2CreateOrganizationAccessRequestContract.body,
         'CreateOrganizationAccessRequestBody',
         'Create organization access request body',
-        'A discovered access target and an optional reason for the request.',
-        [{ target: requestExample.target, reason: 'Maintain team data' }]
+        'A discovered access target, an optional reason, and, when filing for a member, `requesterUserId` and `context`.',
+        [
+          { target: requestExample.target, reason: 'Maintain team data' },
+          {
+            target: requestExample.target,
+            reason: 'Maintain team data',
+            requesterUserId: 'user-123',
+            context: {
+              externalRef: 'REQ-4821',
+              approvedBy: 'jane.doe@example.com',
+              evidence: ['https://example.com/requests/4821'],
+            },
+          },
+        ]
       ),
       response: documentedSchema(
         v2CreateOrganizationAccessRequestContract.response.schema,
@@ -387,7 +419,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.listOrganization,
       operationId: 'listOrganizationAccessRequests',
       summary: 'List organization access requests',
-      description: `List requests across the organization for administrator review. Includes requests from organization members and external workspace collaborators; history remains available while requests are disabled. Requires organization Admin access. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `List requests across the organization for administrator review. Includes requests from organization members and external workspace collaborators; history remains available while requests are disabled. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -423,7 +455,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.preview,
       operationId: 'previewOrganizationAccessRequest',
       summary: 'Preview organization access request',
-      description: `Preview the current permission changes, affected group and audience, or member credit cap. Review \`canApply\`, \`changes\`, \`impact\`, and \`fingerprint\` before resolving. Permission changes affect the entire governing group, not only the requester. Requires organization Admin access. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Preview the current permission changes, affected group and audience, or member credit cap. Review \`canApply\`, \`changes\`, \`impact\`, and \`fingerprint\` before resolving. Permission changes affect the entire governing group, not only the requester. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -481,7 +513,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.resolve,
       operationId: 'resolveOrganizationAccessRequest',
       summary: 'Resolve organization access request',
-      description: `Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Credit requests also require a higher \`newLimitCredits\`. Already resolved requests are returned unchanged. Requires organization Admin access. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Credit requests also require a higher \`newLimitCredits\`. Already resolved requests are returned unchanged. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {

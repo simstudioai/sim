@@ -8,7 +8,8 @@ import {
 } from '@sim/platform-authz/workspace'
 import { and, eq, isNull } from 'drizzle-orm'
 import { isAccountBlocked } from '@/lib/auth/ban'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
+import { authorizeOrganizationAuthority } from '@/lib/core/application/organization-authorization'
+import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import {
   authorizeWorkspaceOperation,
   PrincipalKindAuthorizationError,
@@ -19,15 +20,44 @@ import {
   ACCESS_REQUEST_DELEGATION_AUDIENCE,
   type AccessRequestOperation,
   type AccessRequestPrincipal,
+  fileForMemberOperation,
 } from '@/ee/access-requests/lib/application/operations'
 import { requireAccessRequestPrincipal } from '@/ee/access-requests/lib/application/principal'
 import type { AccessRequestScope } from '@/ee/access-requests/lib/targets'
 
-export interface AccessRequestContext {
+interface AccessRequestScopeContext {
   organizationId: string | null
   workspaceId: string | null
+}
+
+/** The scope, and the membership in it of the member the request is for. */
+export interface AccessRequestContext extends AccessRequestScopeContext {
   membershipId: string
   role: PermissionType
+}
+
+/**
+ * Who acts and for whom. The actor is the calling person, or null for an organization API key;
+ * the subject is the member the request is for, who is the actor unless the input names another.
+ */
+export interface AccessRequestAuthorization {
+  actorUserId: string | null
+  subjectUserId: string
+  context: AccessRequestContext
+}
+
+export interface AccessRequestAdministration {
+  actorUserId: string | null
+  /** The acting person's membership, so a removal and re-invitation mid-operation reads as missing. */
+  actorMembershipId: string | null
+  context: AccessRequestScopeContext
+}
+
+/** The member an input names, and whether it records the filer's request context. */
+export interface AccessRequestSubjectClaim {
+  field: 'forUserId' | 'requesterUserId'
+  userId: string | undefined
+  withContext?: boolean
 }
 
 /** Reinvitation produces a new identity token, even when the same user regains access. */
@@ -85,53 +115,141 @@ export async function loadAccessRequestMembership(
   return { membershipId: JSON.stringify([orgMember?.id ?? null, grant?.id ?? null]), role }
 }
 
-/** Canonical scope and current role are loaded together on the transaction's connection. */
-export async function authorizeAccessRequestScope(
+/** The calling person, or null for an organization API key, which acts for no one. */
+function resolveActorUserId(principal: AccessRequestPrincipal): string | null {
+  return principal.kind === 'organization_api_key' ? null : requirePrincipalSubjectUserId(principal)
+}
+
+async function loadCanonicalWorkspace(
+  executor: DbOrTx,
+  workspaceId: string,
+  forUpdate: boolean,
+  requiredOrganizationId: string | null | undefined
+) {
+  const query = executor
+    .select({
+      id: workspace.id,
+      organizationId: workspace.organizationId,
+      allowPersonalApiKeys: workspace.allowPersonalApiKeys,
+    })
+    .from(workspace)
+    .where(and(eq(workspace.id, workspaceId), isNull(workspace.archivedAt)))
+  const [row] = forUpdate ? await query.for('update').limit(1) : await query.limit(1)
+  if (
+    !row ||
+    (requiredOrganizationId !== undefined && row.organizationId !== requiredOrganizationId)
+  ) {
+    throw new OrchestrationError('not_found', 'Workspace not found')
+  }
+  return row
+}
+
+/**
+ * The member a request is for, and their membership in its scope. A caller acting for themselves
+ * is concealed as a missing scope when they have none. Naming another member, filing as an
+ * organization key, or recording request context takes the organization's authority over its
+ * members, after which an unknown member is the caller's mistake rather than a secret.
+ */
+async function resolveAccessRequestSubject(
   principal: AccessRequestPrincipal,
-  operation: AccessRequestOperation,
+  actorUserId: string | null,
+  claim: AccessRequestSubjectClaim | undefined,
   scope: AccessRequestScope,
-  executor: DbOrTx = db,
-  forUpdate = false,
-  expected?: Pick<AccessRequestContext, 'organizationId' | 'membershipId'>
-): Promise<AccessRequestContext> {
-  requireAccessRequestPrincipal(principal, operation)
-  if (operation.admin && scope.kind !== 'organization') {
-    throw new OrchestrationError('forbidden', 'Organization administrator access is required')
+  organizationId: string | null,
+  executor: DbOrTx,
+  forUpdate: boolean
+): Promise<{ subjectUserId: string; membership: { membershipId: string; role: PermissionType } }> {
+  const subjectUserId = claim?.userId ?? actorUserId
+  if (!subjectUserId) {
+    if (!claim) throw new PrincipalKindAuthorizationError(principal.kind, 'access_requests.subject')
+    throw new OrchestrationError(
+      'validation',
+      `${claim.field} is required with an organization API key`
+    )
   }
-  if (principal.kind === 'delegated' && scope.kind !== 'workspace') {
-    throw new PrincipalKindAuthorizationError(principal.kind, operation.id)
+  if (subjectUserId === actorUserId && !claim?.withContext) {
+    const membership = await loadAccessRequestMembership(
+      executor,
+      subjectUserId,
+      scope,
+      organizationId,
+      forUpdate
+    )
+    if (!membership) throw new OrchestrationError('not_found', 'Access request scope not found')
+    return { subjectUserId, membership }
   }
-  const actorUserId = requirePrincipalSubjectUserId(principal)
-  let canonicalWorkspace:
-    | Pick<typeof workspace.$inferSelect, 'id' | 'organizationId' | 'allowPersonalApiKeys'>
-    | undefined
-  let organizationId: string | null
-  if (scope.kind === 'workspace') {
-    const query = executor
-      .select({
-        id: workspace.id,
-        organizationId: workspace.organizationId,
-        allowPersonalApiKeys: workspace.allowPersonalApiKeys,
-      })
-      .from(workspace)
-      .where(and(eq(workspace.id, scope.workspaceId), isNull(workspace.archivedAt)))
-    const [row] = forUpdate ? await query.for('update').limit(1) : await query.limit(1)
-    if (!row || (expected && row.organizationId !== expected.organizationId)) {
-      throw new OrchestrationError('not_found', 'Workspace not found')
-    }
-    canonicalWorkspace = row
-    organizationId = row.organizationId
-  } else {
-    organizationId = scope.organizationId
+  if (!organizationId) throw new OrchestrationError('not_found', 'Access request scope not found')
+  await authorizeOrganizationAuthority(
+    principal,
+    fileForMemberOperation,
+    { organizationId },
+    { executor, forUpdate }
+  )
+  const field = claim?.field ?? 'requesterUserId'
+  if (!(await readOrganizationRole(subjectUserId, organizationId, { executor }))) {
+    throw new OrchestrationError('validation', `${field} is not a member of this organization`)
   }
   const membership = await loadAccessRequestMembership(
     executor,
-    actorUserId,
+    subjectUserId,
     scope,
     organizationId,
     forUpdate
   )
-  if (!membership || (expected && membership.membershipId !== expected.membershipId)) {
+  if (!membership) {
+    throw new OrchestrationError('validation', `${field} is not a member of this ${scope.kind}`)
+  }
+  return { subjectUserId, membership }
+}
+
+/**
+ * Canonical scope, the caller's authority over it, and the current membership of the member the
+ * request is for, loaded together on the transaction's connection. `expected` is the authorization
+ * taken before the transaction: a changed workspace organization or membership reads as missing.
+ */
+export async function authorizeAccessRequestScope(
+  principal: AccessRequestPrincipal,
+  operation: AccessRequestOperation,
+  scope: AccessRequestScope,
+  claim?: AccessRequestSubjectClaim,
+  executor: DbOrTx = db,
+  forUpdate = false,
+  expected?: AccessRequestAuthorization
+): Promise<AccessRequestAuthorization> {
+  requireAccessRequestPrincipal(principal, operation)
+  if (principal.kind === 'delegated' && scope.kind !== 'workspace') {
+    throw new PrincipalKindAuthorizationError(principal.kind, operation.id)
+  }
+  const actorUserId = resolveActorUserId(principal)
+  const canonicalWorkspace =
+    scope.kind === 'workspace'
+      ? await loadCanonicalWorkspace(
+          executor,
+          scope.workspaceId,
+          forUpdate,
+          /** An organization key sees only its own organization's workspaces, like a missing one. */
+          expected
+            ? expected.context.organizationId
+            : principal.kind === 'organization_api_key'
+              ? principal.organizationId
+              : undefined
+        )
+      : null
+  const organizationId = canonicalWorkspace
+    ? canonicalWorkspace.organizationId
+    : scope.kind === 'organization'
+      ? scope.organizationId
+      : null
+  const { subjectUserId, membership } = await resolveAccessRequestSubject(
+    principal,
+    actorUserId,
+    claim,
+    scope,
+    organizationId,
+    executor,
+    forUpdate
+  )
+  if (expected && membership.membershipId !== expected.context.membershipId) {
     throw new OrchestrationError('not_found', 'Access request scope not found')
   }
   if (canonicalWorkspace) {
@@ -150,7 +268,7 @@ export async function authorizeAccessRequestScope(
       }
     )
   } else if (scope.kind === 'organization') {
-    await authorizeOrganizationOperation(
+    await authorizeOrganizationAuthority(
       principal,
       operation.organizationOperation,
       { organizationId: scope.organizationId },
@@ -158,8 +276,58 @@ export async function authorizeAccessRequestScope(
     )
   }
   return {
-    organizationId,
-    workspaceId: scope.kind === 'workspace' ? scope.workspaceId : null,
-    ...membership,
+    actorUserId,
+    subjectUserId,
+    context: {
+      organizationId,
+      workspaceId: scope.kind === 'workspace' ? scope.workspaceId : null,
+      ...membership,
+    },
+  }
+}
+
+/**
+ * An organization's request queue and settings: its owners and admins, Chat acting for one, or a
+ * key the operation admits. A person with no current membership is concealed as a missing scope.
+ */
+export async function authorizeAccessRequestAdministration(
+  principal: AccessRequestPrincipal,
+  operation: AccessRequestOperation,
+  scope: AccessRequestScope,
+  executor: DbOrTx = db,
+  forUpdate = false,
+  expected?: AccessRequestAdministration
+): Promise<AccessRequestAdministration> {
+  requireAccessRequestPrincipal(principal, operation)
+  if (scope.kind !== 'organization') {
+    throw new OrchestrationError('forbidden', 'Organization administrator access is required')
+  }
+  const actorUserId = resolveActorUserId(principal)
+  const membership = actorUserId
+    ? await loadAccessRequestMembership(
+        executor,
+        actorUserId,
+        scope,
+        scope.organizationId,
+        forUpdate
+      )
+    : null
+  const actorMembershipId = membership?.membershipId ?? null
+  if (
+    (actorUserId && !membership) ||
+    (expected && actorMembershipId !== expected.actorMembershipId)
+  ) {
+    throw new OrchestrationError('not_found', 'Access request scope not found')
+  }
+  await authorizeOrganizationAuthority(
+    principal,
+    operation.organizationOperation,
+    { organizationId: scope.organizationId },
+    { executor, forUpdate }
+  )
+  return {
+    actorUserId,
+    actorMembershipId,
+    context: { organizationId: scope.organizationId, workspaceId: null },
   }
 }
