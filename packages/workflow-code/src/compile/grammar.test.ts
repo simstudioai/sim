@@ -1251,7 +1251,7 @@ describe('errors, each with its code, location and hint', () => {
 describe('rejected constructs', () => {
   const LET = 'Use const; blocks are immutable declarations.'
   const NON_BUILDER =
-    'Only blocks can be named. Inline the value, or declare a workflow variable and use vars.x.'
+    "Only blocks and literal consts can be named: a const holding strings, numbers, booleans, null, templates without ${} (in the body, templates reading outputs too), or arrays and objects of these, with its name bound nowhere else, is written at each read. Write any other value where it's used, or declare a workflow variable and use vars.x."
   const DESTRUCTURE = 'Bind the block and use blk.field.'
   const HELPERS =
     "Helpers aren't supported in workflow files; put logic in a function block with code: codeFile('./functions/x.js')."
@@ -1274,7 +1274,7 @@ describe('rejected constructs', () => {
     'A workflow file holds imports and one export default workflow(...); move this inside the workflow body or delete it.'
   const NAMED_EXPORT = 'Only export default workflow(...) is allowed; remove this export.'
   const TOP_LEVEL_VALUE =
-    "Constants and variables aren't supported in a workflow file, at the top level or in the workflow body; write the value where it's used."
+    "Only a literal const can be named here: strings, numbers, booleans, null, templates without ${}, or arrays and objects of these, with its name bound nowhere else. Write any other value where it's used."
 
   it.each([
     ['let', "let a = api('A', { url: 'x' })", 'let a', LET],

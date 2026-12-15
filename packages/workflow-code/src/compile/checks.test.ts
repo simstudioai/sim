@@ -1164,7 +1164,7 @@ describe('hints that name the fix', () => {
       sdkMajor: 1,
     })
     expect(findings(result, 'E_UNSUPPORTED_SYNTAX')[0]?.hint).toBe(
-      "Constants and variables aren't supported in a workflow file, at the top level or in the workflow body; write the value where it's used."
+      "Only a literal const can be named here: strings, numbers, booleans, null, templates without ${}, or arrays and objects of these, with its name bound nowhere else. Write any other value where it's used."
     )
     expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint).toBe(
       'URL is a const that holds a value, which a workflow file cannot name: write the value here.'
@@ -1185,7 +1185,7 @@ describe('hints that name the fix', () => {
       sdkMajor: 1,
     })
     expect(findings(result, 'E_UNSUPPORTED_SYNTAX')[0]?.hint).toBe(
-      "Constants and variables aren't supported in a workflow file, at the top level or in the workflow body; write the value where it's used."
+      "Only a literal const can be named here: strings, numbers, booleans, null, templates without ${}, or arrays and objects of these, with its name bound nowhere else. Write any other value where it's used."
     )
     expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint ?? '').not.toContain('is a const')
   })

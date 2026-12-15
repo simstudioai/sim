@@ -57,7 +57,7 @@ import {
 import { EdgeCollector } from './edges'
 import { referencedResultKind } from './function-returns'
 import { didYouMean, HINTS, hintForNode, nodeLabel } from './hints'
-import { inlineLiteralConsts, reportRemovedComments } from './inline-consts'
+import { inlineLiteralConsts, reportRemovedComments, reportUnsplicedReads } from './inline-consts'
 import { type CompileLimits, DEFAULT_LIMITS, parseWorkflowSource, sdkHeader } from './parse'
 import { ErrorLimitReached, type OmittedFinding, type Range, Reporter } from './report'
 import { checkSuspiciousName, collectBody, collisionSuffix } from './scope'
@@ -690,7 +690,11 @@ function compileEntry(
   const ast = parsed.ast
   if (!ast) return emptyResult(reporter, parsed.sdkMajor)
   checkStorableLiterals(file, text, ast, reporter)
-  const { over: overBudget, removed } = inlineLiteralConsts(ast, text, limits.maxTotalBytes)
+  const {
+    over: overBudget,
+    removed,
+    unspliced,
+  } = inlineLiteralConsts(ast, text, limits.maxTotalBytes)
   if (overBudget) {
     reporter.report(
       'E_LIMIT_EXCEEDED',
@@ -702,6 +706,7 @@ function compileEntry(
     )
     return emptyResult(reporter, parsed.sdkMajor)
   }
+  reportUnsplicedReads(file, reporter, unspliced)
 
   const storedUnread = input.stored === undefined ? input.storedUnread : undefined
   const ctx: CompileContext = {
