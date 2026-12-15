@@ -10,10 +10,7 @@
  * provider's default. Each auth type shows and submits only its own fields. Server verification
  * lives in each provider's `@/lib/credentials/*-service-account.server` module.
  */
-import {
-  MICROSOFT_CLOUD_IDS,
-  MICROSOFT_CLOUD_LABELS,
-} from '@sim/deployment-config/microsoft-clouds'
+import { MICROSOFT_CLOUD_IDS, MICROSOFT_CLOUDS } from '@sim/deployment-config/microsoft-clouds'
 import {
   GOOGLE_DELEGATION_SERVICES,
   type GoogleDelegationService,
@@ -460,7 +457,7 @@ const MICROSOFT_APP: ConfigServiceAccountDescriptor = {
       id: 'cloud',
       label: 'Cloud',
       placeholder: 'Choose the app’s cloud',
-      options: MICROSOFT_CLOUD_IDS.map((id) => ({ value: id, label: MICROSOFT_CLOUD_LABELS[id] })),
+      options: MICROSOFT_CLOUD_IDS.map((id) => ({ value: id, label: MICROSOFT_CLOUDS[id].label })),
       defaultValue: 'global',
       reconnectValue: (stored) => stored.reconnectCloud ?? 'global',
       omitValue: 'global',
