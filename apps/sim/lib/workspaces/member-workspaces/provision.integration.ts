@@ -34,6 +34,9 @@ vi.mock('@/lib/workspaces/create', async (importOriginal) => {
   }
 })
 
+/** Joins and removals in this suite are system actions. */
+const TEST_ACTOR = { type: 'system', name: 'Test' } as const
+
 async function loadRuntime() {
   const [
     { db },
@@ -266,6 +269,7 @@ describe('member workspaces in PostgreSQL', () => {
       userId,
       organizationId,
       role: 'member',
+      actor: TEST_ACTOR,
     })
     expect(joined.success).toBe(true)
 
@@ -282,6 +286,7 @@ describe('member workspaces in PostgreSQL', () => {
       userId,
       organizationId,
       role: 'member',
+      actor: TEST_ACTOR,
     })
     expect(joined.success).toBe(true)
 

@@ -22,6 +22,9 @@ vi.mock('@/lib/posthog/server', () => ({ captureServerEvent: vi.fn() }))
 const OCCURRENCE = new Date('1999-01-01T00:00:00.000Z')
 const DAY_MS = 24 * 60 * 60 * 1000
 
+/** Joins and removals in this suite are system actions. */
+const TEST_ACTOR = { type: 'system', name: 'Test' } as const
+
 async function loadRuntime() {
   const [
     { db },
@@ -165,6 +168,7 @@ describe('retired member workspaces in PostgreSQL', () => {
       organizationId,
       memberId: membership.id,
       skipBillingLogic: true,
+      actor: TEST_ACTOR,
     })
     expect(removed.success).toBe(true)
   }
@@ -352,6 +356,7 @@ describe('retired member workspaces in PostgreSQL', () => {
       userId: leaverId,
       organizationId,
       role: 'member',
+      actor: TEST_ACTOR,
     })
     expect(rejoined.success).toBe(true)
     expect(await rt.ensureMemberWorkspace({ organizationId, userId: leaverId })).toBe('restored')
@@ -564,7 +569,12 @@ describe('retired member workspaces in PostgreSQL', () => {
       .set({ memberWorkspacesEnabled: false })
       .where(rt.eq(rt.schema.organization.id, organizationId))
 
-    await rt.ensureUserInOrganization({ userId: leaverId, organizationId, role: 'member' })
+    await rt.ensureUserInOrganization({
+      userId: leaverId,
+      organizationId,
+      role: 'member',
+      actor: TEST_ACTOR,
+    })
     const events = await rt.db
       .select({ payload: rt.schema.outboxEvent.payload })
       .from(rt.schema.outboxEvent)

@@ -659,7 +659,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         label: 'Client ID',
         placeholder: 'Paste the client ID',
         secret: false,
-        hint: 'Create the API client in Jamf Pro under Settings > System > API roles and clients.',
       },
       {
         id: 'clientSecret',
@@ -938,7 +937,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
           value: platform.id,
           label: `${platform.label} (${platform.gateway})`,
         })),
-        hint: 'The Qualys platform your subscription is on, listed at qualys.com/platform-identification.',
       },
       {
         id: 'authMethod',
@@ -948,9 +946,11 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         optional: true,
         options: [
           { value: QUALYS_AUTH_METHODS.apiClient, label: 'API client' },
-          { value: QUALYS_AUTH_METHODS.password, label: 'Username and password' },
+          {
+            value: QUALYS_AUTH_METHODS.password,
+            label: 'Username and password (Patch Management and assets only)',
+          },
         ],
-        hint: 'Every call runs as one Qualys user with API access. That user must not sign in through SAML SSO, since Qualys refuses API calls from SSO users. Username and password reads Patch Management and asset inventory only; vulnerability and host reads need an API client.',
       },
       {
         id: 'clientId',
@@ -959,7 +959,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         secret: false,
         optional: true,
         requiredForAuthMethods: [QUALYS_AUTH_METHODS.apiClient],
-        hint: 'The Qualys user creates a user-level API client under My Profile > Auth ID Client Management. Token-based authentication must be enabled for the subscription first.',
       },
       {
         id: 'username',
@@ -975,7 +974,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         placeholder: 'Paste the client secret or password',
         secret: true,
         preserveWhitespace: true,
-        hint: 'The API client’s secret, or the user’s password when signing in with a username.',
       },
     ],
     defaultAuthMethod: QUALYS_AUTH_METHODS.apiClient,

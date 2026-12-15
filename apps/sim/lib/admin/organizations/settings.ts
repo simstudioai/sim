@@ -15,7 +15,7 @@ import {
   isOrganizationFeatureEntitled,
   organizationFeatureRefusal,
 } from '@/lib/billing/core/subscription'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { isSessionPoliciesEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'

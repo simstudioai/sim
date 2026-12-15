@@ -1575,7 +1575,32 @@
         { "id": "iam_remove_user_from_group", "label": "IAM Remove User from Group" },
         { "id": "iam_list_attached_role_policies", "label": "IAM List Attached Role Policies" },
         { "id": "iam_list_attached_user_policies", "label": "IAM List Attached User Policies" },
-        { "id": "iam_simulate_principal_policy", "label": "IAM Simulate Principal Policy" }
+        { "id": "iam_simulate_principal_policy", "label": "IAM Simulate Principal Policy" },
+        { "id": "iam_list_groups_for_user", "label": "IAM List Groups for User" },
+        { "id": "iam_delete_login_profile", "label": "IAM Delete Login Profile" },
+        { "id": "iam_list_mfa_devices", "label": "IAM List MFA Devices" },
+        { "id": "iam_deactivate_mfa_device", "label": "IAM Deactivate MFA Device" },
+        { "id": "iam_delete_virtual_mfa_device", "label": "IAM Delete Virtual MFA Device" },
+        { "id": "iam_list_user_policies", "label": "IAM List User Inline Policies" },
+        { "id": "iam_delete_user_policy", "label": "IAM Delete User Inline Policy" },
+        { "id": "iam_list_signing_certificates", "label": "IAM List Signing Certificates" },
+        { "id": "iam_delete_signing_certificate", "label": "IAM Delete Signing Certificate" },
+        { "id": "iam_list_ssh_public_keys", "label": "IAM List SSH Public Keys" },
+        { "id": "iam_delete_ssh_public_key", "label": "IAM Delete SSH Public Key" },
+        {
+          "id": "iam_list_service_specific_credentials",
+          "label": "IAM List Service-Specific Credentials"
+        },
+        {
+          "id": "iam_delete_service_specific_credential",
+          "label": "IAM Delete Service-Specific Credential"
+        },
+        { "id": "iam_get_access_key_last_used", "label": "IAM Get Access Key Last Used" },
+        {
+          "id": "iam_delete_user_permissions_boundary",
+          "label": "IAM Delete User Permissions Boundary"
+        },
+        { "id": "iam_list_virtual_mfa_devices", "label": "IAM List Virtual MFA Devices" }
       ]
     },
     {
@@ -1625,6 +1650,21 @@
         {
           "id": "identity_center_list_assignments_for_account",
           "label": "Identity Center List Assignments For Account"
+        },
+        { "id": "identity_center_list_users", "label": "Identity Center List Users" },
+        { "id": "identity_center_create_user", "label": "Identity Center Create User" },
+        { "id": "identity_center_delete_user", "label": "Identity Center Delete User" },
+        {
+          "id": "identity_center_create_group_membership",
+          "label": "Identity Center Add User to Group"
+        },
+        {
+          "id": "identity_center_delete_group_membership",
+          "label": "Identity Center Remove User from Group"
+        },
+        {
+          "id": "identity_center_list_group_memberships_for_member",
+          "label": "Identity Center List Group Memberships for User"
         }
       ]
     },
@@ -1954,6 +1994,70 @@
         { "id": "azure_devops_update_work_item", "label": "Azure DevOps Update Work Item" },
         { "id": "azure_devops_add_comment", "label": "Azure DevOps Add Comment" },
         { "id": "azure_devops_get_comments", "label": "Azure DevOps Get Comments" }
+      ]
+    },
+    {
+      "type": "bamboohr",
+      "name": "BambooHR",
+      "description": "Read and update employees in BambooHR",
+      "category": "tools",
+      "hidden": true,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "bamboohr_list_employees", "label": "BambooHR List Employees" },
+        { "id": "bamboohr_get_employee", "label": "BambooHR Get Employee" },
+        { "id": "bamboohr_create_employee", "label": "BambooHR Create Employee" },
+        { "id": "bamboohr_update_employee", "label": "BambooHR Update Employee" },
+        { "id": "bamboohr_list_changed_employees", "label": "BambooHR List Changed Employees" },
+        { "id": "bamboohr_get_table_rows", "label": "BambooHR Get Table Rows" },
+        { "id": "bamboohr_create_table_row", "label": "BambooHR Create Table Row" },
+        { "id": "bamboohr_update_table_row", "label": "BambooHR Update Table Row" },
+        { "id": "bamboohr_delete_table_row", "label": "BambooHR Delete Table Row" },
+        { "id": "bamboohr_list_changed_table_rows", "label": "BambooHR List Changed Table Rows" },
+        { "id": "bamboohr_get_directory", "label": "BambooHR Get Directory" },
+        { "id": "bamboohr_query_dataset", "label": "BambooHR Query Dataset" },
+        { "id": "bamboohr_list_datasets", "label": "BambooHR List Datasets" },
+        { "id": "bamboohr_list_dataset_fields", "label": "BambooHR List Dataset Fields" },
+        {
+          "id": "bamboohr_list_dataset_field_options",
+          "label": "BambooHR List Dataset Field Options"
+        },
+        { "id": "bamboohr_list_reports", "label": "BambooHR List Reports" },
+        { "id": "bamboohr_get_report", "label": "BambooHR Get Report" },
+        { "id": "bamboohr_list_fields", "label": "BambooHR List Fields" },
+        { "id": "bamboohr_list_tables", "label": "BambooHR List Tables" },
+        { "id": "bamboohr_list_field_options", "label": "BambooHR List Field Options" },
+        { "id": "bamboohr_list_users", "label": "BambooHR List Users" },
+        { "id": "bamboohr_list_time_off_requests", "label": "BambooHR List Time Off Requests" },
+        { "id": "bamboohr_get_time_off_request", "label": "BambooHR Get Time Off Request" },
+        { "id": "bamboohr_create_time_off_request", "label": "BambooHR Create Time Off Request" },
+        { "id": "bamboohr_update_time_off_request", "label": "BambooHR Update Time Off Request" },
+        { "id": "bamboohr_approve_time_off_request", "label": "BambooHR Approve Time Off Request" },
+        { "id": "bamboohr_deny_time_off_request", "label": "BambooHR Deny Time Off Request" },
+        { "id": "bamboohr_cancel_time_off_request", "label": "BambooHR Cancel Time Off Request" },
+        {
+          "id": "bamboohr_list_time_off_request_comments",
+          "label": "BambooHR List Time Off Request Comments"
+        },
+        {
+          "id": "bamboohr_add_time_off_request_comment",
+          "label": "BambooHR Add Time Off Request Comment"
+        },
+        { "id": "bamboohr_list_whos_out", "label": "BambooHR List Who's Out" },
+        { "id": "bamboohr_get_time_off_balances", "label": "BambooHR Get Time Off Balances" },
+        { "id": "bamboohr_list_time_off_types", "label": "BambooHR List Time Off Types" },
+        { "id": "bamboohr_list_employee_files", "label": "BambooHR List Employee Files" },
+        { "id": "bamboohr_get_employee_file", "label": "BambooHR Get Employee File" },
+        { "id": "bamboohr_upload_employee_file", "label": "BambooHR Upload Employee File" },
+        { "id": "bamboohr_list_jobs", "label": "BambooHR List Jobs" },
+        { "id": "bamboohr_list_applications", "label": "BambooHR List Applications" },
+        { "id": "bamboohr_get_application", "label": "BambooHR Get Application" },
+        {
+          "id": "bamboohr_update_application_status",
+          "label": "BambooHR Update Application Status"
+        },
+        { "id": "bamboohr_add_application_comment", "label": "BambooHR Add Application Comment" },
+        { "id": "bamboohr_list_applicant_statuses", "label": "BambooHR List Applicant Statuses" }
       ]
     },
     {
@@ -3053,6 +3157,7 @@
         { "id": "crowdstrike_execute_rtr_command", "label": "CrowdStrike Execute RTR Command" },
         { "id": "crowdstrike_get_alert_details", "label": "CrowdStrike Get Alert Details" },
         { "id": "crowdstrike_get_case_details", "label": "CrowdStrike Get Case Details" },
+        { "id": "crowdstrike_get_host_details", "label": "CrowdStrike Get Host Details" },
         {
           "id": "crowdstrike_get_host_group_details",
           "label": "CrowdStrike Get Host Group Details"
@@ -3077,6 +3182,7 @@
         { "id": "crowdstrike_query_alerts", "label": "CrowdStrike Query Alerts" },
         { "id": "crowdstrike_query_cases", "label": "CrowdStrike Query Cases" },
         { "id": "crowdstrike_query_host_groups", "label": "CrowdStrike Query Host Groups" },
+        { "id": "crowdstrike_query_hosts", "label": "CrowdStrike Query Hosts" },
         { "id": "crowdstrike_query_indicators", "label": "CrowdStrike Query Indicators" },
         { "id": "crowdstrike_query_sensors", "label": "CrowdStrike Query Sensors" },
         { "id": "crowdstrike_query_vulnerabilities", "label": "CrowdStrike Query Vulnerabilities" },
@@ -3541,6 +3647,99 @@
       "tools": [{ "id": "duckduckgo_search", "label": "DuckDuckGo Search" }]
     },
     {
+      "type": "duo",
+      "name": "Duo",
+      "description": "Confirm people with Duo, manage Duo users and devices, and read Duo logs",
+      "category": "tools",
+      "hidden": true,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "duo_send_push", "label": "Duo Send Push" },
+        { "id": "duo_get_auth_status", "label": "Duo Get Push Status" },
+        { "id": "duo_verify_passcode", "label": "Duo Verify Passcode" },
+        { "id": "duo_preauth", "label": "Duo Check Sign-In" },
+        { "id": "duo_send_verification_push", "label": "Duo Send Verification Push" },
+        { "id": "duo_get_verification_push", "label": "Duo Get Verification Push" },
+        { "id": "duo_list_users", "label": "Duo List Users" },
+        { "id": "duo_find_user", "label": "Duo Find User" },
+        { "id": "duo_get_user", "label": "Duo Get User" },
+        { "id": "duo_create_user", "label": "Duo Create User" },
+        { "id": "duo_update_user", "label": "Duo Update User" },
+        { "id": "duo_trash_users", "label": "Duo Send Users to Trash" },
+        { "id": "duo_restore_users", "label": "Duo Restore Users" },
+        { "id": "duo_delete_user", "label": "Duo Delete User" },
+        { "id": "duo_enroll_user", "label": "Duo Enroll User" },
+        { "id": "duo_list_directory_syncs", "label": "Duo List Directory Syncs" },
+        { "id": "duo_sync_user", "label": "Duo Sync User" },
+        { "id": "duo_create_bypass_codes", "label": "Duo Create Bypass Codes" },
+        { "id": "duo_list_bypass_codes", "label": "Duo List Bypass Codes" },
+        { "id": "duo_list_user_bypass_codes", "label": "Duo List User Bypass Codes" },
+        { "id": "duo_delete_bypass_code", "label": "Duo Delete Bypass Code" },
+        { "id": "duo_list_groups", "label": "Duo List Groups" },
+        { "id": "duo_list_user_groups", "label": "Duo List User Groups" },
+        { "id": "duo_list_group_members", "label": "Duo List Group Members" },
+        { "id": "duo_create_group", "label": "Duo Create Group" },
+        { "id": "duo_update_group", "label": "Duo Update Group" },
+        { "id": "duo_delete_group", "label": "Duo Delete Group" },
+        { "id": "duo_add_user_to_group", "label": "Duo Add User to Group" },
+        { "id": "duo_remove_user_from_group", "label": "Duo Remove User from Group" },
+        { "id": "duo_list_phones", "label": "Duo List Phones" },
+        { "id": "duo_list_user_phones", "label": "Duo List User Phones" },
+        { "id": "duo_get_phone", "label": "Duo Get Phone" },
+        { "id": "duo_create_phone", "label": "Duo Create Phone" },
+        { "id": "duo_update_phone", "label": "Duo Update Phone" },
+        { "id": "duo_delete_phone", "label": "Duo Delete Phone" },
+        { "id": "duo_add_phone_to_user", "label": "Duo Add Phone to User" },
+        { "id": "duo_remove_phone_from_user", "label": "Duo Remove Phone from User" },
+        { "id": "duo_create_activation_code", "label": "Duo Create Activation Link" },
+        { "id": "duo_send_activation_sms", "label": "Duo Text Activation Link" },
+        { "id": "duo_send_sms_passcodes", "label": "Duo Text Passcodes" },
+        { "id": "duo_set_phone_quarantine", "label": "Duo Quarantine Phone" },
+        { "id": "duo_list_hardware_tokens", "label": "Duo List Hardware Tokens" },
+        { "id": "duo_list_user_hardware_tokens", "label": "Duo List User Hardware Tokens" },
+        { "id": "duo_get_hardware_token", "label": "Duo Get Hardware Token" },
+        { "id": "duo_create_hardware_token", "label": "Duo Create Hardware Token" },
+        { "id": "duo_delete_hardware_token", "label": "Duo Delete Hardware Token" },
+        { "id": "duo_resync_hardware_token", "label": "Duo Resync Hardware Token" },
+        { "id": "duo_add_hardware_token_to_user", "label": "Duo Add Hardware Token to User" },
+        {
+          "id": "duo_remove_hardware_token_from_user",
+          "label": "Duo Remove Hardware Token from User"
+        },
+        { "id": "duo_list_webauthn_credentials", "label": "Duo List Security Keys" },
+        { "id": "duo_list_user_webauthn_credentials", "label": "Duo List User Security Keys" },
+        { "id": "duo_delete_webauthn_credential", "label": "Duo Delete Security Key" },
+        {
+          "id": "duo_list_user_desktop_authenticators",
+          "label": "Duo List User Desktop Authenticators"
+        },
+        { "id": "duo_delete_desktop_authenticator", "label": "Duo Delete Desktop Authenticator" },
+        { "id": "duo_list_endpoints", "label": "Duo List Endpoints" },
+        { "id": "duo_get_endpoint", "label": "Duo Get Endpoint" },
+        { "id": "duo_list_registered_devices", "label": "Duo List Registered Devices" },
+        { "id": "duo_block_devices", "label": "Duo Block Devices" },
+        { "id": "duo_unblock_devices", "label": "Duo Unblock Devices" },
+        { "id": "duo_list_integrations", "label": "Duo List Applications" },
+        { "id": "duo_get_integration", "label": "Duo Get Application" },
+        { "id": "duo_list_policies", "label": "Duo List Policies" },
+        { "id": "duo_get_policy", "label": "Duo Get Policy" },
+        { "id": "duo_get_effective_policy", "label": "Duo Get Effective Policy" },
+        { "id": "duo_list_admins", "label": "Duo List Administrators" },
+        { "id": "duo_get_admin", "label": "Duo Get Administrator" },
+        { "id": "duo_get_account_summary", "label": "Duo Get Account Summary" },
+        { "id": "duo_get_authentication_logs", "label": "Duo Get Authentication Logs" },
+        { "id": "duo_get_activity_logs", "label": "Duo Get Activity Logs" },
+        { "id": "duo_get_telephony_logs", "label": "Duo Get Telephony Logs" },
+        { "id": "duo_start_identity_verification", "label": "Duo Start Identity Verification" },
+        {
+          "id": "duo_start_identity_verification_with_code",
+          "label": "Duo Start Identity Verification with Code"
+        },
+        { "id": "duo_get_identity_verification", "label": "Duo Get Identity Verification" },
+        { "id": "duo_cancel_identity_verification", "label": "Duo Cancel Identity Verification" }
+      ]
+    },
+    {
       "type": "dynatrace_v2",
       "name": "Dynatrace",
       "description": "Manage Dynatrace problems, metrics, entities, logs, SLOs, settings, and security",
@@ -3955,6 +4154,186 @@
         { "id": "flow_delete_comment", "label": "Flow Delete Comment" },
         { "id": "flow_filter_entities", "label": "Flow Filter Entities" },
         { "id": "flow_get_entity_history", "label": "Flow Get Entity History" }
+      ]
+    },
+    {
+      "type": "freshservice",
+      "name": "Freshservice",
+      "description": "Manage tickets, assets, changes and requests in Freshservice",
+      "category": "tools",
+      "hidden": true,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "freshservice_create_ticket", "label": "Freshservice Create Ticket" },
+        { "id": "freshservice_get_ticket", "label": "Freshservice Get Ticket" },
+        { "id": "freshservice_list_tickets", "label": "Freshservice List Tickets" },
+        { "id": "freshservice_search_tickets", "label": "Freshservice Search Tickets" },
+        { "id": "freshservice_update_ticket", "label": "Freshservice Update Ticket" },
+        { "id": "freshservice_move_ticket", "label": "Freshservice Move Ticket" },
+        { "id": "freshservice_delete_ticket", "label": "Freshservice Delete Ticket" },
+        { "id": "freshservice_restore_ticket", "label": "Freshservice Restore Ticket" },
+        { "id": "freshservice_create_child_ticket", "label": "Freshservice Create Child Ticket" },
+        { "id": "freshservice_list_ticket_fields", "label": "Freshservice List Ticket Fields" },
+        {
+          "id": "freshservice_list_ticket_activities",
+          "label": "Freshservice List Ticket Activities"
+        },
+        { "id": "freshservice_list_conversations", "label": "Freshservice List Conversations" },
+        { "id": "freshservice_reply_to_ticket", "label": "Freshservice Reply to Ticket" },
+        { "id": "freshservice_add_ticket_note", "label": "Freshservice Add Ticket Note" },
+        { "id": "freshservice_update_conversation", "label": "Freshservice Update Conversation" },
+        { "id": "freshservice_create_task", "label": "Freshservice Create Task" },
+        { "id": "freshservice_list_tasks", "label": "Freshservice List Tasks" },
+        { "id": "freshservice_update_task", "label": "Freshservice Update Task" },
+        { "id": "freshservice_list_time_entries", "label": "Freshservice List Time Entries" },
+        { "id": "freshservice_create_time_entry", "label": "Freshservice Create Time Entry" },
+        { "id": "freshservice_get_time_entry", "label": "Freshservice Get Time Entry" },
+        { "id": "freshservice_update_time_entry", "label": "Freshservice Update Time Entry" },
+        { "id": "freshservice_delete_time_entry", "label": "Freshservice Delete Time Entry" },
+        { "id": "freshservice_download_attachment", "label": "Freshservice Download Attachment" },
+        { "id": "freshservice_list_service_items", "label": "Freshservice List Service Items" },
+        { "id": "freshservice_get_service_item", "label": "Freshservice Get Service Item" },
+        {
+          "id": "freshservice_list_service_categories",
+          "label": "Freshservice List Service Categories"
+        },
+        {
+          "id": "freshservice_create_service_request",
+          "label": "Freshservice Create Service Request"
+        },
+        { "id": "freshservice_list_requested_items", "label": "Freshservice List Requested Items" },
+        { "id": "freshservice_add_requested_item", "label": "Freshservice Add Requested Item" },
+        {
+          "id": "freshservice_update_requested_item",
+          "label": "Freshservice Update Requested Item"
+        },
+        { "id": "freshservice_list_approvals", "label": "Freshservice List Approvals" },
+        {
+          "id": "freshservice_list_record_approvals",
+          "label": "Freshservice List Record Approvals"
+        },
+        { "id": "freshservice_list_approval_groups", "label": "Freshservice List Approval Groups" },
+        { "id": "freshservice_request_approval", "label": "Freshservice Request Approval" },
+        {
+          "id": "freshservice_send_approval_reminder",
+          "label": "Freshservice Send Approval Reminder"
+        },
+        { "id": "freshservice_cancel_approval", "label": "Freshservice Cancel Approval" },
+        { "id": "freshservice_create_problem", "label": "Freshservice Create Problem" },
+        { "id": "freshservice_get_problem", "label": "Freshservice Get Problem" },
+        { "id": "freshservice_list_problems", "label": "Freshservice List Problems" },
+        { "id": "freshservice_update_problem", "label": "Freshservice Update Problem" },
+        { "id": "freshservice_create_change", "label": "Freshservice Create Change" },
+        { "id": "freshservice_get_change", "label": "Freshservice Get Change" },
+        { "id": "freshservice_list_changes", "label": "Freshservice List Changes" },
+        { "id": "freshservice_update_change", "label": "Freshservice Update Change" },
+        { "id": "freshservice_create_release", "label": "Freshservice Create Release" },
+        { "id": "freshservice_get_release", "label": "Freshservice Get Release" },
+        { "id": "freshservice_list_releases", "label": "Freshservice List Releases" },
+        { "id": "freshservice_update_release", "label": "Freshservice Update Release" },
+        { "id": "freshservice_list_record_fields", "label": "Freshservice List Record Fields" },
+        { "id": "freshservice_add_record_note", "label": "Freshservice Add Record Note" },
+        { "id": "freshservice_list_record_notes", "label": "Freshservice List Record Notes" },
+        { "id": "freshservice_list_assets", "label": "Freshservice List Assets" },
+        { "id": "freshservice_get_asset", "label": "Freshservice Get Asset" },
+        { "id": "freshservice_create_asset", "label": "Freshservice Create Asset" },
+        { "id": "freshservice_update_asset", "label": "Freshservice Update Asset" },
+        { "id": "freshservice_delete_asset", "label": "Freshservice Delete Asset" },
+        { "id": "freshservice_list_asset_types", "label": "Freshservice List Asset Types" },
+        {
+          "id": "freshservice_list_asset_type_fields",
+          "label": "Freshservice List Asset Type Fields"
+        },
+        { "id": "freshservice_list_asset_requests", "label": "Freshservice List Asset Requests" },
+        {
+          "id": "freshservice_list_asset_relationships",
+          "label": "Freshservice List Asset Relationships"
+        },
+        {
+          "id": "freshservice_list_relationship_types",
+          "label": "Freshservice List Relationship Types"
+        },
+        { "id": "freshservice_create_relationships", "label": "Freshservice Create Relationships" },
+        { "id": "freshservice_get_job", "label": "Freshservice Get Job" },
+        { "id": "freshservice_delete_relationships", "label": "Freshservice Delete Relationships" },
+        {
+          "id": "freshservice_list_itam_records",
+          "label": "Freshservice List IT Asset Management Records"
+        },
+        {
+          "id": "freshservice_get_itam_record",
+          "label": "Freshservice Get IT Asset Management Record"
+        },
+        { "id": "freshservice_list_requesters", "label": "Freshservice List Requesters" },
+        { "id": "freshservice_create_requester", "label": "Freshservice Create Requester" },
+        { "id": "freshservice_get_requester", "label": "Freshservice Get Requester" },
+        { "id": "freshservice_update_requester", "label": "Freshservice Update Requester" },
+        { "id": "freshservice_deactivate_requester", "label": "Freshservice Deactivate Requester" },
+        { "id": "freshservice_reactivate_requester", "label": "Freshservice Reactivate Requester" },
+        {
+          "id": "freshservice_convert_requester_to_agent",
+          "label": "Freshservice Convert Requester to Agent"
+        },
+        { "id": "freshservice_forget_requester", "label": "Freshservice Forget Requester" },
+        { "id": "freshservice_list_agents", "label": "Freshservice List Agents" },
+        { "id": "freshservice_get_agent", "label": "Freshservice Get Agent" },
+        { "id": "freshservice_deactivate_agent", "label": "Freshservice Deactivate Agent" },
+        { "id": "freshservice_reactivate_agent", "label": "Freshservice Reactivate Agent" },
+        {
+          "id": "freshservice_convert_agent_to_requester",
+          "label": "Freshservice Convert Agent to Requester"
+        },
+        { "id": "freshservice_forget_agent", "label": "Freshservice Forget Agent" },
+        { "id": "freshservice_list_agent_groups", "label": "Freshservice List Agent Groups" },
+        {
+          "id": "freshservice_list_requester_groups",
+          "label": "Freshservice List Requester Groups"
+        },
+        {
+          "id": "freshservice_list_requester_group_members",
+          "label": "Freshservice List Requester Group Members"
+        },
+        {
+          "id": "freshservice_add_requester_to_group",
+          "label": "Freshservice Add Requester to Group"
+        },
+        {
+          "id": "freshservice_remove_requester_from_group",
+          "label": "Freshservice Remove Requester from Group"
+        },
+        { "id": "freshservice_list_departments", "label": "Freshservice List Departments" },
+        { "id": "freshservice_list_locations", "label": "Freshservice List Locations" },
+        { "id": "freshservice_list_workspaces", "label": "Freshservice List Workspaces" },
+        { "id": "freshservice_search_articles", "label": "Freshservice Search Articles" },
+        { "id": "freshservice_get_article", "label": "Freshservice Get Article" },
+        {
+          "id": "freshservice_list_solution_categories",
+          "label": "Freshservice List Solution Categories"
+        },
+        {
+          "id": "freshservice_list_solution_folders",
+          "label": "Freshservice List Solution Folders"
+        },
+        { "id": "freshservice_list_articles", "label": "Freshservice List Articles" },
+        { "id": "freshservice_create_article", "label": "Freshservice Create Article" },
+        { "id": "freshservice_update_article", "label": "Freshservice Update Article" },
+        { "id": "freshservice_get_lifecycle_form", "label": "Freshservice Get Lifecycle Form" },
+        {
+          "id": "freshservice_create_lifecycle_request",
+          "label": "Freshservice Create Lifecycle Request"
+        },
+        {
+          "id": "freshservice_get_lifecycle_request",
+          "label": "Freshservice Get Lifecycle Request"
+        },
+        {
+          "id": "freshservice_list_lifecycle_requests",
+          "label": "Freshservice List Lifecycle Requests"
+        },
+        {
+          "id": "freshservice_list_lifecycle_tickets",
+          "label": "Freshservice List Lifecycle Tickets"
+        }
       ]
     },
     {
@@ -4881,6 +5260,115 @@
       ]
     },
     {
+      "type": "google_workspace_admin",
+      "name": "Google Workspace Admin",
+      "description": "Manage Google Workspace users, sign-in security, licenses, data transfers, devices, and audit logs",
+      "category": "tools",
+      "hidden": true,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "google_workspace_admin_list_users", "label": "Google Workspace List Users" },
+        { "id": "google_workspace_admin_get_user", "label": "Google Workspace Get User" },
+        { "id": "google_workspace_admin_create_user", "label": "Google Workspace Create User" },
+        { "id": "google_workspace_admin_update_user", "label": "Google Workspace Update User" },
+        { "id": "google_workspace_admin_suspend_user", "label": "Google Workspace Suspend User" },
+        {
+          "id": "google_workspace_admin_unsuspend_user",
+          "label": "Google Workspace Unsuspend User"
+        },
+        { "id": "google_workspace_admin_delete_user", "label": "Google Workspace Delete User" },
+        { "id": "google_workspace_admin_undelete_user", "label": "Google Workspace Undelete User" },
+        {
+          "id": "google_workspace_admin_reset_password",
+          "label": "Google Workspace Reset Password"
+        },
+        { "id": "google_workspace_admin_sign_out_user", "label": "Google Workspace Sign Out User" },
+        {
+          "id": "google_workspace_admin_list_user_tokens",
+          "label": "Google Workspace List User Tokens"
+        },
+        {
+          "id": "google_workspace_admin_revoke_user_token",
+          "label": "Google Workspace Revoke User Token"
+        },
+        {
+          "id": "google_workspace_admin_turn_off_2sv",
+          "label": "Google Workspace Turn Off 2-Step Verification"
+        },
+        {
+          "id": "google_workspace_admin_invalidate_backup_codes",
+          "label": "Google Workspace Invalidate Backup Codes"
+        },
+        {
+          "id": "google_workspace_admin_list_user_aliases",
+          "label": "Google Workspace List User Aliases"
+        },
+        {
+          "id": "google_workspace_admin_add_user_alias",
+          "label": "Google Workspace Add User Alias"
+        },
+        {
+          "id": "google_workspace_admin_remove_user_alias",
+          "label": "Google Workspace Remove User Alias"
+        },
+        {
+          "id": "google_workspace_admin_list_org_units",
+          "label": "Google Workspace List Org Units"
+        },
+        { "id": "google_workspace_admin_get_org_unit", "label": "Google Workspace Get Org Unit" },
+        {
+          "id": "google_workspace_admin_create_org_unit",
+          "label": "Google Workspace Create Org Unit"
+        },
+        {
+          "id": "google_workspace_admin_update_org_unit",
+          "label": "Google Workspace Update Org Unit"
+        },
+        {
+          "id": "google_workspace_admin_delete_org_unit",
+          "label": "Google Workspace Delete Org Unit"
+        },
+        {
+          "id": "google_workspace_admin_assign_license",
+          "label": "Google Workspace Assign License"
+        },
+        { "id": "google_workspace_admin_get_license", "label": "Google Workspace Get License" },
+        {
+          "id": "google_workspace_admin_remove_license",
+          "label": "Google Workspace Remove License"
+        },
+        { "id": "google_workspace_admin_list_licenses", "label": "Google Workspace List Licenses" },
+        {
+          "id": "google_workspace_admin_list_transfer_applications",
+          "label": "Google Workspace List Transfer Applications"
+        },
+        {
+          "id": "google_workspace_admin_create_data_transfer",
+          "label": "Google Workspace Transfer Data"
+        },
+        {
+          "id": "google_workspace_admin_get_data_transfer",
+          "label": "Google Workspace Get Data Transfer"
+        },
+        {
+          "id": "google_workspace_admin_list_data_transfers",
+          "label": "Google Workspace List Data Transfers"
+        },
+        {
+          "id": "google_workspace_admin_list_activities",
+          "label": "Google Workspace List Audit Activities"
+        },
+        {
+          "id": "google_workspace_admin_list_mobile_devices",
+          "label": "Google Workspace List Mobile Devices"
+        },
+        {
+          "id": "google_workspace_admin_list_chromeos_devices",
+          "label": "Google Workspace List ChromeOS Devices"
+        }
+      ]
+    },
+    {
       "type": "grafana_v2",
       "name": "Grafana",
       "description": "Interact with Grafana dashboards, alerts, and annotations",
@@ -5489,6 +5977,47 @@
       ]
     },
     {
+      "type": "iru",
+      "name": "Iru",
+      "description": "Find and manage Apple, Windows, and Android devices in Iru (formerly Kandji)",
+      "category": "tools",
+      "hidden": true,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "iru_list_devices", "label": "Iru List Devices" },
+        { "id": "iru_get_device", "label": "Iru Get Device" },
+        { "id": "iru_get_device_details", "label": "Iru Get Device Details" },
+        { "id": "iru_list_device_apps", "label": "Iru List Device Apps" },
+        { "id": "iru_get_device_status", "label": "Iru Get Device Status" },
+        { "id": "iru_list_device_activity", "label": "Iru List Device Activity" },
+        { "id": "iru_list_device_commands", "label": "Iru List Device Commands" },
+        { "id": "iru_update_device", "label": "Iru Update Device" },
+        { "id": "iru_send_blank_push", "label": "Iru Send Blank Push" },
+        { "id": "iru_check_in_device", "label": "Iru Run Daily Check-in" },
+        { "id": "iru_renew_mdm_profile", "label": "Iru Renew MDM Profile" },
+        { "id": "iru_reinstall_agent", "label": "Iru Reinstall Agent" },
+        { "id": "iru_set_device_name", "label": "Iru Set Device Name" },
+        { "id": "iru_unlock_account", "label": "Iru Unlock User Account" },
+        { "id": "iru_lock_device", "label": "Iru Lock Device" },
+        { "id": "iru_restart_device", "label": "Iru Restart Device" },
+        { "id": "iru_shutdown_device", "label": "Iru Shut Down Device" },
+        { "id": "iru_clear_passcode", "label": "Iru Clear Passcode" },
+        { "id": "iru_enable_lost_mode", "label": "Iru Enable Lost Mode" },
+        { "id": "iru_play_lost_mode_sound", "label": "Iru Play Lost Mode Sound" },
+        { "id": "iru_update_location", "label": "Iru Update Location" },
+        { "id": "iru_disable_lost_mode", "label": "Iru Disable Lost Mode" },
+        { "id": "iru_erase_device", "label": "Iru Erase Device" },
+        { "id": "iru_delete_device", "label": "Iru Delete Device" },
+        { "id": "iru_list_users", "label": "Iru List Users" },
+        { "id": "iru_get_user", "label": "Iru Get User" },
+        { "id": "iru_list_blueprints", "label": "Iru List Blueprints" },
+        { "id": "iru_list_vulnerabilities", "label": "Iru List Vulnerabilities" },
+        { "id": "iru_get_vulnerability", "label": "Iru Get Vulnerability" },
+        { "id": "iru_list_vulnerability_devices", "label": "Iru List Vulnerability Devices" },
+        { "id": "iru_list_audit_events", "label": "Iru List Audit Events" }
+      ]
+    },
+    {
       "type": "jama",
       "name": "Jama Connect",
       "description": "Manage requirements, traceability, and verification in Jama Connect",
@@ -5536,6 +6065,69 @@
         { "id": "jama_list_pick_lists", "label": "Jama List Pick Lists" },
         { "id": "jama_list_pick_list_options", "label": "Jama List Pick List Options" },
         { "id": "jama_get_current_user", "label": "Jama Get Current User" }
+      ]
+    },
+    {
+      "type": "jamf",
+      "name": "Jamf Pro",
+      "description": "Manage Apple devices with Jamf Pro",
+      "category": "tools",
+      "hidden": true,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "jamf_list_computers", "label": "Jamf List Computers" },
+        { "id": "jamf_get_computer", "label": "Jamf Get Computer" },
+        { "id": "jamf_update_computer", "label": "Jamf Update Computer" },
+        { "id": "jamf_list_mobile_devices", "label": "Jamf List Mobile Devices" },
+        { "id": "jamf_get_mobile_device", "label": "Jamf Get Mobile Device" },
+        { "id": "jamf_update_mobile_device", "label": "Jamf Update Mobile Device" },
+        { "id": "jamf_list_groups", "label": "Jamf List Groups" },
+        { "id": "jamf_list_computer_group_members", "label": "Jamf List Computer Group Members" },
+        {
+          "id": "jamf_list_mobile_device_group_members",
+          "label": "Jamf List Mobile Device Group Members"
+        },
+        {
+          "id": "jamf_update_computer_group_members",
+          "label": "Jamf Update Computer Group Members"
+        },
+        {
+          "id": "jamf_update_mobile_device_group_members",
+          "label": "Jamf Update Mobile Device Group Members"
+        },
+        { "id": "jamf_list_policies", "label": "Jamf List Policies" },
+        { "id": "jamf_get_computer_history", "label": "Jamf Get Computer History" },
+        { "id": "jamf_list_software_update_plans", "label": "Jamf List Software Update Plans" },
+        { "id": "jamf_create_software_update_plan", "label": "Jamf Create Software Update Plan" },
+        { "id": "jamf_list_mdm_commands", "label": "Jamf List MDM Commands" },
+        { "id": "jamf_send_blank_push", "label": "Jamf Send Blank Push" },
+        {
+          "id": "jamf_redeploy_management_framework",
+          "label": "Jamf Redeploy Management Framework"
+        },
+        { "id": "jamf_restart_device", "label": "Jamf Restart Device" },
+        { "id": "jamf_lock_device", "label": "Jamf Lock Device" },
+        { "id": "jamf_enable_lost_mode", "label": "Jamf Enable Lost Mode" },
+        { "id": "jamf_disable_lost_mode", "label": "Jamf Disable Lost Mode" },
+        { "id": "jamf_unmanage_computer", "label": "Jamf Unmanage Computer" },
+        { "id": "jamf_unmanage_mobile_device", "label": "Jamf Unmanage Mobile Device" },
+        { "id": "jamf_erase_computer", "label": "Jamf Erase Computer" },
+        { "id": "jamf_erase_mobile_device", "label": "Jamf Erase Mobile Device" },
+        { "id": "jamf_delete_computer", "label": "Jamf Delete Computer" },
+        { "id": "jamf_shut_down_device", "label": "Jamf Shut Down Device" },
+        { "id": "jamf_play_lost_mode_sound", "label": "Jamf Play Lost Mode Sound" },
+        { "id": "jamf_request_device_location", "label": "Jamf Request Device Location" },
+        { "id": "jamf_list_departments", "label": "Jamf List Departments" },
+        { "id": "jamf_list_buildings", "label": "Jamf List Buildings" },
+        { "id": "jamf_list_sites", "label": "Jamf List Sites" },
+        {
+          "id": "jamf_list_computer_extension_attributes",
+          "label": "Jamf List Computer Extension Attributes"
+        },
+        {
+          "id": "jamf_list_mobile_device_extension_attributes",
+          "label": "Jamf List Mobile Device Extension Attributes"
+        }
       ]
     },
     {
@@ -5717,6 +6309,62 @@
         { "id": "jotform_list_subusers", "label": "Jotform List Sub-Users" },
         { "id": "jotform_get_settings", "label": "Jotform Get Settings" },
         { "id": "jotform_update_settings", "label": "Jotform Update Settings" }
+      ]
+    },
+    {
+      "type": "jumpcloud",
+      "name": "JumpCloud",
+      "description": "Manage JumpCloud users, groups, app access, and devices",
+      "category": "tools",
+      "hidden": true,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "jumpcloud_search_users", "label": "JumpCloud Search Users" },
+        { "id": "jumpcloud_get_user", "label": "JumpCloud Get User" },
+        { "id": "jumpcloud_create_user", "label": "JumpCloud Create User" },
+        { "id": "jumpcloud_update_user", "label": "JumpCloud Update User" },
+        { "id": "jumpcloud_suspend_user", "label": "JumpCloud Suspend User" },
+        { "id": "jumpcloud_activate_user", "label": "JumpCloud Activate User" },
+        { "id": "jumpcloud_resend_activation_email", "label": "JumpCloud Resend Activation Email" },
+        { "id": "jumpcloud_unlock_user", "label": "JumpCloud Unlock User" },
+        { "id": "jumpcloud_reset_user_mfa", "label": "JumpCloud Reset User MFA" },
+        { "id": "jumpcloud_expire_user_password", "label": "JumpCloud Expire User Password" },
+        { "id": "jumpcloud_list_user_groups", "label": "JumpCloud List User Groups" },
+        { "id": "jumpcloud_list_group_members", "label": "JumpCloud List Group Members" },
+        { "id": "jumpcloud_list_user_memberships", "label": "JumpCloud List User Memberships" },
+        { "id": "jumpcloud_add_user_to_group", "label": "JumpCloud Add User to Group" },
+        { "id": "jumpcloud_remove_user_from_group", "label": "JumpCloud Remove User from Group" },
+        { "id": "jumpcloud_search_devices", "label": "JumpCloud Search Devices" },
+        { "id": "jumpcloud_get_device", "label": "JumpCloud Get Device" },
+        { "id": "jumpcloud_list_user_devices", "label": "JumpCloud List User Devices" },
+        { "id": "jumpcloud_list_device_users", "label": "JumpCloud List Device Users" },
+        { "id": "jumpcloud_remove_user_from_device", "label": "JumpCloud Remove User from Device" },
+        { "id": "jumpcloud_list_applications", "label": "JumpCloud List Applications" },
+        { "id": "jumpcloud_list_application_groups", "label": "JumpCloud List Application Groups" },
+        {
+          "id": "jumpcloud_add_group_to_application",
+          "label": "JumpCloud Add Group to Application"
+        },
+        {
+          "id": "jumpcloud_remove_group_from_application",
+          "label": "JumpCloud Remove Group from Application"
+        },
+        { "id": "jumpcloud_add_user_to_application", "label": "JumpCloud Add User to Application" },
+        {
+          "id": "jumpcloud_remove_user_from_application",
+          "label": "JumpCloud Remove User from Application"
+        },
+        { "id": "jumpcloud_query_events", "label": "JumpCloud Query Events" },
+        { "id": "jumpcloud_lock_device", "label": "JumpCloud Lock Device" },
+        { "id": "jumpcloud_restart_device", "label": "JumpCloud Restart Device" },
+        { "id": "jumpcloud_shutdown_device", "label": "JumpCloud Shut Down Device" },
+        { "id": "jumpcloud_search_commands", "label": "JumpCloud Search Commands" },
+        { "id": "jumpcloud_run_command", "label": "JumpCloud Run Command" },
+        { "id": "jumpcloud_search_command_results", "label": "JumpCloud Search Command Results" },
+        { "id": "jumpcloud_get_command_result", "label": "JumpCloud Get Command Result" },
+        { "id": "jumpcloud_erase_device", "label": "JumpCloud Erase Device" },
+        { "id": "jumpcloud_delete_device", "label": "JumpCloud Delete Device" },
+        { "id": "jumpcloud_delete_user", "label": "JumpCloud Delete User" }
       ]
     },
     {
@@ -7132,8 +7780,10 @@
         { "id": "okta_deactivate_user", "label": "Deactivate User in Okta" },
         { "id": "okta_suspend_user", "label": "Suspend User in Okta" },
         { "id": "okta_unsuspend_user", "label": "Unsuspend User in Okta" },
+        { "id": "okta_reactivate_user", "label": "Reactivate User in Okta" },
         { "id": "okta_unlock_user", "label": "Unlock User in Okta" },
         { "id": "okta_reset_password", "label": "Reset Password in Okta" },
+        { "id": "okta_expire_password", "label": "Expire Password in Okta" },
         { "id": "okta_delete_user", "label": "Delete User from Okta" },
         { "id": "okta_list_groups", "label": "List Groups from Okta" },
         { "id": "okta_get_group", "label": "Get Group from Okta" },
@@ -8224,6 +8874,39 @@
       ]
     },
     {
+      "type": "qualys",
+      "name": "Qualys",
+      "description": "Read patch jobs, vulnerabilities and asset inventory from Qualys",
+      "category": "tools",
+      "hidden": true,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "qualys_pm_list_jobs", "label": "Qualys List Patch Jobs" },
+        { "id": "qualys_pm_get_job", "label": "Qualys Get Patch Job" },
+        { "id": "qualys_pm_list_job_runs", "label": "Qualys List Patch Job Runs" },
+        { "id": "qualys_pm_get_job_results", "label": "Qualys Get Patch Job Results" },
+        {
+          "id": "qualys_pm_create_job_progress_report",
+          "label": "Qualys Create Job Progress Report"
+        },
+        { "id": "qualys_pm_list_reports", "label": "Qualys List Reports" },
+        { "id": "qualys_pm_download_report", "label": "Qualys Download Report" },
+        { "id": "qualys_pm_get_patches", "label": "Qualys Get Patch Details" },
+        { "id": "qualys_pm_list_assets", "label": "Qualys List Patch Assets" },
+        { "id": "qualys_pm_list_patches", "label": "Qualys List Patches" },
+        { "id": "qualys_pm_get_remediation_insights", "label": "Qualys Get Remediation Insights" },
+        { "id": "qualys_mtg_list_jobs", "label": "Qualys List Mitigation Jobs" },
+        { "id": "qualys_mtg_get_job_results", "label": "Qualys Get Mitigation Job Results" },
+        { "id": "qualys_list_host_detections", "label": "Qualys List Host Detections" },
+        { "id": "qualys_get_kb_vulnerabilities", "label": "Qualys Get Vulnerability Details" },
+        { "id": "qualys_get_cve_scores", "label": "Qualys Get CVE Scores" },
+        { "id": "qualys_list_hosts", "label": "Qualys List Hosts" },
+        { "id": "qualys_search_assets", "label": "Qualys Search Assets" },
+        { "id": "qualys_count_assets", "label": "Qualys Count Assets" },
+        { "id": "qualys_get_asset", "label": "Qualys Get Asset" }
+      ]
+    },
+    {
       "type": "quartr_v2",
       "name": "Quartr",
       "description": "Access earnings calls, transcripts, filings, and slides",
@@ -8617,6 +9300,18 @@
       "tools": [
         { "id": "rippling_list_workers", "label": "Rippling List Workers" },
         { "id": "rippling_get_worker", "label": "Rippling Get Worker" },
+        { "id": "rippling_list_worker_changes", "label": "Rippling List Worker Changes" },
+        { "id": "rippling_get_worker_change", "label": "Rippling Get Worker Change" },
+        {
+          "id": "rippling_list_worker_change_fields",
+          "label": "Rippling List Worker Change Fields"
+        },
+        { "id": "rippling_list_leave_requests", "label": "Rippling List Leave Requests" },
+        { "id": "rippling_get_leave_request", "label": "Rippling Get Leave Request" },
+        { "id": "rippling_create_leave_request", "label": "Rippling Create Leave Request" },
+        { "id": "rippling_update_leave_request", "label": "Rippling Update Leave Request" },
+        { "id": "rippling_list_leave_balances", "label": "Rippling List Leave Balances" },
+        { "id": "rippling_list_leave_types", "label": "Rippling List Leave Types" },
         { "id": "rippling_list_users", "label": "Rippling List Users" },
         { "id": "rippling_get_user", "label": "Rippling Get User" },
         { "id": "rippling_list_companies", "label": "Rippling List Companies" },
@@ -8935,6 +9630,10 @@
           "id": "sailpoint_decide_certification_review_items",
           "label": "SailPoint Decide Certification Review Items"
         },
+        { "id": "sailpoint_disable_account", "label": "SailPoint Disable Account" },
+        { "id": "sailpoint_disable_identity", "label": "SailPoint Disable Identity Login" },
+        { "id": "sailpoint_enable_account", "label": "SailPoint Enable Account" },
+        { "id": "sailpoint_enable_identity", "label": "SailPoint Enable Identity Login" },
         { "id": "sailpoint_get_access_profile", "label": "SailPoint Get Access Profile" },
         {
           "id": "sailpoint_get_access_profile_entitlements",
@@ -8982,6 +9681,8 @@
           "id": "sailpoint_list_identity_entitlements",
           "label": "SailPoint List Identity Entitlements"
         },
+        { "id": "sailpoint_list_identity_profiles", "label": "SailPoint List Identity Profiles" },
+        { "id": "sailpoint_list_lifecycle_states", "label": "SailPoint List Lifecycle States" },
         {
           "id": "sailpoint_list_pending_access_request_approvals",
           "label": "SailPoint List Pending Access Request Approvals"
@@ -8991,11 +9692,14 @@
         { "id": "sailpoint_load_accounts", "label": "SailPoint Load Accounts" },
         { "id": "sailpoint_load_entitlements", "label": "SailPoint Load Entitlements" },
         { "id": "sailpoint_reject_access_request", "label": "SailPoint Reject Access Request" },
+        { "id": "sailpoint_remove_account", "label": "SailPoint Remove Account" },
         { "id": "sailpoint_request_access", "label": "SailPoint Request Access" },
         { "id": "sailpoint_search", "label": "SailPoint Search" },
         { "id": "sailpoint_search_aggregate", "label": "SailPoint Search Aggregate" },
         { "id": "sailpoint_search_count", "label": "SailPoint Search Count" },
-        { "id": "sailpoint_sign_off_certification", "label": "SailPoint Sign Off Certification" }
+        { "id": "sailpoint_set_lifecycle_state", "label": "SailPoint Set Lifecycle State" },
+        { "id": "sailpoint_sign_off_certification", "label": "SailPoint Sign Off Certification" },
+        { "id": "sailpoint_unlock_account", "label": "SailPoint Unlock Account" }
       ]
     },
     {
@@ -9435,7 +10139,64 @@
         { "id": "servicenow_search_knowledge", "label": "Search ServiceNow Knowledge" },
         { "id": "servicenow_get_knowledge_article", "label": "Get ServiceNow Knowledge Article" },
         { "id": "servicenow_find_user", "label": "Find ServiceNow User" },
-        { "id": "servicenow_list_group_members", "label": "List ServiceNow Group Members" }
+        { "id": "servicenow_list_group_members", "label": "List ServiceNow Group Members" },
+        { "id": "servicenow_rest_request", "label": "ServiceNow REST Request" },
+        { "id": "servicenow_batch", "label": "ServiceNow Batch Request" },
+        { "id": "servicenow_import_set_insert", "label": "ServiceNow Import Set Insert" },
+        {
+          "id": "servicenow_import_set_insert_multiple",
+          "label": "ServiceNow Import Set Insert Multiple"
+        },
+        { "id": "servicenow_get_import_set_row", "label": "Get ServiceNow Import Set Row" },
+        { "id": "servicenow_get_catalog_item", "label": "Get ServiceNow Catalog Item" },
+        { "id": "servicenow_submit_record_producer", "label": "Submit ServiceNow Record Producer" },
+        { "id": "servicenow_add_to_cart", "label": "Add Item to ServiceNow Cart" },
+        { "id": "servicenow_get_cart", "label": "Get ServiceNow Cart" },
+        { "id": "servicenow_submit_cart", "label": "Submit ServiceNow Cart" },
+        { "id": "servicenow_empty_cart", "label": "Empty ServiceNow Cart" },
+        { "id": "servicenow_update_cart_item", "label": "Update ServiceNow Cart Item" },
+        { "id": "servicenow_remove_cart_item", "label": "Remove ServiceNow Cart Item" },
+        { "id": "servicenow_checkout_cart", "label": "Check Out ServiceNow Cart" },
+        { "id": "servicenow_list_catalogs", "label": "List ServiceNow Catalogs" },
+        {
+          "id": "servicenow_list_catalog_categories",
+          "label": "List ServiceNow Catalog Categories"
+        },
+        { "id": "servicenow_create_standard_change", "label": "Create ServiceNow Standard Change" },
+        { "id": "servicenow_create_normal_change", "label": "Create ServiceNow Normal Change" },
+        {
+          "id": "servicenow_create_emergency_change",
+          "label": "Create ServiceNow Emergency Change"
+        },
+        { "id": "servicenow_approve_change", "label": "Approve or Reject ServiceNow Change" },
+        {
+          "id": "servicenow_list_standard_change_templates",
+          "label": "List ServiceNow Standard Change Templates"
+        },
+        { "id": "servicenow_list_change_models", "label": "List ServiceNow Change Models" },
+        { "id": "servicenow_check_change_conflicts", "label": "Check ServiceNow Change Conflicts" },
+        { "id": "servicenow_get_change_conflicts", "label": "Get ServiceNow Change Conflicts" },
+        { "id": "servicenow_add_change_cis", "label": "Add CIs to ServiceNow Change" },
+        { "id": "servicenow_list_change_cis", "label": "List ServiceNow Change CIs" },
+        { "id": "servicenow_get_change_worker", "label": "Get ServiceNow Change Worker" },
+        { "id": "servicenow_create_change_task", "label": "Create ServiceNow Change Task" },
+        { "id": "servicenow_update_change_task", "label": "Update ServiceNow Change Task" },
+        { "id": "servicenow_get_change_schedule", "label": "Get ServiceNow Change Schedule" },
+        { "id": "servicenow_identify_reconcile", "label": "ServiceNow Identify and Reconcile CIs" },
+        {
+          "id": "servicenow_identify_reconcile_query",
+          "label": "Simulate ServiceNow Identify and Reconcile"
+        },
+        { "id": "servicenow_create_ci", "label": "Create ServiceNow Configuration Item" },
+        { "id": "servicenow_update_ci", "label": "Update ServiceNow Configuration Item" },
+        { "id": "servicenow_add_ci_relation", "label": "Add ServiceNow CI Relations" },
+        { "id": "servicenow_delete_ci_relation", "label": "Delete ServiceNow CI Relation" },
+        { "id": "servicenow_get_cmdb_class", "label": "Get ServiceNow CMDB Class" },
+        { "id": "servicenow_send_events", "label": "Send ServiceNow Events" },
+        { "id": "servicenow_send_email", "label": "Send ServiceNow Email" },
+        { "id": "servicenow_get_email", "label": "Get ServiceNow Email" },
+        { "id": "servicenow_get_attachment", "label": "Get ServiceNow Attachment" },
+        { "id": "servicenow_delete_attachment", "label": "Delete ServiceNow Attachment" }
       ]
     },
     {
