@@ -55,7 +55,7 @@ const CLIENT_ID = 'fixture-static-client'
 const SECRET = 'fixture-static-client-secret'
 /** Written out, so dropping a scope from the product's list fails the sign-in assertions. */
 const SCOPE =
-  'MCP SEARCH DOCUMENTS SHORTCUTS COLLECTIONS AGENTS SKILLS TRIGGERS TOOLS offline_access'
+  'mcp search documents shortcuts collections agents skills triggers tools offline_access'
 const MINUTE = 60_000
 
 type TokenAnswer = (body: URLSearchParams) => Response | Promise<Response>
@@ -74,7 +74,10 @@ describe('signing in to Glean', () => {
   let answerToken: TokenAnswer
   let tokenPosts: { url: string; body: URLSearchParams; authorization: string | null }[]
 
-  /** The tenant as Glean documents it: no protected-resource metadata, endpoints under /oauth. */
+  /**
+   * The tenant's MCP resource advertises only the `mcp` scope, which the SDK would request in place
+   * of the product's list unless the list is passed explicitly.
+   */
   const tenantFetch: typeof fetch = async (request, init) => {
     const url = new URL(
       typeof request === 'string' ? request : request instanceof URL ? request : request.url
@@ -92,7 +95,11 @@ describe('signing in to Glean', () => {
     }
     if (url.origin !== TENANT) throw new Error(`Unexpected fixture request: ${url.origin}`)
     if (url.pathname.includes('oauth-protected-resource'))
-      return new Response(null, { status: 404 })
+      return Response.json({
+        resource: MCP_URL,
+        authorization_servers: [`${TENANT}/oauth`],
+        scopes_supported: ['mcp'],
+      })
     if (url.pathname.includes('/.well-known/'))
       return Response.json({
         issuer: `${TENANT}/oauth`,
@@ -181,7 +188,7 @@ describe('signing in to Glean', () => {
     refresh_token: 'held-refresh',
     token_type: 'Bearer',
     scope: SCOPE,
-    issuer: `${TENANT}/`,
+    issuer: `${TENANT}/oauth`,
     ...overrides,
   })
 
@@ -379,7 +386,7 @@ describe('signing in to Glean', () => {
         refresh_token: 'exchanged-refresh',
         token_type: 'Bearer',
         expires_in: 7 * 24 * 3600,
-        scope: 'MCP SEARCH offline_access',
+        scope: 'mcp search offline_access',
       })
     }
     const attempt = await consumeCredentialGroupMcpOAuthAttempt(
@@ -396,7 +403,7 @@ describe('signing in to Glean', () => {
     const source = createGleanTokenSource({ organizationId: org, userId: admin })
     const expected: GleanToken = {
       accessToken: 'exchanged-access',
-      grantedScopes: ['MCP', 'SEARCH', 'offline_access'],
+      grantedScopes: ['mcp', 'search', 'offline_access'],
       backendOrigin: TENANT,
       mcpServerUrl: MCP_URL,
     }
@@ -455,6 +462,7 @@ describe('signing in to Glean', () => {
         expect(body.get('refresh_token')).toBe('held-refresh')
         expect(body.get('client_id')).toBe(CLIENT_ID)
         expect(body.get('client_secret')).toBe(SECRET)
+        expect(body.get('resource')).toBe(MCP_URL)
         return tokens({
           access_token: 'refreshed-access',
           refresh_token: 'rotated-refresh',

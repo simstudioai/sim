@@ -279,7 +279,7 @@ describe('a registration pinned to its authorization origin', () => {
           access_token: 'held',
           token_type: 'bearer',
           refresh_token: 'held-refresh',
-          scope: 'MCP SEARCH offline_access',
+          scope: 'mcp search offline_access',
           issuer: TENANT,
         },
         onSaveTokens: async (tokens) => {
@@ -352,7 +352,7 @@ describe('a registration pinned to its authorization origin', () => {
         auth(provider, { serverUrl: TENANT_MCP, fetchFn: tenant().fetchFn })
       ).resolves.toBe('AUTHORIZED')
       expect(saves).toEqual([
-        expect.objectContaining({ access_token: 'issued', scope: 'MCP SEARCH offline_access' }),
+        expect.objectContaining({ access_token: 'issued', scope: 'mcp search offline_access' }),
       ])
     })
   })

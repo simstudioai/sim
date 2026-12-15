@@ -150,18 +150,19 @@ export function managedMcpAccountLimit(connectorId: string | null | undefined): 
 
 /**
  * Every scope a Glean sign-in requests: the MCP server, the REST and Platform reads, and the
- * refresh token. A registration cannot widen or narrow it.
+ * refresh token. A registration cannot widen or narrow it. Spelled as Glean's authorization server
+ * advertises them, since scopes are case-sensitive; its API docs write the same names in capitals.
  */
 export const GLEAN_SIGN_IN_SCOPES = [
-  'MCP',
-  'SEARCH',
-  'DOCUMENTS',
-  'SHORTCUTS',
-  'COLLECTIONS',
-  'AGENTS',
-  'SKILLS',
-  'TRIGGERS',
-  'TOOLS',
+  'mcp',
+  'search',
+  'documents',
+  'shortcuts',
+  'collections',
+  'agents',
+  'skills',
+  'triggers',
+  'tools',
   'offline_access',
 ] as const
 
