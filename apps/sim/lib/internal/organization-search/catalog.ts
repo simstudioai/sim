@@ -103,7 +103,7 @@ export const ORGANIZATION_TOOL_CATALOG = {
     inputSchema: readLiveDocumentMcpSchema,
     modelInputPaths: ['documentId', 'documentIds'],
     description: ({ surface }): string =>
-      `Read live documents using the exact document IDs returned by ${nameOn(surface, 'search')}: documentId for one, or documentIds to read several in one call rather than one call each. ${surface === 'mcp' ? 'A link the user shares' : 'A link'} to a Google Drive, Gmail, Calendar, Slack, Jira, Confluence, GitHub, GitLab, Linear, Notion or Fireflies item reads the same way, without searching for it first. Access and the admin’s source settings are checked again on every read. When a document’s hasMore is true, pass its next.startChunkIndex and next.startOffset with the returned documentId to continue. Cite citationUrl when available.${surface === 'workflow' ? RUN_LOGS : ''}`,
+      `Read live documents using the exact document IDs returned by ${nameOn(surface, 'search')}: documentId for one, or documentIds to read several in one call rather than one call each. ${surface === 'mcp' ? 'A link the user shares' : 'A link'} to a Google Drive, Gmail, Calendar, Slack, Jira, Confluence, GitHub, GitLab, Linear, Notion, Fireflies or Airtable item reads the same way, without searching for it first. Access and the admin’s source settings are checked again on every read. When a document’s hasMore is true, pass its next.startChunkIndex and next.startOffset with the returned documentId to continue. Cite citationUrl when available.${surface === 'workflow' ? RUN_LOGS : ''}`,
   },
   search_people: {
     label: 'Search People',

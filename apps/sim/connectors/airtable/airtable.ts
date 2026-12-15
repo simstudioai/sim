@@ -72,7 +72,7 @@ function formatCellValue(value: object): string {
  * Flattens a record's fields into a plain-text representation.
  * Each field is rendered as "Field Name: value" on its own line.
  */
-function recordToPlainText(fields: Record<string, unknown>): string {
+export function recordToPlainText(fields: Record<string, unknown>): string {
   const lines: string[] = []
   for (const [key, value] of Object.entries(fields)) {
     if (value == null) continue
@@ -108,7 +108,7 @@ function renderTitle(value: unknown): string | null {
  * Extracts a human-readable title from a record's fields.
  * Prefers the configured title field, then falls back to common field names.
  */
-function extractTitle(fields: Record<string, unknown>, titleField?: string): string {
+export function extractTitle(fields: Record<string, unknown>, titleField?: string): string {
   if (titleField) {
     const fromConfigured = renderTitle(fields[titleField])
     if (fromConfigured) return fromConfigured
