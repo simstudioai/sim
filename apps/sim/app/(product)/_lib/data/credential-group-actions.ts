@@ -15,9 +15,7 @@ import {
 } from '@/lib/credential-groups/providers'
 import { toast } from '@/lib/toast/sink'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import type {
-  CredentialGroupExpectedAccounts,
-} from '@/app/(product)/_lib/data/models/connected-accounts'
+import type { CredentialGroupExpectedAccounts } from '@/app/(product)/_lib/data/models/connected-accounts'
 import {
   useAddOrganizationAccountMcpProvider,
   useConfigureOrganizationMcp,

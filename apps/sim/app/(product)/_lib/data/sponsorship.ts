@@ -32,13 +32,18 @@ function daysLeft(endsAt: string): number {
   return Math.max(0, Math.ceil((new Date(endsAt).getTime() - Date.now()) / DAY_MS))
 }
 
+/** A dollar amount from the sponsorship read, shown the way invoices show money. */
+function formatUsd(dollars: number): string {
+  return formatInvoiceAmount(Math.round(dollars * 100), 'usd')
+}
+
 /** The plan row's price line while sponsored, with the price it continues at once chosen. */
 function sponsoredPriceText(sponsorship: OrganizationSponsorship | null): string {
   if (!sponsorship) return 'Sponsored'
   const until = `Sponsored until ${formatSponsorshipDate(sponsorship.endsAt, 'short')}`
   const price = sponsorship.pricePerSeatDollars
   return sponsorship.continuation && price !== null
-    ? `${until}, then ${formatInvoiceAmount(Math.round(price * 100), 'usd')} per user/month`
+    ? `${until}, then ${formatUsd(price)} per user/month`
     : until
 }
 
@@ -159,11 +164,11 @@ export function useSponsorship(organizationId: string, sponsored: boolean, isOwn
         price:
           sponsorship.pricePerSeatDollars === null
             ? null
-            : `${formatDollars(sponsorship.pricePerSeatDollars)} per user/month`,
+            : `${formatUsd(sponsorship.pricePerSeatDollars)} per user/month`,
         firstCharge:
           sponsorship.monthlyTotalDollars === null
             ? endShort
-            : `${endShort} · ${formatDollars(sponsorship.monthlyTotalDollars)}`,
+            : `${endShort} · ${formatUsd(sponsorship.monthlyTotalDollars)}`,
         noChargeBefore: `Nothing is charged before ${endShort}`,
         changeUntil: formatSponsorshipChangeCutoff(sponsorship.endsAt),
       },

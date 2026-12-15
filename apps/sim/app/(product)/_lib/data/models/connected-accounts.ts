@@ -101,7 +101,7 @@ export function toCredentialGroupPerson(
   expected: CredentialGroupExpectedAccounts
 ): CredentialGroupPerson {
   const status = personStatus(person)
-  const connected = new Set(
+  const connected = new Set<string>(
     person.connections.filter((entry) => entry.status === 'active').map((entry) => entry.provider)
   )
   const connectedServers = new Set(

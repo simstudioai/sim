@@ -338,42 +338,41 @@ export function useLiveChatRuntime({ opened, requestMode, embeddedAt }: LiveChat
   }
 
   /** What only a chat on its own page offers; an embedded chat drops all of it (`embeddedAt`). */
-  const standalone: Pick<ChatRuntime, 'openResource' | 'viewSources' | 'rate' | 'fork'> =
-    embeddedAt
-      ? {}
-      : {
-          openResource,
-          viewSources: (turnId, requestId) =>
-            panel.addResourceFromUser({
-              type: 'sources',
-              id: 'cited-sources',
-              title: 'Sources',
-              sources: { messageId: turnId, ...(requestId ? { requestId } : {}) },
-            }),
-          rate: async ({ query, response, positive, details }) => {
-            if (!chat.resolvedChatId) return
-            await submitFeedback.mutateAsync({
-              chatId: chat.resolvedChatId,
-              userQuery: query,
-              agentResponse: response,
-              isPositiveFeedback: positive,
-              feedback: details,
-            })
-          },
-          fork: async (turnId) => {
-            if (!chat.resolvedChatId) return
-            const result = await forkChat.mutateAsync({
-              chatId: chat.resolvedChatId,
-              upToMessageId: turnId,
-            })
-            if (result.failedFileCopies) {
-              toast.warning(
-                `${plural(result.failedFileCopies, 'file')} could not be copied to the fork`
-              )
-            }
-            router.push(pathFor(result.id))
-          },
-        }
+  const standalone: Pick<ChatRuntime, 'openResource' | 'viewSources' | 'rate' | 'fork'> = embeddedAt
+    ? {}
+    : {
+        openResource,
+        viewSources: (turnId, requestId) =>
+          panel.addResourceFromUser({
+            type: 'sources',
+            id: 'cited-sources',
+            title: 'Sources',
+            sources: { messageId: turnId, ...(requestId ? { requestId } : {}) },
+          }),
+        rate: async ({ query, response, positive, details }) => {
+          if (!chat.resolvedChatId) return
+          await submitFeedback.mutateAsync({
+            chatId: chat.resolvedChatId,
+            userQuery: query,
+            agentResponse: response,
+            isPositiveFeedback: positive,
+            feedback: details,
+          })
+        },
+        fork: async (turnId) => {
+          if (!chat.resolvedChatId) return
+          const result = await forkChat.mutateAsync({
+            chatId: chat.resolvedChatId,
+            upToMessageId: turnId,
+          })
+          if (result.failedFileCopies) {
+            toast.warning(
+              `${plural(result.failedFileCopies, 'file')} could not be copied to the fork`
+            )
+          }
+          router.push(pathFor(result.id))
+        },
+      }
 
   const runtime: ChatRuntime = {
     chatId: chat.resolvedChatId,

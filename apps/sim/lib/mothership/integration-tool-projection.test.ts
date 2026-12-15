@@ -63,6 +63,7 @@ vi.mocked(getToolMetadata).mockImplementation((id) => ({
   id,
   name: id,
   description: '',
+  effect: 'read',
   params: {},
 }))
 

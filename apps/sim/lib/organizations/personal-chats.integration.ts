@@ -535,9 +535,9 @@ describe('a personal organization’s chats when its owner joins a team', () => 
       .where(eq(copilotRuns.id, runId))
     expect(run).toEqual({ workspaceId: null, organizationId: teamId })
     expect(await openMeetingChat({ userId, organizationId: teamId }, meetingId)).toBe(chatId)
-    expect(
-      await resolveOwnedChatContext(createSessionPrincipal({ userId }), chatId)
-    ).toMatchObject({ organizationId: teamId })
+    expect(await resolveOwnedChatContext(createSessionPrincipal({ userId }), chatId)).toMatchObject(
+      { organizationId: teamId }
+    )
     expect(await db.$count(copilotMessages, eq(copilotMessages.chatId, chatId))).toBe(1)
     expect(await db.$count(workspace, eq(workspace.ownerId, userId))).toBe(0)
     expect(await rescopeEvents(personalId)).toEqual([])
