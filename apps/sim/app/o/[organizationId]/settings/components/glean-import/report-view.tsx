@@ -79,7 +79,7 @@ function ProblemItems({ organizationId, section, problem, asOf, onRetry }: Probl
           <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
             <OverflowText label={item.title || 'Untitled'} className='text-[var(--text-body)]' />
             <span className='text-pretty text-[var(--text-muted)] text-caption'>
-              {item.simObject && 'The version in Sim is older. '}
+              {item.simObject && 'An earlier version came over. '}
               {item.reason ? ITEM_REASONS[item.reason] : "It didn't come over."}
             </span>
           </div>
@@ -291,7 +291,8 @@ export function ReportView({
       )}
       {report.availableUntil && (
         <p className='text-[var(--text-muted)] text-caption'>
-          This report is kept until {formatDay(report.availableUntil)}. What you imported stays.
+          This report is kept until {formatDay(report.availableUntil)}. What you imported isn't
+          affected.
         </p>
       )}
     </>

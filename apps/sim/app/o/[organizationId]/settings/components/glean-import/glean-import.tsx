@@ -231,7 +231,7 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
       )}
       {isOver && screen === 'report' && state.shutoffAt && (
         <Notice tone='neutral' icon={CircleAlert}>
-          Glean shut off on {formatDay(state.shutoffAt)}. What you imported stays in Sim.
+          Glean shut off on {formatDay(state.shutoffAt)}. What you imported isn't affected.
         </Notice>
       )}
     </>
