@@ -695,7 +695,7 @@ export class AgentBlockHandler implements BlockHandler {
             findUnreadableUserAttachment(candidate.model, messagesWithInputFiles) !== null
         )
       ) {
-        throw new Error(unreadableAttachment)
+        throw new NonRetryableExecutionError(unreadableAttachment)
       }
       /**
        * The primary hydrates before the registries settle and fork, as it always
