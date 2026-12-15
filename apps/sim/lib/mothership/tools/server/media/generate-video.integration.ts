@@ -17,7 +17,7 @@ import {
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createDeferred, type Deferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type BillingAttributionSnapshot,
@@ -300,10 +300,23 @@ describe('a capped payer’s Chat videos on Sim’s fal key', () => {
     expect(await generateVideo(payer)).toMatchObject({ success: false, retryable: false })
     expect(falQueue.requests).toHaveLength(1)
 
-    // The worker acknowledges Chat's charge; the retried settlement bills nothing twice.
+    // The worker acknowledges Chat's charge; the retried settlement bills fal's shortfall once.
     await finishServiceUsage(payload.chargeReceiptId ?? '')
     expect(await settleFalAICost(payload)).toBe('charged')
+    const settlements = await db
+      .select({ cost: usageLog.cost })
+      .from(usageLog)
+      .where(
+        and(
+          eq(usageLog.userId, payer.attribution.actorUserId),
+          eq(usageLog.description, `fal exact cost settlement: ${payload.endpointId}`)
+        )
+      )
+    expect(settlements).toHaveLength(1)
+    expect(Number(settlements[0]?.cost)).toBeCloseTo(0.2 * VIDEO_LIST_PRICE, 6)
 
+    // Chat's own charge reaches the ledger only through the worker, stubbed here, so the next
+    // video measures the released hold alone.
     await generateVideo(payer)
     expect(falQueue.requests).toHaveLength(2)
   })
