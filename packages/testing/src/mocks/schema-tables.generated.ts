@@ -439,6 +439,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'disabledAt',
     'failingSince',
     'lastFailureAt',
+    'probeClaimedAt',
     'lastSuccessAt',
     'createdBy',
     'createdAt',

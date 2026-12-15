@@ -1803,6 +1803,8 @@ export const organizationWebhookEndpoint = pgTable(
      */
     failingSince: timestamp('failing_since'),
     lastFailureAt: timestamp('last_failure_at'),
+    /** When a worker last claimed the one attempt a failing endpoint gets per minute. */
+    probeClaimedAt: timestamp('probe_claimed_at'),
     lastSuccessAt: timestamp('last_success_at'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),

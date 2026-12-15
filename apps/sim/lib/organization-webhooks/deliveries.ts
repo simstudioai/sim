@@ -42,8 +42,8 @@ const RETRY_DELAYS_MS = [
   4 * 60 * 60_000,
 ]
 /**
- * While an endpoint is failing, a failure this recent stands in for an attempt: other deliveries
- * wait instead of each spending up to the attempt timeout on a dead endpoint in the shared worker.
+ * While an endpoint is failing, it gets one attempt per this interval: other deliveries wait
+ * instead of each spending up to the attempt timeout on a dead endpoint in the shared worker.
  */
 const FAILING_ENDPOINT_PROBE_INTERVAL_MS = 60_000
 /**
@@ -172,7 +172,6 @@ async function loadDeliveryTarget(deliveryId: string) {
       url: organizationWebhookEndpoint.url,
       endpointStatus: organizationWebhookEndpoint.status,
       failingSince: organizationWebhookEndpoint.failingSince,
-      lastFailureAt: organizationWebhookEndpoint.lastFailureAt,
       encryptedSecret: organizationWebhookEndpoint.encryptedSecret,
       previousEncryptedSecret: organizationWebhookEndpoint.previousEncryptedSecret,
       previousSecretExpiresAt: organizationWebhookEndpoint.previousSecretExpiresAt,
@@ -468,7 +467,7 @@ async function disableFailingEndpointTx(
 }
 
 /**
- * Holds a delivery back without an attempt while its endpoint failed within the last minute. The
+ * Holds a delivery back without an attempt while another one probes its failing endpoint. The
  * delivery's own attempts and 24-hour window are untouched; only its next attempt moves.
  */
 async function holdForFailingEndpoint(
@@ -496,6 +495,34 @@ async function holdForFailingEndpoint(
 }
 
 /**
+ * Claims the one attempt a failing endpoint gets per minute. A conditional UPDATE on the endpoint
+ * row, so of several workers reaching the endpoint at once exactly one wins and the rest hold.
+ * Nothing is claimed while the last failure or the last claim is under a minute old.
+ */
+async function claimProbe(target: DeliveryTarget, now: Date): Promise<boolean> {
+  const windowStart = new Date(now.getTime() - FAILING_ENDPOINT_PROBE_INTERVAL_MS)
+  const [claimed] = await db
+    .update(organizationWebhookEndpoint)
+    .set({ probeClaimedAt: now })
+    .where(
+      and(
+        eq(organizationWebhookEndpoint.id, target.endpointId),
+        isNotNull(organizationWebhookEndpoint.failingSince),
+        or(
+          isNull(organizationWebhookEndpoint.lastFailureAt),
+          lt(organizationWebhookEndpoint.lastFailureAt, windowStart)
+        ),
+        or(
+          isNull(organizationWebhookEndpoint.probeClaimedAt),
+          lt(organizationWebhookEndpoint.probeClaimedAt, windowStart)
+        )
+      )
+    )
+    .returning({ id: organizationWebhookEndpoint.id })
+  return Boolean(claimed)
+}
+
+/**
  * Makes one attempt of a pending delivery and records it. Returns when to come back, or null when
  * the delivery is settled or no longer pending.
  */
@@ -515,11 +542,7 @@ export async function attemptOrganizationWebhookDelivery(
     await closeDelivery(target.id, 'failed', now)
     return null
   }
-  if (
-    target.failingSince &&
-    target.lastFailureAt &&
-    now.getTime() - target.lastFailureAt.getTime() < FAILING_ENDPOINT_PROBE_INTERVAL_MS
-  ) {
+  if (target.failingSince && !(await claimProbe(target, now))) {
     return holdForFailingEndpoint(target, target.failingSince, now)
   }
 

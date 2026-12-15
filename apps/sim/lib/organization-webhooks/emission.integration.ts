@@ -120,10 +120,6 @@ describe('organization webhook event emission in PostgreSQL', () => {
   })
 
   afterEach(async () => {
-    await db
-      .delete(organizationWebhookEndpoint)
-      .where(inArray(organizationWebhookEndpoint.organizationId, organizationIds))
-    await db.delete(permissions).where(inArray(permissions.entityId, workspaceIds))
     const events = await db
       .select({ id: organizationWebhookEvent.id })
       .from(organizationWebhookEvent)
@@ -137,6 +133,10 @@ describe('organization webhook event emission in PostgreSQL', () => {
       ...deliveries.map(({ id }) => `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${id}`),
     ]
     if (outboxIds.length) await db.delete(outboxEvent).where(inArray(outboxEvent.id, outboxIds))
+    await db
+      .delete(organizationWebhookEndpoint)
+      .where(inArray(organizationWebhookEndpoint.organizationId, organizationIds))
+    await db.delete(permissions).where(inArray(permissions.entityId, workspaceIds))
     await db
       .delete(organizationWebhookEvent)
       .where(inArray(organizationWebhookEvent.organizationId, organizationIds))

@@ -16,6 +16,7 @@ const deliverPayloadSchema = z.object({ deliveryId: z.string().min(1) })
 const disabledNoticePayloadSchema = z.object({
   endpointId: z.string().min(1),
   disabledAt: z.string().min(1),
+  afterMemberId: z.string().min(1).optional(),
 })
 
 /**
@@ -40,7 +41,9 @@ export const organizationWebhookOutboxHandlers = {
     }
   },
   [ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT]: async (rawPayload, context) => {
-    const { endpointId, disabledAt } = disabledNoticePayloadSchema.parse(rawPayload)
-    await sendOrganizationWebhookDisabledNotice(endpointId, disabledAt, context.signal)
+    return sendOrganizationWebhookDisabledNotice(
+      disabledNoticePayloadSchema.parse(rawPayload),
+      context
+    )
   },
 } satisfies OutboxHandlerRegistry

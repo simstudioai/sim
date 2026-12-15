@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS "organization_webhook_endpoint" (
 	"disabled_at" timestamp,
 	"failing_since" timestamp,
 	"last_failure_at" timestamp,
+	"probe_claimed_at" timestamp,
 	"last_success_at" timestamp,
 	"created_by" text,
 	"created_at" timestamp DEFAULT now() NOT NULL,
