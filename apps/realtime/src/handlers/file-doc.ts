@@ -327,8 +327,11 @@ function broadcastLocal(
  */
 function schedulePersist(name: string, room: FileDocRoom, minDelayMs = 0): void {
   const now = Date.now()
-  if (room.persistDeadline === null)
-    room.persistDeadline = now + Math.max(PERSIST_MAX_WAIT_MS, minDelayMs)
+  // A retry may push the deadline past the max-wait; the next edit pulls it back, so a user typing
+  // without a pause after the app recovers still gets a save within the max-wait.
+  const deadline = now + Math.max(PERSIST_MAX_WAIT_MS, minDelayMs)
+  if (room.persistDeadline === null || room.persistDeadline > deadline)
+    room.persistDeadline = deadline
   if (room.persistTimer) clearTimeout(room.persistTimer)
   const delay = Math.max(minDelayMs, Math.min(PERSIST_DEBOUNCE_MS, room.persistDeadline - now))
   room.persistTimer = setTimeout(() => {

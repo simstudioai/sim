@@ -894,21 +894,33 @@ describe('setupWorkspaceFileDocHandlers', () => {
         throw new Error('Persist failed for file file-persist-backoff: 413')
       })
 
-      // The first write at the debounce, then retries about 5, 10, 20 and 40 seconds apart: five
-      // attempts in two minutes, where retrying on the debounce alone would send about twenty-four.
+      // The first write at the debounce, then retries about 5, 10, 20 and 40 seconds apart: the fifth
+      // attempt comes after a minute, where retrying on the debounce alone reaches it in ~25 seconds.
       await room.type('refused edit')
-      await vi.advanceTimersByTimeAsync(120_000)
+      let elapsed = 0
+      while (mockFetchFileDocPersist.mock.calls.length < 5 && elapsed < 120_000) {
+        await vi.advanceTimersByTimeAsync(1_000)
+        elapsed += 1_000
+      }
       expect(mockFetchFileDocPersist).toHaveBeenCalledTimes(5)
+      expect(elapsed).toBeGreaterThanOrEqual(60_000)
 
-      // An edit during a long backoff waits for the debounce, not the max-wait already past.
+      // Typing without a pause 25 seconds into that long backoff (the next retry is at least 64
+      // seconds out) neither writes at once nor waits out the backoff: it saves within the max-wait.
+      await vi.advanceTimersByTimeAsync(25_000)
+      expect(mockFetchFileDocPersist).toHaveBeenCalledTimes(5)
       mockFetchFileDocPersist.mockImplementationOnce(async () => {
         room.expireWindow()
         return { status: 'persisted', version: 2 }
       })
-      await room.type('edit during the backoff')
-      await vi.advanceTimersByTimeAsync(1_000)
-      expect(mockFetchFileDocPersist).toHaveBeenCalledTimes(5)
-      await vi.advanceTimersByTimeAsync(4_000)
+      for (let second = 0; second < 21; second += 3) {
+        await room.type(`edit during the backoff ${second}`)
+        await vi.advanceTimersByTimeAsync(second === 0 ? 1_000 : 3_000)
+        if (second === 0) {
+          expect(mockFetchFileDocPersist).toHaveBeenCalledTimes(5)
+          await vi.advanceTimersByTimeAsync(2_000)
+        }
+      }
       expect(mockFetchFileDocPersist).toHaveBeenCalledTimes(6)
 
       // That write landed and cleared the backoff, so the next failure retries on the debounce.
