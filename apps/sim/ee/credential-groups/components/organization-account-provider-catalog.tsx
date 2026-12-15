@@ -64,6 +64,7 @@ export function OrganizationAccountProviderCatalog({
     ...availableMcpConnectors
       .filter(
         (id) =>
+          id !== 'glean' &&
           !group.mcpServers.some(
             (server) => server.managedConnectorId === id && (id !== 'databricks' || server.enabled)
           )

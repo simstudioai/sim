@@ -121,6 +121,7 @@ export function OrganizationAccountProviders({
         setDatabricksOpen(true)
         return
       }
+      if (choice.connectorId === 'glean') return
       addMcp.mutate(
         { organizationId, connectorId: choice.connectorId },
         {

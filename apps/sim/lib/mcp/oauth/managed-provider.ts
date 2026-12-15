@@ -9,6 +9,7 @@ import {
   getMcpOauthClientMetadataUrl,
   getMcpOauthRedirectUrl,
 } from '@/lib/mcp/oauth/client-metadata'
+import { assertPinnedOauthOrigin, pinnedClientAuthentication } from '@/lib/mcp/oauth/origin-pin'
 import {
   McpOauthRedirectRequired,
   type PreregisteredClient,
@@ -35,6 +36,8 @@ export class ManagedMcpOauthProvider implements OAuthClientProvider {
   private currentTokens?: OAuthTokens
   private currentState?: string
   private currentCodeVerifier?: string
+  /** Defined only for a pinned registration, so every other client keeps the SDK's own handling. */
+  addClientAuthentication?: OAuthClientProvider['addClientAuthentication']
 
   constructor({
     clientRow,
@@ -50,6 +53,13 @@ export class ManagedMcpOauthProvider implements OAuthClientProvider {
     this.currentTokens = tokens
     this.currentCodeVerifier = codeVerifier
     this.onSaveTokens = onSaveTokens
+    const origin = preregistered?.authorizationOrigin
+    if (preregistered && origin) {
+      this.addClientAuthentication = pinnedClientAuthentication({
+        ...preregistered,
+        authorizationOrigin: origin,
+      })
+    }
   }
 
   /** Deployment registrations may restrict consent even when discovery advertises more tools. */
@@ -118,6 +128,13 @@ export class ManagedMcpOauthProvider implements OAuthClientProvider {
   }
 
   async redirectToAuthorization(authorizationUrl: URL): Promise<void> {
+    if (this.preregistered?.authorizationOrigin) {
+      assertPinnedOauthOrigin(
+        authorizationUrl,
+        this.preregistered.authorizationOrigin,
+        'authorization endpoint'
+      )
+    }
     throw new McpOauthRedirectRequired(authorizationUrl.toString())
   }
 
