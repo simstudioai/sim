@@ -328,6 +328,8 @@ describe('a past meeting comes over', () => {
     ['a heading first', '## Overview\n\nWe met.'],
     ['a list straight after its first line', 'Decisions:\n- Ship it'],
     ['an underlined heading', 'Overview\n---\n\nWe met.'],
+    ['a heading underlined with one dash', 'Overview\n-\n\nWe met.'],
+    ['a heading underlined with one equals sign', 'Overview\n=\n\nWe met.'],
     ['a link in its first paragraph', 'See [the plan](https://example.test/plan).\n\nWe met.'],
     ['a link defined further down', 'See [the plan].\n\n[the plan]: https://example.test/plan'],
     ['a name with underscores', 'Use customer__name__id.\n\nWe met.'],
@@ -335,6 +337,7 @@ describe('a past meeting comes over', () => {
     ['a table', 'Owner | Task\n--- | ---\nPriya | Ship'],
     ['lines broken on purpose', 'Owner: Priya  \nDue: Friday\n\nWe met.'],
     ['an indented first line', '    npm run build\n\nWe met.'],
+    ['a first line indented with a tab', '  \tnpm run build\n\nWe met.'],
     ['one very long paragraph', 'word '.repeat(500).trim()],
   ])('with a summary kept whole when it has %s', async (_, summary) => {
     const { id } = await imported({ summary })
