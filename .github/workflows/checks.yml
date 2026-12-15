@@ -45,6 +45,7 @@ jobs:
       http_matrix: ${{ steps.classify.outputs.http_matrix }}
       production_matrix: ${{ steps.classify.outputs.production_matrix }}
       test_matrix: ${{ steps.classify.outputs.test_matrix }}
+      test_shards: ${{ steps.classify.outputs.test_shards }}
       test_packages: ${{ steps.classify.outputs.test_packages }}
       typecheck_packages: ${{ steps.classify.outputs.typecheck_packages }}
     steps:
@@ -718,10 +719,12 @@ jobs:
 
   # Lint, audits, type-check and the schema sync check: about two minutes of mostly cached work,
   # kept off the test shards so neither waits on the other.
+  # 8 vCPU: its ~78 audits are ~4 minutes of serial work, so the audit step scales with cores, and
+  # lint would otherwise be the slowest PR job beside the four unit-test shards.
   lint:
     name: lint
     needs: changes
-    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 11 # p95 5.9 min, slowest 8.3
 
     steps:
@@ -982,15 +985,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The root scripts and every workspace's Vitest suite (`bun run test`), split in two. apps/sim is
-  # about 98% of the time, so only its files are sharded; shard 1 also runs the root scripts and
-  # the other workspaces. Each shard keeps its own Turbo cache: pass-through args are part of the
-  # task hash, so a shard only ever replays its own result.
+  # The root scripts and every workspace's Vitest suite (`bun run test`). Shard 0 runs the root
+  # script tests and the other workspaces; apps/sim, about 98% of the time, splits across shards
+  # 1..N (`test_shards`) so no app shard carries extra work. With no app tests affected, shard 0
+  # runs alone on a hosted runner, as before. Each shard keeps its own Turbo cache: pass-through
+  # args are part of the task hash, so a shard only ever replays its own result.
   test:
-    name: test (${{ matrix.shard }}/${{ needs.changes.outputs.test_app == 'true' && '2' || '1' }})
+    name: test (${{ matrix.shard == 0 && 'scripts' || format('{0}/{1}', matrix.shard, needs.changes.outputs.test_shards) }})
     needs: changes
     if: needs.changes.outputs.test == 'true'
-    runs-on: ${{ needs.changes.outputs.test_app == 'true' && (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    runs-on: ${{ !(matrix.shard == 0 && needs.changes.outputs.test_app != 'true') && (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && (matrix.shard == 0 && 'blacksmith-4vcpu-ubuntu-2404' || 'blacksmith-8vcpu-ubuntu-2404') || 'ubuntu-24.04' }}
     timeout-minutes: 12 # p95 7.3 min, slowest 8.9
     strategy:
       fail-fast: false
@@ -999,12 +1003,12 @@ jobs:
 
     steps:
       - name: Checkout code (mirror)
-        if: needs.changes.outputs.test_app == 'true' && (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
+        if: ${{ !(matrix.shard == 0 && needs.changes.outputs.test_app != 'true') && (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork }}
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 2
       - name: Checkout code
-        if: needs.changes.outputs.test_app != 'true' || (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        if: (matrix.shard == 0 && needs.changes.outputs.test_app != 'true') || (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 2
@@ -1012,7 +1016,7 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
-          provider: ${{ needs.changes.outputs.test_app != 'true' && 'github' || vars.CI_PROVIDER }}
+          provider: ${{ (matrix.shard == 0 && needs.changes.outputs.test_app != 'true') && 'github' || vars.CI_PROVIDER }}
           turbo-cache-key: turbo-cache-test-${{ matrix.shard }}
 
       # Vitest's transformed modules, a third of the suite's time. Their default home is inside
@@ -1021,7 +1025,7 @@ jobs:
       # config, and a lockfile change clears them. Vitest clears by removing its cache folder, which
       # fails on a mount point, so the run points it at a folder inside the mount.
       - name: Mount Vitest module cache
-        if: needs.changes.outputs.test_app == 'true'
+        if: matrix.shard != 0
         uses: ./.github/actions/cache
         with:
           provider: ${{ vars.CI_PROVIDER }}
@@ -1034,14 +1038,14 @@ jobs:
         run: command -v rg || (sudo apt-get update && sudo apt-get install -y ripgrep)
 
       - name: Verify shell placeholder compilation in Bash
-        if: matrix.shard == 1 && needs.changes.outputs.test_app == 'true'
+        if: matrix.shard == 0 && needs.changes.outputs.test_app == 'true'
         working-directory: apps/sim
         env:
           SHELL_PLACEHOLDERS_REPORT_PATH: ${{ runner.temp }}/shell-placeholders.json
         run: bun scripts/test-shell-placeholders-e2e.ts
 
       - name: Upload shell placeholder execution report
-        if: failure() && matrix.shard == 1
+        if: failure() && matrix.shard == 0
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shell-placeholders
@@ -1056,12 +1060,12 @@ jobs:
           DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/simstudio'
           ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000' # dummy key for CI only
           TURBO_CACHE_DIR: .turbo
-          TEST_APP: ${{ needs.changes.outputs.test_app }}
           TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
           SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ needs.changes.outputs.test_shards }}
           RECORD_TEST_SELECTION: 'true'
         run: |
-          if [ "$SHARD" = 1 ]; then
+          if [ "$SHARD" = 0 ]; then
             bun run test:scripts
             jq -e 'type == "array" and all(.[]; type == "string")' <<< "$TEST_PACKAGES" > /dev/null
             filters=()
@@ -1069,9 +1073,8 @@ jobs:
             if [ "${#filters[@]}" -gt 0 ]; then
               bunx turbo run test "${filters[@]}" --filter='!@sim/app'
             fi
-          fi
-          if [ "$TEST_APP" = true ]; then
-            bunx turbo run test --filter=@sim/app -- --shard="$SHARD/2" --fsModuleCachePath="$GITHUB_WORKSPACE/.vitest-cache/modules"
+          else
+            bunx turbo run test --filter=@sim/app -- --shard="$SHARD/$SHARDS" --fsModuleCachePath="$GITHUB_WORKSPACE/.vitest-cache/modules"
           fi
 
   # Next.js production build, in parallel with lint + tests. Sticky disks are
