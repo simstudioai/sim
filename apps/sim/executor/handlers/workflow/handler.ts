@@ -930,6 +930,10 @@ export class WorkflowBlockHandler implements BlockHandler {
           // Propagate in-flight block-output redaction into child workflows so
           // nested blocks mask outputs too (recurses: each child forwards it).
           piiBlockOutputRedaction: ctx.piiBlockOutputRedaction,
+          // A child's file reads carry their bytes exactly when the invoking run's do, a custom
+          // block's included: hydration still checks access against the child's own scope.
+          includeFileBase64: ctx.includeFileBase64,
+          base64MaxBytes: ctx.base64MaxBytes,
           // A workflow test's mocks and spies reach every child it runs, except a custom
           // block's: that workflow is the publisher's, so the test mocks the block whole.
           testHooks: isCustomBlock ? undefined : ctx.testHooks,

@@ -400,6 +400,38 @@ describe('WorkflowBlockHandler', () => {
     })
   })
 
+  describe("a child's file content", () => {
+    it.each([
+      {
+        // A child's File read kept only id and name, so a Function decoding its base64 read nothing.
+        when: 'includes file content',
+        setting: { includeFileBase64: true, base64MaxBytes: 5_000_000 },
+      },
+      {
+        // Turning it on for every child would load each file's bytes on webhook-started runs too.
+        when: 'leaves file content out',
+        setting: { includeFileBase64: false, base64MaxBytes: undefined },
+      },
+    ])('reads files in the child the way a run that $when does', async ({ setting }) => {
+      mockReadWorkflowDefinitionAsExecutor.mockResolvedValue({
+        workflow: { id: 'child-workflow-id', name: 'Read Files', variables: {} },
+        workspaceId: 'workspace-parent',
+        state: { blocks: {}, edges: [], loops: {}, parallels: {} },
+      })
+      mockResolveSnapshot.mockResolvedValue({ id: 'snapshot-1', workflowId: 'w', stateHash: 'h' })
+      mockExecutorExecute.mockResolvedValue({ success: true, output: { data: 'ok' } })
+
+      await handler.execute(
+        { ...mockContext, workspaceId: 'workspace-parent', ...setting } as ExecutionContext,
+        mockBlock,
+        { workflowId: 'child-workflow-id' }
+      )
+
+      expect(executorOptions[0].contextExtensions.includeFileBase64).toBe(setting.includeFileBase64)
+      expect(executorOptions[0].contextExtensions.base64MaxBytes).toBe(setting.base64MaxBytes)
+    })
+  })
+
   describe('child deployment version', () => {
     const inputs = { workflowId: 'child-workflow-id' }
     const deployedCtx = () =>
@@ -1012,6 +1044,18 @@ describe('WorkflowBlockHandler', () => {
         stateHash: 'hash',
       })
       mockExecutorExecute.mockResolvedValue({ success: true, output: { data: 'ok' } })
+    })
+
+    it("reads the source workflow's files the way the invoking run does", async () => {
+      await handler.execute(
+        customBlockContext({ includeFileBase64: true, base64MaxBytes: 5_000_000 }),
+        customBlock(),
+        {}
+      )
+
+      const forwarded = executorOptions[0].contextExtensions
+      expect(forwarded.includeFileBase64).toBe(true)
+      expect(forwarded.base64MaxBytes).toBe(5_000_000)
     })
 
     describe('live child spans for the terminal reconcile', () => {
