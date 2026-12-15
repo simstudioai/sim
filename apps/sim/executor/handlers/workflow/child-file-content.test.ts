@@ -5,6 +5,7 @@
  * file store are replaced.
  */
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { createSerializedBlock } from '@sim/testing/factories/serialized-block.factory'
 import { authInternalMock } from '@sim/testing/mocks/auth-internal.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -82,15 +83,11 @@ function childBlock(id: string, type: string, name: string, values: Record<strin
   }
 }
 
-const callChild: SerializedBlock = {
+const callChild = createSerializedBlock({
   id: 'call-child',
-  metadata: { id: BlockType.WORKFLOW, name: 'Call Child' },
-  position: { x: 0, y: 0 },
-  config: { tool: BlockType.WORKFLOW, params: {} },
-  inputs: { workflowId: 'string' },
-  outputs: {},
-  enabled: true,
-}
+  type: BlockType.WORKFLOW,
+  name: 'Call Child',
+}) as SerializedBlock
 
 function invokingRun(fileContent: Partial<ExecutionContext>): ExecutionContext {
   const principal = createSessionPrincipal({ userId: 'user-1' })

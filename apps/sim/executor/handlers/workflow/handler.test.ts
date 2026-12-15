@@ -17,8 +17,6 @@ import {
   loggingSessionMockFns,
 } from '@sim/testing/mocks/logging-session.mock'
 import { permissionsMock } from '@sim/testing/mocks/permissions.mock'
-import { createMockRedis } from '@sim/testing/mocks/redis.mock'
-import { redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
 import { usersQueriesMock, usersQueriesMockFns } from '@sim/testing/mocks/users-queries.mock'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { classifyFailure, logFailureOnce } from '@/lib/core/errors/failure-log'
@@ -72,6 +70,7 @@ const {
   mockAdmitCustomBlockChildExecution,
   mockTrackInFlightWork,
   mockWaitForInFlightWork,
+  mockCleanupExecutionBase64Cache,
   mockBuildTraceSpans,
   mockDispose,
   mockReadWorkflowDefinitionAsExecutor,
@@ -82,6 +81,7 @@ const {
   mockAdmitCustomBlockChildExecution: vi.fn(),
   mockTrackInFlightWork: vi.fn(),
   mockWaitForInFlightWork: vi.fn(),
+  mockCleanupExecutionBase64Cache: vi.fn(),
   mockBuildTraceSpans: vi.fn(),
   mockDispose: vi.fn(),
   mockReadWorkflowDefinitionAsExecutor: vi.fn(),
@@ -99,6 +99,11 @@ vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 vi.mock('@/lib/execution/in-flight-work', () => ({
   trackInFlightWork: mockTrackInFlightWork,
   waitForInFlightWork: mockWaitForInFlightWork,
+}))
+
+vi.mock(import('@/lib/uploads/utils/user-file-base64.server'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  cleanupExecutionBase64Cache: mockCleanupExecutionBase64Cache,
 }))
 
 vi.mock('@/lib/workflows/custom-blocks/child-execution', () => ({
@@ -1017,24 +1022,30 @@ describe('WorkflowBlockHandler', () => {
     })
 
     it('releases the file contents its child cached, once the child can no longer write any', async () => {
-      // The child caches under its own execution id, which no top-level run cleans up, so a
-      // skipped release held those bytes against the user's Redis budget until they expired.
-      const redis = createMockRedis()
-      redisConfigMockFns.mockGetRedisClient.mockReturnValueOnce(redis)
       const order: string[] = []
       mockWaitForInFlightWork.mockImplementationOnce(async () => {
         order.push('child drained')
       })
-      redis.hgetall.mockImplementationOnce(async (key: string) => {
-        order.push(key)
-        return {}
+      mockCleanupExecutionBase64Cache.mockImplementationOnce(async (executionId: string) => {
+        order.push(executionId)
       })
 
-      await handler.execute(customBlockContext({ includeFileBase64: true }), customBlock(), {})
+      await handler.execute(customBlockContext(), customBlock(), {})
 
       const childExecutionId = executorOptions[0].contextExtensions.executionId
       expect(childExecutionId).not.toBe('parent-execution-id')
-      expect(order).toEqual(['child drained', expect.stringContaining(childExecutionId)])
+      expect(order).toEqual(['child drained', childExecutionId])
+    })
+
+    it("loads no file contents as the publisher, whatever the invoking run's setting", async () => {
+      await handler.execute(
+        customBlockContext({ includeFileBase64: true, base64MaxBytes: 5_000_000 }),
+        customBlock(),
+        {}
+      )
+
+      expect(executorOptions[0].contextExtensions.includeFileBase64).toBeUndefined()
+      expect(executorOptions[0].contextExtensions.base64MaxBytes).toBeUndefined()
     })
 
     describe('live child spans for the terminal reconcile', () => {
