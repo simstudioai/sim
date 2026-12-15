@@ -183,6 +183,12 @@ export const SIM_EVENT_PAYLOAD_FIELDS = {
     ...RUN_SUMMARY_FIELDS.finalOutput,
     condition: { field: 'eventType', value: [...SIM_PLAIN_RUN_EVENT_TYPES] },
   },
+  resumeUrl: {
+    type: 'string',
+    description:
+      'Page where someone with edit access can resume the run, when Sim stopped resuming a paused run on its own',
+    condition: { field: 'eventType', value: 'execution_error' },
+  },
   triggeringRun: {
     type: 'json',
     description: 'The run that tripped this condition',

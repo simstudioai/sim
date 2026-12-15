@@ -58,14 +58,66 @@ function apiError(status: number): ApiClientError {
   })
 }
 
-function renderPage(initialContextId?: string) {
+function renderPage(initialContextId?: string, resumeRefusal: string | null = null) {
   act(() => {
     root.render(
       <QueryClientProvider client={queryClient}>
-        <ResumeExecutionPage params={params} initialContextId={initialContextId} />
+        <ResumeExecutionPage
+          params={params}
+          initialContextId={initialContextId}
+          resumeRefusal={resumeRefusal}
+        />
       </QueryClientProvider>
     )
   })
+}
+
+function pausePoint(overrides: Partial<PausePointWithQueue>): PausePointWithQueue {
+  return {
+    contextId: 'context-1',
+    response: { data: {} },
+    registeredAt: '2026-12-01T00:00:00.000Z',
+    resumeStatus: 'paused',
+    snapshotReady: true,
+    ...overrides,
+  }
+}
+
+function showPausePoint(point: PausePointWithQueue) {
+  const execution = {
+    id: 'paused-1',
+    workflowId: params.workflowId,
+    executionId: params.executionId,
+    status: 'paused',
+    totalPauseCount: 1,
+    resumedCount: 0,
+    pausedAt: point.registeredAt,
+    updatedAt: point.registeredAt,
+    expiresAt: null,
+    metadata: null,
+    triggerIds: [],
+    pausePoints: [point],
+  }
+  mocks.resumeExecutionDetail.mockReturnValue({
+    data: { ...execution, queue: [] },
+    error: null,
+    isError: false,
+    isFetching: false,
+    isLoading: false,
+    refetch: mocks.refetch,
+  })
+  mocks.pauseContextDetail.mockReturnValue({
+    data: { execution, pausePoint: point, queue: [] },
+    isLoading: false,
+  })
+}
+
+function resumeButton(): HTMLButtonElement {
+  const button = Array.from(container.querySelectorAll('button')).find(
+    (candidate) => candidate.textContent === 'Resume execution'
+  )
+  if (!button) throw new Error('Resume button is not rendered')
+  return button
 }
 
 describe('ResumeExecutionPage', () => {
@@ -113,6 +165,33 @@ describe('ResumeExecutionPage', () => {
       undefined
     )
   })
+
+  it.each([
+    {
+      title: 'offers Resume for a timed wait that is due',
+      point: pausePoint({ pauseKind: 'time', isDue: true }),
+      resumeRefusal: null,
+      disabled: false,
+    },
+    {
+      title: "never offers Resume for a wait that isn't due",
+      point: pausePoint({ pauseKind: 'time', isDue: false }),
+      resumeRefusal: null,
+      disabled: true,
+    },
+    {
+      title: "never offers Resume to a viewer who can't resume the run",
+      point: pausePoint({ pauseKind: 'human' }),
+      resumeRefusal: 'You need edit access to resume this run.',
+      disabled: true,
+    },
+  ])('$title', ({ point, resumeRefusal, disabled }) => {
+    showPausePoint(point)
+
+    renderPage(point.contextId, resumeRefusal)
+
+    expect(resumeButton().disabled).toBe(disabled)
+  })
 })
 
 describe('selectInitialResumeContextId', () => {
@@ -124,5 +203,14 @@ describe('selectInitialResumeContextId', () => {
   it('uses a requested context only when the authorized execution contains it', () => {
     expect(selectInitialResumeContextId(pausePoints, 'paused-context')).toBe('paused-context')
     expect(selectInitialResumeContextId(pausePoints, 'unknown-context')).toBe('paused-context')
+  })
+
+  it('opens an approval rather than a wait that is not due yet', () => {
+    const points = [
+      pausePoint({ contextId: 'wait', pauseKind: 'time', isDue: false }),
+      pausePoint({ contextId: 'approval', pauseKind: 'human' }),
+    ]
+
+    expect(selectInitialResumeContextId(points)).toBe('approval')
   })
 })
