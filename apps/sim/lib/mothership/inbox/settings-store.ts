@@ -1,6 +1,8 @@
 import { db, mothershipInboxTask, workspace } from '@sim/db'
+import { isEnterpriseFeatureConfigured } from '@sim/deployment-config/enterprise-features'
 import { eq, sql } from 'drizzle-orm'
 import { hasWorkspaceInboxAccess } from '@/lib/billing/core/subscription'
+import { getEnv } from '@/lib/core/config/env'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { disableInbox, enableInbox, updateInboxAddress } from '@/lib/mothership/inbox/lifecycle'
 import type { InboxSettingsPatch } from '@/lib/mothership/inbox/settings-input'
@@ -112,6 +114,10 @@ export async function updateInboxSettingsRecord(workspaceId: string, body: Inbox
       providerId: current.inboxProviderId,
       ...secretMountPolicy,
     }
+  }
+
+  if (!isEnterpriseFeatureConfigured('inbox', getEnv)) {
+    throw new OrchestrationError('unavailable', 'Sim Mailer is not configured on this deployment')
   }
 
   if (!(await hasWorkspaceInboxAccess(workspaceId))) {

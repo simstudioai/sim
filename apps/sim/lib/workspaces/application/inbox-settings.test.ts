@@ -4,13 +4,14 @@ import {
   billingSubscriptionMock,
   billingSubscriptionMockFns,
 } from '@sim/testing/mocks/billing-subscription.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
   createMockWorkspaceApplicationContext,
   workspaceContextMock,
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
   capability: vi.fn(),
@@ -58,8 +59,13 @@ function current(enabled = false) {
 }
 
 describe('inbox settings application', () => {
+  afterEach(() => {
+    resetEnvMock()
+  })
+
   beforeEach(() => {
     resetDbChainMock()
+    setEnv({ COPILOT_API_KEY: 'copilot-key', AGENTMAIL_API_KEY: 'agentmail-key' })
     workspaceContextMockFns.mockLoadWorkspaceApplicationContext.mockImplementation(
       async (workspaceId: string) =>
         createMockWorkspaceApplicationContext({ workspaceId, workspaceOrganizationId: 'org' })

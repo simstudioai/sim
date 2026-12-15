@@ -6,6 +6,7 @@
 import {
   ENTERPRISE_MASTER_ENV_VAR,
   type EnterpriseFeatureState,
+  isEnterpriseFeatureConfigured,
   resolveEnterpriseFeatures,
 } from '@sim/deployment-config/enterprise-features'
 import {
@@ -395,10 +396,24 @@ export const isAccessControlEnabled = enterpriseFeatures.accessControl
 export const isOrganizationsEnabled = enterpriseFeatures.organizations
 
 /**
- * Is inbox (Sim Mailer) enabled. On by default without billing; usable only with
- * `COPILOT_API_KEY`, which the inbox gates check separately.
+ * Whether deployment configuration entitles inbox (Sim Mailer): `INBOX_ENABLED`, the
+ * enterprise switch, or the billing-off default. Says nothing about whether the keys
+ * it needs are set, so it decides retention of provisioned inboxes, not availability.
+ * Server-only in meaning: the browser's projection carries {@link isInboxEnabled}.
  */
-export const isInboxEnabled = enterpriseFeatures.inbox
+export const isInboxDeploymentEntitled = enterpriseFeatures.inbox
+
+/**
+ * Whether Sim Mailer is available on this deployment. Off the hosted platform that is
+ * the entitlement plus every key the inbox registry entry requires (`COPILOT_API_KEY`,
+ * `AGENTMAIL_API_KEY`), so settings never offer an inbox the deployment cannot run.
+ * Sim Cloud keeps the entitlement alone: there the plan decides, at the inbox gates.
+ * The browser reads the server's combined answer, the deployment shape's `inbox`.
+ */
+export const isInboxEnabled =
+  typeof window === 'undefined'
+    ? isInboxDeploymentEntitled && (isHosted || isEnterpriseFeatureConfigured('inbox', getEnv))
+    : enterpriseFeatures.inbox
 
 /**
  * Whether deployment configuration entitles custom Function sandboxes.

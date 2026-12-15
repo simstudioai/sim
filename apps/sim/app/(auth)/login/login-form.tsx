@@ -10,6 +10,7 @@ import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two
 import { requestJson } from '@/lib/api/client/request'
 import { forgetPasswordContract } from '@/lib/api/contracts'
 import { client } from '@/lib/auth/client'
+import { PASSWORD_RESET_UNAVAILABLE_MESSAGE } from '@/lib/auth/constants'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
@@ -84,6 +85,7 @@ export default function LoginPage({
   microsoftAvailable,
   emailPasswordEnabled,
   ssoEnabled,
+  passwordResetAvailable,
 }: {
   githubAvailable: boolean
   googleAvailable: boolean
@@ -92,6 +94,8 @@ export default function LoginPage({
   emailPasswordEnabled: boolean
   /** Whether SAML/OIDC single sign-on is enabled for this deployment. */
   ssoEnabled: boolean
+  /** Whether the deployment can email a reset link; without an email provider it cannot. */
+  passwordResetAvailable: boolean
 }) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -382,6 +386,14 @@ export default function LoginPage({
         title='Sign-in is unavailable'
         description='Ask your admin to enable a sign-in method.'
       />
+    )
+
+  if (forgotPasswordOpen && !passwordResetAvailable)
+    return (
+      <AuthStack>
+        <AuthHeader title='Reset your password' description={PASSWORD_RESET_UNAVAILABLE_MESSAGE} />
+        <AuthTextLink onClick={() => setForgotPasswordOpen(false)}>Back to sign in</AuthTextLink>
+      </AuthStack>
     )
 
   if (forgotPasswordOpen)

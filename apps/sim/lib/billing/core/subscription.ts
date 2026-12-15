@@ -34,6 +34,7 @@ import {
   isAccessControlEnabled,
   isBillingEnabled,
   isHosted,
+  isInboxDeploymentEntitled,
   isInboxEnabled,
   isSandboxDeploymentEntitled,
   isSandboxesEnabled,
@@ -679,8 +680,8 @@ const hasMaxTierWorkspaceAccess = cache(
  * of them a broken Inbox.
  *
  * Otherwise returns true if:
- * - on self-hosted deployments, inbox resolves on (`INBOX_ENABLED`, the
- *   enterprise switch, or the billing-off default), OR
+ * - on self-hosted deployments, inbox is available (`INBOX_ENABLED`, the
+ *   enterprise switch, or the billing-off default, with `AGENTMAIL_API_KEY` set), OR
  * - the workspace belongs to an organization on a Max/enterprise plan (org-mode), OR
  * - the billed user has an individual Max/enterprise subscription (personal workspace).
  */
@@ -712,9 +713,10 @@ export async function hasWorkspaceInboxGraceAccess(workspaceId: string): Promise
     /*
      * Billing-free deployments always retain: turning `INBOX_ENABLED` off stops
      * use through {@link hasWorkspaceInboxAccess}, but must not let the
-     * reconcile sweep destroy provisioned AgentMail resources.
+     * reconcile sweep destroy provisioned AgentMail resources. Entitlement, not
+     * availability, so a missing key never reads as a reason to tear down.
      */
-    if (!isHosted && (isInboxEnabled || !isBillingEnabled)) return true
+    if (!isHosted && (isInboxDeploymentEntitled || !isBillingEnabled)) return true
 
     return await hasWorkspaceTierAccess(workspaceId, isMaxTier, {
       intent: 'retention',

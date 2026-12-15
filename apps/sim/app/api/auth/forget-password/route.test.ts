@@ -4,6 +4,7 @@
 
 import { createMockRequest, requestUtilsMockFns, resetEnvMock, setEnv } from '@sim/testing'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
+import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -20,6 +21,8 @@ vi.mock('@/lib/core/rate-limiter/rate-limiter', () => ({
     checkRateLimitDirect = mockCheckRateLimitDirect
   },
 }))
+
+vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
 
 const allowAll = () => ({ allowed: true, resetAt: new Date(Date.now() + 60_000) })
 
@@ -45,6 +48,7 @@ describe('Forget Password API Route', () => {
   beforeEach(() => {
     setEnv({ NEXT_PUBLIC_APP_URL: 'https://app.example.com' })
     mockRequestPasswordReset.mockResolvedValue(undefined)
+    emailMailerMockFns.mockHasEmailService.mockReturnValue(true)
     mockCheckRateLimitDirect.mockImplementation(async () => allowAll())
   })
 
@@ -96,6 +100,26 @@ describe('Forget Password API Route', () => {
     expect(response.status).toBe(200)
     expect(recipientKeys()).toHaveLength(1)
     expect(mockRequestPasswordReset).toHaveBeenCalledOnce()
+  })
+
+  /**
+   * Without an email provider no reset link can be delivered. The refusal comes before Better Auth
+   * looks the address up, so every address gets the same answer and none is revealed as registered.
+   */
+  it('refuses every address alike when the deployment cannot send email', async () => {
+    emailMailerMockFns.mockHasEmailService.mockReturnValue(false)
+
+    const responses = await Promise.all(
+      ['registered@example.com', 'unknown@example.com'].map((email) =>
+        POST(createMockRequest('POST', { email }))
+      )
+    )
+    const bodies = await Promise.all(responses.map((response) => response.json()))
+
+    expect(responses.map((response) => response.status)).toEqual([503, 503])
+    expect(bodies[0]).toEqual({ message: expect.stringMatching(/no email service/i) })
+    expect(bodies[1]).toEqual(bodies[0])
+    expect(mockRequestPasswordReset).not.toHaveBeenCalled()
   })
 
   it('should reject external redirectTo URL', async () => {

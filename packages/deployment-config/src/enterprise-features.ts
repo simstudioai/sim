@@ -43,6 +43,12 @@ export interface EnterpriseFeatureDefinition<K extends string = string> {
   readonly onWithBilling?: boolean
   /** Features this one requires; each is turned on whenever this one is. */
   readonly implies?: readonly K[]
+  /**
+   * Server variables the feature cannot run without. Entitlement ignores them; the
+   * deployment shape offers the feature off the hosted platform only once
+   * {@link isEnterpriseFeatureConfigured} finds every one set.
+   */
+  readonly requiresEnv?: readonly string[]
   /** What the setup wizard calls this feature. */
   readonly label: string
   /** A short qualifier the setup wizard shows next to {@link label}. */
@@ -137,13 +143,15 @@ export const ENTERPRISE_FEATURES = defineEnterpriseFeatures({
   },
   /**
    * On by default without billing: the gate was always open with billing off.
-   * Inbox still needs `COPILOT_API_KEY` to do anything; that check lives at the
-   * gate, not here.
+   * Tasks run on the Chat service and mail goes through AgentMail, so without
+   * both keys the inbox can neither receive nor answer.
    */
   inbox: {
     envVar: 'INBOX_ENABLED',
     selfHostedDefault: true,
+    requiresEnv: ['COPILOT_API_KEY', 'AGENTMAIL_API_KEY'],
     label: 'Inbox',
+    hint: 'needs COPILOT_API_KEY and AGENTMAIL_API_KEY',
     setupUnlock: true,
   },
   /** Opt-in: it discloses every member's spend. */
@@ -206,6 +214,18 @@ export const ENTERPRISE_MASTER_ENV_VAR = 'ENTERPRISE_ENABLED'
 
 /** Every feature key, in declaration order. */
 export const ENTERPRISE_FEATURE_KEYS = Object.keys(ENTERPRISE_FEATURES) as EnterpriseFeature[]
+
+/**
+ * Whether every variable in the feature's {@link EnterpriseFeatureDefinition.requiresEnv}
+ * is set to a non-blank value. Always true for a feature that requires none.
+ */
+export function isEnterpriseFeatureConfigured(
+  feature: EnterpriseFeature,
+  readEnv: (envVar: string) => string | undefined
+): boolean {
+  const required = ENTERPRISE_FEATURES[feature].requiresEnv ?? []
+  return required.every((envVar) => Boolean(readEnv(envVar)?.trim()))
+}
 
 interface ResolveEnterpriseFeaturesInput {
   /** A feature's own flag: `undefined` when unset, otherwise the operator's choice. */

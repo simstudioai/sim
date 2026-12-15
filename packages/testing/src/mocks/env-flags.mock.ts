@@ -6,7 +6,10 @@ import { vi } from 'vitest'
  * Defaults mirror the real module evaluated under the vitest environment
  * (NODE_ENV=test, no feature env vars set): `registrationMode` is `open`, and
  * only `isTest`, `isChatEnabled` (opt-out, on unless `NEXT_PUBLIC_CHAT_DISABLED`
- * is set), `isInboxEnabled`, and `isSessionPoliciesEnabled` are true. The
+ * is set), `isInboxDeploymentEntitled`, `isInboxEnabled`, and
+ * `isSessionPoliciesEnabled` are true. The one departure: the real
+ * `isInboxEnabled` also needs `COPILOT_API_KEY` and `AGENTMAIL_API_KEY`, which
+ * the mock treats as set so inbox tests need not configure them. The
  * registration booleans are not state: they derive from `registrationMode`
  * (see {@link registrationFlagAccessors}), so set the mode instead.
  */
@@ -34,6 +37,7 @@ interface EnvFlagsMockState {
   isUsageMonitoringEnabled: boolean
   isAccessControlEnabled: boolean
   isOrganizationsEnabled: boolean
+  isInboxDeploymentEntitled: boolean
   isInboxEnabled: boolean
   isSandboxDeploymentEntitled: boolean
   isSandboxesEnabled: boolean
@@ -88,6 +92,7 @@ const defaultEnvFlagsState: EnvFlagsMockState = {
   isOrganizationsEnabled: false,
   // True with billing off and no flags set: their `selfHostedDefault` is `true`
   // in ENTERPRISE_FEATURES (`@sim/deployment-config/enterprise-features`).
+  isInboxDeploymentEntitled: true,
   isInboxEnabled: true,
   isSandboxDeploymentEntitled: false,
   isSandboxesEnabled: false,

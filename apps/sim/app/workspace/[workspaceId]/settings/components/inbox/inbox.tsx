@@ -3,6 +3,7 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import {
   InboxEnableToggle,
@@ -22,6 +23,7 @@ export function Inbox() {
   const { data: config, isLoading, error } = useInboxConfig(workspaceId)
   const workspacePermissions = useUserPermissionsContext()
   const canAdmin = canMutateWorkspaceSettingsSection('inbox', workspacePermissions)
+  const { hosted } = useDeploymentShape()
 
   if (isLoading) {
     return null
@@ -42,6 +44,13 @@ export function Inbox() {
       return (
         <SettingsPanel>
           <InboxEnableToggle />
+        </SettingsPanel>
+      )
+    }
+    if (!hosted) {
+      return (
+        <SettingsPanel>
+          <SettingsEmptyState>Sim Mailer isn’t available on this deployment.</SettingsEmptyState>
         </SettingsPanel>
       )
     }

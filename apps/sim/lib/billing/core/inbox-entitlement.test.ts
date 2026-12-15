@@ -159,8 +159,25 @@ describe('Sim Mailer self-hosted overrides', () => {
     expect(mockGetWorkspaceWithOwner).not.toHaveBeenCalled()
   })
 
+  it('keeps provisioned resources on a billed deployment that is entitled but missing a key', async () => {
+    setEnvFlags({
+      isHosted: false,
+      isBillingEnabled: true,
+      isInboxDeploymentEntitled: true,
+      isInboxEnabled: false,
+    })
+
+    await expect(hasWorkspaceInboxAccess('workspace-1')).resolves.toBe(false)
+    await expect(hasWorkspaceInboxGraceAccess('workspace-1')).resolves.toBe(true)
+  })
+
   it('stops use when an operator turns inbox off without billing, but keeps its resources', async () => {
-    setEnvFlags({ isHosted: false, isBillingEnabled: false, isInboxEnabled: false })
+    setEnvFlags({
+      isHosted: false,
+      isBillingEnabled: false,
+      isInboxDeploymentEntitled: false,
+      isInboxEnabled: false,
+    })
 
     await expect(hasWorkspaceInboxAccess('workspace-1')).resolves.toBe(false)
     await expect(hasWorkspaceInboxGraceAccess('workspace-1')).resolves.toBe(true)
