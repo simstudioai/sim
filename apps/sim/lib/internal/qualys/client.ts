@@ -122,7 +122,10 @@ function retryAfterSeconds(response: Response): number | undefined {
   return undefined
 }
 
-/** The provider's own message: `SIMPLE_RETURN` text for `/api/`, a message field for JSON. */
+/**
+ * The provider's own message and code: `SIMPLE_RETURN` for `/api/`, and for the gateway the
+ * `_error` envelope Patch Management documents or a top-level message field.
+ */
 function providerMessage(body: string): { message?: string; code?: string } {
   const trimmed = body.trim()
   if (trimmed.startsWith('<')) {
@@ -139,10 +142,13 @@ function providerMessage(body: string): { message?: string; code?: string } {
   try {
     const parsed: unknown = JSON.parse(trimmed)
     if (!isRecordLike(parsed)) return {}
+    const error = isRecordLike(parsed._error) ? parsed._error : parsed
+    const code = typeof error.errorCode === 'string' ? error.errorCode : undefined
     for (const key of ['message', 'errorMessage', 'error']) {
-      const value = parsed[key]
-      if (typeof value === 'string' && value.trim()) return { message: value.trim() }
+      const value = error[key]
+      if (typeof value === 'string' && value.trim()) return { message: value.trim(), code }
     }
+    return { code }
   } catch {}
   return {}
 }
@@ -163,8 +169,9 @@ function refusalHint(status: number, service: QualysService): string {
 
 /**
  * Throws a {@link QualysOperationError} for a failed response. A rate or concurrency limit
- * (429, or 409 with Qualys's limit codes 1960 and 1965 or its wait header) becomes 429 with
- * the wait, since Qualys documents 409 for `/api/` limits and no status for the gateway's.
+ * becomes 429 with the wait: a 429, Qualys's limit codes 1960 and 1965 (documented as 409 and,
+ * once, as 400), or a 409 that names a wait. Qualys documents no status for the gateway's
+ * limits, so any other 409 stays a request error with Qualys's code and text.
  */
 async function throwForQualysResponse(
   response: Response,
@@ -185,8 +192,9 @@ async function throwForQualysResponse(
   const wait = retryAfterSeconds(response)
   const limited =
     response.status === 429 ||
-    (response.status === 409 &&
-      (code === '1960' || code === '1965' || wait !== undefined || service !== 'vmdr'))
+    code === '1960' ||
+    code === '1965' ||
+    (response.status === 409 && wait !== undefined && wait > 0)
   if (limited) {
     const concurrency = code === '1960'
     throw new QualysOperationError(

@@ -261,6 +261,44 @@ describe('executeQualysTool', () => {
     expect(body.error).toContain('code 1905')
   })
 
+  it('keeps a gateway 409 with no limit code or wait as a request error with its message', async () => {
+    mockFetch.mockImplementation(async () =>
+      Response.json(
+        {
+          _error: {
+            code: 409,
+            errorCode: '2501',
+            message: 'Another change to this job is in progress',
+          },
+        },
+        { status: 409 }
+      )
+    )
+
+    const { status, body } = await json(
+      await executeQualysTool(call('qualys_pm_get_job', { jobId: 'job-1' }))
+    )
+
+    expect(status).toBe(409)
+    expect(body.error).toContain('code 2501')
+    expect(body.error).toContain('Another change to this job is in progress')
+  })
+
+  it('does not read a zero wait header on a 409 as a rate limit', async () => {
+    mockFetch.mockImplementation(
+      async () =>
+        new Response(
+          '<SIMPLE_RETURN><RESPONSE><CODE>2003</CODE><TEXT>The EULA has not been accepted.</TEXT></RESPONSE></SIMPLE_RETURN>',
+          { status: 409, headers: { 'X-RateLimit-ToWait-Sec': '0' } }
+        )
+    )
+
+    const { status, body } = await json(await executeQualysTool(call('qualys_list_hosts')))
+
+    expect(status).toBe(409)
+    expect(body.error).toContain('code 2003')
+  })
+
   describe('report download', () => {
     async function download(body: BodyInit) {
       mockFetch.mockImplementation(async () => new Response(body))
