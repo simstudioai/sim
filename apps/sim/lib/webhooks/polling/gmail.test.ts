@@ -85,6 +85,7 @@ function context(providerConfig: Record<string, unknown>): PollWebhookContext {
     isActive: true,
     failedCount: 0,
     lastFailedAt: null,
+    disabledReason: null,
     archivedAt: null,
     createdAt: new Date('2026-10-01T00:00:00.000Z'),
     updatedAt: new Date('2026-10-01T00:00:00.000Z'),
