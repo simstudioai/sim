@@ -756,12 +756,14 @@ jobs:
       # audit read the resulting `git diff` failure as "no migrations changed" and
       # exited 0, so it had never actually run on a push build.
       # Same provider/trust split as the build jobs' checkout.
-      - name: Checkout code (mirror)
+      - &checkout-mirror-depth-2
+        name: Checkout code (mirror)
         if: (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 2
-      - name: Checkout code
+      - &checkout-plain-depth-2
+        name: Checkout code
         if: (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
@@ -832,7 +834,8 @@ jobs:
       #
       # In the merge queue the base is the merge group's `base_sha`, the target branch tip the
       # queued commit was built on, so the audits see every pull request in the group.
-      - name: Resolve base ref for diff-based audits
+      - &resolve-audit-base
+        name: Resolve base ref for diff-based audits
         id: audit_base
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
@@ -848,9 +851,6 @@ jobs:
           else
             echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
           fi
-
-      - name: Check block registry invariants
-        run: bun run apps/sim/scripts/check-block-registry.ts "${{ steps.audit_base.outputs.ref }}"
 
       # A pull request into staging checks only the files it changed; scripts/lint-changed.ts says
       # why that misses nothing and falls back to the whole tree when config changes. Pushes, merge
@@ -927,14 +927,20 @@ jobs:
     timeout-minutes: 8
 
     steps:
-      - *checkout-mirror
-      - *checkout-plain
+      - *checkout-mirror-depth-2
+      - *checkout-plain-depth-2
 
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
           provider: ${{ vars.CI_PROVIDER }}
           turbo-cache-key: turbo-cache
+
+      # Here rather than in lint, which it held up by ~12 s: it needs only the base ref.
+      - *resolve-audit-base
+
+      - name: Check block registry invariants
+        run: bun run apps/sim/scripts/check-block-registry.ts "${{ steps.audit_base.outputs.ref }}"
 
       # The docs type-check generates its content first; the restored cache keeps that incremental.
       # `*` is a full run, which type-checks docs too.
@@ -1083,6 +1089,10 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.changes.outputs.test_shards }}
           RECORD_TEST_SELECTION: 'true'
+          # Pull requests run only the app test files whose recorded dependencies changed; the merge
+          # queue and pushes run and record every test, so a missed dependency fails the queue,
+          # never staging.
+          TEST_SELECTION: ${{ github.event_name == 'pull_request' && 'affected' || 'all' }}
         run: |
           if [ "$SHARD" = 0 ]; then
             bun run test:scripts
