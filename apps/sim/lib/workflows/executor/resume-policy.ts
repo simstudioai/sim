@@ -18,6 +18,8 @@ const RESUME_ADMISSION_RETRY_MAX_MS = 60 * 60_000
 export const MAX_TRANSIENT_RESUME_ADMISSION_RETRIES = 80
 /** About 40 days of hourly retries: longer than a billing period, so the usage limit resets within it. */
 export const MAX_USAGE_LIMITED_RESUME_ADMISSION_RETRIES = 1000
+/** About 100 days of hourly retries: longer than a retired workspace is kept before archiving. */
+const MAX_WORKSPACE_RETIRED_RESUME_ADMISSION_RETRIES = 2400
 export const AUTOMATIC_RESUME_WAITING_REASON_MAX_LENGTH = 500
 
 const TRUNCATION_SUFFIX = '...'
@@ -35,9 +37,15 @@ export const RESUME_FAILED_REASON = 'The resume failed. Open the run log for det
  * - `usage_limited`: the workspace is over its usage limit, which clears on upgrade or at the next
  *   billing period, so the wait keeps retrying long enough to outlast a period.
  * - `transient`: an outage or a full queue, retried for days.
+ * - `workspace_retired`: the workspace's member left; it holds until the workspace is restored,
+ *   transferred or archived, so the wait outlasts the retired workspace's retention window.
  * - `permanent`: retrying reads the same answer, so a person must step in now.
  */
-export type AutomaticResumeFailureKind = 'usage_limited' | 'transient' | 'permanent'
+export type AutomaticResumeFailureKind =
+  | 'usage_limited'
+  | 'workspace_retired'
+  | 'transient'
+  | 'permanent'
 
 export interface AutomaticResumeWaitingMetadata {
   contextId: string
@@ -70,11 +78,13 @@ export function classifyAutomaticResumeFailure(
   ) {
     return 'usage_limited'
   }
+  if (failure.code === ADMISSION_REJECTION_CODE.WORKSPACE_RETIRED) return 'workspace_retired'
   return 'permanent'
 }
 
 const MAX_RETRIES_BY_KIND: Record<AutomaticResumeFailureKind, number> = {
   usage_limited: MAX_USAGE_LIMITED_RESUME_ADMISSION_RETRIES,
+  workspace_retired: MAX_WORKSPACE_RETIRED_RESUME_ADMISSION_RETRIES,
   transient: MAX_TRANSIENT_RESUME_ADMISSION_RETRIES,
   permanent: 0,
 }

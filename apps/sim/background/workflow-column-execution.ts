@@ -64,6 +64,7 @@ import { flattenWorkflowOutputs } from '@/lib/workflows/blocks/flatten-outputs'
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import type { DeployedWorkflowData } from '@/lib/workflows/persistence/utils'
 import { TriggerUtils } from '@/lib/workflows/triggers/triggers'
+import { isWorkspaceRetired } from '@/lib/workspaces/retirement/state'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 export type { WorkflowGroupCellPayload }
@@ -225,7 +226,7 @@ export async function terminalizeAbortedQueuedCarrierMarker(
   return true
 }
 
-/** Builds the guarded null patch used to clear a usage-blocked cell pre-stamp. */
+/** Builds the guarded null patch that clears a halted cell's pre-stamp (usage limit, retired workspace). */
 export function buildTableUsageLimitClear(args: {
   tableId: string
   rowId: string
@@ -537,6 +538,31 @@ async function runWorkflowAndWriteTerminal(
           )
           return 'cancelled'
         }
+      }
+
+      /**
+       * Nothing runs in a retired workspace, workflows and enrichments alike. The cell reverts to
+       * un-run rather than being marked failed, so it runs normally if the workspace is restored.
+       */
+      if (await isWorkspaceRetired(workspaceId)) {
+        logger.info(
+          `Workspace is retired — halting cell (table=${tableId} row=${rowId} group=${groupId})`
+        )
+        const { updateRow } = await import('@/lib/table/rows/service')
+        await updateRow(
+          buildTableUsageLimitClear({ tableId, rowId, workspaceId, groupId, executionId }),
+          table,
+          requestId
+        ).catch((err) =>
+          logger.warn(`Failed to clear cell pre-stamp in a retired workspace`, {
+            error: toError(err).message,
+          })
+        )
+        if (dispatchId) {
+          const { completeDispatchIfActive } = await import('@/lib/table/dispatcher')
+          await completeDispatchIfActive(dispatchId)
+        }
+        return 'blocked'
       }
 
       /** Pre-execution cancellation guard: a cell cancelled while it sat in the

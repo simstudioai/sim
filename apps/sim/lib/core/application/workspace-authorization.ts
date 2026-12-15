@@ -85,6 +85,11 @@ export interface WorkspaceDelegationPolicy<C extends WorkspaceAuthorizationConte
 export interface WorkspaceAuthorizationOptions<C extends WorkspaceAuthorizationContext> {
   executor?: DbOrTx
   forUpdate?: boolean
+  /**
+   * Lets the check pass in a retired workspace, for the few changes that only take access away
+   * (removing a member), which an admin must still be able to make there.
+   */
+  allowRetired?: boolean
   delegation?: WorkspaceDelegationPolicy<C>
 }
 
@@ -376,8 +381,8 @@ export async function requireCurrentHumanRole<C extends WorkspaceAuthorizationCo
   )
   requirePermission(permission, required)
   /** After the role check, so only someone who could otherwise act learns the workspace is retired. */
-  if (retired && required !== 'read') throw new WorkspaceRetiredError()
-  return retired ? 'read' : permission
+  if (retired && required !== 'read' && !options?.allowRetired) throw new WorkspaceRetiredError()
+  return retired && !options?.allowRetired ? 'read' : permission
 }
 
 /** For principals with no person to resolve a role for: a retired workspace refuses every write. */

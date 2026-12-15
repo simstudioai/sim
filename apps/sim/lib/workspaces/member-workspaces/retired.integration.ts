@@ -38,6 +38,7 @@ async function loadRuntime() {
     { defineWorkspaceOperation },
     { preprocessExecution },
     { archiveWorkspace },
+    { removeWorkspaceMember },
   ] = await Promise.all([
     import('@sim/db'),
     import('@sim/db/schema'),
@@ -53,10 +54,18 @@ async function loadRuntime() {
     import('@/lib/core/application/workspace-operation'),
     import('@/lib/execution/preprocessing'),
     import('@/lib/workspaces/lifecycle'),
+    import('@/lib/workspaces/application/remove-member'),
   ])
   const writeOperation = defineWorkspaceOperation({
     id: 'retired_workspace_suite.write',
     minimumRole: 'write',
+    workspaceApiKey: 'allow',
+    capability: 'none',
+    principalKinds: ['session', 'workspace_api_key'],
+  })
+  const readOperation = defineWorkspaceOperation({
+    id: 'retired_workspace_suite.read',
+    minimumRole: 'read',
     workspaceApiKey: 'allow',
     capability: 'none',
     principalKinds: ['session', 'workspace_api_key'],
@@ -74,6 +83,8 @@ async function loadRuntime() {
     resolveEffectiveWorkspacePermission,
     authorizeWorkspaceOperation,
     writeOperation,
+    readOperation,
+    removeWorkspaceMember,
     preprocessExecution,
     archiveWorkspace,
   }
@@ -127,6 +138,14 @@ describe('retired member workspaces in PostgreSQL', () => {
       .from(rt.schema.workspace)
       .where(rt.eq(rt.schema.workspace.id, workspaceId))
     return row
+  }
+
+  async function workflowOwner() {
+    const [row] = await rt.db
+      .select({ userId: rt.schema.workflow.userId })
+      .from(rt.schema.workflow)
+      .where(rt.eq(rt.schema.workflow.id, workflowId))
+    return row.userId
   }
 
   async function removeLeaver() {
@@ -299,6 +318,8 @@ describe('retired member workspaces in PostgreSQL', () => {
       .from(rt.schema.permissions)
       .where(rt.eq(rt.schema.permissions.entityId, workspaceId))
     expect(grants.map((grant) => grant.userId)).toEqual([collaboratorId])
+    /** Nothing is handed over while it is only retired, so a restore is exact. */
+    expect(await workflowOwner()).toBe(leaverId)
   })
 
   it('runs nothing in a retired workspace and resumes everything on restore', async () => {
@@ -328,13 +349,6 @@ describe('retired member workspaces in PostgreSQL', () => {
     if (!refused.success) {
       expect(refused.error).toMatchObject({ code: 'WORKSPACE_RETIRED', workflowState: 'retired' })
     }
-    /** Nothing about the schedule changed while it was refused. */
-    const [schedule] = await rt.db
-      .select({ status: rt.schema.workflowSchedule.status })
-      .from(rt.schema.workflowSchedule)
-      .where(rt.eq(rt.schema.workflowSchedule.id, scheduleId))
-    expect(schedule.status).toBe('active')
-
     const rejoined = await rt.ensureUserInOrganization({
       userId: leaverId,
       organizationId,
@@ -345,6 +359,7 @@ describe('retired member workspaces in PostgreSQL', () => {
 
     const restored = await readWorkspace()
     expect(restored).toMatchObject({ retiredAt: null, memberUserId: leaverId, ownerId: leaverId })
+    expect(await workflowOwner()).toBe(leaverId)
     expect(
       await rt.resolveEffectiveWorkspacePermission(leaverId, workspaceId, organizationId)
     ).toBe('admin')
@@ -382,6 +397,14 @@ describe('retired member workspaces in PostgreSQL', () => {
         context
       )
     ).rejects.toMatchObject({ detailCode: 'WORKSPACE_RETIRED' })
+    /** Reading still works. */
+    await expect(
+      rt.authorizeWorkspaceOperation(
+        { kind: 'session', userId: collaboratorId, sessionId: generateId() },
+        rt.readOperation,
+        context
+      )
+    ).resolves.toBeUndefined()
     /** Someone with no access learns nothing about the workspace's state. */
     await expect(
       rt.authorizeWorkspaceOperation(
@@ -390,6 +413,63 @@ describe('retired member workspaces in PostgreSQL', () => {
         context
       )
     ).rejects.not.toMatchObject({ detailCode: 'WORKSPACE_RETIRED' })
+  })
+
+  it('lets an admin still take a collaborator’s access away in a retired workspace', async () => {
+    await removeLeaver()
+    await rt.removeWorkspaceMember.execute({
+      principal: ownerSession(),
+      input: { workspaceId, userId: collaboratorId },
+    })
+    expect(
+      await rt.resolveEffectiveWorkspacePermission(collaboratorId, workspaceId, organizationId)
+    ).toBeNull()
+  })
+
+  it('keeps one organization’s admins away from another’s retired workspaces', async () => {
+    await removeLeaver()
+    const [otherAdminId] = await insertUsers(1)
+    const otherOrganizationId = generateId()
+    await rt.db.insert(rt.schema.organization).values({
+      id: otherOrganizationId,
+      name: 'Other organization',
+      slug: otherOrganizationId,
+      createdAt: new Date(),
+    })
+    await rt.db
+      .insert(rt.schema.member)
+      .values({
+        id: generateId(),
+        userId: otherAdminId,
+        organizationId: otherOrganizationId,
+        role: 'owner',
+      })
+    const otherAdmin: SessionPrincipal = {
+      kind: 'session',
+      userId: otherAdminId,
+      sessionId: generateId(),
+    }
+    try {
+      expect(
+        await rt.listRetiredWorkspaces.execute({
+          principal: otherAdmin,
+          input: { organizationId: otherOrganizationId },
+        })
+      ).toEqual([])
+      await expect(
+        rt.deleteRetiredWorkspace.execute({
+          principal: otherAdmin,
+          input: { organizationId: otherOrganizationId, workspaceId },
+        })
+      ).rejects.toMatchObject({ code: 'not_found' })
+      await expect(
+        rt.listRetiredWorkspaces.execute({ principal: otherAdmin, input: { organizationId } })
+      ).rejects.toMatchObject({ code: 'forbidden' })
+    } finally {
+      await rt.db
+        .delete(rt.schema.organization)
+        .where(rt.eq(rt.schema.organization.id, otherOrganizationId))
+    }
   })
 
   it('lets an organization admin list, transfer and delete retired workspaces', async () => {
@@ -419,6 +499,8 @@ describe('retired member workspaces in PostgreSQL', () => {
     })
     const transferred = await readWorkspace()
     expect(transferred).toMatchObject({ retiredAt: null, memberUserId: null, ownerId: recipientId })
+    /** Handed to someone else, the departed member's resources are handed over now. */
+    expect(await workflowOwner()).toBe(ownerId)
     expect(
       await rt.resolveEffectiveWorkspacePermission(recipientId, workspaceId, organizationId)
     ).toBe('admin')

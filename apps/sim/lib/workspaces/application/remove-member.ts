@@ -19,7 +19,10 @@ export const removeWorkspaceMember = defineAuthorizedWorkspaceUseCase({
   async execute({ principal, input, context }) {
     const actorId = requirePrincipalSubjectUserId(principal)
     if (!input.userId) throw new OrchestrationError('validation', 'User ID is required')
-    if (input.userId !== actorId) await requireCurrentHumanRole(actorId, context, 'admin')
+    /** Taking access away stays possible in a retired workspace, so an admin can still cut it off. */
+    if (input.userId !== actorId) {
+      await requireCurrentHumanRole(actorId, context, 'admin', { allowRetired: true })
+    }
     return removeWorkspaceMemberRecord(
       context.workspaceId,
       input.userId,

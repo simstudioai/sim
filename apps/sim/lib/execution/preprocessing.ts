@@ -197,8 +197,9 @@ export const RATE_LIMIT_EXCEEDED_CODE = 'RATE_LIMIT_EXCEEDED'
 
 /**
  * Whether the workflow's own state refused the run: deleted or archived, not attached to a
- * workspace, not deployed, or in a retired workspace. Produced only after a successful read (a failed read is a 5xx), and
- * these rejections write no execution log by design, so callers need not wait for one.
+ * workspace, not deployed, or in a retired workspace. Produced only after a successful read (a
+ * failed read is a 5xx), and these rejections write no execution log by design, so callers need
+ * not wait for one.
  */
 export function isWorkflowStateRejection(
   error: Pick<PreprocessExecutionError, 'workflowState'>

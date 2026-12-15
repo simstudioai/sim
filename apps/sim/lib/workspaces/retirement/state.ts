@@ -1,7 +1,8 @@
 import { db } from '@sim/db'
 import { workflow, workspace } from '@sim/db/schema'
-import { eq, type SQL, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, type SQL, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
+import { ADMISSION_REJECTION_CODE } from '@/lib/core/admission/rejection'
 import type { DbOrTx } from '@/lib/db/types'
 
 /**
@@ -13,7 +14,7 @@ import type { DbOrTx } from '@/lib/db/types'
 export const RETIRED_WORKSPACE_RETENTION_DAYS = 90
 
 /** Refusal code for work in a retired workspace; never counts toward a trigger's auto-disable. */
-export const WORKSPACE_RETIRED_CODE = 'WORKSPACE_RETIRED'
+export const WORKSPACE_RETIRED_CODE = ADMISSION_REJECTION_CODE.WORKSPACE_RETIRED
 
 export const WORKSPACE_RETIRED_MESSAGE =
   'This workspace is retired because its member left the organization. An organization admin can transfer or delete it.'
@@ -44,4 +45,25 @@ export async function isWorkspaceRetired(
     .where(eq(workspace.id, workspaceId))
     .limit(1)
   return Boolean(row?.retiredAt)
+}
+
+/** Whether this person has a retired member workspace in the organization waiting for them. */
+export async function hasRetiredMemberWorkspace(
+  executor: Pick<DbOrTx, 'select'>,
+  organizationId: string,
+  userId: string
+): Promise<boolean> {
+  const [row] = await executor
+    .select({ id: workspace.id })
+    .from(workspace)
+    .where(
+      and(
+        eq(workspace.organizationId, organizationId),
+        eq(workspace.memberUserId, userId),
+        isNotNull(workspace.retiredAt),
+        isNull(workspace.archivedAt)
+      )
+    )
+    .limit(1)
+  return Boolean(row)
 }

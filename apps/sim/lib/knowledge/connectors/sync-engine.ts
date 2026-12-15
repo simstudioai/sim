@@ -106,6 +106,7 @@ import { hardDeleteDocuments } from '@/lib/knowledge/documents/service'
 import { getRetryAfterMs, isRateLimitError } from '@/lib/knowledge/documents/utils'
 import { getCredentialTerminalRefreshError } from '@/lib/oauth/credential-service'
 import { isCredentialRevocationError } from '@/lib/oauth/refresh-error-codes'
+import { isWorkspaceRetired } from '@/lib/workspaces/retirement/state'
 import { connectorHasAuthSource, connectorUsesCredential } from '@/connectors/auth'
 import { CONNECTOR_REGISTRY } from '@/connectors/registry.server'
 import type {
@@ -1005,6 +1006,12 @@ export async function executeSync(
 
   if (!requiresConnectorIndexing(kbRows[0].isSearchIndex))
     return { ...result, skipReason: 'connector_not_syncable' }
+
+  /** Queued before its workspace retired; the cron selects none while it is retired. */
+  if (kbRows[0].workspaceId && (await isWorkspaceRetired(kbRows[0].workspaceId))) {
+    logger.info('Skipping sync: workspace is retired', { connectorId })
+    return { ...result, skipReason: 'connector_not_syncable' }
+  }
 
   const userId = kbRows[0].userId
   // Resolved once per sync and threaded into add/updateDocument so every synced

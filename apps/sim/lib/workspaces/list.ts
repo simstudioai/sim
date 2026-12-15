@@ -87,8 +87,9 @@ async function buildWorkspacesWithInviteFlags(
 
     return {
       ...presentWorkspace(workspaceDetails),
+      /** A retired workspace's owner only anchors its lifecycle, so they are not shown as owner. */
       role:
-        workspaceDetails.ownerId === userId
+        workspaceDetails.ownerId === userId && !workspaceDetails.retiredAt
           ? ('owner' as const)
           : permissionType === 'admin'
             ? ('admin' as const)
