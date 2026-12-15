@@ -87,6 +87,14 @@ export interface TransactionalCreateWorkspaceParams extends CreateWorkspaceParam
    * makes them an admin of every organization workspace.
    */
   memberWorkspace?: boolean
+  /**
+   * Created by the organization for `userId` through its API: authorized by the organization in
+   * place of the owner's role, deletable only by the organization's owners and admins.
+   */
+  organizationManaged?: {
+    externalRef: string | null
+    requestFingerprint: string
+  }
 }
 
 /**
@@ -112,6 +120,7 @@ export async function createWorkspaceWithProjectInTransaction(
     billedAccountUserId,
     governingPermissionGroupOrganizationId,
     memberWorkspace = false,
+    organizationManaged,
   }: TransactionalCreateWorkspaceParams & { projectName?: string }
 ): Promise<{ projectId: string; workspace: CreatedWorkspace }> {
   const workspaceId = generateId()
@@ -125,6 +134,7 @@ export async function createWorkspaceWithProjectInTransaction(
     observedOrganizationId,
     governingPermissionGroupOrganizationId,
     memberWorkspace,
+    organizationManaged: organizationManaged !== undefined,
   })
   const committedBilledAccountUserId =
     workspaceMode === WORKSPACE_MODE.ORGANIZATION
@@ -148,6 +158,9 @@ export async function createWorkspaceWithProjectInTransaction(
     billedAccountUserId: committedBilledAccountUserId,
     allowPersonalApiKeys: true,
     memberUserId: memberWorkspace ? userId : null,
+    managedByOrganization: organizationManaged !== undefined,
+    externalRef: organizationManaged?.externalRef ?? null,
+    externalRequestFingerprint: organizationManaged?.requestFingerprint ?? null,
     createdAt: now,
     updatedAt: now,
   })

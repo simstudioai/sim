@@ -141,6 +141,7 @@ describe('createDefaultPersonalWorkspaceInTransaction', () => {
       observedOrganizationId: null,
       governingPermissionGroupOrganizationId: null,
       memberWorkspace: false,
+      organizationManaged: false,
     })
   })
 })

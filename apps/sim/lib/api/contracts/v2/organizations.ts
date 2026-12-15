@@ -175,6 +175,82 @@ const v2CreateOrganizationInvitationBodySchema = z
   })
   .strict()
 
+const v2OrganizationWorkspaceRequestContextSchema = z
+  .object({
+    externalRef: z
+      .string()
+      .trim()
+      .min(1, 'context.externalRef cannot be empty')
+      .max(200, 'context.externalRef cannot exceed 200 characters')
+      .optional()
+      .describe(
+        'Your reference for the request this fulfils, such as an approval or ticket identifier. Unique within the organization: repeating a call with the same reference returns the workspace it created.'
+      ),
+    reason: z
+      .string()
+      .trim()
+      .max(2000, 'context.reason cannot exceed 2000 characters')
+      .optional()
+      .describe('Why the workspace is being created. Stored with the audit record.'),
+    approvedBy: z
+      .string()
+      .trim()
+      .max(320, 'context.approvedBy cannot exceed 320 characters')
+      .optional()
+      .describe(
+        'Who approved the request, as your system names them. Stored with the audit record.'
+      ),
+    evidence: z
+      .array(
+        z.string().trim().min(1).max(2048, 'Each evidence entry cannot exceed 2048 characters')
+      )
+      .max(20, 'context.evidence cannot have more than 20 entries')
+      .optional()
+      .describe('Links or notes supporting the request. Stored with the audit record.'),
+  })
+  .strict()
+  .describe('The request this workspace fulfils. Every field is optional.')
+
+const v2CreateOrganizationWorkspaceBodySchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, 'name is required')
+      .max(100, 'name cannot exceed 100 characters')
+      .describe('Workspace display name.'),
+    ownerUserId: nonEmptyIdSchema.describe(
+      'User identifier of the organization member who owns the workspace and gets admin access to it.'
+    ),
+    permissionGroupId: nonEmptyIdSchema
+      .optional()
+      .describe(
+        "Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named."
+      ),
+    context: v2OrganizationWorkspaceRequestContextSchema.optional(),
+  })
+  .strict()
+
+const v2CreatedOrganizationWorkspaceSchema = v2OrganizationWorkspaceSchema
+  .extend({
+    ownerUserId: z.string().describe('User identifier of the workspace owner.'),
+    permissionGroupId: z
+      .string()
+      .nullable()
+      .describe('Permission group that governs the workspace, or null when none was named.'),
+    externalRef: z
+      .string()
+      .nullable()
+      .describe('Your reference for the request, or null when none was given.'),
+    createdAt: v2TimestampSchema.describe('When the workspace was created.'),
+  })
+  .meta({
+    id: 'V2CreatedOrganizationWorkspace',
+    title: 'Created organization workspace',
+    description:
+      'A workspace the organization created. Only organization owners and admins can delete it.',
+  })
+
 export const v2ListOrganizationsContract = defineRouteContract({
   method: 'GET',
   path: '/api/v2/organizations',
@@ -195,6 +271,22 @@ export const v2ListOrganizationWorkspacesContract = defineRouteContract({
   query: v2ListOrganizationWorkspacesQuerySchema,
   response: { mode: 'json', schema: v2CursorListResponse(v2OrganizationWorkspaceSchema) },
 })
+export const v2CreateOrganizationWorkspaceContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/v2/organizations/[organizationId]/workspaces',
+  params: v2OrganizationParamsSchema,
+  query: noInputSchema,
+  body: v2CreateOrganizationWorkspaceBodySchema,
+  response: {
+    mode: 'json',
+    status: [201, 200],
+    schema: v2DataResponse(v2CreatedOrganizationWorkspaceSchema),
+  },
+})
+export type V2CreateOrganizationWorkspaceBody = z.output<
+  typeof v2CreateOrganizationWorkspaceBodySchema
+>
+export type V2CreatedOrganizationWorkspace = z.output<typeof v2CreatedOrganizationWorkspaceSchema>
 export const v2ListOrganizationMembersContract = defineRouteContract({
   method: 'GET',
   path: '/api/v2/organizations/[organizationId]/members',

@@ -54,6 +54,32 @@ function organizationWorkspaceCreationRoleAllowed(role: string | null | undefine
   return Boolean(role) && (!isBillingEnabled || isOrgAdminRole(role))
 }
 
+/** Member workspaces are Enterprise only; other organization workspaces need Team or Enterprise. */
+function subscriptionHoldsOrganizationWorkspaces(
+  subscription: Awaited<ReturnType<typeof getOrganizationSubscription>>,
+  { memberWorkspace }: { memberWorkspace: boolean }
+): boolean {
+  return Boolean(
+    subscription &&
+      hasUsableSubscriptionStatus(subscription.status) &&
+      (memberWorkspace
+        ? isEnterprise(subscription.plan)
+        : isTeam(subscription.plan) || isEnterprise(subscription.plan))
+  )
+}
+
+/**
+ * Whether an organization's plan lets it hold workspaces, for a preflight with a clear refusal.
+ * The creation lock checks the plan again, under the subscription row lock.
+ */
+export async function isOrganizationWorkspacePlanActive(organizationId: string): Promise<boolean> {
+  if (!isBillingEnabled) return true
+  return subscriptionHoldsOrganizationWorkspaces(
+    await getOrganizationSubscription(organizationId, { onError: 'throw' }),
+    { memberWorkspace: false }
+  )
+}
+
 export const WORKSPACE_MODE = {
   PERSONAL: 'personal',
   ORGANIZATION: 'organization',
@@ -236,6 +262,7 @@ export async function lockWorkspaceCreationContext(
     observedOrganizationId,
     governingPermissionGroupOrganizationId,
     memberWorkspace = false,
+    organizationManaged = false,
   }: {
     userId: string
     organizationId: string | null
@@ -246,6 +273,11 @@ export async function lockWorkspaceCreationContext(
      * is not checked: every member gets one, whatever their role.
      */
     memberWorkspace?: boolean
+    /**
+     * An organization administrator or key authorized this creation for `userId`, who owns the
+     * workspace, so the owner's role is not checked.
+     */
+    organizationManaged?: boolean
   }
 ): Promise<{ billedAccountUserId: string }> {
   await acquireOrganizationUserMutationLocks(tx, {
@@ -265,7 +297,9 @@ export async function lockWorkspaceCreationContext(
     if (isBillingEnabled) {
       if (
         !currentMembership ||
-        (!memberWorkspace && !organizationWorkspaceCreationRoleAllowed(currentMembership.role))
+        (!memberWorkspace &&
+          !organizationManaged &&
+          !organizationWorkspaceCreationRoleAllowed(currentMembership.role))
       ) {
         throw new WorkspaceCreationContextChangedError()
       }
@@ -274,14 +308,7 @@ export async function lockWorkspaceCreationContext(
         onError: 'throw',
         forUpdate: true,
       })
-      if (
-        !currentSubscription ||
-        !hasUsableSubscriptionStatus(currentSubscription.status) ||
-        /** Member workspaces are Enterprise only; other organization workspaces need Team or Enterprise. */
-        (memberWorkspace
-          ? !isEnterprise(currentSubscription.plan)
-          : !isTeam(currentSubscription.plan) && !isEnterprise(currentSubscription.plan))
-      ) {
+      if (!subscriptionHoldsOrganizationWorkspaces(currentSubscription, { memberWorkspace })) {
         throw new WorkspaceCreationContextChangedError()
       }
     }

@@ -7,6 +7,7 @@ import {
 } from '@/lib/api/contracts/v2/openapi/shared'
 import {
   v2CreateOrganizationInvitationContract,
+  v2CreateOrganizationWorkspaceContract,
   v2GetOrganizationContract,
   v2GetOrganizationInvitationContract,
   v2GetSearchSourcePermissionsContract,
@@ -244,6 +245,68 @@ export const organizationOpenApiRoutes = [
         'List organization workspaces response',
         'A page of active workspaces owned by the organization.',
         [{ data: [{ id: 'workspace-123', name: 'Engineering' }], nextCursor: null }]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2CreateOrganizationWorkspaceContract,
+    {
+      applicationOperation: organizationOperations.createWorkspace,
+      operationId: 'createOrganizationWorkspace',
+      summary: 'Create organization workspace',
+      description: `Create a team workspace for the organization, owned by one of its members, who gets admin access to it. Optionally name a permission group to govern it (Enterprise plan; the default group cannot be named). The workspace, its owner's access, its group and the audit record are created together. The organization's own workspace-creation restriction does not apply, and only organization owners and Admins can delete the workspace. Pass \`context.externalRef\` to make the call safe to repeat: the same reference with the same body returns the workspace already created with \`200\`; a different body, or a reference whose workspace was deleted, returns \`409\`. Requires organization Admin access, or an organization API key with \`workspaces:create\`, and a Team or Enterprise plan. ${WORKSPACE_API_KEY_DENIED}`,
+      tags: ['Organizations'],
+      errors: RESOURCE_CONFLICT_ERRORS,
+      success: {
+        description:
+          'The workspace: `201` when created, `200` when the call repeated an earlier one with the same `context.externalRef`.',
+        headers: RATE_LIMIT_HEADERS,
+      },
+    },
+    {
+      params: documentedSchema(
+        v2CreateOrganizationWorkspaceContract.params,
+        'CreateOrganizationWorkspaceParams',
+        'Create organization workspace parameters',
+        'Organization identifier.'
+      ),
+      query: v2CreateOrganizationWorkspaceContract.query,
+      body: documentedSchema(
+        v2CreateOrganizationWorkspaceContract.body,
+        'CreateOrganizationWorkspaceBody',
+        'Create organization workspace body',
+        'Workspace name, owner, optional permission group and the request it fulfils.',
+        [
+          {
+            name: 'Finance analytics',
+            ownerUserId: 'user-123',
+            permissionGroupId: 'group-123',
+            context: {
+              externalRef: 'REQ-4821',
+              reason: 'Quarter-end reporting workflows',
+              approvedBy: 'jane.doe@example.com',
+              evidence: ['https://example.com/requests/4821'],
+            },
+          },
+        ]
+      ),
+      response: documentedSchema(
+        v2CreateOrganizationWorkspaceContract.response.schema,
+        'CreateOrganizationWorkspaceResponse',
+        'Create organization workspace response',
+        'The created workspace.',
+        [
+          {
+            data: {
+              id: 'workspace-123',
+              name: 'Finance analytics',
+              ownerUserId: 'user-123',
+              permissionGroupId: 'group-123',
+              externalRef: 'REQ-4821',
+              createdAt: TIMESTAMP,
+            },
+          },
+        ]
       ),
     }
   ),
