@@ -4603,6 +4603,54 @@ sim organizations invitations revoke <invitationId> [options]
 
 API request and response schemas: [revokeOrganizationInvitation](/api-reference/organizations/revokeOrganizationInvitation).
 
+### sim organizations workspaces create
+
+Create organization workspace (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces create [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--name <value>` | Yes | Workspace display name. |
+| `--owner-user-id <value>` | Yes | User identifier of the organization member who owns the workspace and gets admin access to it. |
+| `--permission-group-id <value>` | No | Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named. |
+| `--context <json\|@file>` | No | The request this workspace fulfils. Every field is optional. (JSON, or @path / @- to read a file or stdin). |
+
+</CommandTable>
+
+API request and response schemas: [createOrganizationWorkspace](/api-reference/organizations/createOrganizationWorkspace).
+
+### sim organizations workspaces list [#sim-organizations-workspaces]
+
+List organization workspaces (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces list [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--search <value>` | No | Case-insensitive substring match against the workspace name. |
+| `--sort-by <value>` | No | Field used to sort the result. Do not rely on case-insensitive ordering when sorting by `name`. Defaults to "name". Accepted values: `name`, `id`. |
+| `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
+| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `0`. |
+
+</CommandTable>
+
+API request and response schemas: [listOrganizationWorkspaces](/api-reference/organizations/listOrganizationWorkspaces).
+
 ### sim organizations sso providers delete
 
 Delete SSO provider (OAuth login or personal API key required)
@@ -5080,30 +5128,6 @@ sim organizations list [options]
 </CommandTable>
 
 API request and response schemas: [listOrganizations](/api-reference/organizations/listOrganizations).
-
-### sim organizations workspaces
-
-List organization workspaces (OAuth login or personal API key required)
-
-```bash
-sim organizations workspaces [options]
-```
-
-**Options**
-
-<CommandTable>
-
-| Option | Required | Description |
-| --- | --- | --- |
-| `--organization <value>` | Yes | Organization identifier. |
-| `--search <value>` | No | Case-insensitive substring match against the workspace name. |
-| `--sort-by <value>` | No | Field used to sort the result. Do not rely on case-insensitive ordering when sorting by `name`. Defaults to "name". Accepted values: `name`, `id`. |
-| `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
-| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `0`. |
-
-</CommandTable>
-
-API request and response schemas: [listOrganizationWorkspaces](/api-reference/organizations/listOrganizationWorkspaces).
 
 ## sim permission-groups
 

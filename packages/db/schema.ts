@@ -1721,7 +1721,7 @@ export const apiKey = pgTable(
 )
 
 /** Scopes an organization API key may be granted; each operation that admits keys adds its own. */
-export type OrganizationApiKeyScope = 'org-members:read'
+export type OrganizationApiKeyScope = 'org-members:read' | 'workspaces:create'
 
 /**
  * An API key the organization owns, for its own automation.
@@ -3104,6 +3104,21 @@ export const workspace = pgTable(
      * off, so restoring changes nothing else.
      */
     retiredAt: timestamp('retired_at'),
+    /**
+     * Created by the organization through `POST /api/v2/organizations/{id}/workspaces`: only the
+     * organization's owners and admins can delete it, not its owner. Cleared when the workspace
+     * changes organization.
+     */
+    managedByOrganization: boolean('managed_by_organization').notNull().default(false),
+    /**
+     * The caller's own reference for the request that created this workspace (an approval or
+     * ticket id), unique within the organization so a repeated request returns this workspace.
+     * Kept after the workspace is deleted, so the organization never reuses a reference; cleared
+     * when the workspace leaves the organization.
+     */
+    externalRef: text('external_ref'),
+    /** Hash of the creating request, telling a repeat of it from a different request reusing `externalRef`. */
+    externalRequestFingerprint: text('external_request_fingerprint'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -3142,6 +3157,11 @@ export const workspace = pgTable(
     memberUserIdIdx: index('workspace_member_user_id_idx')
       .on(table.memberUserId)
       .where(sql`${table.memberUserId} IS NOT NULL`)
+      .concurrently(),
+    /** One workspace per request reference in an organization, deleted ones included. */
+    externalRefUnique: uniqueIndex('workspace_organization_external_ref_unique')
+      .on(table.organizationId, table.externalRef)
+      .where(sql`${table.externalRef} IS NOT NULL`)
       .concurrently(),
     /** The daily sweep that archives workspaces retired past the retention window. */
     retiredAtIdx: index('workspace_retired_at_idx')

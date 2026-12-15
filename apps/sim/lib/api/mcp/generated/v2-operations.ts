@@ -168,6 +168,7 @@ import {
 } from '@/lib/api/contracts/v2/organization-usage'
 import {
   v2CreateOrganizationInvitationContract,
+  v2CreateOrganizationWorkspaceContract,
   v2GetOrganizationContract,
   v2GetOrganizationInvitationContract,
   v2GetSearchSourcePermissionsContract,
@@ -869,6 +870,17 @@ export const V2_MCP_OPERATIONS = {
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/invitations/route').then(
+        (route) => route.POST
+      ),
+  },
+  createOrganizationWorkspace: {
+    contract: v2CreateOrganizationWorkspaceContract,
+    summary: 'Create organization workspace',
+    description:
+      "Create a team workspace for the organization, owned by one of its members, who gets admin access to it. Optionally name a permission group to govern it (Enterprise plan; the default group cannot be named). The workspace, its owner's access, its group and the audit record are created together. The organization's own workspace-creation restriction does not apply, and only organization owners and Admins can delete the workspace. Pass `context.externalRef` to make the call safe to repeat: the same reference with the same body returns the workspace already created, as it is now, with `200`; a different body, or a reference whose workspace was deleted, returns `409`. Requires organization Admin access, or an organization API key with `workspaces:create`, and a Team or Enterprise plan. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/workspaces/route').then(
         (route) => route.POST
       ),
   },

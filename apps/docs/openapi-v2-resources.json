@@ -9170,6 +9170,166 @@
             "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
+      },
+      "post": {
+        "operationId": "createOrganizationWorkspace",
+        "summary": "Create organization workspace",
+        "description": "Create a team workspace for the organization, owned by one of its members, who gets admin access to it. Optionally name a permission group to govern it (Enterprise plan; the default group cannot be named). The workspace, its owner's access, its group and the audit record are created together. The organization's own workspace-creation restriction does not apply, and only organization owners and Admins can delete the workspace. Pass `context.externalRef` to make the call safe to repeat: the same reference with the same body returns the workspace already created, as it is now, with `200`; a different body, or a reference whose workspace was deleted, returns `409`. Requires organization Admin access, or an organization API key with `workspaces:create`, and a Team or Enterprise plan. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "organizations.workspaces.create",
+        "x-oauth-scope": "api:write",
+        "tags": ["Organizations"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "description": "Organization identifier.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Organization identifier."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Workspace name, owner, optional permission group and the request it fulfils.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrganizationWorkspaceBody"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "name": "Finance analytics",
+                    "ownerUserId": "user-123",
+                    "permissionGroupId": "group-123",
+                    "context": {
+                      "externalRef": "REQ-4821",
+                      "reason": "Quarter-end reporting workflows",
+                      "approvedBy": "jane.doe@example.com",
+                      "evidence": ["https://example.com/requests/4821"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The workspace: `201` when created, `200` when the call repeated an earlier one with the same `context.externalRef`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateOrganizationWorkspaceResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "workspace-123",
+                        "name": "Finance analytics",
+                        "ownerUserId": "user-123",
+                        "permissionGroupId": "group-123",
+                        "externalRef": "REQ-4821",
+                        "createdAt": "2026-06-01T09:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The workspace: `201` when created, `200` when the call repeated an earlier one with the same `context.externalRef`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateOrganizationWorkspaceResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "workspace-123",
+                        "name": "Finance analytics",
+                        "ownerUserId": "user-123",
+                        "permissionGroupId": "group-123",
+                        "externalRef": "REQ-4821",
+                        "createdAt": "2026-06-01T09:00:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
       }
     },
     "/api/v2/organizations/{organizationId}/members": {
@@ -25730,6 +25890,151 @@
               }
             ],
             "nextCursor": null
+          }
+        ]
+      },
+      "V2CreatedOrganizationWorkspace": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Workspace identifier."
+          },
+          "name": {
+            "type": "string",
+            "description": "Workspace display name."
+          },
+          "ownerUserId": {
+            "type": "string",
+            "description": "User identifier of the workspace owner."
+          },
+          "permissionGroupId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Permission group that governs the workspace, or null when none was named."
+          },
+          "externalRef": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your reference for the request, or null when none was given."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "When the workspace was created."
+          }
+        },
+        "required": ["id", "name", "ownerUserId", "permissionGroupId", "externalRef", "createdAt"],
+        "additionalProperties": false,
+        "title": "Created organization workspace",
+        "description": "A workspace the organization created. Only organization owners and admins can delete it."
+      },
+      "CreateOrganizationWorkspaceResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2CreatedOrganizationWorkspace"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Create organization workspace response",
+        "description": "The created workspace.",
+        "examples": [
+          {
+            "data": {
+              "id": "workspace-123",
+              "name": "Finance analytics",
+              "ownerUserId": "user-123",
+              "permissionGroupId": "group-123",
+              "externalRef": "REQ-4821",
+              "createdAt": "2026-06-01T09:00:00.000Z"
+            }
+          }
+        ]
+      },
+      "CreateOrganizationWorkspaceBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Workspace display name."
+          },
+          "ownerUserId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "User identifier of the organization member who owns the workspace and gets admin access to it."
+          },
+          "permissionGroupId": {
+            "description": "Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named.",
+            "type": "string",
+            "minLength": 1
+          },
+          "context": {
+            "type": "object",
+            "properties": {
+              "externalRef": {
+                "description": "Your reference for the request this fulfils, such as an approval or ticket identifier. Unique within the organization: repeating a call with the same reference and the same body returns the workspace it created; a different body, or a reference whose workspace was deleted, returns 409.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "reason": {
+                "description": "Why the workspace is being created. Stored with the audit record.",
+                "type": "string",
+                "maxLength": 2000
+              },
+              "approvedBy": {
+                "description": "Who approved the request, as your system names them. Stored with the audit record.",
+                "type": "string",
+                "maxLength": 320
+              },
+              "evidence": {
+                "description": "Links or notes supporting the request. Stored with the audit record.",
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "additionalProperties": false,
+            "description": "The request this workspace fulfils. Every field is optional."
+          }
+        },
+        "required": ["name", "ownerUserId"],
+        "additionalProperties": false,
+        "title": "Create organization workspace body",
+        "description": "Workspace name, owner, optional permission group and the request it fulfils.",
+        "examples": [
+          {
+            "name": "Finance analytics",
+            "ownerUserId": "user-123",
+            "permissionGroupId": "group-123",
+            "context": {
+              "externalRef": "REQ-4821",
+              "reason": "Quarter-end reporting workflows",
+              "approvedBy": "jane.doe@example.com",
+              "evidence": ["https://example.com/requests/4821"]
+            }
           }
         ]
       },

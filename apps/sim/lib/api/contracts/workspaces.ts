@@ -38,6 +38,8 @@ export const workspaceSchema = z.object({
   archivedAt: z.string().datetime().nullable().optional(),
   organizationAssignedAt: z.string().datetime().nullable().optional(),
   forkSyncNewWorkflowsExcluded: z.boolean().optional(),
+  /** Created by the organization through its API: only organization owners and admins delete it. */
+  managedByOrganization: z.boolean().optional(),
   createdAt: z.string().datetime().optional(),
   updatedAt: z.string().datetime().optional(),
   inviteMembersEnabled: z.boolean().optional(),

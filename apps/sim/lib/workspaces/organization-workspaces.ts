@@ -540,7 +540,7 @@ export async function detachOrganizationWorkspacesTx(
   }
 
   /**
-   * A detached workspace is no longer retired (see `memberMarkerResets`), so a retired member
+   * A detached workspace is no longer retired (see `organizationMarkerResets`), so a retired member
    * workspace hands over what its departed member left first. With no one to hand it to, the
    * detach is refused rather than reviving the workspace with the departed member's resources.
    */

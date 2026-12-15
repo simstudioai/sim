@@ -54,6 +54,32 @@ function organizationWorkspaceCreationRoleAllowed(role: string | null | undefine
   return Boolean(role) && (!isBillingEnabled || isOrgAdminRole(role))
 }
 
+/** Member workspaces are Enterprise only; other organization workspaces need Team or Enterprise. */
+function subscriptionHoldsOrganizationWorkspaces(
+  subscription: Awaited<ReturnType<typeof getOrganizationSubscription>>,
+  { memberWorkspace }: { memberWorkspace: boolean }
+): boolean {
+  return Boolean(
+    subscription &&
+      hasUsableSubscriptionStatus(subscription.status) &&
+      (memberWorkspace
+        ? isEnterprise(subscription.plan)
+        : isTeam(subscription.plan) || isEnterprise(subscription.plan))
+  )
+}
+
+/**
+ * Whether an organization's plan lets it hold workspaces, for a preflight with a clear refusal.
+ * The creation lock checks the plan again, under the subscription row lock.
+ */
+export async function isOrganizationWorkspacePlanActive(organizationId: string): Promise<boolean> {
+  if (!isBillingEnabled) return true
+  return subscriptionHoldsOrganizationWorkspaces(
+    await getOrganizationSubscription(organizationId, { onError: 'throw' }),
+    { memberWorkspace: false }
+  )
+}
+
 export const WORKSPACE_MODE = {
   PERSONAL: 'personal',
   ORGANIZATION: 'organization',
@@ -235,17 +261,18 @@ export async function lockWorkspaceCreationContext(
     organizationId,
     observedOrganizationId,
     governingPermissionGroupOrganizationId,
-    memberWorkspace = false,
+    grant,
   }: {
     userId: string
     organizationId: string | null
     observedOrganizationId: string | null
     governingPermissionGroupOrganizationId: string | null
     /**
-     * The organization's member-workspace setting authorizes this creation, so the member's role
-     * is not checked: every member gets one, whatever their role.
+     * The organization authorizes this creation, so the member's role is not checked: `member` is
+     * the member workspace its setting gives every member, `managed` one it created through its
+     * API.
      */
-    memberWorkspace?: boolean
+    grant?: 'member' | 'managed'
   }
 ): Promise<{ billedAccountUserId: string }> {
   await acquireOrganizationUserMutationLocks(tx, {
@@ -265,7 +292,7 @@ export async function lockWorkspaceCreationContext(
     if (isBillingEnabled) {
       if (
         !currentMembership ||
-        (!memberWorkspace && !organizationWorkspaceCreationRoleAllowed(currentMembership.role))
+        (!grant && !organizationWorkspaceCreationRoleAllowed(currentMembership.role))
       ) {
         throw new WorkspaceCreationContextChangedError()
       }
@@ -275,18 +302,15 @@ export async function lockWorkspaceCreationContext(
         forUpdate: true,
       })
       if (
-        !currentSubscription ||
-        !hasUsableSubscriptionStatus(currentSubscription.status) ||
-        /** Member workspaces are Enterprise only; other organization workspaces need Team or Enterprise. */
-        (memberWorkspace
-          ? !isEnterprise(currentSubscription.plan)
-          : !isTeam(currentSubscription.plan) && !isEnterprise(currentSubscription.plan))
+        !subscriptionHoldsOrganizationWorkspaces(currentSubscription, {
+          memberWorkspace: grant === 'member',
+        })
       ) {
         throw new WorkspaceCreationContextChangedError()
       }
     }
 
-    if (memberWorkspace) {
+    if (grant === 'member') {
       const [settings] = await tx
         .select({ enabled: organization.memberWorkspacesEnabled })
         .from(organization)

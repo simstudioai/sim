@@ -373,10 +373,12 @@ async function setStoragePayerUsagesBatch(
 }
 
 /**
- * A workspace that changes organization stops being its member's member workspace, and is no
- * longer retired there. Every organization move and detach changes the payer through this batch.
+ * A workspace that changes organization stops being its member's member workspace, is no longer
+ * retired there, and is no longer managed by the organization it left or tied to that
+ * organization's request reference. Every organization move and detach changes the payer through
+ * this batch.
  */
-function memberMarkerResets(movedOrganization: Array<{ workspaceId: string }>) {
+function organizationMarkerResets(movedOrganization: Array<{ workspaceId: string }>) {
   if (movedOrganization.length === 0) return {}
   const moved = sql`${workspace.id} IN (${sql.join(
     movedOrganization.map((update) => sql`${update.workspaceId}`),
@@ -385,6 +387,9 @@ function memberMarkerResets(movedOrganization: Array<{ workspaceId: string }>) {
   return {
     memberUserId: sql`CASE WHEN ${moved} THEN NULL ELSE ${workspace.memberUserId} END`,
     retiredAt: sql`CASE WHEN ${moved} THEN NULL ELSE ${workspace.retiredAt} END`,
+    managedByOrganization: sql`CASE WHEN ${moved} THEN false ELSE ${workspace.managedByOrganization} END`,
+    externalRef: sql`CASE WHEN ${moved} THEN NULL ELSE ${workspace.externalRef} END`,
+    externalRequestFingerprint: sql`CASE WHEN ${moved} THEN NULL ELSE ${workspace.externalRequestFingerprint} END`,
   }
 }
 
@@ -495,7 +500,7 @@ async function changeWorkspaceStoragePayers(
         ),
         sql.raw(' ')
       )} ELSE ${workspace.storageUsedBytes} END`,
-      ...memberMarkerResets(
+      ...organizationMarkerResets(
         workspaceUpdates.filter(
           (update) =>
             workspaceById.get(update.workspaceId)?.organizationId !== update.organizationId
