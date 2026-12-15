@@ -115,6 +115,7 @@ const AuditAction = {
   CONNECTOR_UPDATED: 'connector.updated',
   CONNECTOR_DELETED: 'connector.deleted',
   CONNECTOR_SYNCED: 'connector.synced',
+  GLEAN_IMPORT_STARTED: 'glean_import.started',
   KNOWLEDGE_BASE_CREATED: 'knowledge_base.created',
   KNOWLEDGE_BASE_UPDATED: 'knowledge_base.updated',
   KNOWLEDGE_BASE_DELETED: 'knowledge_base.deleted',

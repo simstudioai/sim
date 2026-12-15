@@ -1,0 +1,76 @@
+import { AuditAction, AuditResourceType } from '@sim/audit'
+import type { CursorKey } from '@/lib/api/list-query'
+import {
+  defineAuthorizedOrganizationUseCase,
+  type OrganizationUseCaseContext,
+} from '@/lib/core/application/authorized-organization-use-case'
+import {
+  type GleanAdoptionState,
+  listAdoptionMembers,
+  readAdoption,
+  remindMembers,
+} from '@/lib/glean/import/adoption'
+import { type OrganizationInput, requireEnabled } from '@/lib/glean/import/application/inputs'
+import { gleanImportOperations } from '@/lib/glean/import/application/operations'
+import { readSettings, saveSettings } from '@/lib/glean/import/settings'
+import { gleanImportWiring } from '@/lib/glean/import/wiring'
+
+export const getGleanImportSettings = defineAuthorizedOrganizationUseCase({
+  operation: gleanImportOperations.readSettings,
+  authorizeResource: requireEnabled,
+  async execute({ input }: OrganizationUseCaseContext<OrganizationInput>) {
+    const [registered, settings] = await Promise.all([
+      gleanImportWiring.source.isRegistered(input.organizationId),
+      readSettings(input.organizationId),
+    ])
+    return { registered, settings }
+  },
+})
+
+interface SettingsInput extends OrganizationInput {
+  shutoffAt?: Date
+  paused?: boolean
+}
+
+export const updateGleanImportSettings = defineAuthorizedOrganizationUseCase({
+  operation: gleanImportOperations.updateSettings,
+  authorizeResource: requireEnabled,
+  async execute({ input, context }: OrganizationUseCaseContext<SettingsInput>) {
+    const { organizationId, shutoffAt, paused } = input
+    const settings = await saveSettings(organizationId, context.userId, { shutoffAt, paused })
+    return { registered: await gleanImportWiring.source.isRegistered(organizationId), settings }
+  },
+  projectAudit: ({ input: { organizationId, shutoffAt, paused } }) => ({
+    action: AuditAction.ORGANIZATION_UPDATED,
+    resourceType: AuditResourceType.ORGANIZATION,
+    resourceId: organizationId,
+    description: 'Updated the import from Glean',
+    metadata: { changes: { shutoffAt: shutoffAt?.toISOString(), paused } },
+  }),
+})
+
+export const getGleanImportAdoption = defineAuthorizedOrganizationUseCase({
+  operation: gleanImportOperations.readAdoption,
+  authorizeResource: requireEnabled,
+  execute: ({ input }: OrganizationUseCaseContext<OrganizationInput>) =>
+    readAdoption(input.organizationId),
+})
+
+interface MembersInput extends OrganizationInput {
+  state?: GleanAdoptionState
+  cursorKeys?: CursorKey[]
+}
+
+export const listGleanImportAdoptionMembers = defineAuthorizedOrganizationUseCase({
+  operation: gleanImportOperations.readAdoption,
+  authorizeResource: requireEnabled,
+  execute: ({ input }: OrganizationUseCaseContext<MembersInput>) =>
+    listAdoptionMembers(input.organizationId, input),
+})
+
+export const remindGleanImportMembers = defineAuthorizedOrganizationUseCase({
+  operation: gleanImportOperations.remind,
+  authorizeResource: requireEnabled,
+  execute: ({ input }: OrganizationUseCaseContext<OrganizationInput & { userIds: string[] }>) =>
+    remindMembers(input.organizationId, input.userIds),
+})

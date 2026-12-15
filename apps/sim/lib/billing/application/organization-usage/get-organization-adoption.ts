@@ -17,6 +17,7 @@ import {
   readAdoptionSummary,
 } from '@/lib/billing/core/organization-adoption'
 import { resolveUsageAnalyticsWindow, usageWindowBounds } from '@/lib/billing/core/usage-analytics'
+import { readAdoptionOf } from '@/lib/glean/import/adoption'
 
 type AdoptionWindowInput = Omit<OrganizationUsageSummaryInput, 'workspaceId'>
 
@@ -65,8 +66,14 @@ export const exportOrganizationAdoption = defineAuthorizedOrganizationUsageUseCa
       limit: ADOPTION_EXPORT_MAX_ROWS + 1,
       offset: 0,
     })
+    const exported = rows.slice(0, ADOPTION_EXPORT_MAX_ROWS)
     return {
-      rows: rows.slice(0, ADOPTION_EXPORT_MAX_ROWS),
+      rows: exported,
+      /** Null where the organization has no import from Glean, and the export says nothing of it. */
+      gleanImports: await readAdoptionOf(
+        context.organizationId,
+        exported.map(({ userId }) => userId)
+      ),
       truncated: rows.length > ADOPTION_EXPORT_MAX_ROWS,
     }
   },

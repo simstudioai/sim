@@ -65,6 +65,7 @@ import { revokeWorkspaceCredentialMembershipsTx } from '@/lib/credentials/access
 import { acquireAdvisoryXactLock, acquireAdvisoryXactLocks } from '@/lib/db/advisory-locks'
 import { isRetryableTransactionError } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { stopMemberGleanImport } from '@/lib/glean/import/membership'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { removeMemberMeetings } from '@/lib/meetings/membership'
 import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
@@ -1272,6 +1273,10 @@ export async function transferUserBetweenOrganizations(
           organizationId: params.sourceOrganizationId,
           userId: params.userId,
         })
+        await stopMemberGleanImport(tx, {
+          organizationId: params.sourceOrganizationId,
+          userId: params.userId,
+        })
 
         const cancelledInvitations = invitationIds.length
           ? await tx
@@ -1500,6 +1505,7 @@ export async function removeUserFromOrganization(
         }
         await enqueueMemoryCleanup(tx, [{ kind: 'organization_member', organizationId, userId }])
         await removeMemberMeetings(tx, { organizationId, userId })
+        await stopMemberGleanImport(tx, { organizationId, userId })
 
         if (!skipBillingLogic) {
           await enqueueOutboxEvent(tx, MEMBER_BILLING_RECONCILIATION_EVENT_TYPE, {

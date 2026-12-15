@@ -697,6 +697,8 @@ export async function commitFileCreateInTx(
     owner: EditableFileOwner
     staged: StagedFileContent
     userId: string
+    /** The file's name where it is decided after the bytes were staged; theirs by default. */
+    name?: string
     folderId?: string | null
     folderPath?: string
     exactName?: boolean
@@ -734,13 +736,15 @@ export async function commitFileCreateInTx(
       .limit(1)
     return Boolean(row)
   }
-  let name = args.staged.name
+  const requestedName =
+    args.name === undefined ? args.staged.name : normalizeWorkspaceFileItemName(args.name, 'File')
+  let name = requestedName
   if (await exists(name)) {
     if (args.exactName) throw new FileConflictError(name)
     let suffix = 1
     do {
       name = withCopySuffix(
-        args.staged.name,
+        requestedName,
         suffix <= MAX_NUMBERED_COPY_SUFFIX ? suffix : generateShortId(8)
       )
       suffix += 1

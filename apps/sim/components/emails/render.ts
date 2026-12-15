@@ -34,6 +34,7 @@ import {
 import {
   ConnectionNeedsReconnectEmail,
   DeprecatedModelEmail,
+  GleanImportNoticeEmail,
   MeetingSharedEmail,
   PermissionAccessRequestEmail,
   ScheduleDisabledEmail,
@@ -187,6 +188,15 @@ export async function renderMeetingSharedEmail(params: {
   meetingLink: string
 }): Promise<string> {
   return await render(MeetingSharedEmail(params))
+}
+
+export async function renderGleanImportNoticeEmail(params: {
+  kind: 'reminder' | 'registration_rejected'
+  organizationName: string
+  shutoffAt: Date
+  link: string
+}): Promise<string> {
+  return await render(GleanImportNoticeEmail(params))
 }
 
 export async function renderScheduleDisabledEmail(params: {

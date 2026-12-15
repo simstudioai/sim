@@ -1,0 +1,61 @@
+import { gleanImportItem, gleanImportRun } from '@sim/db/schema'
+import { and, eq, inArray, isNotNull, not, or, type SQL, sql } from 'drizzle-orm'
+import {
+  GLEAN_FAIL_REASONS,
+  GLEAN_WAIT_REASONS,
+  type GleanImportItemFilter,
+} from '@/lib/glean/import/ledger'
+
+/**
+ * What an item's record means, for every query that asks. An imported item keeps its status when a
+ * later update fails or has to wait, so only its reason tells.
+ */
+
+/** Its last attempt failed. */
+export const itemFailed = sql<boolean>`(${or(
+  eq(gleanImportItem.status, 'failed'),
+  and(
+    eq(gleanImportItem.status, 'imported'),
+    inArray(gleanImportItem.reason, [...GLEAN_FAIL_REASONS])
+  )
+)}) IS TRUE`
+
+/** Its last attempt has to be made again later. */
+export const itemWaiting = sql<boolean>`(${or(
+  eq(gleanImportItem.status, 'waiting'),
+  and(
+    eq(gleanImportItem.status, 'imported'),
+    inArray(gleanImportItem.reason, [...GLEAN_WAIT_REASONS])
+  )
+)}) IS TRUE`
+
+/** It has a Sim object, whatever happened to it later. */
+export const itemHasObject = isNotNull(gleanImportItem.simObjectId)
+
+/** It is in Sim and nothing is owed on it. */
+export const itemUpToDate = and(
+  eq(gleanImportItem.status, 'imported'),
+  not(itemFailed),
+  not(itemWaiting)
+)
+
+/** Literal, as in the partial index it has to match. */
+export const itemPending = sql`${gleanImportItem.pending}`
+
+/** Literal, as in the partial index it has to match. */
+export const runUnfinished = sql`${gleanImportRun.status} IN ('queued', 'running', 'paused')`
+
+export function itemMatches(filter: GleanImportItemFilter): SQL | undefined {
+  switch (filter) {
+    case 'imported':
+      return itemHasObject
+    case 'failed':
+      return itemFailed
+    case 'waiting':
+      return itemWaiting
+    case 'skipped':
+      return eq(gleanImportItem.status, 'skipped')
+    case 'deleted_in_sim':
+      return eq(gleanImportItem.status, 'deleted_in_sim')
+  }
+}
