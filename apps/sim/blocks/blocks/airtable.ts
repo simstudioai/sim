@@ -1,9 +1,15 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { AirtableIcon } from '@/components/icons'
-import { getScopesForService } from '@/lib/oauth/utils'
+import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, toolCallArg } from '@/blocks/utils'
+import {
+  blockFieldOrToolArg,
+  mapperOperation,
+  parseOptionalBooleanInput,
+  toolCallArg,
+} from '@/blocks/utils'
+import { parseJsonParam } from '@/tools/shared/json-param'
 import { getTrigger } from '@/triggers'
 
 /** Canonical account pair — an advanced-mode card only fills `manualCredential`. */
@@ -19,7 +25,7 @@ export const AirtableBlock: BlockConfig = {
   description: 'Read, create, and update Airtable',
   authMode: AuthMode.OAuth,
   longDescription:
-    'List bases, list tables (with schema), and create, get, list, update, upsert, or delete records. Use trigger mode to start a workflow when a record is created, updated, or deleted in an Airtable table.',
+    'List bases, list tables (with schema), and create, get, list, update, upsert, or delete records. List and add record comments, and create or update tables and fields. Use trigger mode to start a workflow when a record is created, updated, or deleted in an Airtable table.',
   docsLink: 'https://docs.sim.ai/integrations/airtable',
   category: 'tools',
   integrationType: IntegrationType.Databases,
@@ -65,6 +71,27 @@ export const AirtableBlock: BlockConfig = {
           { text: 'Delete records', field: 'recordIds', core: true },
           { text: 'from', field: TABLE_FIELD, core: true },
         ],
+        listComments: [
+          { text: 'List comments on record', field: 'recordId', core: true },
+          { text: 'in', field: TABLE_FIELD, core: true },
+        ],
+        createComment: [
+          { text: 'Comment on record', field: 'recordId', core: true },
+          { text: 'in', field: TABLE_FIELD, core: true },
+        ],
+        createTable: [
+          { text: 'Create table', field: 'tableName', core: true },
+          { text: 'in', field: BASE_FIELD, core: true },
+        ],
+        updateTable: [{ text: 'Update table', field: TABLE_FIELD, core: true }],
+        createField: [
+          { text: 'Add field', field: 'fieldName', core: true },
+          { text: 'to', field: TABLE_FIELD, core: true },
+        ],
+        updateField: [
+          { text: 'Update field', field: 'fieldId', core: true },
+          { text: 'in', field: TABLE_FIELD, core: true },
+        ],
       },
     },
   },
@@ -84,6 +111,12 @@ export const AirtableBlock: BlockConfig = {
         { label: 'Update Multiple Records', id: 'updateMultiple' },
         { label: 'Upsert Records', id: 'upsert' },
         { label: 'Delete Records', id: 'delete' },
+        { label: 'List Comments', id: 'listComments' },
+        { label: 'Create Comment', id: 'createComment' },
+        { label: 'Create Table', id: 'createTable' },
+        { label: 'Update Table', id: 'updateTable' },
+        { label: 'Create Field', id: 'createField' },
+        { label: 'Update Field', id: 'updateField' },
       ],
       value: () => 'list',
     },
@@ -94,7 +127,7 @@ export const AirtableBlock: BlockConfig = {
       canonicalParamId: 'oauthCredential',
       mode: 'basic',
       serviceId: 'airtable',
-      requiredScopes: getScopesForService('airtable'),
+      requiredScopes: getDefaultToolScopesForProvider('airtable'),
       placeholder: 'Select Airtable account',
       required: true,
     },
@@ -141,8 +174,16 @@ export const AirtableBlock: BlockConfig = {
       placeholder: 'Select Airtable table',
       dependsOn: ['credential', 'baseSelector'],
       mode: 'basic',
-      condition: { field: 'operation', value: ['listBases', 'listTables', 'getSchema'], not: true },
-      required: { field: 'operation', value: ['listBases', 'listTables', 'getSchema'], not: true },
+      condition: {
+        field: 'operation',
+        value: ['listBases', 'listTables', 'getSchema', 'createTable'],
+        not: true,
+      },
+      required: {
+        field: 'operation',
+        value: ['listBases', 'listTables', 'getSchema', 'createTable'],
+        not: true,
+      },
     },
     {
       id: 'tableId',
@@ -152,15 +193,26 @@ export const AirtableBlock: BlockConfig = {
       placeholder: 'Enter table ID (e.g., tblXXXXXXXXXXXXXX)',
       dependsOn: ['credential', 'baseId'],
       mode: 'advanced',
-      condition: { field: 'operation', value: ['listBases', 'listTables', 'getSchema'], not: true },
-      required: { field: 'operation', value: ['listBases', 'listTables', 'getSchema'], not: true },
+      condition: {
+        field: 'operation',
+        value: ['listBases', 'listTables', 'getSchema', 'createTable'],
+        not: true,
+      },
+      required: {
+        field: 'operation',
+        value: ['listBases', 'listTables', 'getSchema', 'createTable'],
+        not: true,
+      },
     },
     {
       id: 'recordId',
       title: 'Record ID',
       type: 'short-input',
       placeholder: 'ID of the record (e.g., recXXXXXXXXXXXXXX)',
-      condition: { field: 'operation', value: ['get', 'update'] },
+      condition: {
+        field: 'operation',
+        value: ['get', 'update', 'listComments', 'createComment'],
+      },
       required: true,
     },
     {
@@ -183,8 +235,8 @@ export const AirtableBlock: BlockConfig = {
       id: 'pageSize',
       title: 'Page Size',
       type: 'short-input',
-      placeholder: 'Records per page (max 100, default 100)',
-      condition: { field: 'operation', value: 'list' },
+      placeholder: 'Results per page (max 100, default 100)',
+      condition: { field: 'operation', value: ['list', 'listComments'] },
       mode: 'advanced',
     },
     {
@@ -374,6 +426,254 @@ Return ONLY the valid JSON array of record ID strings - no explanations, no mark
         generationType: 'json-object',
       },
     },
+    {
+      id: 'returnFields',
+      title: 'Fields to Return',
+      type: 'code',
+      placeholder: 'Field names or IDs to return, e.g., `["Name", "Status"]` or `Name, Status`',
+      condition: { field: 'operation', value: 'list' },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate a JSON array of Airtable field names (or field IDs) based on the user's description.
+Only these fields will be returned for each record.
+
+Format:
+["Field Name", "Another Field"]
+
+Examples:
+- "just the name and email" -> ["Name", "Email"]
+- "name, status and due date" -> ["Name", "Status", "Due Date"]
+
+Return ONLY the valid JSON array of field name strings - no explanations, no markdown.`,
+        placeholder: 'Describe which fields to return...',
+        generationType: 'json-object',
+      },
+    },
+    {
+      id: 'sort',
+      title: 'Sort (JSON Array)',
+      type: 'code',
+      placeholder: 'e.g., `[{ "field": "Name", "direction": "asc" }]`',
+      condition: { field: 'operation', value: 'list' },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate an Airtable sort JSON array based on the user's description.
+Each entry has a "field" (field name or ID) and an optional "direction" of "asc" (default) or "desc".
+Earlier entries take precedence.
+
+Format:
+[{ "field": "Field Name", "direction": "desc" }]
+
+Examples:
+- "newest first by created date" -> [{"field": "Created", "direction": "desc"}]
+- "by status, then name alphabetically" -> [{"field": "Status"}, {"field": "Name", "direction": "asc"}]
+
+Return ONLY the valid JSON array - no explanations, no markdown.`,
+        placeholder: 'Describe how to sort the records...',
+        generationType: 'json-object',
+      },
+    },
+    {
+      id: 'cellFormat',
+      title: 'Cell Format',
+      type: 'dropdown',
+      options: [
+        { label: 'JSON', id: 'json' },
+        { label: 'String', id: 'string' },
+      ],
+      value: () => 'json',
+      condition: { field: 'operation', value: 'list' },
+      mode: 'advanced',
+    },
+    {
+      id: 'timeZone',
+      title: 'Time Zone',
+      type: 'short-input',
+      placeholder: 'e.g., America/New_York (required for the String cell format)',
+      condition: {
+        field: 'operation',
+        value: 'list',
+        and: { field: 'cellFormat', value: 'string' },
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'userLocale',
+      title: 'User Locale',
+      type: 'short-input',
+      placeholder: 'e.g., en-us (required for the String cell format)',
+      condition: {
+        field: 'operation',
+        value: 'list',
+        and: { field: 'cellFormat', value: 'string' },
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'returnFieldsByFieldId',
+      title: 'Key Fields by Field ID',
+      type: 'switch',
+      condition: { field: 'operation', value: 'list' },
+      mode: 'advanced',
+    },
+    {
+      id: 'includeCommentCount',
+      title: 'Include Comment Count',
+      type: 'switch',
+      condition: { field: 'operation', value: 'list' },
+      mode: 'advanced',
+    },
+    {
+      id: 'commentsOffset',
+      title: 'Offset',
+      type: 'short-input',
+      placeholder: 'Pagination offset from a previous response',
+      condition: { field: 'operation', value: 'listComments' },
+      mode: 'advanced',
+    },
+    {
+      id: 'commentText',
+      title: 'Comment',
+      type: 'long-input',
+      placeholder: 'Comment text (mention a user with @[usrXXXXXXXXXXXXXX])',
+      condition: { field: 'operation', value: 'createComment' },
+      required: { field: 'operation', value: 'createComment' },
+    },
+    {
+      id: 'parentCommentId',
+      title: 'Reply To Comment ID',
+      type: 'short-input',
+      placeholder: 'Comment ID to reply to (e.g., comXXXXXXXXXXXXXX)',
+      condition: { field: 'operation', value: 'createComment' },
+      mode: 'advanced',
+    },
+    {
+      id: 'tableName',
+      title: 'Table Name',
+      type: 'short-input',
+      placeholder: 'Name of the table',
+      condition: { field: 'operation', value: ['createTable', 'updateTable'] },
+      required: { field: 'operation', value: 'createTable' },
+    },
+    {
+      id: 'tableDescription',
+      title: 'Table Description',
+      type: 'long-input',
+      placeholder: 'Table description (optional)',
+      condition: { field: 'operation', value: ['createTable', 'updateTable'] },
+    },
+    {
+      id: 'tableFields',
+      title: 'Fields (JSON Array)',
+      type: 'code',
+      placeholder: 'e.g., `[{ "name": "Name", "type": "singleLineText" }]`',
+      condition: { field: 'operation', value: 'createTable' },
+      required: { field: 'operation', value: 'createTable' },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate the fields JSON array for a new Airtable table based on the user's description.
+Each field has a "name", a "type", and, for most types, an "options" object. The first field becomes the
+primary field, so make it a simple type such as singleLineText.
+
+Common types and their options:
+- singleLineText, multilineText, email, url, phoneNumber: no options
+- number, percent: { "precision": 0 } (0-8 decimal places)
+- currency: { "precision": 2, "symbol": "$" }
+- checkbox: { "color": "greenBright", "icon": "check" }
+- singleSelect, multipleSelects: { "choices": [{ "name": "Option" }] }
+- date: { "dateFormat": { "name": "iso" } }
+- dateTime: { "timeZone": "utc", "dateFormat": { "name": "iso" }, "timeFormat": { "name": "24hour" } }
+
+Format:
+[
+  { "name": "Name", "type": "singleLineText" },
+  { "name": "Status", "type": "singleSelect", "options": { "choices": [{ "name": "Todo" }, { "name": "Done" }] } }
+]
+
+Return ONLY the valid JSON array - no explanations, no markdown.`,
+        placeholder: 'Describe the table columns...',
+        generationType: 'json-object',
+      },
+    },
+    {
+      id: 'fieldId',
+      title: 'Field ID',
+      type: 'short-input',
+      placeholder: 'ID of the field (e.g., fldXXXXXXXXXXXXXX)',
+      condition: { field: 'operation', value: 'updateField' },
+      required: { field: 'operation', value: 'updateField' },
+    },
+    {
+      id: 'fieldName',
+      title: 'Field Name',
+      type: 'short-input',
+      placeholder: 'Name of the field',
+      condition: { field: 'operation', value: ['createField', 'updateField'] },
+      required: { field: 'operation', value: 'createField' },
+    },
+    {
+      id: 'fieldType',
+      title: 'Field Type',
+      type: 'combobox',
+      placeholder: 'Type or select a field type',
+      options: [
+        { label: 'Single line text', id: 'singleLineText' },
+        { label: 'Long text', id: 'multilineText' },
+        { label: 'Rich text', id: 'richText' },
+        { label: 'Number', id: 'number' },
+        { label: 'Currency', id: 'currency' },
+        { label: 'Percent', id: 'percent' },
+        { label: 'Checkbox', id: 'checkbox' },
+        { label: 'Single select', id: 'singleSelect' },
+        { label: 'Multiple select', id: 'multipleSelects' },
+        { label: 'Date', id: 'date' },
+        { label: 'Date and time', id: 'dateTime' },
+        { label: 'Email', id: 'email' },
+        { label: 'URL', id: 'url' },
+        { label: 'Phone number', id: 'phoneNumber' },
+        { label: 'Attachments', id: 'multipleAttachments' },
+        { label: 'Link to another record', id: 'multipleRecordLinks' },
+        { label: 'Rating', id: 'rating' },
+        { label: 'Duration', id: 'duration' },
+      ],
+      condition: { field: 'operation', value: 'createField' },
+      required: { field: 'operation', value: 'createField' },
+    },
+    {
+      id: 'fieldDescription',
+      title: 'Field Description',
+      type: 'long-input',
+      placeholder: 'Field description (optional)',
+      condition: { field: 'operation', value: ['createField', 'updateField'] },
+    },
+    {
+      id: 'fieldOptions',
+      title: 'Field Options (JSON Object)',
+      type: 'code',
+      placeholder: 'Type-specific options, e.g., `{ "precision": 2 }` for a number',
+      condition: { field: 'operation', value: ['createField', 'updateField'] },
+      wandConfig: {
+        enabled: true,
+        prompt: `Generate the options JSON object for an Airtable field based on the user's description.
+
+Options by field type:
+- number, percent: { "precision": 0 } (0-8 decimal places)
+- currency: { "precision": 2, "symbol": "$" }
+- checkbox: { "color": "greenBright", "icon": "check" }
+- singleSelect, multipleSelects: { "choices": [{ "name": "Option" }] }
+- date: { "dateFormat": { "name": "iso" } } (local, friendly, us, european, iso)
+- dateTime: { "timeZone": "utc", "dateFormat": { "name": "iso" }, "timeFormat": { "name": "24hour" } }
+- rating: { "max": 5, "icon": "star", "color": "yellowBright" }
+- multipleRecordLinks: { "linkedTableId": "tblXXXXXXXXXXXXXX" }
+- formula (update only): { "formula": "{Price} * {Quantity}" }
+
+Return ONLY the valid JSON object - no explanations, no markdown.`,
+        placeholder: 'Describe the field options...',
+        generationType: 'json-object',
+      },
+    },
     ...getTrigger('airtable_webhook').subBlocks,
   ],
   tools: {
@@ -388,6 +688,12 @@ Return ONLY the valid JSON array of record ID strings - no explanations, no mark
       'airtable_upsert_records',
       'airtable_delete_records',
       'airtable_get_base_schema',
+      'airtable_list_comments',
+      'airtable_create_comment',
+      'airtable_create_table',
+      'airtable_update_table',
+      'airtable_create_field',
+      'airtable_update_field',
     ],
     config: {
       tool: (params) => {
@@ -412,6 +718,18 @@ Return ONLY the valid JSON array of record ID strings - no explanations, no mark
             return 'airtable_delete_records'
           case 'getSchema':
             return 'airtable_get_base_schema'
+          case 'listComments':
+            return 'airtable_list_comments'
+          case 'createComment':
+            return 'airtable_create_comment'
+          case 'createTable':
+            return 'airtable_create_table'
+          case 'updateTable':
+            return 'airtable_update_table'
+          case 'createField':
+            return 'airtable_create_field'
+          case 'updateField':
+            return 'airtable_update_field'
           default:
             throw new Error(`Invalid Airtable operation: ${params.operation}`)
         }
@@ -426,6 +744,19 @@ Return ONLY the valid JSON array of record ID strings - no explanations, no mark
           typecast,
           recordsOffset,
           basesOffset,
+          commentsOffset,
+          returnFields,
+          sort,
+          returnFieldsByFieldId,
+          includeCommentCount,
+          commentText,
+          tableName,
+          tableDescription,
+          tableFields,
+          fieldName,
+          fieldType,
+          fieldDescription,
+          fieldOptions,
           ...rest
         } = params
         /** Agent tool calls carry the stored operation only on `context`, not in `params`. */
@@ -474,6 +805,46 @@ Return ONLY the valid JSON array of record ID strings - no explanations, no mark
             return {
               ...baseParams,
               offset: recordsOffset || toolCallArg(context, rest.offset) || undefined,
+              fields: blockFieldOrToolArg(context, returnFields, fields),
+              sort: parseJsonParam(sort, 'Sort'),
+              returnFieldsByFieldId: parseOptionalBooleanInput(returnFieldsByFieldId),
+              includeCommentCount: parseOptionalBooleanInput(includeCommentCount),
+            }
+          case 'listComments':
+            return {
+              ...baseParams,
+              offset: commentsOffset || toolCallArg(context, rest.offset) || undefined,
+            }
+          case 'createComment':
+            return { ...baseParams, text: blockFieldOrToolArg(context, commentText, rest.text) }
+          case 'createTable':
+          case 'updateTable':
+            return {
+              ...baseParams,
+              name: blockFieldOrToolArg(context, tableName, rest.name) || undefined,
+              description:
+                blockFieldOrToolArg(context, tableDescription, rest.description) || undefined,
+              ...(operation === 'createTable'
+                ? {
+                    fields: parseJsonParam(
+                      blockFieldOrToolArg(context, tableFields, fields),
+                      'Fields'
+                    ),
+                  }
+                : {}),
+            }
+          case 'createField':
+          case 'updateField':
+            return {
+              ...baseParams,
+              name: blockFieldOrToolArg(context, fieldName, rest.name) || undefined,
+              type: blockFieldOrToolArg(context, fieldType, rest.type) || undefined,
+              description:
+                blockFieldOrToolArg(context, fieldDescription, rest.description) || undefined,
+              options: parseJsonParam(
+                blockFieldOrToolArg(context, fieldOptions, rest.options),
+                'Field Options'
+              ),
             }
           case 'listBases':
             return {
@@ -510,7 +881,10 @@ Return ONLY the valid JSON array of record ID strings - no explanations, no mark
     maxRecords: { type: 'number', description: 'Maximum records to return' }, // Optional for list
     filterFormula: { type: 'string', description: 'Filter formula expression' }, // Optional for list
     view: { type: 'string', description: 'View name or ID to list records from' },
-    pageSize: { type: 'number', description: 'Records per page (max 100)' },
+    pageSize: {
+      type: 'number',
+      description: 'Records or comments per page when listing (max 100)',
+    },
     recordsOffset: {
       type: 'string',
       description: 'Pagination offset from a previous List Records response',
@@ -524,6 +898,39 @@ Return ONLY the valid JSON array of record ID strings - no explanations, no mark
     fieldsToMergeOn: { type: 'json', description: 'Field names to match records on' }, // Required for upsert
     typecast: { type: 'boolean', description: 'Auto-convert string values to field types' },
     recordIds: { type: 'json', description: 'Record IDs to delete' }, // Required for delete
+    returnFields: {
+      type: 'json',
+      description: 'Field names or IDs to return when listing records',
+    },
+    sort: { type: 'json', description: 'Sort order for listed records ([{ field, direction }])' },
+    cellFormat: {
+      type: 'string',
+      description: 'Cell value format for listed records (json or string)',
+    },
+    timeZone: { type: 'string', description: 'Time zone for the string cell format' },
+    userLocale: { type: 'string', description: 'Locale for the string cell format' },
+    returnFieldsByFieldId: {
+      type: 'boolean',
+      description: 'Key listed record fields by field ID instead of name',
+    },
+    includeCommentCount: {
+      type: 'boolean',
+      description: "Include each listed record's comment count",
+    },
+    commentsOffset: {
+      type: 'string',
+      description: 'Pagination offset from a previous List Comments response',
+    },
+    commentText: { type: 'string', description: 'Comment text' },
+    parentCommentId: { type: 'string', description: 'Comment ID to reply to' },
+    tableName: { type: 'string', description: 'Table name to create or rename to' },
+    tableDescription: { type: 'string', description: 'Table description' },
+    tableFields: { type: 'json', description: 'Field definitions for a new table' },
+    fieldId: { type: 'string', description: 'Field identifier' },
+    fieldName: { type: 'string', description: 'Field name to create or rename to' },
+    fieldType: { type: 'string', description: 'Field type for a new field' },
+    fieldDescription: { type: 'string', description: 'Field description' },
+    fieldOptions: { type: 'json', description: 'Type-specific field options' },
   },
   outputs: {
     bases: { type: 'json', description: 'List of accessible Airtable bases' },
@@ -532,6 +939,10 @@ Return ONLY the valid JSON array of record ID strings - no explanations, no mark
     record: { type: 'json', description: 'Single record data' },
     createdRecords: { type: 'json', description: 'IDs of records created during upsert' },
     updatedRecords: { type: 'json', description: 'IDs of records updated during upsert' },
+    comments: { type: 'json', description: 'Comments on the record' },
+    comment: { type: 'json', description: 'Created comment' },
+    table: { type: 'json', description: 'Created or updated table' },
+    field: { type: 'json', description: 'Created or updated field' },
     metadata: { type: 'json', description: 'Operation metadata' },
     // Trigger outputs
     event_type: { type: 'string', description: 'Type of Airtable event' },
