@@ -400,11 +400,15 @@ async function holdsActiveWorkspace(tx: DbTransaction, userId: string): Promise<
 export async function listWorkspacesEnsuringDefault({
   userId,
   activeOrganizationId,
+  listed,
 }: {
   userId: string
   activeOrganizationId: string | null
+  /** The active list the caller already read, so it is not read twice. */
+  listed?: WorkspaceListPayload
 }): Promise<WorkspaceListPayload> {
-  const payload = await listWorkspacesForViewer({ userId, activeOrganizationId, scope: 'active' })
+  const payload =
+    listed ?? (await listWorkspacesForViewer({ userId, activeOrganizationId, scope: 'active' }))
   const { creationPolicy } = payload
   if (payload.workspaces.length > 0 || !creationPolicy.canCreate) return payload
   try {

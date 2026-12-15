@@ -29,15 +29,21 @@ describe('Sim Mailer availability on a self-hosted deployment without billing', 
   })
 
   it('stays off with the Chat key but no AgentMail key', async () => {
-    expect((await loadFlags({ COPILOT_API_KEY: 'copilot-key' })).isInboxEnabled).toBe(false)
+    const flags = await loadFlags({ COPILOT_API_KEY: 'copilot-key' })
+
+    expect(flags.isInboxEnabled).toBe(false)
   })
 
   it('stays off with the AgentMail key but no Chat key', async () => {
-    expect((await loadFlags({ AGENTMAIL_API_KEY: 'agentmail-key' })).isInboxEnabled).toBe(false)
+    const flags = await loadFlags({ AGENTMAIL_API_KEY: 'agentmail-key' })
+
+    expect(flags.isInboxEnabled).toBe(false)
   })
 
   it('turns on once both keys are set', async () => {
-    expect((await loadFlags(INBOX_KEYS)).isInboxEnabled).toBe(true)
+    const flags = await loadFlags(INBOX_KEYS)
+
+    expect(flags.isInboxEnabled).toBe(true)
   })
 
   it('stays off when the operator turns inbox off', async () => {

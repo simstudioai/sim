@@ -1,7 +1,7 @@
 -- A personal organization bills nothing and has one member; team and Enterprise configuration
 -- (SSO, SCIM, permission groups, custom blocks, data drains, data retention, session policy,
--- required two-factor, member workspaces) never applies to it. Enforced here so every writer, including self-hosted deployments without
--- billing gates and the admin API, is refused.
+-- required two-factor, member workspaces) never applies to it. Enforced here so every writer,
+-- including self-hosted deployments without billing gates and the admin API, is refused.
 CREATE OR REPLACE FUNCTION refuse_personal_organization_configuration() RETURNS trigger AS $$
 BEGIN
   IF EXISTS (

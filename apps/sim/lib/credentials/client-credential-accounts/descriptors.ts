@@ -946,10 +946,7 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         optional: true,
         options: [
           { value: QUALYS_AUTH_METHODS.apiClient, label: 'API client' },
-          {
-            value: QUALYS_AUTH_METHODS.password,
-            label: 'Username and password (Patch Management and assets only)',
-          },
+          { value: QUALYS_AUTH_METHODS.password, label: 'Username and password' },
         ],
       },
       {
@@ -979,6 +976,8 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     defaultAuthMethod: QUALYS_AUTH_METHODS.apiClient,
     docsUrl:
       'https://docs.qualys.com/en/pm/api/mergedProjects/oauth_idp/oauth_ui/generate_authentication_token.htm',
+    setupNote:
+      'Use a Qualys user with API access who does not sign in through SAML SSO. An API client needs token-based authentication on for the subscription; a username and password reads Patch Management and assets only',
   },
   [RAMP_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: RAMP_SERVICE_ACCOUNT_PROVIDER_ID,

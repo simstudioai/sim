@@ -59,9 +59,7 @@ export function useConnectOAuthService() {
 
       if (providerId === 'quickbooks' || providerId === 'bamboohr') {
         if (!draftId) {
-          throw new Error(
-            `${providerId === 'quickbooks' ? 'QuickBooks' : 'BambooHR'} authorization requires a credential connection draft.`
-          )
+          throw new Error('Authorization requires a credential connection draft.')
         }
         const authorizeUrl = new URL('/api/auth/oauth2/authorize', window.location.origin)
         authorizeUrl.searchParams.set('draftId', draftId)

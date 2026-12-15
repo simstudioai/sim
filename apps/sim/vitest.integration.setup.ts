@@ -15,6 +15,14 @@ import { afterAll, vi } from 'vitest'
  * real application modules: none of the unit-test global mocks are installed here, so a suite
  * that needs a fixture declares it itself.
  */
+isolateIntegrationWorker()
+const databaseUrl = readTestDatabaseUrl()
+const redisUrl = readTestRedisUrl()
+const encryptionKey = process.env.TEST_ENCRYPTION_KEY ?? '0'.repeat(64)
+if (!/^[a-f0-9]{64}$/i.test(encryptionKey)) {
+  throw new Error('TEST_ENCRYPTION_KEY must be a 64-character hexadecimal fixture key')
+}
+
 /**
  * Self-hosted, licensed enterprise features (permission groups, SSO, SCIM, audit logs, …) run only
  * under a key Sim signs. Suites run as a fully licensed deployment, signed by a key made for this
@@ -32,14 +40,6 @@ const licenseSigningKey = vi.hoisted(() => {
 vi.mock('@sim/deployment-config/ee/license-public-keys', () => ({
   LICENSE_PUBLIC_KEYS: { 'integration-test': licenseSigningKey.publicKey },
 }))
-
-isolateIntegrationWorker()
-const databaseUrl = readTestDatabaseUrl()
-const redisUrl = readTestRedisUrl()
-const encryptionKey = process.env.TEST_ENCRYPTION_KEY ?? '0'.repeat(64)
-if (!/^[a-f0-9]{64}$/i.test(encryptionKey)) {
-  throw new Error('TEST_ENCRYPTION_KEY must be a 64-character hexadecimal fixture key')
-}
 
 /** Never inherit an application secret or transport endpoint from the developer's shell. */
 const environmentSource = readFileSync(new URL('./lib/core/config/env.ts', import.meta.url), 'utf8')

@@ -599,6 +599,12 @@ type MembershipAdditionFailureCode =
   | 'already-in-other-organization'
   | 'no-seats-available'
 
+/**
+ * Hands a departing member's organization resources to the owner. Returns the workspaces among
+ * `workspaceIds` that are handed over: a retired member workspace is not, since it runs nothing and
+ * is restored whole if they rejoin, so their resources, credentials and skills in it stay theirs
+ * until an admin transfers or deletes it, or their account is deleted.
+ */
 async function reassignOwnedOrganizationResourcesTx({
   tx,
   userId,
@@ -609,11 +615,11 @@ async function reassignOwnedOrganizationResourcesTx({
   userId: string
   organizationId: string
   workspaceIds: string[]
-}) {
+}): Promise<{ handedOverWorkspaceIds: string[] }> {
   /** Project gates precede the workspace owner rewrite, the order file writers lock in. */
   if (workspaceIds.length > 0) await lockProjectsForResourceDepartureTx(tx, workspaceIds)
   const ownerId = await reassignOrganizationSharedResourcesTx(tx, organizationId, userId)
-  if (!ownerId) return { retiredWorkspaceIds: [] as string[] }
+  if (!ownerId) return { handedOverWorkspaceIds: workspaceIds }
 
   await reassignOrganizationProjects(tx, {
     organizationId,
@@ -623,7 +629,7 @@ async function reassignOwnedOrganizationResourcesTx({
   })
   await handoffProjectsForOrganizationDepartureTx(tx, organizationId, userId)
 
-  if (workspaceIds.length === 0) return { retiredWorkspaceIds: [] as string[] }
+  if (workspaceIds.length === 0) return { handedOverWorkspaceIds: [] }
 
   /**
    * A departed member's member workspace is retired, not handed over: it runs nothing, stays
@@ -655,7 +661,8 @@ async function reassignOwnedOrganizationResourcesTx({
         inArray(workspace.id, workspaceIds)
       )
     )
-  const retiredWorkspaceIds = retired.map((row) => row.id)
+  const retiredWorkspaceIds = new Set(retired.map((row) => row.id))
+  const handedOverWorkspaceIds = workspaceIds.filter((id) => !retiredWorkspaceIds.has(id))
 
   /** The owner becomes the lifecycle anchor of every workspace, retired ones included. */
   const reassignedWorkspaces = await tx
@@ -674,13 +681,13 @@ async function reassignOwnedOrganizationResourcesTx({
     })
 
   if (reassignedWorkspaces.length === 0) {
-    return { retiredWorkspaceIds }
+    return { handedOverWorkspaceIds }
   }
 
   /** Member workspaces get no grant: the owner's role already makes them an admin there. */
   const grantedWorkspaces = reassignedWorkspaces.filter((row) => row.memberUserId === null)
   const now = new Date()
-  if (grantedWorkspaces.length === 0) return { retiredWorkspaceIds }
+  if (grantedWorkspaces.length === 0) return { handedOverWorkspaceIds }
   await tx
     .insert(permissions)
     .values(
@@ -699,7 +706,7 @@ async function reassignOwnedOrganizationResourcesTx({
       set: { permissionType: 'admin', updatedAt: now },
     })
 
-  return { retiredWorkspaceIds }
+  return { handedOverWorkspaceIds }
 }
 
 /**
@@ -1300,20 +1307,12 @@ export async function transferUserBetweenOrganizations(
 
         let workspaceAccessRevoked = 0
         let credentialMembershipsRevoked = 0
-        /**
-         * A retired member workspace is not handed over: it runs nothing and is restored whole if
-         * they rejoin, so their resources, credentials and skills in it stay theirs until an admin
-         * transfers or deletes it, or their account is deleted.
-         */
-        const { retiredWorkspaceIds } = await reassignOwnedOrganizationResourcesTx({
+        const { handedOverWorkspaceIds } = await reassignOwnedOrganizationResourcesTx({
           tx,
           userId: params.userId,
           organizationId: params.sourceOrganizationId,
           workspaceIds,
         })
-        const handedOverWorkspaceIds = workspaceIds.filter(
-          (workspaceId) => !retiredWorkspaceIds.includes(workspaceId)
-        )
         if (workspaceIds.length > 0) {
           const resourceOwnershipReassignment =
             await reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx({
@@ -1493,20 +1492,12 @@ async function removeUserFromOrganizationTx(
       )
     )
 
-  /**
-   * A retired member workspace is not handed over: it runs nothing and is restored whole if
-   * they rejoin, so their resources, credentials and skills in it stay theirs until an admin
-   * transfers or deletes it, or their account is deleted.
-   */
-  const { retiredWorkspaceIds } = await reassignOwnedOrganizationResourcesTx({
+  const { handedOverWorkspaceIds } = await reassignOwnedOrganizationResourcesTx({
     tx,
     userId,
     organizationId,
     workspaceIds,
   })
-  const handedOverWorkspaceIds = workspaceIds.filter(
-    (workspaceId) => !retiredWorkspaceIds.includes(workspaceId)
-  )
   /**
    * Leaving ends live access at once: sessions go with the membership,
    * and any directory
@@ -1882,20 +1873,12 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
           )
           .returning({ id: permissionGroupMember.id })
 
-        /**
-         * A retired member workspace is not handed over: it runs nothing and is restored whole if
-         * they rejoin, so their resources, credentials and skills in it stay theirs until an admin
-         * transfers or deletes it, or their account is deleted.
-         */
-        const { retiredWorkspaceIds } = await reassignOwnedOrganizationResourcesTx({
+        const { handedOverWorkspaceIds } = await reassignOwnedOrganizationResourcesTx({
           tx,
           userId,
           organizationId,
           workspaceIds,
         })
-        const handedOverWorkspaceIds = workspaceIds.filter(
-          (workspaceId) => !retiredWorkspaceIds.includes(workspaceId)
-        )
 
         if (workspaceIds.length === 0) {
           return {

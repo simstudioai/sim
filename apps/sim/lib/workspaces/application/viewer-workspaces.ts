@@ -30,7 +30,7 @@ import type { WorkspaceScope } from '@/lib/workspaces/utils'
 const logger = createLogger('ViewerWorkspaces')
 
 const viewerWorkspaceOperations = {
-  // permission-group-exempt: the signed-in person's own workspace list; a default workspace it creates is gated by `workspace.create` inside the creation policy
+  // permission-group-exempt: the signed-in person's own workspace list; a default workspace it creates is gated by `workspace.create` inside the creation policy, and a member workspace is the organization's grant, which that capability does not govern
   list: defineOperation({
     id: 'workspaces.viewer.list',
     principalKinds: ['session'],
@@ -96,7 +96,7 @@ export const listViewerWorkspaces: OperationUseCase<
       if (first) await adoptWorkspacelessWorkflows(userId, first.id)
       return refreshed
     }
-    return listWorkspacesEnsuringDefault({ userId, activeOrganizationId })
+    return listWorkspacesEnsuringDefault({ userId, activeOrganizationId, listed: payload })
   },
 }
 

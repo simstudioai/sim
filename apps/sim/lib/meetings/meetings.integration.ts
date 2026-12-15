@@ -736,7 +736,6 @@ it('leaving the organization deletes a person’s meetings and ends their shares
     role: 'member',
     actor: { type: 'user', userId: colleague },
     skipBillingLogic: true,
-    skipSeatValidation: true,
   })
   expect(rejoined.success).toBe(true)
   await expect(read(shared, colleague)).rejects.toMatchObject({ code: 'not_found' })
