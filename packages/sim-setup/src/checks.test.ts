@@ -87,41 +87,6 @@ function rootContext(values: Record<string, string>): CheckContext {
 }
 
 describe('setup coherence checks', () => {
-  it('requires a signing secret when native Slack triggers are enabled', async () => {
-    const findings = await runChecks(
-      rootContext({
-        SLACK_EXTENDED_SCOPES: 'true',
-      }),
-      ['coherence']
-    )
-
-    expect(findings).toContainEqual({
-      group: 'coherence',
-      status: 'fail',
-      message:
-        'SLACK_EXTENDED_SCOPES is on but SLACK_SIGNING_SECRET is not set — native Slack triggers will fail at runtime',
-      fix: 'set SLACK_SIGNING_SECRET or remove SLACK_EXTENDED_SCOPES',
-    })
-  })
-
-  it('treats a whitespace-only Slack signing secret as missing', async () => {
-    const findings = await runChecks(
-      rootContext({
-        SLACK_EXTENDED_SCOPES: 'true',
-        SLACK_SIGNING_SECRET: '   ',
-      }),
-      ['coherence']
-    )
-
-    expect(findings).toContainEqual({
-      group: 'coherence',
-      status: 'fail',
-      message:
-        'SLACK_EXTENDED_SCOPES is on but SLACK_SIGNING_SECRET is not set — native Slack triggers will fail at runtime',
-      fix: 'set SLACK_SIGNING_SECRET or remove SLACK_EXTENDED_SCOPES',
-    })
-  })
-
   it('fails when realtime admits anonymous sockets to an app that requires sign-in', async () => {
     const sim = { ...envFile('sim'), exists: true }
     const realtime = { ...envFile('realtime', { DISABLE_AUTH: 'true' }), exists: true }

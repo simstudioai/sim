@@ -659,11 +659,6 @@ function checkCoherence(ctx: CheckContext): Finding[] {
       needs: ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'],
       label: 'billing',
     },
-    {
-      flag: 'SLACK_EXTENDED_SCOPES',
-      needs: ['SLACK_SIGNING_SECRET'],
-      label: 'native Slack triggers',
-    },
   ]
   for (const rule of featureRules) {
     if (!isTruthyEnv(sim.vars.get(rule.flag))) continue

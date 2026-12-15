@@ -16,6 +16,7 @@
 #   export ENCRYPTION_KEY=$(openssl rand -hex 32)
 #   export INTERNAL_API_SECRET=$(openssl rand -hex 32)
 #   export CRON_SECRET=$(openssl rand -hex 32)
+#   export API_ENCRYPTION_KEY=$(openssl rand -hex 32)
 #   export DB_PASSWORD=$(openssl rand -hex 24)
 #
 #   # Examples are not in the chart package: fetch them at the chart's release tag.
@@ -31,7 +32,8 @@
 #     --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
 #     --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
 #     --set app.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
-#     --set app.env.CRON_SECRET="$CRON_SECRET"
+#     --set app.env.CRON_SECRET="$CRON_SECRET" \
+#     --set app.env.API_ENCRYPTION_KEY="$API_ENCRYPTION_KEY"
 
 # Main application
 app:
@@ -44,8 +46,8 @@ app:
       memory: "2Gi"
 
   # BETTER_AUTH_SECRET, ENCRYPTION_KEY, INTERNAL_API_SECRET and CRON_SECRET are REQUIRED:
-  # pass them with --set (see Install above) or a secret manager. API_ENCRYPTION_KEY
-  # (openssl rand -hex 32) is optional but recommended: it encrypts stored API keys.
+  # pass them with --set (see Install above) or a secret manager. API_ENCRYPTION_KEY is
+  # optional but recommended: it encrypts stored API keys.
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
     # Realtime is served on the app host under /socket.io; leave NEXT_PUBLIC_SOCKET_URL unset.

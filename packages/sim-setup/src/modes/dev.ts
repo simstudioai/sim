@@ -153,11 +153,18 @@ export async function runDevMode(
     stageCapabilitySetupTransition(stagedVars, values, remove, await promptUnlocks(simAfter.vars))
   }
   for (const key of Object.keys(values)) remove.delete(key)
+  // Realtime must never be looser than the app: it turns auth back on before the app's file is
+  // written, and off only after it, so a run stopped between the two writes stays safe.
+  const realtimeTightens = realtimeAuth?.remove.includes('DISABLE_AUTH') ?? false
+  if (realtimeAuth && realtimeTightens) {
+    reconcileEnvValues('realtime', realtimeAuth.remove, realtimeAuth.values)
+  }
   if (remove.size > 0 || Object.keys(values).length > 0) {
     reconcileEnvValues('sim', [...remove], values)
   }
-  // After the app's file, so a run cancelled midway never leaves realtime admitting anonymous sockets.
-  if (realtimeAuth) reconcileEnvValues('realtime', realtimeAuth.remove, realtimeAuth.values)
+  if (realtimeAuth && !realtimeTightens) {
+    reconcileEnvValues('realtime', realtimeAuth.remove, realtimeAuth.values)
+  }
 
   let script = 'dev:full'
   if (detection.specs.hostMemGb < 16) {
