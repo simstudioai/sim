@@ -364,7 +364,7 @@ export function buildOutputs(): Record<string, TriggerOutput> {
 
 Use polling when the service lacks reliable webhooks (e.g., Google Sheets, Google Drive, Google Calendar, Gmail, RSS, IMAP). Polling triggers do NOT use `buildTriggerSubBlocks` — they define subBlocks manually.
 
-Before writing a polling trigger, read `references/polling.md`: directory layout, the `PollingProviderHandler` template and its key patterns (provider-specific first poll, idempotency, `ctx.logger`, server-side timestamps), the `poller.ts` config with `polling: true`, the 4 registration places, the Helm cron job plus matching `docker/crontab` line (`bun run check:cron-parity`), and reference implementations.
+Before writing a polling trigger, read `references/polling.md`: directory layout, the `PollingProviderHandler` template and its key patterns (provider-specific first poll, per-item failures, versioned idempotency keys, `outboundFetch` and `PollFetchError`, `ctx.logger`, server-side timestamps), the `poller.ts` config with `polling: true` and its own provider ID, the 4 registration places plus block wiring, the Helm cron job plus matching `docker/crontab` line (`bun run check:cron-parity`) and self-hosting docs, and reference implementations.
 
 ## Option Lists: `selectorKey` or `options`, never a per-block fetcher
 
@@ -416,7 +416,9 @@ registered `InternalToolConfig.operation`; a `directExecution` property fails
 - [ ] First poll handles existing data deliberately (seed and emit nothing, or a bounded window)
 - [ ] Added provider to `POLLING_PROVIDER_IDS` in `triggers/constants.ts`
 - [ ] Added handler to `POLLING_HANDLERS` in `lib/webhooks/polling/registry.ts`
+- [ ] Each item has its own try/catch; item failures never reach `recordPollSourceFailure`
 - [ ] Added cron job to `helm/sim/values.yaml` and the matching `docker/crontab` line; `bun run check:cron-parity` passes
+- [ ] Ran `bun run generate:self-hosting-docs` and committed the result
 - [ ] Payload shape matches trigger `outputs` schema
 
 ### Testing
