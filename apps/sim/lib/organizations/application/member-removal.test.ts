@@ -145,7 +145,12 @@ describe('organization member removal', () => {
     'Cannot remove the workspace billing account. Please reassign billing first.',
   ])('preserves lifecycle refusal %s', async (error) => {
     target()
-    mocks.remove.mockResolvedValueOnce({ success: false, error, stoppedRuns: [] })
+    mocks.remove.mockResolvedValueOnce({
+      success: false,
+      error,
+      errorCode: 'validation',
+      stoppedRuns: [],
+    })
     await expect(removeOrganizationMember.execute({ principal, input })).rejects.toMatchObject({
       code: 'validation',
     })

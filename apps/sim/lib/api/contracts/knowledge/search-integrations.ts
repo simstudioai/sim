@@ -27,7 +27,7 @@ export const listSearchIntegrationsContract = defineRouteContract({
   },
 })
 
-const updateSearchIntegrationBodySchema = searchIntegrationApprovalSchema.extend({
+export const updateSearchIntegrationBodySchema = searchIntegrationApprovalSchema.extend({
   organizationId: organizationIdSchema,
 })
 export type UpdateSearchIntegrationBody = z.input<typeof updateSearchIntegrationBodySchema>

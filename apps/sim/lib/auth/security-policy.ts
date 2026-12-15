@@ -2,7 +2,10 @@ import { db, isPrimaryPoolClient } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { LRUCache } from 'lru-cache'
 import type { DbOrTx } from '@/lib/db/types'
-import { getUserTeamMembership } from '@/lib/organizations/membership-read'
+import {
+  getUserTeamMembership,
+  UnknownOrganizationRoleError,
+} from '@/lib/organizations/membership-read'
 
 const logger = createLogger('SecurityPolicy')
 
@@ -73,6 +76,8 @@ export async function getMemberOrganizationId(
     }
     return organizationId
   } catch (error) {
+    /** A role no writer stores is a data fault: refuse rather than drop the organization's policy. */
+    if (error instanceof UnknownOrganizationRoleError) throw error
     logger.error('Failed to resolve org membership; treating session as org-less', {
       userId,
       error,

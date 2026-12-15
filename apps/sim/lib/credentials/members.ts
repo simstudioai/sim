@@ -247,11 +247,7 @@ async function readWorkspaceRolesTx(
  * Locks the credential for a membership write and re-checks, under that lock, that the actor is
  * still one of its admins (`lockCredentialForAdminWrite`).
  */
-async function lockAsCredentialAdmin(
-  tx: DbTransaction,
-  credentialId: string,
-  actorUserId: string
-) {
+async function lockAsCredentialAdmin(tx: DbTransaction, credentialId: string, actorUserId: string) {
   const access = await lockCredentialForAdminWrite(tx, { credentialId, userId: actorUserId })
   if (access === 'not_found') throw new OrchestrationError('not_found', 'Credential not found')
   if (access === 'not_admin')

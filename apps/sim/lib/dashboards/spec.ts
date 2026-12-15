@@ -28,11 +28,11 @@ const MAX_DASHBOARD_EMBED_SOURCE_BYTES = 32 * 1024
 const MAX_DASHBOARD_EMBED_BLOCKS = 12
 const DASHBOARD_SOURCE_TOO_LARGE = 'Dashboard source exceeds 128 KB'
 
-export const DASHBOARD_RANGES = ['1h', '24h', '7d', '30d', '90d'] as const
+const DASHBOARD_RANGES = ['1h', '24h', '7d', '30d', '90d'] as const
 export type DashboardRange = (typeof DASHBOARD_RANGES)[number]
 const rangeSchema = z.enum(DASHBOARD_RANGES)
 /** A relative preset, or fixed instants for a chart that must not slide with the clock. */
-export type DashboardTime = DashboardRange | DashboardTimeRange
+type DashboardTime = DashboardRange | DashboardTimeRange
 const timeSchema = z.union([
   rangeSchema,
   z

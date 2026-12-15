@@ -12,6 +12,7 @@ import {
   useSubBlockInput,
 } from '@/app/(product)/_lib/data/workflow-editor'
 import {
+  isFileFieldType,
   type StructuredField,
   useStructuredFieldList,
 } from '@/app/(product)/_lib/data/workflow-editor/structured'
@@ -85,6 +86,7 @@ export function ResponseFormat({
     toggleCollapse,
     fileFieldMode,
     toggleFileFieldMode,
+    fieldUploads,
     updateFieldFiles,
   } = useStructuredFieldList({ blockId, subBlockId, isPreview, previewValue, disabled })
 
@@ -138,7 +140,7 @@ export function ResponseFormat({
             multiple
             requiresCloudStorage={false}
             disabled={isReadOnly}
-            value={filesToControlValue(parseInputFormatFiles(field.value))}
+            value={fieldUploads(field)}
             onValueChange={(update) => updateFieldFiles(field.id, update)}
           />
         )

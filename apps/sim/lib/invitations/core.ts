@@ -744,7 +744,7 @@ interface InvitationAcceptanceLockPlan {
 
 /** Compute the complete workspace lock set before taking any workspace lock. */
 async function getInvitationAcceptanceWorkspaceLockIds(
-  tx: DbOrTx,
+  tx: DbTransaction,
   inv: InvitationWithGrants,
   inviteeUserId: string
 ): Promise<InvitationAcceptanceLockPlan> {
@@ -1184,7 +1184,6 @@ async function acceptLockedInvitation(
         organizationId: targetOrganizationId,
         role: (inv.role || 'member') as 'admin' | 'member' | 'owner',
         actor: { type: 'user', userId: input.userId },
-        acceptingInvitationId: inv.id,
         // If the pre-lock membership read said the user already belonged to
         // this org but a concurrent removal won the org lock first, fall back
         // to normal validation instead of accidentally bypassing Enterprise's

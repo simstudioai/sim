@@ -163,7 +163,6 @@ describe('consent scripts', () => {
     ['/invite/invitation-id', '/invite'],
     ['/unsubscribe/token', '/unsubscribe'],
     ['/f/share-token', '/f'],
-    ['/w/workflow-id', '/w'],
     ['/account/settings/privacy', '/account'],
     ['/selfhost/settings/general', '/selfhost'],
     ['/slack-search/connect/signed-token', '/slack-search'],

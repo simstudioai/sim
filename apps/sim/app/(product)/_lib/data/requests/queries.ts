@@ -11,7 +11,6 @@ import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { formatInstantDate } from '@/app/(product)/_lib/shared/time'
 import {
   accessRequestSettingsSearchParams,
-  accessRequestUrlOptions,
   accessReviewSearchParams,
 } from '@/ee/access-requests/components/search-params'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/ee/access-requests/components/status'
@@ -83,7 +82,7 @@ const REQUESTS_PARAMS = {
 } as const
 
 export function useRequestsUrl(canReview: boolean) {
-  const [params, setParams] = useQueryStates(REQUESTS_PARAMS, accessRequestUrlOptions)
+  const [params, setParams] = useQueryStates(REQUESTS_PARAMS)
   const view =
     params.view === 'review' && !canReview
       ? ('requests' as const)
@@ -109,7 +108,7 @@ export function useCanRequestMore(
 
 /** My requests, the catalog behind Browse access, and whether the catalog tab has anything. */
 export function useMyRequests(scope: RequestScope, view: 'requests' | 'catalog' | 'review') {
-  const [params, setParams] = useQueryStates(REQUESTS_PARAMS, accessRequestUrlOptions)
+  const [params, setParams] = useQueryStates(REQUESTS_PARAMS)
   const { search, page } = params
   const setSearch = useDebouncedSearchSetter((value, options) =>
     setParams({ search: value, page: 0 }, options)
@@ -266,7 +265,7 @@ export function useFeatureAccessPrompt(
 }
 
 export function useReviewList(organizationId: string) {
-  const [params, setParams] = useQueryStates(REQUESTS_PARAMS, accessRequestUrlOptions)
+  const [params, setParams] = useQueryStates(REQUESTS_PARAMS)
   const search = params['request-search']
   const page = params['request-page']
   const status = params['request-status']

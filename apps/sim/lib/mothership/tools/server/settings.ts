@@ -310,7 +310,7 @@ const adapters: Record<string, SettingAdapter> = {
 async function accountSetupUrl(
   sectionId: string,
   uiSection: string,
-  userId: string | null
+  userId: string | undefined
 ): Promise<string | undefined> {
   if (sectionId === 'api-keys') return WORKSPACE_API_KEYS_PATH
   if (!userId) return undefined
@@ -349,15 +349,17 @@ async function describeSection(context: SettingsContext, section: SettingsSectio
     )
       return null
   }
-  const accountUserId =
-    context.scope === 'account' ? resolvePrincipalSubjectUserId(context.principal) : null
   const setupUrl = !uiSection
     ? undefined
     : context.scope === 'organization'
       ? organizationRoutes(organizationInput(context).organizationId).settingsSection(uiSection)
       : context.scope === 'workspace'
         ? workspacePath(settingsWorkspaceId(context), `settings/${uiSection}`)
-        : await accountSetupUrl(section.id, uiSection, accountUserId)
+        : await accountSetupUrl(
+            section.id,
+            uiSection,
+            resolvePrincipalSubjectUserId(context.principal)
+          )
   return {
     ...section,
     ...(setupUrl ? { setupUrl } : {}),

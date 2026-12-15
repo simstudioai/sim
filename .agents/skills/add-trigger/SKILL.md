@@ -419,7 +419,7 @@ registered `InternalToolConfig.operation`; a `directExecution` property fails
 - [ ] Added provider to `POLLING_PROVIDER_IDS` in `triggers/constants.ts`
 - [ ] Added handler to `POLLING_HANDLERS` in `lib/webhooks/polling/registry.ts`
 - [ ] Each item has its own try/catch; item failures never reach `recordPollSourceFailure`
-- [ ] Runs per poll are capped (`MAX_ITEMS_PER_POLL`), and the cursor never passes an item that was cut off or failed
+- [ ] Runs per poll are capped (a constant like `MAX_EVENTS_PER_POLL`), and the cursor never passes an item that was cut off or failed
 - [ ] Log and `recordPollSourceFailure` messages are static; ids go in metadata
 - [ ] Added cron job to `helm/sim/values.yaml` and the matching `docker/crontab` line; `bun run check:cron-parity` passes
 - [ ] Ran `bun run generate:self-hosting-docs` and committed the result

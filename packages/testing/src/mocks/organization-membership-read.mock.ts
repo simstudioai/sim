@@ -55,4 +55,6 @@ export const organizationMembershipReadMock = {
     organizationMembershipReadMockFns.mockGetPersonalOrganizationMembership,
   getOrganizationMemberRole: organizationMembershipReadMockFns.mockGetOrganizationMemberRole,
   getViewerOrganizationId: organizationMembershipReadMockFns.mockGetViewerOrganizationId,
+  /** Tests store only valid roles, so each reads as itself. */
+  toOrganizationRole: (role: string) => role,
 }

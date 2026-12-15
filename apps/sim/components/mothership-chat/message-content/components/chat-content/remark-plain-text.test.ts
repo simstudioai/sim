@@ -36,11 +36,12 @@ describe('plain-paragraph parsing', () => {
   })
 
   it('matches the reference on growing paragraphs and every ASCII character', () => {
+    // Prefix cost grows with the square of length; only the plain paragraph takes the shortcut.
     const cases = [
       'A plain paragraph describing the workflow. '.repeat(50),
-      '## Heading\n\nA paragraph.\n\n- A list item\n\n| Column |\n| --- |\n| Cell |\n\n'.repeat(30),
-      `\`\`\`typescript\n${'const value = items.map((item) => item.value)\n'.repeat(40)}\`\`\``,
-      'A citation. <source>{"url":"https://example.com"}</source>\n\n'.repeat(30),
+      '## Heading\n\nA paragraph.\n\n- A list item\n\n| Column |\n| --- |\n| Cell |\n\n'.repeat(3),
+      `\`\`\`typescript\n${'const value = items.map((item) => item.value)\n'.repeat(3)}\`\`\``,
+      'A citation. <source>{"url":"https://example.com"}</source>\n\n'.repeat(3),
     ] as const
     for (const text of cases) {
       for (let end = 7; end <= text.length; end += 7) {

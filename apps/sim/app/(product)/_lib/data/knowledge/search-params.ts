@@ -1,5 +1,6 @@
 import { parseAsArrayOf, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs/server'
 import { createSortParams } from '@/lib/url-state'
+import type { ResourceListPreferenceConfig } from '@/stores/resource-list-preferences'
 
 /** The knowledge base list's sortable columns, as its sort menu names them. */
 const KNOWLEDGE_SORT_COLUMNS = [
@@ -38,7 +39,7 @@ export const knowledgeListPreferenceConfig = {
     sort: knowledgeSortParams.default,
     filters: { connector: [], content: [], owner: [] },
   },
-} as const
+} as const satisfies ResourceListPreferenceConfig
 
 const ENABLED_FILTERS = ['all', 'enabled', 'disabled'] as const
 

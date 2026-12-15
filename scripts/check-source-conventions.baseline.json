@@ -32,7 +32,6 @@
     "apps/sim/lib/api/contracts/mothership-management-tools.ts": 2,
     "apps/sim/lib/auth/active-organization.ts": 1,
     "apps/sim/lib/billing/application/organization-settings-actor.test.ts": 1,
-    "apps/sim/lib/billing/client/utils.ts": 1,
     "apps/sim/lib/billing/webhooks/enterprise.ts": 1,
     "apps/sim/lib/chunkers/regex-chunker.test.ts": 1,
     "apps/sim/lib/chunkers/sentence-chunker.test.ts": 1,

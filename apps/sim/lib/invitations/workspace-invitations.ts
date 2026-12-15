@@ -10,6 +10,7 @@ import {
 import { isOrgAdminRole, permissionSatisfies } from '@sim/platform-authz/workspace'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, inArray, sql } from 'drizzle-orm'
+import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
@@ -34,7 +35,11 @@ import {
   revertPendingInvitationGrants,
   sendInvitationEmail,
 } from '@/lib/invitations/send'
-import { getUserOrganization, getUserTeamMembership } from '@/lib/organizations/membership-read'
+import {
+  getUserOrganization,
+  getUserTeamMembership,
+  toOrganizationRole,
+} from '@/lib/organizations/membership-read'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
   getEffectiveWorkspacePermission,
@@ -134,12 +139,12 @@ async function ensureExistingMemberOrganizationRole({
   organizationId: string
   memberId: string
   userId: string
-  currentRole: string
+  currentRole: OrganizationRole
   requestedRole: 'admin' | 'member'
   email: string
   request?: OrchestrationRequestContext
   validateLockedWorkspace?: GrantWorkspaceAccessDirectlyInput['validateLockedWorkspace']
-}): Promise<{ role: string; updated: boolean }> {
+}): Promise<{ role: OrganizationRole; updated: boolean }> {
   if (requestedRole !== 'admin' && !isOrgAdminRole(currentRole)) {
     return { role: currentRole, updated: false }
   }
@@ -222,7 +227,7 @@ async function ensureExistingMemberOrganizationRole({
       await tx.update(member).set({ role: 'admin' }).where(eq(member.id, memberId))
     }
     return {
-      role: needsPromotion ? 'admin' : targetMembership.role,
+      role: needsPromotion ? 'admin' : toOrganizationRole(targetMembership.role),
       updated: needsPromotion,
       previousRole: targetMembership.role,
     }

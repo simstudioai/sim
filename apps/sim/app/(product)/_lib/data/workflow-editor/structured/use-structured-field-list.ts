@@ -106,6 +106,10 @@ export function useStructuredFieldList({
     }))
   }
 
+  /** A file field's stored run-ready files in the uploader's value shape. */
+  const fieldUploads = (field: StructuredField) =>
+    filesToControlValue(parseInputFormatFiles(field.value))
+
   const fileFieldModeRef = useRef(fileFieldMode)
   fileFieldModeRef.current = fileFieldMode
 
@@ -140,6 +144,7 @@ export function useStructuredFieldList({
     toggleCollapse,
     fileFieldMode,
     toggleFileFieldMode,
+    fieldUploads,
     updateFieldFiles,
   }
 }

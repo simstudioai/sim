@@ -1,12 +1,12 @@
 import { generateId } from '@sim/utils/id'
 import type { SettingsFixtureState } from '@/app/(product)/_fixtures/settings/state'
 import {
-  configureSecretSourceContract,
+  configureSecretSourceBodySchema,
   defaultLiveSearchPolicy,
   type GenericSecretSource,
   type SearchIntegrationStatus,
-  saveOrganizationSecretsContract,
-  updateSearchIntegrationContract,
+  saveOrganizationSecretsBodySchema,
+  updateSearchIntegrationBodySchema,
 } from '@/app/(product)/_lib/data/search-sources'
 
 interface SourcesFixture {
@@ -71,7 +71,7 @@ export async function sourcesFixture(
   if (path === '/api/knowledge/sim-search/integrations') {
     const data = session(state)
     if (request.method !== 'PUT') return { success: true, data: data.integrations }
-    const { connectorType, approved, policy } = updateSearchIntegrationContract.body.parse(
+    const { connectorType, approved, policy } = updateSearchIntegrationBodySchema.parse(
       await request.json()
     )
     const approval = { connectorType, approved, ...(policy ? { policy } : {}) }
@@ -84,7 +84,7 @@ export async function sourcesFixture(
   if (path === `${organization}/secret-source`) {
     const data = session(state)
     if (request.method === 'PUT') {
-      const { sourceId, mode } = configureSecretSourceContract.body.parse(await request.json())
+      const { sourceId, mode } = configureSecretSourceBodySchema.parse(await request.json())
       data.secretSource = { id: sourceId ?? generateId(), mode }
     }
     if (request.method === 'DELETE') {
@@ -98,7 +98,7 @@ export async function sourcesFixture(
   const data = session(state)
   if (!data.secretSource) return
   if (request.method !== 'PATCH') return { source: data.secretSource, variables: data.secrets }
-  const { upsert, remove } = saveOrganizationSecretsContract.body.parse(await request.json())
+  const { upsert, remove } = saveOrganizationSecretsBodySchema.parse(await request.json())
   const secrets = { ...data.secrets, ...upsert }
   for (const name of remove) delete secrets[name]
   data.secrets = secrets

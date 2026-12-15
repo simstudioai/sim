@@ -17,7 +17,7 @@ export type GenericSecretSource = z.infer<typeof genericSecretSourceSchema>
 const sourceResponse = z.object({ source: genericSecretSourceSchema.nullable() })
 const successResponse = z.object({ success: z.literal(true) })
 
-const configureSecretSourceBodySchema = z
+export const configureSecretSourceBodySchema = z
   .object({
     sourceId: sourceIdSchema.nullable(),
     mode: secretSourceModeSchema,
@@ -51,7 +51,7 @@ const secretEditorResponseSchema = z.object({
   source: genericSecretSourceSchema,
   variables: secretVariablesSchema,
 })
-const saveOrganizationSecretsBodySchema = secretChangesSchema
+export const saveOrganizationSecretsBodySchema = secretChangesSchema
   .extend({
     sourceId: sourceIdSchema,
     mode: secretSourceModeSchema,

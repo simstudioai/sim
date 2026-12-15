@@ -176,9 +176,13 @@ describe('grantDashboardUserBalance', () => {
       plan: 'enterprise',
     }
     queueTableRows(user, [{ id: 'user-1' }])
-    queueTableRows(member, [{ organizationId: 'org-1', kind: 'team' }])
+    queueTableRows(member, [
+      { organizationId: 'org-1', memberId: 'member-1', role: 'member', kind: 'team' },
+    ])
     queueTableRows(userStats, [{ creditBalance: '0', currentUsageLimit: null }])
-    queueTableRows(member, [{ organizationId: 'org-1', kind: 'team' }])
+    queueTableRows(member, [
+      { organizationId: 'org-1', memberId: 'member-1', role: 'member', kind: 'team' },
+    ])
     mocks.billingSubscriptions = [organizationSubscription]
 
     await expect(

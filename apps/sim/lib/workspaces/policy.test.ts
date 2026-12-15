@@ -435,7 +435,6 @@ describe('getWorkspaceCreationPolicy', () => {
   })
 
   it('blocks users without org membership from creating workspaces in the active org context', async () => {
-    queueTableRows(member, [])
     queueTableRows(member, [{ userId: 'owner-1' }])
 
     const result = await getWorkspaceCreationPolicy({

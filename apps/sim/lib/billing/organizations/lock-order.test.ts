@@ -146,7 +146,7 @@ describe('paid-org join billing lock ordering', () => {
                 },
               ]
             : context.table === member
-              ? [{ organizationId: 'org-1' }]
+              ? [{ organizationId: 'org-1', memberId: 'member-1', role: 'member', kind: 'team' }]
               : [],
         then: (resolve: (rows: unknown[]) => unknown, reject: (error: unknown) => unknown) => {
           const rows =

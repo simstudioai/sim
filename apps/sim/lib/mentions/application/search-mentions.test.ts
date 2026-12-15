@@ -83,7 +83,7 @@ const families = (result: Awaited<ReturnType<typeof search>>) => [
 beforeEach(() => {
   seeded.failing.clear()
   seeded.rows.clear()
-  organizationAuthorizationMockFns.mockAuthorizeOrganizationOperation.mockImplementation(
+  organizationAuthorizationMockFns.mockAuthorizeOrganizationAuthority.mockImplementation(
     async (_principal: unknown, _operation: unknown, input: { organizationId: string }) => ({
       organizationId: input.organizationId,
       userId: 'viewer',

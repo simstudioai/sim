@@ -326,7 +326,10 @@ const DATABRICKS: ConfigServiceAccountDescriptor = {
  * Snowflake accepts the default `snowflakecomputing.com` audience with no `OIDC_AUDIENCE_LIST`; a
  * custom audience must be listed there.
  */
-export function buildSnowflakeCreateUserStatement(trust: KeylessTrust, customAudience?: string): string {
+export function buildSnowflakeCreateUserStatement(
+  trust: KeylessTrust,
+  customAudience?: string
+): string {
   return [
     'CREATE USER SIM_WORKFLOWS',
     '  WORKLOAD_IDENTITY = (',

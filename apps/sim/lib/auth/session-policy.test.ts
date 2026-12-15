@@ -118,7 +118,9 @@ describe('transaction-scoped session policies', () => {
     await expect(getMemberOrganizationId('user-1')).resolves.toBeNull()
 
     const limit = vi.fn()
-    limit.mockResolvedValueOnce([{ organizationId: 'org-1' }])
+    limit.mockResolvedValueOnce([
+      { organizationId: 'org-1', memberId: 'member-1', role: 'member', kind: 'team' },
+    ])
     limit.mockResolvedValueOnce([{ settings: { maxSessionHours: 4 } }])
     const executor = {
       ...db,

@@ -1,7 +1,7 @@
 import type { FolderExportData } from '@/lib/workflows/operations/import-export'
 import type { WorkflowFolder } from '@/stores/folders/types'
 
-export function getChildFolders(
+function getChildFolders(
   folders: Record<string, WorkflowFolder>,
   parentId: string | null
 ): WorkflowFolder[] {

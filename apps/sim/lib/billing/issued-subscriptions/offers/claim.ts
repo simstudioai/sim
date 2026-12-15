@@ -459,7 +459,10 @@ export async function acceptSubscriptionOffer(
       }
 
       /** The personal organization the issue converts is locked before the claimant's identity. */
-      await lockPersonalOrganizationForConversionTx(tx, claimant.userId)
+      const personalOrganizationId = await lockPersonalOrganizationForConversionTx(
+        tx,
+        claimant.userId
+      )
       if (await getUserTeamMembership(claimant.userId, tx)) {
         return failure('already-in-organization')
       }

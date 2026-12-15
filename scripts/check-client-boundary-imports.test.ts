@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  isDeploymentShapeSurface,
-  shapeEnvVariables,
-} from './check-client-boundary-imports'
+import { isDeploymentShapeSurface, shapeEnvVariables } from './check-client-boundary-imports'
 
 describe('isDeploymentShapeSurface', () => {
   it.each([

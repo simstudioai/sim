@@ -92,7 +92,9 @@ describe('resolveProvisionedIdentity', () => {
 
     queueTableRows(ssoDomain, [{ domain: 'acme.com' }])
     queueTableRows(user, [{ id: 'user-1' }])
-    queueTableRows(member, [{ organizationId: 'org-1' }])
+    queueTableRows(member, [
+      { organizationId: 'org-1', memberId: 'member-1', role: 'member', kind: 'team' },
+    ])
     await expect(
       resolveProvisionedIdentity(db, { ...params, attributes: attributes() })
     ).resolves.toEqual({ action: 'link', userId: 'user-1', via: 'verified-domain' })
@@ -101,7 +103,9 @@ describe('resolveProvisionedIdentity', () => {
   it('reports an account committed to another organization as a uniqueness conflict', async () => {
     queueTableRows(ssoDomain, [{ domain: 'acme.com' }])
     queueTableRows(user, [{ id: 'user-1' }])
-    queueTableRows(member, [{ organizationId: 'org-2' }])
+    queueTableRows(member, [
+      { organizationId: 'org-2', memberId: 'member-1', role: 'member', kind: 'team' },
+    ])
     const error = await expectScimError(
       resolveProvisionedIdentity(db, { ...params, attributes: attributes() }),
       409,

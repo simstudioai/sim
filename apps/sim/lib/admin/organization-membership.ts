@@ -55,7 +55,10 @@ export async function addOrganizationMemberAsAdmin({
      */
     await acquireInvitationMutationLocks(tx, {
       invitationIds: [],
-      workspaceIds: [...(await personalOrganizationWorkspaceIdsTx(tx, userId)), ...ownedWorkspaceIds],
+      workspaceIds: [
+        ...(await personalOrganizationWorkspaceIdsTx(tx, userId)),
+        ...ownedWorkspaceIds,
+      ],
     })
 
     // Decided under the organization lock a sponsorship issue also takes, so an issue in

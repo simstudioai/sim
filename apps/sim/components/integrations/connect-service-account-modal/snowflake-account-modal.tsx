@@ -235,7 +235,7 @@ function SnowflakeAccountForm({
   }
 
   const createUserStatement =
-    authType === 'workload_identity' && keyless.trust && !keyless.audienceError
+    authType === 'workload_identity' && keyless.trust && keyless.audience
       ? buildSnowflakeCreateUserStatement(
           { ...keyless.trust, audience: keyless.audience },
           keyless.customAudience

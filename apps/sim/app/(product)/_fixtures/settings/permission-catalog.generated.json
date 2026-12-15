@@ -1168,6 +1168,318 @@
       ]
     },
     {
+      "type": "autodesk_data_model",
+      "name": "Autodesk Data Model",
+      "description": "Query Revit and Fusion design data with GraphQL",
+      "category": "tools",
+      "hidden": true,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "autodesk_aec_data_model_list_hubs", "label": "Autodesk AEC Data Model List Hubs" },
+        {
+          "id": "autodesk_aec_data_model_list_projects",
+          "label": "Autodesk AEC Data Model List Projects"
+        },
+        {
+          "id": "autodesk_aec_data_model_list_element_groups",
+          "label": "Autodesk AEC Data Model List Element Groups"
+        },
+        {
+          "id": "autodesk_aec_data_model_query_elements",
+          "label": "Autodesk AEC Data Model Query Elements"
+        },
+        {
+          "id": "autodesk_aec_data_model_query_project_elements",
+          "label": "Autodesk AEC Data Model Query Project Elements"
+        },
+        {
+          "id": "autodesk_aec_data_model_get_element",
+          "label": "Autodesk AEC Data Model Get Element"
+        },
+        {
+          "id": "autodesk_aec_data_model_list_referencing_elements",
+          "label": "Autodesk AEC Data Model List Referencing Elements"
+        },
+        {
+          "id": "autodesk_aec_data_model_list_property_definitions",
+          "label": "Autodesk AEC Data Model List Property Definitions"
+        },
+        {
+          "id": "autodesk_aec_data_model_get_distinct_property_values",
+          "label": "Autodesk AEC Data Model Get Distinct Property Values"
+        },
+        {
+          "id": "autodesk_aec_data_model_get_distinct_property_values_by_id",
+          "label": "Autodesk AEC Data Model Get Distinct Property Values by ID"
+        },
+        {
+          "id": "autodesk_aec_data_model_custom_query",
+          "label": "Autodesk AEC Data Model Custom Query"
+        },
+        {
+          "id": "autodesk_manufacturing_data_model_list_hubs",
+          "label": "Autodesk Manufacturing Data Model List Hubs"
+        },
+        {
+          "id": "autodesk_manufacturing_data_model_list_projects",
+          "label": "Autodesk Manufacturing Data Model List Projects"
+        },
+        {
+          "id": "autodesk_manufacturing_data_model_list_folders",
+          "label": "Autodesk Manufacturing Data Model List Folders"
+        },
+        {
+          "id": "autodesk_manufacturing_data_model_list_items",
+          "label": "Autodesk Manufacturing Data Model List Items"
+        },
+        {
+          "id": "autodesk_manufacturing_data_model_get_design",
+          "label": "Autodesk Manufacturing Data Model Get Design"
+        },
+        {
+          "id": "autodesk_manufacturing_data_model_get_component",
+          "label": "Autodesk Manufacturing Data Model Get Component"
+        },
+        {
+          "id": "autodesk_manufacturing_data_model_get_bom",
+          "label": "Autodesk Manufacturing Data Model Get BOM"
+        },
+        {
+          "id": "autodesk_manufacturing_data_model_get_assembly",
+          "label": "Autodesk Manufacturing Data Model Get Assembly"
+        },
+        {
+          "id": "autodesk_manufacturing_data_model_get_physical_properties",
+          "label": "Autodesk Manufacturing Data Model Get Physical Properties"
+        },
+        {
+          "id": "autodesk_manufacturing_data_model_search",
+          "label": "Autodesk Manufacturing Data Model Search"
+        },
+        {
+          "id": "autodesk_manufacturing_data_model_custom_query",
+          "label": "Autodesk Manufacturing Data Model Custom Query"
+        }
+      ]
+    },
+    {
+      "type": "autodesk_forma",
+      "name": "Autodesk Forma",
+      "description": "Work with files, issues, RFIs, submittals, and sheets in Autodesk Forma (ACC) and BIM 360",
+      "category": "tools",
+      "hidden": true,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "autodesk_docs_list_hubs", "label": "Autodesk Docs List Hubs" },
+        { "id": "autodesk_docs_get_hub", "label": "Autodesk Docs Get Hub" },
+        { "id": "autodesk_docs_list_projects", "label": "Autodesk Docs List Projects" },
+        { "id": "autodesk_docs_get_project", "label": "Autodesk Docs Get Project" },
+        { "id": "autodesk_docs_list_top_folders", "label": "Autodesk Docs List Top Folders" },
+        { "id": "autodesk_docs_get_folder", "label": "Autodesk Docs Get Folder" },
+        { "id": "autodesk_docs_get_folder_parent", "label": "Autodesk Docs Get Folder Parent" },
+        {
+          "id": "autodesk_docs_list_folder_contents",
+          "label": "Autodesk Docs List Folder Contents"
+        },
+        { "id": "autodesk_docs_search_folder", "label": "Autodesk Docs Search Folder" },
+        { "id": "autodesk_docs_get_item", "label": "Autodesk Docs Get Item" },
+        { "id": "autodesk_docs_get_item_parent", "label": "Autodesk Docs Get Item Parent" },
+        { "id": "autodesk_docs_list_item_versions", "label": "Autodesk Docs List Item Versions" },
+        { "id": "autodesk_docs_get_item_tip", "label": "Autodesk Docs Get Latest Version" },
+        { "id": "autodesk_docs_get_version", "label": "Autodesk Docs Get Version" },
+        { "id": "autodesk_docs_create_folder", "label": "Autodesk Docs Create Folder" },
+        { "id": "autodesk_docs_update_folder", "label": "Autodesk Docs Update Folder" },
+        { "id": "autodesk_docs_upload_file", "label": "Autodesk Docs Upload File" },
+        { "id": "autodesk_docs_download_file", "label": "Autodesk Docs Download File" },
+        { "id": "autodesk_docs_copy_file", "label": "Autodesk Docs Copy File" },
+        { "id": "autodesk_docs_copy_version", "label": "Autodesk Docs Copy Version" },
+        { "id": "autodesk_docs_rename_item", "label": "Autodesk Docs Rename Item" },
+        { "id": "autodesk_forma_list_issues", "label": "Autodesk Forma List Issues" },
+        { "id": "autodesk_forma_get_issue", "label": "Autodesk Forma Get Issue" },
+        { "id": "autodesk_forma_create_issue", "label": "Autodesk Forma Create Issue" },
+        { "id": "autodesk_forma_update_issue", "label": "Autodesk Forma Update Issue" },
+        { "id": "autodesk_forma_list_issue_types", "label": "Autodesk Forma List Issue Types" },
+        {
+          "id": "autodesk_forma_list_issue_attribute_definitions",
+          "label": "Autodesk Forma List Issue Custom Attributes"
+        },
+        {
+          "id": "autodesk_forma_list_issue_root_causes",
+          "label": "Autodesk Forma List Issue Root Causes"
+        },
+        {
+          "id": "autodesk_forma_list_issue_comments",
+          "label": "Autodesk Forma List Issue Comments"
+        },
+        { "id": "autodesk_forma_add_issue_comment", "label": "Autodesk Forma Add Issue Comment" },
+        {
+          "id": "autodesk_forma_get_my_issue_permissions",
+          "label": "Autodesk Forma Get My Issue Permissions"
+        },
+        {
+          "id": "autodesk_forma_list_issue_attribute_mappings",
+          "label": "Autodesk Forma List Issue Custom Attribute Mappings"
+        },
+        { "id": "autodesk_forma_search_rfis", "label": "Autodesk Forma Search RFIs" },
+        { "id": "autodesk_forma_get_rfi", "label": "Autodesk Forma Get RFI" },
+        { "id": "autodesk_forma_create_rfi", "label": "Autodesk Forma Create RFI" },
+        { "id": "autodesk_forma_update_rfi", "label": "Autodesk Forma Update RFI" },
+        { "id": "autodesk_forma_list_rfi_types", "label": "Autodesk Forma List RFI Types" },
+        {
+          "id": "autodesk_forma_get_my_rfi_permissions",
+          "label": "Autodesk Forma Get My RFI Permissions"
+        },
+        {
+          "id": "autodesk_forma_list_submittal_items",
+          "label": "Autodesk Forma List Submittal Items"
+        },
+        { "id": "autodesk_forma_get_submittal_item", "label": "Autodesk Forma Get Submittal Item" },
+        {
+          "id": "autodesk_forma_list_submittal_packages",
+          "label": "Autodesk Forma List Submittal Packages"
+        },
+        {
+          "id": "autodesk_forma_list_submittal_specs",
+          "label": "Autodesk Forma List Submittal Spec Sections"
+        },
+        { "id": "autodesk_forma_list_sheets", "label": "Autodesk Forma List Sheets" },
+        { "id": "autodesk_forma_list_version_sets", "label": "Autodesk Forma List Version Sets" },
+        { "id": "autodesk_forma_export_sheets", "label": "Autodesk Forma Export Sheets" },
+        { "id": "autodesk_forma_get_sheet_export", "label": "Autodesk Forma Get Sheet Export" },
+        {
+          "id": "autodesk_forma_list_account_projects",
+          "label": "Autodesk Forma List Account Projects"
+        },
+        { "id": "autodesk_forma_list_project_users", "label": "Autodesk Forma List Project Users" },
+        { "id": "autodesk_forma_list_companies", "label": "Autodesk Forma List Companies" }
+      ]
+    },
+    {
+      "type": "autodesk_platform_services",
+      "name": "Autodesk Platform Services",
+      "description": "Store files, translate CAD and BIM designs, and run Design Automation jobs in Autodesk Platform Services",
+      "category": "tools",
+      "hidden": true,
+      "sourceWorkspaceName": null,
+      "tools": [
+        { "id": "autodesk_oss_list_buckets", "label": "Autodesk OSS List Buckets" },
+        { "id": "autodesk_oss_create_bucket", "label": "Autodesk OSS Create Bucket" },
+        { "id": "autodesk_oss_get_bucket", "label": "Autodesk OSS Get Bucket" },
+        { "id": "autodesk_oss_delete_bucket", "label": "Autodesk OSS Delete Bucket" },
+        { "id": "autodesk_oss_list_objects", "label": "Autodesk OSS List Objects" },
+        { "id": "autodesk_oss_get_object", "label": "Autodesk OSS Get Object" },
+        { "id": "autodesk_oss_upload_object", "label": "Autodesk OSS Upload Object" },
+        { "id": "autodesk_oss_download_object", "label": "Autodesk OSS Download Object" },
+        { "id": "autodesk_oss_delete_object", "label": "Autodesk OSS Delete Object" },
+        { "id": "autodesk_oss_copy_object", "label": "Autodesk OSS Copy Object" },
+        { "id": "autodesk_oss_create_signed_url", "label": "Autodesk OSS Create Signed URL" },
+        {
+          "id": "autodesk_model_derivative_translate",
+          "label": "Autodesk Model Derivative Translate"
+        },
+        {
+          "id": "autodesk_model_derivative_get_manifest",
+          "label": "Autodesk Model Derivative Get Manifest"
+        },
+        {
+          "id": "autodesk_model_derivative_list_model_views",
+          "label": "Autodesk Model Derivative List Model Views"
+        },
+        {
+          "id": "autodesk_model_derivative_get_object_tree",
+          "label": "Autodesk Model Derivative Get Object Tree"
+        },
+        {
+          "id": "autodesk_model_derivative_get_properties",
+          "label": "Autodesk Model Derivative Get Properties"
+        },
+        {
+          "id": "autodesk_model_derivative_query_properties",
+          "label": "Autodesk Model Derivative Query Properties"
+        },
+        {
+          "id": "autodesk_model_derivative_get_thumbnail",
+          "label": "Autodesk Model Derivative Get Thumbnail"
+        },
+        {
+          "id": "autodesk_model_derivative_check_derivative",
+          "label": "Autodesk Model Derivative Check Derivative"
+        },
+        {
+          "id": "autodesk_model_derivative_download_derivative",
+          "label": "Autodesk Model Derivative Download Derivative"
+        },
+        {
+          "id": "autodesk_model_derivative_specify_references",
+          "label": "Autodesk Model Derivative Specify References"
+        },
+        {
+          "id": "autodesk_model_derivative_delete_manifest",
+          "label": "Autodesk Model Derivative Delete Manifest"
+        },
+        {
+          "id": "autodesk_model_derivative_list_formats",
+          "label": "Autodesk Model Derivative List Formats"
+        },
+        {
+          "id": "autodesk_design_automation_list_engines",
+          "label": "Autodesk Design Automation List Engines"
+        },
+        {
+          "id": "autodesk_design_automation_get_engine",
+          "label": "Autodesk Design Automation Get Engine"
+        },
+        {
+          "id": "autodesk_design_automation_list_activities",
+          "label": "Autodesk Design Automation List Activities"
+        },
+        {
+          "id": "autodesk_design_automation_get_activity",
+          "label": "Autodesk Design Automation Get Activity"
+        },
+        {
+          "id": "autodesk_design_automation_list_activity_aliases",
+          "label": "Autodesk Design Automation List Activity Aliases"
+        },
+        {
+          "id": "autodesk_design_automation_list_activity_versions",
+          "label": "Autodesk Design Automation List Activity Versions"
+        },
+        {
+          "id": "autodesk_design_automation_list_app_bundles",
+          "label": "Autodesk Design Automation List AppBundles"
+        },
+        {
+          "id": "autodesk_design_automation_get_nickname",
+          "label": "Autodesk Design Automation Get Nickname"
+        },
+        {
+          "id": "autodesk_design_automation_get_service_limits",
+          "label": "Autodesk Design Automation Get Service Limits"
+        },
+        {
+          "id": "autodesk_design_automation_run_work_item",
+          "label": "Autodesk Design Automation Run WorkItem"
+        },
+        {
+          "id": "autodesk_design_automation_get_work_item",
+          "label": "Autodesk Design Automation Get WorkItem Status"
+        },
+        {
+          "id": "autodesk_design_automation_get_work_item_report",
+          "label": "Autodesk Design Automation Get WorkItem Report"
+        },
+        {
+          "id": "autodesk_design_automation_get_work_items_status",
+          "label": "Autodesk Design Automation Get WorkItems Status"
+        },
+        {
+          "id": "autodesk_design_automation_cancel_work_item",
+          "label": "Autodesk Design Automation Cancel WorkItem"
+        }
+      ]
+    },
+    {
       "type": "appconfig_v2",
       "name": "AWS AppConfig",
       "description": "Manage and retrieve configuration with AWS AppConfig",

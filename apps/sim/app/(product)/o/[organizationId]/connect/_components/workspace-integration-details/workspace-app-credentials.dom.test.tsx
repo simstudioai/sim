@@ -91,8 +91,6 @@ beforeEach(() => {
       const method = init?.method ?? 'GET'
       if (method !== 'GET')
         writes.push({ method, path: url.pathname, body: JSON.parse(String(init?.body ?? 'null')) })
-      if (url.pathname === `/api/workspaces/${WORKSPACE.id}/environment` && method === 'PUT')
-        return Response.json({ success: true })
       if (url.pathname === '/api/credentials' && method === 'POST') {
         const body = JSON.parse(String(init?.body))
         created.push(body)
@@ -332,14 +330,14 @@ it("saves an app's API key as a workspace secret under the app's name, value inc
 
   expect(writes).toEqual([
     {
-      method: 'PUT',
-      path: `/api/workspaces/${WORKSPACE.id}/environment`,
-      body: { variables: { ONEPASSWORD_API_KEY: 'ops_secret' } },
-    },
-    {
       method: 'POST',
       path: '/api/credentials',
-      body: { workspaceId: WORKSPACE.id, type: 'env_workspace', envKey: 'ONEPASSWORD_API_KEY' },
+      body: {
+        workspaceId: WORKSPACE.id,
+        type: 'env_workspace',
+        envKey: 'ONEPASSWORD_API_KEY',
+        value: 'ops_secret',
+      },
     },
   ])
 })

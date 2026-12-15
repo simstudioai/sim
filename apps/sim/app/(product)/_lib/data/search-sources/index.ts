@@ -4,13 +4,13 @@ export type {
 } from '@/lib/api/contracts/knowledge/connectors'
 export {
   type SearchIntegrationStatus,
-  updateSearchIntegrationContract,
+  updateSearchIntegrationBodySchema,
 } from '@/lib/api/contracts/knowledge/search-integrations'
 export type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 export {
-  configureSecretSourceContract,
+  configureSecretSourceBodySchema,
   type GenericSecretSource,
-  saveOrganizationSecretsContract,
+  saveOrganizationSecretsBodySchema,
 } from '@/lib/api/contracts/organization-secrets'
 export { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
 export type { ResourceScope } from '@/lib/core/resource-scope'

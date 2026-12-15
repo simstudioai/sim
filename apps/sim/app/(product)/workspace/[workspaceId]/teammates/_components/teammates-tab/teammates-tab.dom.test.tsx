@@ -24,6 +24,13 @@ vi.mock('@/app/(product)/_lib/surface-scope', () => ({
 vi.mock('@/app/(product)/_components/workspace/workspace-page/workspace-page', () => ({
   LiveWorkspacePage: ({ children }: { children: ReactNode }) => children,
 }))
+vi.mock('@/hooks/queries/workspace-host', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useWorkspaceHostContextQuery: () => ({
+    data: { viewer: { permission: 'admin' } },
+    isPending: false,
+  }),
+}))
 vi.mock('@/app/(product)/_lib/data/teammates', async (importOriginal) => {
   const idle = { mutateAsync: vi.fn(), isPending: false }
   return {
@@ -79,7 +86,6 @@ vi.mock('@/app/(product)/_lib/data/teammates', async (importOriginal) => {
       ],
     }),
     useUpdateWorkspacePermissions: () => idle,
-    useWorkspaceHostContextQuery: () => ({ data: { viewer: { permission: 'admin' } } }),
     useWorkspaceInvitePolicy: () => ({ inviteDisabledReason: null, isInvitationsDisabled: false }),
     useWorkspacesQuery: () => ({ data: [{ id: 'ws', name: 'Workspace', organizationId: null }] }),
     workspaceRoleLockReason: () => null,

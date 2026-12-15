@@ -131,6 +131,34 @@ async function respond(url: URL, init?: RequestInit) {
   }
   if (url.pathname === `/api/credentials/${SECRET_CREDENTIAL.id}/members`)
     return Response.json({ members: [] })
+  if (url.pathname === `/api/workspaces/${WORKSPACE.id}/host-context`)
+    return Response.json({
+      workspace: {
+        id: WORKSPACE.id,
+        name: WORKSPACE.name,
+        workspaceMode: 'organization',
+        billedAccountUserId: 'owner',
+      },
+      hostOrganizationId: 'org',
+      ownerBilling: {
+        plan: 'team',
+        status: 'active',
+        isPaid: true,
+        isPro: false,
+        isTeam: true,
+        isEnterprise: false,
+        isOrgScoped: true,
+        organizationId: 'org',
+        billingInterval: 'month',
+        billingBlocked: false,
+        billingBlockedReason: null,
+      },
+      viewer: {
+        permission: viewerPermission,
+        isHostOrganizationMember: true,
+        isHostOrganizationAdmin: false,
+      },
+    })
   if (url.pathname === `/api/workspaces/${WORKSPACE.id}/permissions`)
     return Response.json({
       users: [],
