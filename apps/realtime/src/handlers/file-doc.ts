@@ -327,7 +327,8 @@ function broadcastLocal(
  */
 function schedulePersist(name: string, room: FileDocRoom, minDelayMs = 0): void {
   const now = Date.now()
-  if (room.persistDeadline === null) room.persistDeadline = now + PERSIST_MAX_WAIT_MS
+  if (room.persistDeadline === null)
+    room.persistDeadline = now + Math.max(PERSIST_MAX_WAIT_MS, minDelayMs)
   if (room.persistTimer) clearTimeout(room.persistTimer)
   const delay = Math.max(minDelayMs, Math.min(PERSIST_DEBOUNCE_MS, room.persistDeadline - now))
   room.persistTimer = setTimeout(() => {
@@ -335,6 +336,25 @@ function schedulePersist(name: string, room: FileDocRoom, minDelayMs = 0): void 
     room.persistDeadline = null
     void flushPersist(name, room, false)
   }, delay)
+}
+
+/**
+ * Tries again after a persist that wrote nothing (it failed, or the app deferred it), so the edits are
+ * not stranded until the next one lands, backing off while it keeps not landing. An edit made while
+ * that attempt was in flight has already scheduled a debounced persist that covers it, so that one
+ * is kept.
+ */
+function retryPersist(name: string, room: FileDocRoom): void {
+  if (fileDocRooms.get(name) !== room || room.persistTimer) return
+  room.persistFailures += 1
+  schedulePersist(
+    name,
+    room,
+    backoffWithJitter(room.persistFailures, null, {
+      baseMs: PERSIST_DEBOUNCE_MS,
+      maxMs: PERSIST_RETRY_MAX_MS,
+    })
+  )
 }
 
 /**
@@ -454,6 +474,7 @@ async function persistRoom(name: string, room: FileDocRoom, final: boolean): Pro
       // No version token available (momentarily — a Redis blip on a peer-seeded task). Leave the edits in
       // the stream; a later persist writes them once the version is re-established.
       logger.warn(`Persist deferred for file ${room.fileId} (no synced version available yet)`)
+      if (!final) retryPersist(name, room)
       return
     }
     if (result.status === 'persisted') {
@@ -479,20 +500,8 @@ async function persistRoom(name: string, room: FileDocRoom, final: boolean): Pro
     logger.warn(`Persist failed for file ${room.fileId}`, {
       error: getErrorMessage(error),
     })
-    // A failed write (a dropped connection, an app error) must not strand the edits until the next
-    // one lands: try again, backing off while it keeps failing. A retired generation stops that
-    // attempt at its check.
-    if (!final && fileDocRooms.get(name) === room) {
-      room.persistFailures += 1
-      schedulePersist(
-        name,
-        room,
-        backoffWithJitter(room.persistFailures, null, {
-          baseMs: PERSIST_DEBOUNCE_MS,
-          maxMs: PERSIST_RETRY_MAX_MS,
-        })
-      )
-    }
+    // A retired generation stops the retry at its check.
+    if (!final) retryPersist(name, room)
   }
 }
 
