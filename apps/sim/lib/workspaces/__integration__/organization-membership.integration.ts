@@ -24,6 +24,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hashApiKey } from '@/lib/api-key/crypto'
+import { updateWorkspacePermissions } from '@/lib/workspaces/application/manage-permissions'
 import { workspaceMemberOperations } from '@/lib/workspaces/application/operations'
 import {
   acquireWorkspaceMembershipLocks,
@@ -529,6 +530,34 @@ describe('organization workspace membership against PostgreSQL', () => {
     expect(await roleOf(f.users.wsAdmin, f.workspaceIds.lastAdmin)).toBe('admin')
   })
 
+  it('lets the role editor hand Admin over in one batch, judged on the batch’s end state', async () => {
+    const scope = f.workspaceIds.lastAdmin
+    const principal = {
+      kind: 'session' as const,
+      userId: f.users.orgAdmin,
+      sessionId: generateId(),
+    }
+    const demoteOnly = updateWorkspacePermissions.execute({
+      principal,
+      input: { workspaceId: scope, updates: [{ userId: f.users.wsAdmin, permissions: 'write' }] },
+    })
+    await expect(demoteOnly).rejects.toThrow(/last admin/)
+    expect(await roleOf(f.users.wsAdmin, scope)).toBe('admin')
+
+    await updateWorkspacePermissions.execute({
+      principal,
+      input: {
+        workspaceId: scope,
+        updates: [
+          { userId: f.users.wsAdmin, permissions: 'write' },
+          { userId: f.users.writer, permissions: 'admin' },
+        ],
+      },
+    })
+    expect(await roleOf(f.users.wsAdmin, scope)).toBe('write')
+    expect(await roleOf(f.users.writer, scope)).toBe('admin')
+  })
+
   it('answers an organization admin set to Admin as unchanged, and refuses a lower role', async () => {
     const admin = await call(f.orgKey, 'PUT', f.users.orgAdmin, { body: { role: 'admin' } })
     const lower = await call(f.orgKey, 'PUT', f.users.orgAdmin, { body: { role: 'read' } })
@@ -565,7 +594,7 @@ describe('organization workspace membership against PostgreSQL', () => {
     expect(await roleOf(f.users.orgAdmin)).toBeNull()
   })
 
-  it('refuses access a locked directory mapping manages', async () => {
+  it('refuses changing access a locked directory mapping manages, but answers a repeat of it', async () => {
     const group = await insertScimGroup(db, {
       connectionId: f.scimConnectionId,
       displayName: 'Mapped group',
@@ -583,13 +612,16 @@ describe('organization workspace membership against PostgreSQL', () => {
       .where(eq(scimUser.userId, f.users.managed))
     await addGroupMember(db, { groupId: group.id, scimUserId: managed.id })
 
-    const response = await call(f.orgKey, 'PUT', f.users.managed, { body: { role: 'read' } })
+    const change = await call(f.orgKey, 'PUT', f.users.managed, { body: { role: 'read' } })
+    const repeat = await call(f.orgKey, 'PUT', f.users.managed, { body: { role: 'write' } })
 
-    expect(response).toMatchObject({
+    expect(change).toMatchObject({
       status: 403,
       body: { error: { details: { code: 'SCIM_MANAGED_MEMBERSHIP' } } },
     })
+    expect(repeat).toMatchObject({ status: 200, body: { data: { role: 'write' } } })
     expect(await roleOf(f.users.managed)).toBe('write')
+    expect(await auditRows('member.role_changed')).toHaveLength(0)
   })
 
   it('refuses a retired workspace with 403, an archived one with 404, and a member workspace with 409', async () => {

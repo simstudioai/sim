@@ -249,7 +249,8 @@ export async function setWorkspaceMembershipTx(
   let joinedAt = existing?.createdAt ?? targetMember.createdAt
   let outcome: SetWorkspaceMembershipResult['outcome'] = 'unchanged'
 
-  if (!(derivedAdmin && role === 'admin')) {
+  /** Only a change is refused; repeating the role a directory, a person, or the organization set is not. */
+  if (previousRole !== role) {
     const inheritedViolation = findInheritedRoleViolation([{ userId, permissions: role }], {
       ownerId: workspaceRow.ownerId,
       billedAccountUserId: workspaceRow.billedAccountUserId,
@@ -264,7 +265,7 @@ export async function setWorkspaceMembershipTx(
       executor: tx,
     })
 
-    if (previousRole === 'admin' && role !== 'admin') {
+    if (previousRole === 'admin') {
       await assertAnotherExplicitWorkspaceAdmin(tx, workspaceId, [userId])
     }
 
@@ -289,7 +290,7 @@ export async function setWorkspaceMembershipTx(
       }
       joinedAt = now
       outcome = 'added'
-    } else if (previousRole !== role) {
+    } else {
       await tx
         .update(permissions)
         .set({ permissionType: role, updatedAt: now })

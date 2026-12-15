@@ -475,7 +475,9 @@ export async function updateWorkspacePermissionRecords(
             update.permissions !== 'admin' && lockedByUserId.get(update.userId) === 'admin'
         )
         .map((update) => update.userId)
-      if (demotedAdminIds.length > 0) {
+      /** Judged on the batch's end state: a target promoted to Admin in it keeps the workspace an admin. */
+      const promotesAdmin = updates.some((update) => update.permissions === 'admin')
+      if (demotedAdminIds.length > 0 && !promotesAdmin) {
         await assertAnotherExplicitWorkspaceAdmin(tx, workspaceId, demotedAdminIds)
       }
 

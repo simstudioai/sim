@@ -5,8 +5,11 @@ import { type OrganizationRole, organizationRoleSchema } from '@/lib/api/contrac
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import type { DbOrTx } from '@/lib/db/types'
 
-// A leaf, so code the organization funnel imports can read a role without importing it back.
-
+/**
+ * The caller is not an owner or admin of the organization. Lives in this leaf, with
+ * {@link readOrganizationRole}, so code the organization funnel imports can use both
+ * without importing the funnel back.
+ */
 export class OrganizationAdminRequiredError extends ForbiddenOperationError {
   constructor() {
     super('ORGANIZATION_ADMIN_REQUIRED', 'Organization administrator access is required')
