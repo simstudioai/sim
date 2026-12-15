@@ -2222,6 +2222,13 @@ try {
     )
     assert.equal(active.status(), 200)
   }
+  /** The organization state the composer checks leave, for groups that start after them. */
+  const seedOrganizationState = async () => {
+    await seedViewerOrganization()
+    await seedOtherOrganization()
+    await seedHostedWorkspace()
+    await setActiveOrganization()
+  }
   await checkComposer(
     'A shared workspace returns to the viewer’s own organization chat',
     async () => {
@@ -2247,12 +2254,8 @@ try {
       await screenshot('shared-workspace-organization-navigation')
     }
   )
-  // The capture checks start from the organization state the composer checks above leave.
   if (group === 'capture') {
-    await seedViewerOrganization()
-    await seedOtherOrganization()
-    await seedHostedWorkspace()
-    await setActiveOrganization()
+    await seedOrganizationState()
     await setPanelViewport(390, 844)
   }
   await checkCapture(
@@ -2863,12 +2866,7 @@ try {
       }
     }
   )
-  if (group === 'access') {
-    await seedViewerOrganization()
-    await seedOtherOrganization()
-    await seedHostedWorkspace()
-    await setActiveOrganization()
-  }
+  if (group === 'access') await seedOrganizationState()
   if ((group === 'all' || group === 'access') && !liveChat) {
     // Install timers before app code in a fresh context; live provider checks keep native timing.
     await browserContext.close()

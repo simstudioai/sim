@@ -315,13 +315,7 @@ case "$group" in
 
   browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access)
     extension_group=all
-    case "$group" in
-      browser-extension-native) extension_group=native ;;
-      browser-extension-navigation) extension_group=navigation ;;
-      browser-extension-composer) extension_group=composer ;;
-      browser-extension-capture) extension_group=capture ;;
-      browser-extension-access) extension_group=access ;;
-    esac
+    if [ "$group" != browser-extension ]; then extension_group=${group#browser-extension-}; fi
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export KNOWLEDGE_MEMBER_ACCESS=true CREDENTIAL_GROUPS=true ACCESS_CONTROL_ENABLED=true
     export SIM_LINKS=true
@@ -358,8 +352,8 @@ JS
 
   # CI runs each browser as its own group, on its own app and database.
   markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit)
-    markdown_browser=''
-    if [ "$group" != markdown-viewer ]; then markdown_browser=${group#markdown-viewer-}; fi
+    markdown_browser=${group#markdown-viewer}
+    markdown_browser=${markdown_browser#-}
     app_server=start
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export INTERNAL_API_SECRET=markdown-viewer-http-ci-local-secret-at-least-32-characters

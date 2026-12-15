@@ -356,7 +356,8 @@ jobs:
 
       # A failed or cancelled build fails this job here instead of leaving it waiting.
       # build (e2e)'s own bound.
-      - name: Wait for the production build
+      - &wait-for-e2e-build
+        name: Wait for the production build
         timeout-minutes: 9
         env:
           GH_TOKEN: ${{ github.token }}
@@ -394,8 +395,7 @@ jobs:
         if: matrix.group == 'scim'
         run: printf '127.0.0.1 scim-e2e.sim.ai\n' | sudo tee -a /etc/hosts
 
-      # p95 5.9 min (markdown-viewer, the slowest group before its split by browser), slowest 8.1,
-      # browser installs included.
+      # p95 5.9 min, slowest 8.1, browser installs included.
       # Cut short, it fails the step, so the report and server-log uploads below still run.
       - name: Run end-to-end suites
         timeout-minutes: 11
@@ -560,16 +560,15 @@ jobs:
   # Three runners: the lease-lapse test sleeps through a long import and then a lease (~3 min) and
   # the long-import test through an import past the tool budget (~2 min), each as long as or longer
   # than every other test together, so sharing a runner they set the time for every run.
-  # Starts beside build (e2e), as e2e does: setup, migrations, Electron's libraries and its bundle
-  # overlap the build, and the job then waits for the build's artifact.
+  # Starts beside build (e2e): setup, migrations, Electron's libraries and its bundle overlap the
+  # build, and the job then waits for the build's artifact.
   desktop-live:
     name: desktop-live (${{ matrix.tests }})
     needs: changes
     if: needs.changes.outputs.desktop_live == 'true'
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    # Wait 9 + suite 8 + about 3 for setup, download and teardown. Before the build wait moved
-    # here: p95 5.9 min, slowest 7.0.
-    timeout-minutes: 20
+    # Wait 9 + suite 10 + about 3 for setup, download and teardown.
+    timeout-minutes: 22
     permissions:
       contents: read
       actions: read
@@ -639,13 +638,7 @@ jobs:
             libxtst6 libatk-bridge2.0-0t64 libxkbcommon0 > /dev/null
           cd apps/desktop && bun run scripts/build.ts
 
-      # A failed or cancelled build fails this job here instead of leaving it waiting.
-      # build (e2e)'s own bound.
-      - name: Wait for the production build
-        timeout-minutes: 9
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/wait-for-e2e-build.sh
+      - *wait-for-e2e-build
 
       - *download-e2e-build
       - *extract-e2e-build
@@ -653,9 +646,9 @@ jobs:
       # Chat switches, Stop, sign-out, approval, the dormant-executor round trip, and background
       # runs across a chat switch and a network cut. The spec runs the recording proxy (the app's
       # public origin) and the stand-in worker.
-      # The lease-lapse test alone takes about 3.2 minutes.
+      # Each of the two long tests allows itself 7 minutes.
       - name: Verify desktop tools in the Electron app against a local app
-        timeout-minutes: 8
+        timeout-minutes: 10
         env:
           NEXT_PUBLIC_APP_URL: http://127.0.0.1:3020
           REDIS_URL: redis://127.0.0.1:6379
