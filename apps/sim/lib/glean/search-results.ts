@@ -90,7 +90,8 @@ export function parseGleanSearchResults(text: string): GleanSearchPage {
 
   const header = HEADER.exec(preamble)
   if (!header) {
-    if (!/^No results found\b/m.test(preamble)) refuse('header')
+    const isEmpty = !blocks.some((block) => RESULT_HEADING.test(block.trim().split('\n')[0]))
+    if (!isEmpty || !/^No results found\b/m.test(preamble)) refuse('header')
     return { results: [], failedSources }
   }
 

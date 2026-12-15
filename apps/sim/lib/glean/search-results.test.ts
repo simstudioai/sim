@@ -128,6 +128,11 @@ describe('parseGleanSearchResults', () => {
       page('# Search Results (1 found)', '---', FIRST.replace('2026-03-02T10:00:05Z', 'yesterday')),
       'updated',
     ],
+    [
+      'results under a notice that there are none',
+      page('No results found. See notices above.', '---', FIRST),
+      'header',
+    ],
     ['an answer in another format', 'Glean is being upgraded.', 'header'],
   ])('refuses %s, naming the field', (_name, text, field) => {
     let refused: unknown
