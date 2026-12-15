@@ -883,9 +883,9 @@ Example 2 - Product Data:
     emailDomainMatch: {
       type: 'boolean',
       description:
-        'Whether the email found is on the requested company domain; when false, email is withheld',
+        'Whether the email found is on the requested company domain (null when no domain was given); when false, email is withheld',
     },
-    phone: { type: 'string', description: 'Phone number, preferring mobile when available' },
+    phone: { type: 'string', description: 'Mobile phone number, when found' },
     linkedinUrl: { type: 'string', description: 'LinkedIn profile URL, when found' },
     domain: { type: 'string', description: 'Company website domain, when found' },
     employeeCount: { type: 'string', description: 'Company headcount or size range' },

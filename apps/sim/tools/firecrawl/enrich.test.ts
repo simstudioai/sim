@@ -187,4 +187,42 @@ describe('Alexandria enrichment wire contract', () => {
     )
     expect(result.output.phone).toBe('+12025550123')
   })
+
+  it('keeps the email from a lookup that named no company domain', async () => {
+    const result = await transform(
+      waterfall(
+        {
+          fields: { work_email: { provider: 'findymail', value: 'jane@acme.com', verified: true } },
+          results: [],
+        },
+        { credits_used: 1 }
+      ),
+      { enrichmentType: 'work_email', linkedinUrl: 'https://www.linkedin.com/in/jane' }
+    )
+    expect(result.output.email).toBe('jane@acme.com')
+    expect(result.output.emailDomainMatch).toBeNull()
+  })
+
+  it('reads a mobile number from a typed phone list', async () => {
+    const result = await transform(
+      waterfall(
+        {
+          fields: { mobile: { provider: 'newprovider', complete: true } },
+          results: [
+            {
+              provider: 'newprovider',
+              data: {
+                phones: [
+                  { type: 'work', number: '+12025550100' },
+                  { type: 'Mobile', number: 12025550123 },
+                ],
+              },
+            },
+          ],
+        },
+        { credits_used: 50 }
+      )
+    )
+    expect(result.output.phone).toBe('12025550123')
+  })
 })

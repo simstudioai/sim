@@ -1,10 +1,12 @@
+import { createLogger } from '@sim/logger'
 import { toStringOrNull } from '@sim/utils/coerce'
 import { filterUndefined, isRecordLike, toArray, toRecord } from '@sim/utils/object'
-import { emailDomain } from '@/lib/messaging/email/disposable'
 import { normalizeDomain } from '@/enrichments/providers'
 import { firecrawlHosting } from '@/tools/firecrawl/hosting'
 import type { FirecrawlEnrichParams, FirecrawlEnrichResponse } from '@/tools/firecrawl/types'
 import type { ToolConfig } from '@/tools/types'
+
+const logger = createLogger('FirecrawlEnrichTool')
 
 /** Firecrawl's own cap on one enrichment lookup. */
 const ENRICH_TIMEOUT_MS = 120_000
@@ -33,11 +35,16 @@ function findMobile(record: unknown, depth = 0): string | null {
   }
   if (!isRecordLike(record)) return null
   for (const key of MOBILE_KEYS) {
-    const value = toStringOrNull(record[key])?.trim()
+    const value = phoneText(record[key])
     if (value) return value
   }
-  const probable = toStringOrNull(toRecord(record.most_probable_phone).number)?.trim()
+  const probable = phoneText(toRecord(record.most_probable_phone).number)
   if (probable) return probable
+  const typed = toStringOrNull(record.type ?? record.label)
+  if (typed && /^(mobile|cell)/i.test(typed)) {
+    const number = phoneText(record.number ?? record.value)
+    if (number) return number
+  }
   for (const value of Object.values(record)) {
     if (typeof value !== 'object' || value === null) continue
     const found = findMobile(value, depth + 1)
@@ -46,9 +53,18 @@ function findMobile(record: unknown, depth = 0): string | null {
   return null
 }
 
+/** A phone value as text: providers send numbers as strings or bare digits. */
+function phoneText(value: unknown): string | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  return toStringOrNull(value)?.trim() || null
+}
+
 /** True when the address is on the company's domain or one of its subdomains. */
 function isOnDomain(email: string, domain: string): boolean {
-  const addressDomain = emailDomain(email)
+  const addressDomain = email
+    .slice(email.lastIndexOf('@') + 1)
+    .trim()
+    .toLowerCase()
   return addressDomain === domain || addressDomain.endsWith(`.${domain}`)
 }
 
@@ -266,6 +282,11 @@ export const firecrawlEnrichTool: ToolConfig<FirecrawlEnrichParams, FirecrawlEnr
         .map(toRecord)
         .find((entry) => entry.provider === mobileProvider)
       output.phone = findMobile(mobileRecord?.data)
+      if (mobileProvider && !output.phone) {
+        logger.warn('Firecrawl reported a mobile number in an unrecognized record shape', {
+          provider: mobileProvider,
+        })
+      }
     } else if (result.provider === 'fullenrich') {
       const profile = toRecord(toRecord(toArray(record.results)[0]).profile)
       const social = toRecord(toRecord(profile.social_profiles).professional_network)
@@ -298,7 +319,7 @@ export const firecrawlEnrichTool: ToolConfig<FirecrawlEnrichParams, FirecrawlEnr
     },
     phone: {
       type: 'string',
-      description: 'Phone number, preferring mobile when available',
+      description: 'Mobile phone number, when found',
       optional: true,
     },
     linkedinUrl: {
