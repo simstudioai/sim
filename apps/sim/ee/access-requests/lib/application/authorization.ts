@@ -73,6 +73,21 @@ interface AccessRequestMembership {
   organizationMemberId: string | null
 }
 
+/** Whether the person's account is usable, share-locked in a transaction so suspension waits. */
+async function hasActiveAccount(
+  executor: DbOrTx,
+  userId: string,
+  forUpdate: boolean
+): Promise<boolean> {
+  const personQuery = executor
+    .select({ suspendedAt: user.suspendedAt, banned: user.banned, banExpires: user.banExpires })
+    .from(user)
+    .where(eq(user.id, userId))
+  /** Shared account locks block suspension while allowing reciprocal external-member reviews. */
+  const [person] = forUpdate ? await personQuery.for('share').limit(1) : await personQuery.limit(1)
+  return person !== undefined && !isAccountBlocked(person)
+}
+
 /** Reinvitation produces a new identity token, even when the same user regains access. */
 export async function loadAccessRequestMembership(
   executor: DbOrTx,
@@ -81,13 +96,7 @@ export async function loadAccessRequestMembership(
   organizationId: string | null,
   forUpdate = false
 ): Promise<AccessRequestMembership | null> {
-  const personQuery = executor
-    .select({ suspendedAt: user.suspendedAt, banned: user.banned, banExpires: user.banExpires })
-    .from(user)
-    .where(eq(user.id, userId))
-  /** Shared account locks block suspension while allowing reciprocal external-member reviews. */
-  const [person] = forUpdate ? await personQuery.for('share').limit(1) : await personQuery.limit(1)
-  if (!person || isAccountBlocked(person)) return null
+  if (!(await hasActiveAccount(executor, userId, forUpdate))) return null
   const orgMember = organizationId
     ? await (async () => {
         const query = executor
@@ -190,6 +199,9 @@ async function resolveAccessRequestSubject(
       { organizationId },
       { executor, forUpdate }
     )
+    // Filing for someone else holds the filer's account the way filing for yourself holds yours.
+    if (actorUserId && !(await hasActiveAccount(executor, actorUserId, forUpdate)))
+      throw new OrchestrationError('not_found', 'Access request scope not found')
   }
   const membership = await loadAccessRequestMembership(
     executor,

@@ -880,6 +880,7 @@ describe('access requests filed for a member on PostgreSQL', () => {
           (caught: unknown) => caught
         )
       const response = v2AccessRequestErrorPolicy.render(error)
+      if (!response) throw new Error('The v2 error policy rendered no response')
       return { status: response.status, body: await response.json() }
     }
     const foreign = await answer('foreign', 'external')
@@ -892,6 +893,7 @@ describe('access requests filed for a member on PostgreSQL', () => {
     {
       name: 'no member',
       requesterUserId: undefined,
+      scope,
       message: 'requesterUserId is required with an organization API key',
     },
     {
@@ -903,13 +905,14 @@ describe('access requests filed for a member on PostgreSQL', () => {
     {
       name: 'a workspace collaborator from another organization',
       requesterUserId: 'external',
+      scope,
       message: 'requesterUserId is not a member of this organization',
     },
-  ] as const)('refuses a key naming $name', async ({ requesterUserId, message, ...named }) => {
+  ] as const)('refuses a key naming $name', async ({ requesterUserId, scope, message }) => {
     await expect(
       createAccessRequest.execute({
         principal: organizationKey(),
-        input: { scope: 'scope' in named ? named.scope : scope, target, requesterUserId },
+        input: { scope, target, requesterUserId },
       })
     ).rejects.toMatchObject({ code: 'validation', message })
     expect(await filedRows()).toEqual([])
@@ -1007,6 +1010,12 @@ describe('access requests filed for a member on PostgreSQL', () => {
         input: { scope, requestId: request.id },
       })
     ).toMatchObject({ changed: true, request: { status: 'cancelled' } })
+  })
+
+  it('refuses filing for a member by an administrator whose account is suspended', async () => {
+    await connection`UPDATE "user" SET suspended_at = now() WHERE id = 'admin'`
+    await expect(fileFor(admin)).rejects.toMatchObject({ code: 'not_found' })
+    expect(await filedRows()).toEqual([])
   })
 
   it('refuses cancellation to a filer who no longer administers the organization', async () => {
