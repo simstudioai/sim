@@ -78,7 +78,11 @@ function visibleDirectoryEntry(organizationId: string) {
   ))`
 }
 
-/** Compact identity/manager edges. Names, avatars, and other profile data are joined only when needed. */
+/**
+ * Compact identity/manager edges. Names, avatars, and other profile data are joined only when
+ * needed. A source that names someone their own manager, as Okta does for the head of its chart,
+ * gives them no manager here, so every reader sees them as a leader and never as their own report.
+ */
 function identityRelations(organizationId: string) {
   return sql`
     identities AS (
@@ -108,7 +112,8 @@ function identityRelations(organizationId: string) {
       FROM directory d CROSS JOIN LATERAL (VALUES (d.external_id,false), (d.manager_external_id,true)) ref(key,child)
     ),
     links AS (
-      SELECT coalesce(d.member_id,d.id) AS id, d.member_id, d.id AS directory_id, d.manager_id, d.sort_name
+      SELECT coalesce(d.member_id,d.id) AS id, d.member_id, d.id AS directory_id,
+        nullif(d.manager_id, coalesce(d.member_id,d.id)) AS manager_id, d.sort_name
       FROM directory_links d WHERE d.child
       UNION ALL
       SELECT a.member_id, a.member_id, NULL, mp.manager_member_id, a.sort_name
@@ -165,11 +170,10 @@ const PERSON_FIELDS = sql`${SUMMARY_FIELDS}, lower(p.name) AS "sortName",
 
 /**
  * The person's shown manager (`manager`) and Slack identity (`slack`), joined only to the rows a
- * query returns. A source that names someone their own manager shows no manager, as the reporting
- * chain does. A person in several Slack workspaces shows one of them, the same one each time.
+ * query returns. A person in several Slack workspaces shows one of them, the same one each time.
  */
 function personJoins(organizationId: string) {
-  return sql`LEFT JOIN summaries manager ON manager."memberId" = p.manager_id AND p.manager_id <> p.id
+  return sql`LEFT JOIN summaries manager ON manager."memberId" = p.manager_id
     LEFT JOIN LATERAL (
       SELECT s.slack_team_id, s.slack_user_id, s.timezone FROM ${peopleSlackIdentity} s
       WHERE s.organization_id = ${organizationId} AND s.email = ${foldedEmail(sql`p.email`)}
@@ -425,7 +429,7 @@ export async function getChartBranch(
     ),
     chain(id, depth, path) AS (
       SELECT f.manager_id, 1, ARRAY[f.id, f.manager_id] FROM focus f
-      WHERE f.manager_id IS NOT NULL AND f.manager_id <> f.id
+      WHERE f.manager_id IS NOT NULL
       UNION ALL
       SELECT l.manager_id, c.depth + 1, c.path || l.manager_id FROM chain c JOIN ancestor_links l ON l.id = c.id
       WHERE l.manager_id IS NOT NULL AND NOT l.manager_id = ANY(c.path) AND c.depth < ${MAX_CHAIN_DEPTH}
