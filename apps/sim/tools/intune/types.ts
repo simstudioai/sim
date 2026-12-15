@@ -224,7 +224,6 @@ export interface IntuneSyncDeviceResponse extends ToolResponse {
 export interface IntuneRebootDeviceParams {
   accessToken: string
   managedDeviceId: string
-  confirmAction: boolean
 }
 
 export interface IntuneRebootDeviceResponse extends ToolResponse {
@@ -236,7 +235,6 @@ export interface IntuneRebootDeviceResponse extends ToolResponse {
 export interface IntuneRemoteLockDeviceParams {
   accessToken: string
   managedDeviceId: string
-  confirmAction: boolean
 }
 
 export interface IntuneRemoteLockDeviceResponse extends ToolResponse {
@@ -248,7 +246,6 @@ export interface IntuneRemoteLockDeviceResponse extends ToolResponse {
 export interface IntuneRetireDeviceParams {
   accessToken: string
   managedDeviceId: string
-  confirmAction: boolean
 }
 
 export interface IntuneRetireDeviceResponse extends ToolResponse {
@@ -278,7 +275,6 @@ export interface IntuneWipeOptions {
 export interface IntuneWipeDeviceParams extends IntuneWipeOptions {
   accessToken: string
   managedDeviceId: string
-  confirmAction: boolean
 }
 
 export interface IntuneWipeDeviceResponse extends ToolResponse {

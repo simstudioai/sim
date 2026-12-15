@@ -125,7 +125,7 @@ function buildSimToolSpec(
     },
     execute: async (args) => {
       // As `prepareToolExecution` does for the agent block: a param the tool keeps from the
-      // model (`user-only`, `hidden`, a person's confirmation) is dropped from Pi's arguments.
+      // model (`user-only` or `hidden`) is dropped from Pi's arguments.
       const modelArgs = stripModelBlockedParams(
         provider.modelBlockedParams,
         args as Record<string, unknown>

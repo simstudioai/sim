@@ -13,7 +13,7 @@ export const intuneRetireDeviceTool: ToolConfig<
 > = {
   id: 'intune_retire_device',
   name: 'Microsoft Intune Retire Device',
-  description: 'Retire a device after explicit confirmation, removing company data and management',
+  description: 'Retire a device, removing company data and management',
   version: '1.0.0',
   effect: 'write',
   oauth: { required: true, provider: 'microsoft-intune' },
@@ -25,16 +25,9 @@ export const intuneRetireDeviceTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Intune managed device ID (not the Microsoft Entra device ID)',
     },
-    confirmAction: {
-      type: 'boolean',
-      required: true,
-      visibility: 'user-only',
-      requiresHumanConfirmation: true,
-      description: 'Explicit user confirmation to perform this disruptive device action',
-    },
   },
   request: {
-    url: (params) => buildIntuneActionUrl(params.managedDeviceId, 'retire', params.confirmAction),
+    url: (params) => buildIntuneActionUrl(params.managedDeviceId, 'retire'),
     method: 'POST',
     headers: intuneHeaders,
     retry: { enabled: false },

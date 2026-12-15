@@ -45,24 +45,24 @@ describe('buildSimToolSpecs', () => {
 
   it("drops a model's value for a param the tool keeps from the model", async () => {
     mockTransformBlockTool.mockResolvedValue({
-      id: 'intune_wipe_device',
-      name: 'Wipe Device',
-      description: 'Factory reset a device',
-      params: { managedDeviceId: 'device-1' },
+      id: 'slack_message',
+      name: 'Send Message',
+      description: 'Send a Slack message',
+      params: { channel: 'general' },
       parameters: { type: 'object', properties: {} },
-      modelBlockedParams: ['confirmAction'],
+      modelBlockedParams: ['botToken'],
     })
     mockExecuteTool.mockClear()
     mockExecuteTool.mockResolvedValue({ success: true, output: {} })
 
     const [spec] = await buildSimToolSpecs(executionContext(undefined), 'pi-1', [
-      { type: 'intune', operation: 'intune_wipe_device', usageControl: 'auto' },
+      { type: 'slack', operation: 'slack_message', usageControl: 'auto' },
     ])
-    await spec.execute({ confirmAction: true })
+    await spec.execute({ botToken: 'model-chosen' })
 
     const [, params] = mockExecuteTool.mock.calls[0]
-    expect(params).toMatchObject({ managedDeviceId: 'device-1' })
-    expect(params).not.toHaveProperty('confirmAction')
+    expect(params).toMatchObject({ channel: 'general' })
+    expect(params).not.toHaveProperty('botToken')
   })
 
   it('fails the call instead of running unmapped arguments', async () => {

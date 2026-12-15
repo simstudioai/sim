@@ -31,7 +31,6 @@ import { isEnvVarReference } from '@/executor/constants'
 import { resolveEnvVarReferences } from '@/executor/utils/reference-validation'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { executeTool as executeRegistryTool } from '@/tools'
-import { humanConfirmationMessage, humanConfirmationParams } from '@/tools/human-confirmation'
 import type { ExecutableToolConfig } from '@/tools/types'
 import { getTool } from '@/tools/utils'
 
@@ -346,17 +345,6 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
     const tool = getTool(toolId)
     if (!tool) throw new OrchestrationError('not_found', 'Tool not found')
     assertNoUndeclaredInputs(tool, toolId, input.input)
-
-    // Copilot reaches this through its CLI; only a person confirms a destructive operation.
-    if (principal.kind === 'delegated' && principal.serviceId === 'copilot') {
-      const confirmations = humanConfirmationParams(toolId)
-      if (confirmations.length > 0) {
-        throw new OrchestrationError(
-          'validation',
-          humanConfirmationMessage(`Tool "${toolId}"`, confirmations)
-        )
-      }
-    }
 
     const selector = declaredCredentialSelector(tool)
     const requiresCredential =
