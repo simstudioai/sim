@@ -19,10 +19,16 @@
  * A pair where the model is meant to win goes in `ALLOWED` with its reason; an entry that no
  * longer matches fails, so the list cannot go stale.
  *
+ * The full run splits the blocks across one process per core (up to {@link MAX_SHARDS}) and merges
+ * their findings, since one process took about two minutes and held up the whole lint job.
+ *
  * Usage:
  *   bun run apps/sim/scripts/check-pinned-tool-params.ts
  *   bun run apps/sim/scripts/check-pinned-tool-params.ts --block=slack_v2
  */
+
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 process.env.LOG_LEVEL ??= 'ERROR'
 
@@ -68,6 +74,110 @@ const ALLOWED: Record<string, string> = {
   'slack_v2/update/text<-messageFormat': SLACK_BLOCKS_TEXT,
 }
 
+/** What one shard found; the full run merges these before judging the allowances. */
+interface ShardReport {
+  violations: string[]
+  matchedAllowances: string[]
+  unresolved: string[]
+  pairsChecked: number
+  rejectedPins: number
+}
+
+const MAX_SHARDS = 4
+const SHARD_FLAG = '--shard='
+
+const blockFilter = process.argv
+  .slice(2)
+  .find((arg) => arg.startsWith('--block='))
+  ?.slice('--block='.length)
+
+const shardArg = process.argv
+  .slice(2)
+  .find((arg) => arg.startsWith(SHARD_FLAG))
+  ?.slice(SHARD_FLAG.length)
+const shard = shardArg
+  ? (() => {
+      const [index, count] = shardArg.split('/').map(Number)
+      if (!Number.isInteger(index) || !Number.isInteger(count) || index < 0 || index >= count) {
+        throw new Error(`Invalid ${SHARD_FLAG}${shardArg}; expected <index>/<count>`)
+      }
+      return { index, count }
+    })()
+  : undefined
+
+/** Runs every shard as its own process, each loading the registry once, and merges what they found. */
+async function runShards(count: number): Promise<ShardReport> {
+  const reports = await Promise.all(
+    Array.from({ length: count }, async (_, index) => {
+      const child = spawn(
+        process.execPath,
+        [fileURLToPath(import.meta.url), `${SHARD_FLAG}${index}/${count}`],
+        { stdio: ['ignore', 'pipe', 'inherit'], env: process.env }
+      )
+      let stdout = ''
+      child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+        stdout += chunk
+      })
+      const exitCode = await new Promise<number | null>((resolve, reject) => {
+        child.once('error', reject).once('close', resolve)
+      })
+      if (exitCode !== 0) throw new Error(`Shard ${index}/${count} exited with ${exitCode}`)
+      try {
+        return JSON.parse(stdout) as ShardReport
+      } catch {
+        throw new Error(
+          `Shard ${index}/${count} printed something other than its report: ${stdout.slice(0, 200)}`
+        )
+      }
+    })
+  )
+  return {
+    violations: reports.flatMap((report) => report.violations),
+    matchedAllowances: reports.flatMap((report) => report.matchedAllowances),
+    unresolved: reports.flatMap((report) => report.unresolved),
+    pairsChecked: reports.reduce((sum, report) => sum + report.pairsChecked, 0),
+    rejectedPins: reports.reduce((sum, report) => sum + report.rejectedPins, 0),
+  }
+}
+
+const shardCount = Math.min(MAX_SHARDS, Math.max(1, navigator.hardwareConcurrency))
+/** Prints the verdict on everything checked and exits: non-zero on a finding or a stale allowance. */
+function report(found: ShardReport): never {
+  const violations = [...new Set(found.violations)]
+  const matched = new Set(found.matchedAllowances)
+  const staleAllowances = blockFilter ? [] : Object.keys(ALLOWED).filter((key) => !matched.has(key))
+
+  if (violations.length > 0 || staleAllowances.length > 0 || found.unresolved.length > 0) {
+    if (found.unresolved.length > 0) {
+      console.error(
+        `✗ ${found.unresolved.length} operation(s) resolve to no registered tool, so they went unchecked:`
+      )
+      for (const operation of found.unresolved) console.error(`  ${operation}`)
+    }
+    if (violations.length > 0) {
+      console.error(
+        `✗ ${violations.length} tool param(s) let the model's argument replace a value pinned under a block-only field:`
+      )
+      for (const violation of violations) console.error(`  ${violation}`)
+      console.error(
+        "\n  In the block's mapper, prefer the pinned field when it is set: `blockFieldOrToolArg(context, params.field, params.toolParam)` from `@/blocks/utils`, and never spread the merged params after a mapped key. If the model is meant to win, add the pair to ALLOWED in this script with the reason."
+      )
+    }
+    if (staleAllowances.length > 0) {
+      console.error(`✗ ${staleAllowances.length} ALLOWED entr(ies) no longer match; remove them:`)
+      for (const key of staleAllowances) console.error(`  ${key}`)
+    }
+    process.exit(1)
+  }
+
+  console.log(
+    `✓ pinned tool params (${found.pairsChecked} pinned field/tool param pairs checked; ${found.rejectedPins} pinned rows the transform rejects, so those calls fail)`
+  )
+  process.exit(0)
+}
+
+if (!blockFilter && !shard && shardCount > 1) report(await runShards(shardCount))
+
 const { buildCanonicalIndex, isCanonicalPair } = await import(
   '@sim/workflow-code/catalog/canonical-index'
 )
@@ -94,11 +204,6 @@ const SKIPPED_FIELD_TYPES = new Set([
   'response-format',
   'file-upload',
 ])
-
-const blockFilter = process.argv
-  .slice(2)
-  .find((arg) => arg.startsWith('--block='))
-  ?.slice('--block='.length)
 
 function optionIds(subBlock: SubBlock, values: Params): string[] {
   try {
@@ -189,8 +294,9 @@ let pairsChecked = 0
 /** Pinned rows the transform rejects outright: such a call fails, so the model cannot win. */
 let rejectedPins = 0
 
-for (const block of getAllBlocks()) {
+for (const [blockIndex, block] of getAllBlocks().entries()) {
   if (blockFilter && block.type !== blockFilter) continue
+  if (shard && blockIndex % shard.count !== shard.index) continue
   if (!block.tools?.access?.length) continue
   const operationField = block.subBlocks.find((subBlock) => subBlock.id === 'operation')
   const operations = operationField ? optionIds(operationField, {}) : [undefined]
@@ -330,34 +436,16 @@ for (const block of getAllBlocks()) {
   }
 }
 
-const staleAllowances = blockFilter
-  ? []
-  : Object.keys(ALLOWED).filter((key) => !matchedAllowances.has(key))
-
-if (violations.size > 0 || staleAllowances.length > 0 || unresolved.length > 0) {
-  if (unresolved.length > 0) {
-    console.error(
-      `✗ ${unresolved.length} operation(s) resolve to no registered tool, so they went unchecked:`
-    )
-    for (const operation of unresolved) console.error(`  ${operation}`)
-  }
-  if (violations.size > 0) {
-    console.error(
-      `✗ ${violations.size} tool param(s) let the model's argument replace a value pinned under a block-only field:`
-    )
-    for (const violation of violations) console.error(`  ${violation}`)
-    console.error(
-      "\n  In the block's mapper, prefer the pinned field when it is set: `blockFieldOrToolArg(context, params.field, params.toolParam)` from `@/blocks/utils`, and never spread the merged params after a mapped key. If the model is meant to win, add the pair to ALLOWED in this script with the reason."
-    )
-  }
-  if (staleAllowances.length > 0) {
-    console.error(`✗ ${staleAllowances.length} ALLOWED entr(ies) no longer match; remove them:`)
-    for (const key of staleAllowances) console.error(`  ${key}`)
-  }
-  process.exit(1)
+const found: ShardReport = {
+  violations: [...violations],
+  matchedAllowances: [...matchedAllowances],
+  unresolved,
+  pairsChecked,
+  rejectedPins,
 }
-
-console.log(
-  `✓ pinned tool params (${pairsChecked} pinned field/tool param pairs checked; ${rejectedPins} pinned rows the transform rejects, so those calls fail)`
-)
-process.exit(0)
+if (shard) {
+  // Exit only once the pipe has the whole report: exiting straight after a large write cuts it off.
+  process.stdout.write(JSON.stringify(found), () => process.exit(0))
+} else {
+  report(found)
+}
