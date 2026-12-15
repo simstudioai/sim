@@ -1,8 +1,8 @@
 -- Import from Glean (SIM-1336): the settings, per-person state, runs and ledger of an import, and
 -- what a meeting needs to be imported instead of recorded.
 --
--- Every statement is replay-safe, and the file commits first so each one holds only its own lock
--- and none waits while holding another.
+-- Every statement is replay-safe, and the file commits first so each one keeps its locks only until
+-- it ends.
 -- migration-safe: additive for the deployed app. New tables; two nullable columns on "meeting";
 -- three CHECKs added NOT VALID and validated after their own commit; NOT NULL dropped from four
 -- columns the deployed app always writes; one partial unique index built concurrently.

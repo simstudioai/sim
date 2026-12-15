@@ -10587,7 +10587,10 @@ export type GleanImportObjectType = (typeof GLEAN_IMPORT_OBJECT_TYPES)[number]
 export interface GleanImportObjectRef {
   type: GleanImportObjectType
   id: string
-  /** A different current value means the person has edited the object since. */
+  /**
+   * What the import last wrote, as opaque text that only the kind's own writer can read. Never
+   * compare it outside that writer: a different value does not always mean the person edited it.
+   */
   revision: string
   /** sha256 of the Glean content written to it. */
   contentHash?: string
@@ -10740,7 +10743,10 @@ export const gleanImportItem = pgTable(
     kind: text('kind').notNull(),
     /** Its Glean ID when first listed. It never changes afterwards. */
     externalId: text('external_id').notNull(),
-    /** A meeting's AI summary and typed notes are two Glean items, either of which may be listed. */
+    /**
+     * A meeting's AI summary and typed notes are two Glean items, either of which may be listed.
+     * An ID once known is never cleared or replaced, even after Glean stops listing that part.
+     */
     summaryExternalId: text('summary_external_id'),
     notesExternalId: text('notes_external_id'),
     /** Its kind, or `shared_artifact` for a document someone else owns. */
@@ -10767,7 +10773,10 @@ export const gleanImportItem = pgTable(
     sortAt: timestamp('sort_at').notNull(),
     /** Its version as last listed. */
     versionKey: text('version_key').notNull(),
-    /** The last version dealt with for good: written, left alone on purpose, or failed for good. */
+    /**
+     * The last version dealt with for good: written, left alone on purpose, or failed for good.
+     * Trying that version again starts by clearing it.
+     */
     handledVersionKey: text('handled_version_key'),
     /** A ticked item whose listed version has not been dealt with, and that may still be written. */
     pending: boolean('pending').generatedAlwaysAs(
