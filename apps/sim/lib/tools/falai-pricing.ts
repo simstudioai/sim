@@ -76,6 +76,7 @@ const FALAI_COST_SOURCES = new Set<string>([
   'billing_events',
   'historical_estimate',
   'fallback_floor',
+  'list_price',
 ])
 
 export function isFalAICostSource(value: unknown): value is FalAICostMetadata['source'] {

@@ -9,7 +9,6 @@ import { db } from '@sim/db'
 import {
   copilotServiceUsage,
   permissions,
-  subscription,
   usageLog,
   user,
   userStats,
@@ -20,7 +19,6 @@ import { createDeferred, type Deferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PRO_TRIAL_DAYS } from '@/lib/billing/constants'
 import {
   type BillingAttributionSnapshot,
   resolveBillingAttribution,
@@ -87,7 +85,6 @@ const HOSTED_KEY_ENV_VAR = 'FALAI_API_KEY_1'
 /** veo-3.1-fast at its defaults (8 s, 720p, with audio): $0.15 a second on fal's price list. */
 const VIDEO = { prompt: 'a lighthouse at dusk', model: 'veo-3.1-fast' }
 const VIDEO_LIST_PRICE = 1.2
-const DAY_MS = 86_400_000
 
 /** fal's recorded charges by request, in nano-dollars, as its billing-events API answers. */
 const falReceipts = new Map<string, number>()
@@ -101,7 +98,10 @@ interface Payer {
   attribution: BillingAttributionSnapshot
 }
 
-/** A trial payer with its own workspace that has spent all but `headroomDollars`. */
+/**
+ * A free payer holding prepaid credit, which may use Sim's fal key and whose limit is a hard cap,
+ * with its own workspace that has spent all but `headroomDollars`.
+ */
 async function createPayer(headroomDollars: number): Promise<Payer> {
   const userId = `chat-video-hold-${generateId()}`
   const workspaceId = generateId()
@@ -114,18 +114,7 @@ async function createPayer(headroomDollars: number): Promise<Payer> {
     createdAt: now,
     updatedAt: now,
   })
-  await db.insert(userStats).values({ id: generateId(), userId })
-  await db.insert(subscription).values({
-    id: generateId(),
-    plan: 'pro_6000',
-    referenceId: userId,
-    status: 'trialing',
-    stripeSubscriptionId: `sub_${generateId()}`,
-    periodStart: now,
-    periodEnd: new Date(now.getTime() + PRO_TRIAL_DAYS * DAY_MS),
-    trialStart: now,
-    trialEnd: new Date(now.getTime() + PRO_TRIAL_DAYS * DAY_MS),
-  })
+  await db.insert(userStats).values({ id: generateId(), userId, creditBalance: '10' })
   userIds.push(userId)
   await syncUsageLimitsFromSubscription(userId)
   await insertWorkspaceFixture(db, {
@@ -246,7 +235,6 @@ afterAll(async () => {
   }
   if (userIds.length > 0) {
     await db.delete(usageLog).where(inArray(usageLog.userId, userIds))
-    await db.delete(subscription).where(inArray(subscription.referenceId, userIds))
     await db.delete(user).where(inArray(user.id, userIds))
   }
 })
