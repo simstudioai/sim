@@ -402,7 +402,7 @@ jobs:
         run: bash ../../.github/scripts/http-e2e.sh "${{ matrix.group }}"
 
       - name: Save apt downloads
-        if: always() && matrix.group == 'markdown-viewer' && github.event_name == 'push' && steps.apt-cache.outputs.cache-hit != 'true'
+        if: always() && matrix.group == 'markdown-viewer' && github.ref == 'refs/heads/staging' && github.event_name == 'push' && steps.apt-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
         with:
           path: ~/apt-archives/*.deb
@@ -1018,7 +1018,8 @@ jobs:
       # Vitest's transformed modules, a third of the suite's time. Their default home is inside
       # node_modules, a sticky disk every job shares with the last writer winning, and lint commits
       # after the tests do, so the cache never survived a run. Entries are keyed by file content and
-      # config, and a lockfile change clears them.
+      # config, and a lockfile change clears them. Vitest clears by removing its cache folder, which
+      # fails on a mount point, so the run points it at a folder inside the mount.
       - name: Mount Vitest module cache
         if: needs.changes.outputs.test_app == 'true'
         uses: ./.github/actions/cache
@@ -1070,7 +1071,7 @@ jobs:
             fi
           fi
           if [ "$TEST_APP" = true ]; then
-            bunx turbo run test --filter=@sim/app -- --shard="$SHARD/2" --fsModuleCachePath="$GITHUB_WORKSPACE/.vitest-cache"
+            bunx turbo run test --filter=@sim/app -- --shard="$SHARD/2" --fsModuleCachePath="$GITHUB_WORKSPACE/.vitest-cache/modules"
           fi
 
   # Next.js production build, in parallel with lint + tests. Sticky disks are
