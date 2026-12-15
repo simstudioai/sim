@@ -7,6 +7,7 @@ import {
   isInternalFileUrl,
   parseInternalFileUrl,
 } from '@/lib/uploads/utils/file'
+import { isFileFieldType } from '@/lib/workflows/input-format'
 import {
   classifyStartBlockType,
   resolveStartCandidates,
@@ -20,6 +21,7 @@ import {
   type StartBlockRunMetadata,
   type UserFile,
 } from '@/executor/types'
+import { parseJSON } from '@/executor/utils/json'
 import type { SerializedBlock } from '@/serializer/types'
 import { safeAssign } from '@/tools/safe-assign'
 
@@ -245,6 +247,13 @@ export function coerceValue(type: string | null | undefined, value: unknown): un
     return value
   }
 
+  if (isFileFieldType(type)) {
+    // A Workflow block maps a child's inputs as text, so its file list arrives as
+    // JSON. A single file object becomes a one-item list, as it does at top level.
+    const parsed = parseJSON(value, value)
+    return isRecordLike(parsed) ? [parsed] : parsed
+  }
+
   switch (type) {
     case 'string':
       return typeof value === 'string' ? value : String(value)
@@ -298,8 +307,36 @@ export class StartInputValidationError extends HttpError {
 const REJECTED_VALUE_PREVIEW_LENGTH = 80
 
 function describeRejectedValue(value: unknown): string {
-  const encoded = typeof value === 'string' ? JSON.stringify(value) : String(value)
+  // Only the previewed prefix is encoded: a Files field can be handed a large text.
+  const encoded =
+    typeof value === 'string'
+      ? JSON.stringify(value.slice(0, REJECTED_VALUE_PREVIEW_LENGTH))
+      : String(value)
   return truncate(encoded, REJECTED_VALUE_PREVIEW_LENGTH)
+}
+
+/**
+ * What a declared field type requires that its coerced value lacks, or `null`
+ * when the value holds the type. Types with no check here accept any value.
+ *
+ * A Files field must be a list of objects. Each object's shape and storage key
+ * are not checked here: a top-level run's files were already resolved by
+ * `processInputFileFields` under the caller's stored-file scope, a child's
+ * caller (a parent workflow, a custom block's consumer, a model calling a
+ * workflow tool) could already pass file objects as a list, and every read of
+ * a file's bytes is authorized when it happens.
+ */
+function unmetDeclaredType(type: string | undefined, coerced: unknown): string | null {
+  if (type === 'number') {
+    return typeof coerced === 'number' && Number.isFinite(coerced) ? null : 'a number'
+  }
+  if (type === 'boolean') {
+    return typeof coerced === 'boolean' ? null : 'true or false'
+  }
+  if (isFileFieldType(type)) {
+    return Array.isArray(coerced) && coerced.every(isRecordLike) ? null : 'a list of files'
+  }
+  return null
 }
 
 /**
@@ -326,18 +363,12 @@ function coerceDeclaredValue(
     return coerced
   }
 
-  const holdsDeclaredType =
-    field.type === 'number'
-      ? typeof coerced === 'number' && Number.isFinite(coerced)
-      : field.type === 'boolean'
-        ? typeof coerced === 'boolean'
-        : true
-  if (holdsDeclaredType) {
+  const expected = unmetDeclaredType(field.type, coerced)
+  if (expected === null) {
     return coerced
   }
 
   const blockName = block.metadata?.name ?? block.id
-  const expected = field.type === 'number' ? 'a number' : 'true or false'
   throw new StartInputValidationError(
     `Start block "${blockName}" field "${fieldName}" expects ${expected} but received ${describeRejectedValue(value)}. Send ${expected} or omit the field.`
   )
@@ -501,14 +532,10 @@ function normalizeStartFile(file: unknown, workspaceId: string | undefined): Use
   }
 }
 
-function getFilesFromWorkflowInput(
-  workflowInput: unknown,
+function normalizeStartFiles(
+  files: unknown,
   workspaceId: string | undefined
 ): UserFile[] | undefined {
-  if (!isRecordLike(workflowInput)) {
-    return undefined
-  }
-  const files = workflowInput.files
   if (!Array.isArray(files)) {
     return undefined
   }
@@ -520,16 +547,26 @@ function getFilesFromWorkflowInput(
   return undefined
 }
 
+/**
+ * Sets the `files` channel. A Start block that declares a Files field named
+ * `files` feeds the channel that field's coerced list: the one
+ * `processInputFileFields` resolved for a top-level run, or the one a child run
+ * parsed from JSON text. The raw top-level `files` is then never read, so an
+ * unresolved copy sent beside a nested `input.files` cannot reach the channel.
+ */
 function mergeFilesIntoOutput(
   output: NormalizedBlockOutput,
   workflowInput: unknown,
+  structuredInput: Record<string, unknown>,
+  declaresFilesField: boolean,
   workspaceId: string | undefined
 ): NormalizedBlockOutput {
-  const files = getFilesFromWorkflowInput(workflowInput, workspaceId)
-  if (files) {
-    output.files = files
+  if (declaresFilesField) {
+    if (Array.isArray(structuredInput.files)) {
+      output.files = normalizeStartFiles(structuredInput.files, workspaceId)
+    }
   } else if (isRecordLike(workflowInput) && Object.hasOwn(workflowInput, 'files')) {
-    output.files = undefined
+    output.files = normalizeStartFiles(workflowInput.files, workspaceId)
   }
   return output
 }
@@ -794,7 +831,18 @@ export function buildStartBlockOutput(options: StartBlockOutputOptions): Normali
   }
 
   if (resolution.path !== StartBlockPath.EXTERNAL_TRIGGER) {
-    output = mergeFilesIntoOutput(output, workflowInput, options.workspaceId)
+    const declaresFilesField =
+      consumesInputFormat &&
+      inputFormat.some(
+        (field) => readInputFormatFieldName(field) === 'files' && isFileFieldType(field.type)
+      )
+    output = mergeFilesIntoOutput(
+      output,
+      workflowInput,
+      structuredInput,
+      declaresFilesField,
+      options.workspaceId
+    )
   }
 
   if (runMetadataEnabled) {
