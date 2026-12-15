@@ -2352,6 +2352,12 @@ export const organization = pgTable('organization', {
    * always possible, so nobody can be locked out by it.
    */
   requireTwoFactor: boolean('require_two_factor').notNull().default(false),
+  /**
+   * Whether every member gets a member workspace: an organization workspace of their own,
+   * created when they join and by a backfill when this is turned on. Turning it off creates no
+   * more and leaves existing member workspaces in place.
+   */
+  memberWorkspacesEnabled: boolean('member_workspaces_enabled').notNull().default(false),
   dataRetentionSettings: json('data_retention_settings').$type<DataRetentionSettings>(),
   meetingSettings: jsonb('meeting_settings').$type<MeetingSettings>(),
   orgUsageLimit: decimal('org_usage_limit'),
@@ -3084,6 +3090,13 @@ export const workspace = pgTable(
     forkSyncNewWorkflowsExcluded: boolean('fork_sync_new_workflows_excluded')
       .notNull()
       .default(false),
+    /**
+     * The member this organization workspace belongs to, when it is their member workspace (see
+     * `organization.memberWorkspacesEnabled`). Cleared when the member leaves or the workspace
+     * changes organization, which makes it an ordinary organization workspace. Null for every
+     * other workspace.
+     */
+    memberUserId: text('member_user_id').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -3113,6 +3126,16 @@ export const workspace = pgTable(
       sql`${table.storageUsedBytes} >= 0`
     ),
     workspaceModeIdx: index('workspace_mode_idx').on(table.workspaceMode),
+    /** One live member workspace per member of an organization. */
+    memberWorkspaceUnique: uniqueIndex('workspace_member_user_unique')
+      .on(table.organizationId, table.memberUserId)
+      .where(sql`${table.memberUserId} IS NOT NULL AND ${table.archivedAt} IS NULL`)
+      .concurrently(),
+    /** A member's workspaces across organizations: departure, and the user foreign key's delete. */
+    memberUserIdIdx: index('workspace_member_user_id_idx')
+      .on(table.memberUserId)
+      .where(sql`${table.memberUserId} IS NOT NULL`)
+      .concurrently(),
     forkedFromWorkspaceIdx: index('workspace_forked_from_workspace_id_idx').on(
       table.forkedFromWorkspaceId
     ),

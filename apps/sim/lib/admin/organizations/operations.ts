@@ -123,6 +123,14 @@ export const adminOrganizationOperations = {
     access: 'write',
   }),
   // permission-group-exempt: platform administration has no human or workspace membership
+  updateMemberWorkspaces: defineAdminOperation({
+    id: 'admin.organizations.member_workspaces.update',
+    capability: 'none',
+    authority: 'admin',
+    principalKinds: ['admin'],
+    access: 'write',
+  }),
+  // permission-group-exempt: platform administration has no human or workspace membership
   updateSessionPolicy: defineAdminOperation({
     id: 'admin.organizations.session_policy.update',
     capability: 'none',

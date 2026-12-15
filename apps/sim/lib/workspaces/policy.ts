@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { member, type WorkspaceMode, workspace } from '@sim/db/schema'
+import { member, organization, type WorkspaceMode, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, count, eq, isNull } from 'drizzle-orm'
@@ -235,11 +235,17 @@ export async function lockWorkspaceCreationContext(
     organizationId,
     observedOrganizationId,
     governingPermissionGroupOrganizationId,
+    memberWorkspace = false,
   }: {
     userId: string
     organizationId: string | null
     observedOrganizationId: string | null
     governingPermissionGroupOrganizationId: string | null
+    /**
+     * The organization's member-workspace setting authorizes this creation, so the member's role
+     * is not checked: every member gets one, whatever their role.
+     */
+    memberWorkspace?: boolean
   }
 ): Promise<{ billedAccountUserId: string }> {
   await acquireOrganizationUserMutationLocks(tx, {
@@ -257,7 +263,10 @@ export async function lockWorkspaceCreationContext(
   let billedAccountUserId = userId
   if (organizationId) {
     if (isBillingEnabled) {
-      if (!currentMembership || !organizationWorkspaceCreationRoleAllowed(currentMembership.role)) {
+      if (
+        !currentMembership ||
+        (!memberWorkspace && !organizationWorkspaceCreationRoleAllowed(currentMembership.role))
+      ) {
         throw new WorkspaceCreationContextChangedError()
       }
       const currentSubscription = await getOrganizationSubscription(organizationId, {
@@ -268,10 +277,22 @@ export async function lockWorkspaceCreationContext(
       if (
         !currentSubscription ||
         !hasUsableSubscriptionStatus(currentSubscription.status) ||
-        (!isTeam(currentSubscription.plan) && !isEnterprise(currentSubscription.plan))
+        /** Member workspaces are Enterprise only; other organization workspaces need Team or Enterprise. */
+        (memberWorkspace
+          ? !isEnterprise(currentSubscription.plan)
+          : !isTeam(currentSubscription.plan) && !isEnterprise(currentSubscription.plan))
       ) {
         throw new WorkspaceCreationContextChangedError()
       }
+    }
+
+    if (memberWorkspace) {
+      const [settings] = await tx
+        .select({ enabled: organization.memberWorkspacesEnabled })
+        .from(organization)
+        .where(eq(organization.id, organizationId))
+        .limit(1)
+      if (!settings?.enabled) throw new WorkspaceCreationContextChangedError()
     }
 
     const currentOwnerId = await getOrganizationOwnerId(organizationId, tx)

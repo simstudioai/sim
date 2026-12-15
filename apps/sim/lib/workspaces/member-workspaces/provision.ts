@@ -1,0 +1,187 @@
+import { db } from '@sim/db'
+import { member, organization, user, workspace } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
+import { getErrorMessage, getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
+import { and, eq, gt, isNull, notExists, type SQL } from 'drizzle-orm'
+import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
+import {
+  createWorkspaceInTransaction,
+  defaultWorkspaceName,
+  emitWorkspaceCreatedPlatformEvent,
+  WORKSPACE_USER_FK_CONSTRAINTS,
+} from '@/lib/workspaces/create'
+import { WORKSPACE_MODE, WorkspaceCreationContextChangedError } from '@/lib/workspaces/policy'
+
+const logger = createLogger('MemberWorkspaces')
+
+const MEMBER_WORKSPACE_UNIQUE_INDEX = 'workspace_member_user_unique'
+
+interface MissingMemberWorkspace {
+  organizationId: string
+  userId: string
+  userName: string
+}
+
+/**
+ * `created` made it now; `exists` lost a race to another creation; `skipped` means there was
+ * nothing to create: the person already has one, is not a member, or the organization has member
+ * workspaces off or is no longer on Enterprise.
+ */
+type MemberWorkspaceOutcome = 'created' | 'exists' | 'skipped'
+
+/**
+ * Members of organizations with member workspaces on who have no live member workspace yet, in
+ * `userId` order. The anti-join is answered by the partial unique index.
+ */
+function membersMissingMemberWorkspace(where: SQL | undefined) {
+  return db
+    .select({ organizationId: member.organizationId, userId: member.userId, userName: user.name })
+    .from(member)
+    .innerJoin(
+      organization,
+      and(
+        eq(organization.id, member.organizationId),
+        eq(organization.memberWorkspacesEnabled, true)
+      )
+    )
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(
+      and(
+        where,
+        notExists(
+          db
+            .select({ id: workspace.id })
+            .from(workspace)
+            .where(
+              and(
+                eq(workspace.organizationId, member.organizationId),
+                eq(workspace.memberUserId, member.userId),
+                isNull(workspace.archivedAt)
+              )
+            )
+        )
+      )
+    )
+    .orderBy(member.userId)
+}
+
+/** A page of an organization's members still missing their member workspace, for the backfill. */
+export function listMembersMissingMemberWorkspace(
+  organizationId: string,
+  afterUserId: string | undefined,
+  limit: number
+): Promise<MissingMemberWorkspace[]> {
+  return membersMissingMemberWorkspace(
+    and(
+      eq(member.organizationId, organizationId),
+      afterUserId ? gt(member.userId, afterUserId) : undefined
+    )
+  ).limit(limit)
+}
+
+/**
+ * Enterprise only, as turning the setting on is. Checked before the creation transaction, whose
+ * locks every invitation and join of the organization waits on, so a lapsed or downgraded plan
+ * never takes them only to roll back.
+ */
+export function isMemberWorkspaceOrganizationEntitled(organizationId: string): Promise<boolean> {
+  /** A failed read throws so the queued creation retries instead of finishing without one. */
+  return isOrganizationFeatureEntitled(organizationId, true, db, { onError: 'throw' })
+}
+
+/**
+ * Creates one member workspace. The caller has checked the organization is entitled; the creation
+ * lock rechecks membership, the plan and the setting.
+ */
+export async function createMemberWorkspace({
+  organizationId,
+  userId,
+  userName,
+}: MissingMemberWorkspace): Promise<MemberWorkspaceOutcome> {
+  const name = defaultWorkspaceName(userName)
+  let workspaceId: string
+  try {
+    workspaceId = await db.transaction(async (tx) => {
+      const created = await createWorkspaceInTransaction(tx, {
+        userId,
+        observedOrganizationId: organizationId,
+        organizationId,
+        name,
+        workspaceMode: WORKSPACE_MODE.ORGANIZATION,
+        /** Replaced by the organization owner under the creation lock. */
+        billedAccountUserId: userId,
+        /** The organization's setting authorizes this, not the `workspace.create` capability. */
+        governingPermissionGroupOrganizationId: null,
+        memberWorkspace: true,
+      })
+      return created.id
+    })
+  } catch (error) {
+    const code = getPostgresErrorCode(error)
+    const constraint = getPostgresConstraintName(error) ?? ''
+    if (code === '23505' && constraint === MEMBER_WORKSPACE_UNIQUE_INDEX) return 'exists'
+    if (code === '23503' && WORKSPACE_USER_FK_CONSTRAINTS.has(constraint)) return 'skipped'
+    /** The person left, the setting was turned off, or the plan lapsed since the lookup. */
+    if (error instanceof WorkspaceCreationContextChangedError) return 'skipped'
+    throw error
+  }
+
+  logger.info('Created member workspace', { organizationId, userId, workspaceId })
+  emitWorkspaceCreatedPlatformEvent({ workspaceId, userId, name })
+  return 'created'
+}
+
+async function ensureMissing(
+  target: MissingMemberWorkspace | undefined
+): Promise<MemberWorkspaceOutcome> {
+  if (!target || !(await isMemberWorkspaceOrganizationEntitled(target.organizationId))) {
+    return 'skipped'
+  }
+  return createMemberWorkspace(target)
+}
+
+/** Gives a member their member workspace unless they have one. Safe to repeat and to race. */
+export async function ensureMemberWorkspace({
+  organizationId,
+  userId,
+}: {
+  organizationId: string
+  userId: string
+}): Promise<MemberWorkspaceOutcome> {
+  const [target] = await membersMissingMemberWorkspace(
+    and(eq(member.organizationId, organizationId), eq(member.userId, userId))
+  ).limit(1)
+  return ensureMissing(target)
+}
+
+/**
+ * Creates the viewer's member workspace when their workspace list is empty and the join's queued
+ * creation has not run yet, so nobody lands on an empty list. Returns whether member workspaces
+ * apply to the viewer, so the caller re-lists instead of creating an ordinary workspace even when
+ * this creation lost a race or failed.
+ */
+export async function ensureViewerMemberWorkspace(userId: string): Promise<boolean> {
+  const [membership] = await db
+    .select({ organizationId: member.organizationId })
+    .from(member)
+    .innerJoin(
+      organization,
+      and(
+        eq(organization.id, member.organizationId),
+        eq(organization.memberWorkspacesEnabled, true)
+      )
+    )
+    .where(eq(member.userId, userId))
+    .limit(1)
+  if (!membership) return false
+  try {
+    await ensureMemberWorkspace({ organizationId: membership.organizationId, userId })
+  } catch (error) {
+    /** The join's queued creation or the next load retries; this load re-lists without it. */
+    logger.warn('Could not create the viewer member workspace on load', {
+      userId,
+      error: getErrorMessage(error),
+    })
+  }
+  return true
+}
