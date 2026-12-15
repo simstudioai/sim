@@ -1,5 +1,5 @@
 {
-  "id": "8d2839f9-5787-46ee-a44b-fec3585e1034",
+  "id": "0b465656-e111-419e-9a2e-975d93dc3102",
   "prevId": "f5103559-9471-4773-ad49-7bc178131513",
   "version": "7",
   "dialect": "postgresql",
@@ -11927,7 +11927,7 @@
         },
         "glean_import_item_conflict_check": {
           "name": "glean_import_item_conflict_check",
-          "value": "\"glean_import_item\".\"conflict_object_id\" IS NOT NULL OR (\"glean_import_item\".\"conflict_revision\" IS NULL AND \"glean_import_item\".\"conflict_content_hash\" IS NULL)"
+          "value": "(\"glean_import_item\".\"conflict_object_id\" IS NULL) = (\"glean_import_item\".\"conflict_revision\" IS NULL) AND (\"glean_import_item\".\"conflict_object_id\" IS NOT NULL OR \"glean_import_item\".\"conflict_content_hash\" IS NULL)"
         }
       },
       "isRLSEnabled": false

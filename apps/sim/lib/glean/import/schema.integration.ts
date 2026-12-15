@@ -240,15 +240,25 @@ describe('one record per Glean item', () => {
   })
 
   it.each([
-    ['an imported item that names no Sim object', { status: 'imported' as const }],
+    [
+      'an imported item that names no Sim object',
+      { status: 'imported' as const },
+      'glean_import_item_object_check',
+    ],
     [
       'a Sim object with no revision to tell a later edit by',
       { simObjectType: 'workspace_file' as const, simObjectId: 'wf_1' },
+      'glean_import_item_object_check',
     ],
-  ])('refuses %s', async (_, values) => {
+    [
+      'a conflict copy with no revision to tell a later edit by',
+      { conflictObjectId: 'wf_2' },
+      'glean_import_item_conflict_check',
+    ],
+  ])('refuses %s', async (_, values, constraint) => {
     const write = db.insert(gleanImportItem).values(item(values))
 
-    expect(await refusedBy(write)).toBe('glean_import_item_object_check')
+    expect(await refusedBy(write)).toBe(constraint)
   })
 })
 

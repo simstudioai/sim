@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS "glean_import_item" (
 	CONSTRAINT "glean_import_item_section_check" CHECK ("glean_import_item"."section" = CASE WHEN "glean_import_item"."kind" = 'artifact' AND NOT "glean_import_item"."owned_by_caller" THEN 'shared_artifact' ELSE "glean_import_item"."kind" END),
 	CONSTRAINT "glean_import_item_parts_check" CHECK (CASE WHEN "glean_import_item"."kind" = 'meeting' THEN ("glean_import_item"."external_id" IS NOT DISTINCT FROM "glean_import_item"."summary_external_id" OR "glean_import_item"."external_id" IS NOT DISTINCT FROM "glean_import_item"."notes_external_id") AND "glean_import_item"."summary_external_id" IS DISTINCT FROM "glean_import_item"."notes_external_id" ELSE "glean_import_item"."summary_external_id" IS NULL AND "glean_import_item"."notes_external_id" IS NULL END),
 	CONSTRAINT "glean_import_item_object_check" CHECK (("glean_import_item"."sim_object_id" IS NULL) = ("glean_import_item"."sim_object_type" IS NULL) AND ("glean_import_item"."sim_object_id" IS NULL) = ("glean_import_item"."sim_revision" IS NULL) AND ("glean_import_item"."status" <> 'imported' OR "glean_import_item"."sim_object_id" IS NOT NULL)),
-	CONSTRAINT "glean_import_item_conflict_check" CHECK ("glean_import_item"."conflict_object_id" IS NOT NULL OR ("glean_import_item"."conflict_revision" IS NULL AND "glean_import_item"."conflict_content_hash" IS NULL))
+	CONSTRAINT "glean_import_item_conflict_check" CHECK (("glean_import_item"."conflict_object_id" IS NULL) = ("glean_import_item"."conflict_revision" IS NULL) AND ("glean_import_item"."conflict_object_id" IS NOT NULL OR "glean_import_item"."conflict_content_hash" IS NULL))
 );
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "glean_import_run" (

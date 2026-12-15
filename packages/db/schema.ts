@@ -10836,7 +10836,7 @@ export const gleanImportItem = pgTable(
     ),
     check(
       'glean_import_item_conflict_check',
-      sql`${table.conflictObjectId} IS NOT NULL OR (${table.conflictRevision} IS NULL AND ${table.conflictContentHash} IS NULL)`
+      sql`(${table.conflictObjectId} IS NULL) = (${table.conflictRevision} IS NULL) AND (${table.conflictObjectId} IS NOT NULL OR ${table.conflictContentHash} IS NULL)`
     ),
   ]
 )
