@@ -62,6 +62,7 @@ export const {service}PollingHandler: PollingProviderHandler = {
 - Choose the first-poll behavior per source: Google Calendar, Drive, and Sheets seed state and emit nothing; RSS emits items newer than the webhook's `createdAt`, Gmail searches recent mail, and IMAP looks back a fixed window
 - Use `pollingIdempotency.executeWithIdempotency(provider, key, callback)` for dedup
 - Use `processPolledWebhookEvent(webhookData, workflowData, payload, requestId)` to fire the workflow
+- Check its result before advancing any cursor or marking an item handled: when `!result.success`, call `throwIfAdmissionRefused(result)` (from `@/lib/webhooks/polling/utils`) and otherwise throw, as `gmail.ts` does. A capacity or billing refusal then retries on the next poll instead of the event being skipped for good
 - Log through `ctx.logger` (already bound with `webhookId` and `pollId`, which equals `ctx.requestId`). Never add `{ requestId }` to a log line; the poll route's request context owns that field and overwrites it
 - Use `updateWebhookProviderConfig(webhookId, partialConfig, logger)` for read-merge-write on state
 - Advance state from a provider cursor (Drive `pageToken`, IMAP UIDs) or the latest server-side timestamp in responses (Calendar `updated`) when one exists, to avoid clock skew. Otherwise checkpoint the poll time and dedupe the overlap by item ID (RSS keeps `lastSeenGuids`)
