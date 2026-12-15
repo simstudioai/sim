@@ -997,6 +997,12 @@ export const EMAIL_CAPABILITY = defineCapability({
         envField('GMAIL_SENDER')
       ),
     },
+    {
+      id: 'mailkube',
+      label: 'Mailkube',
+      activation: { mode: 'any-present', keys: ['MAILKUBE_API_KEY'] },
+      requires: envField('MAILKUBE_API_KEY'),
+    },
   ],
 } as const)
 

@@ -127,6 +127,7 @@
     "@hookform/resolvers": "5.9.1",
     "@kubernetes/client-node": "2.0.2",
     "@linear/sdk": "97.1.0",
+    "@mailkube/mailkube-node": "1.3.1",
     "@marsidev/react-turnstile": "1.6.3",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@napi-rs/canvas": "0.1.100",

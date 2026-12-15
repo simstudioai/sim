@@ -43,7 +43,7 @@ export interface ProcessedEmailData {
   replyTo?: string
 }
 
-export type MailProviderName = 'resend' | 'ses' | 'smtp' | 'azure' | 'gmail'
+export type MailProviderName = 'resend' | 'ses' | 'smtp' | 'azure' | 'gmail' | 'mailkube'
 
 export interface MailProvider {
   readonly name: MailProviderName

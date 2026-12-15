@@ -339,8 +339,19 @@ export const EMAIL_SETUP = defineCapabilitySetup(EMAIL_CAPABILITY, {
         { type: 'field', key: 'GMAIL_SENDER', input: 'text', required: true },
       ],
     },
+    mailkube: {
+      hint: 'paste an API key',
+      prompts: [
+        {
+          type: 'field',
+          key: 'MAILKUBE_API_KEY',
+          input: 'secret',
+          required: true,
+        },
+      ],
+    },
   },
-  optionOrder: ['none', 'resend', 'ses', 'smtp', 'azure', 'gmail'],
+  optionOrder: ['none', 'resend', 'ses', 'smtp', 'azure', 'gmail', 'mailkube'],
 })
 
 export const STORAGE_SETUP = defineCapabilitySetup(STORAGE_CAPABILITY, {

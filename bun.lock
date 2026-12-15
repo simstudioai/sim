@@ -286,6 +286,7 @@
         "@hookform/resolvers": "5.9.1",
         "@kubernetes/client-node": "2.0.2",
         "@linear/sdk": "97.1.0",
+        "@mailkube/mailkube-node": "1.3.1",
         "@marsidev/react-turnstile": "1.6.3",
         "@modelcontextprotocol/sdk": "1.32.2",
         "@napi-rs/canvas": "0.1.100",
@@ -1643,6 +1644,8 @@
     "@lydell/node-pty-win32-arm64": ["@lydell/node-pty-win32-arm64@1.2.0-beta.12", "", { "os": "win32", "cpu": "arm64" }, "sha512-p7POgjVEiFaBC3/y+AKuV1FzePCsJ6HmZDv2XK+jBZSfwP8+uBAw181ZiKYN1YuRa/XpmBGaWezcI8hZkbW++g=="],
 
     "@lydell/node-pty-win32-x64": ["@lydell/node-pty-win32-x64@1.2.0-beta.12", "", { "os": "win32", "cpu": "x64" }, "sha512-IDFa00g7qUDGUYgByrUBJtC+mOjYVt/8KYyWivCg5JjGOHbBUACUQZLl0jTWmnr+tld/UyTpX90a2PY6oTVtRw=="],
+
+    "@mailkube/mailkube-node": ["@mailkube/mailkube-node@1.3.1", "", {}, "sha512-OkxbDmfblJRfiAj5MvY9D3iI7zzhtHTSGe0sNlbmVugAG4gWpyXtRftBl76UCDp+FJmThp17wgoajMN0OiiinQ=="],
 
     "@malept/cross-spawn-promise": ["@malept/cross-spawn-promise@2.0.0", "", { "dependencies": { "cross-spawn": "^7.0.1" } }, "sha512-1DpKU0Z5ThltBwjNySMC14g0CkbyhCaz9FkhxqNsZI6uAPJXFS8cMXlBKo26FJ8ZuW6S9GCMcR9IO5k2X5/9Fg=="],
 

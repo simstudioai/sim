@@ -332,7 +332,7 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ## Upgrading to 1.25.x
 
-Covers 1.25.0–1.25.19; 1.24.2 is the previous published chart. Notes for older charts are in [CHANGELOG.md](CHANGELOG.md). Check the first three items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
+Covers 1.25.0–1.25.20; 1.24.2 is the previous published chart. Notes for older charts are in [CHANGELOG.md](CHANGELOG.md). Check the first three items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
 
 * **`app.env.ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` must be exactly 64 hex characters**, or the render fails. A key in any other format never encrypted anything, because every encryption with it failed, so replace it with the output of `openssl rand -hex 32`.
 * **`app.env.INTERNAL_API_SECRET` must be at least 32 characters when realtime is enabled**, or the render fails. Realtime already refused to start with a shorter one.
@@ -365,6 +365,7 @@ Covers 1.25.0–1.25.19; 1.24.2 is the previous published chart. Notes for older
 * **`helm test` checks the Microsoft app** when `MICROSOFT_CLIENT_ID` or `MICROSOFT_CLIENT_SECRET` is set (1.25.19, with the app release it installs). It fails if only one is set, `MICROSOFT_CLOUD` or `MICROSOFT_TENANT_ID` is invalid, Microsoft sign-in or Graph is unreachable, or, with `MICROSOFT_TENANT_ID` set, the app cannot sign in to its tenant. `values.yaml` now lists the `MICROSOFT_*` settings next to Google's and GitHub's.
 * **`helm test` pods honor `app.nodeSelector` and the top-level `tolerations` and `affinity`** (1.25.19), like the cron pods.
 * **`app.enabled: false` skips the cron jobs and the self-check test pod, and the connection test probes only realtime** (1.25.19). They called the app Service, which that setting does not render. `CRON_SECRET` is no longer required then.
+* **`app.env.MAILKUBE_API_KEY` adds Mailkube as a mail provider, tried after Gmail** (1.25.20). No action.
 
 ---
 
