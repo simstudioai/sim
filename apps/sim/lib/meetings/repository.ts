@@ -116,7 +116,7 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
       gist: meetingSummary.gist,
       body: meetingSummary.body,
       importSource: meeting.importSource,
-      importedNotes: meetingNote.content,
+      notes: meetingNote.content,
     })
     .from(meeting)
     .innerJoin(user, eq(user.id, meeting.ownerUserId))

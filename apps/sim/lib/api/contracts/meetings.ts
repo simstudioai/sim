@@ -223,14 +223,10 @@ const meetingDetailSchema = z.object({
   owner: ownerSchema,
   isOwner: z.boolean(),
   summary: z.object({ gist: z.string(), body: z.string() }).nullable(),
-  /** For a meeting brought in from another product; null for one recorded in Sim. */
-  imported: z
-    .object({
-      source: z.enum(MEETING_IMPORT_SOURCES),
-      /** What its owner typed in that product; null for everyone else. */
-      notes: z.string().nullable(),
-    })
-    .nullable(),
+  /** The product it was imported from; null for one recorded in Sim. */
+  importSource: z.enum(MEETING_IMPORT_SOURCES).nullable(),
+  /** Its owner's notes, for now only ones that were imported; null for everyone else. */
+  notes: z.string().nullable(),
   /** Why this reader cannot open the transcript; null when they can. */
   transcriptUnavailable: z.enum(['imported', 'sharing_off', 'retention']).nullable(),
   /** Where the transcript reached its size limit and ends; null when it did not. */

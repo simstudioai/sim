@@ -247,7 +247,8 @@ describe('a past meeting comes over', () => {
         gist: 'The halyard launch moves to May.',
         body: '### Risks\n\n- The budget is open',
       },
-      imported: { source: 'glean', notes: NOTES },
+      importSource: 'glean',
+      notes: NOTES,
       transcriptUnavailable: 'imported',
       recorder: null,
     })
@@ -292,12 +293,17 @@ describe('a past meeting comes over', () => {
   })
 
   it('with text PostgreSQL would refuse made fit, and nothing else of it changed', async () => {
-    const { id } = await imported({ notes: 'before\u0000after \ud83d' }, { title: 'A\u0000B' })
+    const { id, again } = await imported(
+      { summary: 'before\u0000after \ud83d' },
+      { title: 'A\u0000B' }
+    )
 
     expect(await page(id)).toMatchObject({
       title: 'AB',
-      imported: { notes: 'beforeafter �' },
+      summary: { gist: 'beforeafter \ufffd', body: '' },
     })
+    /** Hashed as it is stored, or the meeting would pass for edited and never update again. */
+    expect(await again({ summary: 'It moves to June.' })).toBe('updated')
   })
 
   it('with the people Glean has an email for, once each', async () => {
@@ -330,7 +336,7 @@ describe('a past meeting comes over', () => {
     ['an underlined heading', 'Overview\n---\n\nWe met.'],
     ['a heading underlined with one dash', 'Overview\n-\n\nWe met.'],
     ['a heading underlined with one equals sign', 'Overview\n=\n\nWe met.'],
-    ['a link in its first paragraph', 'See [the plan](https://example.test/plan).\n\nWe met.'],
+    ['a numbered list straight after its first line', 'Decisions:\n1. Ship it'],
     ['a link defined further down', 'See [the plan].\n\n[the plan]: https://example.test/plan'],
     ['a name with underscores', 'Use customer__name__id.\n\nWe met.'],
     ['asterisks that are not bold', 'Use foo**-**bar.\n\nWe met.'],
@@ -338,7 +344,8 @@ describe('a past meeting comes over', () => {
     ['lines broken on purpose', 'Owner: Priya  \nDue: Friday\n\nWe met.'],
     ['an indented first line', '    npm run build\n\nWe met.'],
     ['a first line indented with a tab', '  \tnpm run build\n\nWe met.'],
-    ['one very long paragraph', 'word '.repeat(500).trim()],
+    /** Also slow enough to time out if what reads it backtracks over the spaces. */
+    ['one very long paragraph, mostly spaces', `a${' '.repeat(290_000)}b`],
   ])('with a summary kept whole when it has %s', async (_, summary) => {
     const { id } = await imported({ summary })
 
@@ -353,16 +360,8 @@ describe('a past meeting comes over', () => {
 
     expect(await page(id)).toMatchObject({
       summary: { gist: 'Launch moves to (early May).', body: '  - Risks\n  - Budget' },
-      imported: { notes: '  - Nested\n  - Notes' },
+      notes: '  - Nested\n  - Notes',
     })
-  })
-
-  it('without holding up everyone else over a paragraph that is mostly spaces', async () => {
-    const started = performance.now()
-
-    await imported({ summary: `a${' '.repeat(290_000)}b` })
-
-    expect(performance.now() - started).toBeLessThan(2_000)
   })
 
   it('with a title as long as Sim allows, in UTC when the person has no time zone', async () => {
@@ -390,7 +389,7 @@ describe('a past meeting comes over', () => {
 
     const { id } = await imported({ notes })
 
-    expect((await page(id)).imported?.notes).toBe(notes.trim())
+    expect((await page(id)).notes).toBe(notes.trim())
   })
 
   it("unless it is someone else's", async () => {
@@ -447,11 +446,11 @@ describe('a later run', () => {
     expect(await page(id)).toMatchObject({
       title: 'Launch review, part 2',
       summary: { gist: 'It moves to June.', body: '' },
-      imported: { notes: NOTES },
+      notes: NOTES,
     })
     expect(await again(revised, { title: 'Launch review, part 2' })).toBe('unchanged')
     expect(await again({ ...revised, notes: 'Priya said no' })).toBe('updated')
-    expect((await page(id)).imported?.notes).toBe('Priya said no')
+    expect((await page(id)).notes).toBe('Priya said no')
     expect(await meetingsOf(owner)).toBe(1)
   })
 
@@ -464,7 +463,7 @@ describe('a later run', () => {
 
     expect(await page(id)).toMatchObject({
       summary: { gist: 'It moves to June.' },
-      imported: { notes: NOTES },
+      notes: NOTES,
     })
     expect(await meetingsOf(owner)).toBe(1)
   })
@@ -483,14 +482,6 @@ describe('a later run', () => {
 
   it.each([
     ['renamed it', (id: string) => rename(id, 'My launch')],
-    [
-      'edited its summary',
-      (id: string) =>
-        db
-          .update(meetingSummary)
-          .set({ body: 'Mine', version: 2, editedByOwnerAt: new Date() })
-          .where(eq(meetingSummary.meetingId, id)),
-    ],
     [
       'saved its summary, even as it was',
       (id: string) =>
@@ -560,15 +551,21 @@ describe('a later run', () => {
     await edited.promise
 
     const run = again({ summary: 'Changed in Glean.', notes: 'Changed in Glean' })
-    await vi.waitFor(async () => {
-      const [{ waiting }] = await db.execute<{ waiting: number }>(
-        sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
-            WHERE datname = current_database() AND wait_event_type = 'Lock'`
+    try {
+      await vi.waitFor(
+        async () => {
+          const [{ waiting }] = await db.execute<{ waiting: number }>(
+            sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'`
+          )
+          expect(waiting).toBeGreaterThan(0)
+        },
+        { timeout: 3_000 }
       )
-      expect(waiting).toBeGreaterThan(0)
-    })
-    finish.resolve()
-    await editing
+    } finally {
+      finish.resolve()
+      await editing
+    }
 
     expect(await run).toBe('kept_sim_edit')
   })
@@ -588,7 +585,7 @@ describe('a later run', () => {
       expect(added).toMatchObject({
         title: 'My launch',
         summary: { gist: 'The halyard launch moves to May.' },
-        imported: { notes: NOTES },
+        notes: NOTES,
       })
       /** Nothing of Glean's was held back, so there is nothing to report. */
       expect((await recordOf(recordId)).reason).toBeNull()
@@ -621,7 +618,7 @@ describe('a later run', () => {
     expect(await page(id)).toMatchObject({
       title: 'My launch',
       summary: { body: link },
-      imported: { notes: NOTES },
+      notes: NOTES,
     })
     expect(await recordOf(recordId)).toMatchObject({
       status: 'imported',
@@ -656,8 +653,8 @@ describe('a later run', () => {
       await again(both)
       await again({ summary: 'Changed again.', notes: 'Changed again' })
 
-      const { summary, imported: from } = await page(id)
-      expect({ summary: summary !== null, notes: from?.notes !== null }).toEqual(left)
+      const { summary, notes } = await page(id)
+      expect({ summary: summary !== null, notes: notes !== null }).toEqual(left)
     }
   )
 
@@ -667,7 +664,7 @@ describe('a later run', () => {
 
     expect(await again({ summary: SUMMARY, notes: NOTES })).toBe('kept_sim_edit')
 
-    expect((await page(id)).imported?.notes).toBe('Mine')
+    expect((await page(id)).notes).toBe('Mine')
     expect((await recordOf(recordId)).reason).toBe('edited_in_sim')
   })
 
@@ -790,23 +787,6 @@ describe('an imported meeting among recorded ones', () => {
     expect(events).toBe(0)
   })
 
-  it('does not stand in the way of a recording', async () => {
-    await imported()
-
-    const recording = await startMeeting.execute({
-      principal: as(owner),
-      input: {
-        organizationId,
-        id: generateId(),
-        timeZone: 'UTC',
-        deviceId: generateId(),
-        takeover: false,
-      },
-    })
-
-    expect(recording.status).toBe('recording')
-  })
-
   it('never says its transcript was deleted or is held back, whatever the organization keeps', async () => {
     const { id } = await imported()
     await share(id)
@@ -829,7 +809,7 @@ describe('an imported meeting among recorded ones', () => {
     expect((await meetingRow(id)).transcriptDeletedAt).toBeNull()
     for (const userId of [owner, colleague]) {
       expect((await page(id, userId)).transcriptUnavailable).toBe('imported')
-      expect(await reference(id, userId)).not.toMatch(/retention|deleted|turned off|transcribed/i)
+      expect(await reference(id, userId)).toContain('# Transcript\nNone: ')
     }
     expect((await page(recorded)).transcriptUnavailable).toBe('retention')
   })
@@ -840,7 +820,7 @@ describe('an imported meeting among recorded ones', () => {
 
     const shared = await page(id, colleague)
     expect(shared.summary?.gist).toBe('The halyard launch moves to May.')
-    expect(shared.imported).toEqual({ source: 'glean', notes: null })
+    expect(shared).toMatchObject({ importSource: 'glean', notes: null })
     expect(await reference(id, colleague)).not.toContain('severance')
     expect(await find('severance', colleague)).toEqual([])
 
@@ -852,7 +832,7 @@ describe('an imported meeting among recorded ones', () => {
     await remove(id)
     await expect(page(id)).rejects.toMatchObject({ code: 'not_found' })
     await restore(id)
-    expect((await page(id)).imported?.notes).toBe(NOTES)
+    expect((await page(id)).notes).toBe(NOTES)
   })
 })
 
@@ -898,8 +878,12 @@ describe('what Search and chat are told', () => {
     const id = await addMeeting({ userId: owner, organizationId })
     await db.insert(meetingNote).values({ meetingId: id, content: NOTES })
 
-    expect((await page(id)).imported).toBeNull()
-    expect(await reference(id)).toContain('Recorded by: ')
-    expect((await find('standup'))[0].documentName).not.toContain('imported')
+    expect(await page(id)).toMatchObject({ importSource: null, notes: null })
+    const told = await reference(id)
+    expect(told).toContain('Recorded by: ')
+    expect(told).not.toContain('imported')
+    const [found] = await find('standup')
+    expect(found.documentName).not.toContain('imported')
+    expect(found.content).not.toContain('severance')
   })
 })

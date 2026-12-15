@@ -52,13 +52,13 @@ function describeMeeting({
   startedAt,
   endedAt,
   status,
-  imported,
+  importSource,
 }: Meeting): string {
   return [
     !isOwner && owner.name,
     formatMeetingDate(startedAt),
     !isRecording(status) && formatMeetingLength(startedAt, endedAt),
-    imported && `Imported from ${MEETING_IMPORT_SOURCE_NAMES[imported.source]}`,
+    importSource && `Imported from ${MEETING_IMPORT_SOURCE_NAMES[importSource]}`,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -179,7 +179,7 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
           </span>
         }
         actions={[
-          ...(meeting.imported
+          ...(meeting.transcriptUnavailable === 'imported'
             ? []
             : [
                 {

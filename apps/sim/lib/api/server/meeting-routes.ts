@@ -106,7 +106,8 @@ export function presentMeeting(row: Awaited<ReturnType<typeof getMeeting>>) {
       owner: { id: row.ownerUserId, name: row.ownerName },
       isOwner: row.isOwner,
       summary: row.gist !== null && row.body !== null ? { gist: row.gist, body: row.body } : null,
-      imported: row.importSource && { source: row.importSource, notes: row.importedNotes },
+      importSource: row.importSource,
+      notes: row.notes,
       transcriptUnavailable: row.transcriptUnavailable,
       transcriptFullAtMs: row.transcriptFullAtMs,
       recorder:

@@ -90,10 +90,10 @@ function SummaryNotice({ children, action }: SummaryNoticeProps) {
   )
 }
 
-/** A meeting's summary and, for the owner of an imported one, the notes that came with it. */
+/** A meeting's summary and its owner's notes, for whoever is given them. */
 export function MeetingSummary(props: MeetingSummaryProps) {
   const { organizationId, meeting } = props
-  const notes = meeting.imported?.notes
+  const { notes } = meeting
   if (!meeting.summary && !notes) return <MissingSummary {...props} />
   const { gist, body } = meeting.summary ?? { gist: '', body: '' }
   const meetingPath = organizationRoutes(organizationId).meeting(meeting.id)

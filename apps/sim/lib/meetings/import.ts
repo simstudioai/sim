@@ -122,7 +122,6 @@ const updateTimes = ({ updatedAt, parts }: GleanMeetingItem): number[] =>
     time ? [time.getTime()] : []
   )
 
-/** When Glean last changed the meeting, where it says. */
 function lastUpdated(item: GleanMeetingItem): Date | undefined {
   const times = updateTimes(item)
   return times.length ? new Date(Math.max(...times)) : undefined
@@ -165,7 +164,7 @@ const meetingRef = (id: string, text: ImportedText): GleanImportObjectRef => ({
   revision: JSON.stringify(text),
 })
 
-function reportNotes({ summary, notes }: MeetingText): GleanImportNote[] {
+function reportNotes({ summary, notes }: Omit<MeetingText, 'title'>): GleanImportNote[] {
   return [summary?.gist, summary?.body, notes].some(
     (text) => text && /https?:\/\/([\w-]+\.)*glean\.com\b/i.test(text)
   )
@@ -283,7 +282,7 @@ async function createMeeting(
   return {
     outcome: 'created',
     object: meetingRef(id, hashesOf({ ...content, title })),
-    notes: reportNotes({ ...content, title }),
+    notes: reportNotes(content),
   }
 }
 
@@ -353,6 +352,7 @@ const textOf = ({ title, summary, notes }: LockedMeeting): MeetingText => ({
 async function updateMeeting(
   tx: DbTransaction,
   current: LockedMeeting,
+  held: ImportedText,
   item: GleanMeetingItem,
   content: ImportedContent
 ): Promise<GleanWriteResult> {
@@ -363,32 +363,32 @@ async function updateMeeting(
     summary: content.summary ?? before.summary,
     notes: content.notes ?? before.notes,
   }
-  const [was, now] = [hashesOf(before), hashesOf(after)]
+  const now = hashesOf(after)
   const times = movedTimes(current, item)
   const joined = await addAttendees(tx, id, content.attendees)
-  if (isEqual(was, now) && !times && !joined) return { outcome: 'unchanged' }
+  if (isEqual(held, now) && !times && !joined) return { outcome: 'unchanged' }
 
   const updatedAt = lastUpdated(item) ?? new Date()
   await tx
     .update(meeting)
     .set({ title: after.title, ...times, updatedAt })
     .where(eq(meeting.id, id))
-  if (content.summary && was.summary !== now.summary)
+  if (content.summary && held.summary !== now.summary)
     await saveSummary(tx, id, current.summary, {
       ...content.summary,
       generatedAt: content.summary.generatedAt ?? updatedAt,
     })
-  if (content.notes && was.notes !== now.notes)
+  if (content.notes && held.notes !== now.notes)
     await saveNotes(tx, id, current.notes, content.notes)
   return { outcome: 'updated', object: meetingRef(id, now), notes: reportNotes(after) }
 }
 
-/** Whether Glean names someone the meeting does not list. */
 async function missesAttendee(
   tx: DbTransaction,
   meetingId: string,
   attendees: ImportedContent['attendees']
 ): Promise<boolean> {
+  if (attendees.length === 0) return false
   const emails = attendees.map(({ email }) => email)
   const listed = await tx.$count(
     meetingAttendee,
@@ -405,6 +405,7 @@ async function missesAttendee(
 async function addLateParts(
   tx: DbTransaction,
   current: LockedMeeting,
+  held: ImportedText,
   imported: ImportedText,
   item: GleanMeetingItem,
   content: ImportedContent
@@ -414,14 +415,18 @@ async function addLateParts(
   const glean = hashesOf({ ...content, title: content.title ?? '' })
   const summary = before.summary || imported.summary ? null : content.summary
   const notes = before.notes !== null || imported.notes ? null : content.notes
-  const held = hashesOf(before)
+  const wrote: ImportedText = {
+    title: imported.title,
+    summary: summary ? glean.summary : imported.summary,
+    notes: notes ? glean.notes : imported.notes,
+  }
   /** New in Glean since the import last wrote it, and not what its owner made of it anyway. */
   const differs = (part: keyof MeetingText) =>
-    content[part] !== null && glean[part] !== imported[part] && glean[part] !== held[part]
+    content[part] !== null && glean[part] !== wrote[part] && glean[part] !== held[part]
   const heldBack =
     differs('title') ||
-    (!summary && differs('summary')) ||
-    (!notes && differs('notes')) ||
+    differs('summary') ||
+    differs('notes') ||
     movedTimes(current, item) !== null ||
     (await missesAttendee(tx, id, content.attendees))
   if (!summary && !notes) return { outcome: heldBack ? 'kept_sim_edit' : 'unchanged' }
@@ -433,13 +438,8 @@ async function addLateParts(
   if (notes) await saveNotes(tx, id, null, notes)
   return {
     outcome: heldBack ? 'kept_sim_edit' : 'updated',
-    object: meetingRef(id, {
-      title: imported.title,
-      summary: summary ? glean.summary : imported.summary,
-      notes: notes ? glean.notes : imported.notes,
-    }),
+    object: meetingRef(id, wrote),
     notes: reportNotes({
-      title: before.title,
       summary: summary ?? before.summary,
       notes: notes ?? before.notes,
     }),
@@ -462,11 +462,11 @@ export const gleanMeetingWriter: GleanItemWriter<'meeting'> = {
     if ('outcome' in content) return content
     if (!current) return createMeeting(tx, person, item, content)
     const imported: ImportedText = JSON.parse(prior.object.revision)
-    /** An edit undone is none: what the import would write over is its own text again. */
-    const edited =
-      Boolean(current.summary?.editedByOwnerAt) || !isEqual(hashesOf(textOf(current)), imported)
+    const held = hashesOf(textOf(current))
+    /** A title or notes put back as they were are no edit. A summary its owner saved always is. */
+    const edited = Boolean(current.summary?.editedByOwnerAt) || !isEqual(held, imported)
     return edited
-      ? addLateParts(tx, current, imported, item, content)
-      : updateMeeting(tx, current, item, content)
+      ? addLateParts(tx, current, held, imported, item, content)
+      : updateMeeting(tx, current, held, item, content)
   },
 }

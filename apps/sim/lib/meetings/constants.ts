@@ -1,4 +1,4 @@
-import type { MEETING_IMPORT_SOURCES } from '@sim/db/constants'
+import type { MeetingImportSource } from '@sim/db/schema'
 
 const MINUTE_MS = 60_000
 
@@ -54,10 +54,9 @@ export const DEPARTED_MEETING_RETENTION_HOURS = 30 * 24
 export const MEETING_SHARE_BATCH_MAX = 50
 
 /** What people call each product meetings are imported from. */
-export const MEETING_IMPORT_SOURCE_NAMES: Record<(typeof MEETING_IMPORT_SOURCES)[number], string> =
-  {
-    glean: 'Glean',
-  }
+export const MEETING_IMPORT_SOURCE_NAMES: Record<MeetingImportSource, string> = {
+  glean: 'Glean',
+}
 
 /** The model new meetings are transcribed with. */
 export const MEETING_STT_MODEL = 'scribe_v3_live'
