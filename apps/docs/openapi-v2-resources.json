@@ -12444,7 +12444,7 @@
       "post": {
         "operationId": "rotateOrganizationWebhookSecret",
         "summary": "Rotate organization webhook secret",
-        "description": "Replace an endpoint's signing secret and return the new one. For 24 hours deliveries carry a signature from each secret, so receivers can switch over; set `expirePreviousNow` to stop using the old secret at once. Rotating again drops the older secret. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Replace an endpoint's signing secret and return the new one; allowed without the Enterprise plan, since it sends nothing. For 24 hours deliveries carry a signature from each secret, so receivers can switch over; set `expirePreviousNow` to stop using the old secret at once. Rotating again drops the older secret. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "organizations.webhooks.rotate_secret",
         "x-oauth-scope": "api:write",
         "tags": ["Organizations"],
@@ -12754,7 +12754,7 @@
       "post": {
         "operationId": "redeliverOrganizationWebhook",
         "summary": "Redeliver organization webhook",
-        "description": "Send a delivery's event to its endpoint again, as a new delivery with the same event `id` and a fresh 24 hours of retries. Returns `409` while the endpoint is turned off or the event already has a pending delivery to it. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Send a delivery's event to its endpoint again, as a new delivery with the same event `id` and a fresh 24 hours of retries. Returns `409` while the endpoint is turned off or the event already has a pending delivery to it. Requires organization Admin access, or an organization API key with `webhooks:manage`. Requires the Enterprise plan. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "organizations.webhooks.deliveries.redeliver",
         "x-oauth-scope": "api:write",
         "tags": ["Organizations"],

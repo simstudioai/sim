@@ -9,7 +9,7 @@ import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { truncate } from '@sim/utils/string'
-import { and, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { decryptSecret } from '@/lib/core/security/encryption'
@@ -307,16 +307,67 @@ async function recordSuccessfulAttempt(
       .where(
         and(
           eq(organizationWebhookDelivery.id, target.id),
-          eq(organizationWebhookDelivery.status, 'pending')
+          // Delivered while the endpoint was being turned off, which cancelled it mid-request.
+          inArray(organizationWebhookDelivery.status, ['pending', 'cancelled'])
         )
       )
   })
 }
 
-/** The wait before the retry after `attempts` attempts, jittered by ±20%. */
-function retryDelayMs(attempts: number): number {
-  const delay = RETRY_DELAYS_MS[Math.min(attempts, RETRY_DELAYS_MS.length) - 1]
+function jittered(delay: number): number {
   return backoffWithJitter(1, null, { baseMs: delay, maxMs: delay * 1.2 })
+}
+
+/**
+ * When to come back to a delivery, and whether that wait spends one of its outbox attempts. The
+ * probe's minute-by-minute retries and every hold spend none: the delivery's 24-hour window bounds
+ * them, where the outbox attempt budget would dead-letter the probe within the hour.
+ */
+interface DeliveryRetry {
+  retryInMs: number
+  consumeAttempt: boolean
+}
+
+/** A delivery's wait before its next attempt, and whether it is its endpoint's probe. */
+interface NextAttempt {
+  delayMs: number
+  probe: boolean
+}
+
+/**
+ * The wait before a pending delivery's next attempt, jittered by ±20%. Ordinarily the schedule
+ * after `attempts` attempts. While its endpoint is failing, the endpoint's oldest pending delivery
+ * is the probe and comes back every minute, so recovery is noticed quickly; every other delivery
+ * waits at least as long as the endpoint has been failing, up to the schedule's longest step, so
+ * many deliveries to a dead endpoint do not each wake every minute in the shared worker.
+ */
+async function nextAttemptDelay(
+  executor: DbOrTx,
+  target: DeliveryTarget,
+  attempts: number,
+  failingSince: Date | null,
+  now: Date
+): Promise<NextAttempt> {
+  const scheduled = RETRY_DELAYS_MS[Math.min(Math.max(attempts, 1), RETRY_DELAYS_MS.length) - 1]
+  if (!failingSince) return { delayMs: jittered(scheduled), probe: false }
+
+  const [oldest] = await executor
+    .select({ id: organizationWebhookDelivery.id })
+    .from(organizationWebhookDelivery)
+    .where(
+      and(
+        eq(organizationWebhookDelivery.endpointId, target.endpointId),
+        eq(organizationWebhookDelivery.status, 'pending')
+      )
+    )
+    .orderBy(asc(organizationWebhookDelivery.createdAt), asc(organizationWebhookDelivery.id))
+    .limit(1)
+  if (oldest?.id === target.id) {
+    return { delayMs: jittered(FAILING_ENDPOINT_PROBE_INTERVAL_MS), probe: true }
+  }
+  const failingFor = now.getTime() - failingSince.getTime()
+  const sinceFailing = RETRY_DELAYS_MS.filter((delay) => delay <= failingFor).at(-1) ?? 0
+  return { delayMs: jittered(Math.max(scheduled, sinceFailing)), probe: false }
 }
 
 /**
@@ -330,7 +381,7 @@ async function recordFailedAttempt(
   target: DeliveryTarget,
   outcome: Extract<AttemptOutcome, { ok: false }>,
   attemptedAt: Date
-): Promise<number | null> {
+): Promise<DeliveryRetry | null> {
   return db.transaction(async (tx) => {
     const [endpoint] = await tx
       .update(organizationWebhookEndpoint)
@@ -353,7 +404,14 @@ async function recordFailedAttempt(
       .returning({ failingSince: organizationWebhookEndpoint.failingSince })
 
     const attempts = target.attempts + 1
-    const retryAt = new Date(attemptedAt.getTime() + retryDelayMs(attempts))
+    const next = await nextAttemptDelay(
+      tx,
+      target,
+      attempts,
+      endpoint?.failingSince ?? null,
+      attemptedAt
+    )
+    const retryAt = new Date(attemptedAt.getTime() + next.delayMs)
     const retrying = Boolean(endpoint) && retryAt < target.expiresAt
     const [recorded] = await tx
       .update(organizationWebhookDelivery)
@@ -379,7 +437,9 @@ async function recordFailedAttempt(
       await disableFailingEndpointTx(tx, target, attemptedAt)
       return null
     }
-    return retrying ? retryAt.getTime() - Date.now() : null
+    return retrying
+      ? { retryInMs: retryAt.getTime() - Date.now(), consumeAttempt: !next.probe }
+      : null
   })
 }
 
@@ -407,18 +467,22 @@ async function disableFailingEndpointTx(
   })
 }
 
-/** When to come back to a delivery, and whether that wait spends one of its outbox attempts. */
-interface DeliveryRetry {
-  retryInMs: number
-  consumeAttempt: boolean
-}
-
 /**
  * Holds a delivery back without an attempt while its endpoint failed within the last minute. The
  * delivery's own attempts and 24-hour window are untouched; only its next attempt moves.
  */
-async function holdForFailingEndpoint(target: DeliveryTarget, now: Date): Promise<DeliveryRetry> {
-  const retryInMs = retryDelayMs(Math.max(target.attempts, 1))
+async function holdForFailingEndpoint(
+  target: DeliveryTarget,
+  failingSince: Date,
+  now: Date
+): Promise<DeliveryRetry> {
+  const { delayMs: retryInMs } = await nextAttemptDelay(
+    db,
+    target,
+    target.attempts,
+    failingSince,
+    now
+  )
   await db
     .update(organizationWebhookDelivery)
     .set({ nextAttemptAt: new Date(now.getTime() + retryInMs) })
@@ -456,7 +520,7 @@ export async function attemptOrganizationWebhookDelivery(
     target.lastFailureAt &&
     now.getTime() - target.lastFailureAt.getTime() < FAILING_ENDPOINT_PROBE_INTERVAL_MS
   ) {
-    return holdForFailingEndpoint(target, now)
+    return holdForFailingEndpoint(target, target.failingSince, now)
   }
 
   signal.throwIfAborted()
@@ -473,6 +537,5 @@ export async function attemptOrganizationWebhookDelivery(
     endpointId: target.endpointId,
     status: outcome.status,
   })
-  const retryInMs = await recordFailedAttempt(target, outcome, attemptedAt)
-  return retryInMs === null ? null : { retryInMs, consumeAttempt: true }
+  return recordFailedAttempt(target, outcome, attemptedAt)
 }

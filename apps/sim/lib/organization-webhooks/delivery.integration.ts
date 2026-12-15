@@ -440,8 +440,52 @@ describe('organization webhooks in PostgreSQL', () => {
       expect((await readDelivery(deliveries[1])).attempts).toBe(1)
     })
 
+    it('probes every minute through the oldest delivery and holds the rest longer as failure persists', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(503).end()
+      const [probe, ...others] = [
+        await emitAndFanOut(),
+        await emitAndFanOut(),
+        await emitAndFanOut(),
+      ].map(({ deliveryIds }) => deliveryIds[0])
+      await db
+        .update(organizationWebhookDelivery)
+        .set({ attempts: 5 })
+        .where(eq(organizationWebhookDelivery.id, probe))
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({
+          failingSince: new Date(Date.now() - 90 * 60_000),
+          lastFailureAt: new Date(Date.now() - 10_000),
+        })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+
+      for (const id of [probe, ...others]) expect(await attempt(id)).toBe('pending')
+      expect(received).toHaveLength(0)
+      expect((await readDelivery(probe)).nextAttemptAt?.getTime()).toBeLessThan(Date.now() + 80_000)
+      for (const id of others) {
+        expect((await readDelivery(id)).nextAttemptAt?.getTime()).toBeGreaterThan(
+          Date.now() + 45 * 60_000
+        )
+      }
+
+      await outlastProbeInterval(endpoint.id)
+      expect(await attempt(probe)).toBe('pending')
+      expect(received).toHaveLength(1)
+      const probed = await readDelivery(probe)
+      expect(probed.attempts).toBe(6)
+      expect(probed.nextAttemptAt?.getTime()).toBeLessThan(Date.now() + 80_000)
+      const [probeOutboxRow] = await db
+        .select({ attempts: outboxEvent.attempts })
+        .from(outboxEvent)
+        .where(eq(outboxEvent.id, `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${probe}`))
+      expect(probeOutboxRow.attempts).toBe(0)
+    })
+
     it('fans out nothing while the plan lacks webhooks, without turning endpoints off', async () => {
       const endpoint = await createEndpoint()
+      const earlier = await emitAndFanOut()
+      await attempt(earlier.deliveryIds[0])
       plan.entitled = false
 
       const eventId = await emitOrganizationWebhookEventTx(db, {
@@ -468,7 +512,7 @@ describe('organization webhooks in PostgreSQL', () => {
         await db
           .select({ id: organizationWebhookDelivery.id })
           .from(organizationWebhookDelivery)
-          .where(eq(organizationWebhookDelivery.endpointId, endpoint.id))
+          .where(eq(organizationWebhookDelivery.eventId, eventId ?? ''))
       ).toEqual([])
       expect((await readEndpoint(endpoint.id)).status).toBe('active')
       await expect(createEndpoint()).rejects.toMatchObject({
@@ -488,6 +532,18 @@ describe('organization webhooks in PostgreSQL', () => {
       await expect(update({ url: `${receiverUrl}/moved` })).rejects.toMatchObject({
         detailCode: 'ENTERPRISE_PLAN_REQUIRED',
       })
+      await expect(
+        redeliverOrganizationWebhook.execute({
+          principal: session(ownerId),
+          input: { organizationId, webhookId: endpoint.id, deliveryId: earlier.deliveryIds[0] },
+        })
+      ).rejects.toMatchObject({ detailCode: 'ENTERPRISE_PLAN_REQUIRED' })
+      expect(
+        await rotateOrganizationWebhookSecret.execute({
+          principal: session(ownerId),
+          input: { organizationId, webhookId: endpoint.id },
+        })
+      ).toMatchObject({ secret: expect.stringMatching(/^whsec_/) })
       expect(await update({ enabled: false })).toMatchObject({ enabled: false })
       await expect(update({ enabled: true })).rejects.toMatchObject({
         detailCode: 'ENTERPRISE_PLAN_REQUIRED',

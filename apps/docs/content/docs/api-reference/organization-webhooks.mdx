@@ -7,7 +7,7 @@ Register an HTTPS endpoint and Sim sends it a signed `POST` whenever an access r
 
 ## Set up an endpoint [#set-up]
 
-Organization webhooks are on the Enterprise plan. If the plan ends, endpoints stay registered but receive no new events until it is restored; you can still turn them off or delete them, but not change them. Organization Owners and Admins manage them with their own API key or an OAuth token, and automation can use an [organization API key](/api-reference/authentication#organization-keys) with the **Manage webhooks** (`webhooks:manage`) scope.
+Organization webhooks are on the Enterprise plan. If the plan ends, endpoints stay registered but receive no new events until it is restored; you can still turn them off, delete them or rotate their secrets, but not change them or redeliver. Organization Owners and Admins manage them with their own API key or an OAuth token, and automation can use an [organization API key](/api-reference/authentication#organization-keys) with the **Manage webhooks** (`webhooks:manage`) scope.
 
 ```bash
 curl -X POST "$BASE_URL/api/v2/organizations/$ORGANIZATION_ID/webhooks" \
@@ -97,7 +97,7 @@ Reply with any `2xx` status within 10 seconds. Anything else, including a redire
 - Delivery is **at least once** and events can arrive **in any order**. Use `id` to drop duplicates, and `createdAt` to order events.
 - A failed delivery is retried after about 1, 5, 15 and 30 minutes, 1 and 2 hours, then every 4 hours, for 24 hours. Each retry is signed again with a fresh timestamp.
 - List an endpoint's deliveries, with each one's attempts, last status and error, for 30 days. Redeliver any of them: the event keeps its `id`, and gets another 24 hours of retries.
-- While an endpoint is failing, Sim tries it at most about once a minute and holds its other deliveries back without using up their 24 hours.
+- While an endpoint is failing, Sim retries its oldest pending delivery about once a minute, so recovery is noticed quickly, and holds the others back for up to 4 hours, the longer the endpoint has been failing. Held deliveries keep their 24 hours.
 - When deliveries to an endpoint keep failing for 72 hours, with no success and no gap of more than 5 hours between failures, Sim turns it off, cancels its pending deliveries and emails the organization's Owners and Admins. Fix the endpoint, then update it with `"enabled": true`.
 
 The [endpoint reference](/api-reference/organizations/createOrganizationWebhook) documents every operation and field.

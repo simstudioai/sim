@@ -27,6 +27,7 @@ import {
   recordOrganizationWebhookAuditTx,
 } from '@/lib/organization-webhooks/application/scope'
 import { deliveryWindowEnd, enqueueDeliveryAttemptTx } from '@/lib/organization-webhooks/deliveries'
+import { assertOrganizationWebhooksEntitled } from '@/lib/organization-webhooks/entitlement'
 
 const PENDING_UNIQUE_INDEX = 'organization_webhook_delivery_pending_unique'
 
@@ -127,11 +128,14 @@ interface RedeliverInput {
 
 /**
  * Sends a delivery's event to its endpoint again, as a new delivery with the same event id and a
- * fresh 24-hour window. Refused while the endpoint is off or the event already has a pending
- * delivery to it.
+ * fresh 24-hour window. Refused while the endpoint is off, the event already has a pending
+ * delivery to it, or the organization's plan no longer includes webhooks.
  */
 export const redeliverOrganizationWebhook = defineAuthorizedOrganizationUseCase({
   operation: organizationWebhookOperations.redeliver,
+  async authorizeResource({ input }: { input: RedeliverInput }) {
+    await assertOrganizationWebhooksEntitled(input.organizationId)
+  },
   async execute({
     principal,
     input,

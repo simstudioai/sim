@@ -157,7 +157,7 @@ describe('organization webhook event emission in PostgreSQL', () => {
         tx,
         ORGANIZATION_WEBHOOK_FANOUT_EVENT,
         { eventId: 'reference' },
-        { id: referenceId }
+        { id: referenceId, maxAttempts: 50 }
       )
     })
 
@@ -195,7 +195,7 @@ describe('organization webhook event emission in PostgreSQL', () => {
         eventType: ORGANIZATION_WEBHOOK_FANOUT_EVENT,
         status: 'pending',
         attempts: 0,
-        maxAttempts: 10,
+        maxAttempts: 50,
         lockedAt: null,
         lastError: null,
         processedAt: null,

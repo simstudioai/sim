@@ -81,7 +81,8 @@ CREATE INDEX IF NOT EXISTS "organization_webhook_event_created_idx" ON "organiza
 -- Records one event for an organization, in the caller's transaction, when at least one of its
 -- active endpoints subscribes to the type; otherwise does nothing and returns NULL. The outbox row
 -- is the one `enqueueOutboxEvent` writes for `organization-webhook.fanout`, with a deterministic id
--- so each event is fanned out once.
+-- so each event is fanned out once, and the delivery rows' attempt budget (50), so an outage of
+-- several hours delays the fan-out instead of dead-lettering it.
 CREATE OR REPLACE FUNCTION enqueue_organization_webhook_event(
     p_organization_id text,
     p_type text,
@@ -123,7 +124,7 @@ BEGIN
         'organization-webhook.fanout:' || v_id,
         'organization-webhook.fanout',
         json_build_object('eventId', v_id),
-        10,
+        50,
         v_created_at
     );
 

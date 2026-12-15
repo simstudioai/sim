@@ -232,7 +232,7 @@ export const organizationWebhookOpenApiRoutes = [
       applicationOperation: organizationWebhookOperations.rotateSecret,
       operationId: 'rotateOrganizationWebhookSecret',
       summary: 'Rotate organization webhook secret',
-      description: `Replace an endpoint's signing secret and return the new one. For 24 hours deliveries carry a signature from each secret, so receivers can switch over; set \`expirePreviousNow\` to stop using the old secret at once. Rotating again drops the older secret. ${ACCESS} ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Replace an endpoint's signing secret and return the new one; allowed without the Enterprise plan, since it sends nothing. For 24 hours deliveries carry a signature from each secret, so receivers can switch over; set \`expirePreviousNow\` to stop using the old secret at once. Rotating again drops the older secret. ${ACCESS} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
@@ -312,7 +312,7 @@ export const organizationWebhookOpenApiRoutes = [
       applicationOperation: organizationWebhookOperations.redeliver,
       operationId: 'redeliverOrganizationWebhook',
       summary: 'Redeliver organization webhook',
-      description: `Send a delivery's event to its endpoint again, as a new delivery with the same event \`id\` and a fresh 24 hours of retries. Returns \`409\` while the endpoint is turned off or the event already has a pending delivery to it. ${ACCESS} ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Send a delivery's event to its endpoint again, as a new delivery with the same event \`id\` and a fresh 24 hours of retries. Returns \`409\` while the endpoint is turned off or the event already has a pending delivery to it. ${ACCESS} Requires the Enterprise plan. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: { description: 'The new delivery.', headers: RATE_LIMIT_HEADERS },

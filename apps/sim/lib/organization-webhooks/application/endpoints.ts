@@ -11,7 +11,6 @@ import type {
   V2UpdateOrganizationWebhookBody,
 } from '@/lib/api/contracts/v2/organization-webhooks'
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
-import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import {
   OrchestrationError,
   type OrchestrationRequestContext,
@@ -26,7 +25,7 @@ import {
   recordOrganizationWebhookAuditTx,
 } from '@/lib/organization-webhooks/application/scope'
 import { cancelPendingDeliveriesTx } from '@/lib/organization-webhooks/deliveries'
-import { isOrganizationWebhooksEntitled } from '@/lib/organization-webhooks/entitlement'
+import { assertOrganizationWebhooksEntitled } from '@/lib/organization-webhooks/entitlement'
 import { MAX_ORGANIZATION_WEBHOOK_ENDPOINTS } from '@/lib/organization-webhooks/events'
 import { generateOrganizationWebhookSecret } from '@/lib/organization-webhooks/signing'
 
@@ -67,15 +66,6 @@ function auditableUrl(url: string): string {
   return `${parsed.origin}${parsed.pathname}`
 }
 
-async function assertWebhooksEntitled(organizationId: string): Promise<void> {
-  if (!(await isOrganizationWebhooksEntitled(organizationId))) {
-    throw new ForbiddenOperationError(
-      'ENTERPRISE_PLAN_REQUIRED',
-      'Organization webhooks are available on the Enterprise plan'
-    )
-  }
-}
-
 /** The same private-network and scheme checks every outbound request to the URL will get. */
 async function assertDeliverableUrl(url: string): Promise<void> {
   const result = await validateUrlWithDNS(url, 'url', 'configuredEndpoint')
@@ -105,7 +95,7 @@ export const getOrganizationWebhook = defineAuthorizedOrganizationUseCase({
 export const createOrganizationWebhook = defineAuthorizedOrganizationUseCase({
   operation: organizationWebhookOperations.create,
   async authorizeResource({ input }: { input: CreateEndpointInput }) {
-    await assertWebhooksEntitled(input.organizationId)
+    await assertOrganizationWebhooksEntitled(input.organizationId)
   },
   async execute({
     principal,
@@ -176,7 +166,7 @@ export const updateOrganizationWebhook = defineAuthorizedOrganizationUseCase({
       input.url === undefined &&
       input.eventTypes === undefined &&
       input.description === undefined
-    if (!onlyDisables) await assertWebhooksEntitled(input.organizationId)
+    if (!onlyDisables) await assertOrganizationWebhooksEntitled(input.organizationId)
   },
   async execute({ principal, input, request }): Promise<V2OrganizationWebhook> {
     if (input.url !== undefined) await assertDeliverableUrl(input.url)
