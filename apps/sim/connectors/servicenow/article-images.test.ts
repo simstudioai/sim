@@ -45,7 +45,6 @@ interface FakeAttachment {
 const instance = {
   articles: [] as FakeArticle[],
   attachments: [] as FakeAttachment[],
-  /** Overrides the attachment listing's answer. */
   attachmentListing: undefined as ((request: number) => Response | undefined) | undefined,
   file: () => new Response(Buffer.from('image bytes')),
 }
@@ -358,7 +357,8 @@ describe('an attachment listing that fails', () => {
 
     const pages = await listPages()
 
-    expect(new Set(pages.flatMap((page) => page.documents)).size).toBeGreaterThanOrEqual(450)
+    const ids = pages.flatMap((page) => page.documents.map((document) => document.externalId))
+    expect(new Set(ids)).toEqual(new Set(instance.articles.map((article) => sysId(article.id))))
     expect(listings()).toHaveLength(3)
     expect(pages.at(-1)).toMatchObject({ reconciliationSafe: false, listingFailures: { count: 3 } })
   })
@@ -366,6 +366,7 @@ describe('an attachment listing that fails', () => {
   it('backs the sync off when ServiceNow limits the rate', async () => {
     instance.articles = [{ id: 1, text: shows(10) }]
     instance.attachmentListing = () =>
+      /** Longer than the retry budget, so the request fails at once instead of waiting. */
       new Response(null, { status: 429, headers: { 'Retry-After': '3600' } })
 
     await expect(listed()).rejects.toMatchObject({ status: 429 })

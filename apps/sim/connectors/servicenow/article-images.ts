@@ -25,7 +25,7 @@ import {
 
 const logger = createLogger('ServiceNowArticleImages')
 
-/** Attachments looked up per request: 100 `sys_id`s keep the URL under 4 KB. */
+/** 100 `sys_id`s keep the lookup URL under 4 KB. */
 const ATTACHMENTS_PER_REQUEST = 100
 
 /** Failed lookups after which a listing goes on without images; the next sync tries again. */

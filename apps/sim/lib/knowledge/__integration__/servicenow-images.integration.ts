@@ -18,7 +18,7 @@ import {
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { and, eq, inArray, isNull, like } from 'drizzle-orm'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 interface InstanceArticle {
   title: string
@@ -232,6 +232,18 @@ describe('ServiceNow article images through sync, indexing and reconciliation', 
       })
       .where(eq(knowledgeConnector.id, ids.connectorId))
   })
+  /** Indexing outlives the sync that started it, and must not meet the next test's clean-up. */
+  afterEach(async () => {
+    await expect
+      .poll(
+        async () =>
+          [...(await documents()).values()].filter(
+            (row) => row.processingStatus === 'pending' || row.processingStatus === 'processing'
+          ),
+        { timeout: 45_000 }
+      )
+      .toEqual([])
+  }, 60_000)
   afterAll(async () => {
     Object.assign(env, { GEMINI_API_KEY: priorGeminiKey })
     await deleteWorkspaceFixture(db, eq(workspace.id, ids.workspaceId))
@@ -266,6 +278,7 @@ describe('ServiceNow article images through sync, indexing and reconciliation', 
       images: [LOGIN_IMAGE],
     })
     expect(await sync()).toMatchObject({ docsUpdated: 1, docsFailed: 0 })
+    expect(fixture.extractions).toEqual([])
     expect((await chunks()).map((chunk) => chunk.tag1)).toEqual(['Remote access'])
     expect((await documents()).get(image.externalId)?.tag1).toBe('Remote access')
     expect(await sync()).toMatchObject({ docsUpdated: 0, docsUnchanged: 4 })
@@ -305,7 +318,7 @@ describe('ServiceNow article images through sync, indexing and reconciliation', 
 
     instance.refuseListing = false
     await sync()
-    expect([...(await documents()).keys()].sort()).toEqual(kept)
+    expect([...(await documents()).keys()].sort()).toEqual([...kept].sort())
   }, 120_000)
 
   it('syncs everything else when one image cannot be downloaded, then picks it up', async () => {
