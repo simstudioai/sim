@@ -496,6 +496,20 @@ describe('meetings', () => {
     }
   })
 
+  it('knows a summary written just as the next meeting starts', async () => {
+    glean.artifacts = [{ ...summaryPart(), snippet: 'We chose the blue boat.…' }]
+    glean.transcripts = [
+      { ...transcript([]), title: 'Paint review', created: summaryPart().created },
+    ]
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+
+    expect(await session.read(ref)).toMatchObject({
+      status: 'ok',
+      item: { parts: { summary: { externalId: SUMMARY } } },
+    })
+  })
+
   it('keeps the parts a transcript told apart, whatever heading the notes have', async () => {
     glean.artifacts = [
       scribe(NOTES, '2026-03-02T10:00:00Z', '# Meeting Flow\nPrivate thought'),
