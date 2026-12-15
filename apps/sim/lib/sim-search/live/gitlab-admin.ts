@@ -763,6 +763,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           position.projectIndex += 1
           position.cursor = undefined
         } else cursor.positions[index] = null
+        searched = true
         return result.documents
       } catch (error) {
         input.signal.throwIfAborted()
@@ -809,7 +810,6 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       const errors = settled.flatMap((result) =>
         result.status === 'rejected' ? [result.reason] : []
       )
-      searched ||= pages.length > 0
       const fatal = errors.find(isFatalGroupError)
       if (fatal || (errors.length && !searched)) throw fatal ?? errors[0]
       if (errors.length) cursor.skipped = true
