@@ -48,7 +48,8 @@ export const {service}PollingHandler: PollingProviderHandler = {
         headers: { Authorization: `Bearer ${accessToken}` },
       })
       if (!response.ok) {
-        throw new PollFetchError(`{Service} API error: ${response.status}`, response.status, readPollRetryAfterMs(response.headers.get('retry-after'), ''))
+        const body = await response.text().catch(() => '')
+        throw new PollFetchError(`{Service} API error: ${response.status}`, response.status, readPollRetryAfterMs(response.headers.get('retry-after'), body))
       }
       const { items, latestUpdated } = (await response.json()) as {Service}ChangesResponse
 
