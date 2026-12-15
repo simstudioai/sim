@@ -1,0 +1,561 @@
+/**
+ * Organization webhook management and delivery against real PostgreSQL and a local HTTP
+ * receiver: who may manage endpoints, the endpoint cap, secret storage and rotation, signing,
+ * retries, redelivery, and turning off an endpoint that keeps failing.
+ */
+import { createHmac } from 'node:crypto'
+import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import type { OrganizationApiKeyPrincipal, Principal, SessionPrincipal } from '@sim/auth/principal'
+import { db } from '@sim/db'
+import {
+  member,
+  organization,
+  organizationWebhookDelivery,
+  organizationWebhookEndpoint,
+  organizationWebhookEvent,
+  outboxEvent,
+  user,
+} from '@sim/db/schema'
+import { generateId } from '@sim/utils/id'
+import { and, eq, inArray, like } from 'drizzle-orm'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { processOutboxEventById } from '@/lib/core/outbox/service'
+import { decryptSecret } from '@/lib/core/security/encryption'
+import {
+  listOrganizationWebhookDeliveries,
+  redeliverOrganizationWebhook,
+} from '@/lib/organization-webhooks/application/deliveries'
+import {
+  createOrganizationWebhook,
+  deleteOrganizationWebhook,
+  getOrganizationWebhook,
+  listOrganizationWebhooks,
+  rotateOrganizationWebhookSecret,
+  updateOrganizationWebhook,
+} from '@/lib/organization-webhooks/application/endpoints'
+import { emitOrganizationWebhookEventTx } from '@/lib/organization-webhooks/emit'
+import {
+  ORGANIZATION_WEBHOOK_DELIVER_EVENT,
+  ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+  ORGANIZATION_WEBHOOK_FANOUT_EVENT,
+} from '@/lib/organization-webhooks/events'
+import { organizationWebhookOutboxHandlers } from '@/lib/organization-webhooks/outbox'
+
+const HOUR_MS = 60 * 60_000
+
+const organizationId = generateId()
+const otherOrganizationId = generateId()
+const ownerId = generateId()
+const memberId = generateId()
+const otherOwnerId = generateId()
+const organizationIds = [organizationId, otherOrganizationId]
+const userIds = [ownerId, memberId, otherOwnerId]
+
+const session = (userId: string): SessionPrincipal => ({
+  kind: 'session',
+  userId,
+  sessionId: generateId(),
+})
+const organizationKey = (
+  scopes: OrganizationApiKeyPrincipal['scopes'],
+  orgId = organizationId
+): OrganizationApiKeyPrincipal => ({
+  kind: 'organization_api_key',
+  organizationId: orgId,
+  keyId: generateId(),
+  keyName: 'Approval automation',
+  scopes,
+})
+
+interface ReceivedRequest {
+  headers: IncomingHttpHeaders
+  body: string
+}
+
+const received: ReceivedRequest[] = []
+let respond: (response: ServerResponse) => void = (response) => response.writeHead(200).end()
+const receiver = createServer(async (request, response) => {
+  let body = ''
+  for await (const chunk of request) body += chunk
+  received.push({ headers: request.headers, body })
+  respond(response)
+})
+let receiverUrl = ''
+
+/** The `v1` signatures in a `Sim-Signature` header that verify against `secret`. */
+function verifiedSignatures(request: ReceivedRequest, secret: string): number {
+  const parts = String(request.headers['sim-signature']).split(',')
+  const timestamp = parts.find((part) => part.startsWith('t='))?.slice(2)
+  const expected = createHmac('sha256', secret).update(`${timestamp}.${request.body}`).digest('hex')
+  return parts.filter((part) => part === `v1=${expected}`).length
+}
+
+function signatureCount(request: ReceivedRequest): number {
+  return String(request.headers['sim-signature'])
+    .split(',')
+    .filter((part) => part.startsWith('v1=')).length
+}
+
+function createEndpoint(principal: Principal = session(ownerId), url = receiverUrl) {
+  return createOrganizationWebhook.execute({
+    principal,
+    input: { organizationId, url, eventTypes: ['access_request.created'] },
+  })
+}
+
+/** Emits an event and fans it out; returns the delivery to each subscribed endpoint. */
+async function emitAndFanOut(): Promise<{ eventId: string; deliveryIds: string[] }> {
+  const eventId = await emitOrganizationWebhookEventTx(db, {
+    organizationId,
+    type: 'access_request.created',
+    data: {
+      accessRequest: {
+        id: generateId(),
+        requesterId: memberId,
+        workspaceId: null,
+        target: { kind: 'usage_limit', id: 'member' },
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      },
+    },
+  })
+  if (!eventId) throw new Error('No endpoint subscribed to the fixture event')
+  await processOutboxEventById(
+    `${ORGANIZATION_WEBHOOK_FANOUT_EVENT}:${eventId}`,
+    organizationWebhookOutboxHandlers
+  )
+  const deliveries = await db
+    .select({ id: organizationWebhookDelivery.id })
+    .from(organizationWebhookDelivery)
+    .where(eq(organizationWebhookDelivery.eventId, eventId))
+  return { eventId, deliveryIds: deliveries.map(({ id }) => id) }
+}
+
+/** Runs the delivery's outbox row now, whatever backoff it was given. */
+async function attempt(deliveryId: string) {
+  const id = `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${deliveryId}`
+  await db
+    .update(outboxEvent)
+    .set({ availableAt: new Date(Date.now() - 1_000) })
+    .where(eq(outboxEvent.id, id))
+  return processOutboxEventById(id, organizationWebhookOutboxHandlers)
+}
+
+async function readDelivery(deliveryId: string) {
+  const [row] = await db
+    .select()
+    .from(organizationWebhookDelivery)
+    .where(eq(organizationWebhookDelivery.id, deliveryId))
+  return row
+}
+
+async function readEndpoint(webhookId: string) {
+  const [row] = await db
+    .select()
+    .from(organizationWebhookEndpoint)
+    .where(eq(organizationWebhookEndpoint.id, webhookId))
+  return row
+}
+
+describe('organization webhooks in PostgreSQL', () => {
+  beforeAll(async () => {
+    await new Promise<void>((resolve) => receiver.listen(0, '127.0.0.1', resolve))
+    receiverUrl = `http://127.0.0.1:${(receiver.address() as AddressInfo).port}/sim-events`
+    const now = new Date()
+    await db.insert(user).values(
+      userIds.map((id) => ({
+        id,
+        name: 'Webhook delivery fixture',
+        email: `${id}@webhook-delivery.test`,
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+    await db
+      .insert(organization)
+      .values(organizationIds.map((id) => ({ id, name: 'Webhook delivery', slug: id })))
+    await db.insert(member).values([
+      { id: generateId(), organizationId, userId: ownerId, role: 'owner' },
+      { id: generateId(), organizationId, userId: memberId, role: 'member' },
+      {
+        id: generateId(),
+        organizationId: otherOrganizationId,
+        userId: otherOwnerId,
+        role: 'owner',
+      },
+    ])
+  })
+
+  afterEach(async () => {
+    respond = (response) => response.writeHead(200).end()
+    received.length = 0
+    const events = await db
+      .select({ id: organizationWebhookEvent.id })
+      .from(organizationWebhookEvent)
+      .where(inArray(organizationWebhookEvent.organizationId, organizationIds))
+    const deliveries = await db
+      .select({ id: organizationWebhookDelivery.id })
+      .from(organizationWebhookDelivery)
+      .where(inArray(organizationWebhookDelivery.organizationId, organizationIds))
+    const endpoints = await db
+      .select({ id: organizationWebhookEndpoint.id })
+      .from(organizationWebhookEndpoint)
+      .where(inArray(organizationWebhookEndpoint.organizationId, organizationIds))
+    const outboxIds = [
+      ...events.map(({ id }) => `${ORGANIZATION_WEBHOOK_FANOUT_EVENT}:${id}`),
+      ...deliveries.map(({ id }) => `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${id}`),
+    ]
+    if (outboxIds.length) await db.delete(outboxEvent).where(inArray(outboxEvent.id, outboxIds))
+    for (const { id } of endpoints) {
+      await db
+        .delete(outboxEvent)
+        .where(like(outboxEvent.id, `${ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT}:${id}:%`))
+    }
+    await db
+      .delete(organizationWebhookEndpoint)
+      .where(inArray(organizationWebhookEndpoint.organizationId, organizationIds))
+    await db
+      .delete(organizationWebhookEvent)
+      .where(inArray(organizationWebhookEvent.organizationId, organizationIds))
+  })
+
+  afterAll(async () => {
+    await new Promise((resolve) => receiver.close(resolve))
+    await db.delete(organization).where(inArray(organization.id, organizationIds))
+    await db.delete(user).where(inArray(user.id, userIds))
+  })
+
+  describe('management', () => {
+    it('returns the signing secret only when created and stores it encrypted', async () => {
+      const created = await createEndpoint()
+      expect(created.secret).toMatch(/^whsec_[0-9a-f]{64}$/)
+
+      const stored = await readEndpoint(created.id)
+      expect(stored.encryptedSecret).not.toContain(created.secret)
+      expect((await decryptSecret(stored.encryptedSecret)).decrypted).toBe(created.secret)
+
+      const listed = await listOrganizationWebhooks.execute({
+        principal: session(ownerId),
+        input: { organizationId },
+      })
+      const read = await getOrganizationWebhook.execute({
+        principal: session(ownerId),
+        input: { organizationId, webhookId: created.id },
+      })
+      expect(JSON.stringify([listed, read])).not.toContain(created.secret)
+      expect(read).not.toHaveProperty('secret')
+    })
+
+    it.each([
+      ['plain HTTP to a public address', 'http://93.184.215.14/sim-events'],
+      ['a private address', 'https://10.20.30.40/sim-events'],
+      ['the metadata address', 'https://169.254.169.254/latest/meta-data'],
+    ])('refuses %s', async (_name, url) => {
+      await expect(createEndpoint(session(ownerId), url)).rejects.toMatchObject({
+        code: 'validation',
+      })
+      expect(
+        await listOrganizationWebhooks.execute({
+          principal: session(ownerId),
+          input: { organizationId },
+        })
+      ).toEqual([])
+    })
+
+    it('allows ten endpoints per organization, even when the last two race', async () => {
+      for (let index = 0; index < 9; index++) await createEndpoint()
+
+      const raced = await Promise.allSettled([createEndpoint(), createEndpoint()])
+      expect(raced.filter(({ status }) => status === 'fulfilled')).toHaveLength(1)
+      expect(raced.find(({ status }) => status === 'rejected')).toMatchObject({
+        reason: { code: 'conflict' },
+      })
+      await expect(createEndpoint()).rejects.toMatchObject({ code: 'conflict' })
+      expect(
+        await listOrganizationWebhooks.execute({
+          principal: session(ownerId),
+          input: { organizationId },
+        })
+      ).toHaveLength(10)
+    })
+
+    it('admits owners, admins and keys with webhooks:manage, and conceals everything else', async () => {
+      const created = await createEndpoint(organizationKey(['webhooks:manage']))
+      const foreign = await createOrganizationWebhook.execute({
+        principal: session(otherOwnerId),
+        input: {
+          organizationId: otherOrganizationId,
+          url: receiverUrl,
+          eventTypes: ['workspace.member.added'],
+        },
+      })
+      const list = (principal: Principal) =>
+        listOrganizationWebhooks.execute({ principal, input: { organizationId } })
+
+      await expect(list(organizationKey(['webhooks:manage']))).resolves.toHaveLength(1)
+      await expect(list(session(memberId))).rejects.toMatchObject({
+        detailCode: 'ORGANIZATION_ADMIN_REQUIRED',
+      })
+      await expect(list(organizationKey(['workspaces:create']))).rejects.toMatchObject({
+        code: 'not_found',
+      })
+      await expect(
+        list(organizationKey(['webhooks:manage'], otherOrganizationId))
+      ).rejects.toMatchObject({ code: 'not_found' })
+      await expect(list(session(otherOwnerId))).rejects.toMatchObject({ code: 'not_found' })
+
+      const owner = session(ownerId)
+      const foreignEndpoint = { organizationId, webhookId: foreign.id }
+      await expect(
+        getOrganizationWebhook.execute({ principal: owner, input: foreignEndpoint })
+      ).rejects.toMatchObject({ code: 'not_found' })
+      await expect(
+        updateOrganizationWebhook.execute({
+          principal: owner,
+          input: { ...foreignEndpoint, enabled: false },
+        })
+      ).rejects.toMatchObject({ code: 'not_found' })
+      await expect(
+        rotateOrganizationWebhookSecret.execute({ principal: owner, input: foreignEndpoint })
+      ).rejects.toMatchObject({ code: 'not_found' })
+      await expect(
+        deleteOrganizationWebhook.execute({ principal: owner, input: foreignEndpoint })
+      ).rejects.toMatchObject({ code: 'not_found' })
+      await expect(
+        listOrganizationWebhookDeliveries.execute({
+          principal: owner,
+          input: { ...foreignEndpoint, sortOrder: 'desc', limit: 10 },
+        })
+      ).rejects.toMatchObject({ code: 'not_found' })
+
+      const { deliveryIds } = await emitAndFanOut()
+      await expect(
+        redeliverOrganizationWebhook.execute({
+          principal: session(otherOwnerId),
+          input: {
+            organizationId: otherOrganizationId,
+            webhookId: foreign.id,
+            deliveryId: deliveryIds[0],
+          },
+        })
+      ).rejects.toMatchObject({ code: 'not_found' })
+      expect((await readEndpoint(foreign.id)).status).toBe('active')
+      expect(await readEndpoint(created.id)).toBeDefined()
+    })
+  })
+
+  describe('delivery', () => {
+    it('signs every attempt and keeps the event id when a 500 is retried', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(500).end('unavailable')
+      const { eventId, deliveryIds } = await emitAndFanOut()
+      const [deliveryId] = deliveryIds
+
+      expect(await attempt(deliveryId)).toBe('pending')
+      const failed = await readDelivery(deliveryId)
+      expect(failed).toMatchObject({
+        status: 'pending',
+        attempts: 1,
+        lastResponseStatus: 500,
+        lastError: 'The endpoint responded with HTTP 500',
+      })
+      const lastAttemptAt = failed.lastAttemptAt?.getTime() ?? 0
+      expect(failed.nextAttemptAt?.getTime()).toBeGreaterThanOrEqual(lastAttemptAt + 47_000)
+      expect(failed.nextAttemptAt?.getTime()).toBeLessThanOrEqual(lastAttemptAt + 73_000)
+      expect((await readEndpoint(endpoint.id)).failingSince).not.toBeNull()
+
+      respond = (response) => response.writeHead(204).end()
+      expect(await attempt(deliveryId)).toBe('completed')
+      expect(await readDelivery(deliveryId)).toMatchObject({
+        status: 'succeeded',
+        attempts: 2,
+        lastResponseStatus: 204,
+        lastError: null,
+      })
+      expect(await readEndpoint(endpoint.id)).toMatchObject({ failingSince: null })
+
+      expect(received).toHaveLength(2)
+      for (const request of received) {
+        expect(request.headers).toMatchObject({
+          'content-type': 'application/json',
+          'sim-event-id': eventId,
+          'sim-event-type': 'access_request.created',
+          'sim-delivery-id': deliveryId,
+        })
+        expect(verifiedSignatures(request, endpoint.secret)).toBe(1)
+        expect(JSON.parse(request.body)).toMatchObject({
+          id: eventId,
+          type: 'access_request.created',
+          organizationId,
+          data: { accessRequest: { requesterId: memberId, status: 'pending' } },
+        })
+      }
+      expect(received[1].body).toBe(received[0].body)
+    })
+
+    it('counts a redirect as a failed attempt without following it', async () => {
+      await createEndpoint()
+      respond = (response) =>
+        response.writeHead(302, { Location: `${receiverUrl}/elsewhere` }).end()
+      const { deliveryIds } = await emitAndFanOut()
+
+      expect(await attempt(deliveryIds[0])).toBe('pending')
+      expect(received).toHaveLength(1)
+      expect(await readDelivery(deliveryIds[0])).toMatchObject({
+        status: 'pending',
+        attempts: 1,
+        lastError: expect.stringContaining('redirect'),
+      })
+    })
+
+    it('fails a delivery whose 24 hours have passed without sending it', async () => {
+      await createEndpoint()
+      const { deliveryIds } = await emitAndFanOut()
+      await db
+        .update(organizationWebhookDelivery)
+        .set({ expiresAt: new Date(Date.now() - 1_000) })
+        .where(eq(organizationWebhookDelivery.id, deliveryIds[0]))
+
+      expect(await attempt(deliveryIds[0])).toBe('completed')
+      expect(received).toHaveLength(0)
+      expect(await readDelivery(deliveryIds[0])).toMatchObject({ status: 'failed', attempts: 0 })
+    })
+
+    it('turns off an endpoint failing for 72 hours exactly once under concurrent failures', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(503).end()
+      const first = await emitAndFanOut()
+      const second = await emitAndFanOut()
+      const third = await emitAndFanOut()
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({ failingSince: new Date(Date.now() - 73 * HOUR_MS) })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+
+      await Promise.all([attempt(first.deliveryIds[0]), attempt(second.deliveryIds[0])])
+
+      expect(await readEndpoint(endpoint.id)).toMatchObject({
+        status: 'disabled',
+        disabledReason: 'failing',
+      })
+      const notices = await db
+        .select({ id: outboxEvent.id })
+        .from(outboxEvent)
+        .where(
+          like(outboxEvent.id, `${ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT}:${endpoint.id}:%`)
+        )
+      expect(notices).toHaveLength(1)
+      for (const { deliveryIds } of [first, second, third]) {
+        expect((await readDelivery(deliveryIds[0])).status).toBe('cancelled')
+      }
+      expect(await attempt(third.deliveryIds[0])).toBe('completed')
+      expect(received).toHaveLength(2)
+    })
+
+    it('signs with both secrets after a rotation until the previous one is expired', async () => {
+      const endpoint = await createEndpoint()
+      const rotated = await rotateOrganizationWebhookSecret.execute({
+        principal: organizationKey(['webhooks:manage']),
+        input: { organizationId, webhookId: endpoint.id },
+      })
+      expect(rotated.secret).not.toBe(endpoint.secret)
+      expect(rotated.previousSecretExpiresAt).not.toBeNull()
+
+      await attempt((await emitAndFanOut()).deliveryIds[0])
+      expect(signatureCount(received[0])).toBe(2)
+      expect(verifiedSignatures(received[0], rotated.secret)).toBe(1)
+      expect(verifiedSignatures(received[0], endpoint.secret)).toBe(1)
+
+      const expired = await rotateOrganizationWebhookSecret.execute({
+        principal: session(ownerId),
+        input: { organizationId, webhookId: endpoint.id, expirePreviousNow: true },
+      })
+      expect(expired.previousSecretExpiresAt).toBeNull()
+      await attempt((await emitAndFanOut()).deliveryIds[0])
+      expect(signatureCount(received[1])).toBe(1)
+      expect(verifiedSignatures(received[1], expired.secret)).toBe(1)
+    })
+
+    it('redelivers with the same event id, but not while one is pending or the endpoint is off', async () => {
+      const endpoint = await createEndpoint()
+      const { eventId, deliveryIds } = await emitAndFanOut()
+      await attempt(deliveryIds[0])
+      const redeliver = (deliveryId: string) =>
+        redeliverOrganizationWebhook.execute({
+          principal: session(ownerId),
+          input: { organizationId, webhookId: endpoint.id, deliveryId },
+        })
+
+      const again = await redeliver(deliveryIds[0])
+      expect(again).toMatchObject({
+        eventId,
+        status: 'pending',
+        attempts: 0,
+        redeliveryOfId: deliveryIds[0],
+      })
+      expect(new Date(again.expiresAt).getTime()).toBeGreaterThan(Date.now() + 23 * HOUR_MS)
+      await expect(redeliver(deliveryIds[0])).rejects.toMatchObject({ code: 'conflict' })
+
+      await attempt(again.id)
+      expect(received.map(({ headers }) => headers['sim-event-id'])).toEqual([eventId, eventId])
+      expect(received.map(({ headers }) => headers['sim-delivery-id'])).toEqual([
+        deliveryIds[0],
+        again.id,
+      ])
+
+      const page = await listOrganizationWebhookDeliveries.execute({
+        principal: session(ownerId),
+        input: { organizationId, webhookId: endpoint.id, sortOrder: 'desc', limit: 1 },
+      })
+      expect(page.data.map(({ id }) => id)).toEqual([again.id])
+      expect(page.nextCursorKeys).not.toBeNull()
+
+      await updateOrganizationWebhook.execute({
+        principal: session(ownerId),
+        input: { organizationId, webhookId: endpoint.id, enabled: false },
+      })
+      await expect(redeliver(deliveryIds[0])).rejects.toMatchObject({ code: 'conflict' })
+    })
+
+    it('cancels pending deliveries when turned off, and clears the failure state when turned on', async () => {
+      const endpoint = await createEndpoint()
+      const { deliveryIds } = await emitAndFanOut()
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({ failingSince: new Date(Date.now() - HOUR_MS) })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+      const update = (enabled: boolean) =>
+        updateOrganizationWebhook.execute({
+          principal: session(ownerId),
+          input: { organizationId, webhookId: endpoint.id, enabled },
+        })
+
+      expect(await update(false)).toMatchObject({ enabled: false, disabledReason: 'manual' })
+      expect((await readDelivery(deliveryIds[0])).status).toBe('cancelled')
+      expect(await attempt(deliveryIds[0])).toBe('completed')
+      expect(received).toHaveLength(0)
+
+      expect(await update(true)).toMatchObject({
+        enabled: true,
+        disabledReason: null,
+        disabledAt: null,
+        failingSince: null,
+      })
+      const stored = await readEndpoint(endpoint.id)
+      expect(stored).toMatchObject({ status: 'active', failingSince: null })
+      expect(
+        await db
+          .select({ id: organizationWebhookDelivery.id })
+          .from(organizationWebhookDelivery)
+          .where(
+            and(
+              eq(organizationWebhookDelivery.endpointId, endpoint.id),
+              eq(organizationWebhookDelivery.status, 'pending')
+            )
+          )
+      ).toEqual([])
+    })
+  })
+})

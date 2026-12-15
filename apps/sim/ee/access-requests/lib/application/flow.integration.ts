@@ -187,6 +187,25 @@ beforeAll(async () => {
   transaction.mockImplementation((callback) => database.transaction(callback))
 })
 
+/**
+ * Every transition records its organization webhook event through the provisioned
+ * `enqueue_organization_webhook_event`, copied into this schema so it writes to the tables here.
+ */
+beforeAll(async () => {
+  await connection.unsafe(`
+    CREATE TABLE organization_webhook_endpoint
+      (LIKE public.organization_webhook_endpoint INCLUDING DEFAULTS INCLUDING CONSTRAINTS);
+    CREATE TABLE organization_webhook_event
+      (LIKE public.organization_webhook_event INCLUDING DEFAULTS INCLUDING CONSTRAINTS);
+  `)
+  const [{ definition }] = await connection<{ definition: string }[]>`
+    SELECT pg_get_functiondef(
+      'public.enqueue_organization_webhook_event(text, text, jsonb)'::regprocedure
+    ) AS definition
+  `
+  await connection.unsafe(definition.replace('FUNCTION public.', `FUNCTION "${schemaName}".`))
+})
+
 beforeEach(async () => {
   vi.mocked(recordAudit).mockClear()
   setEnvFlags({ isHosted: true, isBillingEnabled: true, isAccessControlEnabled: true })
@@ -751,6 +770,82 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
         input: { scope, requestId: request.id },
       })
     ).toMatchObject({ changed: true, request: { status: 'cancelled' } })
+  })
+
+  it('sends one organization webhook event per transition, with the request status', async () => {
+    await connection`
+      INSERT INTO organization_webhook_endpoint (id, organization_id, url, event_types, encrypted_secret)
+      VALUES ('hook', 'org', 'https://hooks.example.test/sim',
+        ARRAY['access_request.created', 'access_request.decided'], 'unused')
+    `
+    try {
+      const cancelled = await create()
+      await cancelAccessRequest.execute({
+        principal: member,
+        input: { scope, requestId: cancelled.request.id },
+      })
+      const declined = await create()
+      await resolveAccessRequest.execute({
+        principal: admin,
+        input: {
+          organizationId: 'org',
+          requestId: declined.request.id,
+          decision: { action: 'decline', reason: 'Not needed for this role' },
+        },
+      })
+      const closed = await create()
+      await connection`DELETE FROM permission_group_workspace WHERE id = 'group-primary'`
+      const fulfilled = await create()
+      await apply(fulfilled.request.id, (await preview(fulfilled.request.id)).fingerprint)
+
+      const events = await connection<{ type: string; payload: Record<string, unknown> }[]>`
+        SELECT type, payload FROM organization_webhook_event
+      `
+      const summary = events.map(({ type, payload }) => {
+        const { accessRequest } = (payload as { data: { accessRequest: Record<string, unknown> } })
+          .data
+        return {
+          type,
+          id: accessRequest.id,
+          status: accessRequest.status,
+          decidedBy: accessRequest.decidedBy,
+        }
+      })
+      const created = (id: string) => ({
+        type: 'access_request.created',
+        id,
+        status: 'pending',
+        decidedBy: undefined,
+      })
+      const decided = (id: string, status: string, decidedBy: string | null) => ({
+        type: 'access_request.decided',
+        id,
+        status,
+        decidedBy,
+      })
+      expect(summary).toHaveLength(8)
+      expect(summary).toEqual(
+        expect.arrayContaining([
+          created(cancelled.request.id),
+          decided(cancelled.request.id, 'cancelled', 'member'),
+          created(declined.request.id),
+          decided(declined.request.id, 'declined', 'admin'),
+          created(closed.request.id),
+          decided(closed.request.id, 'closed', null),
+          created(fulfilled.request.id),
+          decided(fulfilled.request.id, 'fulfilled', 'admin'),
+        ])
+      )
+      expect(
+        await connection`
+          SELECT id FROM outbox_event WHERE event_type = 'organization-webhook.fanout'
+        `
+      ).toHaveLength(8)
+    } finally {
+      await connection`
+        TRUNCATE organization_webhook_endpoint, organization_webhook_event, outbox_event
+      `
+    }
   })
 })
 
