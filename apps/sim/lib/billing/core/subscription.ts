@@ -29,11 +29,11 @@ import {
   USABLE_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
 import type { TrialRefusal } from '@/lib/billing/trial'
-import { env } from '@/lib/core/config/env'
 import {
   isAccessControlEnabled,
   isBillingEnabled,
   isHosted,
+  isInboxConfigured,
   isInboxDeploymentEntitled,
   isInboxEnabled,
   isSandboxDeploymentEntitled,
@@ -673,11 +673,11 @@ const hasMaxTierWorkspaceAccess = cache(
  * the workspace's organization, or its billed account for personal workspaces,
  * is on a Max or enterprise plan.
  *
- * Always false without `COPILOT_API_KEY` — inbox tasks are executed by the
- * mothership and answered with a link to the resulting chat, so neither half
- * works without it. That check comes first because inbox defaults on for
- * self-hosted deployments without billing, which would otherwise hand every one
- * of them a broken Inbox.
+ * Always false unless {@link isInboxConfigured} (`COPILOT_API_KEY` and
+ * `AGENTMAIL_API_KEY`): inbox tasks are executed by the mothership and mail goes
+ * through AgentMail, so nothing works without both. That check comes first because
+ * inbox defaults on for self-hosted deployments without billing, which would
+ * otherwise hand every one of them a broken Inbox.
  *
  * Otherwise returns true if:
  * - on self-hosted deployments, inbox is available (`INBOX_ENABLED`, the
@@ -687,7 +687,7 @@ const hasMaxTierWorkspaceAccess = cache(
  */
 export async function hasWorkspaceInboxAccess(workspaceId: string): Promise<boolean> {
   try {
-    if (!env.COPILOT_API_KEY) return false
+    if (!isInboxConfigured) return false
     if (!isHosted && isInboxEnabled) return true
     return await hasMaxTierWorkspaceAccess(workspaceId)
   } catch (error) {

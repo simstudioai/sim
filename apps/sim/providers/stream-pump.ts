@@ -466,6 +466,9 @@ export function projectStreamingExecutionToByteStream(streamingExec: {
   return new ReadableStream<Uint8Array>({
     async start(controller) {
       const runPromise = pump.run()
+      // A source that fails midway rejects the run as well as the read below; the read's error
+      // is the one this stream reports, so the run's rejection is observed here, not dropped.
+      runPromise.catch(() => {})
       reader = textStream.getReader()
       try {
         while (true) {

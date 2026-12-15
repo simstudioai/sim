@@ -289,18 +289,15 @@ export const deploymentShapeSchema = z.object({
    */
   bedrockDeploymentCredentials: z.boolean().optional(),
   /**
-   * The model new Agent, Router and Evaluator blocks start on: `DEFAULT_MODEL` once the server
-   * has checked it against the catalog and the deployment's blacklists. Projected only by
+   * The model each built-in declared default runs on this deployment (`resolveModelDefaults`),
+   * keyed by the declared default: the Agent, Router and Evaluator default maps to the
+   * deployment's default model (`DEFAULT_MODEL`, checked against the catalog and the
+   * deployment's model settings), and Pi's to the first model Pi can run here. A model field
+   * declaring a key starts on, and when empty runs, its value. Projected only by
    * `resolveServerDeploymentShape`, since the catalog is too heavy for the browser's graph.
-   * Optional for rolling compatibility; readers treat absent as the built-in default.
+   * Optional for rolling compatibility; readers treat an absent map or key as the declared default.
    */
-  defaultModel: z.string().min(1).optional(),
-  /**
-   * The model a new Pi Coding Agent block starts on (`resolvePiDefaultModel`), projected like
-   * {@link defaultModel}. Absent when the deployment allows no model Pi can run, and on app
-   * versions that predate it; readers then treat it as the built-in Pi default.
-   */
-  piDefaultModel: z.string().min(1).optional(),
+  modelDefaults: z.record(z.string(), z.string().min(1)).optional(),
 })
 
 export type DeploymentShape = z.output<typeof deploymentShapeSchema>

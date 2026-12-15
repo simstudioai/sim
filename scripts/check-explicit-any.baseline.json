@@ -281,7 +281,7 @@
     "apps/sim/providers/gemini/streaming-tool-loop.test.ts": 12,
     "apps/sim/providers/google/utils.test.ts": 2,
     "apps/sim/providers/groq/index.ts": 2,
-    "apps/sim/providers/index.ts": 2,
+    "apps/sim/providers/index.ts": 1,
     "apps/sim/providers/kimi/index.ts": 2,
     "apps/sim/providers/litellm/index.test.ts": 3,
     "apps/sim/providers/meta/index.ts": 2,

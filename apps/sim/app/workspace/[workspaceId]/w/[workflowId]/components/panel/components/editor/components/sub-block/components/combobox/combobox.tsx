@@ -18,10 +18,9 @@ import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/c
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
 import type { SubBlockConfig } from '@/blocks/types'
-import { isPiModelField } from '@/blocks/utils'
 import { useDebounce } from '@/hooks/use-debounce'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
-import { DEFAULT_BLOCK_MODEL, PI_DEFAULT_MODEL } from '@/providers/default-model'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { clusterOpenModelHosts } from '@/providers/open-models'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
@@ -324,24 +323,21 @@ export const ComboBox = memo(function ComboBox({
     return typeof option === 'string' ? option : option.id
   }, [])
 
-  const deploymentDefaultModel = deploymentShape.defaultModel ?? DEFAULT_BLOCK_MODEL
-  const deploymentPiDefaultModel = deploymentShape.piDefaultModel ?? PI_DEFAULT_MODEL
-  const isPiModel = isPiModelField({ id: subBlockId, options })
+  const modelDefaults = deploymentShape.modelDefaults
+  const deploymentDefaultModel = modelDefaults?.[DEFAULT_BLOCK_MODEL] ?? DEFAULT_BLOCK_MODEL
 
   /**
    * Determines the default option value to use.
    * Priority: explicit defaultValue > the deployment's default model for model field > first
-   * option. A model field declaring the built-in default runs the deployment's default instead,
-   * and the Pi model field the deployment's Pi default.
+   * option. A model field declaring a built-in default runs the deployment's for it instead
+   * (the shape's `modelDefaults`).
    * Names the model an empty field runs on; a new block's Auto start is seeded at creation.
    */
   const defaultOptionValue = useMemo(() => {
     const declaredDefault =
-      subBlockId === 'model' && defaultValue === DEFAULT_BLOCK_MODEL
-        ? deploymentDefaultModel
-        : isPiModel
-          ? deploymentPiDefaultModel
-          : defaultValue
+      subBlockId === 'model' && defaultValue !== undefined
+        ? (modelDefaults?.[defaultValue] ?? defaultValue)
+        : defaultValue
     if (declaredDefault !== undefined) {
       // Validate that the default value exists in the available (filtered) options
       const defaultInOptions = evaluatedOptions.find(
@@ -381,8 +377,7 @@ export const ComboBox = memo(function ComboBox({
   }, [
     defaultValue,
     deploymentDefaultModel,
-    deploymentPiDefaultModel,
-    isPiModel,
+    modelDefaults,
     evaluatedOptions,
     subBlockId,
     getOptionValue,

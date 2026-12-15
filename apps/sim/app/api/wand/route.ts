@@ -16,6 +16,7 @@ import {
   WandBillingRefusedError,
   WandEmptyResponseError,
   WandNotConfiguredError,
+  WandProviderError,
   WandStreamStartError,
   WandUpstreamError,
   WandWorkflowDetachedError,
@@ -47,7 +48,7 @@ function errorDetails(error: unknown) {
 
 /** The provider and model a failed generation ran on, for the error log. */
 function wandTarget(error: unknown) {
-  return error instanceof WandUpstreamError || error instanceof WandStreamStartError
+  return error instanceof WandProviderError
     ? { provider: error.providerId, model: error.model }
     : {}
 }

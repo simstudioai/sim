@@ -1,9 +1,6 @@
 import type { DeploymentShape } from '@/lib/api/contracts/workspaces'
 import { resolveDeploymentShape } from '@/lib/core/config/deployment-shape'
-import {
-  resolveDeploymentDefaultModel,
-  resolvePiDefaultModel,
-} from '@/providers/deployment-default-model'
+import { resolveModelDefaults } from '@/providers/deployment-default-model'
 
 /**
  * The deployment shape the server hands the browser: {@link resolveDeploymentShape} plus the
@@ -12,10 +9,5 @@ import {
  * bundle. Every surface that projects or seeds a shape for the browser builds it here.
  */
 export function resolveServerDeploymentShape(): DeploymentShape {
-  const piDefaultModel = resolvePiDefaultModel()
-  return {
-    ...resolveDeploymentShape(),
-    defaultModel: resolveDeploymentDefaultModel(),
-    ...(piDefaultModel ? { piDefaultModel } : {}),
-  }
+  return { ...resolveDeploymentShape(), modelDefaults: resolveModelDefaults() }
 }

@@ -35,12 +35,7 @@ vi.mock('@/lib/billing/core/usage-log', () => billingUsageLogMock)
 vi.mock('@/lib/billing/threshold-billing', () => ({
   checkAndBillPayerOverageThreshold: vi.fn(),
 }))
-// The shared key resolver runs for real (its BYOK lookups read the mocked database, which holds
-// no keys); only the direct workspace-key lookup wand makes for OpenAI is controlled here.
-vi.mock('@/lib/api-key/byok', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/api-key/byok')>()),
-  getBYOKKey: apiKeyByokMock.getBYOKKey,
-}))
+vi.mock('@/lib/api-key/byok', () => apiKeyByokMock)
 vi.mock('@/providers', () => providersMock)
 vi.mock('@/lib/table/llm/wand', () => ({ enrichTableSchema: mockEnrichTableSchema }))
 
@@ -48,6 +43,7 @@ import { UserFailure } from '@/lib/core/errors/user-failure'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { generateWandInWorkspace, WandNotConfiguredError } from '@/lib/wand/application/generate'
 import type { StreamingExecution } from '@/executor/types'
+import { calculateBillableModelCost } from '@/providers/cost-policy'
 import type { AgentStreamEvent } from '@/providers/stream-events'
 import { PROVIDER_PLACEHOLDER_KEY } from '@/providers/utils'
 
@@ -82,8 +78,8 @@ function providerCall() {
 }
 
 /**
- * A provider stream that answers `texts` as agent events, settling its token usage when it
- * finishes, as the shared provider layer's streaming providers do.
+ * A provider stream that answers `texts` as agent events, settling its token usage and the cost
+ * the provider layer prices for gpt-4o when it finishes, as the shared provider layer does.
  */
 function streamingAnswer(texts: string[]): StreamingExecution {
   const execution: StreamingExecution['execution'] = {
@@ -95,6 +91,7 @@ function streamingAnswer(texts: string[]): StreamingExecution {
     start(controller) {
       for (const text of texts) controller.enqueue({ type: 'text_delta', text })
       execution.output.tokens = { input: 1_000, output: 2_000, total: 3_000 }
+      execution.output.cost = calculateBillableModelCost('gpt-4o', 1_000, 2_000)
       controller.close()
     },
   })
@@ -111,7 +108,12 @@ async function sseEvents(result: Awaited<ReturnType<typeof generate>>): Promise<
     .map((event) => JSON.parse(event.replace(/^data: /, '')))
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  // The shared key resolver runs for real: its own BYOK lookups read the mocked database, which
+  // holds no keys. Only the direct workspace-key lookup wand makes for OpenAI is stubbed.
+  const { getApiKeyWithBYOK } =
+    await vi.importActual<typeof import('@/lib/api-key/byok')>('@/lib/api-key/byok')
+  apiKeyByokMockFns.mockGetApiKeyWithBYOK.mockImplementation(getApiKeyWithBYOK)
   workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue('read')
   apiKeyByokMockFns.mockGetBYOKKey.mockResolvedValue(null)
   billingAttributionMockFns.mockResolveBillingAttribution.mockResolvedValue({
@@ -156,7 +158,7 @@ describe('generateWandInWorkspace table-schema context', () => {
 })
 
 describe('generateWandInWorkspace model selection', () => {
-  it('streams from OpenAI gpt-4o on OPENAI_API_KEY, billed at its price, by default', async () => {
+  it('streams from OpenAI gpt-4o on OPENAI_API_KEY by default, recording the cost the provider priced', async () => {
     setEnv({ OPENAI_API_KEY: 'sk-platform' })
     setEnvFlags({ isBillingEnabled: true })
     executeProvider.mockResolvedValue(streamingAnswer(['0 9 ', '* * 1-5']))
@@ -190,6 +192,7 @@ describe('generateWandInWorkspace model selection', () => {
       content: 'amount > 100',
       model: 'gpt-4o',
       tokens: { input: 10, output: 5, total: 15 },
+      cost: calculateBillableModelCost('gpt-4o', 10, 5),
     })
 
     const result = await generate()
@@ -216,6 +219,54 @@ describe('generateWandInWorkspace model selection', () => {
       apiKey: 'azure-key',
       stream: false,
     })
+  })
+
+  it("bills Sim's Azure OpenAI deployment under its model name, cache reads at the cache rate", async () => {
+    setEnv({
+      AZURE_OPENAI_API_KEY: 'azure-key',
+      AZURE_OPENAI_ENDPOINT: 'https://sim.openai.azure.com',
+      AZURE_OPENAI_API_VERSION: '2024-07-01-preview',
+    })
+    setEnvFlags({ isBillingEnabled: true })
+    executeProvider.mockResolvedValue({
+      content: 'amount > 100',
+      model: 'azure/gpt-4o',
+      tokens: { input: 1_000, cacheRead: 4_000, output: 2_000, total: 7_000 },
+      // The provider layer prices azure/<deployment> as a model Sim does not host.
+      cost: { input: 0, output: 0, total: 0 },
+    })
+
+    await generate()
+
+    const [entry] = billingUsageLogMockFns.mockRecordUsage.mock.calls[0][0].entries
+    // gpt-4o: $2.50 input, $1.25 cached input, $10 output per million tokens.
+    expect(entry).toMatchObject({
+      description: 'gpt-4o',
+      cost: (1_000 / 1e6) * 2.5 + (4_000 / 1e6) * 1.25 + (2_000 / 1e6) * 10,
+      metadata: { inputTokens: 5_000, outputTokens: 2_000 },
+    })
+  })
+
+  it('bills an Azure deployment the catalog does not price at the fallback rates, never at $0', async () => {
+    setEnv({
+      AZURE_OPENAI_API_KEY: 'azure-key',
+      AZURE_OPENAI_ENDPOINT: 'https://sim.openai.azure.com',
+      AZURE_OPENAI_API_VERSION: '2024-07-01-preview',
+      WAND_OPENAI_MODEL_NAME: 'wand-prod',
+    })
+    setEnvFlags({ isBillingEnabled: true })
+    executeProvider.mockResolvedValue({
+      content: 'amount > 100',
+      model: 'azure/wand-prod',
+      tokens: { input: 1_000_000, cacheRead: 1_000_000, output: 2_000_000, total: 4_000_000 },
+      cost: { input: 0, output: 0, total: 0 },
+    })
+
+    await generate()
+
+    const [entry] = billingUsageLogMockFns.mockRecordUsage.mock.calls[0][0].entries
+    // Every prompt token, cached ones included, at $0.005 and output at $0.015 per million.
+    expect(entry).toMatchObject({ description: 'wand-prod', cost: 2 * 0.005 + 2 * 0.015 })
   })
 
   it("streams from the allowlisted provider's default on a Bedrock-only deployment", async () => {

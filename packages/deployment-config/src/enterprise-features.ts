@@ -73,6 +73,9 @@ function defineEnterpriseFeatures<
   return features
 }
 
+/** The keys Sim Mailer cannot run without: tasks run on the Chat service, mail goes through AgentMail. */
+const INBOX_REQUIRED_ENV = ['COPILOT_API_KEY', 'AGENTMAIL_API_KEY'] as const
+
 /** Every enterprise feature, keyed by its name in the deployment shape. */
 export const ENTERPRISE_FEATURES = defineEnterpriseFeatures({
   accessControl: {
@@ -149,9 +152,9 @@ export const ENTERPRISE_FEATURES = defineEnterpriseFeatures({
   inbox: {
     envVar: 'INBOX_ENABLED',
     selfHostedDefault: true,
-    requiresEnv: ['COPILOT_API_KEY', 'AGENTMAIL_API_KEY'],
+    requiresEnv: INBOX_REQUIRED_ENV,
     label: 'Inbox',
-    hint: 'needs COPILOT_API_KEY and AGENTMAIL_API_KEY',
+    hint: `needs ${INBOX_REQUIRED_ENV.join(' and ')}`,
     setupUnlock: true,
   },
   /** Opt-in: it discloses every member's spend. */

@@ -22,11 +22,8 @@ import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 import { getBlockOutputs } from '@/lib/workflows/blocks/outputs'
 import { inputFormatValueSchema } from '@/lib/workflows/input-format-schema'
 import { getUserPermissionConfig } from '@/ee/access-control/utils/permission-check'
-import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
-import {
-  resolveDeploymentDefaultModel,
-  resolvePiDefaultModel,
-} from '@/providers/deployment-default-model'
+import { DEFAULT_BLOCK_MODEL, PI_DEFAULT_MODEL } from '@/providers/default-model'
+import { resolveModelDefaults } from '@/providers/deployment-default-model'
 import { isAutoModel } from '@/providers/models'
 
 export interface CurationViewer {
@@ -81,33 +78,25 @@ async function curatePermittedBlockDetail(
   }
 }
 
-/** {@link withViewerModelDefault} for a block whose model field draws on the full catalog. */
-function viewerCatalogModelDefault(
-  blockId: string,
-  declaredDefault: string,
-  config: PermissionGroupConfig | null
-): string {
-  const groupDefault = blockId === 'agent' ? resolveAvailableAgentDefaultModel(config) : null
-  const startsOnBuiltInDefault =
-    declaredDefault === DEFAULT_BLOCK_MODEL || isAutoModel(declaredDefault)
-  const fallbackDefault = startsOnBuiltInDefault
-    ? resolveDeploymentDefaultModel()
-    : DEFAULT_BLOCK_MODEL
-  const publishedDefault =
-    declaredDefault === DEFAULT_BLOCK_MODEL ? fallbackDefault : declaredDefault
+/**
+ * What a declared default the viewer's group denies falls back to: the deployment's default for
+ * it with the group's gate applied (for Pi, the first Pi model both allow). With none, Pi keeps
+ * its declared default, since the built-in default was already among Pi's candidates, and any
+ * other block takes the built-in default.
+ */
+function gatedFallbackDefault(declared: string, isModelUsable: (model: string) => boolean): string {
   return (
-    groupDefault ??
-    (createModelAccessGate(config)(publishedDefault) ? publishedDefault : fallbackDefault)
+    resolveModelDefaults(isModelUsable)[declared] ??
+    (declared === PI_DEFAULT_MODEL ? declared : DEFAULT_BLOCK_MODEL)
   )
 }
 
 /**
  * The model a new block of this viewer's actually starts on, as block creation decides it
  * (`createBlockFromParams`): the group's Agent default, then the published default unless
- * the group denies it. A field that starts on the built-in default (or on Auto, which only those
- * fields offer) takes the deployment's default for both. Pi, whose narrower model list has its
- * own default, takes the first Pi model the deployment and the group both allow
- * (`resolvePiDefaultModel`), keeping its declared default when there is none.
+ * the group denies it. The published default is the one the deployment maps the declared
+ * default to (`resolveModelDefaults`); Auto, which only built-in-default fields offer, falls back
+ * like the built-in default. A denied default falls back as {@link gatedFallbackDefault} says.
  */
 function withViewerModelDefault(
   detail: V2BlockDetail,
@@ -115,10 +104,17 @@ function withViewerModelDefault(
 ): V2BlockDetail {
   const field = detail.inputSchema.find((candidate) => candidate.id === 'model')
   if (typeof field?.defaultValue !== 'string') return detail
+  const declared = field.defaultValue
+  const isModelUsable = createModelAccessGate(config)
+  const groupDefault = detail.id === 'agent' ? resolveAvailableAgentDefaultModel(config) : null
+  const publishedDefault = isAutoModel(declared)
+    ? declared
+    : (resolveModelDefaults()[declared] ?? declared)
   const viewerDefault =
-    detail.id === 'pi'
-      ? (resolvePiDefaultModel(createModelAccessGate(config)) ?? field.defaultValue)
-      : viewerCatalogModelDefault(detail.id, field.defaultValue, config)
+    groupDefault ??
+    (isModelUsable(publishedDefault)
+      ? publishedDefault
+      : gatedFallbackDefault(isAutoModel(declared) ? DEFAULT_BLOCK_MODEL : declared, isModelUsable))
   if (viewerDefault === field.defaultValue) return detail
   return {
     ...detail,

@@ -15,7 +15,7 @@ import {
   isKnownModelId,
   PROVIDER_DEFINITIONS,
 } from '@/providers/models'
-import { isPiSupportedModel, isPiSupportedProvider } from '@/providers/pi-providers'
+import { isPiSupportedModel } from '@/providers/pi-providers'
 
 const logger = createLogger('DeploymentDefaultModel')
 
@@ -26,13 +26,28 @@ const logger = createLogger('DeploymentDefaultModel')
  */
 const MODEL_ID_SHAPE = /^[\w.:-]+(?:\/[\w.:-]+)*$/
 
-interface ResolvedDefaultModel {
+interface ResolvedDefaultModel<T> {
   /** The settings the answer was resolved from, so a changed setting is resolved afresh. */
   inputs: string
-  model: string
+  model: T
 }
 
-let resolved: ResolvedDefaultModel | null = null
+let resolved: ResolvedDefaultModel<string> | null = null
+let resolvedPi: ResolvedDefaultModel<string | null> | null = null
+
+/** The settings a default model is resolved from, and their cache key. */
+function modelSettings() {
+  const configured = env.DEFAULT_MODEL?.trim() ?? ''
+  const blockedProviders = getBlacklistedProvidersFromEnv()
+  const allowedProviders = getAllowedModelProvidersFromEnv()
+  const inputs = [
+    configured,
+    blockedProviders.join(','),
+    allowedProviders?.join(',') ?? '',
+    env.BLACKLISTED_MODELS ?? '',
+  ].join('\n')
+  return { configured, blockedProviders, allowedProviders, inputs }
+}
 
 /** The catalog's own spelling of a model id, so it matches picker options exactly. */
 function canonicalModelId(model: string): string {
@@ -63,18 +78,39 @@ function rejectionReason(model: string, blockedProviders: readonly string[]): st
 
 /**
  * The default model of each provider `ALLOWED_MODEL_PROVIDERS` names, in the order the operator
- * listed them, skipping the ones the deployment cannot run (a gateway with no default, a provider
- * `BLACKLISTED_PROVIDERS` also hides). Empty when the allowlist is unset: a deployment that only
- * blacklists providers has no allowed provider to prefer.
+ * listed them; gateways without a default are left out. Empty when the allowlist is unset: a
+ * deployment that only blacklists providers has no allowed provider to prefer.
  */
-function allowedProviderDefaults(
-  allowedProviders: readonly string[] | null,
-  blockedProviders: readonly string[]
-): string[] {
-  if (!allowedProviders) return []
-  return allowedProviders
+function allowedProviderDefaults(allowedProviders: readonly string[] | null): string[] {
+  return (allowedProviders ?? [])
     .map((providerId) => PROVIDER_DEFINITIONS[providerId]?.defaultModel ?? '')
-    .filter((model) => model !== '' && rejectionReason(model, blockedProviders) === null)
+    .filter((model) => model !== '')
+}
+
+/**
+ * The first of `candidates` the deployment can run (see `rejectionReason`) that `supports`, a
+ * restriction of the caller's own such as the providers Pi runs, and `isUsable`, a further gate
+ * such as a permission group's model policy, both accept; `null` when none qualifies.
+ */
+function firstRunnableModel(
+  candidates: readonly string[],
+  blockedProviders: readonly string[],
+  options: { supports?: (model: string) => boolean; isUsable?: (model: string) => boolean } = {}
+): string | null {
+  return (
+    candidates.find(
+      (model) =>
+        rejectionReason(model, blockedProviders) === null &&
+        (options.supports?.(model) ?? true) &&
+        (options.isUsable?.(model) ?? true)
+    ) ?? null
+  )
+}
+
+/** Whether Pi's pinned catalog has `model` for a provider Pi runs. */
+function isPiRunnable(model: string): boolean {
+  const provider = findProviderFromModel(model)
+  return provider !== null && isPiSupportedModel(provider, model)
 }
 
 /**
@@ -87,24 +123,17 @@ function allowedProviderDefaults(
  * `DEFAULT_MODEL` logs one warning per process rather than one per run.
  *
  * Server truth. In the browser, where server env is absent, this is always
- * {@link DEFAULT_BLOCK_MODEL}; browser code reads `defaultModel` off the deployment shape.
+ * {@link DEFAULT_BLOCK_MODEL}; browser code reads `modelDefaults` off the deployment shape.
  */
 export function resolveDeploymentDefaultModel(): string {
-  const configured = env.DEFAULT_MODEL?.trim() ?? ''
-  const blockedProviders = getBlacklistedProvidersFromEnv()
-  const allowedProviders = getAllowedModelProvidersFromEnv()
-  const inputs = [
-    configured,
-    blockedProviders.join(','),
-    allowedProviders?.join(',') ?? '',
-    env.BLACKLISTED_MODELS ?? '',
-  ].join('\n')
+  const { configured, blockedProviders, allowedProviders, inputs } = modelSettings()
   if (resolved?.inputs === inputs) return resolved.model
 
   const builtIn =
-    rejectionReason(DEFAULT_BLOCK_MODEL, blockedProviders) === null
-      ? DEFAULT_BLOCK_MODEL
-      : (allowedProviderDefaults(allowedProviders, blockedProviders)[0] ?? DEFAULT_BLOCK_MODEL)
+    firstRunnableModel(
+      [DEFAULT_BLOCK_MODEL, ...allowedProviderDefaults(allowedProviders)],
+      blockedProviders
+    ) ?? DEFAULT_BLOCK_MODEL
   let model = builtIn
   if (configured) {
     const reason = rejectionReason(configured, blockedProviders)
@@ -130,33 +159,47 @@ export function resolveDeploymentDefaultModel(): string {
  * Vertex or Azure). In order, the first that `isUsable` accepts and the deployment can run:
  * {@link PI_DEFAULT_MODEL}, the deployment's default model, {@link DEFAULT_BLOCK_MODEL}, then the
  * default model of each provider `ALLOWED_MODEL_PROVIDERS` names that Pi supports. With nothing
- * restricted that is always {@link PI_DEFAULT_MODEL}.
+ * restricted that is always {@link PI_DEFAULT_MODEL}. Cached on the deployment's model settings
+ * when called without a gate.
  *
  * @param isUsable - A further gate, such as a permission group's model policy.
  */
-export function resolvePiDefaultModel(
-  isUsable: (model: string) => boolean = () => true
-): string | null {
-  const blockedProviders = getBlacklistedProvidersFromEnv()
-  const allowedPiProviders =
-    getAllowedModelProvidersFromEnv()?.filter(isPiSupportedProvider) ?? null
-  const candidates = [
-    PI_DEFAULT_MODEL,
-    resolveDeploymentDefaultModel(),
-    DEFAULT_BLOCK_MODEL,
-    ...allowedProviderDefaults(allowedPiProviders, blockedProviders),
-  ]
-  return (
-    candidates.find((model) => {
-      const provider = findProviderFromModel(model)
-      return (
-        provider !== null &&
-        isPiSupportedModel(provider, model) &&
-        rejectionReason(model, blockedProviders) === null &&
-        isUsable(model)
-      )
-    }) ?? null
+export function resolvePiDefaultModel(isUsable?: (model: string) => boolean): string | null {
+  const { blockedProviders, allowedProviders, inputs } = modelSettings()
+  if (!isUsable && resolvedPi?.inputs === inputs) return resolvedPi.model
+
+  const model = firstRunnableModel(
+    [
+      PI_DEFAULT_MODEL,
+      resolveDeploymentDefaultModel(),
+      DEFAULT_BLOCK_MODEL,
+      ...allowedProviderDefaults(allowedProviders),
+    ],
+    blockedProviders,
+    { supports: isPiRunnable, isUsable }
   )
+  if (!isUsable) resolvedPi = { inputs, model }
+  return model
+}
+
+/**
+ * The model each built-in declared default runs on this deployment: {@link DEFAULT_BLOCK_MODEL}
+ * (Agent, Router, Evaluator) runs {@link resolveDeploymentDefaultModel}, and
+ * {@link PI_DEFAULT_MODEL} (Pi) runs {@link resolvePiDefaultModel}, left out when Pi has no
+ * model. A model field declaring one of these keys starts on, and when empty runs, its value;
+ * any other declared default stands for itself. Projected to the browser as the deployment
+ * shape's `modelDefaults`.
+ *
+ * @param isUsable - A further gate on the Pi default, such as a permission group's model policy.
+ */
+export function resolveModelDefaults(
+  isUsable?: (model: string) => boolean
+): Record<string, string> {
+  const piDefault = resolvePiDefaultModel(isUsable)
+  return {
+    [DEFAULT_BLOCK_MODEL]: resolveDeploymentDefaultModel(),
+    ...(piDefault ? { [PI_DEFAULT_MODEL]: piDefault } : {}),
+  }
 }
 
 /**

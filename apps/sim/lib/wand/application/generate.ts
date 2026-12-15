@@ -20,8 +20,10 @@ import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys'
 import { env } from '@/lib/core/config/env'
 import { getCostMultiplier, isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
+import { hostedKeyPool } from '@/lib/core/config/key-pool'
 import { UserFailure } from '@/lib/core/errors/user-failure'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { encodeSSE } from '@/lib/core/utils/sse'
 import { enrichSandboxCapabilities } from '@/lib/execution/remote-sandbox/wand-enricher'
 import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/capabilities'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
@@ -33,9 +35,16 @@ import {
 } from '@/lib/workspaces/application/context'
 import type { StreamingExecution } from '@/executor/types'
 import { executeProviderRequest } from '@/providers'
+import {
+  priceModelUsage,
+  resolveModelCostPolicy,
+  resolveProxiedModelCost,
+} from '@/providers/cost-policy'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
+import { priceTokenUsage } from '@/providers/pricing'
 import { projectStreamingExecutionToByteStream } from '@/providers/stream-pump'
-import type { Message, ProviderId, ProviderResponse } from '@/providers/types'
+import { isStreamingExecution } from '@/providers/streaming-execution'
+import type { Message, ModelPricing, ProviderId, ProviderResponse } from '@/providers/types'
 import { getModelPricing, getProviderFromModel } from '@/providers/utils'
 
 const logger = createLogger('WandGenerate')
@@ -61,6 +70,7 @@ interface WandTarget {
   /**
    * Set only when the key is a workspace BYOK entry with its own endpoint (LiteLLM): the provider
    * layer then resolves that entry's base URL for the workspace, as it does for the Agent block.
+   * That second key lookup is the only way a workspace LiteLLM base URL reaches the provider.
    */
   workspaceId?: string
 }
@@ -115,7 +125,7 @@ async function defaultModelKey(
   model: string,
   workspaceId: string
 ): Promise<Pick<WandTarget, 'apiKey' | 'isBYOK' | 'workspaceId'>> {
-  const pool = providerId === 'google' ? 'gemini' : providerId
+  const pool = hostedKeyPool(providerId)
   const platformKey = !isHosted && hasRotatingApiKey(pool) ? getRotatingApiKey(pool) : undefined
   try {
     const key = await getApiKeyWithBYOK(providerId, model, workspaceId, platformKey)
@@ -195,16 +205,60 @@ const wandEnricherCapabilities: Partial<Record<string, StaticPermissionGroupCapa
 }
 
 /**
- * Records a wand call's usage against the workspace, priced as wand always has: the billing
- * model's list price times the cost multiplier, every prompt token (cached ones included) at the
- * input rate, and nothing for a call on the workspace's own key.
+ * Per-million-token rates for Sim's Azure OpenAI deployment when `WAND_OPENAI_MODEL_NAME` names no
+ * catalog model: the fallback wand has always billed there, so a custom deployment name never
+ * makes Sim's own Azure calls free.
  */
+const UNPRICED_AZURE_WAND_PRICING: ModelPricing = {
+  input: 0.005,
+  output: 0.015,
+  updatedAt: '2026-12-14',
+}
+
+/** What a provider call reported using: its tokens and the cost the provider layer priced. */
+interface WandUsage {
+  tokens?: ProviderResponse['tokens']
+  cost?: unknown
+}
+
+/**
+ * The charge for a wand call. The provider layer prices the call with every cache tier and the
+ * billing policy (Sim-hosted models only, at the cost multiplier), so its cost stands, except for
+ * a workspace key, which is never billed, and Sim's Azure OpenAI deployment: the provider prices
+ * `azure/<deployment>` as a model Sim does not host, so wand prices those tokens under the
+ * deployment's model name with the same shared pricing and policy, or at
+ * {@link UNPRICED_AZURE_WAND_PRICING} when that name has no catalog pricing.
+ */
+function wandCost(target: WandTarget, { tokens, cost }: WandUsage): number {
+  if (target.isBYOK) return 0
+  if (target.model === target.billingModel) return resolveProxiedModelCost(cost).total
+  const usage = {
+    input: tokens?.input ?? 0,
+    output: tokens?.output ?? 0,
+    cacheRead: tokens?.cacheRead ?? 0,
+    cacheWrites: [{ tokens: tokens?.cacheWrite ?? 0, inputRateMultiplier: 1 }],
+  }
+  if (!getModelPricing(target.billingModel)) {
+    // Every prompt token at one rate, cached or not, as wand always billed an unpriced model.
+    const promptTokens = usage.input + usage.cacheRead + (tokens?.cacheWrite ?? 0)
+    return priceTokenUsage(
+      UNPRICED_AZURE_WAND_PRICING,
+      { input: promptTokens, output: usage.output },
+      getCostMultiplier()
+    ).total
+  }
+  return priceModelUsage(target.billingModel, usage, resolveModelCostPolicy(target.billingModel))
+    .total
+}
+
+/** Records a wand call's usage and charge against the workspace when billing is enabled. */
 async function updateUserStatsForWand(
   billingAttribution: BillingAttributionSnapshot,
   target: WandTarget,
-  tokens: ProviderResponse['tokens'],
+  usage: WandUsage,
   requestId: string
 ): Promise<void> {
+  const { tokens } = usage
   if (!isBillingEnabled || !tokens) {
     return
   }
@@ -217,16 +271,7 @@ async function updateUserStatsForWand(
 
   try {
     const modelName = target.billingModel
-    let costToStore = 0
-
-    if (!target.isBYOK) {
-      const pricing = getModelPricing(modelName)
-      const modelCost = pricing
-        ? (promptTokens / 1000000) * pricing.input + (completionTokens / 1000000) * pricing.output
-        : (promptTokens / 1000000) * 0.005 + (completionTokens / 1000000) * 0.015
-
-      costToStore = modelCost * getCostMultiplier()
-    }
+    const costToStore = wandCost(target, usage)
 
     await recordUsage({
       userId: billingAttribution.actorUserId,
@@ -297,27 +342,36 @@ export class WandEmptyResponseError extends Error {
   }
 }
 
-/** The model provider failed a non-streaming request; `status` is its HTTP status, if it sent one. */
-export class WandUpstreamError extends Error {
+/** A wand call the model provider failed, naming the provider and model it ran on. */
+export class WandProviderError extends Error {
   constructor(
-    readonly status: number,
     message: string,
     readonly providerId: string,
     readonly model: string,
     options?: ErrorOptions
   ) {
     super(message, options)
+    this.name = 'WandProviderError'
+  }
+}
+
+/** The model provider failed a non-streaming request; `status` is its HTTP status, if it sent one. */
+export class WandUpstreamError extends WandProviderError {
+  constructor(
+    readonly status: number,
+    message: string,
+    providerId: string,
+    model: string,
+    options?: ErrorOptions
+  ) {
+    super(message, providerId, model, options)
     this.name = 'WandUpstreamError'
   }
 }
 
-export class WandStreamStartError extends Error {
-  constructor(
-    cause: unknown,
-    readonly providerId: string,
-    readonly model: string
-  ) {
-    super('Failed to create wand stream', { cause })
+export class WandStreamStartError extends WandProviderError {
+  constructor(cause: unknown, providerId: string, model: string) {
+    super('Failed to create wand stream', providerId, model, { cause })
     this.name = 'WandStreamStartError'
   }
 }
@@ -402,14 +456,11 @@ async function resolveWorkflowWorkspaceId(workflowId: string): Promise<string> {
  */
 function relayProviderStream(
   streaming: StreamingExecution,
-  recordUsageOnce: (tokens: ProviderResponse['tokens']) => Promise<void>
+  recordUsageOnce: (usage: WandUsage) => Promise<void>
 ): ReadableStream<Uint8Array> {
-  const encoder = new TextEncoder()
   const decoder = new TextDecoder()
   const answer = projectStreamingExecutionToByteStream(streaming)
   const reader = answer.getReader()
-  const event = (payload: Record<string, unknown>) =>
-    encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)
 
   let cancelled = false
 
@@ -424,14 +475,14 @@ function relayProviderStream(
           if (!chunk) continue
           chunkCount++
           if (chunkCount === 1) logger.info('Received first content chunk')
-          controller.enqueue(event({ chunk }))
+          controller.enqueue(encodeSSE({ chunk }))
         }
         if (cancelled) return
         const tail = decoder.decode()
-        if (tail) controller.enqueue(event({ chunk: tail }))
+        if (tail) controller.enqueue(encodeSSE({ chunk: tail }))
         logger.info('Stream completed', { chunkCount })
-        await recordUsageOnce(streaming.execution.output.tokens)
-        controller.enqueue(event({ done: true }))
+        await recordUsageOnce(streaming.execution.output)
+        controller.enqueue(encodeSSE({ done: true }))
         controller.close()
       } catch (streamError) {
         if (cancelled) return
@@ -442,12 +493,12 @@ function relayProviderStream(
         })
 
         try {
-          await recordUsageOnce(streaming.execution.output.tokens)
+          await recordUsageOnce(streaming.execution.output)
         } catch (usageError) {
           logger.warn('Failed to record usage after stream error', usageError)
         }
 
-        controller.enqueue(event({ error: 'Streaming failed', done: true }))
+        controller.enqueue(encodeSSE({ error: 'Streaming failed', done: true }))
         controller.close()
       } finally {
         reader.releaseLock()
@@ -462,21 +513,13 @@ function relayProviderStream(
 
 /** A settled answer streamed as one chunk, for a provider that answered a stream request whole. */
 function settledAnswerStream(content: string): ReadableStream<Uint8Array> {
-  const encoder = new TextEncoder()
   return new ReadableStream({
     start(controller) {
-      if (content)
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ chunk: content })}\n\n`))
-      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true })}\n\n`))
+      if (content) controller.enqueue(encodeSSE({ chunk: content }))
+      controller.enqueue(encodeSSE({ done: true }))
       controller.close()
     },
   })
-}
-
-function isStreamingExecution(
-  result: ProviderResponse | ReadableStream | StreamingExecution
-): result is StreamingExecution {
-  return 'stream' in result && 'execution' in result
 }
 
 /**
@@ -501,11 +544,10 @@ async function executeWandGeneration<I extends GenerateWandInput>({
     resolveBillingAttribution({ actorUserId: principal.userId, workspaceId }),
     resolveWandTarget(workspaceId),
   ])
-  const { isBYOK } = target
 
   // BYOK skips metered caps but still checks the actor and exact workspace
   // payer; non-BYOK applies the complete attributed gate.
-  if (isBYOK) {
+  if (target.isBYOK) {
     const blocked = await checkAttributedBillingBlocks(billingAttribution)
     if (blocked.blocked) {
       throw new WandBillingRefusedError(
@@ -584,8 +626,8 @@ async function executeWandGeneration<I extends GenerateWandInput>({
     maxTokens: WAND_MAX_OUTPUT_TOKENS,
   }
 
-  const recordWandUsage = (tokens: ProviderResponse['tokens']) =>
-    updateUserStatsForWand(billingAttribution, target, tokens, requestId)
+  const recordWandUsage = (usage: WandUsage) =>
+    updateUserStatsForWand(billingAttribution, target, usage, requestId)
 
   if (input.stream) {
     let result: ProviderResponse | ReadableStream | StreamingExecution
@@ -607,7 +649,7 @@ async function executeWandGeneration<I extends GenerateWandInput>({
     if (isStreamingExecution(result)) {
       return { kind: 'stream', body: relayProviderStream(result, recordWandUsage) }
     }
-    await recordWandUsage(result.tokens)
+    await recordWandUsage(result)
     return { kind: 'stream', body: settledAnswerStream(result.content) }
   }
 
@@ -638,7 +680,7 @@ async function executeWandGeneration<I extends GenerateWandInput>({
   }
 
   logger.info('Wand generation successful')
-  await recordWandUsage(result.tokens)
+  await recordWandUsage(result)
 
   return { kind: 'content', content: generatedContent }
 }

@@ -54,6 +54,7 @@ import {
   type ProviderRuntimeContext,
   runWithProviderRuntimeContext,
 } from '@/providers/runtime-context'
+import { isStreamingExecution } from '@/providers/streaming-execution'
 import {
   assignProviderToolIdentities,
   projectProviderResponseToolIdentities,
@@ -238,10 +239,6 @@ function retargetRetiredModel(request: ProviderRequest): ProviderRequest {
     maxTokens: tuning.maxTokens === undefined ? undefined : Number(tuning.maxTokens),
     model: successor,
   }
-}
-
-function isStreamingExecution(response: any): response is StreamingExecution {
-  return response && typeof response === 'object' && 'stream' in response && 'execution' in response
 }
 
 function isReadableStream(response: any): response is ReadableStream {

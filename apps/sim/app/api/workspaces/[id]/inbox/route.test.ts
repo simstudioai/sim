@@ -13,7 +13,7 @@ import {
   billingSubscriptionMock,
   billingSubscriptionMockFns,
 } from '@sim/testing/mocks/billing-subscription.mock'
-import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
@@ -213,14 +213,11 @@ describe('Inbox on a deployment missing its keys', () => {
   })
 
   afterEach(() => {
-    resetEnvMock()
+    resetEnvFlagsMock()
   })
 
-  it.each([
-    ['no AgentMail key', { COPILOT_API_KEY: 'copilot-key', AGENTMAIL_API_KEY: '' }],
-    ['no Chat key', { COPILOT_API_KEY: '', AGENTMAIL_API_KEY: 'agentmail-key' }],
-  ])('refuses to enable it with a clear error when there is %s', async (_case, keys) => {
-    setEnv(keys)
+  it('refuses to enable it with a clear error when a key it needs is missing', async () => {
+    setEnvFlags({ isInboxConfigured: false })
 
     const response = await PATCH(
       createMockRequest(

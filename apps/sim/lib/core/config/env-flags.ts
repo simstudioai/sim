@@ -404,16 +404,24 @@ export const isOrganizationsEnabled = enterpriseFeatures.organizations
 export const isInboxDeploymentEntitled = enterpriseFeatures.inbox
 
 /**
+ * Whether every key Sim Mailer needs is set (the inbox registry entry's `requiresEnv`:
+ * `COPILOT_API_KEY` and `AGENTMAIL_API_KEY`): tasks run on the Chat service and mail goes
+ * through AgentMail, so without both an inbox can neither receive nor answer. The one
+ * configuration check every inbox gate uses. Server-only: the browser holds neither key.
+ */
+export const isInboxConfigured = isEnterpriseFeatureConfigured('inbox', getEnv)
+
+/**
  * Whether Sim Mailer is available on this deployment. Off the hosted platform that is
- * the entitlement plus every key the inbox registry entry requires (`COPILOT_API_KEY`,
- * `AGENTMAIL_API_KEY`), so settings never offer an inbox the deployment cannot run.
- * Sim Cloud keeps the entitlement alone: there the plan decides, at the inbox gates.
- * The browser reads the server's combined answer, the deployment shape's `inbox`.
+ * the entitlement plus {@link isInboxConfigured}, so settings never offer an inbox the
+ * deployment cannot run. Sim Cloud keeps the entitlement alone: there the plan decides,
+ * at the inbox gates. The browser reads the server's combined answer, the deployment
+ * shape's `inbox`.
  */
 export const isInboxEnabled =
   typeof window === 'undefined'
-    ? isInboxDeploymentEntitled && (isHosted || isEnterpriseFeatureConfigured('inbox', getEnv))
-    : enterpriseFeatures.inbox
+    ? isInboxDeploymentEntitled && (isHosted || isInboxConfigured)
+    : isInboxDeploymentEntitled
 
 /**
  * Whether deployment configuration entitles custom Function sandboxes.

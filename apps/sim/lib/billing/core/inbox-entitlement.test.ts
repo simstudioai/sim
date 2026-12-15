@@ -2,7 +2,6 @@ import { billingAccessMock, billingAccessMockFns } from '@sim/testing/mocks/bill
 import { billingCoreMock, billingCoreMockFns } from '@sim/testing/mocks/billing-core.mock'
 import { billingPlanMock, billingPlanMockFns } from '@sim/testing/mocks/billing-plan.mock'
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing/mocks/database.mock'
-import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -27,7 +26,6 @@ const { mockGetEffectiveBillingStatus, mockIsOrganizationBillingBlocked } = bill
 
 beforeEach(() => {
   resetDbChainMock()
-  setEnv({ COPILOT_API_KEY: 'test-copilot-key' })
   setEnvFlags({ isHosted: true, isBillingEnabled: true, isInboxEnabled: false })
   mockGetWorkspaceWithOwner.mockResolvedValue({
     id: 'workspace-1',
@@ -46,7 +44,6 @@ beforeEach(() => {
 
 afterEach(() => {
   resetEnvFlagsMock()
-  resetEnvMock()
 })
 
 describe('Sim Mailer hosted entitlement', () => {
@@ -112,8 +109,8 @@ describe('Sim Mailer hosted entitlement', () => {
     await expect(hasWorkspaceInboxGraceAccess('workspace-1')).resolves.toBe(true)
   })
 
-  it('requires the execution key for use without destroying resources when it is missing', async () => {
-    setEnv({ COPILOT_API_KEY: undefined })
+  it('requires the inbox keys for use without destroying resources when one is missing', async () => {
+    setEnvFlags({ isInboxConfigured: false })
     mockGetPersonalSubscription.mockResolvedValue({ plan: 'pro_25000', status: 'active' })
 
     await expect(hasWorkspaceInboxAccess('workspace-1')).resolves.toBe(false)

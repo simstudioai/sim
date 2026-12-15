@@ -18,11 +18,8 @@ import type {
   SubBlockConfig,
 } from '@/blocks/types'
 import { runsOnHostedWorkspaceKey } from '@/providers/byok-only'
-import { DEFAULT_BLOCK_MODEL, PI_DEFAULT_MODEL } from '@/providers/default-model'
-import {
-  resolveDeploymentDefaultModel,
-  resolvePiDefaultModel,
-} from '@/providers/deployment-default-model'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { resolveModelDefaults } from '@/providers/deployment-default-model'
 import {
   findProviderFromModel,
   getBaseModelProviders,
@@ -319,35 +316,21 @@ export function offersAutoModel(subBlock: Pick<SubBlockConfig, 'id' | 'options'>
 }
 
 /**
- * The deployment's default model wherever the caller runs: resolved from the server's settings
- * on the server, and read off the server-projected deployment shape in the browser, where those
- * settings are absent.
+ * The model a model field declaring `declared` starts on and, when empty, runs on this
+ * deployment: the built-in defaults map to the deployment's (`resolveModelDefaults`), resolved
+ * from the server's settings on the server and read off the server-projected deployment shape in
+ * the browser, where those settings are absent. Any other declared default stands for itself.
  */
-function getDeploymentDefaultModel(): string {
-  if (typeof window === 'undefined') return resolveDeploymentDefaultModel()
-  return getDeploymentShape().defaultModel ?? DEFAULT_BLOCK_MODEL
-}
-
-/** Whether a sub-block is the Pi Coding Agent's model field, which offers only models Pi runs. */
-export function isPiModelField(subBlock: { id: string; options?: unknown }): boolean {
-  return subBlock.id === 'model' && subBlock.options === getPiModelOptions
-}
-
-/**
- * The model a Pi model field left empty runs and a new Pi block starts on: the deployment's Pi
- * default (`resolvePiDefaultModel`), resolved on the server and read off the server-projected
- * deployment shape in the browser. {@link PI_DEFAULT_MODEL} when the deployment allows no model
- * Pi can run, so the field still names one and the run explains the refusal.
- */
-export function getPiModelFieldDefault(): string {
-  if (typeof window === 'undefined') return resolvePiDefaultModel() ?? PI_DEFAULT_MODEL
-  return getDeploymentShape().piDefaultModel ?? PI_DEFAULT_MODEL
+export function resolveDeclaredModelDefault(declared: string): string {
+  const modelDefaults =
+    typeof window === 'undefined' ? resolveModelDefaults() : getDeploymentShape().modelDefaults
+  return modelDefaults?.[declared] ?? declared
 }
 
 /**
  * The models a new block's model field starts on, most preferred first: Auto on hosted Sim
- * where the field offers it, then the field's declared default. A declared default that is
- * the built-in one stands for the deployment's default (`DEFAULT_MODEL`). A caller takes the
+ * where the field offers it, then the field's declared default, which a built-in default maps to
+ * the deployment's ({@link resolveDeclaredModelDefault}). A caller takes the
  * first one the workspace's permission group allows, so a group that denies Auto still gets
  * a model. Self-hosted deployments have no Auto, so they keep the declared default.
  */
@@ -356,11 +339,7 @@ export function getModelFieldDefaults(
 ): string[] {
   const declared =
     typeof subBlock.defaultValue === 'string'
-      ? [
-          subBlock.defaultValue === DEFAULT_BLOCK_MODEL
-            ? getDeploymentDefaultModel()
-            : subBlock.defaultValue,
-        ]
+      ? [resolveDeclaredModelDefault(subBlock.defaultValue)]
       : []
   return getDeploymentShape().hosted && offersAutoModel(subBlock)
     ? [SIM_AUTO_MODEL_ID, ...declared]
@@ -568,7 +547,7 @@ export function resolveModelProviderId(model: unknown): ProviderId {
   const candidate =
     typeof model === 'string' && model && !containsReference(model) && !isAutoModel(model)
       ? model
-      : getDeploymentDefaultModel()
+      : resolveDeclaredModelDefault(DEFAULT_BLOCK_MODEL)
 
   try {
     return getProviderFromModel(candidate)

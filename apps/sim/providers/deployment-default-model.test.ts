@@ -184,6 +184,12 @@ describe('resolvePiDefaultModel', () => {
     expect(resolvePiDefaultModel(notPiDefault)).toBe('gpt-6-sol')
   })
 
+  it('answers afresh when the allowlist changes', () => {
+    expect(resolvePiDefaultModel()).toBe(PI_DEFAULT_MODEL)
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['openai'])
+    expect(resolvePiDefaultModel()).toBe(PROVIDER_DEFINITIONS.openai.defaultModel)
+  })
+
   it('has no model, and refuses with the reason, when no provider Pi runs is allowed', () => {
     envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
     expect(resolvePiDefaultModel()).toBeNull()
