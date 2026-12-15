@@ -75,11 +75,29 @@ export function generateApiKey(): string {
 }
 
 /**
- * Generates a new encrypted API key with the 'sk-sim-' prefix
+ * The prefix of an organization API key. It tells v2 authentication which table
+ * holds the key, so a personal or workspace key never starts with it.
+ */
+const ORGANIZATION_API_KEY_PREFIX = 'sk-sim-org-'
+
+/**
+ * Generates a new encrypted API key with the 'sk-sim-' prefix, never one that
+ * reads as an organization key: base64url can spell `org-`.
  * @returns A new encrypted API key string
  */
 export function generateEncryptedApiKey(): string {
-  return `sk-sim-${generateSecureToken(24)}`
+  for (;;) {
+    const key = `sk-sim-${generateSecureToken(24)}`
+    if (!isOrganizationApiKeyFormat(key)) return key
+  }
+}
+
+export function generateOrganizationApiKey(): string {
+  return `${ORGANIZATION_API_KEY_PREFIX}${generateSecureToken(24)}`
+}
+
+export function isOrganizationApiKeyFormat(apiKey: string): boolean {
+  return apiKey.startsWith(ORGANIZATION_API_KEY_PREFIX)
 }
 
 /**

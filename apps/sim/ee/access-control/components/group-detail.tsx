@@ -1244,7 +1244,7 @@ export function GroupDetail({
                     <PlatformPermissionRow
                       key={feature.id}
                       feature={feature}
-                      groupIsDefault={viewingGroup.isDefault}
+                      inert={isFeatureInertForGroup(feature, viewingGroup.isDefault)}
                       {...controls}
                     >
                       {feature.id in featureExtras

@@ -8,6 +8,7 @@ import { chatSearchMcpSchema } from '@/lib/api/contracts/knowledge/mcp'
 import type { V2ApiKeyAuthContext } from '@/lib/api/server/routes/v2-api-key-auth'
 import { v2RateLimits } from '@/lib/api/server/routes/v2-json-route'
 import type { ApplicationOperation } from '@/lib/core/application'
+import { refuseOrganizationApiKey } from '@/lib/core/application/organization-api-key-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { afterResponse } from '@/lib/core/utils/after-response'
 import {
@@ -105,6 +106,8 @@ function rateLimitMessage(limited: Response): string {
 export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServer {
   const { request, auth, organizationId } = context
   const principal = auth.principal
+  /** Search MCP never admits an organization key; asserting so narrows `principal.kind` for the activity record. */
+  refuseOrganizationApiKey(principal)
   const server = new McpServer({ name: 'Sim Search', version: '1.0.0' })
 
   const execute: KnowledgeMcpToolRunner = async (toolName, operation, toolSignal, run, cost) => {

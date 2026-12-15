@@ -14,25 +14,12 @@ export interface PermissionGroupPlatformFeature extends PlatformFeatureMeta {
 }
 
 /**
- * The sentence a group editor adds to a row's hint when the group in front of
- * the admin does not decide the whole key: an `organization` key is read only
- * from the default group, and a `workspace-or-organization` key is read from it
- * for every act that names no workspace (signing in to an app, approving a CLI
- * login, minting a personal key).
+ * The note a group editor shows beside an organization-scoped row.
  *
- * The default group decides both paths, so its rows carry no note.
+ * One sentence, in one place, so the editor and any other surface that has to
+ * explain the row say the same thing.
  */
-export function featureScopeNote(
-  feature: PermissionGroupPlatformFeature,
-  groupIsDefault: boolean
-): string | null {
-  if (groupIsDefault) return null
-  if (feature.scope === 'organization') return "Set in the organization's default group."
-  if (feature.scope === 'workspace-or-organization') {
-    return "Actions outside a workspace, like signing in, follow the organization's default group."
-  }
-  return null
-}
+export const ORGANIZATION_SCOPED_FEATURE_NOTE = "Set in the organization's default group."
 
 /**
  * Whether a group editor can decide this key at all.

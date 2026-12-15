@@ -10,29 +10,20 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  SecretReveal,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { type ApiKeyAccessLevel, DAY_MS } from '@/lib/api/contracts/api-keys'
+import type { ApiKeyAccessLevel } from '@/lib/api/contracts/api-keys'
+import { ApiKeyCreatedModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components/api-key-created-modal'
+import {
+  DEFAULT_EXPIRY,
+  EXPIRY_OPTIONS,
+  type ExpiryOption,
+  expiresAtFor,
+} from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
 import { type CreatedApiKey, useCreateApiKey } from '@/hooks/queries/api-keys'
 
 const logger = createLogger('CreateApiKeyModal')
-
-const EXPIRY_OPTIONS = [
-  { value: '30', label: '30 days' },
-  { value: '90', label: '90 days' },
-  { value: '365', label: '1 year' },
-  { value: 'never', label: 'Never' },
-] as const
-
-type ExpiryOption = (typeof EXPIRY_OPTIONS)[number]['value']
-
-const DEFAULT_EXPIRY: ExpiryOption = 'never'
-
-function expiresAtFor(expiry: ExpiryOption): string | null {
-  return expiry === 'never' ? null : new Date(Date.now() + Number(expiry) * DAY_MS).toISOString()
-}
 
 interface CreateApiKeyModalProps {
   open: boolean
@@ -71,8 +62,7 @@ export function CreateApiKeyModal({
   const [access, setAccess] = useState<ApiKeyAccessLevel>('write')
   const [expiry, setExpiry] = useState<ExpiryOption>(DEFAULT_EXPIRY)
   const [createError, setCreateError] = useState<string | null>(null)
-  const [newKey, setNewKey] = useState<CreatedApiKey | null>(null)
-  const [showNewKeyDialog, setShowNewKeyDialog] = useState(false)
+  const [newKeySecret, setNewKeySecret] = useState<string | null>(null)
   const createApiKeyMutation = useCreateApiKey()
   const canChooseAccess = !fullAccessOnly
 
@@ -135,8 +125,7 @@ export function CreateApiKeyModal({
           : { ...settings, keyType: 'personal' }
       )
 
-      setNewKey(data.key)
-      setShowNewKeyDialog(true)
+      setNewKeySecret(data.key.key)
       onOpenChange(false)
       onKeyCreated?.(data.key)
     } catch (error: unknown) {
@@ -235,29 +224,7 @@ export function CreateApiKeyModal({
         />
       </ChipModal>
 
-      <ChipModal
-        open={showNewKeyDialog}
-        onOpenChange={(dialogOpen: boolean) => {
-          setShowNewKeyDialog(dialogOpen)
-          if (!dialogOpen) {
-            setNewKey(null)
-          }
-        }}
-        srTitle='Your API key has been created'
-      >
-        <ChipModalHeader onClose={() => setShowNewKeyDialog(false)}>
-          Your API key has been created
-        </ChipModalHeader>
-        <ChipModalBody>
-          <ChipModalField type='custom' title="Copy it now. You won't see it again.">
-            {newKey && <SecretReveal value={newKey.key} />}
-          </ChipModalField>
-        </ChipModalBody>
-        <ChipModalFooter
-          onCancel={() => setShowNewKeyDialog(false)}
-          primaryAction={{ label: 'Done', onClick: () => setShowNewKeyDialog(false) }}
-        />
-      </ChipModal>
+      <ApiKeyCreatedModal secret={newKeySecret} onClose={() => setNewKeySecret(null)} />
     </>
   )
 }
