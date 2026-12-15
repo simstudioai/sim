@@ -104,12 +104,12 @@ async function ok<T>(response: Promise<Response>): Promise<T> {
 }
 
 /** Starts a run through its route and watches it through its own until it is over. */
-async function follow(started: Promise<Response>): Promise<GleanImportRun> {
+async function follow(started: Promise<Response>, userId = person.userId): Promise<GleanImportRun> {
   const { run } = await ok<{ run: GleanImportRun }>(started)
   return vi.waitFor(
     async () => {
       const current = await ok<{ run: GleanImportRun }>(
-        call(person.userId, runRoute.GET, { params: { runId: run.id } })
+        call(userId, runRoute.GET, { params: { runId: run.id } })
       )
       expect(['completed', 'failed']).toContain(current.run.status)
       return current.run
@@ -245,7 +245,7 @@ describe('what is another person’s', () => {
     const [item] = (await list('section=artifact')).items
     const colleague = await addMember(person.organizationId)
     await follow(call(person.userId, previewRoute.POST, { method: 'POST' }))
-    await ok(call(colleague, previewRoute.POST, { method: 'POST' }))
+    await follow(call(colleague, previewRoute.POST, { method: 'POST' }), colleague)
 
     const read = await call(colleague, runRoute.GET, { params: { runId: run.id } })
     expect(read.status).toBe(404)

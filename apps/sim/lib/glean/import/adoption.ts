@@ -11,7 +11,7 @@ import {
 } from '@/lib/api/list-query'
 import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
 import { enqueueOutboxEvents } from '@/lib/core/outbox/service'
-import { notSetUp, shutOff } from '@/lib/glean/import/errors'
+import { notSetUp, paused, shutOff } from '@/lib/glean/import/errors'
 import { GLEAN_IMPORT_NOTICE_EVENT, type GleanImportNotice } from '@/lib/glean/import/events'
 import { lockImport } from '@/lib/glean/import/runs'
 import { readSettings } from '@/lib/glean/import/settings'
@@ -165,9 +165,8 @@ export async function remindMembers(
 ): Promise<{ reminded: number; skipped: number }> {
   const settings = await readSettings(organizationId)
   if (!settings) throw notSetUp()
-  if (settings.shutoffAt <= now) {
-    throw shutOff()
-  }
+  if (settings.shutoffAt <= now) throw shutOff()
+  if (settings.pausedAt) throw paused()
   const remindedBefore = new Date(now.getTime() - REMIND_EVERY_MS)
   const people = [...new Set(userIds)]
   let reminded = 0
@@ -185,7 +184,8 @@ async function remindOne(
 ): Promise<boolean> {
   try {
     return await db.transaction(async (tx) => {
-      const { row } = await lockImport(tx, person, now)
+      const { settings, row } = await lockImport(tx, person, now)
+      if (settings.pausedAt) return false
       if (row.firstImportedAt) return false
       if (row.lastRemindedAt && row.lastRemindedAt > remindedBefore) return false
       await tx

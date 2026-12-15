@@ -128,7 +128,7 @@ export class FakeGlean implements GleanImportSource {
   }
 }
 
-/** A text document as Glean gives it. Giving it a new body makes a new version of it. */
+/** A text document as Glean gives it. Giving it other values makes a new version of it. */
 export function document(
   externalId: string,
   values: Partial<Omit<GleanArtifactItem, 'file'>> = {}
@@ -137,7 +137,7 @@ export function document(
   return {
     kind: 'artifact',
     externalId,
-    versionKey: `${body}:${values.comments?.length ?? 0}`,
+    versionKey: JSON.stringify({ ...values, body }),
     title: `Document ${externalId}`,
     ownedByCaller: true,
     artifactType: 'paper',

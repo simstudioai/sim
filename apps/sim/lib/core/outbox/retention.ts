@@ -12,6 +12,7 @@ import { getRedisClient } from '@/lib/core/config/redis'
 import { CONNECTION_REQUEST_EMAIL_EVENT } from '@/lib/credential-groups/connection-request-event'
 import {
   GLEAN_IMPORT_NOTICE_EVENT,
+  GLEAN_IMPORT_SHUTOFF_EVENT,
   GLEAN_IMPORT_STAGED_FILE_EVENT,
 } from '@/lib/glean/import/events'
 import {
@@ -69,6 +70,7 @@ const PRUNABLE_OUTBOX_EVENT_TYPES = [
   MEETING_SUMMARY_EVENT,
   MEETING_USAGE_EVENT,
   GLEAN_IMPORT_NOTICE_EVENT,
+  GLEAN_IMPORT_SHUTOFF_EVENT,
   GLEAN_IMPORT_STAGED_FILE_EVENT,
 ] as const
 

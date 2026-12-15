@@ -3,7 +3,7 @@ import { gleanImport, gleanImportRun, gleanImportSettings } from '@sim/db/schema
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
-import { and, asc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, isNull, lte, notExists, or, sql } from 'drizzle-orm'
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { runUnfinished } from '@/lib/glean/import/conditions'
@@ -44,7 +44,10 @@ async function pickUpRuns(now: Date): Promise<number> {
   return rows.length
 }
 
-/** Starts the daily run of everyone whose time has come. */
+/**
+ * Starts the daily run of everyone whose time has come. Someone whose last run is still going is
+ * left out, or enough of them would fill every sweep and keep the rest waiting.
+ */
 async function startDueRuns(now: Date): Promise<number> {
   const due = await db
     .select({
@@ -62,7 +65,13 @@ async function startDueRuns(now: Date): Promise<number> {
         sql`${gleanImport.keepImporting} AND ${gleanImport.nextRunAt} IS NOT NULL`,
         lte(gleanImport.nextRunAt, now),
         isNull(gleanImportSettings.pausedAt),
-        gt(gleanImportSettings.shutoffAt, now)
+        gt(gleanImportSettings.shutoffAt, now),
+        notExists(
+          db
+            .select({ id: gleanImportRun.id })
+            .from(gleanImportRun)
+            .where(and(eq(gleanImportRun.importId, gleanImport.id), runUnfinished))
+        )
       )
     )
     .orderBy(asc(gleanImport.nextRunAt))

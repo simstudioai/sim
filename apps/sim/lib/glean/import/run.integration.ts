@@ -434,6 +434,19 @@ describe('a listing that cannot be finished', () => {
     expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
   })
 
+  it('goes on past any number of pages with nothing on them that can be imported', async () => {
+    const person = await addPerson()
+    glean.pageSize = 1
+    glean.items = [...Array.from({ length: 60 }, (_, n) => document(`bare-${n}`)), document('last')]
+    glean.changeDiscovery = (result) => {
+      const refs = result.refs.filter(({ externalId }) => externalId === 'last')
+      return { ...result, refs, notImportable: result.refs.length - refs.length }
+    }
+
+    expect((await run(person, 'preview')).status).toBe('completed')
+    expect(Object.keys(await itemsOf(person))).toEqual(['last'])
+  })
+
   it('is given up when it goes round in a circle', async () => {
     const person = await addPerson()
     glean.items = [document('a')]
@@ -854,6 +867,34 @@ describe('daily runs', () => {
     expect(await runRow(dispatched[0])).toMatchObject({ trigger: 'scheduled', status: 'queued' })
   })
 
+  it('are not held up by people whose last run is still going', async () => {
+    const { organizationId, ...person } = await addPerson()
+    const due = { organizationId, userId: person.userId }
+    await run(due, 'manual')
+    const busy = await Promise.all(Array.from({ length: 200 }, () => addMember(organizationId)))
+    const imports = busy.map((userId) => ({
+      id: generateId(),
+      organizationId,
+      userId,
+      nextRunAt: ago(DAY_MS),
+    }))
+    await db.insert(gleanImport).values(imports)
+    await db.insert(gleanImportRun).values(
+      imports.map(({ id }) => ({
+        id: generateId(),
+        importId: id,
+        trigger: 'manual',
+        status: 'running' as const,
+        heartbeatAt: new Date(Date.now() + 25 * HOUR_MS),
+      }))
+    )
+
+    await sweepLater(25)
+
+    expect(dispatched).toHaveLength(1)
+    expect(await runRow(dispatched[0])).toMatchObject({ importId: (await importOf(due)).id })
+  })
+
   it('end with one shortly before Glean shuts off, and none after', async () => {
     const person = await addPerson({ shutoffIn: 10 * HOUR_MS })
     await run(person, 'manual')
@@ -1064,5 +1105,15 @@ describe('reminding people', () => {
     expect(await remindMembers(person.organizationId, everyone, later)).toMatchObject({
       reminded: 1,
     })
+  })
+
+  it('waits while the organization is paused, when they could not import', async () => {
+    const person = await addPerson()
+    await saveSettings(person.organizationId, person.userId, { paused: true })
+
+    await expect(remindMembers(person.organizationId, [person.userId])).rejects.toMatchObject({
+      code: 'conflict',
+    })
+    expect(await importOf(person)).toBeUndefined()
   })
 })

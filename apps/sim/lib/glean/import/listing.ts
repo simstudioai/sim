@@ -18,8 +18,8 @@ import { readImport } from '@/lib/glean/import/runs'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 
 const PAGE_SIZE = 50
-/** A title search reads one person's items of one section, which no index can narrow. */
-const SEARCH_TIMEOUT_MS = 5_000
+/** A search or a filter reads all of one person's items of a section: no index narrows either. */
+const LIST_TIMEOUT_MS = 5_000
 
 const columns = {
   id: gleanImportItem.id,
@@ -69,9 +69,7 @@ export async function listItems(
   const own = await readImport(person)
   if (!own) return { data: [], nextCursorKeys: null }
   const rows = await db.transaction(async (tx) => {
-    await tx.execute(
-      sql`SELECT set_config('statement_timeout', ${String(SEARCH_TIMEOUT_MS)}, true)`
-    )
+    await tx.execute(sql`SELECT set_config('statement_timeout', ${String(LIST_TIMEOUT_MS)}, true)`)
     return tx
       .select(columns)
       .from(gleanImportItem)

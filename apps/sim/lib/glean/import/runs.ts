@@ -15,7 +15,7 @@ import {
   runUnfinished,
   tally,
 } from '@/lib/glean/import/conditions'
-import { notSetUp, shutOff } from '@/lib/glean/import/errors'
+import { notSetUp, paused, shutOff } from '@/lib/glean/import/errors'
 import type { GleanImportRunTrigger, GleanImportSection } from '@/lib/glean/import/ledger'
 import {
   type GleanImportRow,
@@ -137,9 +137,7 @@ export async function startRun(
 ): Promise<{ run: GleanImportRunRow; started: boolean }> {
   return db.transaction(async (tx) => {
     const { settings, row } = await lockImport(tx, person, now)
-    if (settings.pausedAt) {
-      throw new OrchestrationError('conflict', 'An admin has paused importing from Glean')
-    }
+    if (settings.pausedAt) throw paused()
     if (settings.shutoffAt <= now) throw shutOff()
     if (trigger === 'scheduled' && !row.keepImporting) {
       throw new OrchestrationError('conflict', 'The person has turned daily imports off')

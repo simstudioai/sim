@@ -260,6 +260,16 @@ describe('a document Glean gives as a file', () => {
     expect(after[1].text).toBe('my notes')
     expect(after[2].text).toBe('v1')
   })
+
+  it('no longer says its comments are missing once they come over', async () => {
+    await importNow({ ...slides('v1'), versionKey: 'unread', comments: undefined })
+    expect((await itemsOf(person)).deck.notes).toEqual(['comments_missing'])
+
+    const files = await importNow(slides('v1', [comment]))
+
+    expect(files.map(({ name }) => name)).toEqual(['Kickoff - comments.md', 'Kickoff.pptx'])
+    expect((await itemsOf(person)).deck.notes).toEqual([])
+  })
 })
 
 describe('a document Glean has a file of only later', () => {

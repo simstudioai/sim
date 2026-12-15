@@ -29,8 +29,8 @@ const MAX_SHARED_ITEMS = 5_000
 
 /** Pages in a row of nothing new after which a listing is taken to be going round. */
 const MAX_STALE_PAGES = 50
-/** Documents there was no room for are not kept, so only their number can tell that they repeat. */
-const MAX_LEFT_OUT = 1_000_000
+/** What is passed over is not kept, so only how much of it there was can tell that it repeats. */
+const MAX_PASSED_OVER = 1_000_000
 
 const TITLE_MAX_LENGTH = 1_000
 const URL_MAX_LENGTH = 4_000
@@ -257,8 +257,9 @@ export async function recordPage(
             now
           )
         : await recordItems(tx, held, kind, refs, modeOf, now)
-    const leftOutSoFar = (listing.notImportable[GLEAN_IMPORT_SHARED_SECTION] ?? 0) + leftOut
-    const advanced = fresh || (leftOut > 0 && leftOutSoFar < MAX_LEFT_OUT)
+    const passedOver = leftOut + (page.notImportable ?? 0)
+    const passedOverBefore = Object.values(listing.notImportable).reduce((a, b) => a + b, 0)
+    const advanced = fresh || (passedOver > 0 && passedOverBefore + passedOver < MAX_PASSED_OVER)
     const stalePages = advanced ? 0 : listing.stalePages + 1
     /** It leads nowhere, or round in a circle: there is no end of it to reach. */
     const broken =
