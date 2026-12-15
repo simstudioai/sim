@@ -174,8 +174,15 @@ async function recordItems(
     const [stored] = await tx
       .select({ shared: count() })
       .from(gleanImportItem)
-      .where(and(inImport, eq(gleanImportItem.section, GLEAN_IMPORT_SHARED_SECTION)))
+      .where(
+        and(
+          inImport,
+          eq(gleanImportItem.section, GLEAN_IMPORT_SHARED_SECTION),
+          isNull(gleanImportItem.goneAt)
+        )
+      )
     let room = MAX_SHARED_ITEMS - stored.shared
+    /** One that comes back is let in whatever the room: the person may have imported it. */
     kept = listed.filter((ref) => !isShared(ref) || known.has(ref.externalId) || room-- > 0)
   }
   const values = kept.map(

@@ -190,24 +190,30 @@ describe('a person’s import, from start to report', () => {
   })
 
   it('pages through every item once, newest first, though many share a time', async () => {
-    const updatedAt = new Date()
+    const [older, newer] = [new Date(Date.now() - DAY_MS), new Date()]
     glean.items = Array.from({ length: 120 }, (_, index) =>
-      document(`item-${index}`, { updatedAt })
+      document(`item-${index}`, {
+        updatedAt: index % 2 ? newer : older,
+        title: index % 2 ? 'Newer' : 'Older',
+      })
     )
     await preview()
 
-    const seen: string[] = []
+    const seen: GleanImportItem[] = []
     let cursor: string | null = null
     do {
       const page: Awaited<ReturnType<typeof list>> = await list(
         `section=artifact${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
       )
-      seen.push(...page.items.map(({ id }) => id))
+      seen.push(...page.items)
       cursor = page.nextCursor
     } while (cursor)
 
-    expect(seen).toHaveLength(120)
-    expect(new Set(seen).size).toBe(120)
+    expect(new Set(seen.map(({ id }) => id)).size).toBe(120)
+    expect(seen.map(({ title }) => title)).toEqual([
+      ...Array<string>(60).fill('Newer'),
+      ...Array<string>(60).fill('Older'),
+    ])
   })
 
   it('cannot start until Glean is connected and the import is set up', async () => {
@@ -259,6 +265,23 @@ describe('what is another person’s', () => {
     expect(row.selected).toBe(true)
     const theirs = await list('section=artifact', colleague)
     expect(theirs.items.map(({ id }) => id)).not.toContain(item.id)
+
+    await db
+      .update(gleanImportItem)
+      .set({ status: 'failed', attempts: 3, handledVersionKey: item.id })
+      .where(eq(gleanImportItem.id, item.id))
+    await follow(
+      call(colleague, runsRoute.POST, {
+        method: 'POST',
+        body: { action: 'retry', ids: [item.id] },
+      }),
+      colleague
+    )
+    const [untouched] = await db
+      .select()
+      .from(gleanImportItem)
+      .where(eq(gleanImportItem.id, item.id))
+    expect(untouched).toMatchObject({ status: 'failed', attempts: 3, handledVersionKey: item.id })
   })
 
   it('is out of reach for someone outside the organization', async () => {

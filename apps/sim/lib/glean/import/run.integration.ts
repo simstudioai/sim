@@ -6,6 +6,7 @@
 import { db } from '@sim/db'
 import {
   gleanImport,
+  gleanImportItem,
   gleanImportRun,
   gleanImportSettings,
   member,
@@ -435,6 +436,32 @@ describe('a listing that cannot be finished', () => {
 
     expect(finished).toMatchObject({ status: 'failed', error: 'glean_unavailable' })
     expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
+  })
+
+  it('has room for new shared documents once old ones are gone from Glean', async () => {
+    const person = await addPerson()
+    await run(person, 'preview')
+    const { id: importId } = await importOf(person)
+    await db.insert(gleanImportItem).values(
+      Array.from({ length: 5_000 }, (_, n) => ({
+        id: generateId(),
+        importId,
+        kind: 'artifact' as const,
+        section: 'shared_artifact' as const,
+        externalId: `old-${n}`,
+        versionKey: 'v1',
+        title: 'Old',
+        ownedByCaller: false,
+        selected: false,
+        goneAt: ago(DAY_MS),
+        sortAt: ago(DAY_MS),
+      }))
+    )
+    glean.items = [document('new', { ownedByCaller: false })]
+
+    await run(person, 'preview')
+
+    expect(Object.keys(await itemsOf(person))).toContain('new')
   })
 
   it('goes on past any number of pages with nothing on them that can be imported', async () => {

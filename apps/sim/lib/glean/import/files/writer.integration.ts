@@ -97,11 +97,12 @@ describe('a document that changes in Glean', () => {
   })
 
   it('is left as it is when only its place in Glean changed', async () => {
-    const [file] = await importNow(doc('one'))
-    await importNow(doc('one', { versionKey: 'moved' }))
+    const before = await importNow(doc('one'))
+    const versions = await versionCount(before[0].id)
 
-    const versions = await versionCount(file.id)
-    expect(versions).toBeLessThanOrEqual(1)
+    expect(await importNow(doc('one', { versionKey: 'moved' }))).toEqual(before)
+
+    expect(await versionCount(before[0].id)).toBe(versions)
     expect((await itemsOf(person)).doc.pending).toBe(false)
   })
 

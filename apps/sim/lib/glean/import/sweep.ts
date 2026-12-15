@@ -3,7 +3,7 @@ import { gleanImport, gleanImportRun, gleanImportSettings } from '@sim/db/schema
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
-import { and, asc, eq, gt, isNull, lte, notExists, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, lte, notExists, or, sql } from 'drizzle-orm'
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { runUnfinished } from '@/lib/glean/import/conditions'
@@ -100,16 +100,22 @@ async function startDueRuns(now: Date): Promise<number> {
  */
 async function deleteExpiredImports(now: Date): Promise<number> {
   if (!(await isFeatureEnabled('glean-import-cleanup'))) return 0
+  /** Asked again by each delete: an admin may have moved the date out since the list was read. */
+  const isOver = inArray(
+    gleanImport.organizationId,
+    db
+      .select({ id: gleanImportSettings.organizationId })
+      .from(gleanImportSettings)
+      .where(lte(gleanImportSettings.shutoffAt, reportCutoff(now)))
+  )
   const rows = await db
     .select({ id: gleanImport.id })
     .from(gleanImport)
-    .innerJoin(
-      gleanImportSettings,
-      eq(gleanImportSettings.organizationId, gleanImport.organizationId)
-    )
-    .where(lte(gleanImportSettings.shutoffAt, reportCutoff(now)))
+    .where(isOver)
     .limit(SWEEP_LIMIT)
-  for (const { id } of rows) await db.delete(gleanImport).where(eq(gleanImport.id, id))
+  for (const { id } of rows) {
+    await db.delete(gleanImport).where(and(eq(gleanImport.id, id), isOver))
+  }
   return rows.length
 }
 

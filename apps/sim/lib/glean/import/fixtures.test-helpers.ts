@@ -227,7 +227,13 @@ export async function filesIn(workspaceId: string | null) {
     .select({ id: workspaceFiles.id, folder: folder.name })
     .from(workspaceFiles)
     .leftJoin(folder, eq(folder.id, workspaceFiles.folderId))
-    .where(and(eq(workspaceFiles.workspaceId, workspaceId), isNull(workspaceFiles.deletedAt)))
+    .where(
+      and(
+        eq(workspaceFiles.workspaceId, workspaceId),
+        eq(workspaceFiles.context, 'workspace'),
+        isNull(workspaceFiles.deletedAt)
+      )
+    )
   const files = await Promise.all(
     rows.map(async ({ id, folder }) => {
       const file = await getWorkspaceFile(workspaceId, id, { throwOnError: true })
