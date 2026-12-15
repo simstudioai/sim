@@ -4211,11 +4211,13 @@ export const workspaceFileSearchChunk = pgTable(
       'file_search_chunk_owner_check',
       sql`(${table.entityType} IS NULL AND ${table.entityId} IS NULL AND ${table.workspaceId} IS NOT NULL) OR (${table.entityType} = 'workspace' AND ${table.entityId} = ${table.workspaceId}) OR (${table.entityType} = 'project' AND length(${table.entityId}) > 0 AND ${table.workspaceId} IS NULL)`
     ),
-    ownerContentIdx: index('file_search_chunk_owner_content_idx')
+    ownerContentIdx: index('file_search_chunk_owner_build_content_idx')
       .using(
         'gin',
         table.entityType.asc().op('text_ops'),
         table.entityId.asc().op('text_ops'),
+        table.buildId.asc().op('text_ops'),
+        table.fragment.asc().op('bool_ops'),
         table.content.asc().op('gin_trgm_ops')
       )
       .where(sql`${table.entityType} = 'project'`)
@@ -4230,9 +4232,20 @@ export const workspaceFileSearchChunk = pgTable(
       table.lineStart,
       table.ordinal
     ),
-    /** Bounded chunk writes must not inherit accumulated pending-list cleanup from other files. */
-    contentIdx: index('workspace_file_search_chunk_content_idx')
-      .using('gin', table.workspaceId.asc().op('text_ops'), table.content.asc().op('gin_trgm_ops'))
+    /**
+     * Bounded chunk writes must not inherit accumulated pending-list cleanup from other files.
+     * The build key lets a per-file lookup intersect that file's chunks instead of the owner's,
+     * and the fragment key keeps the three-character long-line prefilter to fragment rows, so
+     * regular chunks are found by the full pattern.
+     */
+    contentIdx: index('workspace_file_search_chunk_build_content_idx')
+      .using(
+        'gin',
+        table.workspaceId.asc().op('text_ops'),
+        table.buildId.asc().op('text_ops'),
+        table.fragment.asc().op('bool_ops'),
+        table.content.asc().op('gin_trgm_ops')
+      )
       .with({ fastupdate: 'off' })
       .concurrently(),
     contentSize: check(
