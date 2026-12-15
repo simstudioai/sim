@@ -260,12 +260,12 @@ With object storage, file uploads go from the browser straight to the bucket, so
 
 Whether `HTTP_PROXY` / `HTTPS_PROXY` apply depends on the outbound path. The published images run Bun, whose default `fetch` honors `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY`; Sim installs no global dispatcher. The SSRF guard reads the same variables for every request it sends. Other paths build their own HTTP agent or are not HTTP.
 
-If you run the standalone build under Node instead, Node ignores these variables unless started with `NODE_USE_ENV_PROXY=1` (Node 22.21+ / 24.5+), so the `fetch`-based rows (model providers, Resend, Gmail sending, the desktop update feed, and the telemetry relay) stop being proxied. The Azure Blob, GCS, and Azure Communication Services SDKs still read the variables. See [Bun fetch](https://bun.sh/docs/runtime/networking/fetch) and [Node proxy configuration](https://nodejs.org/learn/http/enterprise-network-configuration).
+If you run the standalone build under Node instead, Node ignores these variables unless started with `NODE_USE_ENV_PROXY=1` (Node 22.21+ / 24.5+), so the `fetch`-based rows (model providers, Resend, Gmail and Mailkube sending, the desktop update feed, and the telemetry relay) stop being proxied. The Azure Blob, GCS, and Azure Communication Services SDKs still read the variables. See [Bun fetch](https://bun.sh/docs/runtime/networking/fetch) and [Node proxy configuration](https://nodejs.org/learn/http/enterprise-network-configuration).
 
 | Outbound path | Honors `HTTP_PROXY` / `HTTPS_PROXY` |
 |---|---|
 | Model providers reached over the default `fetch` — Anthropic, OpenAI, Google/Gemini, Vertex, Groq, Cerebras, xAI, Mistral, DeepSeek, OpenRouter, Together, Fireworks, Ollama, LiteLLM, and the other OpenAI-compatible providers | Yes |
-| Email via Resend, Azure Communication Services, and Gmail sending | Yes |
+| Email via Resend, Azure Communication Services, Gmail, and Mailkube sending | Yes |
 | The desktop update feed's calls to GitHub | Yes |
 | Object storage — Azure Blob and GCS | Yes — their SDK pipelines read the proxy variables |
 | Everything through the SSRF guard — SSO OIDC discovery, the HTTP block, tools, connectors, outbound webhooks, content fetches, MCP servers, and model endpoints typed into a block | Yes — see [Proxying guarded requests](#proxying-guarded-requests) |
