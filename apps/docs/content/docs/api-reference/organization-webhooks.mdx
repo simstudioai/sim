@@ -7,7 +7,7 @@ Register an HTTPS endpoint and Sim sends it a signed `POST` whenever an access r
 
 ## Set up an endpoint [#set-up]
 
-Organization webhooks are on the Enterprise plan. If the plan ends, endpoints stay registered but receive no new events until it is restored. Organization Owners and Admins manage them with their own API key or an OAuth token, and automation can use an [organization API key](/api-reference/authentication#organization-keys) with the **Manage webhooks** (`webhooks:manage`) scope.
+Organization webhooks are on the Enterprise plan. If the plan ends, endpoints stay registered but receive no new events until it is restored; you can still turn them off or delete them, but not change them. Organization Owners and Admins manage them with their own API key or an OAuth token, and automation can use an [organization API key](/api-reference/authentication#organization-keys) with the **Manage webhooks** (`webhooks:manage`) scope.
 
 ```bash
 curl -X POST "$BASE_URL/api/v2/organizations/$ORGANIZATION_ID/webhooks" \

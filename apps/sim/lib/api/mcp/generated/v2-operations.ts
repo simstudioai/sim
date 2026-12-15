@@ -3263,7 +3263,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2UpdateOrganizationWebhookContract,
     summary: 'Update organization webhook',
     description:
-      "Change an endpoint's URL, event types or description, or turn it off or on. Omitted fields remain unchanged. Turning it off cancels its pending deliveries. Requires organization Admin access, or an organization API key with `webhooks:manage`. Requires the Enterprise plan. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+      "Change an endpoint's URL, event types or description, or turn it off or on. Omitted fields remain unchanged. Turning it off cancels its pending deliveries. Requires organization Admin access, or an organization API key with `webhooks:manage`. Every change except turning it off requires the Enterprise plan. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/route').then(

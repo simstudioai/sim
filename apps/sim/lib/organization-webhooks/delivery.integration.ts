@@ -480,8 +480,21 @@ describe('organization webhooks in PostgreSQL', () => {
           input: { organizationId, webhookId: endpoint.id, description: 'Renamed' },
         })
       ).rejects.toMatchObject({ detailCode: 'ENTERPRISE_PLAN_REQUIRED' })
+      const update = (body: { enabled?: boolean; url?: string }) =>
+        updateOrganizationWebhook.execute({
+          principal: session(ownerId),
+          input: { organizationId, webhookId: endpoint.id, ...body },
+        })
+      await expect(update({ url: `${receiverUrl}/moved` })).rejects.toMatchObject({
+        detailCode: 'ENTERPRISE_PLAN_REQUIRED',
+      })
+      expect(await update({ enabled: false })).toMatchObject({ enabled: false })
+      await expect(update({ enabled: true })).rejects.toMatchObject({
+        detailCode: 'ENTERPRISE_PLAN_REQUIRED',
+      })
 
       plan.entitled = true
+      await update({ enabled: true })
       expect((await emitAndFanOut()).deliveryIds).toHaveLength(1)
     })
 

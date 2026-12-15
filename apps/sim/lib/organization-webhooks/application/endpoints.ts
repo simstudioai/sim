@@ -170,7 +170,13 @@ export const createOrganizationWebhook = defineAuthorizedOrganizationUseCase({
 export const updateOrganizationWebhook = defineAuthorizedOrganizationUseCase({
   operation: organizationWebhookOperations.update,
   async authorizeResource({ input }: { input: UpdateEndpointInput }) {
-    await assertWebhooksEntitled(input.organizationId)
+    /** Turning an endpoint off stays open to a lapsed plan, like deleting it. */
+    const onlyDisables =
+      input.enabled === false &&
+      input.url === undefined &&
+      input.eventTypes === undefined &&
+      input.description === undefined
+    if (!onlyDisables) await assertWebhooksEntitled(input.organizationId)
   },
   async execute({ principal, input, request }): Promise<V2OrganizationWebhook> {
     if (input.url !== undefined) await assertDeliverableUrl(input.url)
