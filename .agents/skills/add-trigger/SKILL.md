@@ -364,7 +364,7 @@ export function buildOutputs(): Record<string, TriggerOutput> {
 
 Use polling when the service lacks reliable webhooks (e.g., Google Sheets, Google Drive, Google Calendar, Gmail, RSS, IMAP). Polling triggers do NOT use `buildTriggerSubBlocks` — they define subBlocks manually.
 
-Before writing a polling trigger, read `references/polling.md`: directory layout, the `PollingProviderHandler` template and its key patterns (provider-specific first poll, idempotency, `ctx.logger`, server-side timestamps), the `poller.ts` config with `polling: true`, the 3 registration places, the Helm cron job plus matching `docker/crontab` line (`bun run check:cron-parity`), and reference implementations.
+Before writing a polling trigger, read `references/polling.md`: directory layout, the `PollingProviderHandler` template and its key patterns (provider-specific first poll, idempotency, `ctx.logger`, server-side timestamps), the `poller.ts` config with `polling: true`, the 4 registration places, the Helm cron job plus matching `docker/crontab` line (`bun run check:cron-parity`), and reference implementations.
 
 ## Option Lists: `selectorKey` or `options`, never a per-block fetcher
 

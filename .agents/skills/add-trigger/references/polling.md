@@ -95,11 +95,12 @@ export const {service}PollingTrigger: TriggerConfig = {
 }
 ```
 
-## Registration (3 places)
+## Registration (4 places)
 
 1. **`apps/sim/triggers/constants.ts`** — add provider to the `POLLING_PROVIDER_IDS` array (`POLLING_PROVIDERS` and the `PollingProvider` type derive from it)
 2. **`apps/sim/lib/webhooks/polling/registry.ts`** — import handler, add to `POLLING_HANDLERS`
-3. **`apps/sim/triggers/registry.ts`** — import trigger config, add to `TRIGGER_REGISTRY`
+3. **`apps/sim/triggers/{service}/index.ts`** — barrel export: `export { {service}PollingTrigger } from './poller'`
+4. **`apps/sim/triggers/registry.ts`** — import the trigger from `@/triggers/{service}`, add to `TRIGGER_REGISTRY`
 
 ## Helm Cron Job
 
