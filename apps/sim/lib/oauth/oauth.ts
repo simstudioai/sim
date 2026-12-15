@@ -382,6 +382,27 @@ const OUTLOOK_OPTIONAL_SCOPES = [
   'Contacts.ReadWrite',
 ]
 
+const AIRTABLE_DEFAULT_TOOL_SCOPES = [
+  'data.records:read',
+  'data.records:write',
+  'schema.bases:read',
+  'user.email:read',
+  'webhook:manage',
+]
+
+/**
+ * Scopes of the record-comment tools and the table and field create/update tools. Optional, so an
+ * Airtable account connected before Sim requested them stays valid; only those tools fail for it,
+ * with an error that asks for a reconnect.
+ *
+ * @see https://airtable.com/developers/web/api/scopes
+ */
+const AIRTABLE_OPTIONAL_SCOPES = [
+  'data.recordComments:read',
+  'data.recordComments:write',
+  'schema.bases:write',
+]
+
 const JIRA_DEFAULT_TOOL_SCOPES = [
   'read:jira-user',
   'read:jira-work',
@@ -1193,13 +1214,9 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         serviceAccountProviderId: 'airtable-service-account',
         icon: AirtableIcon,
         baseProviderIcon: AirtableIcon,
-        scopes: [
-          'data.records:read',
-          'data.records:write',
-          'schema.bases:read',
-          'user.email:read',
-          'webhook:manage',
-        ],
+        scopes: [...AIRTABLE_DEFAULT_TOOL_SCOPES, ...AIRTABLE_OPTIONAL_SCOPES],
+        defaultToolScopes: AIRTABLE_DEFAULT_TOOL_SCOPES,
+        optionalScopes: AIRTABLE_OPTIONAL_SCOPES,
       },
     },
     defaultService: 'airtable',

@@ -101,6 +101,10 @@ const SYSTEM_MANAGED_FIELDS = new Set([
   // Autodesk provider-managed: the APS region the hook was created in (the selected hub's
   // region when the trigger's Region is blank), set by createSubscription and read on delete.
   'hookRegion',
+  // Airtable provider-managed: the payload cursor advanced on every ping, and the MAC secret
+  // returned once when the webhook is created.
+  'externalWebhookCursor',
+  'macSecret',
 ])
 
 /**

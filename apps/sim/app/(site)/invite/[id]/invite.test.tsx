@@ -323,7 +323,7 @@ describe('Invite', () => {
     )
   })
 
-  it.each(['accepted', 'rejected', 'cancelled', 'expired', 'pending'])(
+  it.each(['accepted', 'rejected', 'cancelled', 'expired'])(
     'does not offer to accept a past-expiry %s invitation',
     async (state) => {
       membershipIntent = 'internal'
@@ -336,6 +336,14 @@ describe('Invite', () => {
       expect(actionLabels()).not.toContain('Refresh invitation')
     }
   )
+
+  it('leaves expiry to the server when the browser clock is past it and no preview came back', async () => {
+    joinPreview = null
+    expiresAt = new Date(Date.now() - 60_000).toISOString()
+    await renderInvite()
+
+    expect(actionLabels()).toContain('Accept invitation')
+  })
 
   it('withholds internal acceptance and offers refresh when disclosure is missing', async () => {
     membershipIntent = 'internal'

@@ -6,6 +6,7 @@ import {
   checkRealtime,
   checkRedis,
 } from '@/lib/self-check/infrastructure'
+import { checkMicrosoft } from '@/lib/self-check/microsoft'
 import { failedWith } from '@/lib/self-check/outcome'
 import { checkSandbox } from '@/lib/self-check/sandbox'
 import type { SelfCheckName, SelfCheckReport, SelfCheckResult } from '@/lib/self-check/types'
@@ -42,15 +43,16 @@ function notRequested(name: SelfCheckName): SelfCheckResult[] {
 
 /**
  * Checks that this deployment works end to end: the database is reachable and migrated, Redis
- * answers, and, when asked, realtime and the Mothership are up and a sandbox runs user code
- * confined. Every check bounds itself; no caller's request signal governs a sandbox run others may
- * be waiting on.
+ * answers, a configured Microsoft app signs in, and, when asked, realtime and the Mothership are
+ * up and a sandbox runs user code confined. Every check bounds itself; no caller's request
+ * signal governs a sandbox run others may be waiting on.
  */
 export async function runSelfCheck(options: SelfCheckOptions): Promise<SelfCheckReport> {
   const groups = await Promise.all([
     checkDatabase().then((database) => [database]),
     checkMigrations().then((migrations) => [migrations]),
     checkRedis().then((redis) => [redis]),
+    checkMicrosoft().then((microsoft) => [microsoft]),
     options.realtime ? checkRealtime().then((realtime) => [realtime]) : notRequested('realtime'),
     options.mothership
       ? checkMothership().then((mothership) => [mothership])

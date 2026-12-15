@@ -284,18 +284,11 @@ const CLOSED_INVITATION_CODES: Record<string, InviteErrorCode> = {
 }
 
 /**
- * Why an invitation can no longer be accepted, or null while it can. A preview means the server
- * found it unexpired, which outranks a wrong clock in this browser.
+ * Why an invitation can no longer be accepted, or null while it can. The server reports a pending
+ * invitation past its expiry as `expired`, so this browser's clock never decides.
  */
-function closedInvitationError(
-  invitation: Pick<MyInvitation, 'status' | 'expiresAt'>,
-  joinPreview: MyInvitation['joinPreview']
-): InviteError | null {
-  const isPastExpiry =
-    invitation.status === 'pending' &&
-    !joinPreview &&
-    new Date(invitation.expiresAt).getTime() < Date.now()
-  const code = isPastExpiry ? 'expired' : CLOSED_INVITATION_CODES[invitation.status]
+function closedInvitationError(invitation: Pick<MyInvitation, 'status'>): InviteError | null {
+  const code = CLOSED_INVITATION_CODES[invitation.status]
   return code ? getInviteError(code) : null
 }
 
@@ -387,9 +380,7 @@ export default function Invite({ registrationDisabled }: InviteProps) {
     actionError ??
     fetchError ??
     (isWrongAccount ? getInviteError('email-mismatch') : null) ??
-    (invitation && !isAccepting && !accepted
-      ? closedInvitationError(invitation, joinPreview)
-      : null) ??
+    (invitation && !isAccepting && !accepted ? closedInvitationError(invitation) : null) ??
     (invitationQuery.data ? null : urlError)
 
   const handleAcceptInvitation = async () => {

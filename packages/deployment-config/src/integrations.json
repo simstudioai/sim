@@ -786,7 +786,7 @@
       "slug": "airtable",
       "name": "Airtable",
       "description": "Read, create, and update Airtable",
-      "longDescription": "List bases, list tables (with schema), and create, get, list, update, upsert, or delete records. Use trigger mode to start a workflow when a record is created, updated, or deleted in an Airtable table.",
+      "longDescription": "List bases, list tables (with schema), and create, get, list, update, upsert, or delete records. List and add record comments, and create or update tables and fields. Use trigger mode to start a workflow when a record is created, updated, or deleted in an Airtable table.",
       "bgColor": "#FFFFFF",
       "iconName": "AirtableIcon",
       "docsUrl": "https://docs.sim.ai/integrations/airtable",
@@ -830,9 +830,33 @@
         {
           "name": "Delete Records",
           "description": "Delete one or more records from an Airtable table by ID"
+        },
+        {
+          "name": "List Comments",
+          "description": "List the comments on an Airtable record"
+        },
+        {
+          "name": "Create Comment",
+          "description": "Add a comment, or a reply to a comment, on an Airtable record"
+        },
+        {
+          "name": "Create Table",
+          "description": "Create a table, with its fields, in an Airtable base"
+        },
+        {
+          "name": "Update Table",
+          "description": "Rename an Airtable table or change its description"
+        },
+        {
+          "name": "Create Field",
+          "description": "Add a field (column) to an Airtable table"
+        },
+        {
+          "name": "Update Field",
+          "description": "Rename an Airtable field, or change its description or a formula field's formula"
         }
       ],
-      "operationCount": 10,
+      "operationCount": 16,
       "triggers": [
         {
           "id": "airtable_webhook",
@@ -846,7 +870,7 @@
       "category": "tools",
       "integrationType": "databases",
       "tags": ["spreadsheet", "automation"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-15"
     },
     {
       "type": "algolia_v2",
