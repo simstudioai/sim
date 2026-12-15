@@ -201,7 +201,12 @@ describe('MCP operations through POST /api/v2/tools/{toolId}/execute', () => {
     expect(mcpCalls).toEqual([])
   })
 
-  it('runs an MCP operation for Copilot calling the tools API through its CLI', async () => {
+  /**
+   * A Mothership block inside a workflow run reaches the tools API through the same CLI transport
+   * as Chat, without its run or block. A Copilot principal is not held to the block's saved MCP
+   * servers, so the tools API must not run an MCP operation as Copilot.
+   */
+  it('refuses an MCP operation for Copilot calling the tools API through its CLI', async () => {
     const { status, body } = await execute(
       'mcp_run_operation',
       { server: serverId, tool: 'lookup', arguments: { query: 'copilot' } },
@@ -209,8 +214,11 @@ describe('MCP operations through POST /api/v2/tools/{toolId}/execute', () => {
     )
 
     expect(status).toBe(200)
-    expect(body.data.error).toBeNull()
-    expect(body.data.status).toBe('succeeded')
-    expect(mcpCalls).toEqual([{ name: 'lookup', arguments: { query: 'copilot' } }])
+    expect(body.data.status).toBe('failed')
+    expect(body.data.output.status).toBe(403)
+    expect(body.data.error.message).toBe(
+      'MCP operations through the tools API run only with a personal API key or sign-in'
+    )
+    expect(mcpCalls).toEqual([])
   })
 })
