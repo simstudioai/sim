@@ -392,6 +392,58 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
     expect(mocks.search).toHaveBeenCalled()
     expect(mocks.search.mock.calls.map(([, , scope]) => groupScope(scope))).not.toContain(7)
   })
+  const groupSearch = async () =>
+    (await session(groupConfig)).search({ query: 'atlas', limit: 10, scopes: [] })
+  const kindOf = (input: unknown) => (input as { native: { kind: string } }).native.kind
+  const hit = (kind: string) => ({ documents: [{ id: `${kind}-1`, container: '42', kind }] })
+  it('searches every collection on the first page, even when the first one has results', async () => {
+    mocks.search.mockImplementation(async (_client, input) => hit(kindOf(input)))
+    const page = await groupSearch()
+    const kinds = mocks.search.mock.calls.map(([, input]) => kindOf(input))
+    expect(kinds.length).toBeGreaterThan(1)
+    expect(page.documents.map((document) => document.kind).sort()).toEqual([...kinds].sort())
+    expect(page.partial).toBe(false)
+  })
+  it('keeps the other collections’ results when one group search fails', async () => {
+    mocks.search.mockImplementation(async (_client, input) => {
+      if (kindOf(input) === 'code')
+        throw new NativeSearchError('unavailable', 'GitLab code search failed.', undefined, 500)
+      return hit(kindOf(input))
+    })
+    const page = await groupSearch()
+    expect(page.documents.length).toBeGreaterThan(0)
+    expect(page.documents.map((document) => document.kind)).not.toContain('code')
+    expect(page.partial).toBe(true)
+    expect(page.message).toContain('GitLab code search failed.')
+  })
+  it('leaves a failing collection out of later pages and ends paging cleanly', async () => {
+    mocks.search.mockImplementation(async (_client, input) => {
+      const kind = kindOf(input)
+      if (kind === 'code')
+        throw new NativeSearchError('unavailable', 'GitLab code search failed.', undefined, 500)
+      const cursor = (input as { native: { cursor?: string } }).native.cursor
+      return kind === 'issues' && !cursor ? { ...hit(kind), nextCursor: '2' } : hit(kind)
+    })
+    const sources = await session(groupConfig)
+    const first = await sources.search({ query: 'atlas', limit: 10, scopes: [] })
+    const second = await sources.search({
+      query: 'atlas',
+      limit: 10,
+      scopes: [],
+      native: { provider: 'gitlab', query: 'atlas', cursor: first.nextCursor },
+    })
+    expect(second.documents.map((document) => document.kind)).toEqual(['issues'])
+    expect(second.nextCursor).toBeUndefined()
+    expect(mocks.search.mock.calls.filter(([, input]) => kindOf(input) === 'code')).toHaveLength(1)
+  })
+  it('fails the whole search when any collection is rate limited', async () => {
+    mocks.search.mockImplementation(async (_client, input) => {
+      if (kindOf(input) === 'merge_requests')
+        throw new NativeSearchError('rate_limited', 'Slow down.', 60)
+      return hit(kindOf(input))
+    })
+    await expect(groupSearch()).rejects.toThrow('Slow down.')
+  })
   it('continues a group page from a cursor issued before collection cursors, at its page', async () => {
     const legacy = {
       revision: 3,
