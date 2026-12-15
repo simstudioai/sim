@@ -1,6 +1,5 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { createLogger } from '@sim/logger'
-import { normalizeEmail } from '@sim/utils/string'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
   cancelInvitationContract,
@@ -20,6 +19,7 @@ import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { revokeInvitation } from '@/lib/invitations/application/mutations'
 import { invitationOperations } from '@/lib/invitations/application/operations'
 import {
+  findInviteeIdentityFailure,
   getInvitationById,
   getInvitationJoinPreview,
   isInvitationExpired,
@@ -49,8 +49,14 @@ export const GET = withRouteHandler(
         return NextResponse.json({ error: 'Invitation not found' }, { status: 404 })
       }
 
-      const isInvitee = normalizeEmail(session.user.email || '') === normalizeEmail(inv.email)
-      const tokenMatches = !!token && token === inv.token
+      const identityFailure = await findInviteeIdentityFailure(
+        { userId: session.user.id, userEmail: session.user.email },
+        inv.email
+      )
+      const isInvitee = !identityFailure
+      // Not for an unverified invitee: accepting needs a verified email, so the page asks for that.
+      const tokenMatches =
+        identityFailure !== 'email-not-verified' && !!token && token === inv.token
 
       if (!isInvitee && !tokenMatches) {
         let hasAdminView = false
@@ -64,7 +70,8 @@ export const GET = withRouteHandler(
           hasAdminView = adminChecks.some(Boolean)
         }
         if (!hasAdminView) {
-          return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+          const error = identityFailure === 'email-not-verified' ? identityFailure : 'Forbidden'
+          return NextResponse.json({ error }, { status: 403 })
         }
       }
 

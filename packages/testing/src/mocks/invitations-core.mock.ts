@@ -30,12 +30,13 @@ export const invitationsCoreMockFns = {
   ),
   mockResolveInvitationAdmissionOrganizationId: vi.fn(),
   mockGetInvitationJoinPreview: vi.fn(),
+  mockFindInviteeIdentityFailure: vi.fn(),
   mockAcceptInvitation: vi.fn(),
   mockUpdateInvitation: vi.fn(),
   mockRejectInvitation: vi.fn(),
   mockRevokeInvitationAsAdmin: vi.fn(),
   mockRevokeInvitationWorkspaceGrantTx: vi.fn(),
-  mockListPendingInvitationsForEmail: vi.fn(),
+  mockListPendingInvitationsForInvitee: vi.fn(),
   mockListInvitationsForWorkspaces: vi.fn(),
 }
 
@@ -58,11 +59,12 @@ export const invitationsCoreMock = {
   resolveInvitationAdmissionOrganizationId:
     invitationsCoreMockFns.mockResolveInvitationAdmissionOrganizationId,
   getInvitationJoinPreview: invitationsCoreMockFns.mockGetInvitationJoinPreview,
+  findInviteeIdentityFailure: invitationsCoreMockFns.mockFindInviteeIdentityFailure,
   acceptInvitation: invitationsCoreMockFns.mockAcceptInvitation,
   updateInvitation: invitationsCoreMockFns.mockUpdateInvitation,
   rejectInvitation: invitationsCoreMockFns.mockRejectInvitation,
   revokeInvitationAsAdmin: invitationsCoreMockFns.mockRevokeInvitationAsAdmin,
   revokeInvitationWorkspaceGrantTx: invitationsCoreMockFns.mockRevokeInvitationWorkspaceGrantTx,
-  listPendingInvitationsForEmail: invitationsCoreMockFns.mockListPendingInvitationsForEmail,
+  listPendingInvitationsForInvitee: invitationsCoreMockFns.mockListPendingInvitationsForInvitee,
   listInvitationsForWorkspaces: invitationsCoreMockFns.mockListInvitationsForWorkspaces,
 }

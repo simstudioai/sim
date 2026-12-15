@@ -11,7 +11,8 @@ vi.mock('@/lib/invitations/core', () => invitationsCoreMock)
 import { GET } from '@/app/api/invitations/route'
 
 const mockGetSession = authMockFns.mockGetSession
-const { mockGetInvitationJoinPreview, mockListPendingInvitationsForEmail } = invitationsCoreMockFns
+const { mockGetInvitationJoinPreview, mockListPendingInvitationsForInvitee } =
+  invitationsCoreMockFns
 
 function invitation(id: string) {
   return {
@@ -51,7 +52,10 @@ describe('GET /api/invitations', () => {
    * all-or-nothing on a throwing mapper.
    */
   it('degrades a failing preview to null without dropping the invitation', async () => {
-    mockListPendingInvitationsForEmail.mockResolvedValue(['a', 'b'].map(invitation))
+    mockListPendingInvitationsForInvitee.mockResolvedValue({
+      invitations: ['a', 'b'].map(invitation),
+      withheldCount: 0,
+    })
     mockGetInvitationJoinPreview.mockImplementation(async (_userId, inv) => {
       if (inv.id === 'a') throw new Error('preview blew up')
       return { for: inv.id }

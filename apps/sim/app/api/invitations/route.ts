@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 import type { MyInvitation } from '@/lib/api/contracts/invitations'
 import { getSession } from '@/lib/auth'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { getInvitationJoinPreview, listPendingInvitationsForEmail } from '@/lib/invitations/core'
+import { getInvitationJoinPreview, listPendingInvitationsForInvitee } from '@/lib/invitations/core'
 
 const logger = createLogger('MyInvitationsAPI')
 
@@ -14,7 +14,8 @@ const INVITATION_PREVIEW_CONCURRENCY = 4
 /**
  * Pending invitations addressed to the session's email — the invitee-facing
  * list behind the workspace switcher's Invitations section. Acceptance is
- * session-bound (email match), so rows deliberately exclude the token.
+ * session-bound (email match), so rows deliberately exclude the token. While
+ * that email is unverified the rows are withheld and only their count is sent.
  */
 export const GET = withRouteHandler(async () => {
   const session = await getSession()
@@ -24,7 +25,10 @@ export const GET = withRouteHandler(async () => {
   }
 
   try {
-    const invitations = await listPendingInvitationsForEmail(session.user.email)
+    const { invitations, withheldCount } = await listPendingInvitationsForInvitee({
+      userId: session.user.id,
+      userEmail: session.user.email,
+    })
 
     /**
      * Each row carries what accepting it will actually do, so the in-app list
@@ -78,6 +82,7 @@ export const GET = withRouteHandler(async () => {
             joinPreview: previews[index],
           }) satisfies MyInvitation
       ),
+      withheldCount,
     })
   } catch (error) {
     logger.error('Failed to list pending invitations', { error })

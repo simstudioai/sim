@@ -20,7 +20,6 @@ import {
   type InvitationJoinOutcome,
   listMyInvitationsContract,
   listWorkspaceInvitationsContract,
-  type MyInvitation,
   type PendingInvitationRow,
   rejectInvitationContract,
   removeWorkspaceMemberContract,
@@ -148,14 +147,14 @@ export function usePendingInvitations(workspaceId: string | undefined) {
 
 const MY_INVITATIONS_STALE_TIME = 30 * 1000
 
-async function fetchMyPendingInvitations(signal?: AbortSignal): Promise<MyInvitation[]> {
-  const data = await requestJson(listMyInvitationsContract, { signal })
-  return data.invitations
+async function fetchMyPendingInvitations(signal?: AbortSignal) {
+  return requestJson(listMyInvitationsContract, { signal })
 }
 
 /**
  * Pending invitations addressed to the signed-in account, for the workspace
- * switcher's Invitations section. The switcher menu-item mounts this on
+ * switcher's Invitations section: `invitations`, or while the account's email
+ * is unverified only `withheldCount`. The switcher menu-item mounts this on
  * dropdown open (so it fetches then); the modal passes `enabled: open` so it
  * does not fetch on every app load for the majority of users who have none.
  */
