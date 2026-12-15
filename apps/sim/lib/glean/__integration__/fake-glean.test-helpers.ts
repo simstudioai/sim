@@ -37,10 +37,16 @@ export interface FakeTranscript {
 export interface ToolCall {
   name: string
   args: Record<string, unknown>
-  at: number
 }
 
-type Reply = { status: number; headers?: Record<string, string>; body?: string }
+interface HttpReply {
+  status: number
+  headers?: Record<string, string>
+  body?: string
+}
+
+/** A whole HTTP reply, or a stream that breaks off. */
+export type FakeReply = HttpReply | 'drop'
 
 const ME = { name: 'Robin Vale', email: 'Robin@acme.example' }
 
@@ -56,10 +62,10 @@ const FAKE_TOOLS = [
 ]
 
 const quote = (value: string) => JSON.stringify(value)
-const text = (value: string, extra: object[] = []) => ({
+export const toolText = (value: string, extra: object[] = []) => ({
   content: [{ type: 'text', text: value }, ...extra],
 })
-const failure = (message: string) => ({ ...text(message), isError: true })
+export const toolFailure = (message: string) => ({ ...toolText(message), isError: true })
 
 export class FakeGlean {
   artifacts: FakeArtifact[] = []
@@ -72,7 +78,7 @@ export class FakeGlean {
   /** Every HTTP request that arrived, in order, as `METHOD rpc-method`. */
   requests: { label: string; at: number; token?: string }[] = []
   /** Answers before the server looks at the request; consumed one at a time. */
-  scripted: ((label: string) => Reply | 'drop' | undefined)[] = []
+  scripted: ((label: string) => FakeReply | undefined)[] = []
   /** Replaces one tool's answer. */
   overrides = new Map<string, (args: Record<string, unknown>) => object | undefined>()
   eventStream = true
@@ -88,21 +94,6 @@ export class FakeGlean {
   async stop() {
     this.server.closeAllConnections()
     await new Promise((resolve) => this.server.close(resolve))
-  }
-
-  reset() {
-    this.artifacts = []
-    this.transcripts = []
-    this.events = 'events[0]:\nhas_more_results: false'
-    this.tools = [...FAKE_TOOLS]
-    this.pageSize = 100
-    this.token = 'token-1'
-    this.calls = []
-    this.requests = []
-    this.scripted = []
-    this.overrides.clear()
-    this.eventStream = true
-    this.sessions.clear()
   }
 
   endSessions() {
@@ -189,7 +180,7 @@ export class FakeGlean {
       case 'tools/call': {
         const name = String(params.name)
         const args = params.arguments as Record<string, unknown>
-        this.calls.push({ name, args, at: performance.now() })
+        this.calls.push({ name, args })
         return { result: this.overrides.get(name)?.(args) ?? this.tool(name, args) }
       }
       default:
@@ -211,23 +202,23 @@ export class FakeGlean {
   private tool(name: string, args: Record<string, unknown>): object {
     switch (name) {
       case 'search':
-        return text(this.search(args))
+        return toolText(this.search(args))
       case 'read_document':
-        return text(this.documents(args.urls as string[]))
+        return toolText(this.documents(args.urls as string[]))
       case 'meeting_lookup':
-        return text(this.events)
+        return toolText(this.events)
       case 'memory_schema':
-        return text(
+        return toolText(
           `authenticated_user: "(Name: ${ME.name}) (Email: ${ME.email}) (Country: Norway)"\ncaller_source: ""\nsources[0]:`
         )
       default:
         break
     }
     const artifact = this.artifacts.find(({ id, deleted }) => id === args.artifact_id && !deleted)
-    if (!artifact) return failure('Artifact not found')
+    if (!artifact) return toolFailure('Artifact not found')
     switch (name) {
       case 'list_artifact_versions':
-        return text(
+        return toolText(
           [
             `artifactId: ${artifact.id}`,
             'versions[1]:',
@@ -241,7 +232,7 @@ export class FakeGlean {
         )
       case 'get_artifact_version': {
         const files = artifact.files ?? []
-        return text(
+        return toolText(
           [
             `artifactId: ${artifact.id}`,
             ...(artifact.text === undefined ? [] : [`content: ${quote(artifact.text)}`]),
@@ -259,9 +250,9 @@ export class FakeGlean {
         )
       }
       case 'read_artifact_comments':
-        return text(artifact.threads ?? 'revision: 00ff\nthreads[0]:')
+        return toolText(artifact.threads ?? 'revision: 00ff\nthreads[0]:')
       default:
-        return failure('Unexpected tool')
+        return toolFailure('Unexpected tool')
     }
   }
 

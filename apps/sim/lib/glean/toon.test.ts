@@ -113,6 +113,12 @@ describe('decodeToon', () => {
     })
   })
 
+  it('is not held up by a long run of spaces', () => {
+    const text = `a${' '.repeat(300_000)}b`
+
+    expect(decodeToon(`content: ${JSON.stringify(text)}`)).toEqual({ content: text })
+  })
+
   it('leaves an unquoted ID that only looks partly numeric as text', () => {
     expect(decodeToon('id: 19e47d9c3a4e478e928f8db9c0f619d4\nrevision: 007')).toEqual({
       id: '19e47d9c3a4e478e928f8db9c0f619d4',

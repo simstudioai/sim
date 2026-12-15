@@ -1,12 +1,8 @@
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { chunkArray } from '@sim/utils/helpers'
 import { z } from 'zod'
-import {
-  gleanArtifactIdOf,
-  gleanDocumentsSchema,
-  readGleanArtifact,
-  unlessWithheld,
-} from '@/lib/glean/artifacts'
-import { GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
+import { gleanArtifactIdOf, gleanDocumentsSchema, readGleanArtifact } from '@/lib/glean/artifacts'
+import { GleanGoneError, GleanUnreadableError, unlessWithheld } from '@/lib/glean/errors'
 import { type GleanMcp, parseGleanAnswer } from '@/lib/glean/mcp'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import { searchAllOfGlean } from '@/lib/glean/search'
@@ -22,6 +18,7 @@ import type {
 const MINUTE_MS = 60 * 1000
 const DAY_MS = 24 * 60 * MINUTE_MS
 const TRANSCRIPTS_PER_READ = 10
+const TRANSCRIPT_READS_AT_ONCE = 4
 
 /** Glean opens the notes with the recording, so they are made within seconds of each other. */
 const NOTES_OPENED_WITHIN_MS = 5_000
@@ -106,16 +103,9 @@ function joinByTranscript(parts: Part[], transcript: Transcript): MeetingParts[]
     if (openedWithRecording(first, transcript) && writtenAfter) {
       return [{ notes: first, summary: second }]
     }
-    const clear =
-      first.readsAsSummary !== second.readsAsSummary &&
-      !openedWithRecording(first.readsAsSummary ? first : second, transcript)
-    if (clear) {
-      return [
-        first.readsAsSummary
-          ? { summary: first, notes: second }
-          : { summary: second, notes: first },
-      ]
-    }
+    const [summary, notes] = first.readsAsSummary ? [first, second] : [second, first]
+    const isClear = summary.readsAsSummary && !notes.readsAsSummary
+    if (isClear && !openedWithRecording(summary, transcript)) return [{ summary, notes }]
   }
   return parts.map((part) => loneMeeting(part, transcript))
 }
@@ -195,29 +185,30 @@ function partsOf<T>(summary: T | undefined, notes: T | undefined): GleanMeetingP
 export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
   /** Which parts each transcript has. The transcript's text goes no further than this function. */
   const readTranscripts = async (): Promise<Transcript[]> => {
-    const listed = await searchAllOfGlean(mcp, { owner: 'me', filter: 'app:meetingnotes' }, [
-      'scribe',
-      'meetingnotes',
-    ])
-    const transcripts: Transcript[] = []
-    for (const batch of chunkArray(listed, TRANSCRIPTS_PER_READ)) {
+    const listed = await searchAllOfGlean(mcp, {
+      owner: 'me',
+      filter: 'app:meetingnotes',
+      sources: ['scribe', 'meetingnotes'],
+    })
+    const readBatch = async (batch: GleanSearchResult[]): Promise<Transcript[]> => {
       const { documents } = parseGleanAnswer(
         'read_document',
         gleanDocumentsSchema,
         await mcp.call('read_document', { urls: batch.map(({ link }) => link) })
       )
-      for (const { link, createdAt, updatedAt } of batch) {
+      return batch.flatMap(({ link, createdAt, updatedAt }) => {
         const document = documents.find(({ url }) => url === link)
         if (!document) throw new GleanUnreadableError('unexpected_shape', 'read_document: url')
         // One that cannot be read joins nothing, and says nothing about having no parts.
-        if (document.problemType) continue
+        if (document.problemType) return []
         const partIds = (document.attachments ?? []).flatMap(
           ({ fileId }) => PART_ATTACHMENT.exec(fileId ?? '')?.[1] ?? []
         )
-        transcripts.push({ createdAt, updatedAt, partIds })
-      }
+        return [{ createdAt, updatedAt, partIds }]
+      })
     }
-    return transcripts
+    const batches = chunkArray(listed, TRANSCRIPTS_PER_READ)
+    return (await mapWithConcurrency(batches, TRANSCRIPT_READS_AT_ONCE, readBatch)).flat()
   }
 
   const readPart = async (

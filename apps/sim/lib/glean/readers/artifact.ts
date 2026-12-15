@@ -1,16 +1,14 @@
 import { z } from 'zod'
-import { gleanArtifactIdOf, readGleanArtifact, unlessWithheld } from '@/lib/glean/artifacts'
+import { gleanArtifactIdOf, readGleanArtifact } from '@/lib/glean/artifacts'
+import { unlessWithheld } from '@/lib/glean/errors'
 import { type GleanMcp, parseGleanAnswer } from '@/lib/glean/mcp'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import {
   GLEAN_CLOCK_SLACK_MS,
-  GLEAN_MAX_SEARCH_PAGES,
   type GleanListing,
-  latestOfEach,
+  gleanListingPositionSchema,
   searchAllOfGlean,
-  searchGleanChangedSince,
-  searchGleanPage,
-  tooManyGleanPages,
+  searchGleanStep,
 } from '@/lib/glean/search'
 import type { GleanSearchResult } from '@/lib/glean/search-results'
 import type { GleanArtifactComment, GleanOtherRef } from '@/lib/glean/types'
@@ -27,11 +25,9 @@ const DAY_MS = 24 * 60 * 60 * 1000
  */
 const cursorSchema = z.object({
   pass: z.enum(['own', 'all']),
-  /** When this pass read its first page. */
-  startedAt: z.number(),
-  page: z.number(),
   after: z.string().optional(),
-  cursor: z.string().optional(),
+  /** Where the pass goes on; absent at its start. */
+  position: gleanListingPositionSchema.optional(),
 })
 
 type ArtifactCursor = z.infer<typeof cursorSchema>
@@ -116,8 +112,7 @@ export function createArtifactReader(mcp: GleanMcp): GleanReader<'artifact'> {
    * owners by display name only, which two people can share.
    */
   const ownIds = async (after: string | undefined, changedAt: number) => {
-    const current = own && own.after === after && own.takenAt - GLEAN_CLOCK_SLACK_MS > changedAt
-    if (!own || !current) {
+    if (!own || own.after !== after || own.takenAt - GLEAN_CLOCK_SLACK_MS <= changedAt) {
       const takenAt = Date.now()
       const results = await searchAllOfGlean(mcp, listingOf({ pass: 'own', after }))
       own = { after, takenAt, ids: new Set(results.filter(isDocument).map(gleanArtifactIdOf)) }
@@ -138,14 +133,9 @@ export function createArtifactReader(mcp: GleanMcp): GleanReader<'artifact'> {
     async discover({ cursor, since }) {
       const at: ArtifactCursor = cursor
         ? cursorSchema.parse(JSON.parse(cursor))
-        : { pass: 'own', page: 1, startedAt: Date.now(), after: since && dayBefore(since) }
-      if (at.page > GLEAN_MAX_SEARCH_PAGES) throw tooManyGleanPages()
-      const page = await searchGleanPage(mcp, listingOf(at), at.cursor)
-      const changed =
-        page.cursor || at.page === 1
-          ? []
-          : await searchGleanChangedSince(mcp, listingOf(at), at.startedAt)
-      const results = latestOfEach([...page.results, ...changed]).filter(isDocument)
+        : { pass: 'own', after: since && dayBefore(since) }
+      const step = await searchGleanStep(mcp, listingOf(at), at.position)
+      const results = step.results.filter(isDocument)
 
       let refs: GleanOtherRef[]
       if (at.pass === 'own') {
@@ -161,10 +151,10 @@ export function createArtifactReader(mcp: GleanMcp): GleanReader<'artifact'> {
           .map((result) => refOf(result, false))
       }
 
-      const next: ArtifactCursor | undefined = page.cursor
-        ? { ...at, page: at.page + 1, cursor: page.cursor }
+      const next: ArtifactCursor | undefined = step.next
+        ? { ...at, position: step.next }
         : at.pass === 'own'
-          ? { pass: 'all', page: 1, startedAt: Date.now(), after: at.after }
+          ? { pass: 'all', after: at.after }
           : undefined
       return {
         refs,
@@ -183,7 +173,6 @@ export function createArtifactReader(mcp: GleanMcp): GleanReader<'artifact'> {
       return {
         ...ref,
         ...content,
-        kind: 'artifact',
         artifactType: type ?? 'unknown',
         createdAt,
         owner,

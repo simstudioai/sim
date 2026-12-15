@@ -52,7 +52,34 @@ export function createGleanTransientError(
     category === 'rate_limit' ? 429 : 503,
     category
   )
-  return options.retryAfterMs === undefined
-    ? error
-    : Object.assign(error, { retryAfterMs: options.retryAfterMs })
+  return Object.assign(error, { retryAfterMs: options.retryAfterMs })
+}
+
+/**
+ * For what an item can do without. A refusal leaves it out, and so does a tool that failed every
+ * time it was tried, which would otherwise keep the rest of the item from ever coming over.
+ * Throttling, outages and a lost sign-in are still thrown.
+ */
+export async function unlessWithheld<T>(
+  read: () => Promise<T>
+): Promise<{ value: T; failure?: undefined } | { value?: undefined; failure: Error }> {
+  try {
+    return { value: await read() }
+  } catch (error) {
+    const withheld =
+      (error instanceof GleanToolError && error.category !== 'rate_limit') ||
+      (error instanceof GleanUnreadableError && error.reason !== 'too_large')
+    if (withheld) return { failure: error }
+    throw error
+  }
+}
+
+/**
+ * For what would leave an item wrong if it went missing unnoticed, such as its full text: only a
+ * refusal leaves it out, and a tool that failed is thrown so the item is tried again.
+ */
+export async function unlessRefused<T>(read: () => Promise<T>) {
+  const result = await unlessWithheld(read)
+  if (result.failure instanceof GleanToolError) throw result.failure
+  return result
 }

@@ -5,12 +5,11 @@ import { GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
 import { createGleanMcp, parseGleanAnswer } from '@/lib/glean/mcp'
 import { createArtifactReader } from '@/lib/glean/readers/artifact'
 import { createMeetingReader } from '@/lib/glean/readers/meeting'
-import type { GleanReader, GleanRefOf } from '@/lib/glean/readers/reader'
+import type { GleanReader } from '@/lib/glean/readers/reader'
 import type { GleanTokens } from '@/lib/glean/token'
 import {
   GLEAN_ITEM_KINDS,
   type GleanItemKind,
-  type GleanItemOf,
   type GleanKindReadability,
   type GleanPerson,
   type GleanSession,
@@ -30,6 +29,19 @@ const callerSchema = z.object({
     return { gleanPersonId: gleanPersonIdOf(email), email, name }
   }),
 })
+
+/** What the kinds read outside Glean's MCP server need besides `mcp`, which the others need alone. */
+const EXTRA_SCOPES: { [K in GleanItemKind]?: string } = {
+  go_link: 'shortcuts',
+  project: 'collections',
+  agent: 'agents',
+  skill: 'skills',
+}
+
+/** Glean's metadata and its docs write the same scope in different case. */
+function lacksScope(granted: string[] | null, scope: string): boolean {
+  return granted !== null && !granted.some((name) => name.toLowerCase() === scope)
+}
 
 export interface GleanSessionOptions {
   /** The person's own sign-in. A session reads as that person and no one else. */
@@ -60,7 +72,15 @@ export function createGleanSession({
     artifact: createArtifactReader(mcp),
   }
 
-  const readabilityOf = (kind: GleanItemKind, tools: ReadonlySet<string>): GleanKindReadability => {
+  const readabilityOf = (
+    kind: GleanItemKind,
+    tools: ReadonlySet<string>,
+    grantedScopes: string[] | null
+  ): GleanKindReadability => {
+    const scope = EXTRA_SCOPES[kind]
+    if (scope && lacksScope(grantedScopes, scope)) {
+      return { ok: false, why: `The Glean sign-in lacks the ${scope} permission` }
+    }
     const reader = readers[kind]
     if (!reader) return { ok: false, why: 'Sim does not import these yet' }
     const missing = reader.requiredTools.filter((tool) => !tools.has(tool))
@@ -75,14 +95,14 @@ export function createGleanSession({
     return reader
   }
 
-  const readAs = <K extends GleanItemKind>(kind: K, ref: GleanRefOf<K>): Promise<GleanItemOf<K>> =>
-    readerOf(kind).read(ref)
-
   return {
     async probe() {
       const { grantedScopes } = await tokens.getToken('mcp', signal)
-      if (grantedScopes && !grantedScopes.includes('MCP')) {
-        throw new GleanUnreadableError('missing_scope', 'The Glean sign-in lacks the MCP scope')
+      if (lacksScope(grantedScopes, 'mcp')) {
+        throw new GleanUnreadableError(
+          'missing_scope',
+          'The Glean sign-in lacks the mcp permission'
+        )
       }
       const tools = await mcp.toolNames()
       const { authenticated_user: person } = parseGleanAnswer(
@@ -91,7 +111,7 @@ export function createGleanSession({
         await mcp.call('memory_schema', {})
       )
       const readable = Object.fromEntries(
-        GLEAN_ITEM_KINDS.map((kind) => [kind, readabilityOf(kind, tools)])
+        GLEAN_ITEM_KINDS.map((kind) => [kind, readabilityOf(kind, tools, grantedScopes)])
       ) as Record<GleanItemKind, GleanKindReadability>
       return { person, grantedScopes: grantedScopes ?? [], mcpTools: [...tools], readable }
     },
@@ -109,7 +129,7 @@ export function createGleanSession({
 
     async read(ref) {
       try {
-        return { status: 'ok', item: await readAs(ref.kind, ref) }
+        return { status: 'ok', item: await readerOf(ref.kind).read(ref) }
       } catch (error) {
         if (error instanceof GleanGoneError) return { status: 'gone' }
         if (!(error instanceof GleanUnreadableError)) throw error

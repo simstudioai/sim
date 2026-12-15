@@ -1,14 +1,15 @@
 import type { FetchLike } from '@modelcontextprotocol/sdk/shared/transport.js'
+import { findCause } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { createSsrfGuardedFetchWithDispatcher } from '@/lib/core/security/input-validation.server'
-import { readSSEEvents } from '@/lib/core/utils/sse'
+import { readSSELines } from '@/lib/core/utils/sse'
 import {
   createGleanTransientError,
   GleanTokenFailure,
   GleanUnreadableError,
 } from '@/lib/glean/errors'
 import { type GleanRequester, pauseGleanRequests, waitForGleanCapacity } from '@/lib/glean/pacing'
-import type { GleanAccessToken, GleanTokens } from '@/lib/glean/token'
+import { type GleanAccessToken, type GleanTokens, gleanTokenFrom } from '@/lib/glean/token'
 import {
   createRetryableHttpError,
   getRetryAfterMs,
@@ -49,10 +50,21 @@ function describeRequest(body: unknown): RpcRequest {
 }
 
 function isOversized(error: unknown): boolean {
-  for (let current = error; current instanceof Error; current = current.cause) {
-    if ('code' in current && current.code === 'UND_ERR_RES_EXCEEDED_MAX_SIZE') return true
+  const oversized = findCause(
+    error,
+    (cause): cause is Error =>
+      cause instanceof Error && 'code' in cause && cause.code === 'UND_ERR_RES_EXCEEDED_MAX_SIZE'
+  )
+  return oversized !== undefined
+}
+
+function isReplyTo(id: string | number, data: string): boolean {
+  try {
+    const message: unknown = JSON.parse(data)
+    return isRecordLike(message) && message.id === id && !('method' in message)
+  } catch {
+    return false
   }
-  return false
 }
 
 /**
@@ -70,23 +82,23 @@ async function readReply(
   if (sessionId) headers.set('mcp-session-id', sessionId)
   const contentType = response.headers.get('content-type') ?? ''
   if (contentType.startsWith('application/json')) {
-    return new Response(await response.text(), { headers })
+    return new Response(await response.arrayBuffer(), { headers })
   }
   if (!contentType.startsWith('text/event-stream') || !response.body) return response
 
-  let reply: unknown
-  await readSSEEvents(response.body, {
+  let reply: string | undefined
+  await readSSELines(response.body, {
     signal,
-    onEvent: (message) => {
-      if (!isRecordLike(message) || message.id !== id || 'method' in message) return false
-      reply = message
+    onData: (data) => {
+      if (!isReplyTo(id, data)) return false
+      reply = data
       return true
     },
   })
   signal.throwIfAborted()
   await response.body.cancel().catch(() => {})
   if (reply === undefined) throw new DroppedReplyError('Glean ended the reply early')
-  return new Response(JSON.stringify(reply), { headers })
+  return new Response(reply, { headers })
 }
 
 function isWorthRetrying(error: unknown): boolean {
@@ -134,14 +146,6 @@ export function createGleanTransport(options: {
     maxResponseSize: MAX_REPLY_BYTES,
   })
 
-  const tokenFrom = async (source: () => Promise<GleanAccessToken>): Promise<GleanAccessToken> => {
-    try {
-      return await source()
-    } catch (error) {
-      throw new GleanTokenFailure(error)
-    }
-  }
-
   const attempt = async (
     url: URL,
     init: RequestInit,
@@ -179,12 +183,12 @@ export function createGleanTransport(options: {
       return { response, signal }
     }
 
-    const token = await tokenFrom(() => tokens.getToken('mcp', budget))
+    const token = await gleanTokenFrom(tokens.getToken('mcp', budget))
     let { response, signal } = await send(token)
     if (response.status === 401) {
       await response.body?.cancel().catch(() => {})
       ;({ response, signal } = await send(
-        await tokenFrom(() => tokens.refreshToken('mcp', token.accessToken, budget))
+        await gleanTokenFrom(tokens.refreshToken('mcp', token.accessToken, budget))
       ))
     }
     if (response.ok) {

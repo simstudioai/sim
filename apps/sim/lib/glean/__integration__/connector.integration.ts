@@ -1,7 +1,12 @@
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { FakeGlean } from '@/lib/glean/__integration__/fake-glean.test-helpers'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  FakeGlean,
+  type FakeReply,
+  toolFailure,
+  toolText,
+} from '@/lib/glean/__integration__/fake-glean.test-helpers'
 import { waitForGleanCapacity } from '@/lib/glean/pacing'
 import { createGleanSession } from '@/lib/glean/session'
 import type { GleanTokens } from '@/lib/glean/token'
@@ -18,20 +23,26 @@ import { getRetryAfterMs } from '@/lib/knowledge/documents/utils'
  * server that answers in Glean's formats.
  */
 
-const glean = new FakeGlean()
+let glean: FakeGlean
 const open: { close(): Promise<void> }[] = []
 
-beforeAll(() => glean.start())
-afterAll(() => glean.stop())
-beforeEach(() => glean.reset())
+beforeEach(async () => {
+  glean = new FakeGlean()
+  await glean.start()
+})
 afterEach(async () => {
   await Promise.all(open.splice(0).map((session) => session.close()))
+  await glean.stop()
 })
+
+/** Answers one tool call this way, then goes back to normal. */
+const once = (reply: FakeReply) => (label: string) =>
+  label === 'POST tools/call' ? reply : undefined
 
 function tokensFrom(overrides: Partial<GleanTokens> = {}): GleanTokens {
   const token = (accessToken: string) => ({
     accessToken,
-    grantedScopes: ['MCP'],
+    grantedScopes: ['mcp'],
     backendOrigin: glean.origin,
     mcpServerUrl: `${glean.origin}/mcp/default`,
   })
@@ -129,11 +140,35 @@ describe('probe', () => {
     })
   })
 
+  it.each([['mcp'], ['MCP']])(
+    'reads meetings and documents on the %s permission alone, and names what the rest lack',
+    async (scope) => {
+      const granted = (grantedScopes: string[]) => ({
+        ...tokensFrom(),
+        getToken: async () => ({ ...(await tokensFrom().getToken('mcp')), grantedScopes }),
+      })
+      const { readable } = await openSession(granted([scope])).probe()
+
+      expect([readable.meeting, readable.artifact]).toEqual([{ ok: true }, { ok: true }])
+      for (const [kind, permission] of [
+        ['go_link', 'shortcuts'],
+        ['project', 'collections'],
+        ['agent', 'agents'],
+        ['skill', 'skills'],
+      ] as const) {
+        expect(readable[kind]).toEqual({ ok: false, why: expect.stringContaining(permission) })
+      }
+
+      const full = await openSession(granted([scope, 'Shortcuts'])).probe()
+      expect(full.readable.go_link).toEqual({ ok: false, why: expect.stringContaining('yet') })
+    }
+  )
+
   it('names the missing scope before asking Glean for anything', async () => {
     const tokens = tokensFrom()
     const session = openSession({
       ...tokens,
-      getToken: async () => ({ ...(await tokens.getToken('mcp')), grantedScopes: ['SEARCH'] }),
+      getToken: async () => ({ ...(await tokens.getToken('mcp')), grantedScopes: ['search'] }),
     })
 
     await expect(session.probe()).rejects.toMatchObject({ reason: 'missing_scope' })
@@ -513,19 +548,15 @@ describe('documents', () => {
     const session = openSession()
     const [ref] = (await session.discover('artifact', {})).refs
 
-    glean.overrides.set('read_artifact_comments', () => ({
-      content: [{ type: 'text', text: 'revision: 00ff\nthreads[1]:\n  - id: t1' }],
-    }))
-    const result = await session.read(ref)
-    expect(result).toMatchObject({ status: 'ok', item: { body: '# Paper 1' } })
-    expect(result.status === 'ok' && 'comments' in result.item && result.item.comments).toBe(
-      undefined
+    glean.overrides.set('read_artifact_comments', () =>
+      toolText('revision: 00ff\nthreads[1]:\n  - id: t1')
     )
+    expect(await session.read(ref)).toMatchObject({
+      status: 'ok',
+      item: { body: '# Paper 1', comments: undefined },
+    })
 
-    glean.overrides.set('read_artifact_comments', () => ({
-      content: [{ type: 'text', text: 'Rate limit exceeded' }],
-      isError: true,
-    }))
+    glean.overrides.set('read_artifact_comments', () => toolFailure('Rate limit exceeded'))
     await expect(session.read(ref)).rejects.toMatchObject({ category: 'rate_limit' })
   })
 
@@ -533,40 +564,32 @@ describe('documents', () => {
     glean.artifacts = [paper('1')]
     const session = openSession()
     const [ref] = (await session.discover('artifact', {})).refs
-    const failing = {
-      content: [{ type: 'text', text: 'Comments not found: error' }],
-      isError: true,
-    }
+    const failing = toolFailure('Comments not found: error')
 
-    const throttled = { content: [{ type: 'text', text: 'Too many requests' }], isError: true }
+    const throttled = toolFailure('Too many requests')
     const failures = [throttled, failing]
     glean.overrides.set('read_artifact_comments', () => failures.shift())
     expect(await session.read(ref)).toMatchObject({ status: 'ok', item: { comments: [] } })
 
     glean.overrides.set('read_artifact_comments', () => failing)
-    const result = await session.read(ref)
-    expect(result).toMatchObject({ status: 'ok', item: { body: '# Paper 1' } })
-    expect(result.status === 'ok' && 'comments' in result.item && result.item.comments).toBe(
-      undefined
-    )
+    expect(await session.read(ref)).toMatchObject({
+      status: 'ok',
+      item: { body: '# Paper 1', comments: undefined },
+    })
   })
 
   it('waits for a failed history tool rather than losing the document’s dates', async () => {
     glean.artifacts = [paper('1')]
     const session = openSession()
     const [ref] = (await session.discover('artifact', {})).refs
-    glean.overrides.set('list_artifact_versions', () => ({
-      content: [{ type: 'text', text: 'Internal error' }],
-      isError: true,
-    }))
+    glean.overrides.set('list_artifact_versions', () => toolFailure('Internal error'))
 
     await expect(session.read(ref)).rejects.toMatchObject({ category: 'provider_unavailable' })
 
     // Not the document: the tool is what was not found.
-    glean.overrides.set('list_artifact_versions', () => ({
-      content: [{ type: 'text', text: 'Tool list_artifact_versions not found' }],
-      isError: true,
-    }))
+    glean.overrides.set('list_artifact_versions', () =>
+      toolFailure('Tool list_artifact_versions not found')
+    )
     await expect(session.read(ref)).rejects.toMatchObject({ category: 'provider_unavailable' })
   })
 
@@ -607,13 +630,6 @@ describe('documents', () => {
       reason: 'toolset_disabled',
       detail: expect.stringContaining('spreadsheet'),
     })
-
-    glean.overrides.set('get_artifact_version', () => ({
-      content: [{ type: 'text', text: 'Internal error' }],
-      isError: true,
-    }))
-    await expect(session.read(ref)).rejects.toMatchObject({ category: 'provider_unavailable' })
-    glean.overrides.clear()
 
     glean.artifacts = [
       {
@@ -671,10 +687,7 @@ describe('documents', () => {
     glean.artifacts = [paper('1')]
     const session = openSession()
     const [ref] = (await session.discover('artifact', {})).refs
-    glean.overrides.set('get_artifact_version', () => ({
-      content: [{ type: 'text', text: 'Internal error' }],
-      isError: true,
-    }))
+    glean.overrides.set('get_artifact_version', () => toolFailure('Internal error'))
 
     await expect(session.read(ref)).rejects.toMatchObject({ category: 'provider_unavailable' })
   })
@@ -706,8 +719,7 @@ describe('documents', () => {
 })
 
 describe('a listing that is not whole', () => {
-  const search = (answer: string) =>
-    glean.overrides.set('search', () => ({ content: [{ type: 'text', text: answer }] }))
+  const search = (answer: string) => glean.overrides.set('search', () => toolText(answer))
 
   it('is refused when a source failed', async () => {
     search(
@@ -749,9 +761,7 @@ describe('a listing that is not whole', () => {
   it('is refused when a transcript is missing from the answer that should have it', async () => {
     glean.artifacts = [summaryPart(), notesPart()]
     glean.transcripts = [transcript([SUMMARY, NOTES])]
-    glean.overrides.set('read_document', () => ({
-      content: [{ type: 'text', text: 'documents[0]:' }],
-    }))
+    glean.overrides.set('read_document', () => toolText('documents[0]:'))
 
     await expect(openSession().discover('meeting', {})).rejects.toMatchObject({
       detail: 'read_document: url',
@@ -792,16 +802,13 @@ describe('a listing that is not whole', () => {
 })
 
 describe('failures on the way to Glean', () => {
-  const once = (status: number, headers?: Record<string, string>) => (label: string) =>
-    label === 'POST tools/call' ? { status, headers } : undefined
-
   it('waits as long as a 429 says, and holds back the person’s other sessions too', async () => {
     glean.artifacts = [paper('1')]
     const userId = generateId()
     const [session, other] = [openSession(undefined, userId), openSession(undefined, userId)]
     await Promise.all([session.probe(), other.probe()])
     glean.requests = []
-    glean.scripted = [once(429, { 'retry-after': '2' })]
+    glean.scripted = [once({ status: 429, headers: { 'retry-after': '2' } })]
 
     const listing = session.discover('artifact', {})
     await expect.poll(() => glean.requests.length).toBe(1)
@@ -818,7 +825,7 @@ describe('failures on the way to Glean', () => {
   it('gives up on a 429 that asks for longer than a request may take, and says for how long', async () => {
     const session = openSession()
     await session.probe()
-    glean.scripted = [once(429, { 'retry-after': '600' })]
+    glean.scripted = [once({ status: 429, headers: { 'retry-after': '600' } })]
 
     const error = await session.discover('artifact', {}).catch((thrown: unknown) => thrown)
     expect(error).toMatchObject({ category: 'rate_limit', status: 429 })
@@ -830,9 +837,9 @@ describe('failures on the way to Glean', () => {
     const session = openSession()
     await session.probe()
     glean.scripted = [
-      once(500),
-      (label) => (label === 'POST tools/call' ? 'drop' : undefined),
-      once(200, { 'content-type': 'text/event-stream' }),
+      once({ status: 500 }),
+      once('drop'),
+      once({ status: 200, headers: { 'content-type': 'text/event-stream' } }),
     ]
 
     expect((await session.discover('artifact', {})).refs).toHaveLength(1)
@@ -897,7 +904,7 @@ describe('failures on the way to Glean', () => {
   it('calls a 403 a missing scope', async () => {
     const session = openSession()
     await session.probe()
-    glean.scripted = [once(403)]
+    glean.scripted = [once({ status: 403 })]
 
     await expect(session.discover('artifact', {})).rejects.toMatchObject({
       reason: 'missing_scope',
@@ -987,10 +994,7 @@ describe('pacing', () => {
     })
     open.push(session)
     await session.probe()
-    glean.scripted = [
-      (label) =>
-        label === 'POST tools/call' ? { status: 429, headers: { 'retry-after': '60' } } : undefined,
-    ]
+    glean.scripted = [once({ status: 429, headers: { 'retry-after': '60' } })]
 
     const listing = session.discover('artifact', {})
     await expect.poll(() => glean.requests.at(-1)?.label).toBe('POST tools/call')

@@ -1,3 +1,5 @@
+import { setRecordValue } from '@/lib/core/utils/records'
+
 /**
  * Decodes TOON, the indented text format Glean's MCP tools answer in. It covers what Glean sends:
  * objects, `key[N]: a,b` arrays, `key[N]{a,b}:` tables and `key[N]:` lists. Every array states its
@@ -38,9 +40,16 @@ const ESCAPES: Readonly<Record<string, string>> = {
   t: '\t',
 }
 
-/** Only spaces: any other whitespace at the edge of an unquoted value is part of it. */
+/**
+ * Only spaces: any other whitespace at the edge of an unquoted value is part of it. Loops, because
+ * `/ +$/` starts again at every space of a run, and a document can hold a very long one.
+ */
 function trimSpaces(text: string): string {
-  return text.replace(/^ +| +$/g, '')
+  let start = 0
+  let end = text.length
+  while (start < end && text[start] === ' ') start++
+  while (end > start && text[end - 1] === ' ') end--
+  return text.slice(start, end)
 }
 
 function unquote(token: string, line: number): string {
@@ -133,12 +142,7 @@ class ToonReader {
       length === undefined
         ? this.valueOrObject(rest, number, at.fieldIndent)
         : this.array(Number(length), delimiter, columns, rest, number, at.parentIndent)
-    Object.defineProperty(target, key, {
-      value,
-      enumerable: true,
-      configurable: true,
-      writable: true,
-    })
+    setRecordValue(target, key, value)
   }
 
   private valueOrObject(rest: string, number: number, fieldIndent: number): unknown {
@@ -204,10 +208,10 @@ class ToonReader {
 /** @throws {ToonDecodeError} If the text is not TOON, or ends before everything it announces. */
 export function decodeToon(text: string): Record<string, unknown> {
   const lines = text.split('\n').flatMap((raw, index): ToonLine[] => {
-    const line = raw.replace(/[ \r]+$/, '')
-    if (line === '') return []
+    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw
     const trimmed = trimSpaces(line)
-    return [{ indent: line.length - trimmed.length, text: trimmed, number: index + 1 }]
+    if (trimmed === '') return []
+    return [{ indent: line.search(/[^ ]/), text: trimmed, number: index + 1 }]
   })
   return new ToonReader(lines).fields(0, {})
 }

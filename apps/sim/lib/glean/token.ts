@@ -1,3 +1,5 @@
+import { GleanTokenFailure } from '@/lib/glean/errors'
+
 /** What a session needs of one person's Glean sign-in. */
 export interface GleanAccessToken {
   accessToken: string
@@ -20,4 +22,11 @@ export interface GleanTokens {
     rejectedAccessToken: string,
     signal?: AbortSignal
   ): Promise<GleanAccessToken>
+}
+
+/** Marks a failure to get a token as the token source's, so it is passed on as it is. */
+export function gleanTokenFrom(token: Promise<GleanAccessToken>): Promise<GleanAccessToken> {
+  return token.catch((error: unknown) => {
+    throw new GleanTokenFailure(error)
+  })
 }

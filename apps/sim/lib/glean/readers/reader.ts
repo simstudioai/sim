@@ -8,7 +8,7 @@ import type {
   GleanOtherRef,
 } from '@/lib/glean/types'
 
-export type GleanRefOf<K extends GleanItemKind> = K extends 'meeting'
+type GleanRefOf<K extends GleanItemKind> = K extends 'meeting'
   ? GleanMeetingRef
   : GleanOtherRef & { kind: K }
 
