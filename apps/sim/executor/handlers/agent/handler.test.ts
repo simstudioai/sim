@@ -42,6 +42,7 @@ import { SIM_AUTO_SYSTEM_PREAMBLE } from '@/lib/model-router/resolve'
 import * as userFileBase64 from '@/lib/uploads/utils/user-file-base64.server'
 import { getAllBlocks, getBlock } from '@/blocks'
 import { BlockType } from '@/executor/constants'
+import { isRetryableBlockError } from '@/executor/execution/block-retry'
 import { AgentBlockHandler } from '@/executor/handlers/agent/handler'
 import * as agentMemory from '@/executor/handlers/agent/memory'
 import type { AgentInputs, Message } from '@/executor/handlers/agent/types'
@@ -1358,14 +1359,17 @@ describe('AgentBlockHandler', () => {
         hydrate.mockRestore()
       })
 
-      it('fails the block with the reason, before downloading the file', async () => {
-        await expect(
-          handler.execute(mockContext, mockBlock, {
-            ...baseInputs,
-            model: 'claude-sonnet-5-5',
-            files: [video],
-          })
-        ).rejects.toThrow(/claude-sonnet-5-5.*clip\.mp4|clip\.mp4.*claude-sonnet-5-5/)
+      it('fails the block once with the reason, before downloading the file', async () => {
+        const failure = handler.execute(mockContext, mockBlock, {
+          ...baseInputs,
+          model: 'claude-sonnet-5-5',
+          files: [video],
+        })
+
+        await expect(failure).rejects.toThrow(
+          /claude-sonnet-5-5.*clip\.mp4|clip\.mp4.*claude-sonnet-5-5/
+        )
+        expect(isRetryableBlockError(await failure.catch((error: unknown) => error))).toBe(false)
 
         expect(hydrate).not.toHaveBeenCalled()
         expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
