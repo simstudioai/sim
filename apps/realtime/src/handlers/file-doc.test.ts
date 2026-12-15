@@ -3,6 +3,7 @@ import {
   FILE_DOC_MESSAGE_TYPE,
   FILE_DOC_SCHEMA_VERSION,
   FILE_DOC_SEED,
+  FILE_DOC_TIMEOUTS,
 } from '@sim/realtime-protocol/file-doc'
 import { fileDocAdmissionRoom } from '@sim/realtime-protocol/file-doc-target'
 import { ROOM_TYPES } from '@sim/realtime-protocol/rooms'
@@ -792,6 +793,103 @@ describe('setupWorkspaceFileDocHandlers', () => {
     cleanupFileDocForSocket('socket-1', io, true)
     await flushMicrotasks(SEED_CHAIN_TICKS)
     expect(mockFetchFileDocPersist).toHaveBeenCalledTimes(1)
+  })
+
+  it('writes the edits again after a debounced persist fails, without waiting for another edit', async () => {
+    // A pooled connection to the app can be closed under the relay mid-request. The edits are not
+    // durable yet, and the room may see no further edit to schedule the next write.
+    vi.useFakeTimers()
+    try {
+      mockFetchFileDocSeed.mockResolvedValue(seedResult('# From server'))
+      mockFetchFileDocPersist
+        .mockRejectedValueOnce(
+          new Error('ECONNRESET: The socket connection was closed unexpectedly')
+        )
+        .mockResolvedValue({ status: 'persisted', version: 2 })
+      const { io } = createIo()
+      const { handlers } = setup('socket-persist-retry', io, { userId: 'user-persist-retry' })
+      await handlers[FILE_DOC_EVENTS.JOIN]({ fileId: 'file-persist-retry', clientId: 1 })
+      await vi.advanceTimersByTimeAsync(0)
+
+      const edit = new Y.Doc()
+      edit.getText(FILE_DOC_FIELD).insert(0, 'last edit before the dropped connection')
+      await handlers[FILE_DOC_EVENTS.MESSAGE](
+        frame(FILE_DOC_MESSAGE_TYPE.SYNC, (e) =>
+          syncProtocol.writeUpdate(e, Y.encodeStateAsUpdate(edit))
+        )
+      )
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(mockFetchFileDocPersist).toHaveBeenCalledTimes(1)
+
+      // The failed attempt's cluster persist window expires after its TTL; the fake store keeps
+      // keys forever, so expire it the way Redis would once that time has passed.
+      await vi.advanceTimersByTimeAsync(FILE_DOC_TIMEOUTS.persistRequestMs)
+      fakeRedis.backing?.kv.delete('filedoc:persistlock:workspace-file-doc:file-persist-retry')
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(mockFetchFileDocPersist).toHaveBeenCalledTimes(2)
+      const persisted = new Y.Doc()
+      Y.applyUpdate(persisted, mockFetchFileDocPersist.mock.calls[1][3])
+      expect(persisted.getText(FILE_DOC_FIELD).toString()).toContain(
+        'last edit before the dropped connection'
+      )
+      persisted.destroy()
+
+      cleanupFileDocForSocket('socket-persist-retry', io, true)
+      await vi.advanceTimersByTimeAsync(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('backs off a persist the app keeps refusing, and starts over once one lands', async () => {
+    vi.useFakeTimers()
+    try {
+      const lock = 'filedoc:persistlock:workspace-file-doc:file-persist-backoff'
+      // Each attempt's cluster window has expired by the next one, as it would in Redis.
+      const refuse = async () => {
+        fakeRedis.backing?.kv.delete(lock)
+        throw new Error('Persist failed for file file-persist-backoff: 413')
+      }
+      mockFetchFileDocSeed.mockResolvedValue(seedResult('# From server'))
+      mockFetchFileDocPersist.mockImplementation(refuse)
+      const { io } = createIo()
+      const { handlers } = setup('socket-persist-backoff', io, { userId: 'user-persist-backoff' })
+      await handlers[FILE_DOC_EVENTS.JOIN]({ fileId: 'file-persist-backoff', clientId: 1 })
+      await vi.advanceTimersByTimeAsync(0)
+      const type = async (text: string) => {
+        const edit = new Y.Doc()
+        edit.getText(FILE_DOC_FIELD).insert(0, text)
+        await handlers[FILE_DOC_EVENTS.MESSAGE](
+          frame(FILE_DOC_MESSAGE_TYPE.SYNC, (e) =>
+            syncProtocol.writeUpdate(e, Y.encodeStateAsUpdate(edit))
+          )
+        )
+      }
+
+      // The first write at the debounce, then retries about 5, 10, 20 and 40 seconds apart: five
+      // attempts in two minutes, where retrying on the debounce alone would send about twenty-four.
+      await type('refused edit')
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(mockFetchFileDocPersist).toHaveBeenCalledTimes(5)
+
+      // A write that lands clears the backoff, so the next failure retries on the debounce again.
+      mockFetchFileDocPersist.mockImplementationOnce(async () => {
+        fakeRedis.backing?.kv.delete(lock)
+        return { status: 'persisted', version: 2 }
+      })
+      await vi.advanceTimersByTimeAsync(80_000)
+      expect(mockFetchFileDocPersist).toHaveBeenCalledTimes(6)
+      await type('edit after recovery')
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(mockFetchFileDocPersist).toHaveBeenCalledTimes(7)
+      await vi.advanceTimersByTimeAsync(6_000)
+      expect(mockFetchFileDocPersist).toHaveBeenCalledTimes(8)
+
+      cleanupFileDocForSocket('socket-persist-backoff', io, true)
+      await vi.advanceTimersByTimeAsync(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it.each(['write', 'read', null] as const)(

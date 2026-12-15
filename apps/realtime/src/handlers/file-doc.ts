@@ -54,6 +54,7 @@ import { ROOM_TYPES, type RoomRef, roomName } from '@sim/realtime-protocol/rooms
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateShortId } from '@sim/utils/id'
+import { backoffWithJitter } from '@sim/utils/retry'
 import * as decoding from 'lib0/decoding'
 import * as encoding from 'lib0/encoding'
 import type { Server } from 'socket.io'
@@ -93,6 +94,9 @@ const PERSIST_DEBOUNCE_MS = 5_000
  * would otherwise never persist until an idle pause, so force a flush at least this often — bounding how
  * many edits are unpersisted (in the stream only) if the task dies mid-burst. */
 const PERSIST_MAX_WAIT_MS = 20_000
+/** Longest wait between retries of a persist the app keeps refusing (an oversized doc, an app error):
+ * failures back off from the debounce up to this, so a rejected write is not re-sent every few seconds. */
+const PERSIST_RETRY_MAX_MS = 120_000
 /** On a FINAL (last-leave/shutdown) flush the version read is the last chance to resolve the If-Match
  * before the room is torn down; a transient Redis blip yielding no version would otherwise defer and
  * strand the session's edits in the TTL'd stream. The version is cluster-wide and heartbeat-refreshed, so
@@ -176,6 +180,8 @@ interface FileDocRoom {
   /** Absolute time (ms) by which a debounced persist must fire even under continuous editing (the
    * max-wait cap); null when no persist is pending. */
   persistDeadline: number | null
+  /** Consecutive failed persists, which back off the next retry; reset by a successful persist. */
+  persistFailures: number
   /**
    * The durable file version (its `updatedAt`, epoch ms) this live doc is known to be synced to — set
    * on seed, advanced when a durable write is merged in (apply-edit) and on each successful persist. It
@@ -315,14 +321,15 @@ function broadcastLocal(
 /**
  * Schedule a debounced server-side persist of the live doc back to durable markdown. Coalesces rapid
  * edits; a no-op until the room knows its workspace (set at join). A {@link PERSIST_MAX_WAIT_MS}
- * max-wait caps the debounce so a continuous burst still persists periodically. The final flush on
- * last-disconnect is separate ({@link flushPersist} with `final`).
+ * max-wait caps the debounce so a continuous burst still persists periodically; `minDelayMs` holds a
+ * retry of a failed persist back past both. The final flush on last-disconnect is separate
+ * ({@link flushPersist} with `final`).
  */
-function schedulePersist(name: string, room: FileDocRoom): void {
+function schedulePersist(name: string, room: FileDocRoom, minDelayMs = 0): void {
   const now = Date.now()
   if (room.persistDeadline === null) room.persistDeadline = now + PERSIST_MAX_WAIT_MS
   if (room.persistTimer) clearTimeout(room.persistTimer)
-  const delay = Math.max(0, Math.min(PERSIST_DEBOUNCE_MS, room.persistDeadline - now))
+  const delay = Math.max(minDelayMs, Math.min(PERSIST_DEBOUNCE_MS, room.persistDeadline - now))
   room.persistTimer = setTimeout(() => {
     room.persistTimer = null
     room.persistDeadline = null
@@ -450,6 +457,7 @@ async function persistRoom(name: string, room: FileDocRoom, final: boolean): Pro
       return
     }
     if (result.status === 'persisted') {
+      room.persistFailures = 0
       room.syncedVersion = Math.max(room.syncedVersion ?? 0, result.version)
       // AWAITED, unlike every other version write: the room's own copy dies with the room, so this
       // cluster key is the only record that survives a teardown or a process restart. Fire-and-forget
@@ -471,6 +479,20 @@ async function persistRoom(name: string, room: FileDocRoom, final: boolean): Pro
     logger.warn(`Persist failed for file ${room.fileId}`, {
       error: getErrorMessage(error),
     })
+    // A failed write (a dropped connection, an app error) must not strand the edits until the next
+    // one lands: try again, backing off while it keeps failing. A retired generation stops that
+    // attempt at its check.
+    if (!final && fileDocRooms.get(name) === room) {
+      room.persistFailures += 1
+      schedulePersist(
+        name,
+        room,
+        backoffWithJitter(room.persistFailures, null, {
+          baseMs: PERSIST_DEBOUNCE_MS,
+          maxMs: PERSIST_RETRY_MAX_MS,
+        })
+      )
+    }
   }
 }
 
@@ -1004,6 +1026,7 @@ function getOrCreateRoom(io: Server, target: FileDocTarget): FileDocRoom {
     seededObserved: false,
     persistTimer: null,
     persistDeadline: null,
+    persistFailures: 0,
     syncedVersion: null,
     hydrated,
     pendingJoins: 0,
