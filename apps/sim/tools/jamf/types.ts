@@ -25,7 +25,7 @@ interface JamfDeviceFields {
 }
 
 /** A queued MDM command. */
-interface JamfMdmCommandResponse extends ToolResponse {
+export interface JamfMdmCommandResponse extends ToolResponse {
   output: {
     accepted: boolean
     commandId: string | null
@@ -33,7 +33,7 @@ interface JamfMdmCommandResponse extends ToolResponse {
 }
 
 /** An action queued on one device record. */
-interface JamfDeviceActionResponse extends ToolResponse {
+export interface JamfDeviceActionResponse extends ToolResponse {
   output: {
     accepted: boolean
     commandUuid: string | null
@@ -161,25 +161,13 @@ export interface JamfListMobileDeviceGroupMembersResponse extends ToolResponse {
   }
 }
 
-export interface JamfUpdateComputerGroupMembersParams extends JamfAuth {
+export interface JamfUpdateGroupMembersParams extends JamfAuth {
   groupId: string
   membershipAction: string
   deviceIds: string | string[]
 }
 
-export interface JamfUpdateComputerGroupMembersResponse extends ToolResponse {
-  output: {
-    updated: boolean
-  }
-}
-
-export interface JamfUpdateMobileDeviceGroupMembersParams extends JamfAuth {
-  groupId: string
-  membershipAction: string
-  deviceIds: string | string[]
-}
-
-export interface JamfUpdateMobileDeviceGroupMembersResponse extends ToolResponse {
+export interface JamfUpdateGroupMembersResponse extends ToolResponse {
   output: {
     updated: boolean
   }
@@ -197,37 +185,26 @@ export interface JamfListMdmCommandsResponse extends ToolResponse {
   }
 }
 
-export interface JamfRestartDeviceParams extends JamfAuth {
+export interface JamfMdmCommandParams extends JamfAuth {
   managementId: string
+}
+
+export interface JamfRestartDeviceParams extends JamfMdmCommandParams {
   notifyUser?: boolean
 }
 
-export type JamfRestartDeviceResponse = JamfMdmCommandResponse
-
-export interface JamfLockDeviceParams extends JamfAuth {
-  managementId: string
+export interface JamfLockDeviceParams extends JamfMdmCommandParams {
   deviceKind: string
   message?: string
   phoneNumber?: string
   unlockPassword?: string
 }
 
-export type JamfLockDeviceResponse = JamfMdmCommandResponse
-
-export interface JamfEnableLostModeParams extends JamfAuth {
-  managementId: string
+export interface JamfEnableLostModeParams extends JamfMdmCommandParams {
   message?: string
   phoneNumber?: string
   footnote?: string
 }
-
-export type JamfEnableLostModeResponse = JamfMdmCommandResponse
-
-export interface JamfDisableLostModeParams extends JamfAuth {
-  managementId: string
-}
-
-export type JamfDisableLostModeResponse = JamfMdmCommandResponse
 
 export interface JamfSendBlankPushParams extends JamfAuth {
   managementIds: string | string[]
@@ -267,8 +244,6 @@ export interface JamfUnmanageComputerParams extends JamfAuth {
   computerId: string
 }
 
-export type JamfUnmanageComputerResponse = JamfDeviceActionResponse
-
 export interface JamfDeleteComputerParams extends JamfAuth {
   computerId: string
 }
@@ -282,8 +257,6 @@ export interface JamfDeleteComputerResponse extends ToolResponse {
 export interface JamfUnmanageMobileDeviceParams extends JamfAuth {
   mobileDeviceId: string
 }
-
-export type JamfUnmanageMobileDeviceResponse = JamfDeviceActionResponse
 
 export interface JamfCreateSoftwareUpdatePlanParams extends JamfAuth {
   deviceId: string
@@ -332,24 +305,6 @@ export interface JamfGetComputerHistoryResponse extends ToolResponse {
     history: Record<string, unknown>
   }
 }
-
-export interface JamfRequestDeviceLocationParams extends JamfAuth {
-  managementId: string
-}
-
-export type JamfRequestDeviceLocationResponse = JamfMdmCommandResponse
-
-export interface JamfPlayLostModeSoundParams extends JamfAuth {
-  managementId: string
-}
-
-export type JamfPlayLostModeSoundResponse = JamfMdmCommandResponse
-
-export interface JamfShutDownDeviceParams extends JamfAuth {
-  managementId: string
-}
-
-export type JamfShutDownDeviceResponse = JamfMdmCommandResponse
 
 export interface JamfListDepartmentsParams extends JamfAuth, JamfPaged {
   filter?: string

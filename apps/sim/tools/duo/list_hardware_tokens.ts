@@ -1,10 +1,13 @@
-import { DUO_HARDWARE_TOKEN_PROPERTIES, mapDuoHardwareToken } from '@/tools/duo/records'
+import {
+  DUO_HARDWARE_TOKEN_PROPERTIES,
+  DUO_PAGE_OUTPUTS,
+  mapDuoHardwareToken,
+} from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoListHardwareTokensParams } from '@/tools/duo/types'
 import {
   DUO_AUTH_PARAMS,
   DUO_OAUTH,
-  DUO_PAGE_OUTPUTS,
   duoPaging,
   duoTokenLookup,
   readDuoPage,

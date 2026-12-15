@@ -1,5 +1,4 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowChangeRecordWriteResponse,
   ServiceNowCreateStandardChangeParams,
@@ -11,7 +10,6 @@ import {
   transformChangeRecordWrite,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -25,8 +23,7 @@ export const createStandardChangeTool: ToolConfig<
     'Create a standard change request from a pre-approved standard change template, via the Change Management API. The template fills the change; pass fields only to override values the template allows. Description, backout plan, test plan, implementation plan, read-only fields, and fields not on the template are ignored and reported back in ignoredFields.',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

@@ -1,5 +1,8 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import {
+  authParams,
+  SERVICENOW_CHANGE_WRITE_OUTPUTS,
+  SERVICENOW_TOOL_BASE,
+} from '@/tools/servicenow/params'
 import type {
   ServiceNowChangeRecordWriteResponse,
   ServiceNowCreateChangeParams,
@@ -11,7 +14,6 @@ import {
   transformChangeRecordWrite,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 type CreateChangeToolConfig = ToolConfig<
@@ -60,12 +62,7 @@ const createChangeOutputs: CreateChangeToolConfig['outputs'] = {
       'The created change request. Its columns depend on the instance; every field is an object of the form {value, display_value}',
     nullable: true,
   },
-  ignoredFields: {
-    type: 'array',
-    description:
-      "Names of the passed fields ServiceNow did not apply because they are read-only or do not exist (from the response's __meta.ignoredFields)",
-    items: { type: 'string', description: 'Field name' },
-  },
+  ...SERVICENOW_CHANGE_WRITE_OUTPUTS,
 }
 
 export const createNormalChangeTool: CreateChangeToolConfig = {
@@ -75,8 +72,7 @@ export const createNormalChangeTool: CreateChangeToolConfig = {
     "Create one normal change request through the Change Management API, starting from the instance's default normal change record so the normal change model and its state flow apply. Pass field values to set on the new change; read-only and unknown fields are ignored and reported back in ignoredFields.",
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
   params: createChangeParams,
   request: createChangeRequest('normal'),
   transformResponse: transformChangeRecordWrite,
@@ -90,8 +86,7 @@ export const createEmergencyChangeTool: CreateChangeToolConfig = {
     "Create one emergency change request through the Change Management API, starting from the instance's default emergency change record so the emergency change model and its state flow apply. Pass field values to set on the new change; read-only and unknown fields are ignored and reported back in ignoredFields.",
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
   params: createChangeParams,
   request: createChangeRequest('emergency'),
   transformResponse: transformChangeRecordWrite,

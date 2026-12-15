@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { QUALYS_HOST_OUTPUT_PROPERTIES, QUALYS_HOST_PAGE_OUTPUTS } from '@/tools/qualys/outputs'
 import type { QualysListHostsParams, QualysListHostsResponse } from '@/tools/qualys/types'
 import {
@@ -17,6 +18,7 @@ export const qualysListHostsTool: InternalToolConfig<
     'List hosts from Qualys VMDR with TruRisk score, asset criticality, agent status and last scan and activity dates. Returns one page; pass nextIdMin back as idMin for the next.',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

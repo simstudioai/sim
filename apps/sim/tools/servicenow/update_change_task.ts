@@ -1,5 +1,8 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import {
+  authParams,
+  SERVICENOW_CHANGE_WRITE_OUTPUTS,
+  SERVICENOW_TOOL_BASE,
+} from '@/tools/servicenow/params'
 import type {
   ServiceNowChangeRecordWriteResponse,
   ServiceNowUpdateChangeTaskParams,
@@ -10,7 +13,6 @@ import {
   parseJsonObjectParam,
   transformChangeRecordWrite,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -24,8 +26,7 @@ export const updateChangeTaskTool: ToolConfig<
     'Update a change task on a ServiceNow change request, via the Change Management API. ServiceNow checks that the task belongs to the given change request. Read-only fields and fields that do not exist are ignored and reported back in ignoredFields.',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,
@@ -77,11 +78,6 @@ export const updateChangeTaskTool: ToolConfig<
         'The updated change task. Its columns depend on the instance; every field is an object of the form {value, display_value}, and parent holds the owning change request',
       nullable: true,
     },
-    ignoredFields: {
-      type: 'array',
-      description:
-        "Names of the passed fields ServiceNow did not apply because they are read-only or do not exist (from the response's __meta.ignoredFields)",
-      items: { type: 'string', description: 'Field name' },
-    },
+    ...SERVICENOW_CHANGE_WRITE_OUTPUTS,
   },
 }

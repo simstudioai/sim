@@ -1,42 +1,108 @@
 import { toBooleanOrNull, toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { toArray, toRecord } from '@sim/utils/object'
+import { JamfIcon } from '@/components/icons'
 import type { SubBlockConfig } from '@/blocks/types'
-import type { TriggerOutput } from '@/triggers/types'
+import { buildTriggerSubBlocks } from '@/triggers/subblocks'
+import type { TriggerConfig, TriggerOutput } from '@/triggers/types'
 
 type JamfEventKind = 'device' | 'policy' | 'command' | 'group' | 'patch' | 'enrollment' | 'any'
 
-export const jamfTriggerOptions = [
-  { label: 'Computer Added', id: 'jamf_computer_added' },
-  { label: 'Computer Inventory Completed', id: 'jamf_computer_inventory_completed' },
-  { label: 'Computer Policy Finished', id: 'jamf_computer_policy_finished' },
-  { label: 'Mobile Device Enrolled', id: 'jamf_mobile_device_enrolled' },
-  { label: 'Mobile Device Unenrolled', id: 'jamf_mobile_device_unenrolled' },
-  { label: 'Mobile Device Command Completed', id: 'jamf_mobile_device_command_completed' },
-  { label: 'Smart Group Membership Changed', id: 'jamf_smart_group_membership_changed' },
-  { label: 'Patch Software Title Updated', id: 'jamf_patch_software_title_updated' },
-  { label: 'Device Added to Automated Device Enrollment', id: 'jamf_device_added_to_dep' },
-  { label: 'All Events', id: 'jamf_webhook' },
+interface JamfTriggerDefinition {
+  id: string
+  label: string
+  description: string
+  kind: JamfEventKind
+  /** Jamf Pro webhook events that start the trigger, as Jamf Pro names them. */
+  events: readonly string[]
+}
+
+const JAMF_ALL_EVENTS_TRIGGER_ID = 'jamf_webhook'
+
+/** Each trigger's output kind, and the Jamf Pro events that start it. */
+const JAMF_TRIGGERS: readonly JamfTriggerDefinition[] = [
+  {
+    id: 'jamf_computer_added',
+    label: 'Computer Added',
+    description: 'Trigger workflow when a computer enrolls for the first time',
+    kind: 'device',
+    events: ['ComputerAdded'],
+  },
+  {
+    id: 'jamf_computer_inventory_completed',
+    label: 'Computer Inventory Completed',
+    description: 'Trigger workflow when a computer submits inventory',
+    kind: 'device',
+    events: ['ComputerInventoryCompleted'],
+  },
+  {
+    id: 'jamf_computer_policy_finished',
+    label: 'Computer Policy Finished',
+    description: 'Trigger workflow when a policy runs on a computer, whether it succeeds or fails',
+    kind: 'policy',
+    events: ['ComputerPolicyFinished'],
+  },
+  {
+    id: 'jamf_mobile_device_enrolled',
+    label: 'Mobile Device Enrolled',
+    description: 'Trigger workflow when a mobile device enrolls or re-enrolls',
+    kind: 'device',
+    events: ['MobileDeviceEnrolled'],
+  },
+  {
+    id: 'jamf_mobile_device_unenrolled',
+    label: 'Mobile Device Unenrolled',
+    description: 'Trigger workflow when a mobile device stops being managed',
+    kind: 'device',
+    events: ['MobileDeviceUnEnrolled'],
+  },
+  {
+    id: 'jamf_mobile_device_command_completed',
+    label: 'Mobile Device Command Completed',
+    description:
+      'Trigger workflow when a command finishes on a mobile device, whether it succeeds or fails',
+    kind: 'command',
+    events: ['MobileDeviceCommandCompleted'],
+  },
+  {
+    id: 'jamf_smart_group_membership_changed',
+    label: 'Smart Group Membership Changed',
+    description: 'Trigger workflow when devices join or leave a smart group',
+    kind: 'group',
+    events: ['SmartGroupComputerMembershipChange', 'SmartGroupMobileDeviceMembershipChange'],
+  },
+  {
+    id: 'jamf_patch_software_title_updated',
+    label: 'Patch Software Title Updated',
+    description: 'Trigger workflow when a new version of a patch software title is available',
+    kind: 'patch',
+    events: ['PatchSoftwareTitleUpdated'],
+  },
+  {
+    id: 'jamf_device_added_to_dep',
+    label: 'Device Added to Automated Device Enrollment',
+    description:
+      'Trigger workflow when a device is assigned to your Automated Device Enrollment instance',
+    kind: 'enrollment',
+    events: ['DeviceAddedToDEP'],
+  },
 ]
 
-/** Each trigger's output kind, and the Jamf Pro events (lower-cased) that start it. */
-const JAMF_TRIGGERS: Record<string, { kind: JamfEventKind; events: readonly string[] }> = {
-  jamf_computer_added: { kind: 'device', events: ['computeradded'] },
-  jamf_computer_inventory_completed: { kind: 'device', events: ['computerinventorycompleted'] },
-  jamf_computer_policy_finished: { kind: 'policy', events: ['computerpolicyfinished'] },
-  jamf_mobile_device_enrolled: { kind: 'device', events: ['mobiledeviceenrolled'] },
-  jamf_mobile_device_unenrolled: { kind: 'device', events: ['mobiledeviceunenrolled'] },
-  jamf_mobile_device_command_completed: {
-    kind: 'command',
-    events: ['mobiledevicecommandcompleted'],
-  },
-  jamf_smart_group_membership_changed: {
-    kind: 'group',
-    events: ['smartgroupcomputermembershipchange', 'smartgroupmobiledevicemembershipchange'],
-  },
-  jamf_patch_software_title_updated: { kind: 'patch', events: ['patchsoftwaretitleupdated'] },
-  jamf_device_added_to_dep: { kind: 'enrollment', events: ['deviceaddedtodep'] },
-  jamf_webhook: { kind: 'any', events: [] },
-}
+const JAMF_TRIGGERS_BY_ID: ReadonlyMap<string, JamfTriggerDefinition> = new Map(
+  JAMF_TRIGGERS.map((trigger) => [trigger.id, trigger])
+)
+
+/** The lower-cased Jamf Pro events each single-event trigger matches. */
+const JAMF_TRIGGER_EVENTS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
+  JAMF_TRIGGERS.map((trigger) => [
+    trigger.id,
+    new Set(trigger.events.map((event) => event.toLowerCase())),
+  ])
+)
+
+const jamfTriggerOptions = [
+  ...JAMF_TRIGGERS.map(({ label, id }) => ({ label, id })),
+  { label: 'All Events', id: JAMF_ALL_EVENTS_TRIGGER_ID },
+]
 
 /** Carries the password for a certificate enrollment, so no trigger runs on it. */
 const SECRET_EVENT = 'scepchallenge'
@@ -48,10 +114,13 @@ function webhookEvent(body: unknown): string {
 export function isJamfEventMatch(triggerId: string, body: unknown): boolean {
   const event = webhookEvent(body)
   if (!event || event === SECRET_EVENT) return false
-  return triggerId === 'jamf_webhook' || (JAMF_TRIGGERS[triggerId]?.events.includes(event) ?? false)
+  return (
+    triggerId === JAMF_ALL_EVENTS_TRIGGER_ID ||
+    (JAMF_TRIGGER_EVENTS.get(triggerId)?.has(event) ?? false)
+  )
 }
 
-export function jamfSetupInstructions(event: string): string {
+function jamfSetupInstructions(event: string): string {
   const instructions = [
     'Copy the <strong>Webhook URL</strong> above, and enter a long random <strong>Webhook Secret</strong>.',
     'In Jamf Pro, go to <strong>Settings &gt; Global &gt; Webhooks</strong> and click <strong>New</strong>.',
@@ -68,7 +137,7 @@ export function jamfSetupInstructions(event: string): string {
     .join('')
 }
 
-export function buildJamfExtraFields(triggerId: string): SubBlockConfig[] {
+function buildJamfExtraFields(triggerId: string): SubBlockConfig[] {
   return [
     {
       id: 'webhookSecret',
@@ -133,7 +202,7 @@ const KIND_OUTPUTS: Record<JamfEventKind, Record<string, TriggerOutput>> = {
   any: {},
 }
 
-export function buildJamfOutputs(kind: JamfEventKind): Record<string, TriggerOutput> {
+function buildJamfOutputs(kind: JamfEventKind): Record<string, TriggerOutput> {
   return {
     eventType: { type: 'string', description: 'Jamf Pro event, such as ComputerAdded' },
     eventTimestamp: { type: 'number', description: 'When it happened (epoch milliseconds)' },
@@ -213,7 +282,37 @@ export function buildJamfInput(triggerId: string, body: unknown): Record<string,
     eventTimestamp: toNumberOrNull(source.eventTimestamp),
     webhookId: toNumberOrNull(source.id),
     webhookName: toStringOrNull(source.name),
-    ...kindInput(JAMF_TRIGGERS[triggerId]?.kind ?? 'any', details),
+    ...kindInput(JAMF_TRIGGERS_BY_ID.get(triggerId)?.kind ?? 'any', details),
     event: details,
+  }
+}
+
+/** Builds a Jamf Pro trigger from its definition, or the all-events trigger for `jamf_webhook`. */
+export function createJamfTrigger(
+  triggerId: string,
+  options: { includeDropdown?: boolean } = {}
+): TriggerConfig {
+  const trigger = JAMF_TRIGGERS_BY_ID.get(triggerId)
+  if (!trigger && triggerId !== JAMF_ALL_EVENTS_TRIGGER_ID) {
+    throw new Error(`Unknown Jamf trigger: ${triggerId}`)
+  }
+  return {
+    id: triggerId,
+    name: trigger ? `Jamf Pro ${trigger.label}` : 'Jamf Pro Webhook (All Events)',
+    provider: 'jamf',
+    description: trigger?.description ?? 'Trigger workflow when any Jamf Pro webhook arrives',
+    version: '1.0.0',
+    icon: JamfIcon,
+    subBlocks: buildTriggerSubBlocks({
+      triggerId,
+      triggerOptions: jamfTriggerOptions,
+      includeDropdown: options.includeDropdown,
+      setupInstructions: jamfSetupInstructions(
+        trigger ? trigger.events.join(' or ') : 'the events you want'
+      ),
+      extraFields: buildJamfExtraFields(triggerId),
+    }),
+    outputs: buildJamfOutputs(trigger?.kind ?? 'any'),
+    webhook: { method: 'POST', headers: { 'Content-Type': 'application/json' } },
   }
 }

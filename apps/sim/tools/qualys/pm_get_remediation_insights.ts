@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   QualysGetRemediationInsightsParams,
   QualysGetRemediationInsightsResponse,
@@ -15,6 +16,7 @@ export const qualysPmGetRemediationInsightsTool: InternalToolConfig<
     "Find which patches fix given vulnerabilities on given devices. Pair each host detection's assetId with its QID.",
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

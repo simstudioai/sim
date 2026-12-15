@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { QUALYS_CSAM_ASSET_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type { QualysSearchAssetsParams, QualysSearchAssetsResponse } from '@/tools/qualys/types'
 import {
@@ -17,6 +18,7 @@ export const qualysSearchAssetsTool: InternalToolConfig<
     'Search the Qualys CyberSecurity Asset Management inventory (Windows, Linux and Mac) by filter, with operating system and hardware lifecycle, agent check-in, tags and optionally installed software. Returns one page; pass lastSeenAssetId back for the next.',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

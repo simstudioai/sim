@@ -9,7 +9,11 @@ import { and, eq } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { validateOktaDomain } from '@/lib/core/security/input-validation'
-import { isPayloadSizeLimitError, readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
+import {
+  isPayloadSizeLimitError,
+  readResponseTextWithLimit,
+  tryParseJson,
+} from '@/lib/core/utils/stream-limits'
 import { OKTA_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/credentials/token-service-accounts/descriptors'
 import {
   getNotificationUrl,
@@ -82,10 +86,7 @@ async function callOkta(
     maxBytes,
     label: 'Okta event hook response',
   })
-  let data: unknown = null
-  try {
-    data = text ? JSON.parse(text) : null
-  } catch {}
+  const data = tryParseJson(text, null)
   const error = toRecord(data)
   const causes = toArray(error.errorCauses)
     .map((cause) => toStringOrNull(toRecord(cause).errorSummary))
@@ -188,15 +189,23 @@ function readEvents(body: unknown): Record<string, unknown>[] {
   return toArray(toRecord(toRecord(body).data).events).map(toRecord)
 }
 
+function readEventType(event: Record<string, unknown>): string {
+  return toStringOrNull(event.eventType) ?? ''
+}
+
+function getTriggerEventTypes(providerConfig: Record<string, unknown>) {
+  return getOktaTriggerEventTypes(toStringOrNull(providerConfig.triggerId) ?? '')
+}
+
 /**
  * The delivered events this webhook's trigger subscribed to, earliest first. Okta does not order
  * the events in a delivery and says to order them by `published` instead.
  */
 function getMatchingEvents(body: unknown, providerConfig: Record<string, unknown>) {
-  const eventTypes = getOktaTriggerEventTypes(toStringOrNull(providerConfig.triggerId) ?? '')
+  const eventTypes = getTriggerEventTypes(providerConfig)
   if (!eventTypes) return []
   return readEvents(body)
-    .filter((event) => eventTypes.includes(toStringOrNull(event.eventType) ?? ''))
+    .filter((event) => eventTypes.has(readEventType(event)))
     .sort((left, right) =>
       compareStrings(toStringOrNull(left.published) ?? '', toStringOrNull(right.published) ?? '')
     )
@@ -256,7 +265,10 @@ export const oktaHandler: WebhookProviderHandler = {
   },
 
   matchEvent({ body, providerConfig }: EventMatchContext): boolean {
-    return getMatchingEvents(body, providerConfig).length > 0
+    const eventTypes = getTriggerEventTypes(providerConfig)
+    return Boolean(
+      eventTypes && readEvents(body).some((event) => eventTypes.has(readEventType(event)))
+    )
   },
 
   /** Okta's `eventId` names the delivery and stays the same when Okta retries it. */
@@ -337,7 +349,7 @@ export const oktaHandler: WebhookProviderHandler = {
     const created = await callOkta(connection, 'POST', '/api/v1/eventHooks', {
       name: `Sim ${truncate(String(webhookRow.id), 40)}`,
       description: 'Created by Sim for a workflow trigger. Sim deletes it on undeploy.',
-      events: { type: 'EVENT_TYPE', items: eventTypes },
+      events: { type: 'EVENT_TYPE', items: [...eventTypes] },
       channel: {
         type: 'HTTP',
         version: '1.0.0',

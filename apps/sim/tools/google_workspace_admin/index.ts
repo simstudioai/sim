@@ -25,10 +25,12 @@ export { removeUserAliasTool as googleWorkspaceAdminRemoveUserAliasTool } from '
 export { resetPasswordTool as googleWorkspaceAdminResetPasswordTool } from '@/tools/google_workspace_admin/reset_password'
 export { revokeUserTokenTool as googleWorkspaceAdminRevokeUserTokenTool } from '@/tools/google_workspace_admin/revoke_user_token'
 export { signOutUserTool as googleWorkspaceAdminSignOutUserTool } from '@/tools/google_workspace_admin/sign_out_user'
-export { suspendUserTool as googleWorkspaceAdminSuspendUserTool } from '@/tools/google_workspace_admin/suspend_user'
+export {
+  suspendUserTool as googleWorkspaceAdminSuspendUserTool,
+  unsuspendUserTool as googleWorkspaceAdminUnsuspendUserTool,
+} from '@/tools/google_workspace_admin/suspend_user'
 export { turnOff2svTool as googleWorkspaceAdminTurnOff2svTool } from '@/tools/google_workspace_admin/turn_off_2sv'
 export * from '@/tools/google_workspace_admin/types'
 export { undeleteUserTool as googleWorkspaceAdminUndeleteUserTool } from '@/tools/google_workspace_admin/undelete_user'
-export { unsuspendUserTool as googleWorkspaceAdminUnsuspendUserTool } from '@/tools/google_workspace_admin/unsuspend_user'
 export { updateOrgUnitTool as googleWorkspaceAdminUpdateOrgUnitTool } from '@/tools/google_workspace_admin/update_org_unit'
 export { updateUserTool as googleWorkspaceAdminUpdateUserTool } from '@/tools/google_workspace_admin/update_user'

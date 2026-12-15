@@ -960,7 +960,7 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
           { value: QUALYS_AUTH_METHODS.apiClient, label: 'API client' },
           { value: QUALYS_AUTH_METHODS.password, label: 'Username and password' },
         ],
-        hint: 'Every call runs as one Qualys user with API access. That user must not sign in through SAML SSO, since Qualys refuses API calls from SSO users.',
+        hint: 'Every call runs as one Qualys user with API access. That user must not sign in through SAML SSO, since Qualys refuses API calls from SSO users. Username and password reads Patch Management and asset inventory only; vulnerability and host reads need an API client.',
       },
       {
         id: 'clientId',
@@ -969,7 +969,7 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         secret: false,
         optional: true,
         requiredForAuthMethods: [QUALYS_AUTH_METHODS.apiClient],
-        hint: 'The Qualys user creates the API client under My Profile > Auth ID Client Management.',
+        hint: 'The Qualys user creates a user-level API client under My Profile > Auth ID Client Management. Token-based authentication must be enabled for the subscription first.',
       },
       {
         id: 'username',
@@ -989,7 +989,8 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       },
     ],
     defaultAuthMethod: QUALYS_AUTH_METHODS.apiClient,
-    docsUrl: 'https://docs.sim.ai/integrations/qualys',
+    docsUrl:
+      'https://docs.qualys.com/en/pm/api/mergedProjects/oauth_idp/oauth_ui/generate_authentication_token.htm',
   },
   [RAMP_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: RAMP_SERVICE_ACCOUNT_PROVIDER_ID,

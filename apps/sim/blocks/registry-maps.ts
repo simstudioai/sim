@@ -355,7 +355,7 @@ import { ProfoundBlock, ProfoundBlockMeta, ProfoundV2Block } from '@/blocks/bloc
 import { ProspeoBlock, ProspeoBlockMeta } from '@/blocks/blocks/prospeo'
 import { PulseBlock, PulseBlockMeta, PulseV2Block, PulseV3Block } from '@/blocks/blocks/pulse'
 import { QdrantBlock, QdrantBlockMeta, QdrantV2Block } from '@/blocks/blocks/qdrant'
-import { QualysBlock, QualysBlockMeta } from '@/blocks/blocks/qualys'
+import { QualysBlock } from '@/blocks/blocks/qualys'
 import { QuartrBlock, QuartrBlockMeta, QuartrV2Block } from '@/blocks/blocks/quartr'
 import { QuickBooksBlock, QuickBooksBlockMeta } from '@/blocks/blocks/quickbooks'
 import { QuiverBlock, QuiverBlockMeta, QuiverV2Block, QuiverV3Block } from '@/blocks/blocks/quiver'
@@ -1260,7 +1260,6 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   prospeo: ProspeoBlockMeta,
   pulse: PulseBlockMeta,
   qdrant: QdrantBlockMeta,
-  qualys: QualysBlockMeta,
   quartr: QuartrBlockMeta,
   quickbooks: QuickBooksBlockMeta,
   quiver: QuiverBlockMeta,

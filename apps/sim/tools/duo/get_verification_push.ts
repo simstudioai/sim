@@ -1,13 +1,7 @@
+import { DUO_OUTCOME_OUTPUTS, readPushOutcome } from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoGetVerificationPushParams } from '@/tools/duo/types'
-import {
-  DUO_AUTH_PARAMS,
-  DUO_OAUTH,
-  DUO_OUTCOME_OUTPUTS,
-  duoText,
-  readDuoRecord,
-} from '@/tools/duo/utils'
-import { readPushOutcome } from '@/tools/duo/verification'
+import { DUO_AUTH_PARAMS, DUO_OAUTH, duoText, readDuoRecord } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'

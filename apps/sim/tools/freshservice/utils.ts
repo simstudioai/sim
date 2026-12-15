@@ -1,6 +1,7 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
 import type { FreshserviceAuthParams, FreshserviceTicketFields } from '@/tools/freshservice/types'
+import { parseJsonParam } from '@/tools/shared/json-param'
 import type { OutputProperty, ToolConfig, ToolRetryConfig } from '@/tools/types'
 
 export const FRESHSERVICE_ERROR_EXTRACTOR = 'freshservice-errors'
@@ -214,28 +215,18 @@ export function freshserviceFilter(value: string | undefined): string | undefine
   return value?.trim() ? freshserviceQuery(value) : undefined
 }
 
-function parseJson(value: unknown, name: string): unknown {
-  if (typeof value !== 'string') return value
-  if (!value.trim()) return undefined
-  try {
-    return JSON.parse(value)
-  } catch {
-    throw new Error(`${name} must be valid JSON`)
-  }
-}
-
 export function freshserviceObject(
   value: unknown,
   name: string
 ): Record<string, unknown> | undefined {
-  const parsed = parseJson(value, name)
+  const parsed = parseJsonParam(value, name)
   if (parsed === undefined || parsed === null) return undefined
   if (!isRecordLike(parsed)) throw new Error(`${name} must be a JSON object`)
   return parsed
 }
 
 export function freshserviceArray(value: unknown, name: string): unknown[] | undefined {
-  const parsed = parseJson(value, name)
+  const parsed = parseJsonParam(value, name)
   if (parsed === undefined || parsed === null) return undefined
   if (!Array.isArray(parsed)) throw new Error(`${name} must be a JSON array`)
   return parsed

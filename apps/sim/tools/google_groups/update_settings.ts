@@ -1,10 +1,10 @@
 import {
   type GoogleGroupsUpdateSettingsParams,
   type GoogleGroupsUpdateSettingsResponse,
+  GROUPS_SETTINGS_OAUTH,
   mapGroupSettings,
   SETTINGS_OBJECT_OUTPUT,
 } from '@/tools/google_groups/types'
-import { assertGroupsSettingsCredential, GROUPS_SETTINGS_SCOPE } from '@/tools/google_groups/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -19,12 +19,7 @@ export const updateSettingsTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
 
-  oauth: {
-    required: true,
-    provider: 'google-groups',
-    requiredScopes: [GROUPS_SETTINGS_SCOPE],
-    authoritativeParams: ['credentialType'],
-  },
+  oauth: GROUPS_SETTINGS_OAUTH,
 
   params: {
     accessToken: {
@@ -245,7 +240,6 @@ export const updateSettingsTool: ToolConfig<
 
   request: {
     url: (params) => {
-      assertGroupsSettingsCredential(params.credentialType, 'Update Settings')
       const encodedEmail = safeUrlPathSegment(params.groupEmail, 'groupEmail', {
         allowSeparators: true,
       })

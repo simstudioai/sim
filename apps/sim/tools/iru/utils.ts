@@ -1,8 +1,9 @@
 import { toBooleanOrNull, toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
-import { isRecordLike, toArray, toRecord, toRecordOrNull } from '@sim/utils/object'
+import { isRecordLike, omitKeysDeep, toRecord, toRecordOrNull } from '@sim/utils/object'
 import { stripTrailingSlashes } from '@sim/utils/string'
 import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
 import { isSensitiveKey } from '@/lib/core/security/redaction'
+import { normalizeStringArray } from '@/lib/core/utils/arrays'
 import type { IruAuthParams, IruVulnerabilityPageParams } from '@/tools/iru/types'
 import type { OutputProperty, ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -111,27 +112,26 @@ export function iruDevicePath(deviceId: string, child?: string): string {
   return child ? `/devices/${id}/${child}` : `/devices/${id}`
 }
 
-/** A page size left blank stays unset; `maximum` is given only where Iru documents one. */
-export function iruLimit(value: unknown, maximum?: number): number | undefined {
+/**
+ * A whole number of at least `min`, or undefined when blank; `maximum` is given only where Iru
+ * documents one. `label` leads the error.
+ */
+export function iruWholeNumber(
+  value: unknown,
+  label: string,
+  min: number,
+  maximum?: number
+): number | undefined {
   if (value === undefined || value === null || value === '') return undefined
-  const limit = Number(value)
-  if (!Number.isInteger(limit) || limit < 1 || (maximum !== undefined && limit > maximum)) {
+  const number = Number(value)
+  if (!Number.isInteger(number) || number < min || (maximum !== undefined && number > maximum)) {
     throw new Error(
       maximum === undefined
-        ? 'Limit must be a whole number of 1 or more'
-        : `Limit must be an integer between 1 and ${maximum}`
+        ? `${label} must be a whole number of ${min} or more`
+        : `${label} must be an integer between ${min} and ${maximum}`
     )
   }
-  return limit
-}
-
-export function iruOffset(value: unknown): number | undefined {
-  if (value === undefined || value === null || value === '') return undefined
-  const offset = Number(value)
-  if (!Number.isInteger(offset) || offset < 0) {
-    throw new Error('Offset must be a whole number of 0 or more')
-  }
-  return offset
+  return number
 }
 
 /**
@@ -146,15 +146,6 @@ export function iruNextCursor(next: unknown): string | null {
   } catch {
     return null
   }
-}
-
-/** A page number left blank stays unset, which Iru reads as the first page. */
-function iruPageNumber(value: unknown): number | undefined {
-  if (value === undefined || value === null || value === '') return undefined
-  const page = Number(value)
-  if (!Number.isInteger(page) || page < 1)
-    throw new Error('Page must be a whole number of 1 or more')
-  return page
 }
 
 /** Passes on a JSON filter given as text or as an object, refusing anything else before sending. */
@@ -195,17 +186,11 @@ function isIruSecretKey(key: string): boolean {
  * flag such as `has_passcode` stays, since a boolean or null holds no secret.
  */
 export function withoutIruSecrets(value: unknown): Record<string, unknown> | null {
-  return isRecordLike(value) ? (dropSecrets(value) as Record<string, unknown>) : null
+  return isRecordLike(value) ? (omitKeysDeep(value, isIruSecret) as Record<string, unknown>) : null
 }
 
-function dropSecrets(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(dropSecrets)
-  if (!isRecordLike(value)) return value
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([key, held]) => held === null || typeof held === 'boolean' || !isIruSecretKey(key))
-      .map(([key, held]) => [key, dropSecrets(held)])
-  )
+function isIruSecret(key: string, held: unknown): boolean {
+  return held !== null && typeof held !== 'boolean' && isIruSecretKey(key)
 }
 
 /** Iru reports a blank value as `""`; outputs report it as null. */
@@ -246,7 +231,7 @@ export function mapIruDevice(value: unknown) {
     firstEnrollment: textOrNull(data.first_enrollment),
     lastEnrollment: textOrNull(data.last_enrollment),
     lostModeStatus: textOrNull(data.lost_mode_status),
-    tags: toArray(data.tags).filter((tag): tag is string => typeof tag === 'string'),
+    tags: normalizeStringArray(data.tags),
   }
 }
 
@@ -400,8 +385,10 @@ export function iruVulnerabilityQuery(params: IruVulnerabilityPageParams) {
   return {
     filter: iruJsonFilter(params.vulnerabilityFilter),
     sort_by: params.vulnerabilitySort,
-    page: iruPageNumber(params.page),
-    size: iruLimit(params.limit, MAX_VULNERABILITIES_PER_PAGE) ?? MAX_VULNERABILITIES_PER_PAGE,
+    page: iruWholeNumber(params.page, 'Page', 1),
+    size:
+      iruWholeNumber(params.limit, 'Limit', 1, MAX_VULNERABILITIES_PER_PAGE) ??
+      MAX_VULNERABILITIES_PER_PAGE,
   }
 }
 

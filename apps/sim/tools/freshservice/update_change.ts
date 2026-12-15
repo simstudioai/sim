@@ -1,5 +1,6 @@
 import { toRecord } from '@sim/utils/object'
 import { FRESHSERVICE_CHANGE_PROPERTIES } from '@/tools/freshservice/outputs'
+import { FRESHSERVICE_CHANGE_PARAMS } from '@/tools/freshservice/params'
 import type {
   FreshserviceChangeResponse,
   FreshserviceUpdateChangeParams,
@@ -37,114 +38,7 @@ export const freshserviceUpdateChangeTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Change ID',
     },
-    subject: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Subject',
-    },
-    description: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Description; HTML is allowed',
-    },
-    email: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Email of the person raising it',
-    },
-    requesterId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'User ID of the person raising it, instead of an email',
-    },
-    priority: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: '1 low, 2 medium, 3 high, 4 urgent',
-    },
-    status: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: '1 open, 2 planning, 3 approval, 4 pending release, 5 pending review, 6 closed',
-    },
-    impact: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: '1 low, 2 medium, 3 high',
-    },
-    risk: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: '1 low, 2 medium, 3 high, 4 very high',
-    },
-    changeType: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: '1 minor, 2 standard, 3 major, 4 emergency',
-    },
-    plannedStartDate: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Planned start (ISO 8601)',
-    },
-    plannedEndDate: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Planned end (ISO 8601)',
-    },
-    agentId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'User ID of the agent to assign',
-    },
-    groupId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'ID of the group to assign',
-    },
-    departmentId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Department ID',
-    },
-    category: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Category',
-    },
-    subCategory: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Sub-category',
-    },
-    itemCategory: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Item category',
-    },
-    customFields: {
-      type: 'json',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Custom field values by field name, from List Record Fields',
-    },
+    ...FRESHSERVICE_CHANGE_PARAMS,
   },
   request: {
     ...FRESHSERVICE_WRITE,

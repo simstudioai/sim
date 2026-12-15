@@ -1,7 +1,7 @@
 import { JumpCloudIcon } from '@/components/icons'
 import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { blockFieldOrToolArg, mapperOperation } from '@/blocks/utils'
+import { blockFieldOrToolArg, mapperOperation, parseOptionalNumberInput } from '@/blocks/utils'
 
 const USER_ID_OPERATIONS = [
   'jumpcloud_get_user',
@@ -154,16 +154,6 @@ const PROFILE_FIELDS = (
     condition: { field: 'operation', value: PROFILE_OPERATIONS },
   })
 )
-
-function emptyToUndefined(value: unknown): unknown {
-  return value === '' || value === null ? undefined : value
-}
-
-/** A typed number, or undefined when blank; a non-number reaches the tool, which names the field. */
-function optionalNumber(value: unknown): number | undefined {
-  if (value === undefined || value === null || value === '') return undefined
-  return Number(value)
-}
 
 export const JumpCloudBlock: BlockConfig = {
   type: 'jumpcloud',
@@ -691,8 +681,9 @@ export const JumpCloudBlock: BlockConfig = {
             : operation === 'jumpcloud_update_user'
               ? params.updateState
               : undefined
-        const dedicatedFilter =
-          operation === 'jumpcloud_list_user_groups'
+        const dedicatedFilter = JSON_FILTER_SEARCH_OPERATIONS.includes(operation)
+          ? params.filter
+          : operation === 'jumpcloud_list_user_groups'
             ? params.groupFilter
             : operation === 'jumpcloud_list_applications'
               ? params.applicationFilter
@@ -701,19 +692,18 @@ export const JumpCloudBlock: BlockConfig = {
                 : undefined
         return {
           state: blockFieldOrToolArg(context, dedicatedState, params.state),
-          filter: JSON_FILTER_SEARCH_OPERATIONS.includes(operation)
-            ? emptyToUndefined(params.filter)
-            : blockFieldOrToolArg(context, dedicatedFilter, params.filter),
+          filter: blockFieldOrToolArg(context, dedicatedFilter, params.filter),
           searchTerm: isEvents
             ? blockFieldOrToolArg(context, params.eventFilter, params.searchTerm)
             : SEARCH_OPERATIONS.includes(operation)
-              ? emptyToUndefined(params.searchTerm)
+              ? blockFieldOrToolArg(context, params.searchTerm, params.searchTerm)
               : undefined,
-          limit: optionalNumber(
-            isEvents ? blockFieldOrToolArg(context, params.eventLimit, params.limit) : params.limit
+          limit: parseOptionalNumberInput(
+            isEvents ? blockFieldOrToolArg(context, params.eventLimit, params.limit) : params.limit,
+            'Limit'
           ),
-          skip: optionalNumber(params.skip),
-          exclusionDays: optionalNumber(params.exclusionDays),
+          skip: parseOptionalNumberInput(params.skip, 'Skip'),
+          exclusionDays: parseOptionalNumberInput(params.exclusionDays, 'Grace days'),
         }
       },
     },

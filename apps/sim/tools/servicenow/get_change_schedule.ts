@@ -1,15 +1,13 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   changeWorkerOutputs,
   transformChangeWorkerResponse,
 } from '@/tools/servicenow/get_change_worker'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowChangeSysIdParams,
   ServiceNowChangeWorkerResponse,
 } from '@/tools/servicenow/types'
 import { buildServiceNowHeaders, normalizeInstanceUrl } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -24,8 +22,7 @@ export const getChangeScheduleTool: ToolConfig<
   version: '1.0.0',
   // tool-effect: the GET starts a background scheduling job that keeps running on the instance
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

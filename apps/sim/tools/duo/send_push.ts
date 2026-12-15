@@ -1,8 +1,8 @@
 import { toBooleanFromInput } from '@sim/utils/coerce'
+import { DUO_CONFIRMATION_OUTPUTS } from '@/tools/duo/records'
 import type { DuoSendPushParams } from '@/tools/duo/types'
 import {
   DUO_AUTH_PARAMS,
-  DUO_CONFIRMATION_OUTPUTS,
   DUO_OAUTH,
   duoOptionalText,
   duoPerson,

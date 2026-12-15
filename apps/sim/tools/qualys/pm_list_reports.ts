@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { QualysListReportsParams, QualysListReportsResponse } from '@/tools/qualys/types'
 import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
@@ -9,9 +10,10 @@ export const qualysPmListReportsTool: InternalToolConfig<
   id: 'qualys_pm_list_reports',
   name: 'Qualys List Reports',
   description:
-    'List recent Qualys Patch Management reports with their status, so you can tell when a requested report is ready to download.',
+    'List recent Qualys Patch Management reports with their status. Qualys allows this call only 10 times an hour for the whole subscription, so call it once after waiting several minutes for a report, never in a polling loop.',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

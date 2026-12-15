@@ -1774,12 +1774,10 @@ async function performCoalescedRefresh({
               }
               quickBooksClientConfig = await decryptQuickBooksOAuthClientConfig(oauthConfig)
             }
-            const result = await refreshOAuthToken(
-              providerId,
-              refreshTokenToUse,
-              quickBooksClientConfig,
-              providerAccountId
-            )
+            const result = await refreshOAuthToken(providerId, refreshTokenToUse, {
+              clientOverride: quickBooksClientConfig,
+              providerAccountId,
+            })
 
             if (!result.ok) {
               const { errorCode } = result

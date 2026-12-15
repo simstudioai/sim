@@ -1,9 +1,9 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
 import { DEFAULT_DISPLAY_VALUE, SERVICENOW_TABLES } from '@/tools/servicenow/constants'
 import {
   additionalFieldsParam,
   authParams,
   recordOutputs,
+  SERVICENOW_TOOL_BASE,
   writeParams,
 } from '@/tools/servicenow/params'
 import type {
@@ -18,7 +18,6 @@ import {
   transformRecordResponse,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const createIncidentTool: ToolConfig<
@@ -31,8 +30,7 @@ export const createIncidentTool: ToolConfig<
     'Create an incident in ServiceNow. Reference fields (caller, assignment group, assigned to, configuration item) take sys_ids unless input display value is enabled.',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

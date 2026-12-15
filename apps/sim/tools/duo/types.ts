@@ -8,6 +8,19 @@ export interface DuoAuthParams {
   providerWorkspaceId: string
 }
 
+/** Params of a list of records attached to one user. */
+export interface DuoUserListParams extends DuoAuthParams {
+  userId: string
+  limit?: number
+  offset?: number
+}
+
+/** Params of a call attaching the record named by `K` to a user, or detaching it. */
+export type DuoUserLinkParams<K extends string> = DuoAuthParams & { userId: string } & Record<
+    K,
+    string
+  >
+
 export interface DuoConfirmation {
   verified: boolean
   prompted: boolean
@@ -126,23 +139,11 @@ export interface DuoListBypassCodesParams extends DuoAuthParams {
   offset?: number
 }
 
-export interface DuoListUserBypassCodesParams extends DuoAuthParams {
-  userId: string
-  limit?: number
-  offset?: number
-}
-
 export interface DuoDeleteBypassCodeParams extends DuoAuthParams {
   bypassCodeId: string
 }
 
 export interface DuoListGroupsParams extends DuoAuthParams {
-  limit?: number
-  offset?: number
-}
-
-export interface DuoListUserGroupsParams extends DuoAuthParams {
-  userId: string
   limit?: number
   offset?: number
 }
@@ -170,23 +171,7 @@ export interface DuoDeleteGroupParams extends DuoAuthParams {
   groupId: string
 }
 
-export interface DuoAddUserToGroupParams extends DuoAuthParams {
-  userId: string
-  groupId: string
-}
-
-export interface DuoRemoveUserFromGroupParams extends DuoAuthParams {
-  userId: string
-  groupId: string
-}
-
 export interface DuoListPhonesParams extends DuoAuthParams {
-  limit?: number
-  offset?: number
-}
-
-export interface DuoListUserPhonesParams extends DuoAuthParams {
-  userId: string
   limit?: number
   offset?: number
 }
@@ -213,16 +198,6 @@ export interface DuoUpdatePhoneParams extends DuoAuthParams {
 }
 
 export interface DuoDeletePhoneParams extends DuoAuthParams {
-  phoneId: string
-}
-
-export interface DuoAddPhoneToUserParams extends DuoAuthParams {
-  userId: string
-  phoneId: string
-}
-
-export interface DuoRemovePhoneFromUserParams extends DuoAuthParams {
-  userId: string
   phoneId: string
 }
 
@@ -255,12 +230,6 @@ export interface DuoListHardwareTokensParams extends DuoAuthParams {
   offset?: number
 }
 
-export interface DuoListUserHardwareTokensParams extends DuoAuthParams {
-  userId: string
-  limit?: number
-  offset?: number
-}
-
 export interface DuoGetHardwareTokenParams extends DuoAuthParams {
   tokenId: string
 }
@@ -285,33 +254,13 @@ export interface DuoResyncHardwareTokenParams extends DuoAuthParams {
   code3: string
 }
 
-export interface DuoAddHardwareTokenToUserParams extends DuoAuthParams {
-  userId: string
-  tokenId: string
-}
-
-export interface DuoRemoveHardwareTokenFromUserParams extends DuoAuthParams {
-  userId: string
-  tokenId: string
-}
-
 export interface DuoListWebauthnCredentialsParams extends DuoAuthParams {
   limit?: number
   offset?: number
 }
 
-export interface DuoListUserWebauthnCredentialsParams extends DuoAuthParams {
-  userId: string
-}
-
 export interface DuoDeleteWebauthnCredentialParams extends DuoAuthParams {
   webauthnKey: string
-}
-
-export interface DuoListUserDesktopAuthenticatorsParams extends DuoAuthParams {
-  userId: string
-  limit?: number
-  offset?: number
 }
 
 export interface DuoDeleteDesktopAuthenticatorParams extends DuoAuthParams {

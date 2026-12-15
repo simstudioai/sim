@@ -9,14 +9,10 @@ import { compareStrings } from '@sim/utils/string'
 import { eq } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
-import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
+import { readResponseTextWithLimit, tryParseJson } from '@/lib/core/utils/stream-limits'
 import { getBambooHROrigin, parseBambooHRAccountId } from '@/lib/oauth/bamboohr'
-import { refreshAccessTokenIfNeeded } from '@/lib/oauth/credential-service'
-import {
-  getCredentialOwner,
-  getNotificationUrl,
-  getProviderConfig,
-} from '@/lib/webhooks/provider-subscription-utils'
+import { refreshAccessTokenIfNeeded, resolveOAuthAccountId } from '@/lib/oauth/credential-service'
+import { getNotificationUrl, getProviderConfig } from '@/lib/webhooks/provider-subscription-utils'
 import { WebhookDeploymentConfigurationError } from '@/lib/webhooks/providers/errors'
 import type {
   AuthContext,
@@ -28,6 +24,7 @@ import type {
   SubscriptionResult,
   WebhookProviderHandler,
 } from '@/lib/webhooks/providers/types'
+import { isWithinSkew } from '@/lib/webhooks/providers/utils'
 import { bambooHRIdOrNull, bambooHRJsonHeaders, parseBambooHRNames } from '@/tools/bamboohr/utils'
 import { getBambooHRTriggerEvent } from '@/triggers/bamboohr/utils'
 
@@ -35,8 +32,6 @@ const logger = createLogger('WebhookProvider:BambooHR')
 
 const REQUEST_TIMEOUT_MS = 15_000
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024
-/** How far a delivery's signed timestamp may be from now before it is refused as a replay. */
-const SIGNATURE_TOLERANCE_MS = 5 * 60 * 1000
 
 interface BambooHRConnection {
   origin: string
@@ -55,16 +50,22 @@ async function getConnection(
   requestId: string
 ): Promise<BambooHRConnection | null> {
   const credentialId = toStringOrNull(config.credentialId)
-  const owner = credentialId ? await getCredentialOwner(credentialId, requestId) : null
-  if (!owner) return null
-  const [row] = await db
-    .select({ providerAccountId: account.accountId })
-    .from(account)
-    .where(eq(account.id, owner.accountId))
-    .limit(1)
+  if (!credentialId) return null
+  const accountId = (await resolveOAuthAccountId(credentialId))?.accountId
+  const [owner] = accountId
+    ? await db
+        .select({ userId: account.userId, providerAccountId: account.accountId })
+        .from(account)
+        .where(eq(account.id, accountId))
+        .limit(1)
+    : []
+  if (!accountId || !owner?.userId) {
+    logger.warn('BambooHR credential has no connected account', { requestId, credentialId })
+    return null
+  }
   // Throws unless the account is a BambooHR one, so no other token can be sent to this host.
-  const origin = getBambooHROrigin(parseBambooHRAccountId(row?.providerAccountId))
-  const accessToken = await refreshAccessTokenIfNeeded(owner.accountId, owner.userId, requestId)
+  const origin = getBambooHROrigin(parseBambooHRAccountId(owner.providerAccountId))
+  const accessToken = await refreshAccessTokenIfNeeded(accountId, owner.userId, requestId)
   // A token request that fails for a passing reason lands here too, so this stays retryable.
   if (!accessToken) {
     throw new Error('BambooHR sign-in failed. Try again, or reconnect the BambooHR account.')
@@ -91,11 +92,7 @@ async function callBambooHR(
     // BambooHR documents some refusals as having no body; their status must still be reported.
     allowNoBodyFallback: true,
   })
-  let data: unknown = null
-  try {
-    data = JSON.parse(text)
-  } catch {}
-  return { ok: response.ok, status: response.status, data }
+  return { ok: response.ok, status: response.status, data: tryParseJson(text, null) }
 }
 
 /** A refusal the user can fix stops the deployment; anything else is worth retrying. */
@@ -177,15 +174,14 @@ async function resolveMonitorFields(
 }
 
 /**
- * Whether `X-BambooHR-Timestamp` is within {@link SIGNATURE_TOLERANCE_MS} of now. BambooHR calls it
- * "the timestamp when the request was sent" without naming a format, so Unix seconds, Unix
- * milliseconds, and ISO 8601 are all read. One that cannot be read is refused.
+ * Reads `X-BambooHR-Timestamp` as epoch milliseconds. BambooHR calls it "the timestamp when the
+ * request was sent" without naming a format, so Unix seconds, Unix milliseconds, and ISO 8601 are
+ * all read. One that cannot be read is NaN, which no freshness check accepts.
  */
-function isTimestampFresh(timestamp: string): boolean {
+function parseBambooHRTimestamp(timestamp: string): number {
   const text = timestamp.trim()
   const numeric = /^\d+(\.\d+)?$/.test(text) ? Number(text) : null
-  const signedAt = numeric === null ? Date.parse(text) : numeric < 1e12 ? numeric * 1000 : numeric
-  return Math.abs(Date.now() - signedAt) <= SIGNATURE_TOLERANCE_MS
+  return numeric === null ? Date.parse(text) : numeric < 1e12 ? numeric * 1000 : numeric
 }
 
 /**
@@ -229,7 +225,7 @@ export const bamboohrHandler: WebhookProviderHandler = {
       })
       return new NextResponse('Unauthorized - Invalid BambooHR signature', { status: 401 })
     }
-    if (!isTimestampFresh(timestamp)) {
+    if (!isWithinSkew(parseBambooHRTimestamp(timestamp))) {
       logger.warn('BambooHR webhook timestamp outside the allowed window', { requestId, timestamp })
       return new NextResponse('Unauthorized - Stale BambooHR timestamp', { status: 401 })
     }
@@ -280,19 +276,23 @@ export const bamboohrHandler: WebhookProviderHandler = {
         'Connect a BambooHR account in the trigger configuration and deploy again.'
       )
     }
-    const monitorFields =
-      event === 'employee.updated'
-        ? await resolveMonitorFields(connection, config.triggerMonitorFields)
-        : undefined
-
-    const url = getSubscriptionUrl(webhook)
     // An earlier attempt at this candidate may have created its webhook without storing the signing
     // key, which cannot be read back. A live registration can share its URL, so only a candidate
     // is cleared.
-    if (webhook.registrationStatus === 'candidate') {
-      for (const existing of await listWebhooks(connection)) {
-        if (existing.url === url) await removeWebhook(connection, existing.id)
-      }
+    const [fieldLookup, listing] = await Promise.allSettled([
+      event === 'employee.updated'
+        ? resolveMonitorFields(connection, config.triggerMonitorFields)
+        : undefined,
+      webhook.registrationStatus === 'candidate' ? listWebhooks(connection) : [],
+    ])
+    // The field lookup's refusal is reported first, whichever request finished first.
+    if (fieldLookup.status === 'rejected') throw fieldLookup.reason
+    if (listing.status === 'rejected') throw listing.reason
+    const monitorFields = fieldLookup.value
+
+    const url = getSubscriptionUrl(webhook)
+    for (const existing of listing.value) {
+      if (existing.url === url) await removeWebhook(connection, existing.id)
     }
     const result = await callBambooHR(connection, 'POST', '', {
       name: `Sim ${event}`,

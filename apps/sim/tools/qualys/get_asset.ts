@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { QUALYS_CSAM_ASSET_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type { QualysGetAssetParams, QualysGetAssetResponse } from '@/tools/qualys/types'
 import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
@@ -11,6 +12,7 @@ export const qualysGetAssetTool: InternalToolConfig<QualysGetAssetParams, Qualys
       'Get one asset from the Qualys CyberSecurity Asset Management inventory by its asset ID.',
     version: '1.0.0',
     effect: 'read',
+    errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
     oauth: QUALYS_CREDENTIAL_OAUTH,
 

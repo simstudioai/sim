@@ -311,6 +311,52 @@ describe('executeQualysTool', () => {
     expect(status).toBe(502)
   })
 
+  it('explains on a VMDR 401 that these reads need an API-client token', async () => {
+    mockFetch.mockImplementation(async () => new Response('', { status: 401 }))
+
+    const { status, body } = await json(await executeQualysTool(call('qualys_list_hosts')))
+
+    expect(status).toBe(401)
+    expect(body.error).toContain('Qualys rejected the token for vulnerability and host reads')
+    expect(body.error).toContain('Reconnect with an API client')
+  })
+
+  it('reads Patch Management with the same token, and keeps the plain reconnect hint on its 401', async () => {
+    mockFetch.mockResolvedValueOnce(Response.json([]))
+    const ok = await json(await executeQualysTool(call('qualys_pm_list_reports')))
+    expect(ok.status).toBe(200)
+
+    mockFetch.mockResolvedValueOnce(new Response('', { status: 401 }))
+    const refused = await json(await executeQualysTool(call('qualys_pm_list_reports')))
+    expect(refused.status).toBe(401)
+    expect(refused.body.error).toContain('Qualys did not accept the credential')
+    expect(refused.body.error).not.toContain('vulnerability and host reads')
+  })
+
+  it('accepts a lower-case platform and keeps installed patch IDs sent as plain strings', async () => {
+    let request: Request | undefined
+    mockFetch.mockImplementation(async (input, init) => {
+      request = new Request(input, init)
+      return Response.json([
+        {
+          id: 'asset-1',
+          platform: 'Linux',
+          missingPatches: [{ id: 'fb9f585c-0001' }],
+          installedPatches: ['5e4ebe5d-9d46-3945-aa8b-36e123075b5a'],
+        },
+      ])
+    })
+
+    const { status, body } = await json(
+      await executeQualysTool(call('qualys_pm_list_assets', { platform: 'linux' }))
+    )
+
+    expect(status).toBe(200)
+    expect(new URL(request?.url ?? '').searchParams.get('platform')).toBe('Linux')
+    expect(body.output.assets[0].missingPatches).toEqual(['fb9f585c-0001'])
+    expect(body.output.assets[0].installedPatches).toEqual(['5e4ebe5d-9d46-3945-aa8b-36e123075b5a'])
+  })
+
   describe('report download', () => {
     async function download(body: BodyInit) {
       mockFetch.mockImplementation(async () => new Response(body))

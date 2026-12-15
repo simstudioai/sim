@@ -221,7 +221,6 @@ import {
   ProspeoIcon,
   PulseIcon,
   QdrantIcon,
-  QualysIcon,
   QuartrIcon,
   QuickBooksIcon,
   QuiverIcon,
@@ -14617,75 +14616,6 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'support',
       tags: ['support', 'vector-search', 'automation'],
       alsoIntegrations: ['embeddings', 'zendesk'],
-    },
-  ],
-  qualys: [
-    {
-      icon: QualysIcon,
-      title: 'Nightly patch job triage',
-      prompt:
-        'Create a scheduled workflow that runs after the patch window, lists the Qualys patch jobs that ran, reads the per-device results of each job, and has an agent summarize which devices failed which patches and why, posted to a Slack channel.',
-      modules: ['scheduled', 'agent', 'workflows'],
-      category: 'operations',
-      tags: ['monitoring', 'reporting'],
-      alsoIntegrations: ['slack'],
-    },
-    {
-      icon: QualysIcon,
-      title: 'Known exploited vulnerability watch',
-      prompt:
-        'Build a scheduled workflow that lists Qualys host detections updated in the last day with severity 4 to 5, keeps those flagged in the CISA Known Exploited Vulnerabilities catalog, finds the patch for each with remediation insights, and writes the result to a table.',
-      modules: ['scheduled', 'tables', 'workflows'],
-      category: 'engineering',
-      tags: ['monitoring', 'security'],
-    },
-    {
-      icon: QualysIcon,
-      title: 'End-of-life asset report',
-      prompt:
-        'Create a scheduled workflow that searches Qualys asset inventory for devices whose operating system has reached end of life or end of support, groups them by operating system and owner, and emails a monthly report.',
-      modules: ['scheduled', 'agent', 'workflows'],
-      category: 'operations',
-      tags: ['reporting', 'security'],
-      alsoIntegrations: ['gmail'],
-    },
-    {
-      icon: QualysIcon,
-      title: 'Zero-day response by QID',
-      prompt:
-        'Build a workflow that takes the QIDs Qualys published for a new critical vulnerability, lists every host where they are detected, finds the patch that fixes each with remediation insights, and posts the affected hosts and patches to a Slack channel.',
-      modules: ['agent', 'workflows'],
-      category: 'engineering',
-      tags: ['security', 'incident-response'],
-      alsoIntegrations: ['slack'],
-    },
-    {
-      icon: QualysIcon,
-      title: 'Weekly patch compliance summary',
-      prompt:
-        "Create a scheduled workflow that runs every Monday, lists the Qualys patch jobs completed in the last week, reads each run's per-device results, and emails a summary of success and failure counts per job with the devices that still need attention.",
-      modules: ['scheduled', 'agent', 'workflows'],
-      category: 'operations',
-      tags: ['reporting', 'monitoring'],
-      alsoIntegrations: ['gmail'],
-    },
-    {
-      icon: QualysIcon,
-      title: 'CVE risk ranking',
-      prompt:
-        "Build a workflow that reads a list of CVEs from a table, gets each one's Qualys Vulnerability Score with CVSS, EPSS and the CISA Known Exploited Vulnerabilities flag, and writes the CVEs back ranked by risk.",
-      modules: ['tables', 'workflows'],
-      category: 'engineering',
-      tags: ['security', 'reporting'],
-    },
-    {
-      icon: QualysIcon,
-      title: 'Quiet Cloud Agent check',
-      prompt:
-        'Create a scheduled workflow that lists Qualys hosts each week, finds those whose Cloud Agent has not reported activity in the last 14 days, and adds them to a table for the IT team to follow up.',
-      modules: ['scheduled', 'tables', 'workflows'],
-      category: 'operations',
-      tags: ['monitoring'],
     },
   ],
   quartr: [

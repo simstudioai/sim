@@ -1,12 +1,6 @@
+import { DUO_PASSCODE_OUTPUTS } from '@/tools/duo/records'
 import type { DuoVerifyPasscodeParams } from '@/tools/duo/types'
-import {
-  DUO_AUTH_PARAMS,
-  DUO_OAUTH,
-  DUO_PASSCODE_OUTPUTS,
-  duoOptionalText,
-  duoPerson,
-  duoText,
-} from '@/tools/duo/utils'
+import { DUO_AUTH_PARAMS, DUO_OAUTH, duoOptionalText, duoPerson, duoText } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { InternalToolConfig, ToolResponse } from '@/tools/types'
 

@@ -13,9 +13,9 @@ import {
   jumpcloudHeaders,
   jumpcloudInsightsEventsUrl,
   jumpcloudInteger,
-  jumpcloudList,
   parseJumpCloudJson,
 } from '@/tools/jumpcloud/utils'
+import { splitList } from '@/tools/shared/list'
 import type { ToolConfig } from '@/tools/types'
 
 /** Sim's page size: Directory Insights allows up to 10,000 rows, which would swamp a workflow. */
@@ -110,7 +110,7 @@ export const jumpcloudQueryEventsTool: ToolConfig<
     method: 'POST',
     headers: jumpcloudHeaders,
     body: (params) => {
-      const service = jumpcloudList(params.services)
+      const service = splitList(params.services)
       if (service.length === 0) throw new Error('Give at least one service, such as all')
       const startTime = jumpcloudDateTime(params.startTime, 'Start time')
       if (!startTime) throw new Error('Start time is required')

@@ -1,5 +1,4 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowGetKnowledgeArticleParams,
   ServiceNowGetKnowledgeArticleResponse,
@@ -14,7 +13,6 @@ import {
   toRecordObject,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const getKnowledgeArticleTool: ToolConfig<
@@ -27,8 +25,7 @@ export const getKnowledgeArticleTool: ToolConfig<
     'Retrieve the full content of a ServiceNow knowledge article by sys_id or KB number through the Knowledge Management API.',
   version: '1.0.0',
   effect: 'read',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

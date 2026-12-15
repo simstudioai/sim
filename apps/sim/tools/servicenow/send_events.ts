@@ -1,16 +1,10 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowSendEventsParams,
   ServiceNowSendEventsResponse,
 } from '@/tools/servicenow/types'
-import {
-  buildServiceNowHeaders,
-  isRecord,
-  normalizeInstanceUrl,
-  parseJsonParam,
-} from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
+import { buildServiceNowHeaders, isRecord, normalizeInstanceUrl } from '@/tools/servicenow/utils'
+import { parseJsonParam } from '@/tools/shared/json-param'
 import type { ToolConfig } from '@/tools/types'
 
 export const sendEventsTool: ToolConfig<ServiceNowSendEventsParams, ServiceNowSendEventsResponse> =
@@ -21,8 +15,7 @@ export const sendEventsTool: ToolConfig<ServiceNowSendEventsParams, ServiceNowSe
       'Push one or more monitoring events into Event Management (the em_event table) in a single call, where ServiceNow de-duplicates them into alerts and binds them to CIs by node. Requires the evt_mgmt_integration role. ServiceNow does not document the response body, so this returns only whether the call succeeded and its HTTP status.',
     version: '1.0.0',
     effect: 'write',
-    oauth: SERVICENOW_CREDENTIAL_OAUTH,
-    errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+    ...SERVICENOW_TOOL_BASE,
 
     params: {
       ...authParams,

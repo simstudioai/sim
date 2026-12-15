@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { QUALYS_KB_VULNERABILITY_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type {
   QualysGetKbVulnerabilitiesParams,
@@ -16,6 +17,7 @@ export const qualysGetKbVulnerabilitiesTool: InternalToolConfig<
     'Look up QIDs in the Qualys KnowledgeBase: title, severity, CVEs, CVSS, whether a patch exists, and whether the QID is in the CISA Known Exploited Vulnerabilities catalog.',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

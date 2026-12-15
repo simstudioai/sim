@@ -1,5 +1,4 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowSubmitCartParams,
   ServiceNowSubmitCartResponse,
@@ -11,7 +10,6 @@ import {
   readString,
   toRecordObject,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const submitCartTool: ToolConfig<ServiceNowSubmitCartParams, ServiceNowSubmitCartResponse> =
@@ -22,8 +20,7 @@ export const submitCartTool: ToolConfig<ServiceNowSubmitCartParams, ServiceNowSu
       "Submit the authenticated user's ServiceNow cart as an order, turning every item in it into one request, and return the request number and sys_id. On an instance using two-step checkout, call this after Check Out ServiceNow Cart to place the order. ordered is false when no request came back. Fails if the cart is empty.",
     version: '1.0.0',
     effect: 'write',
-    oauth: SERVICENOW_CREDENTIAL_OAUTH,
-    errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+    ...SERVICENOW_TOOL_BASE,
 
     params: {
       ...authParams,

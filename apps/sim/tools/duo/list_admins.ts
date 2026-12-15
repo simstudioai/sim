@@ -1,13 +1,7 @@
-import { DUO_ADMIN_PROPERTIES, mapDuoAdmin } from '@/tools/duo/records'
+import { DUO_ADMIN_PROPERTIES, DUO_PAGE_OUTPUTS, mapDuoAdmin } from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoListAdminsParams } from '@/tools/duo/types'
-import {
-  DUO_AUTH_PARAMS,
-  DUO_OAUTH,
-  DUO_PAGE_OUTPUTS,
-  duoPaging,
-  readDuoPage,
-} from '@/tools/duo/utils'
+import { DUO_AUTH_PARAMS, DUO_OAUTH, duoPaging, readDuoPage } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 

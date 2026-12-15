@@ -2,9 +2,10 @@ import { toArray, toRecord } from '@sim/utils/object'
 import { UserFailure } from '@/lib/core/errors/user-failure'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { MAX_JSON_API_RESPONSE_BYTES } from '@/lib/core/security/input-validation.server'
-import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
+import { consumeOrCancelBody } from '@/lib/core/utils/stream-limits'
+import { readProviderJson } from '@/lib/internal/tool-operations/provider-response'
 import type { InternalToolOperationImplementation } from '@/lib/internal/tool-operations/types'
-import { ErrorExtractorId, extractErrorMessage } from '@/tools/error-extractors'
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   JumpCloudDeviceActionParams,
   JumpCloudDeviceActionResponse,
@@ -22,23 +23,14 @@ const PIN_ACTIONS: ReadonlySet<JumpCloudDeviceAction> = new Set(['lock', 'erase'
 
 const SIX_DIGITS = /^[0-9]{6}$/
 
-async function readJumpCloudBody(response: Response): Promise<unknown> {
-  const text = await readResponseTextWithLimit(response, {
-    maxBytes: MAX_JSON_API_RESPONSE_BYTES,
+function readJumpCloudBody(response: Response, signal?: AbortSignal): Promise<unknown> {
+  return readProviderJson(response, {
     label: 'JumpCloud response',
+    maxBytes: MAX_JSON_API_RESPONSE_BYTES,
+    errorMessage: ErrorExtractorId.STANDARD_MESSAGE,
+    signal,
+    exposeFailure: true,
   })
-  let data: unknown = text
-  try {
-    data = JSON.parse(text)
-  } catch {}
-  if (!response.ok) {
-    const failure = { status: response.status, statusText: response.statusText, data }
-    throw Object.assign(
-      new Error(extractErrorMessage(failure, ErrorExtractorId.STANDARD_MESSAGE)),
-      failure
-    )
-  }
-  return data
 }
 
 function actionVerb(action: JumpCloudDeviceAction): string {
@@ -73,7 +65,9 @@ async function appleMdmActionUrl(
   }
   // JumpCloud supports one Apple MDM configuration per organization.
   const configurations = await outboundFetch(jumpcloudV2Url(params, '/applemdms'), request)
-  const appleMdmId = toRecord(toArray(await readJumpCloudBody(configurations))[0]).id
+  const appleMdmId = toRecord(
+    toArray(await readJumpCloudBody(configurations, request.signal ?? undefined))[0]
+  ).id
   if (typeof appleMdmId !== 'string' || !appleMdmId) {
     throw new UserFailure('Apple MDM is not set up in this JumpCloud organization')
   }
@@ -102,7 +96,7 @@ export function runJumpCloudDeviceAction(
       jumpcloudV1Url(params, path, { fields: 'osFamily mdm' }),
       request
     )
-    const device = toRecord(await readJumpCloudBody(response))
+    const device = toRecord(await readJumpCloudBody(response, signal))
     const reported = typeof device.osFamily === 'string' ? device.osFamily.trim() : ''
     const osFamily = reported.toLowerCase()
 
@@ -123,9 +117,9 @@ export function runJumpCloudDeviceAction(
     }
 
     const sent = await outboundFetch(url, { ...request, method: 'POST', body })
-    if (!sent.ok) await readJumpCloudBody(sent)
+    if (!sent.ok) await readJumpCloudBody(sent, signal)
     // Accepted: a body that fails to read must not report a sent action as failed.
-    await sent.body?.cancel().catch(() => undefined)
+    await consumeOrCancelBody(sent)
     return { success: true, output: { deviceId: params.deviceId.trim(), success: true } }
   }
 }

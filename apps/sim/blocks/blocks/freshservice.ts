@@ -9,39 +9,6 @@ import {
 } from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
 
-const NUMBER_FIELDS = [
-  'requesterId',
-  'status',
-  'priority',
-  'urgency',
-  'impact',
-  'source',
-  'groupId',
-  'responderId',
-  'departmentId',
-  'workspaceId',
-  'userId',
-  'notifyBefore',
-  'agentId',
-  'quantity',
-  'stage',
-  'categoryId',
-  'approverId',
-  'delegateeId',
-  'level',
-  'approvalType',
-  'assetTypeId',
-  'locationId',
-  'reportingManagerId',
-  'risk',
-  'changeType',
-  'releaseType',
-  'articleType',
-  'initiatorId',
-  'page',
-  'perPage',
-] as const
-
 const BOOLEAN_FIELDS = [
   'private',
   'bypassMandatory',
@@ -2675,10 +2642,6 @@ Return ONLY the query.`,
           files: attachments(params.files),
         }
         for (const name of BOOLEAN_FIELDS) fields[name] = parseOptionalBooleanInput(params[name])
-        for (const name of NUMBER_FIELDS) {
-          const value = fields[name]
-          if (typeof value === 'string' && /^\d+$/.test(value.trim())) fields[name] = Number(value)
-        }
         return fields
       },
     },

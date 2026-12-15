@@ -67,12 +67,9 @@ describe('BambooHR code exchange', () => {
 describe('BambooHR token refresh', () => {
   it("refreshes at the connection's own company and keeps a rotated refresh token", async () => {
     mockFetch.mockResolvedValueOnce(Response.json({ ...TOKENS, refresh_token: 'rotated' }))
-    const result = await refreshOAuthToken(
-      'bamboohr',
-      'stored-refresh',
-      undefined,
-      'bamboohr:v1:acme:connection'
-    )
+    const result = await refreshOAuthToken('bamboohr', 'stored-refresh', {
+      providerAccountId: 'bamboohr:v1:acme:connection',
+    })
     expect(result).toMatchObject({ ok: true, accessToken: 'access', refreshToken: 'rotated' })
     expect(sentRequest()).toEqual({
       url: 'https://acme.bamboohr.com/token.php?request=token',
@@ -88,7 +85,9 @@ describe('BambooHR token refresh', () => {
   })
 
   it('sends nothing when the stored account does not name a company', async () => {
-    const result = await refreshOAuthToken('bamboohr', 'stored-refresh', undefined, 'evil.com')
+    const result = await refreshOAuthToken('bamboohr', 'stored-refresh', {
+      providerAccountId: 'evil.com',
+    })
     expect(result.ok).toBe(false)
     expect(mockFetch).not.toHaveBeenCalled()
   })

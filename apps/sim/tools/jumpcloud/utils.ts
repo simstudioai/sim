@@ -10,6 +10,7 @@ import type {
   JumpCloudUserIdParams,
 } from '@/tools/jumpcloud/types'
 import { defineCredentialRegions } from '@/tools/shared/credential-regions'
+import { readListEntries, splitList } from '@/tools/shared/list'
 import type { OutputProperty, ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -188,12 +189,6 @@ export function parseJumpCloudJson(value: unknown, name: string): unknown {
   return parsed
 }
 
-/** Splits a comma-separated list (or takes an array), dropping empty entries. */
-export function jumpcloudList(value: unknown): string[] {
-  const items = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : []
-  return items.map((item) => String(item).trim()).filter(Boolean)
-}
-
 /**
  * The body of a v1 `/search/*` request: an exact-match `filter` and/or a partial-text
  * `searchFilter` over the named fields.
@@ -207,7 +202,7 @@ export function jumpcloudSearchBody(
   if (filter !== undefined) body.filter = filter
   const searchTerm = typeof params.searchTerm === 'string' ? params.searchTerm.trim() : ''
   if (searchTerm) {
-    const fields = jumpcloudList(params.searchFields)
+    const fields = splitList(params.searchFields)
     body.searchFilter = {
       searchTerm,
       fields: fields.length > 0 ? fields : defaultSearchFields,
@@ -591,11 +586,7 @@ export function jumpcloudRequiredId(value: unknown, name: string): string {
  * JumpCloud runs a command sent without a device list on every device bound to it.
  */
 export function jumpcloudDeviceIds(value: unknown): string[] {
-  const list =
-    typeof value === 'string' && value.trim().startsWith('[')
-      ? parseJumpCloudJson(value.trim(), 'Device IDs')
-      : value
-  const deviceIds = [...new Set(jumpcloudList(list))]
+  const deviceIds = [...new Set(splitList(readListEntries(value, 'Device IDs must be valid JSON')))]
   if (deviceIds.length === 0) {
     throw new Error('List at least one device ID; the command is never sent without one')
   }

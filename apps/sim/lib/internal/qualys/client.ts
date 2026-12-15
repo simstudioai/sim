@@ -153,8 +153,17 @@ function providerMessage(body: string): { message?: string; code?: string } {
   return {}
 }
 
+/**
+ * Qualys documents Bearer access to the `/api/` (VMDR) endpoints only for API-client tokens, while
+ * a username-and-password token works for Patch Management and asset inventory, so a VMDR refusal
+ * names that before anything else.
+ */
+const VMDR_TOKEN_REFUSED =
+  'Qualys rejected the token for vulnerability and host reads. These APIs accept tokens from a Qualys API client; credentials connected with a username and password work only for Patch Management and asset inventory. Reconnect with an API client to use these tools.'
+
 /** What a refusal means for the family, in the terms of the Qualys user setup it depends on. */
 function refusalHint(status: number, service: QualysService): string {
+  if (service === 'vmdr' && status === 401) return VMDR_TOKEN_REFUSED
   if (status === 401) return 'Qualys did not accept the credential. Check it in Sim and reconnect.'
   if (status !== 403) return ''
   switch (service) {
@@ -163,7 +172,7 @@ function refusalHint(status: number, service: QualysService): string {
     case 'csam':
       return 'The Qualys user needs "App API Enabled" in CSAM and the Asset Inventory module.'
     case 'vmdr':
-      return 'The Qualys user needs API access to this module; some APIs, such as the KnowledgeBase, must be enabled for the subscription by Qualys Support.'
+      return `${VMDR_TOKEN_REFUSED} With an API client, the Qualys user needs API access to this module; some APIs, such as the KnowledgeBase, must be enabled for the subscription by Qualys Support.`
   }
 }
 

@@ -1,7 +1,6 @@
 import { toNumberOrNull } from '@sim/utils/coerce'
 import { isReadRequest } from '@/lib/core/utils/http-methods'
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import { REST_METHODS, restRequestHeaders, withRestHeaders } from '@/tools/servicenow/rest_request'
 import type { ServiceNowBatchParams, ServiceNowBatchResponse } from '@/tools/servicenow/types'
 import {
@@ -9,12 +8,11 @@ import {
   checkInstanceApiPath,
   isRecord,
   normalizeInstanceUrl,
-  parseJsonParam,
   parseServiceNowResponse,
   readRecordArray,
   readString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
+import { parseJsonParam } from '@/tools/shared/json-param'
 import type { ToolConfig } from '@/tools/types'
 
 /** Requests per batch. ServiceNow ends a batch after 30 seconds and returns the rest unserviced. */
@@ -70,8 +68,7 @@ export const batchTool: ToolConfig<ServiceNowBatchParams, ServiceNowBatchRespons
     'Send several ServiceNow REST requests in one call with the Batch API. Each runs with its own access checks; requests not reached in 30 seconds come back as unserviced.',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

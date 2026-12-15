@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { QUALYS_CVE_SCORE_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type { QualysGetCveScoresParams, QualysGetCveScoresResponse } from '@/tools/qualys/types'
 import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
@@ -13,6 +14,7 @@ export const qualysGetCveScoresTool: InternalToolConfig<
     'Get the Qualys Vulnerability Score (QVS) for CVEs, with CVSS, EPSS, exploit maturity, threat actors and the CISA Known Exploited Vulnerabilities flag.',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

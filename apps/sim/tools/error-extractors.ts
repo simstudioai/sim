@@ -19,7 +19,7 @@
  * 2. Add the ID to ErrorExtractorId constant at the bottom of this file
  */
 
-import { isRecordLike, toArray, toRecord } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import { formatAutodeskError, redactAutodeskData } from '@/tools/autodesk/shared'
 import { describeBambooHRError } from '@/tools/bamboohr/errors'
@@ -31,6 +31,7 @@ import {
   explainGoogleCalendarOwnerError,
 } from '@/tools/google_calendar/errors'
 import { describeIruError } from '@/tools/iru/errors'
+import { describeJamfError } from '@/tools/jamf/errors'
 import { formatExcelGraphError, parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
 import { describeOneNoteError } from '@/tools/microsoft_onenote/utils'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
@@ -69,12 +70,6 @@ interface ErrorExtractorConfig {
 }
 
 const CODA_MAX_VALIDATION_MESSAGES = 5
-const JAMF_STATUS_MEANINGS: Partial<Record<number, string>> = {
-  401: 'Jamf Pro rejected the access token. Check that the API client is enabled',
-  403: "Jamf Pro refused the request. The API client's role is missing a privilege this operation needs",
-  404: 'Jamf Pro found nothing at that ID, or the server is too old for this operation (computer inventory needs Jamf Pro 11.32 or later)',
-  409: 'Jamf Pro reported a conflict with an existing record',
-}
 const HELPSCOUT_MAX_FIELD_ERRORS = 5
 /** Caps a plain-text or HTML error body (a proxy or gateway page) so it is not dumped whole. */
 const TAVILY_MAX_TEXT_ERROR_LENGTH = 500
@@ -351,21 +346,7 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
       'Jamf Pro API errors ({ httpStatus, errors: [{ code, field, description }] }). The Classic API answers with HTML, which is replaced with what the status means.',
     examples: ['Jamf Pro'],
     explicitOnly: true,
-    extract: (errorInfo) => {
-      const errors = toRecord(errorInfo?.data).errors
-      const detail = toArray(errors)
-        .map((entry) => {
-          const { field, description, code } = toRecord(entry)
-          const text = typeof description === 'string' && description ? description : code
-          if (typeof text !== 'string' || !text) return ''
-          return typeof field === 'string' && field ? `${field}: ${text}` : text
-        })
-        .filter(Boolean)
-        .join('; ')
-      const meaning = errorInfo?.status ? JAMF_STATUS_MEANINGS[errorInfo.status] : undefined
-      if (meaning) return detail ? `${meaning} (${detail})` : meaning
-      return detail || undefined
-    },
+    extract: (errorInfo) => describeJamfError(errorInfo?.status, errorInfo?.data),
     redactData: (errorInfo) => (typeof errorInfo?.data === 'string' ? undefined : errorInfo?.data),
   },
   {

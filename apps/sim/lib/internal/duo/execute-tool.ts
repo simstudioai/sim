@@ -7,24 +7,29 @@ import {
   duoPasscodeSchema,
   duoPromptSchema,
 } from '@/lib/internal/duo/operations'
-import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
+import { executeToolOperationImplementation } from '@/lib/internal/tool-operations/execute'
+import type {
+  InternalToolOperationCall,
+  InternalToolOperationHandler,
+  InternalToolOperationImplementation,
+} from '@/lib/internal/tool-operations/types'
 
-async function runDuoTool(toolId: string, input: unknown, signal?: AbortSignal) {
-  switch (toolId) {
-    case 'duo_send_push':
-      return confirmPerson(duoPromptSchema.parse(input), signal)
-    case 'duo_verify_passcode':
-      return checkPasscode(duoPasscodeSchema.parse(input), signal)
-    default:
-      throw new Error(`Unsupported Duo tool: ${toolId}`)
-  }
-}
+type DuoOperation = InternalToolOperationImplementation<Record<string, unknown>>
 
-export const executeDuoTool: InternalToolOperationHandler = async (request) => {
-  request.signal?.throwIfAborted()
+const sendPush: DuoOperation = async (input, signal) => ({
+  success: true,
+  output: await confirmPerson(duoPromptSchema.parse(input), signal),
+})
+
+const verifyPasscode: DuoOperation = async (input, signal) => ({
+  success: true,
+  output: await checkPasscode(duoPasscodeSchema.parse(input), signal),
+})
+
+/** Duo's own failures keep Duo's status; anything the input schema refuses is a 400. */
+async function runDuoOperation(operation: DuoOperation, request: InternalToolOperationCall) {
   try {
-    const output = await runDuoTool(request.toolId, request.input, request.signal)
-    return Response.json({ success: true, output })
+    return await executeToolOperationImplementation(operation, request)
   } catch (error) {
     request.signal?.throwIfAborted()
     if (error instanceof z.ZodError) {
@@ -37,5 +42,19 @@ export const executeDuoTool: InternalToolOperationHandler = async (request) => {
       { success: false, error: getErrorMessage(error, 'Duo request failed') },
       { status: error instanceof DuoOperationError ? error.status : 500 }
     )
+  }
+}
+
+export const executeDuoTool: InternalToolOperationHandler = async (request) => {
+  switch (request.toolId) {
+    case 'duo_send_push':
+      return runDuoOperation(sendPush, request)
+    case 'duo_verify_passcode':
+      return runDuoOperation(verifyPasscode, request)
+    default:
+      return Response.json(
+        { success: false, error: `Unsupported Duo tool: ${request.toolId}` },
+        { status: 500 }
+      )
   }
 }

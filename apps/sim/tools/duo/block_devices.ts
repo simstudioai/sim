@@ -1,13 +1,8 @@
 import { toRecord } from '@sim/utils/object'
+import { requireDuoId } from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoBlockDevicesParams } from '@/tools/duo/types'
-import {
-  DUO_AUTH_PARAMS,
-  DUO_OAUTH,
-  duoList,
-  readDuoResponse,
-  requireDuoId,
-} from '@/tools/duo/utils'
+import { DUO_AUTH_PARAMS, DUO_OAUTH, duoList, readDuoResponse } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 

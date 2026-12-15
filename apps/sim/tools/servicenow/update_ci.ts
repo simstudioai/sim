@@ -1,4 +1,3 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   buildCiUrl,
   ciClassParam,
@@ -7,10 +6,9 @@ import {
   requireCiSource,
   transformCiResponse,
 } from '@/tools/servicenow/create_ci'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type { ServiceNowCiResponse, ServiceNowUpdateCiParams } from '@/tools/servicenow/types'
 import { buildServiceNowHeaders, parseJsonObjectParam } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const updateCiTool: ToolConfig<ServiceNowUpdateCiParams, ServiceNowCiResponse> = {
@@ -20,8 +18,7 @@ export const updateCiTool: ToolConfig<ServiceNowUpdateCiParams, ServiceNowCiResp
     'Update attributes on an existing configuration item through the CMDB Instance API (PATCH). Only the attributes you pass change; relations are not created, updated, or deleted.',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

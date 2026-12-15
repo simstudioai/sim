@@ -1,5 +1,4 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowListCatalogCategoriesParams,
   ServiceNowListCatalogCategoriesResponse,
@@ -12,7 +11,6 @@ import {
   toRecordArray,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -26,8 +24,7 @@ export const listCatalogCategoriesTool: ToolConfig<
     'List the categories of a ServiceNow service catalog, with each category item count and subcategories. Pass a category sys_id to List ServiceNow Catalog Items to browse it.',
   version: '1.0.0',
   effect: 'read',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

@@ -16,11 +16,11 @@ import {
   nextOffset,
   optionalNumber,
   pageResults,
-  splitList,
   userApiHeaders,
   withQuery,
 } from '@/tools/autodesk_forma/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
+import { splitList } from '@/tools/shared/list'
 import type { ToolConfig } from '@/tools/types'
 
 const RFI_TYPE_STATUSES = ['active', 'inactive', 'hidden']

@@ -10,16 +10,13 @@ import {
   bambooHRId,
   bambooHRUrl,
 } from '@/tools/bamboohr/utils'
+import { contentDispositionFileName } from '@/tools/shared/headers'
 import type { ToolConfig } from '@/tools/types'
 
 /** The original name in a `Content-Disposition` header, without any path, or a generic one. */
 function fileNameFrom(contentDisposition: string | null): string {
-  const raw = contentDisposition?.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)/i)?.[1] ?? ''
-  let decoded = raw
-  try {
-    decoded = decodeURIComponent(raw)
-  } catch {}
-  return decoded.split(/[\\/]/).pop()?.trim() || 'file'
+  const name = contentDispositionFileName(contentDisposition) ?? ''
+  return name.split(/[\\/]/).pop()?.trim() || 'file'
 }
 
 export const bamboohrGetEmployeeFileTool: ToolConfig<

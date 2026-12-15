@@ -1,5 +1,4 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowListChangeModelsParams,
   ServiceNowListChangeModelsResponse,
@@ -12,7 +11,6 @@ import {
   toRecordArray,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const listChangeModelsTool: ToolConfig<
@@ -25,8 +23,7 @@ export const listChangeModelsTool: ToolConfig<
     'List the change models (chg_model) on a ServiceNow instance, via the Change Management API, to find the model that best fits a change request before creating it.',
   version: '1.0.0',
   effect: 'read',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

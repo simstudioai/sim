@@ -1,9 +1,8 @@
-import { DUO_AUTH_LOG_PROPERTIES, mapDuoAuthLog } from '@/tools/duo/records'
+import { DUO_AUTH_LOG_PROPERTIES, DUO_LOG_PAGE_OUTPUTS, mapDuoAuthLog } from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoGetAuthenticationLogsParams } from '@/tools/duo/types'
 import {
   DUO_AUTH_PARAMS,
-  DUO_LOG_PAGE_OUTPUTS,
   DUO_OAUTH,
   duoInteger,
   duoLogWindow,

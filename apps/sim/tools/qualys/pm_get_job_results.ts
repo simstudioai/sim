@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   QUALYS_PM_DEVICE_RESULT_OUTPUT_PROPERTIES,
   qualysJobResultsOutputs,
@@ -13,9 +14,10 @@ export const qualysPmGetJobResultsTool: InternalToolConfig<
   id: 'qualys_pm_get_job_results',
   name: 'Qualys Get Patch Job Results',
   description:
-    'Get per-device results of a Qualys Patch Management job run, one page at a time: which patches installed, failed or were skipped on each device, with each status explained.',
+    'Get per-device results of a Qualys Patch Management job run, one page at a time: which patches installed, failed or were skipped on each device, with each status explained. Paging stops after 10,000 records in all; narrow the query to reach more.',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

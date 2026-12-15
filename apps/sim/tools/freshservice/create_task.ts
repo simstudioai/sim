@@ -1,5 +1,6 @@
 import { toRecord } from '@sim/utils/object'
 import { FRESHSERVICE_TASK_PROPERTIES } from '@/tools/freshservice/outputs'
+import { FRESHSERVICE_TASK_PARAMS, requireFreshserviceParams } from '@/tools/freshservice/params'
 import type {
   FreshserviceCreateTaskParams,
   FreshserviceTaskResponse,
@@ -42,54 +43,7 @@ export const freshserviceCreateTaskTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'ID of the record, such as 12 or INC-12',
     },
-    title: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Task title',
-    },
-    description: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Task description',
-    },
-    status: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: '1 open, 2 in progress, 3 completed',
-    },
-    dueDate: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'When it is due (ISO 8601)',
-    },
-    notifyBefore: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Seconds before the due date to send a reminder',
-    },
-    agentId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'User ID of the agent to assign',
-    },
-    groupId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'ID of the group to assign',
-    },
-    workspaceId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Workspace ID; the primary workspace when omitted',
-    },
+    ...requireFreshserviceParams(FRESHSERVICE_TASK_PARAMS, ['title']),
   },
   request: {
     ...FRESHSERVICE_WRITE,

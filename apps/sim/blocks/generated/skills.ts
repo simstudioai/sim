@@ -6171,55 +6171,6 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Fetch Points By ID\n\nLook up known points directly.\n\n## Steps\n1. Use the Fetch operation with the Qdrant URL, Collection, and API Key.\n2. Provide the IDs as a JSON array of the points to retrieve.\n3. Choose the Return Data option to control whether payloads and vectors are included.\n\n## Output\nThe requested points with their payloads (and vectors if requested), plus a note on any IDs that were not found.',
     },
   ],
-  qualys: [
-    {
-      name: 'triage-qualys-patch-job',
-      description:
-        'Read a Qualys patch job run and explain which devices failed which patches and why.',
-      content:
-        '# Triage a Qualys Patch Job\n\nTurn one patch job run into a list of failures and causes.\n\n## Steps\n1. Use List Patch Jobs to find the job, then List Patch Job Runs to pick the run (jobInstanceId).\n2. Use Get Patch Job Results with that run, paging until a page holds fewer rows than the page size. Each device has statusLabel, which explains its status, and failed, the IDs of its failed patches.\n3. Use Get Patch Details on the failed patch IDs for titles, KB numbers and reboot needs.\n4. When per-patch reasons are needed, use Create Job Progress Report once for the run, check List Reports until it is ready, then Download Report. Match the reason codes in the CSV against reasonCodes in the output.\n\n## Output\nReturn each failed device with its failed patches, the status meaning and, when the report was read, the failure reason.',
-    },
-    {
-      name: 'qualys-kev-exposure',
-      description:
-        'Find hosts exposed to vulnerabilities in the CISA Known Exploited Vulnerabilities catalog and the patches that fix them.',
-      content:
-        "# Known Exploited Vulnerability Exposure\n\nFind what attackers are known to use and where it is open.\n\n## Steps\n1. Use List Host Detections with Severities set to 4-5, following nextIdMin until truncated is false.\n2. Keep detections whose cisaVuln is true; cisaDueDate gives the CISA due date in epoch milliseconds.\n3. Use Get Remediation Insights with each detection's host assetId and qid to find the patch.\n4. Use Get Vulnerability Details on the QIDs for titles and CVEs.\n\n## Output\nReturn hosts and their known exploited vulnerabilities, ordered by CISA due date, each with the patch that fixes it.",
-    },
-    {
-      name: 'qualys-zero-day-response',
-      description:
-        'Find every host exposed to a newly announced vulnerability from the QIDs Qualys published for it, and the patch for each.',
-      content:
-        '# Zero-Day Response\n\nAnswer "where are we exposed?" for a new vulnerability.\n\n## Steps\n1. Start from the QIDs Qualys published for the vulnerability; this block cannot look QIDs up from a CVE.\n2. Use Get Vulnerability Details on those QIDs for the title, severity, CVEs and whether a patch exists.\n3. Use List Host Detections with those QIDs, following nextIdMin until truncated is false.\n4. Use Get Remediation Insights with each host\'s assetId and the qid to find the patch.\n\n## Output\nReturn the affected hosts with their operating system, the detection status, and the patch to deploy, or say that no patch exists yet.',
-    },
-    {
-      name: 'qualys-end-of-life-assets',
-      description:
-        'List devices whose operating system or hardware has reached end of life or end of support, from Qualys asset inventory.',
-      content:
-        '# End-of-Life Assets\n\nFind technology debt in the asset inventory.\n\n## Steps\n1. Use Search Assets with the filter [{"field":"operatingSystem.lifecycle.stage","operator":"CONTAINS","value":"EOL"}], passing lastSeenAssetId back until hasMore is false.\n2. Repeat with hardware.lifecycle.stage for hardware.\n3. Use Count Assets with the same filters for totals.\n\n## Output\nGroup the devices by operating system or hardware model, with the end-of-life and end-of-support dates for each. Lifecycle fields need a CyberSecurity Asset Management subscription.',
-    },
-    {
-      name: 'qualys-cve-risk-ranking',
-      description: 'Rank a list of CVEs by Qualys Vulnerability Score, EPSS and CISA KEV status.',
-      content:
-        '# Rank CVEs by Risk\n\nDecide which CVEs to fix first.\n\n## Steps\n1. Use Get CVE Scores with the CVEs, comma-separated.\n2. Put CVEs whose cisaVuln is true first, then order by QVS score, then by EPSS.\n\n## Output\nReturn the ranked CVEs with QVS, CVSS, EPSS, exploit maturity and the CISA due date when one exists.',
-    },
-    {
-      name: 'qualys-quiet-agents',
-      description: 'Find hosts whose Qualys Cloud Agent has stopped reporting.',
-      content:
-        '# Quiet Cloud Agents\n\nSpot devices that dropped out of patching and scanning.\n\n## Steps\n1. Use List Hosts, following nextIdMin until truncated is false.\n2. Keep hosts whose lastActivity is older than the window the user gives (default 14 days).\n\n## Output\nReturn the quiet hosts with DNS name, IP, operating system and last activity date, oldest first.',
-    },
-    {
-      name: 'qualys-mitigation-job-review',
-      description:
-        'Check how a Qualys mitigation job did on each device, for vulnerabilities fixed by configuration rather than a patch.',
-      content:
-        '# Review a Mitigation Job\n\nConfirm a mitigation reached the devices it targeted.\n\n## Steps\n1. Use List Mitigation Jobs to find the job and its ID.\n2. Use Get Mitigation Job Results with that ID, paging until a page holds fewer rows than the page size.\n\n## Output\nReturn the devices where the mitigation did not succeed, with their status, and the count that succeeded.',
-    },
-  ],
   quartr: [
     {
       name: 'summarize-earnings-call',

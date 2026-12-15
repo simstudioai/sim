@@ -1,5 +1,6 @@
 import { toRecord } from '@sim/utils/object'
 import { FRESHSERVICE_REQUESTER_PROPERTIES } from '@/tools/freshservice/outputs'
+import { FRESHSERVICE_REQUESTER_PARAMS } from '@/tools/freshservice/params'
 import type {
   FreshserviceRequesterResponse,
   FreshserviceUpdateRequesterParams,
@@ -39,90 +40,7 @@ export const freshserviceUpdateRequesterTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Requester ID',
     },
-    firstName: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'First name',
-    },
-    lastName: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Last name',
-    },
-    jobTitle: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Job title',
-    },
-    primaryEmail: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Email address',
-    },
-    secondaryEmails: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Comma-separated other email addresses',
-    },
-    workPhone: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Work phone number',
-    },
-    mobilePhone: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Mobile phone number',
-    },
-    departmentIds: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Comma-separated department IDs',
-    },
-    reportingManagerId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'User ID of their manager',
-    },
-    locationId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Location ID',
-    },
-    timeZone: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Time zone, such as Eastern Time (US & Canada)',
-    },
-    language: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Language code, such as en',
-    },
-    address: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Address',
-    },
-    customFields: {
-      type: 'json',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Custom field values by field name',
-    },
+    ...FRESHSERVICE_REQUESTER_PARAMS,
   },
   request: {
     ...FRESHSERVICE_WRITE,

@@ -3,10 +3,10 @@ import { z } from 'zod'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { describeDuoHttpFailure } from '@/tools/duo/failure'
+import { readAuthOutcome } from '@/tools/duo/records'
 import { prepareDuoRequest } from '@/tools/duo/request'
 import type { DuoAuthParams, DuoConfirmation, DuoPasscodeCheck } from '@/tools/duo/types'
 import { duoFields, readDuoRecord } from '@/tools/duo/utils'
-import { readAuthOutcome } from '@/tools/duo/verification'
 
 const MAX_RESPONSE_BYTES = 1024 * 1024
 const PREAUTH_TIMEOUT_MS = 15_000

@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { QUALYS_PM_JOB_DETAIL_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type { QualysGetJobParams, QualysGetJobResponse } from '@/tools/qualys/types'
 import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
@@ -10,6 +11,7 @@ export const qualysPmGetJobTool: InternalToolConfig<QualysGetJobParams, QualysGe
     'Get one Qualys Patch Management job: the devices and tags it targets, the patches it deploys and its schedule.',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

@@ -1,4 +1,5 @@
 import { filterUndefined, isRecordLike } from '@sim/utils/object'
+import { ErrorExtractorId, extractErrorMessage } from '@/tools/error-extractors'
 import { DEFAULT_DISPLAY_VALUE } from '@/tools/servicenow/constants'
 import type {
   ServiceNowAuthParams,
@@ -8,6 +9,7 @@ import type {
   ServiceNowRecord,
   ServiceNowWriteOptions,
 } from '@/tools/servicenow/types'
+import { parseJsonParam } from '@/tools/shared/json-param'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 /**
@@ -171,18 +173,21 @@ export async function parseServiceNowResponse(response: Response): Promise<Servi
   const data = (await response.json()) as ServiceNowEnvelope
 
   if (!response.ok) {
-    throw new Error(serviceNowErrorMessage(data))
+    throw new Error(serviceNowErrorMessage(response, data))
   }
 
   return data
 }
 
-/** Pulls the instance's own message out of a `{ error: { message, detail } }` body. */
-function serviceNowErrorMessage(data: unknown): string {
-  const error = (data as ServiceNowEnvelope)?.error ?? data
-  return typeof error === 'string'
-    ? error
-    : ((error as { message?: string })?.message ?? JSON.stringify(error))
+/**
+ * Formats a failed response's body exactly as the `servicenow-errors` extractor
+ * formats a failed tool call: `message: detail`.
+ */
+function serviceNowErrorMessage(response: Response, data: unknown): string {
+  return extractErrorMessage(
+    { status: response.status, statusText: response.statusText, data },
+    ErrorExtractorId.SERVICENOW_ERRORS
+  )
 }
 
 /**
@@ -208,7 +213,7 @@ export async function throwServiceNowError(response: Response): Promise<never> {
   } catch {
     throw new Error(body)
   }
-  throw new Error(serviceNowErrorMessage(parsed))
+  throw new Error(serviceNowErrorMessage(response, parsed))
 }
 
 /**
@@ -428,21 +433,6 @@ export function readListPaging(response: Response): ServiceNowListPaging {
   } catch {}
   if (offset && /^\d+$/.test(offset)) nextOffset = Number(offset)
   return { totalCount: total && /^\d+$/.test(total) ? Number(total) : null, nextOffset }
-}
-
-/**
- * A JSON tool param, given as a value or as its JSON text (a block code field). Blank means absent.
- * @throws a message naming the param, without quoting the value
- */
-export function parseJsonParam(value: unknown, name: string): unknown {
-  if (value === null) return undefined
-  if (typeof value !== 'string') return value
-  if (!value.trim()) return undefined
-  try {
-    return JSON.parse(value)
-  } catch {
-    throw new Error(`${name} must be valid JSON`)
-  }
 }
 
 /** {@link parseJsonParam} for a param that must be a JSON object. */

@@ -298,7 +298,6 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/prospeo.mdx',
   'integrations/pulse.mdx',
   'integrations/qdrant.mdx',
-  'integrations/qualys.mdx',
   'integrations/quartr.mdx',
   'integrations/quickbooks.mdx',
   'integrations/quiver.mdx',

@@ -1,5 +1,4 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type { ServiceNowGetEmailParams, ServiceNowGetEmailResponse } from '@/tools/servicenow/types'
 import {
   buildServiceNowHeaders,
@@ -10,7 +9,6 @@ import {
   toRecordObject,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -28,8 +26,7 @@ export const getEmailTool: ToolConfig<ServiceNowGetEmailParams, ServiceNowGetEma
     'Read an email record (sys_email) through the ServiceNow Email API: recipients, subject, body, and its delivery type and processing state. Use it with the id from Send ServiceNow Email to confirm the instance sent the message.',
   version: '1.0.0',
   effect: 'read',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

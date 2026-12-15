@@ -10,9 +10,8 @@ import {
   IRU_REDIRECT_POLICY,
   iruDevicePath,
   iruHeaders,
-  iruLimit,
-  iruOffset,
   iruUrl,
+  iruWholeNumber,
   readIruPage,
   textOrNull,
 } from '@/tools/iru/utils'
@@ -51,8 +50,8 @@ export const iruListDeviceCommandsTool: ToolConfig<
   request: {
     url: (params) =>
       iruUrl(params, iruDevicePath(params.deviceId, 'commands'), {
-        limit: iruLimit(params.limit, MAX_COMMANDS_PER_PAGE),
-        offset: iruOffset(params.offset),
+        limit: iruWholeNumber(params.limit, 'Limit', 1, MAX_COMMANDS_PER_PAGE),
+        offset: iruWholeNumber(params.offset, 'Offset', 0),
       }),
     method: 'GET',
     headers: iruHeaders,

@@ -1,34 +1,22 @@
 import { toRecord } from '@sim/utils/object'
 import { UserFailure } from '@/lib/core/errors/user-failure'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
-import { consumeOrCancelBody, readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
+import { consumeOrCancelBody } from '@/lib/core/utils/stream-limits'
+import { readProviderJson } from '@/lib/internal/tool-operations/provider-response'
 import type { InternalToolOperationImplementation } from '@/lib/internal/tool-operations/types'
-import { ErrorExtractorId, extractErrorMessage } from '@/tools/error-extractors'
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { IruDeviceActionResponse, IruLockDeviceParams } from '@/tools/iru/types'
 import { iruDevicePath, iruHeaders, iruUrl } from '@/tools/iru/utils'
 
 const MAX_RESPONSE_BYTES = 1024 * 1024
 
-async function readIruJson(response: Response, signal?: AbortSignal): Promise<unknown> {
-  const text = await readResponseTextWithLimit(response, {
-    maxBytes: MAX_RESPONSE_BYTES,
+function readIruJson(response: Response, signal?: AbortSignal): Promise<unknown> {
+  return readProviderJson(response, {
     label: 'Iru response',
+    maxBytes: MAX_RESPONSE_BYTES,
+    errorMessage: ErrorExtractorId.IRU_ERRORS,
     signal,
   })
-  try {
-    return JSON.parse(text)
-  } catch {
-    return text
-  }
-}
-
-async function throwIruError(response: Response, signal?: AbortSignal): Promise<never> {
-  const data = await readIruJson(response, signal)
-  const { status, statusText } = response
-  throw Object.assign(
-    new Error(extractErrorMessage({ status, statusText, data }, ErrorExtractorId.IRU_ERRORS)),
-    { status }
-  )
 }
 
 /**
@@ -59,7 +47,6 @@ export const executeIruLockDeviceOperation: InternalToolOperationImplementation<
     redirect: 'error',
     signal,
   })
-  if (!deviceResponse.ok) await throwIruError(deviceResponse, signal)
   assertLockIsSafe(toRecord(await readIruJson(deviceResponse, signal)))
 
   const lockResponse = await outboundFetch(
@@ -75,7 +62,7 @@ export const executeIruLockDeviceOperation: InternalToolOperationImplementation<
       signal,
     }
   )
-  if (!lockResponse.ok) await throwIruError(lockResponse, signal)
+  if (!lockResponse.ok) await readIruJson(lockResponse, signal)
   // A Mac's reply holds its unlock PIN, so it is discarded, never returned.
   await consumeOrCancelBody(lockResponse)
   return { success: true, output: { accepted: true } }

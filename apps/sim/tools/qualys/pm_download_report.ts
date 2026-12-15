@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { QUALYS_REASON_CODE_OUTPUT } from '@/tools/qualys/outputs'
 import type { QualysDownloadReportParams, QualysDownloadReportResponse } from '@/tools/qualys/types'
 import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
@@ -10,9 +11,10 @@ export const qualysPmDownloadReportTool: InternalToolConfig<
   id: 'qualys_pm_download_report',
   name: 'Qualys Download Report',
   description:
-    'Download a ready Qualys Patch Management report as a CSV file, with the table of patch failure reason codes it can contain.',
+    'Download a ready Qualys Patch Management report as a CSV file, with the table of patch failure reason codes it can contain. Qualys allows this call only 10 times an hour for the whole subscription, so call it once, several minutes after creating the report, never in a retry loop.',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

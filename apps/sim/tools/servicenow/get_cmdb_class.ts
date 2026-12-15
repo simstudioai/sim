@@ -1,6 +1,6 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
+import { normalizeStringArray } from '@/lib/core/utils/arrays'
 import { ciClassParam } from '@/tools/servicenow/create_ci'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowGetCmdbClassParams,
   ServiceNowGetCmdbClassResponse,
@@ -14,7 +14,6 @@ import {
   readString,
   toRecordObject,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -28,8 +27,7 @@ export const getCmdbClassTool: ToolConfig<
     'Read the metadata of a CMDB class through the CMDB Meta API: its fields (with type, label, and whether each is mandatory or read-only), parent and child classes, relationship rules, and identification rules. Use it to learn which attributes a CI of that class accepts.',
   version: '1.0.0',
   effect: 'read',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,
@@ -48,9 +46,7 @@ export const getCmdbClassTool: ToolConfig<
   transformResponse: async (response: Response) => {
     const data = await parseServiceNowResponse(response)
     const result = toRecordObject(data.result)
-    const children = Array.isArray(result.children)
-      ? result.children.filter((child): child is string => typeof child === 'string')
-      : []
+    const children = normalizeStringArray(result.children)
 
     return {
       success: true,

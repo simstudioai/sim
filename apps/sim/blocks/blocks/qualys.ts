@@ -1,5 +1,5 @@
 import { QualysIcon } from '@/components/icons'
-import type { BlockConfig, BlockMeta } from '@/blocks/types'
+import type { BlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { blockFieldOrToolArg, mapperOperation } from '@/blocks/utils'
 
@@ -53,10 +53,13 @@ export const QualysBlock: BlockConfig = {
   docsLink: 'https://docs.sim.ai/integrations/qualys',
   bgColor: '#FFFFFF',
   icon: QualysIcon,
+  preview: true,
   bestPractices: `
 - One call returns one page. Page Patch Management lists with pageNumber, host lists by passing nextIdMin back as idMin, and asset searches by passing lastSeenAssetId back.
+- Patch Management lists return at most 10,000 records in all; paging stops there, so narrow the query to reach the rest.
 - Patch Management covers Windows and Linux only. Macs appear in List Host Detections, List Hosts and the asset tools.
-- A device's patch failure reason codes appear only in a job progress report. Create Job Progress Report, wait until List Reports shows it ready, then Download Report; the download includes what each code means. Qualys documents a limit of 10 to 30 report requests an hour, so build one report per job run, not one per device.
+- List Host Detections, List Hosts, Get Vulnerability Details and Get CVE Scores need a credential connected with a Qualys API client; a username-and-password credential reads Patch Management and asset inventory only.
+- A device's patch failure reason codes appear only in a job progress report. Qualys allows each report call (Create Job Progress Report, List Reports and Download Report) only 10 times an hour for the whole subscription, and other users of the subscription share that budget. Create the report once per job run, wait several minutes (a Wait block in a workflow), then call Download Report once, or List Reports once to check it. Never poll List Reports or retry in a loop. The download includes what each reason code means.
 - A detection's cisaVuln flag, a KnowledgeBase entry's isCisaKev flag and a CVE score's cisaVuln flag all mean the CISA Known Exploited Vulnerabilities catalog lists it.
 - To find the patch for a detection, send its assetId and qid to Get Remediation Insights.
 `,
@@ -102,7 +105,7 @@ export const QualysBlock: BlockConfig = {
         list_host_detections: [
           'List host detections',
           { text: ', severity', field: 'severities' },
-          { text: ', QIDs', field: 'qids' },
+          { text: ', QIDs', field: 'detectionQids' },
           { text: ', tagged', field: 'tagNames' },
         ],
         list_hosts: ['List hosts', { text: ', tagged', field: 'tagNames' }],
@@ -184,10 +187,10 @@ export const QualysBlock: BlockConfig = {
       title: 'Platform',
       type: 'dropdown',
       options: [
-        { label: 'Windows', id: 'Windows' },
+        { label: 'Windows (default)', id: '' },
         { label: 'Linux', id: 'Linux' },
       ],
-      value: () => 'Windows',
+      value: () => '',
       condition: { field: 'operation', value: PLATFORM_OPERATIONS },
     },
     {
@@ -229,6 +232,7 @@ export const QualysBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'jobInstanceId from List Patch Job Runs (default: latest run)',
       condition: { field: 'operation', value: JOB_RUN_OPERATIONS },
+      mode: 'advanced',
     },
     {
       id: 'includeActionReport',
@@ -323,18 +327,26 @@ export const QualysBlock: BlockConfig = {
       title: 'QIDs',
       type: 'short-input',
       placeholder: 'Comma-separated QIDs or ranges (e.g., 105943,90000-90010)',
-      condition: { field: 'operation', value: ['list_host_detections', 'get_kb_vulnerabilities'] },
+      condition: { field: 'operation', value: 'get_kb_vulnerabilities' },
       required: { field: 'operation', value: 'get_kb_vulnerabilities' },
+    },
+    {
+      id: 'detectionQids',
+      title: 'QIDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated QIDs or ranges (e.g., 105943,90000-90010)',
+      condition: { field: 'operation', value: 'list_host_detections' },
+      mode: 'advanced',
     },
     {
       id: 'kbDetails',
       title: 'Details',
       type: 'dropdown',
       options: [
-        { label: 'Basic', id: 'Basic' },
+        { label: 'Basic (default)', id: '' },
         { label: 'All (adds diagnosis and solution)', id: 'All' },
       ],
-      value: () => 'Basic',
+      value: () => '',
       condition: { field: 'operation', value: 'get_kb_vulnerabilities' },
     },
     {
@@ -356,10 +368,10 @@ export const QualysBlock: BlockConfig = {
       title: 'Details',
       type: 'dropdown',
       options: [
-        { label: 'All (adds contributing factors)', id: 'All' },
+        { label: 'All, with contributing factors (default)', id: '' },
         { label: 'Basic (score only)', id: 'Basic' },
       ],
-      value: () => 'All',
+      value: () => '',
       condition: { field: 'operation', value: 'get_cve_scores' },
     },
     {
@@ -368,6 +380,7 @@ export const QualysBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'e.g., 4-5',
       condition: { field: 'operation', value: 'list_host_detections' },
+      mode: 'advanced',
     },
     {
       id: 'status',
@@ -397,16 +410,17 @@ export const QualysBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Comma-separated tag names',
       condition: { field: 'operation', value: VMDR_HOST_OPERATIONS },
+      mode: 'advanced',
     },
     {
       id: 'tagMatch',
       title: 'Tag Match',
       type: 'dropdown',
       options: [
-        { label: 'Any tag', id: 'any' },
+        { label: 'Any tag (default)', id: '' },
         { label: 'All tags', id: 'all' },
       ],
-      value: () => 'any',
+      value: () => '',
       condition: { field: 'operation', value: VMDR_HOST_OPERATIONS },
       mode: 'advanced',
     },
@@ -456,6 +470,7 @@ export const QualysBlock: BlockConfig = {
       language: 'json',
       placeholder: '[{"field": "operatingSystem.category1", "operator": "EQUALS", "value": "Mac"}]',
       condition: { field: 'operation', value: ASSET_FILTER_OPERATIONS },
+      mode: 'advanced',
       wandConfig: {
         enabled: true,
         prompt:
@@ -469,10 +484,10 @@ export const QualysBlock: BlockConfig = {
       title: 'Combine Filters',
       type: 'dropdown',
       options: [
-        { label: 'All filters (AND)', id: 'AND' },
+        { label: 'All filters, AND (default)', id: '' },
         { label: 'Any filter (OR)', id: 'OR' },
       ],
-      value: () => 'AND',
+      value: () => '',
       condition: { field: 'operation', value: ASSET_FILTER_OPERATIONS },
       mode: 'advanced',
     },
@@ -553,6 +568,8 @@ export const QualysBlock: BlockConfig = {
         switch (mapperOperation(params, context)) {
           case 'mtg_get_job_results':
             return { jobId: blockFieldOrToolArg(context, params.mitigationJobId, params.jobId) }
+          case 'list_host_detections':
+            return { qids: blockFieldOrToolArg(context, params.detectionQids, params.qids) }
           case 'get_kb_vulnerabilities':
             return { details: blockFieldOrToolArg(context, params.kbDetails, params.details) }
           case 'get_cve_scores':
@@ -579,6 +596,10 @@ export const QualysBlock: BlockConfig = {
     query: { type: 'string', description: 'QQL query' },
     havingQuery: { type: 'string', description: 'QQL query on related records' },
     qids: { type: 'string', description: 'Comma-separated QIDs or ranges' },
+    detectionQids: {
+      type: 'string',
+      description: 'Comma-separated QIDs or ranges to list detections for',
+    },
     kbDetails: { type: 'string', description: 'KnowledgeBase detail level (Basic or All)' },
     cves: { type: 'string', description: 'Comma-separated CVE IDs' },
     qvsDetails: { type: 'string', description: 'CVE score detail level (All or Basic)' },
@@ -778,126 +799,3 @@ export const QualysBlock: BlockConfig = {
     },
   },
 }
-
-export const QualysBlockMeta = {
-  tags: ['monitoring', 'automation'],
-  url: 'https://www.qualys.com',
-  templates: [
-    {
-      icon: QualysIcon,
-      title: 'Nightly patch job triage',
-      prompt:
-        'Create a scheduled workflow that runs after the patch window, lists the Qualys patch jobs that ran, reads the per-device results of each job, and has an agent summarize which devices failed which patches and why, posted to a Slack channel.',
-      modules: ['scheduled', 'agent', 'workflows'],
-      category: 'operations',
-      tags: ['monitoring', 'reporting'],
-      alsoIntegrations: ['slack'],
-    },
-    {
-      icon: QualysIcon,
-      title: 'Known exploited vulnerability watch',
-      prompt:
-        'Build a scheduled workflow that lists Qualys host detections updated in the last day with severity 4 to 5, keeps those flagged in the CISA Known Exploited Vulnerabilities catalog, finds the patch for each with remediation insights, and writes the result to a table.',
-      modules: ['scheduled', 'tables', 'workflows'],
-      category: 'engineering',
-      tags: ['monitoring', 'security'],
-    },
-    {
-      icon: QualysIcon,
-      title: 'End-of-life asset report',
-      prompt:
-        'Create a scheduled workflow that searches Qualys asset inventory for devices whose operating system has reached end of life or end of support, groups them by operating system and owner, and emails a monthly report.',
-      modules: ['scheduled', 'agent', 'workflows'],
-      category: 'operations',
-      tags: ['reporting', 'security'],
-      alsoIntegrations: ['gmail'],
-    },
-    {
-      icon: QualysIcon,
-      title: 'Zero-day response by QID',
-      prompt:
-        'Build a workflow that takes the QIDs Qualys published for a new critical vulnerability, lists every host where they are detected, finds the patch that fixes each with remediation insights, and posts the affected hosts and patches to a Slack channel.',
-      modules: ['agent', 'workflows'],
-      category: 'engineering',
-      tags: ['security', 'incident-response'],
-      alsoIntegrations: ['slack'],
-    },
-    {
-      icon: QualysIcon,
-      title: 'Weekly patch compliance summary',
-      prompt:
-        "Create a scheduled workflow that runs every Monday, lists the Qualys patch jobs completed in the last week, reads each run's per-device results, and emails a summary of success and failure counts per job with the devices that still need attention.",
-      modules: ['scheduled', 'agent', 'workflows'],
-      category: 'operations',
-      tags: ['reporting', 'monitoring'],
-      alsoIntegrations: ['gmail'],
-    },
-    {
-      icon: QualysIcon,
-      title: 'CVE risk ranking',
-      prompt:
-        "Build a workflow that reads a list of CVEs from a table, gets each one's Qualys Vulnerability Score with CVSS, EPSS and the CISA Known Exploited Vulnerabilities flag, and writes the CVEs back ranked by risk.",
-      modules: ['tables', 'workflows'],
-      category: 'engineering',
-      tags: ['security', 'reporting'],
-    },
-    {
-      icon: QualysIcon,
-      title: 'Quiet Cloud Agent check',
-      prompt:
-        'Create a scheduled workflow that lists Qualys hosts each week, finds those whose Cloud Agent has not reported activity in the last 14 days, and adds them to a table for the IT team to follow up.',
-      modules: ['scheduled', 'tables', 'workflows'],
-      category: 'operations',
-      tags: ['monitoring'],
-    },
-  ],
-  skills: [
-    {
-      name: 'triage-qualys-patch-job',
-      description:
-        'Read a Qualys patch job run and explain which devices failed which patches and why.',
-      content:
-        '# Triage a Qualys Patch Job\n\nTurn one patch job run into a list of failures and causes.\n\n## Steps\n1. Use List Patch Jobs to find the job, then List Patch Job Runs to pick the run (jobInstanceId).\n2. Use Get Patch Job Results with that run, paging until a page holds fewer rows than the page size. Each device has statusLabel, which explains its status, and failed, the IDs of its failed patches.\n3. Use Get Patch Details on the failed patch IDs for titles, KB numbers and reboot needs.\n4. When per-patch reasons are needed, use Create Job Progress Report once for the run, check List Reports until it is ready, then Download Report. Match the reason codes in the CSV against reasonCodes in the output.\n\n## Output\nReturn each failed device with its failed patches, the status meaning and, when the report was read, the failure reason.',
-    },
-    {
-      name: 'qualys-kev-exposure',
-      description:
-        'Find hosts exposed to vulnerabilities in the CISA Known Exploited Vulnerabilities catalog and the patches that fix them.',
-      content:
-        "# Known Exploited Vulnerability Exposure\n\nFind what attackers are known to use and where it is open.\n\n## Steps\n1. Use List Host Detections with Severities set to 4-5, following nextIdMin until truncated is false.\n2. Keep detections whose cisaVuln is true; cisaDueDate gives the CISA due date in epoch milliseconds.\n3. Use Get Remediation Insights with each detection's host assetId and qid to find the patch.\n4. Use Get Vulnerability Details on the QIDs for titles and CVEs.\n\n## Output\nReturn hosts and their known exploited vulnerabilities, ordered by CISA due date, each with the patch that fixes it.",
-    },
-    {
-      name: 'qualys-zero-day-response',
-      description:
-        'Find every host exposed to a newly announced vulnerability from the QIDs Qualys published for it, and the patch for each.',
-      content:
-        '# Zero-Day Response\n\nAnswer "where are we exposed?" for a new vulnerability.\n\n## Steps\n1. Start from the QIDs Qualys published for the vulnerability; this block cannot look QIDs up from a CVE.\n2. Use Get Vulnerability Details on those QIDs for the title, severity, CVEs and whether a patch exists.\n3. Use List Host Detections with those QIDs, following nextIdMin until truncated is false.\n4. Use Get Remediation Insights with each host\'s assetId and the qid to find the patch.\n\n## Output\nReturn the affected hosts with their operating system, the detection status, and the patch to deploy, or say that no patch exists yet.',
-    },
-    {
-      name: 'qualys-end-of-life-assets',
-      description:
-        'List devices whose operating system or hardware has reached end of life or end of support, from Qualys asset inventory.',
-      content:
-        '# End-of-Life Assets\n\nFind technology debt in the asset inventory.\n\n## Steps\n1. Use Search Assets with the filter [{"field":"operatingSystem.lifecycle.stage","operator":"CONTAINS","value":"EOL"}], passing lastSeenAssetId back until hasMore is false.\n2. Repeat with hardware.lifecycle.stage for hardware.\n3. Use Count Assets with the same filters for totals.\n\n## Output\nGroup the devices by operating system or hardware model, with the end-of-life and end-of-support dates for each. Lifecycle fields need a CyberSecurity Asset Management subscription.',
-    },
-    {
-      name: 'qualys-cve-risk-ranking',
-      description: 'Rank a list of CVEs by Qualys Vulnerability Score, EPSS and CISA KEV status.',
-      content:
-        '# Rank CVEs by Risk\n\nDecide which CVEs to fix first.\n\n## Steps\n1. Use Get CVE Scores with the CVEs, comma-separated.\n2. Put CVEs whose cisaVuln is true first, then order by QVS score, then by EPSS.\n\n## Output\nReturn the ranked CVEs with QVS, CVSS, EPSS, exploit maturity and the CISA due date when one exists.',
-    },
-    {
-      name: 'qualys-quiet-agents',
-      description: 'Find hosts whose Qualys Cloud Agent has stopped reporting.',
-      content:
-        '# Quiet Cloud Agents\n\nSpot devices that dropped out of patching and scanning.\n\n## Steps\n1. Use List Hosts, following nextIdMin until truncated is false.\n2. Keep hosts whose lastActivity is older than the window the user gives (default 14 days).\n\n## Output\nReturn the quiet hosts with DNS name, IP, operating system and last activity date, oldest first.',
-    },
-    {
-      name: 'qualys-mitigation-job-review',
-      description:
-        'Check how a Qualys mitigation job did on each device, for vulnerabilities fixed by configuration rather than a patch.',
-      content:
-        '# Review a Mitigation Job\n\nConfirm a mitigation reached the devices it targeted.\n\n## Steps\n1. Use List Mitigation Jobs to find the job and its ID.\n2. Use Get Mitigation Job Results with that ID, paging until a page holds fewer rows than the page size.\n\n## Output\nReturn the devices where the mitigation did not succeed, with their status, and the count that succeeded.',
-    },
-  ],
-} as const satisfies BlockMeta

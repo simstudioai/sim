@@ -1,5 +1,4 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowSubmitRecordProducerParams,
   ServiceNowSubmitRecordProducerResponse,
@@ -12,7 +11,6 @@ import {
   readString,
   toRecordObject,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -26,8 +24,7 @@ export const submitRecordProducerTool: ToolConfig<
     'Submit a ServiceNow record producer (a catalog item of type record_producer) with its variables, creating the record it produces, such as an incident. Returns the new record number, sys_id, and table.',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

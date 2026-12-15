@@ -1,5 +1,9 @@
 import { toRecord } from '@sim/utils/object'
 import { FRESHSERVICE_TIME_ENTRY_PROPERTIES } from '@/tools/freshservice/outputs'
+import {
+  FRESHSERVICE_TIME_ENTRY_PARAMS,
+  requireFreshserviceParams,
+} from '@/tools/freshservice/params'
 import type {
   FreshserviceCreateTimeEntryParams,
   FreshserviceTimeEntryResponse,
@@ -37,41 +41,14 @@ export const freshserviceCreateTimeEntryTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Ticket ID, such as 12 or INC-12',
     },
-    agentId: {
-      type: 'number',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'User ID of the agent the time belongs to',
-    },
-    timeSpent: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Time spent as hours and minutes, such as 01:30',
-    },
-    note: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'What the time was spent on',
-    },
+    ...requireFreshserviceParams(FRESHSERVICE_TIME_ENTRY_PARAMS, ['timeSpent']),
     billable: {
-      type: 'boolean',
-      required: false,
-      visibility: 'user-or-llm',
+      ...FRESHSERVICE_TIME_ENTRY_PARAMS.billable,
       description: 'Whether the time is billable (default true)',
     },
     executedAt: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
+      ...FRESHSERVICE_TIME_ENTRY_PARAMS.executedAt,
       description: 'When the work was done, in ISO 8601, no later than now (default now)',
-    },
-    taskId: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'ID of a task on the ticket assigned to the same agent',
     },
   },
   request: {

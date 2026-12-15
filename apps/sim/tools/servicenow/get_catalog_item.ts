@@ -1,5 +1,4 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowGetCatalogItemParams,
   ServiceNowGetCatalogItemResponse,
@@ -13,7 +12,6 @@ import {
   readString,
   toRecordObject,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -27,8 +25,7 @@ export const getCatalogItemTool: ToolConfig<
     'Retrieve one service catalog item, including the variables it asks for, through the Service Catalog API. Read the variables before ordering the item, adding it to the cart, or submitting it as a record producer.',
   version: '1.0.0',
   effect: 'read',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

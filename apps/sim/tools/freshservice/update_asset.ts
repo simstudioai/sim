@@ -1,5 +1,6 @@
 import { toRecord } from '@sim/utils/object'
 import { FRESHSERVICE_ASSET_PROPERTIES } from '@/tools/freshservice/outputs'
+import { FRESHSERVICE_ASSET_PARAMS } from '@/tools/freshservice/params'
 import type {
   FreshserviceAssetResponse,
   FreshserviceUpdateAssetParams,
@@ -38,85 +39,7 @@ export const freshserviceUpdateAssetTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Asset display ID, such as 12',
     },
-    name: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Asset name',
-    },
-    assetTypeId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Asset type ID, from List Asset Types',
-    },
-    assetTag: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Asset tag',
-    },
-    description: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Description',
-    },
-    impact: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'low, medium or high',
-    },
-    usageType: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'permanent or loaner',
-    },
-    userId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'User ID of the person using it',
-    },
-    agentId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'User ID of the agent managing it',
-    },
-    groupId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'ID of the group managing it',
-    },
-    departmentId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Department ID',
-    },
-    locationId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Location ID',
-    },
-    assignedOn: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'When it was assigned (ISO 8601)',
-    },
-    typeFields: {
-      type: 'json',
-      required: false,
-      visibility: 'user-or-llm',
-      description:
-        'Fields of its asset type, such as {"serial_number_25": "SN1"}, from List Asset Type Fields',
-    },
+    ...FRESHSERVICE_ASSET_PARAMS,
   },
   request: {
     ...FRESHSERVICE_WRITE,

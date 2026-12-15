@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   QualysCreateJobProgressReportParams,
   QualysCreateJobProgressReportResponse,
@@ -12,9 +13,10 @@ export const qualysPmCreateJobProgressReportTool: InternalToolConfig<
   id: 'qualys_pm_create_job_progress_report',
   name: 'Qualys Create Job Progress Report',
   description:
-    'Ask Qualys to build a CSV job progress report for a Patch Management job; it is the only place per-patch failure reason codes appear. Qualys documents a limit of 10 to 30 report requests an hour. Check List Reports until it is ready, then download it.',
+    'Ask Qualys to build a CSV job progress report for a Patch Management job; it is the only place per-patch failure reason codes appear. Qualys allows this call only 10 times an hour for the whole subscription. Call it once per job run, wait several minutes, then call Download Report once. Never poll or retry it in a loop.',
   version: '1.0.0',
   effect: 'write',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

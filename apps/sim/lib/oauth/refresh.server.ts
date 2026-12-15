@@ -900,19 +900,24 @@ async function refreshInstagramLongLivedToken(
   }
 }
 
+interface RefreshOAuthTokenOptions {
+  /** The connection's own OAuth client, for a provider whose client is per connection. */
+  clientOverride?: Pick<QuickBooksOAuthClientConfig, 'clientId' | 'clientSecret'>
+  /** The stored `account.accountId`, for a provider whose token endpoint is per tenant. */
+  providerAccountId?: string | null
+}
+
 /**
  * Exchanges a stored refresh token at its provider's token endpoint. The request
  * leaves through the current outbound scope, so an organization with a dedicated
  * egress gateway refreshes from its own static IPs. An unavailable egress route
  * throws its `OutboundRoutingError` rather than reporting a failed refresh, so it
- * is never read as the provider rejecting the token. `providerAccountId` is the stored
- * `account.accountId`, for a provider whose token endpoint is per tenant.
+ * is never read as the provider rejecting the token.
  */
 export async function refreshOAuthToken(
   providerId: string,
   refreshToken: string,
-  clientOverride?: Pick<QuickBooksOAuthClientConfig, 'clientId' | 'clientSecret'>,
-  providerAccountId?: string | null
+  { clientOverride, providerAccountId }: RefreshOAuthTokenOptions = {}
 ): Promise<RefreshTokenResult> {
   const exactSecrets = [refreshToken]
   try {

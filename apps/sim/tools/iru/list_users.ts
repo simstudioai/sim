@@ -9,9 +9,9 @@ import {
   IRU_REDIRECT_POLICY,
   IRU_USER_PROPERTIES,
   iruHeaders,
-  iruLimit,
   iruNextCursor,
   iruUrl,
+  iruWholeNumber,
   mapIruUser,
 } from '@/tools/iru/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -66,7 +66,7 @@ export const iruListUsersTool: ToolConfig<IruListUsersParams, IruListUsersRespon
         email: params.email,
         integration_id: params.integrationId,
         archived: toBooleanFromInput(params.archived),
-        sizePerPage: iruLimit(params.limit, MAX_USERS_PER_PAGE),
+        sizePerPage: iruWholeNumber(params.limit, 'Limit', 1, MAX_USERS_PER_PAGE),
         cursor: params.cursor,
       }),
     method: 'GET',

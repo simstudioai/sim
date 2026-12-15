@@ -3049,6 +3049,7 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     category: 'tools',
     bgColor: '#FFFFFF',
     icon: QualysIcon,
+    preview: true,
   },
   quartr: {
     type: 'quartr',

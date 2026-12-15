@@ -1,5 +1,4 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowCiRelationInput,
   ServiceNowCiResponse,
@@ -10,13 +9,12 @@ import {
   isRecord,
   normalizeInstanceUrl,
   parseJsonObjectParam,
-  parseJsonParam,
   parseServiceNowResponse,
   readRecord,
   readRecordArray,
   toRecordObject,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
+import { parseJsonParam } from '@/tools/shared/json-param'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -165,8 +163,7 @@ export const createCiTool: CiToolConfig = {
     'Create a single configuration item in a CMDB class through the CMDB Instance API, optionally with inbound and outbound relations. This writes the CMDB directly; use ServiceNow Identify and Reconcile CIs to match against identification rules first and avoid duplicates.',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

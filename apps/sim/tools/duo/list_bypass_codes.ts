@@ -1,14 +1,7 @@
+import { DUO_BYPASS_CODE_PROPERTIES, DUO_PAGE_OUTPUTS, mapDuoBypassCode } from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoListBypassCodesParams } from '@/tools/duo/types'
-import {
-  DUO_AUTH_PARAMS,
-  DUO_BYPASS_CODE_PROPERTIES,
-  DUO_OAUTH,
-  DUO_PAGE_OUTPUTS,
-  duoPaging,
-  mapDuoBypassCode,
-  readDuoPage,
-} from '@/tools/duo/utils'
+import { DUO_AUTH_PARAMS, DUO_OAUTH, duoPaging, readDuoPage } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 

@@ -1,6 +1,5 @@
 import { toNumberOrNull } from '@sim/utils/coerce'
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowGetChangeWorkerParams,
   ServiceNowGetChangeWorkerResponse,
@@ -14,7 +13,6 @@ import {
   readString,
   toRecordObject,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -87,8 +85,7 @@ export const getChangeWorkerTool: ToolConfig<
     'Read the status, messages, and results of a ServiceNow Change Management asynchronous worker, such as the one Add CIs to ServiceNow Change or Get ServiceNow Change Schedule starts. For a schedule worker, payload.spans lists the available time slots once the state is Complete.',
   version: '1.0.0',
   effect: 'read',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

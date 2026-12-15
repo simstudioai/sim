@@ -10,9 +10,8 @@ import {
   IRU_REDIRECT_POLICY,
   iruDevicePath,
   iruHeaders,
-  iruLimit,
-  iruOffset,
   iruUrl,
+  iruWholeNumber,
   readIruPage,
   textOrNull,
   withoutIruSecrets,
@@ -52,8 +51,8 @@ export const iruListDeviceActivityTool: ToolConfig<
   request: {
     url: (params) =>
       iruUrl(params, iruDevicePath(params.deviceId, 'activity'), {
-        limit: iruLimit(params.limit, MAX_ACTIVITY_PER_PAGE),
-        offset: iruOffset(params.offset),
+        limit: iruWholeNumber(params.limit, 'Limit', 1, MAX_ACTIVITY_PER_PAGE),
+        offset: iruWholeNumber(params.offset, 'Offset', 0),
       }),
     method: 'GET',
     headers: iruHeaders,

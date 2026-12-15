@@ -154,6 +154,14 @@ export function isProviderConfigFlagEnabled(value: unknown): boolean {
 }
 
 /**
+ * Whether a delivery's signed timestamp (epoch milliseconds) is within `toleranceMs` of now in
+ * either direction, so a captured delivery cannot be replayed later. NaN is never fresh.
+ */
+export function isWithinSkew(timestampMs: number, toleranceMs = 5 * 60 * 1000): boolean {
+  return Math.abs(Date.now() - timestampMs) <= toleranceMs
+}
+
+/**
  * Verify a bearer token or custom header token using timing-safe comparison.
  * Used by generic webhooks, Google Forms, and the default handler.
  */

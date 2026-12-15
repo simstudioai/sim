@@ -1,6 +1,5 @@
 import { isReadRequest } from '@/lib/core/utils/http-methods'
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowRestRequestParams,
   ServiceNowRestRequestResponse,
@@ -10,11 +9,15 @@ import {
   checkInstanceApiPath,
   normalizeInstanceUrl,
   parseJsonObjectParam,
-  parseJsonParam,
   readListPaging,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
+import { parseJsonParam } from '@/tools/shared/json-param'
 import type { HttpMethod, ToolConfig } from '@/tools/types'
+
+/** Whether `parseJsonParam` would find a body, without parsing it a second time. */
+function hasJsonBody(body: unknown): boolean {
+  return typeof body === 'string' ? body.trim() !== '' : body != null
+}
 
 /** Methods a REST or batch request can use. */
 export const REST_METHODS: ReadonlySet<string> = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
@@ -74,8 +77,7 @@ export const restRequestTool: ToolConfig<
     "Call any REST endpoint on the connected ServiceNow instance with the connection's credentials: a Table, CMDB or other built-in API, a scripted REST API, or a Workflow Studio REST trigger. The path must start with /api/.",
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,
@@ -137,7 +139,7 @@ export const restRequestTool: ToolConfig<
     method: (params) => methodOf(params),
     headers: (params) =>
       withRestHeaders(
-        buildServiceNowHeaders(params, { json: parseJsonParam(params.body, 'body') !== undefined }),
+        buildServiceNowHeaders(params, { json: hasJsonBody(params.body) }),
         restRequestHeaders(params.headers)
       ),
     body: (params) => {

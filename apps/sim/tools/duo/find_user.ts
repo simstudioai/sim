@@ -1,13 +1,7 @@
+import { DUO_USER_PROPERTIES, mapDuoUser } from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoFindUserParams } from '@/tools/duo/types'
-import {
-  DUO_AUTH_PARAMS,
-  DUO_OAUTH,
-  DUO_USER_PROPERTIES,
-  duoLookup,
-  mapDuoUser,
-  readDuoPage,
-} from '@/tools/duo/utils'
+import { DUO_AUTH_PARAMS, DUO_OAUTH, duoLookup, readDuoPage } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 

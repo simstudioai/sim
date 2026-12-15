@@ -1,9 +1,8 @@
-import { DUO_ACTIVITY_PROPERTIES, mapDuoActivity } from '@/tools/duo/records'
+import { DUO_ACTIVITY_PROPERTIES, DUO_LOG_PAGE_OUTPUTS, mapDuoActivity } from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoGetActivityLogsParams } from '@/tools/duo/types'
 import {
   DUO_AUTH_PARAMS,
-  DUO_LOG_PAGE_OUTPUTS,
   DUO_OAUTH,
   duoInteger,
   duoLogWindow,

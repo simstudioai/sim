@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { QUALYS_PAGE_OUTPUTS, QUALYS_PM_ASSET_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type { QualysListAssetsParams, QualysListAssetsResponse } from '@/tools/qualys/types'
 import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
@@ -10,9 +11,10 @@ export const qualysPmListAssetsTool: InternalToolConfig<
   id: 'qualys_pm_list_assets',
   name: 'Qualys List Patch Assets',
   description:
-    'List devices in Qualys Patch Management, one page at a time, with missing and installed patch counts and last scan.',
+    'List devices in Qualys Patch Management, one page at a time, with missing and installed patch counts and last scan. Paging stops after 10,000 records in all; narrow the query to reach more.',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

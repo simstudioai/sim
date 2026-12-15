@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { QualysCountAssetsParams, QualysCountAssetsResponse } from '@/tools/qualys/types'
 import {
   QUALYS_CREDENTIAL_OAUTH,
@@ -16,6 +17,7 @@ export const qualysCountAssetsTool: InternalToolConfig<
     'Count assets in the Qualys CyberSecurity Asset Management inventory that match a filter.',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

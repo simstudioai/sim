@@ -1,7 +1,8 @@
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { isValidUuid } from '@sim/utils/id'
-import { filterUndefined, isRecordLike, omit, toRecord } from '@sim/utils/object'
+import { filterUndefined, isRecordLike, omit, omitKeysDeep, toRecord } from '@sim/utils/object'
 import { normalizeJamfInstanceUrl } from '@/lib/jamf/instance-url'
+import { readListEntries } from '@/tools/shared/list'
 import type { OutputProperty, ToolConfig, ToolRetryConfig } from '@/tools/types'
 
 const MAX_PAGE_SIZE = 1000
@@ -201,11 +202,7 @@ function parseJson(text: string, name: string): unknown {
 
 /** Accepts an array, a JSON array, or a comma-separated string. */
 export function jamfList(value: unknown, name: string): string[] {
-  let values: unknown = value
-  if (typeof values === 'string') {
-    const text = values.trim()
-    values = text.startsWith('[') ? parseJson(text, name) : text.split(',')
-  }
+  const values = readListEntries(value, `${name} must be valid JSON`)
   const entries = (Array.isArray(values) ? values : [values])
     .map((entry) => String(entry ?? '').trim())
     .filter(Boolean)
@@ -415,21 +412,11 @@ export function jamfMdmCommand(
 /** Keys whose values unlock a device and must not reach run logs. */
 const SECRET_KEYS = new Set(['airplaypassword', 'bootstraptoken', 'unlocktoken'])
 
-function withoutSecrets(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(withoutSecrets)
-  if (!isRecordLike(value)) return value
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([key]) => !SECRET_KEYS.has(key.toLowerCase()))
-      .map(([key, entry]) => [key, withoutSecrets(entry)])
-  )
-}
-
 /** Reads one record, without the passwords and unlock tokens some inventory records carry. */
 export async function readJamfRecord(response: Response): Promise<Record<string, unknown>> {
   const body: unknown = await response.json()
   if (!isRecordLike(body)) throw new Error('Jamf Pro returned an unexpected response')
-  return toRecord(withoutSecrets(body))
+  return toRecord(omitKeysDeep(body, (key) => SECRET_KEYS.has(key.toLowerCase())))
 }
 
 /** Reads one `{ totalCount, results }` page. */

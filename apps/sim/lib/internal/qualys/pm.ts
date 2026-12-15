@@ -1,6 +1,6 @@
 import { promisify } from 'node:util'
 import { gunzip } from 'node:zlib'
-import { toRecord } from '@sim/utils/object'
+import { isRecordLike, toArray, toRecord } from '@sim/utils/object'
 import JSZip from 'jszip'
 import { normalizeStringArray } from '@/lib/core/utils/arrays'
 import {
@@ -489,6 +489,14 @@ function listField(value: unknown, key: string): string[] {
     .filter((field): field is string => field !== null)
 }
 
+/**
+ * Patch IDs from a device's patch list. Qualys documents `missingPatches` as `{id}` records and
+ * `installedPatches` as plain ID strings, so each list accepts both.
+ */
+function patchIdList(value: unknown): string[] {
+  return toArray(value).flatMap((item) => idTexts([isRecordLike(item) ? item.id : item]))
+}
+
 /** One page of Patch Management devices with their missing and installed patch IDs. */
 export async function listQualysPmAssets(
   credential: QualysCredential,
@@ -540,8 +548,8 @@ export async function listQualysPmAssets(
     activatedModules: normalizeStringArray(asset.activatedModules),
     missingCount: num(asset.missingCount),
     installedCount: num(asset.installedCount),
-    missingPatches: listField(asset.missingPatches, 'id'),
-    installedPatches: listField(asset.installedPatches, 'id'),
+    missingPatches: patchIdList(asset.missingPatches),
+    installedPatches: patchIdList(asset.installedPatches),
   }))
   return { pageNumber, pageSize, assets, count: assets.length }
 }

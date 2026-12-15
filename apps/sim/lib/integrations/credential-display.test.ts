@@ -74,7 +74,7 @@ const EXPECTED_COVERAGE: Record<string, string[]> = {
   'oci-api-key-service-account': [],
   'netsuite-service-account': ['oracle-netsuite'],
   'pipedrive-service-account': ['pipedrive'],
-  'qualys-service-account': ['qualys'],
+  'qualys-service-account': [],
   'ramp-service-account': ['ramp'],
   'salesforce-service-account': ['salesforce'],
   'shopify-service-account': ['shopify'],

@@ -1,17 +1,6 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import type { JamfEnableLostModeParams, JamfEnableLostModeResponse } from '@/tools/jamf/types'
-import {
-  JAMF_ACCEPTED_OUTPUT,
-  JAMF_COMMAND_ID_OUTPUT,
-  jamfAuthParams,
-  jamfMdmCommand,
-  jamfOAuth,
-  jamfText,
-  jamfUrl,
-  jamfWriteRequest,
-  readJamfMdmCommand,
-} from '@/tools/jamf/utils'
-import type { ToolConfig } from '@/tools/types'
+import { createJamfMdmCommandTool } from '@/tools/jamf/builders'
+import type { JamfEnableLostModeParams } from '@/tools/jamf/types'
+import { jamfText } from '@/tools/jamf/utils'
 
 function lostModeOptions(params: JamfEnableLostModeParams): Record<string, unknown> {
   const lostModeMessage = jamfText(params.message)
@@ -22,25 +11,12 @@ function lostModeOptions(params: JamfEnableLostModeParams): Record<string, unkno
   return { lostModeMessage, lostModePhone, lostModeFootnote: jamfText(params.footnote) }
 }
 
-export const jamfEnableLostModeTool: ToolConfig<
-  JamfEnableLostModeParams,
-  JamfEnableLostModeResponse
-> = {
+export const jamfEnableLostModeTool = createJamfMdmCommandTool<JamfEnableLostModeParams>({
   id: 'jamf_enable_lost_mode',
   name: 'Jamf Enable Lost Mode',
   description: 'Put one supervised iPhone or iPad in Lost Mode',
-  version: '1.0.0',
-  effect: 'write',
-  errorExtractor: ErrorExtractorId.JAMF_ERRORS,
-  oauth: jamfOAuth,
+  commandType: 'ENABLE_LOST_MODE',
   params: {
-    ...jamfAuthParams,
-    managementId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Management ID (a UUID) from the device record',
-    },
     message: {
       type: 'string',
       required: false,
@@ -60,18 +36,5 @@ export const jamfEnableLostModeTool: ToolConfig<
       description: 'Text at the bottom of the Lock Screen',
     },
   },
-  request: {
-    ...jamfWriteRequest,
-    method: 'POST',
-    url: (params) => jamfUrl(params.instanceUrl, 'api', '/v2/mdm/commands'),
-    body: (params) =>
-      jamfMdmCommand(params.managementId, 'ENABLE_LOST_MODE', lostModeOptions(params)),
-  },
-  transformResponse: async (response) => {
-    return { success: true, output: await readJamfMdmCommand(response) }
-  },
-  outputs: {
-    accepted: JAMF_ACCEPTED_OUTPUT,
-    commandId: JAMF_COMMAND_ID_OUTPUT,
-  },
-}
+  options: lostModeOptions,
+})

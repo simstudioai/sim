@@ -1,10 +1,10 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
 import { INCIDENT_STATE, SERVICENOW_TABLES } from '@/tools/servicenow/constants'
 import {
   additionalFieldsParam,
   authParams,
   recordOutputs,
   requiredSysIdParam,
+  SERVICENOW_TOOL_BASE,
   writeParams,
 } from '@/tools/servicenow/params'
 import type {
@@ -17,7 +17,6 @@ import {
   buildTableRecordUrl,
   transformRecordResponse,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const closeIncidentTool: ToolConfig<
@@ -30,8 +29,7 @@ export const closeIncidentTool: ToolConfig<
     'Move a ServiceNow incident to Closed (state 7) with a resolution code and resolution notes. Which roles may close an incident is instance-configurable, so the credential may need elevated rights.',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

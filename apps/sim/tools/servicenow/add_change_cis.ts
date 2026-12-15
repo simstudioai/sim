@@ -1,15 +1,13 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   changeWorkerOutputs,
   transformChangeWorkerResponse,
 } from '@/tools/servicenow/get_change_worker'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowAddChangeCisParams,
   ServiceNowChangeWorkerResponse,
 } from '@/tools/servicenow/types'
 import { buildServiceNowHeaders, normalizeInstanceUrl } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -23,8 +21,7 @@ export const addChangeCisTool: ToolConfig<
     'Associate configuration items with a ServiceNow change request as affected CIs, impacted services, or impacted service offerings, via the Change Management API. ServiceNow does the work asynchronously: the response describes the worker, and Get ServiceNow Change Worker reports when it finishes and any errors.',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

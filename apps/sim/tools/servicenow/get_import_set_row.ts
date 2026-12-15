@@ -1,16 +1,14 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   importSetOutputs,
   stagingTableParam,
   transformImportSetResponse,
 } from '@/tools/servicenow/import_set_insert'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowGetImportSetRowParams,
   ServiceNowImportSetResponse,
 } from '@/tools/servicenow/types'
 import { buildServiceNowHeaders, normalizeInstanceUrl } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -24,8 +22,7 @@ export const getImportSetRowTool: ToolConfig<
     'Read a staging row and what its transform did. Import set tables are cleaned up on a schedule, so an old row can be gone.',
   version: '1.0.0',
   effect: 'read',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

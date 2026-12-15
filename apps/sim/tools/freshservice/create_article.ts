@@ -1,5 +1,6 @@
 import { toRecord } from '@sim/utils/object'
 import { FRESHSERVICE_ARTICLE_PROPERTIES } from '@/tools/freshservice/outputs'
+import { FRESHSERVICE_ARTICLE_PARAMS, requireFreshserviceParams } from '@/tools/freshservice/params'
 import type {
   FreshserviceArticleResponse,
   FreshserviceCreateArticleParams,
@@ -31,54 +32,7 @@ export const freshserviceCreateArticleTool: ToolConfig<
   errorExtractor: FRESHSERVICE_ERROR_EXTRACTOR,
   params: {
     ...FRESHSERVICE_AUTH_PARAMS,
-    title: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Title',
-    },
-    description: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Content as HTML',
-    },
-    folderId: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Folder ID',
-    },
-    status: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: '1 draft, 2 published',
-    },
-    articleType: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: '1 permanent, 2 workaround',
-    },
-    tags: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Comma-separated tags',
-    },
-    keywords: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Comma-separated keywords',
-    },
-    reviewDate: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'When to review it next (YYYY-MM-DD)',
-    },
+    ...requireFreshserviceParams(FRESHSERVICE_ARTICLE_PARAMS, ['title', 'description', 'folderId']),
   },
   request: {
     ...FRESHSERVICE_WRITE,

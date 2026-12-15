@@ -31,6 +31,12 @@ Sim requests these scopes when someone connects a Google Groups account. For a s
 | `https://www.googleapis.com/auth/admin.directory.group` | Manage Google Workspace groups |
 | `https://www.googleapis.com/auth/admin.directory.group.member` | Manage Google Workspace group memberships |
 
+Some actions run only on a bot or service-account credential, never the OAuth connection. That credential needs these additional scopes:
+
+| Scope | Actions |
+| ----- | ------- |
+| `https://www.googleapis.com/auth/apps.groups.settings` | Google Groups Get Settings, Google Groups Update Settings |
+
 ## Use the block [#usage-instructions]
 
 Connect to Google Workspace to create, update, and manage groups and their members using the Admin SDK Directory API.

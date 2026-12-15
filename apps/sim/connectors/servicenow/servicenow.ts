@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { validateServiceNowInstanceUrl } from '@/lib/core/security/input-validation'
+import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import { DEFAULT_MAX_ITEMS, servicenowConnectorMeta } from '@/connectors/servicenow/meta'
@@ -17,6 +18,9 @@ const NEWEST_FIRST = 'ORDERBYDESCsys_updated_on^ORDERBYsys_id'
 
 /** How far past an apparent end to look for a readable record: the Table API's own default limit. */
 const END_PROBE_ROWS = 10_000
+
+/** Caps the probe's body: 10,000 `sys_id`s in the `display_value=all` shape are about 1 MB. */
+const END_PROBE_MAX_BYTES = 4 * 1024 * 1024
 
 /** How many records to reread at most for ones saved during the listing. */
 const MAX_REREAD_RECORDS = 1_000
@@ -266,14 +270,14 @@ function parseServiceNowDate(value: unknown): Date | undefined {
 }
 
 /**
- * Calls the ServiceNow Table API.
+ * Calls the ServiceNow Table API. `maxBytes` caps a body read only for its row count.
  */
 async function serviceNowApiGet(
   instanceUrl: string,
   tableName: string,
   authHeader: string,
   params: Record<string, string>,
-  retryOptions?: Parameters<typeof fetchWithRetry>[2]
+  options: { retryOptions?: Parameters<typeof fetchWithRetry>[2]; maxBytes?: number } = {}
 ): Promise<{ result: Record<string, unknown>[]; totalCount?: number }> {
   const queryParams = new URLSearchParams(params)
   const url = `${instanceUrl}/api/now/table/${tableName}?${queryParams.toString()}`
@@ -288,7 +292,7 @@ async function serviceNowApiGet(
         'Content-Type': 'application/json',
       },
     },
-    retryOptions
+    options.retryOptions
   )
 
   if (!response.ok) {
@@ -296,7 +300,14 @@ async function serviceNowApiGet(
     throw new Error(`ServiceNow API error (${response.status}): ${errorText}`)
   }
 
-  const data = (await response.json()) as { result?: Record<string, unknown>[] }
+  const data = (
+    options.maxBytes === undefined
+      ? await response.json()
+      : await readResponseJsonWithLimit(response, {
+          maxBytes: options.maxBytes,
+          label: 'ServiceNow listing probe',
+        })
+  ) as { result?: Record<string, unknown>[] }
 
   const totalCountHeader = response.headers.get('X-Total-Count')?.trim()
   return {
@@ -642,15 +653,27 @@ export const servicenowConnector: ConnectorConfig = {
       ? 'sys_id,short_description,text,wiki,workflow_state,kb_category,kb_knowledge_base,number,author,sys_created_by,sys_updated_by,sys_updated_on,sys_created_on'
       : 'sys_id,number,short_description,description,state,priority,category,assigned_to,opened_by,close_notes,resolution_notes,sys_created_by,sys_updated_by,sys_updated_on,sys_created_on'
 
-    const fetchWindow = (windowOffset: number, windowLimit: number, windowFields = fields) =>
-      serviceNowApiGet(instanceUrl, tableName, authHeader, {
-        sysparm_limit: String(windowLimit),
-        sysparm_offset: String(windowOffset),
-        sysparm_query: query,
-        sysparm_fields: windowFields,
-        sysparm_display_value: 'all',
-        sysparm_exclude_reference_link: 'true',
-      })
+    /** Only the main page reads `X-Total-Count`; the probe and rereads skip the instance's COUNT. */
+    const fetchWindow = (
+      windowOffset: number,
+      windowLimit: number,
+      { probe = false, count = false }: { probe?: boolean; count?: boolean } = {}
+    ) =>
+      serviceNowApiGet(
+        instanceUrl,
+        tableName,
+        authHeader,
+        {
+          sysparm_limit: String(windowLimit),
+          sysparm_offset: String(windowOffset),
+          sysparm_query: query,
+          sysparm_fields: probe ? 'sys_id' : fields,
+          sysparm_display_value: 'all',
+          sysparm_exclude_reference_link: 'true',
+          ...(count ? {} : { sysparm_no_count: 'true' }),
+        },
+        { maxBytes: probe ? END_PROBE_MAX_BYTES : undefined }
+      )
 
     const toDocuments = (records: Record<string, unknown>[]): ExternalDocument[] => {
       const documents: ExternalDocument[] = []
@@ -684,7 +707,7 @@ export const servicenowConnector: ConnectorConfig = {
 
     logger.info('Fetching ServiceNow records', { table: tableName, offset, limit, query })
 
-    const { result, totalCount } = await fetchWindow(offset, limit)
+    const { result, totalCount } = await fetchWindow(offset, limit, { count: true })
     const documents = toDocuments(result)
     const end = offset + limit
     const newestUpdate = evidence?.newestUpdate ?? (result[0] && rawUpdatedOn(result[0]))
@@ -708,7 +731,7 @@ export const servicenowConnector: ConnectorConfig = {
     const hasMore =
       (totalCount !== undefined && end < totalCount) ||
       (result.length >= limit && !atCap) ||
-      (await fetchWindow(end, END_PROBE_ROWS, 'sys_id')).result.length > 0
+      (await fetchWindow(end, END_PROBE_ROWS, { probe: true })).result.length > 0
 
     if (hasMore && atCap) {
       /**
@@ -879,7 +902,7 @@ export const servicenowConnector: ConnectorConfig = {
           sysparm_offset: '0',
           sysparm_fields: 'sys_id',
         },
-        VALIDATE_RETRY_OPTIONS
+        { retryOptions: VALIDATE_RETRY_OPTIONS }
       )
       return { valid: true }
     } catch (error) {

@@ -1,19 +1,21 @@
-export { oktaUserActivatedTrigger } from './user_activated'
-export { oktaUserAddedToGroupTrigger } from './user_added_to_group'
-export { oktaUserAppAssignmentUpdatedTrigger } from './user_app_assignment_updated'
-export { oktaUserAssignedToAppTrigger } from './user_assigned_to_app'
-export { oktaUserCreatedTrigger } from './user_created'
-export { oktaUserDeactivatedTrigger } from './user_deactivated'
-export { oktaUserDeletionInitiatedTrigger } from './user_deletion_initiated'
-export { oktaUserLockedTrigger } from './user_locked'
-export { oktaUserPasswordResetTrigger } from './user_password_reset'
-export { oktaUserPasswordUpdatedTrigger } from './user_password_updated'
-export { oktaUserProfileUpdatedTrigger } from './user_profile_updated'
-export { oktaUserReactivatedTrigger } from './user_reactivated'
-export { oktaUserRemovedFromGroupTrigger } from './user_removed_from_group'
-export { oktaUserSuspendedTrigger } from './user_suspended'
-export { oktaUserUnassignedFromAppTrigger } from './user_unassigned_from_app'
-export { oktaUserUnlockedTrigger } from './user_unlocked'
-export { oktaUserUnlockedByAdminTrigger } from './user_unlocked_by_admin'
-export { oktaUserUnsuspendedTrigger } from './user_unsuspended'
-export { oktaWebhookTrigger } from './webhook'
+export {
+  oktaUserActivatedTrigger,
+  oktaUserAddedToGroupTrigger,
+  oktaUserAppAssignmentUpdatedTrigger,
+  oktaUserAssignedToAppTrigger,
+  oktaUserCreatedTrigger,
+  oktaUserDeactivatedTrigger,
+  oktaUserDeletionInitiatedTrigger,
+  oktaUserLockedTrigger,
+  oktaUserPasswordResetTrigger,
+  oktaUserPasswordUpdatedTrigger,
+  oktaUserProfileUpdatedTrigger,
+  oktaUserReactivatedTrigger,
+  oktaUserRemovedFromGroupTrigger,
+  oktaUserSuspendedTrigger,
+  oktaUserUnassignedFromAppTrigger,
+  oktaUserUnlockedByAdminTrigger,
+  oktaUserUnlockedTrigger,
+  oktaUserUnsuspendedTrigger,
+  oktaWebhookTrigger,
+} from '@/triggers/okta/events'

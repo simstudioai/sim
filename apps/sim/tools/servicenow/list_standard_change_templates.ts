@@ -1,5 +1,4 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowListStandardChangeTemplatesParams,
   ServiceNowListStandardChangeTemplatesResponse,
@@ -12,7 +11,6 @@ import {
   toRecordArray,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const listStandardChangeTemplatesTool: ToolConfig<
@@ -25,8 +23,7 @@ export const listStandardChangeTemplatesTool: ToolConfig<
     'List the standard change templates on a ServiceNow instance, via the Change Management API. Pass a template sys_id to Create ServiceNow Standard Change.',
   version: '1.0.0',
   effect: 'read',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

@@ -1,4 +1,3 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   buildIdentifyReconcileBody,
   buildIdentifyReconcileUrl,
@@ -6,12 +5,12 @@ import {
   identifyReconcileParams,
   transformIdentifyReconcileResponse,
 } from '@/tools/servicenow/identify_reconcile'
+import { SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowIdentifyReconcileParams,
   ServiceNowIdentifyReconcileResponse,
 } from '@/tools/servicenow/types'
 import { buildServiceNowHeaders } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const identifyReconcileQueryTool: ToolConfig<
@@ -24,8 +23,7 @@ export const identifyReconcileQueryTool: ToolConfig<
     'Preview what the Identification and Reconciliation engine (IRE) would do with a CMDB payload, which CIs it would match, insert, or update, without committing anything to the database. Takes the same payload as ServiceNow Identify and Reconcile CIs.',
   version: '1.0.0',
   effect: 'read',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: identifyReconcileParams,
 

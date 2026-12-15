@@ -49,7 +49,13 @@ const pageSize = (max: number) =>
     .min(1, 'pageSize must be at least 1')
     .max(max, `pageSize must be at most ${max}`)
     .optional()
-const pmPlatform = z.enum(['Windows', 'Linux'])
+/** Patch Management platform names are case-sensitive; a model often sends `windows` or `linux`. */
+const PM_PLATFORM_NAMES: Readonly<Record<string, string>> = { windows: 'Windows', linux: 'Linux' }
+const pmPlatform = z.preprocess(
+  (value) =>
+    typeof value === 'string' ? (PM_PLATFORM_NAMES[value.trim().toLowerCase()] ?? value) : value,
+  z.enum(['Windows', 'Linux'], { message: 'platform must be Windows or Linux' })
+)
 const tagMatch = z.enum(['any', 'all']).optional()
 const truncationLimit = z.coerce
   .number()

@@ -1,12 +1,10 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
 import { buildCiUrl, ciClassParam } from '@/tools/servicenow/create_ci'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowDeleteCiRelationParams,
   ServiceNowDeleteCiRelationResponse,
 } from '@/tools/servicenow/types'
 import { buildServiceNowHeaders } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -20,8 +18,7 @@ export const deleteCiRelationTool: ToolConfig<
     'Delete one relation of a configuration item through the CMDB Instance API. Get the relation sys_id from the inboundRelations or outboundRelations of Get ServiceNow Configuration Item.',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

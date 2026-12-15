@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { QUALYS_PAGE_OUTPUTS, QUALYS_PM_JOB_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type {
   QualysListMitigationJobsParams,
@@ -13,9 +14,10 @@ export const qualysMtgListJobsTool: InternalToolConfig<
   id: 'qualys_mtg_list_jobs',
   name: 'Qualys List Mitigation Jobs',
   description:
-    'List Qualys mitigation jobs (configuration changes that reduce risk where no patch exists) for one platform, one page at a time.',
+    'List Qualys mitigation jobs (configuration changes that reduce risk where no patch exists) for one platform, one page at a time. Paging stops after 10,000 records in all; narrow the query to reach more.',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

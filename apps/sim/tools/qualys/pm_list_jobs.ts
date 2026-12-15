@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { QUALYS_PAGE_OUTPUTS, QUALYS_PM_JOB_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type { QualysListJobsParams, QualysListJobsResponse } from '@/tools/qualys/types'
 import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
@@ -10,9 +11,10 @@ export const qualysPmListJobsTool: InternalToolConfig<
   id: 'qualys_pm_list_jobs',
   name: 'Qualys List Patch Jobs',
   description:
-    'List Qualys Patch Management deployment jobs for one platform, one page at a time, with status, schedule and device and patch counts.',
+    'List Qualys Patch Management deployment jobs for one platform, one page at a time, with status, schedule and device and patch counts. Paging stops after 10,000 records in all; narrow the query to reach more.',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

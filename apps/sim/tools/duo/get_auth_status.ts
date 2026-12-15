@@ -1,13 +1,7 @@
+import { DUO_OUTCOME_OUTPUTS, readAuthOutcome } from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoGetAuthStatusParams } from '@/tools/duo/types'
-import {
-  DUO_AUTH_PARAMS,
-  DUO_OAUTH,
-  DUO_OUTCOME_OUTPUTS,
-  duoText,
-  readDuoRecord,
-} from '@/tools/duo/utils'
-import { readAuthOutcome } from '@/tools/duo/verification'
+import { DUO_AUTH_PARAMS, DUO_OAUTH, duoText, readDuoRecord } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 

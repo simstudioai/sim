@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   QUALYS_DETECTION_HOST_OUTPUT_PROPERTIES,
   QUALYS_HOST_PAGE_OUTPUTS,
@@ -23,6 +24,7 @@ export const qualysListHostDetectionsTool: InternalToolConfig<
     'List vulnerability detections per host from Qualys VMDR, with the Qualys Detection Score, the CISA Known Exploited Vulnerabilities flag and due date, and asset IDs. Covers Windows, Linux and Mac. Returns one page; pass nextIdMin back as idMin for the next.',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

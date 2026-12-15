@@ -1,5 +1,10 @@
 import { toRecord } from '@sim/utils/object'
 import { FRESHSERVICE_RELEASE_PROPERTIES } from '@/tools/freshservice/outputs'
+import {
+  FRESHSERVICE_RELEASE_PARAMS,
+  FRESHSERVICE_WORKSPACE_PARAM,
+  requireFreshserviceParams,
+} from '@/tools/freshservice/params'
 import type {
   FreshserviceCreateReleaseParams,
   FreshserviceReleaseResponse,
@@ -30,108 +35,8 @@ export const freshserviceCreateReleaseTool: ToolConfig<
   errorExtractor: FRESHSERVICE_ERROR_EXTRACTOR,
   params: {
     ...FRESHSERVICE_AUTH_PARAMS,
-    subject: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Subject',
-    },
-    description: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Description; HTML is allowed',
-    },
-    priority: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: '1 low, 2 medium, 3 high, 4 urgent',
-    },
-    status: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: '1 open, 2 on hold, 3 in progress, 4 incomplete, 5 completed',
-    },
-    releaseType: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: '1 minor, 2 standard, 3 major, 4 emergency',
-    },
-    plannedStartDate: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Planned start (ISO 8601)',
-    },
-    plannedEndDate: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Planned end (ISO 8601)',
-    },
-    workStartDate: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'When work started (ISO 8601)',
-    },
-    workEndDate: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'When work ended (ISO 8601)',
-    },
-    agentId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'User ID of the agent to assign',
-    },
-    groupId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'ID of the group to assign',
-    },
-    departmentId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Department ID',
-    },
-    category: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Category',
-    },
-    subCategory: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Sub-category',
-    },
-    itemCategory: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Item category',
-    },
-    customFields: {
-      type: 'json',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Custom field values by field name, from List Record Fields',
-    },
-    workspaceId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Workspace ID; the primary workspace when omitted',
-    },
+    ...requireFreshserviceParams(FRESHSERVICE_RELEASE_PARAMS, ['subject']),
+    workspaceId: FRESHSERVICE_WORKSPACE_PARAM,
   },
   request: {
     ...FRESHSERVICE_WRITE,

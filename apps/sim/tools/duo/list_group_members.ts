@@ -1,13 +1,8 @@
 import { toStringOrNull } from '@sim/utils/coerce'
+import { DUO_PAGE_OUTPUTS } from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoListGroupMembersParams } from '@/tools/duo/types'
-import {
-  DUO_AUTH_PARAMS,
-  DUO_OAUTH,
-  DUO_PAGE_OUTPUTS,
-  duoPaging,
-  readDuoPage,
-} from '@/tools/duo/utils'
+import { DUO_AUTH_PARAMS, DUO_OAUTH, duoPaging, readDuoPage } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'

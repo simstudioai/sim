@@ -1,6 +1,5 @@
 import { toNumberOrNull } from '@sim/utils/coerce'
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowChangeSysIdParams,
   ServiceNowGetChangeConflictsResponse,
@@ -13,7 +12,6 @@ import {
   readString,
   toRecordObject,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -27,8 +25,7 @@ export const getChangeConflictsTool: ToolConfig<
     'Read the status of the running conflict check for a ServiceNow change request, or the results of the last completed one, via the Change Management API. Start a check with Check ServiceNow Change Conflicts.',
   version: '1.0.0',
   effect: 'read',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

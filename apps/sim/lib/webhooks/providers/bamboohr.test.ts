@@ -4,11 +4,10 @@ import { dbChainMockFns, resetDbChainMock } from '@sim/testing/mocks/database.mo
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockFetch, mockOwner } = vi.hoisted(() => ({ mockFetch: vi.fn(), mockOwner: vi.fn() }))
+const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }))
 vi.mock('@/lib/core/network/outbound-fetch.server', () => ({ outboundFetch: mockFetch }))
 vi.mock('@/lib/oauth/credential-service', () => authOAuthUtilsMock)
 vi.mock('@/lib/webhooks/provider-subscription-utils', () => ({
-  getCredentialOwner: mockOwner,
   getNotificationUrl: (webhook: { path: string }) =>
     `https://sim.test/api/webhooks/trigger/${webhook.path}`,
   getProviderConfig: (webhook: { providerConfig: Record<string, unknown> }) =>
@@ -141,9 +140,11 @@ describe('BambooHR webhook registration', () => {
     requests.length = 0
     existing = []
     authOAuthUtilsMockFns.mockRefreshAccessTokenIfNeeded.mockResolvedValue('access-token')
-    mockOwner.mockResolvedValue({ userId: 'user-1', accountId: 'account-1' })
+    authOAuthUtilsMockFns.mockResolveOAuthAccountId.mockResolvedValue({ accountId: 'account-1' })
     resetDbChainMock()
-    dbChainMockFns.limit.mockResolvedValue([{ providerAccountId: 'bamboohr:v1:acme:connection' }])
+    dbChainMockFns.limit.mockResolvedValue([
+      { userId: 'user-1', providerAccountId: 'bamboohr:v1:acme:connection' },
+    ])
     mockFetch.mockReset()
     mockFetch.mockImplementation(async (url: string, init: { method: string; body?: string }) => {
       requests.push({
@@ -254,7 +255,7 @@ describe('BambooHR webhook registration', () => {
   })
 
   it("never sends another provider's token", async () => {
-    dbChainMockFns.limit.mockResolvedValue([{ providerAccountId: 'acme' }])
+    dbChainMockFns.limit.mockResolvedValue([{ userId: 'user-1', providerAccountId: 'acme' }])
     await expect(create()).rejects.toThrow()
     expect(mockFetch).not.toHaveBeenCalled()
   })

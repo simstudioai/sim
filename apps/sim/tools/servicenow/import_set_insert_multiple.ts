@@ -1,6 +1,5 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
 import { stagingTableParam } from '@/tools/servicenow/import_set_insert'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowImportSetInsertMultipleParams,
   ServiceNowImportSetInsertMultipleResponse,
@@ -9,12 +8,11 @@ import {
   buildServiceNowHeaders,
   isRecord,
   normalizeInstanceUrl,
-  parseJsonParam,
   parseServiceNowResponse,
   readString,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
+import { parseJsonParam } from '@/tools/shared/json-param'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -28,8 +26,7 @@ export const importSetInsertMultipleTool: ToolConfig<
     'Insert many rows into an import set staging table in one request. The transform runs in the background by default, so this returns the import set ids rather than results.',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

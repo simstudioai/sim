@@ -1,6 +1,5 @@
 import { toNumberOrNull } from '@sim/utils/coerce'
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowIdentifyReconcileParams,
   ServiceNowIdentifyReconcileResponse,
@@ -15,7 +14,6 @@ import {
   toRecordObject,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 type IdentifyReconcileToolConfig = ToolConfig<
@@ -210,8 +208,7 @@ export const identifyReconcileTool: IdentifyReconcileToolConfig = {
     'Insert or update configuration items in the CMDB through the Identification and Reconciliation engine (IRE), which matches each CI against identification rules to avoid duplicates and applies reconciliation rules to decide which source may update which attributes. Commits the changes; use Simulate ServiceNow Identify and Reconcile to preview them.',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: identifyReconcileParams,
 

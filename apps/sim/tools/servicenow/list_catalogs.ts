@@ -1,5 +1,4 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowListCatalogsParams,
   ServiceNowListCatalogsResponse,
@@ -12,7 +11,6 @@ import {
   toRecordArray,
   withQueryString,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const listCatalogsTool: ToolConfig<
@@ -25,8 +23,7 @@ export const listCatalogsTool: ToolConfig<
     'List the ServiceNow service catalogs the user can access, optionally filtered by title. Returns each catalog sys_id, which List ServiceNow Catalog Categories and List ServiceNow Catalog Items take.',
   version: '1.0.0',
   effect: 'read',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

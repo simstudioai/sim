@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   QUALYS_MITIGATION_DEVICE_RESULT_OUTPUT_PROPERTIES,
   qualysJobResultsOutputs,
@@ -16,9 +17,10 @@ export const qualysMtgGetJobResultsTool: InternalToolConfig<
   id: 'qualys_mtg_get_job_results',
   name: 'Qualys Get Mitigation Job Results',
   description:
-    'Get per-device results of a Qualys mitigation job, one page at a time, with each status explained.',
+    'Get per-device results of a Qualys mitigation job, one page at a time, with each status explained. Paging stops after 10,000 records in all; narrow the query to reach more.',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

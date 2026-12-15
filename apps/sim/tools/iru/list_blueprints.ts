@@ -7,9 +7,8 @@ import {
   IRU_READ_RETRY,
   IRU_REDIRECT_POLICY,
   iruHeaders,
-  iruLimit,
-  iruOffset,
   iruUrl,
+  iruWholeNumber,
   mapIruBlueprint,
   readIruPage,
 } from '@/tools/iru/utils'
@@ -50,8 +49,8 @@ export const iruListBlueprintsTool: ToolConfig<IruListBlueprintsParams, IruListB
       url: (params) =>
         iruUrl(params, '/blueprints', {
           name: params.blueprintName,
-          limit: iruLimit(params.limit),
-          offset: iruOffset(params.offset),
+          limit: iruWholeNumber(params.limit, 'Limit', 1),
+          offset: iruWholeNumber(params.offset, 'Offset', 0),
         }),
       method: 'GET',
       headers: iruHeaders,

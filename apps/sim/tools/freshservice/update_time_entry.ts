@@ -1,5 +1,6 @@
 import { toRecord } from '@sim/utils/object'
 import { FRESHSERVICE_TIME_ENTRY_PROPERTIES } from '@/tools/freshservice/outputs'
+import { FRESHSERVICE_TIME_ENTRY_PARAMS } from '@/tools/freshservice/params'
 import type {
   FreshserviceTimeEntryResponse,
   FreshserviceUpdateTimeEntryParams,
@@ -44,42 +45,7 @@ export const freshserviceUpdateTimeEntryTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Time entry ID, from List Time Entries',
     },
-    agentId: {
-      type: 'number',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'User ID of the agent the time belongs to',
-    },
-    timeSpent: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Time spent as hours and minutes, such as 01:30',
-    },
-    note: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'What the time was spent on',
-    },
-    billable: {
-      type: 'boolean',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Whether the time is billable',
-    },
-    executedAt: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'When the work was done, in ISO 8601, no later than now',
-    },
-    taskId: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'ID of a task on the ticket assigned to the same agent',
-    },
+    ...FRESHSERVICE_TIME_ENTRY_PARAMS,
   },
   request: {
     ...FRESHSERVICE_WRITE,

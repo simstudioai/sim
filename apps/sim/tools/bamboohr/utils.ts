@@ -1,5 +1,5 @@
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
-import { isRecordLike, toArray, toRecord } from '@sim/utils/object'
+import { toArray, toRecord } from '@sim/utils/object'
 import { getBambooHROrigin } from '@/lib/oauth/bamboohr'
 import type {
   BambooHRApplication,
@@ -8,6 +8,8 @@ import type {
   BambooHRTimeOffRequest,
   BambooHRTimeOffRequestComment,
 } from '@/tools/bamboohr/types'
+import { readJsonArray, readJsonObject } from '@/tools/shared/json-param'
+import { readListEntries } from '@/tools/shared/list'
 import type { OutputProperty, ToolConfig, ToolRetryConfig } from '@/tools/types'
 
 /** The `tools/error-extractors` entry that reads BambooHR's error bodies. */
@@ -93,38 +95,14 @@ export function bambooHRId(value: string | number, label: string): string {
 
 /** Reads a list of names from an array, a JSON array, or comma-separated text. */
 export function parseBambooHRNames(value: unknown): string[] {
-  let items: unknown = value
-  if (typeof value === 'string') {
-    const text = value.trim()
-    if (text.startsWith('[')) {
-      try {
-        items = JSON.parse(text)
-      } catch {
-        throw new Error('Fields must be a comma-separated list or a JSON array')
-      }
-    } else {
-      items = text.split(',')
-    }
-  }
-  return toArray(items)
+  return toArray(readListEntries(value, 'Fields must be a comma-separated list or a JSON array'))
     .map((item) => String(item).trim())
     .filter(Boolean)
 }
 
 /** Reads a JSON object from an object or JSON text. Blank input is an empty object. */
 export function parseBambooHRObject(value: unknown, label: string): Record<string, unknown> {
-  if (value === undefined || value === null) return {}
-  if (typeof value === 'string' && !value.trim()) return {}
-  let parsed: unknown = value
-  if (typeof value === 'string') {
-    try {
-      parsed = JSON.parse(value)
-    } catch {
-      throw new Error(`${label} must be a JSON object`)
-    }
-  }
-  if (!isRecordLike(parsed)) throw new Error(`${label} must be a JSON object`)
-  return parsed
+  return readJsonObject(value, `${label} must be a JSON object`) ?? {}
 }
 
 /** Reads the fields a write sends, which must name at least one. */
@@ -136,18 +114,7 @@ export function parseBambooHRValues(value: unknown, label: string): Record<strin
 
 /** Reads a time off request's `dailyAmounts`, which may arrive as JSON text. Blank is none. */
 export function parseBambooHRDailyAmounts(value: unknown): unknown[] | undefined {
-  if (value === undefined || value === null) return undefined
-  if (typeof value === 'string' && !value.trim()) return undefined
-  let parsed: unknown = value
-  if (typeof value === 'string') {
-    try {
-      parsed = JSON.parse(value)
-    } catch {
-      throw new Error('Daily Amounts must be a JSON array')
-    }
-  }
-  if (!Array.isArray(parsed)) throw new Error('Daily Amounts must be a JSON array')
-  return parsed
+  return readJsonArray(value, 'Daily Amounts must be a JSON array')
 }
 
 /** Fields that belong to the employment status table. BambooHR ignores them on the record itself. */

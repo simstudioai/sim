@@ -1,14 +1,7 @@
+import { DUO_PAGE_OUTPUTS, DUO_PHONE_PROPERTIES, mapDuoPhone } from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoListPhonesParams } from '@/tools/duo/types'
-import {
-  DUO_AUTH_PARAMS,
-  DUO_OAUTH,
-  DUO_PAGE_OUTPUTS,
-  DUO_PHONE_PROPERTIES,
-  duoPaging,
-  mapDuoPhone,
-  readDuoPage,
-} from '@/tools/duo/utils'
+import { DUO_AUTH_PARAMS, DUO_OAUTH, duoPaging, readDuoPage } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 

@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import type { BambooHRUploadEmployeeFileInput } from '@/lib/internal/bamboohr/schema'
@@ -27,7 +28,7 @@ function failure(error: string, status: number): Response {
 
 /** The new file's ID, the last path segment of the `Location` BambooHR returns. */
 function bambooHRFileIdFromLocation(location: string | null): string | null {
-  const id = location?.split('?')[0].replace(/\/+$/, '').split('/').pop()
+  const id = location && stripTrailingSlashes(location.split('?')[0]).split('/').pop()
   return id && /^\d+$/.test(id) ? id : null
 }
 

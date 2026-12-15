@@ -80,13 +80,18 @@ export async function executeFreshserviceWrite(
 
   let form: FormData | undefined
   if (files.length > 0) {
+    const denials = await Promise.all(
+      files.map((file) => assertToolFileAccess(file.key, context.userId, context.requestId, logger))
+    )
+    if (denials.some((denied) => denied !== null)) {
+      return Response.json({ message: 'File not found' }, { status: 404 })
+    }
     form = new FormData()
     for (const [name, value] of Object.entries(input.body)) appendField(form, name, value)
+    // Downloads stay sequential: each one may use only the bytes the earlier ones left.
     let remainingBytes = MAX_ATTACHMENT_BYTES
     for (const file of files) {
       context.signal?.throwIfAborted()
-      const denied = await assertToolFileAccess(file.key, context.userId, context.requestId, logger)
-      if (denied) return Response.json({ message: 'File not found' }, { status: 404 })
       let downloaded: Awaited<ReturnType<typeof downloadServableFileFromStorage>>
       try {
         downloaded = await downloadServableFileFromStorage(file, context.requestId, logger, {

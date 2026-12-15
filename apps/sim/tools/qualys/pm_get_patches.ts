@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { QUALYS_PM_PATCH_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type { QualysGetPatchesParams, QualysGetPatchesResponse } from '@/tools/qualys/types'
 import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
@@ -13,6 +14,7 @@ export const qualysPmGetPatchesTool: InternalToolConfig<
     'Get Qualys patch catalog details for patch IDs: title, vendor severity, KB, CVEs, QIDs, reboot need and supersedence.',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

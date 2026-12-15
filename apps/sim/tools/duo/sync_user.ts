@@ -1,15 +1,9 @@
 import { toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike } from '@sim/utils/object'
+import { DUO_USER_PROPERTIES, mapDuoUser } from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoSyncUserParams } from '@/tools/duo/types'
-import {
-  DUO_AUTH_PARAMS,
-  DUO_OAUTH,
-  DUO_USER_PROPERTIES,
-  duoText,
-  mapDuoUser,
-  readDuoRecord,
-} from '@/tools/duo/utils'
+import { DUO_AUTH_PARAMS, DUO_OAUTH, duoText, readDuoRecord } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'

@@ -8,9 +8,8 @@ import {
   IRU_READ_RETRY,
   IRU_REDIRECT_POLICY,
   iruHeaders,
-  iruLimit,
-  iruOffset,
   iruUrl,
+  iruWholeNumber,
   mapIruDevice,
 } from '@/tools/iru/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -115,8 +114,9 @@ export const iruListDevicesTool: ToolConfig<IruListDevicesParams, IruListDevices
         tag_name: params.tagName,
         filevault_enabled: toBooleanFromInput(params.filevaultEnabled),
         ordering: params.ordering,
-        limit: iruLimit(params.limit, MAX_DEVICES_PER_PAGE) ?? MAX_DEVICES_PER_PAGE,
-        offset: iruOffset(params.offset),
+        limit:
+          iruWholeNumber(params.limit, 'Limit', 1, MAX_DEVICES_PER_PAGE) ?? MAX_DEVICES_PER_PAGE,
+        offset: iruWholeNumber(params.offset, 'Offset', 0),
       }),
     method: 'GET',
     headers: iruHeaders,
@@ -126,7 +126,8 @@ export const iruListDevicesTool: ToolConfig<IruListDevicesParams, IruListDevices
   transformResponse: async (response, params) => {
     const data: unknown = await response.json()
     if (!Array.isArray(data)) throw new Error('Iru returned an unexpected device list')
-    const limit = iruLimit(params?.limit, MAX_DEVICES_PER_PAGE) ?? MAX_DEVICES_PER_PAGE
+    const limit =
+      iruWholeNumber(params?.limit, 'Limit', 1, MAX_DEVICES_PER_PAGE) ?? MAX_DEVICES_PER_PAGE
     return {
       success: true,
       output: {

@@ -1,6 +1,5 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
 import { APPROVAL_STATE } from '@/tools/servicenow/constants'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowApproveChangeParams,
   ServiceNowApproveChangeResponse,
@@ -12,7 +11,6 @@ import {
   readChangeSysId,
   toRecordArray,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -28,8 +26,7 @@ export const approveChangeTool: ToolConfig<
     "Approve or reject a change request as the authenticated user, through the Change Management API. Records the decision on that user's pending approval for the change, so no approval record sys_id is needed. A rejection requires comments. Fails when the user has no approval to give on the change.",
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

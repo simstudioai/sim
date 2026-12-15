@@ -312,15 +312,16 @@ export async function completeOAuthCredentialToken(params: {
 }
 
 function validateToolCredentialKind(
-  requiredKind: OAuthConfig['credentialKind'],
+  policy: OAuthConfig | undefined,
   actualKind: NonNullable<OAuthConfig['credentialKind']>
 ): Extract<ResolveCredentialTokenResult, { ok: false }> | undefined {
-  if (requiredKind && requiredKind !== actualKind) {
+  if (policy?.credentialKind && policy.credentialKind !== actualKind) {
     return {
       ok: false,
       status: 400,
       code: 'CREDENTIAL_TYPE_MISMATCH',
-      error: 'The selected credential type is not supported by this tool',
+      error:
+        policy.credentialKindHint ?? 'The selected credential type is not supported by this tool',
     }
   }
 }
@@ -343,7 +344,7 @@ function validateToolCredentialBinding(
 ): Extract<ResolveCredentialTokenResult, { ok: false }> | undefined {
   if (!toolId) return
   const policy = toolCredentialPolicy(toolId, assistantConnectedAccount)
-  const kindError = validateToolCredentialKind(policy?.credentialKind, credentialKind)
+  const kindError = validateToolCredentialKind(policy, credentialKind)
   if (kindError) return kindError
   /**
    * A tool binds a credential through its declared provider. `required: false`
@@ -692,7 +693,7 @@ export async function resolveCredentialAccessToken(
       error: 'This tool is not configured to use managed credentials',
     }
   }
-  const kindError = validateToolCredentialKind(toolPolicy.credentialKind, 'oauth')
+  const kindError = validateToolCredentialKind(toolPolicy, 'oauth')
   if (kindError) return kindError
 
   const requiredScopes =

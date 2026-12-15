@@ -1,4 +1,5 @@
-import { toArray, toRecord } from '@sim/utils/object'
+import { toRecord } from '@sim/utils/object'
+import { normalizeStringArray } from '@/lib/core/utils/arrays'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   IruListVulnerabilitiesParams,
@@ -67,7 +68,7 @@ export const iruListVulnerabilitiesTool: ToolConfig<
           const data = toRecord(value)
           return {
             ...mapIruVulnerability(data),
-            software: toArray(data.software).filter((name) => typeof name === 'string'),
+            software: normalizeStringArray(data.software),
             status: textOrNull(data.status),
           }
         }),

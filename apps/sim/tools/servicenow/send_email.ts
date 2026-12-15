@@ -1,5 +1,4 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowSendEmailParams,
   ServiceNowSendEmailResponse,
@@ -8,13 +7,12 @@ import {
   buildServiceNowHeaders,
   normalizeInstanceUrl,
   parseJsonObjectParam,
-  parseJsonParam,
   parseServiceNowResponse,
   readRecordArray,
   readString,
   toRecordObject,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
+import { readListEntries } from '@/tools/shared/list'
 import type { ToolConfig } from '@/tools/types'
 
 /** The Email API caps each of `to`, `cc`, and `bcc` at 100 addresses. */
@@ -26,11 +24,7 @@ const MAX_RECIPIENTS = 100
  */
 function parseRecipients(value: unknown, name: string): string[] {
   if (value === undefined || value === null) return []
-  let list: unknown = value
-  if (typeof value === 'string') {
-    const text = value.trim()
-    list = text.startsWith('[') ? parseJsonParam(text, name) : text.split(',')
-  }
+  const list = readListEntries(value, `${name} must be valid JSON`)
   if (!Array.isArray(list) || !list.every((entry) => typeof entry === 'string')) {
     throw new Error(`${name} must be an array of email addresses`)
   }
@@ -51,8 +45,7 @@ export const sendEmailTool: ToolConfig<ServiceNowSendEmailParams, ServiceNowSend
     'Send an email through the ServiceNow Email API, which creates an outbound record on sys_email for the instance to deliver, optionally associated with a record (for example an incident) so it appears in that record activity. Requires the email_api_send role.',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

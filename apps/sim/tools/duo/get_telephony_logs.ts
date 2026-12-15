@@ -1,9 +1,12 @@
-import { DUO_TELEPHONY_LOG_PROPERTIES, mapDuoTelephonyLog } from '@/tools/duo/records'
+import {
+  DUO_LOG_PAGE_OUTPUTS,
+  DUO_TELEPHONY_LOG_PROPERTIES,
+  mapDuoTelephonyLog,
+} from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoGetTelephonyLogsParams } from '@/tools/duo/types'
 import {
   DUO_AUTH_PARAMS,
-  DUO_LOG_PAGE_OUTPUTS,
   DUO_OAUTH,
   duoInteger,
   duoLogWindow,

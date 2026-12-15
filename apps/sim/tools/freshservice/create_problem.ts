@@ -1,5 +1,10 @@
 import { toRecord } from '@sim/utils/object'
 import { FRESHSERVICE_PROBLEM_PROPERTIES } from '@/tools/freshservice/outputs'
+import {
+  FRESHSERVICE_PROBLEM_PARAMS,
+  FRESHSERVICE_WORKSPACE_PARAM,
+  requireFreshserviceParams,
+} from '@/tools/freshservice/params'
 import type {
   FreshserviceCreateProblemParams,
   FreshserviceProblemResponse,
@@ -30,114 +35,15 @@ export const freshserviceCreateProblemTool: ToolConfig<
   errorExtractor: FRESHSERVICE_ERROR_EXTRACTOR,
   params: {
     ...FRESHSERVICE_AUTH_PARAMS,
-    subject: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Subject',
-    },
-    description: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'Description; HTML is allowed',
-    },
-    email: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Email of the person raising it',
-    },
-    requesterId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'User ID of the person raising it, instead of an email',
-    },
-    priority: {
-      type: 'number',
-      required: true,
-      visibility: 'user-or-llm',
-      description: '1 low, 2 medium, 3 high, 4 urgent',
-    },
-    status: {
-      type: 'number',
-      required: true,
-      visibility: 'user-or-llm',
-      description: '1 open, 2 change requested, 3 closed',
-    },
-    impact: {
-      type: 'number',
-      required: true,
-      visibility: 'user-or-llm',
-      description: '1 low, 2 medium, 3 high',
-    },
-    dueBy: {
-      type: 'string',
-      required: true,
-      visibility: 'user-or-llm',
-      description: 'When it is due (ISO 8601)',
-    },
-    knownError: {
-      type: 'boolean',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Whether it is a known error',
-    },
-    agentId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'User ID of the agent to assign',
-    },
-    groupId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'ID of the group to assign',
-    },
-    departmentId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Department ID',
-    },
-    category: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Category',
-    },
-    subCategory: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Sub-category',
-    },
-    itemCategory: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Item category',
-    },
-    customFields: {
-      type: 'json',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Custom field values by field name, from List Record Fields',
-    },
-    analysisFields: {
-      type: 'json',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Cause, symptom and impact, as {"problem_cause": {"description": "..."}, ...}',
-    },
-    workspaceId: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Workspace ID; the primary workspace when omitted',
-    },
+    ...requireFreshserviceParams(FRESHSERVICE_PROBLEM_PARAMS, [
+      'subject',
+      'description',
+      'priority',
+      'status',
+      'impact',
+      'dueBy',
+    ]),
+    workspaceId: FRESHSERVICE_WORKSPACE_PARAM,
   },
   request: {
     ...FRESHSERVICE_WRITE,

@@ -1,4 +1,8 @@
-import { savedCredentialTokenParam } from '@/tools/shared/saved-credentials'
+import { ErrorExtractorId } from '@/tools/error-extractors'
+import {
+  SERVICENOW_CREDENTIAL_OAUTH,
+  savedCredentialTokenParam,
+} from '@/tools/shared/saved-credentials'
 import type { OutputProperty, ToolConfig } from '@/tools/types'
 
 type ServiceNowParams = ToolConfig['params']
@@ -16,6 +20,12 @@ export const SERVICENOW_CREDENTIAL_PARAMS = {
     description: 'Token type injected by the executor from the selected ServiceNow credential',
   },
 } satisfies ServiceNowParams
+
+/** The credential policy and error format every ServiceNow tool that calls the instance directly shares. */
+export const SERVICENOW_TOOL_BASE = {
+  oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+} as const satisfies Pick<ToolConfig, 'oauth' | 'errorExtractor'>
 
 /** Instance URL plus Basic Auth credentials, shared by every ServiceNow tool. */
 export const authParams: ServiceNowParams = {
@@ -199,3 +209,13 @@ export const recordOutputs: ToolConfig['outputs'] = {
     },
   },
 }
+
+/** The `ignoredFields` output a Change Management API create or update reports, read by `transformChangeRecordWrite`. */
+export const SERVICENOW_CHANGE_WRITE_OUTPUTS = {
+  ignoredFields: {
+    type: 'array',
+    description:
+      "Names of the passed fields ServiceNow did not apply because they are read-only or do not exist (from the response's __meta.ignoredFields)",
+    items: { type: 'string', description: 'Field name' },
+  },
+} satisfies Record<string, OutputProperty>

@@ -8,8 +8,7 @@ import type {
   TokenServiceAccountValidationResult,
 } from '@/lib/credentials/token-service-accounts/server'
 import { readJsonBody } from '@/lib/credentials/token-service-accounts/validators/http'
-import { normalizeDuoHost } from '@/tools/duo/host'
-import { prepareDuoRequest } from '@/tools/duo/request'
+import { normalizeDuoHost, prepareDuoRequest } from '@/tools/duo/request'
 import type { DuoAuthParams } from '@/tools/duo/types'
 import { assertDuoSuccess } from '@/tools/duo/utils'
 

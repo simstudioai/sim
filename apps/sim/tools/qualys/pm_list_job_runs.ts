@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { QualysListJobRunsParams, QualysListJobRunsResponse } from '@/tools/qualys/types'
 import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
@@ -12,6 +13,7 @@ export const qualysPmListJobRunsTool: InternalToolConfig<
     "List the runs of a Qualys Patch Management job. Pass a run's jobInstanceId to Get Patch Job Results to read that run.",
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT,
 
   oauth: QUALYS_CREDENTIAL_OAUTH,
 

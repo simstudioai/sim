@@ -1,6 +1,6 @@
 import type { Logger } from '@sim/logger'
-import { isRecordLike } from '@sim/utils/object'
 import type { OktaApiError, OktaGroupProfile, OktaGroupRule } from '@/tools/okta/types'
+import { readJsonObject } from '@/tools/shared/json-param'
 
 /**
  * Standard headers for every Okta Management API request.
@@ -167,16 +167,10 @@ export function parseIdList(value: unknown): string[] {
  * kept exactly as given, blanks and `null` included.
  */
 export function parseOktaProfileAttributes(value: unknown): Record<string, unknown> {
-  if (value === undefined || value === null) return {}
-  let parsed = value
-  if (typeof value === 'string') {
-    if (!value.trim()) return {}
-    try {
-      parsed = JSON.parse(value)
-    } catch {}
-  }
-  if (!isRecordLike(parsed)) {
-    throw new Error('Profile Attributes must be a JSON object, such as {"costCenter": "CC-42"}')
-  }
-  return parsed
+  return (
+    readJsonObject(
+      value,
+      'Profile Attributes must be a JSON object, such as {"costCenter": "CC-42"}'
+    ) ?? {}
+  )
 }

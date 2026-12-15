@@ -1,6 +1,5 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
 import { cartSummaryOutputs, readCartSummary } from '@/tools/servicenow/cart'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type {
   ServiceNowCheckoutCartParams,
   ServiceNowCheckoutCartResponse,
@@ -12,7 +11,6 @@ import {
   readString,
   toRecordObject,
 } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const checkoutCartTool: ToolConfig<
@@ -25,8 +23,7 @@ export const checkoutCartTool: ToolConfig<
     "Check out the authenticated user's ServiceNow cart. On an instance using one-step checkout this places the order and returns the request number and sys_id. On an instance using two-step checkout it places nothing: it returns the order summary (items, subtotals, delivery address) for review, and Submit ServiceNow Cart then places the order. ordered says which of the two happened. Fails if the cart is empty.",
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

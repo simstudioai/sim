@@ -1,13 +1,7 @@
+import { DUO_GROUP_PROPERTIES, mapDuoGroup } from '@/tools/duo/records'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoUpdateGroupParams } from '@/tools/duo/types'
-import {
-  DUO_AUTH_PARAMS,
-  DUO_GROUP_PROPERTIES,
-  DUO_OAUTH,
-  duoChanges,
-  mapDuoGroup,
-  readDuoRecord,
-} from '@/tools/duo/utils'
+import { DUO_AUTH_PARAMS, DUO_OAUTH, duoChanges, readDuoRecord } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'

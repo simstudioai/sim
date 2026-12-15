@@ -1,4 +1,3 @@
-import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   buildCiUrl,
   ciClassParam,
@@ -9,10 +8,9 @@ import {
   requireCiSource,
   transformCiResponse,
 } from '@/tools/servicenow/create_ci'
-import { authParams } from '@/tools/servicenow/params'
+import { authParams, SERVICENOW_TOOL_BASE } from '@/tools/servicenow/params'
 import type { ServiceNowAddCiRelationParams, ServiceNowCiResponse } from '@/tools/servicenow/types'
 import { buildServiceNowHeaders } from '@/tools/servicenow/utils'
-import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 export const addCiRelationTool: ToolConfig<ServiceNowAddCiRelationParams, ServiceNowCiResponse> = {
@@ -22,8 +20,7 @@ export const addCiRelationTool: ToolConfig<ServiceNowAddCiRelationParams, Servic
     'Add inbound and/or outbound relations to an existing configuration item through the CMDB Instance API. The specified CI is the parent. Returns the CI with all its relations.',
   version: '1.0.0',
   effect: 'write',
-  oauth: SERVICENOW_CREDENTIAL_OAUTH,
-  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
+  ...SERVICENOW_TOOL_BASE,
 
   params: {
     ...authParams,

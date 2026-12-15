@@ -3,8 +3,8 @@ import { checkPasscode, confirmPerson } from '@/lib/internal/duo/operations'
 import { sampleToolOutput } from '@/lib/workflows/dry-run/samples'
 import { duoGetAuthStatusTool } from '@/tools/duo/get_auth_status'
 import { duoGetVerificationPushTool } from '@/tools/duo/get_verification_push'
+import { readAuthOutcome, readPushOutcome } from '@/tools/duo/records'
 import { duoSendPushTool } from '@/tools/duo/send_push'
-import { readAuthOutcome, readPushOutcome } from '@/tools/duo/verification'
 import { duoVerifyPasscodeTool } from '@/tools/duo/verify_passcode'
 
 // The dry-run sample reads real output declarations.
