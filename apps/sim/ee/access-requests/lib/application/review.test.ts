@@ -190,7 +190,7 @@ beforeEach(() => {
     mocks.group(...args)
   )
   mocks.authorize.mockResolvedValue({
-    actorUserId: 'admin',
+    actor: { kind: 'user', userId: 'admin' },
     actorMembershipId: 'admin-membership',
     context: { organizationId: 'organization', workspaceId: null },
   })

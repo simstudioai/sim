@@ -102,7 +102,11 @@ const context = {
 const target = { kind: 'feature', configKey: 'hideTablesTab' } as const
 
 function authorizedAs(scopeContext: typeof context | Record<string, unknown>) {
-  return { actorUserId: 'requester', subjectUserId: 'requester', context: scopeContext }
+  return {
+    actor: { kind: 'user', userId: 'requester' },
+    subjectUserId: 'requester',
+    context: scopeContext,
+  }
 }
 const catalog = createAccessRequestCatalog({
   integrations: [{ id: 'slack_v2', label: 'Slack' }],

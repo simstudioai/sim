@@ -31,9 +31,8 @@ interface AccessRequestCall<I> {
 }
 
 /**
- * A mutation executes inside the funnel's transaction; a read runs on the pool-level client. Each
- * argument shape is one object type joined to the authorization: TypeScript cannot relate a spread
- * of a generic authorization to a chain of intersections.
+ * A mutation executes inside the funnel's transaction; a read runs on the pool-level client. One
+ * object type per argument: TypeScript cannot match a generic spread against nested intersections.
  */
 interface AccessRequestExecution<I, E extends DbOrTx, P> extends AccessRequestCall<I> {
   executor: E
@@ -67,10 +66,6 @@ type AccessRequestUseCase<I, R, P, E extends DbOrTx, A extends Authorization> =
   | PreparedAccessRequestUseCase<I, R, P, E, A>
   | UnpreparedAccessRequestUseCase<I, R, E, A>
 
-type AnyAccessRequestUseCase<I, R, P, A extends Authorization> =
-  | (AccessRequestUseCase<I, R, P, DbTransaction, A> & { mutation: true })
-  | (AccessRequestUseCase<I, R, P, DbClient, A> & { mutation?: false })
-
 type PreparedDefinition<I, R, P, A extends Authorization> =
   | (PreparedAccessRequestUseCase<I, R, P, DbTransaction, A> & { mutation: true })
   | (PreparedAccessRequestUseCase<I, R, P, DbClient, A> & { mutation?: false })
@@ -78,6 +73,10 @@ type PreparedDefinition<I, R, P, A extends Authorization> =
 type UnpreparedDefinition<I, R, A extends Authorization> =
   | (UnpreparedAccessRequestUseCase<I, R, DbTransaction, A> & { mutation: true })
   | (UnpreparedAccessRequestUseCase<I, R, DbClient, A> & { mutation?: false })
+
+type AnyAccessRequestUseCase<I, R, P, A extends Authorization> =
+  | PreparedDefinition<I, R, P, A>
+  | UnpreparedDefinition<I, R, A>
 
 /** The member a member use case's input names, for one that lets a caller name another. */
 interface MemberSubjectDeclaration<I> {

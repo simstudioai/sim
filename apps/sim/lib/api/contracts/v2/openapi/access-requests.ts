@@ -42,7 +42,7 @@ const requestExample = {
 const FOR_MEMBER_DISCOVERY =
   'Organization owners and Admins, and organization API keys with `access-requests:create`, can pass `forUserId` to see what one of the organization’s members can request, as that member sees it in Sim; a key must name a member.'
 const FOR_MEMBER_CREATE =
-  'Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. When the member already has a matching pending request, it is returned unchanged, without this call’s `context`.'
+  'Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member.'
 const REVIEW_KEY = 'or an organization API key with `access-requests:review`'
 
 export const accessRequestOpenApiRoutes = [
@@ -142,7 +142,7 @@ export const accessRequestOpenApiRoutes = [
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
         description:
-          'The new request, matching pending request, or existing request closed because access became available.',
+          'The request: `201` when a new one was filed, `200` for the member’s matching pending request (returned unchanged, without this call’s `context`) or an existing request closed because access became available.',
         headers: RATE_LIMIT_HEADERS,
       },
     },
@@ -323,7 +323,7 @@ export const accessRequestOpenApiRoutes = [
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
         description:
-          'The new request, matching pending request, or existing request closed because access became available.',
+          'The request: `201` when a new one was filed, `200` for the member’s matching pending request (returned unchanged, without this call’s `context`) or an existing request closed because access became available.',
         headers: RATE_LIMIT_HEADERS,
       },
     },

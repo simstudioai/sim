@@ -1,4 +1,3 @@
-import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { member, permissions, user, workspace } from '@sim/db/schema'
 import {
@@ -9,7 +8,6 @@ import {
 import { and, eq, isNull } from 'drizzle-orm'
 import { isAccountBlocked } from '@/lib/auth/ban'
 import { authorizeOrganizationAuthority } from '@/lib/core/application/organization-authorization'
-import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import {
   authorizeWorkspaceOperation,
   PrincipalKindAuthorizationError,
@@ -22,7 +20,12 @@ import {
   type AccessRequestPrincipal,
   fileForMemberOperation,
 } from '@/ee/access-requests/lib/application/operations'
-import { requireAccessRequestPrincipal } from '@/ee/access-requests/lib/application/principal'
+import {
+  type AccessRequestActor,
+  actingUserId,
+  requireAccessRequestPrincipal,
+  resolveActor,
+} from '@/ee/access-requests/lib/application/principal'
 import type { AccessRequestScope } from '@/ee/access-requests/lib/targets'
 
 interface AccessRequestScopeContext {
@@ -37,17 +40,17 @@ export interface AccessRequestContext extends AccessRequestScopeContext {
 }
 
 /**
- * Who acts and for whom. The actor is the calling person, or null for an organization API key;
- * the subject is the member the request is for, who is the actor unless the input names another.
+ * Who acts and for whom: the subject is the member the request is for, who is the calling person
+ * unless the input names another.
  */
 export interface AccessRequestAuthorization {
-  actorUserId: string | null
+  actor: AccessRequestActor
   subjectUserId: string
   context: AccessRequestContext
 }
 
 export interface AccessRequestAdministration {
-  actorUserId: string | null
+  actor: AccessRequestActor
   /** The acting person's membership, so a removal and re-invitation mid-operation reads as missing. */
   actorMembershipId: string | null
   context: AccessRequestScopeContext
@@ -60,6 +63,16 @@ export interface AccessRequestSubjectClaim {
   withContext?: boolean
 }
 
+/**
+ * A person's access in a scope. `organizationMemberId` is null for a workspace collaborator from
+ * outside the organization.
+ */
+interface AccessRequestMembership {
+  membershipId: string
+  role: PermissionType
+  organizationMemberId: string | null
+}
+
 /** Reinvitation produces a new identity token, even when the same user regains access. */
 export async function loadAccessRequestMembership(
   executor: DbOrTx,
@@ -67,7 +80,7 @@ export async function loadAccessRequestMembership(
   scope: AccessRequestScope,
   organizationId: string | null,
   forUpdate = false
-): Promise<{ membershipId: string; role: PermissionType } | null> {
+): Promise<AccessRequestMembership | null> {
   const personQuery = executor
     .select({ suspendedAt: user.suspendedAt, banned: user.banned, banExpires: user.banExpires })
     .from(user)
@@ -91,6 +104,7 @@ export async function loadAccessRequestMembership(
     return {
       membershipId: JSON.stringify([orgMember.id, null]),
       role: isOrgAdminRole(orgMember.role) ? 'admin' : 'read',
+      organizationMemberId: orgMember.id,
     }
   }
   const grantQuery = executor
@@ -112,19 +126,18 @@ export async function loadAccessRequestMembership(
     { forUpdate }
   )
   if (!role) return null
-  return { membershipId: JSON.stringify([orgMember?.id ?? null, grant?.id ?? null]), role }
-}
-
-/** The calling person, or null for an organization API key, which acts for no one. */
-function resolveActorUserId(principal: AccessRequestPrincipal): string | null {
-  return principal.kind === 'organization_api_key' ? null : requirePrincipalSubjectUserId(principal)
+  return {
+    membershipId: JSON.stringify([orgMember?.id ?? null, grant?.id ?? null]),
+    role,
+    organizationMemberId: orgMember?.id ?? null,
+  }
 }
 
 async function loadCanonicalWorkspace(
   executor: DbOrTx,
   workspaceId: string,
   forUpdate: boolean,
-  requiredOrganizationId: string | null | undefined
+  expectedOrganizationId: string | null | undefined
 ) {
   const query = executor
     .select({
@@ -137,7 +150,7 @@ async function loadCanonicalWorkspace(
   const [row] = forUpdate ? await query.for('update').limit(1) : await query.limit(1)
   if (
     !row ||
-    (requiredOrganizationId !== undefined && row.organizationId !== requiredOrganizationId)
+    (expectedOrganizationId !== undefined && row.organizationId !== expectedOrganizationId)
   ) {
     throw new OrchestrationError('not_found', 'Workspace not found')
   }
@@ -152,13 +165,14 @@ async function loadCanonicalWorkspace(
  */
 async function resolveAccessRequestSubject(
   principal: AccessRequestPrincipal,
-  actorUserId: string | null,
+  actor: AccessRequestActor,
   claim: AccessRequestSubjectClaim | undefined,
   scope: AccessRequestScope,
   organizationId: string | null,
   executor: DbOrTx,
   forUpdate: boolean
-): Promise<{ subjectUserId: string; membership: { membershipId: string; role: PermissionType } }> {
+): Promise<{ subjectUserId: string; membership: AccessRequestMembership }> {
+  const actorUserId = actingUserId(actor)
   const subjectUserId = claim?.userId ?? actorUserId
   if (!subjectUserId) {
     if (!claim) throw new PrincipalKindAuthorizationError(principal.kind, 'access_requests.subject')
@@ -167,27 +181,15 @@ async function resolveAccessRequestSubject(
       `${claim.field} is required with an organization API key`
     )
   }
-  if (subjectUserId === actorUserId && !claim?.withContext) {
-    const membership = await loadAccessRequestMembership(
-      executor,
-      subjectUserId,
-      scope,
-      organizationId,
-      forUpdate
+  const onBehalf = subjectUserId !== actorUserId || Boolean(claim?.withContext)
+  if (onBehalf) {
+    if (!organizationId) throw new OrchestrationError('not_found', 'Access request scope not found')
+    await authorizeOrganizationAuthority(
+      principal,
+      fileForMemberOperation,
+      { organizationId },
+      { executor, forUpdate }
     )
-    if (!membership) throw new OrchestrationError('not_found', 'Access request scope not found')
-    return { subjectUserId, membership }
-  }
-  if (!organizationId) throw new OrchestrationError('not_found', 'Access request scope not found')
-  await authorizeOrganizationAuthority(
-    principal,
-    fileForMemberOperation,
-    { organizationId },
-    { executor, forUpdate }
-  )
-  const field = claim?.field ?? 'requesterUserId'
-  if (!(await readOrganizationRole(subjectUserId, organizationId, { executor }))) {
-    throw new OrchestrationError('validation', `${field} is not a member of this organization`)
   }
   const membership = await loadAccessRequestMembership(
     executor,
@@ -196,9 +198,14 @@ async function resolveAccessRequestSubject(
     organizationId,
     forUpdate
   )
-  if (!membership) {
-    throw new OrchestrationError('validation', `${field} is not a member of this ${scope.kind}`)
+  if (onBehalf && !membership?.organizationMemberId) {
+    const field = claim?.field ?? 'requesterUserId'
+    throw new OrchestrationError(
+      'validation',
+      `${field} is not a member of this ${membership ? 'organization' : scope.kind}`
+    )
   }
+  if (!membership) throw new OrchestrationError('not_found', 'Access request scope not found')
   return { subjectUserId, membership }
 }
 
@@ -220,19 +227,14 @@ export async function authorizeAccessRequestScope(
   if (principal.kind === 'delegated' && scope.kind !== 'workspace') {
     throw new PrincipalKindAuthorizationError(principal.kind, operation.id)
   }
-  const actorUserId = resolveActorUserId(principal)
+  const actor = resolveActor(principal)
   const canonicalWorkspace =
     scope.kind === 'workspace'
       ? await loadCanonicalWorkspace(
           executor,
           scope.workspaceId,
           forUpdate,
-          /** An organization key sees only its own organization's workspaces, like a missing one. */
-          expected
-            ? expected.context.organizationId
-            : principal.kind === 'organization_api_key'
-              ? principal.organizationId
-              : undefined
+          expected?.context.organizationId
         )
       : null
   const organizationId = canonicalWorkspace
@@ -242,7 +244,7 @@ export async function authorizeAccessRequestScope(
       : null
   const { subjectUserId, membership } = await resolveAccessRequestSubject(
     principal,
-    actorUserId,
+    actor,
     claim,
     scope,
     organizationId,
@@ -276,12 +278,13 @@ export async function authorizeAccessRequestScope(
     )
   }
   return {
-    actorUserId,
+    actor,
     subjectUserId,
     context: {
       organizationId,
       workspaceId: scope.kind === 'workspace' ? scope.workspaceId : null,
-      ...membership,
+      membershipId: membership.membershipId,
+      role: membership.role,
     },
   }
 }
@@ -302,19 +305,20 @@ export async function authorizeAccessRequestAdministration(
   if (scope.kind !== 'organization') {
     throw new OrchestrationError('forbidden', 'Organization administrator access is required')
   }
-  const actorUserId = resolveActorUserId(principal)
-  const membership = actorUserId
-    ? await loadAccessRequestMembership(
-        executor,
-        actorUserId,
-        scope,
-        scope.organizationId,
-        forUpdate
-      )
-    : null
+  const actor = resolveActor(principal)
+  const membership =
+    actor.kind === 'user'
+      ? await loadAccessRequestMembership(
+          executor,
+          actor.userId,
+          scope,
+          scope.organizationId,
+          forUpdate
+        )
+      : null
   const actorMembershipId = membership?.membershipId ?? null
   if (
-    (actorUserId && !membership) ||
+    (actor.kind === 'user' && !membership) ||
     (expected && actorMembershipId !== expected.actorMembershipId)
   ) {
     throw new OrchestrationError('not_found', 'Access request scope not found')
@@ -326,7 +330,7 @@ export async function authorizeAccessRequestAdministration(
     { executor, forUpdate }
   )
   return {
-    actorUserId,
+    actor,
     actorMembershipId,
     context: { organizationId: scope.organizationId, workspaceId: null },
   }

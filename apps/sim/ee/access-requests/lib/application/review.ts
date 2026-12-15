@@ -17,6 +17,7 @@ import {
   type PreparedAccessRequestPolicy,
   prepareAccessRequestPolicy,
 } from '@/ee/access-requests/lib/application/prepare'
+import { actingUserId } from '@/ee/access-requests/lib/application/principal'
 import { loadAccessRequestGroupImpact } from '@/ee/access-requests/lib/impact'
 import { PERMISSION_ACCESS_REQUEST_DECIDED_EVENT } from '@/ee/access-requests/lib/notification-events'
 import {
@@ -255,7 +256,8 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
       storedAccessRequestTargetSchema.parse(row.target).kind
     )
   },
-  async execute({ input, actorUserId, executor, prepared }) {
+  async execute({ input, actor, executor, prepared }) {
+    const actorUserId = actingUserId(actor)
     const row = await loadStoredAccessRequest(executor, input.organizationId, input.requestId, true)
     if (row.status !== 'pending')
       return { request: await presentAccessRequest(executor, row), changed: false }

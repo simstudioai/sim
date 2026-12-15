@@ -53,7 +53,11 @@ const context = {
   membershipId: '["member","grant"]',
   role: 'read',
 }
-const authorization = { actorUserId: 'requester', subjectUserId: 'requester', context }
+const authorization = {
+  actor: { kind: 'user', userId: 'requester' },
+  subjectUserId: 'requester',
+  context,
+}
 const transaction = { select: vi.fn() } as unknown as DbOrTx
 const input = { workspaceId: 'workspace' }
 

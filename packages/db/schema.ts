@@ -2967,6 +2967,10 @@ export const permissionAccessRequest = pgTable(
       'permission_access_request_status_check',
       sql`${table.status} in ('pending', 'fulfilled', 'declined', 'cancelled', 'closed')`
     ),
+    filedByKindCheck: check(
+      'permission_access_request_filed_by_kind_check',
+      sql`${table.filedByKind} IS NULL OR ${table.filedByKind} IN ('user', 'organization_api_key')`
+    ),
   })
 )
 

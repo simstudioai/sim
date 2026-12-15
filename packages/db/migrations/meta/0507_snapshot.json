@@ -1,5 +1,5 @@
 {
-  "id": "b67746c3-fa0f-4ed2-8779-f20786e23d97",
+  "id": "6cc18bb1-e264-4b8c-b0a8-597f59b92c58",
   "prevId": "f5103559-9471-4773-ad49-7bc178131513",
   "version": "7",
   "dialect": "postgresql",
@@ -22778,6 +22778,10 @@
         "permission_access_request_status_check": {
           "name": "permission_access_request_status_check",
           "value": "\"permission_access_request\".\"status\" in ('pending', 'fulfilled', 'declined', 'cancelled', 'closed')"
+        },
+        "permission_access_request_filed_by_kind_check": {
+          "name": "permission_access_request_filed_by_kind_check",
+          "value": "\"permission_access_request\".\"filed_by_kind\" IS NULL OR \"permission_access_request\".\"filed_by_kind\" IN ('user', 'organization_api_key')"
         }
       },
       "isRLSEnabled": false

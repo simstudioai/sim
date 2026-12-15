@@ -43,7 +43,7 @@ const organizationScope = { kind: 'organization' as const, organizationId: 'org'
 const activePerson = { suspendedAt: null, banned: false, banExpires: null }
 const canonicalWorkspace = { id: 'workspace', organizationId: 'org', allowPersonalApiKeys: false }
 const inFlight = {
-  actorUserId: 'person',
+  actor: { kind: 'user' as const, userId: 'person' },
   subjectUserId: 'person',
   context: {
     organizationId: 'org',
@@ -73,6 +73,7 @@ describe('access request membership identity', () => {
       {
         membershipId: '[null,"grant"]',
         role: 'read',
+        organizationMemberId: null,
       }
     )
     expect(mocks.effectiveRole).toHaveBeenCalledWith('person', 'workspace', 'org', db, {
@@ -162,7 +163,7 @@ describe('access request scope authorization', () => {
         db,
         true,
         {
-          actorUserId: 'person',
+          actor: { kind: 'user', userId: 'person' },
           actorMembershipId: '["removed-membership",null]',
           context: { organizationId: 'org', workspaceId: null },
         }

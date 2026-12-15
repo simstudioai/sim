@@ -27,6 +27,7 @@ vi.mock('@sim/audit', async (original) => ({
   recordAudit: vi.fn(),
 }))
 
+import { v2AccessRequestErrorPolicy } from '@/lib/api/server/routes/access-requests'
 import { authorizeWorkspaceOperation } from '@/lib/core/application/workspace-authorization'
 import { resolveVerifiedUserAccessControlContext } from '@/lib/permission-groups/resolve.server'
 import { tableOperations } from '@/lib/table/application/operations'
@@ -859,11 +860,17 @@ describe('access requests filed for a member on PostgreSQL', () => {
         requesterUserId: 'member',
       },
     })
-    const [foreign, missing] = await Promise.allSettled([onForeign, onMissing])
-    expect(foreign).toMatchObject({ status: 'rejected', reason: { code: 'not_found' } })
-    expect(foreign.status === 'rejected' && foreign.reason.message).toBe(
-      missing.status === 'rejected' && missing.reason.message
-    )
+    const answer = async (attempt: Promise<unknown>) => {
+      const error = await attempt.then(
+        () => null,
+        (caught: unknown) => caught
+      )
+      const response = v2AccessRequestErrorPolicy.render(error)
+      return { status: response.status, body: await response.json() }
+    }
+    const foreign = await answer(onForeign)
+    expect(foreign.status).toBe(404)
+    expect(foreign).toEqual(await answer(onMissing))
     expect(await filedRows()).toEqual([])
   })
 
@@ -876,6 +883,7 @@ describe('access requests filed for a member on PostgreSQL', () => {
     {
       name: 'someone outside the organization',
       requesterUserId: 'outsider',
+      scope: { kind: 'organization', organizationId: 'org' },
       message: 'requesterUserId is not a member of this organization',
     },
     {
@@ -883,11 +891,11 @@ describe('access requests filed for a member on PostgreSQL', () => {
       requesterUserId: 'external',
       message: 'requesterUserId is not a member of this organization',
     },
-  ])('refuses a key naming $name', async ({ requesterUserId, message }) => {
+  ] as const)('refuses a key naming $name', async ({ requesterUserId, message, ...named }) => {
     await expect(
       createAccessRequest.execute({
         principal: organizationKey(),
-        input: { scope, target, requesterUserId },
+        input: { scope: 'scope' in named ? named.scope : scope, target, requesterUserId },
       })
     ).rejects.toMatchObject({ code: 'validation', message })
     expect(await filedRows()).toEqual([])
@@ -982,6 +990,19 @@ describe('access requests filed for a member on PostgreSQL', () => {
         input: { scope, requestId: request.id },
       })
     ).toMatchObject({ changed: true, request: { status: 'cancelled' } })
+  })
+
+  it('refuses cancellation to a filer who no longer administers the organization', async () => {
+    const { request } = await fileFor(admin)
+    await connection`UPDATE member SET role = 'member' WHERE id = 'admin-membership'`
+    await connection`
+      INSERT INTO permissions (id, user_id, entity_type, entity_id, permission_type)
+      VALUES ('admin-primary', 'admin', 'workspace', 'primary', 'write')
+    `
+    await expect(
+      cancelAccessRequest.execute({ principal: admin, input: { scope, requestId: request.id } })
+    ).rejects.toMatchObject({ detailCode: 'ORGANIZATION_ADMIN_REQUIRED' })
+    expect(await filedRows()).toMatchObject([{ status: 'pending', decided_by: null }])
   })
 
   it("keeps the filer's name after the key is revoked", async () => {

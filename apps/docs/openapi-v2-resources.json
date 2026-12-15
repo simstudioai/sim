@@ -14740,7 +14740,7 @@
       "post": {
         "operationId": "createWorkspaceAccessRequest",
         "summary": "Create workspace access request",
-        "description": "Request access using a target from Discover workspace access requests. Requires access to an organization-owned workspace with requests enabled; external collaborators use their workspace grant. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. When the member already has a matching pending request, it is returned unchanged, without this call’s `context`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Request access using a target from Discover workspace access requests. Requires access to an organization-owned workspace with requests enabled; external collaborators use their workspace grant. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "access_requests.create",
         "x-oauth-scope": "api:write",
         "tags": ["Access Requests"],
@@ -14807,7 +14807,58 @@
         },
         "responses": {
           "200": {
-            "description": "The new request, matching pending request, or existing request closed because access became available.",
+            "description": "The request: `201` when a new one was filed, `200` for the member’s matching pending request (returned unchanged, without this call’s `context`) or an existing request closed because access became available.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateWorkspaceAccessRequestResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "request-123",
+                        "organizationId": "org-123",
+                        "workspaceId": "workspace-123",
+                        "target": {
+                          "kind": "feature",
+                          "configKey": "hideTablesTab"
+                        },
+                        "targetLabel": "Tables",
+                        "reason": "Maintain team data",
+                        "status": "pending",
+                        "decisionReason": null,
+                        "createdAt": "2026-06-01T09:00:00.000Z",
+                        "decidedAt": null,
+                        "groupName": "Engineering",
+                        "requester": {
+                          "id": "user-123",
+                          "name": "Alex Example",
+                          "email": "alex@example.com"
+                        },
+                        "filedBy": null,
+                        "context": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The request: `201` when a new one was filed, `200` for the member’s matching pending request (returned unchanged, without this call’s `context`) or an existing request closed because access became available.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -15386,7 +15437,7 @@
       "post": {
         "operationId": "createOrganizationAccessRequest",
         "summary": "Create organization access request",
-        "description": "Request access using a target from Discover organization access requests. Requires organization membership and requests enabled. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. When the member already has a matching pending request, it is returned unchanged, without this call’s `context`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Request access using a target from Discover organization access requests. Requires organization membership and requests enabled. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "access_requests.create",
         "x-oauth-scope": "api:write",
         "tags": ["Access Requests"],
@@ -15452,7 +15503,58 @@
         },
         "responses": {
           "200": {
-            "description": "The new request, matching pending request, or existing request closed because access became available.",
+            "description": "The request: `201` when a new one was filed, `200` for the member’s matching pending request (returned unchanged, without this call’s `context`) or an existing request closed because access became available.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateOrganizationAccessRequestResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "request-123",
+                        "organizationId": "org-123",
+                        "workspaceId": null,
+                        "target": {
+                          "kind": "feature",
+                          "configKey": "hideTablesTab"
+                        },
+                        "targetLabel": "Tables",
+                        "reason": "Maintain team data",
+                        "status": "pending",
+                        "decisionReason": null,
+                        "createdAt": "2026-06-01T09:00:00.000Z",
+                        "decidedAt": null,
+                        "groupName": "Engineering",
+                        "requester": {
+                          "id": "user-123",
+                          "name": "Alex Example",
+                          "email": "alex@example.com"
+                        },
+                        "filedBy": null,
+                        "context": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The request: `201` when a new one was filed, `200` for the member’s matching pending request (returned unchanged, without this call’s `context`) or an existing request closed because access became available.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"

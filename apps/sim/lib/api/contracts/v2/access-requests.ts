@@ -166,7 +166,7 @@ export const v2CreateWorkspaceAccessRequestContract = defineRouteContract({
   params: v2WorkspaceAccessRequestParamsSchema,
   query: noInputSchema,
   body: v2CreateAccessRequestBodySchema,
-  response: { mode: 'json', schema: v2DataResponse(v2AccessRequestSchema) },
+  response: { mode: 'json', status: [201, 200], schema: v2DataResponse(v2AccessRequestSchema) },
 })
 
 export const v2CancelWorkspaceAccessRequestContract = defineRouteContract({
@@ -199,7 +199,7 @@ export const v2CreateOrganizationAccessRequestContract = defineRouteContract({
   params: v2OrganizationAccessRequestParamsSchema,
   query: noInputSchema,
   body: v2CreateAccessRequestBodySchema,
-  response: { mode: 'json', schema: v2DataResponse(v2AccessRequestSchema) },
+  response: { mode: 'json', status: [201, 200], schema: v2DataResponse(v2AccessRequestSchema) },
 })
 
 export const v2CancelOrganizationAccessRequestContract = defineRouteContract({

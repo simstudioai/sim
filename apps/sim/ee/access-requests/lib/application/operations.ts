@@ -76,68 +76,48 @@ function defineAccessRequestOperation(
  * A member's own requests admit Chat delegated by that member through a workspace. Review is
  * organization-scoped, so Chat reaches it only through an organization conversation; request
  * settings stay with direct callers. Each audience's organization API key is admitted here as
- * well as on the organization operation, since routes admit callers through this one.
+ * well as on the organization operation, since routes admit callers through this one. One call
+ * per audience: `defineWorkspaceOperation` checks principal kinds against their policies by type,
+ * which a computed kind list cannot satisfy.
  */
 function defineAccessRequestWorkspaceOperation(
   id: string,
   oauthScope: 'api:read' | 'api:write',
   audience: AccessRequestAudience
 ) {
+  const base = {
+    id,
+    oauthScope,
+    minimumRole: 'read',
+    workspaceApiKey: 'deny',
+    /**
+     * permission-group-exempt: requests never grant a withheld capability without administrator review.
+     */
+    capability: 'none',
+  } as const
+  const chat = { delegatedServices: ['copilot'], contentDelivery: 'none' } as const
   switch (audience) {
     case 'member':
       return defineWorkspaceOperation({
-        id,
-        oauthScope,
-        minimumRole: 'read',
-        workspaceApiKey: 'deny',
+        ...base,
+        ...chat,
         principalKinds: [...DIRECT_CALLERS, 'delegated'],
-        delegatedServices: ['copilot'],
-        /**
-         * permission-group-exempt: requests never grant a withheld capability without administrator review.
-         */
-        capability: 'none',
-        contentDelivery: 'none',
       })
     case 'filing':
       return defineWorkspaceOperation({
-        id,
-        oauthScope,
-        minimumRole: 'read',
-        workspaceApiKey: 'deny',
+        ...base,
+        ...chat,
         principalKinds: [...DIRECT_CALLERS, 'delegated', 'organization_api_key'],
-        delegatedServices: ['copilot'],
         organizationApiKeyScope: ORGANIZATION_API_KEY_SCOPES.filing,
-        /**
-         * permission-group-exempt: requests never grant a withheld capability without administrator review.
-         */
-        capability: 'none',
-        contentDelivery: 'none',
       })
     case 'review':
       return defineWorkspaceOperation({
-        id,
-        oauthScope,
-        minimumRole: 'read',
-        workspaceApiKey: 'deny',
+        ...base,
         principalKinds: [...DIRECT_CALLERS, 'organization_api_key'],
         organizationApiKeyScope: ORGANIZATION_API_KEY_SCOPES.review,
-        /**
-         * permission-group-exempt: requests never grant a withheld capability without administrator review.
-         */
-        capability: 'none',
       })
     case 'admin':
-      return defineWorkspaceOperation({
-        id,
-        oauthScope,
-        minimumRole: 'read',
-        workspaceApiKey: 'deny',
-        principalKinds: [...DIRECT_CALLERS],
-        /**
-         * permission-group-exempt: requests never grant a withheld capability without administrator review.
-         */
-        capability: 'none',
-      })
+      return defineWorkspaceOperation({ ...base, principalKinds: [...DIRECT_CALLERS] })
   }
 }
 
@@ -191,11 +171,7 @@ export const accessRequestOperations = {
 export type AccessRequestOperation = ReturnType<typeof defineAccessRequestOperation>
 
 /**
- * Discovering or filing for a member other than the caller, or recording a filer's request
- * context, exercises the organization's authority over its members: an owner or admin, or a key
- * with `access-requests:create`. The routed operation still authorizes the caller; this one adds
- * that authority. Read-scoped, since discovering for a member is a read and `create` already holds
- * filing to `api:write`.
+ * The organization's authority to discover, file, or record context for one of its members.
  *
  * permission-group-exempt: filing for a member is organization administration; the member's own policy decides what is requestable.
  */

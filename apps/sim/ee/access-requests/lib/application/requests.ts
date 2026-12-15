@@ -9,22 +9,29 @@ import { generateId } from '@sim/utils/id'
 import { compareStrings } from '@sim/utils/string'
 import { and, count, eq, gte, isNull, or } from 'drizzle-orm'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
+import { authorizeOrganizationAuthority } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
-import type { AccessRequestContext } from '@/ee/access-requests/lib/application/authorization'
-import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
+import {
+  type AccessRequestContext,
+  loadAccessRequestMembership,
+} from '@/ee/access-requests/lib/application/authorization'
 import {
   admitWorkspaceDelegation,
   defineAuthorizedAccessRequestAdministrationUseCase,
   defineAuthorizedAccessRequestUseCase,
 } from '@/ee/access-requests/lib/application/authorized-use-case'
 import {
-  type AccessRequestPrincipal,
   accessRequestOperations,
+  fileForMemberOperation,
 } from '@/ee/access-requests/lib/application/operations'
 import { prepareAccessRequestPolicy } from '@/ee/access-requests/lib/application/prepare'
+import {
+  type AccessRequestActor,
+  actingUserId,
+} from '@/ee/access-requests/lib/application/principal'
 import {
   listAccessRequestTargets,
   loadAccessRequestCatalog,
@@ -248,20 +255,19 @@ function filingColumns(filer: AccessRequestFiler | null) {
 /** Who filed a request for someone else, named as at filing; null when the requester filed it. */
 async function describeFiler(
   executor: DbOrTx,
-  principal: AccessRequestPrincipal,
-  actorUserId: string | null,
+  actor: AccessRequestActor,
   subjectUserId: string
 ): Promise<AccessRequestFiler | null> {
-  if (principal.kind === 'organization_api_key')
-    return { kind: 'organization_api_key', id: principal.keyId, name: principal.keyName }
-  if (!actorUserId || actorUserId === subjectUserId) return null
+  if (actor.kind === 'organization_api_key')
+    return { kind: 'organization_api_key', id: actor.keyId, name: actor.keyName }
+  if (actor.userId === subjectUserId) return null
   const [filer] = await executor
     .select({ name: user.name, email: user.email })
     .from(user)
-    .where(eq(user.id, actorUserId))
+    .where(eq(user.id, actor.userId))
     .limit(1)
   if (!filer) throw new OrchestrationError('not_found', 'Access request scope not found')
-  return { kind: 'user', id: actorUserId, name: filer.name || filer.email }
+  return { kind: 'user', id: actor.userId, name: filer.name || filer.email }
 }
 
 export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
@@ -277,8 +283,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
   mutation: true,
   async execute({
     input,
-    principal,
-    actorUserId,
+    actor,
     subjectUserId,
     context,
     executor,
@@ -452,7 +457,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
         groupId: policy.group?.permissionGroupId ?? null,
         groupName: policy.group?.groupName ?? null,
         reason: input.reason ?? '',
-        ...filingColumns(await describeFiler(executor, principal, actorUserId, subjectUserId)),
+        ...filingColumns(await describeFiler(executor, actor, subjectUserId)),
         requestContext: input.context ?? null,
       })
       .returning()
@@ -535,24 +540,32 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
   operation: accessRequestOperations.cancel,
   scope: (input: CancelInput) => input.scope,
   mutation: true,
-  async execute({
-    input,
-    subjectUserId: callerUserId,
-    executor,
-    context,
-  }): Promise<MutationResult> {
+  async execute({ input, principal, actor, executor, context }): Promise<MutationResult> {
     const row = await loadStoredAccessRequest(
       executor,
       requireOrganization(context.organizationId),
       input.requestId,
       true
     )
+    const callerUserId = actingUserId(actor)
+    const filedForAnother =
+      callerUserId !== null &&
+      row.requesterId !== callerUserId &&
+      row.filedByUserId === callerUserId
     if (
-      (row.requesterId !== callerUserId && row.filedByUserId !== callerUserId) ||
+      (row.requesterId !== callerUserId && !filedForAnother) ||
       (row.scopeKey !== accessRequestScopeKey(input.scope) &&
         row.scopeKey !== memberLimitScopeKey(row.organizationId))
     )
       throw new OrchestrationError('not_found', 'Access request not found')
+    /** The filer cancels with the organization's authority, which they may since have lost. */
+    if (filedForAnother)
+      await authorizeOrganizationAuthority(
+        principal,
+        fileForMemberOperation,
+        { organizationId: row.organizationId },
+        { executor, forUpdate: true }
+      )
     if (row.status !== 'pending')
       return { request: await presentAccessRequest(executor, row), changed: false }
     const [updated] = await executor
@@ -634,7 +647,8 @@ export const updateAccessRequestSettings = defineAuthorizedAccessRequestAdminist
   operation: accessRequestOperations.updateSettings,
   scope: (input: UpdateSettingsInput) => organizationScope(input),
   mutation: true,
-  async execute({ input, actorUserId, executor }): Promise<AccessRequestSettings> {
+  async execute({ input, actor, executor }): Promise<AccessRequestSettings> {
+    const actorUserId = actingUserId(actor)
     await executor
       .insert(organizationAccessRequestSettings)
       .values({
