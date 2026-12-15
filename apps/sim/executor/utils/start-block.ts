@@ -553,7 +553,11 @@ function mergeFilesIntoOutput(
   workspaceId: string | undefined
 ): NormalizedBlockOutput {
   const declaredFiles = structuredInput.files
-  if (declaresFilesField && Array.isArray(declaredFiles) && declaredFiles.every(isRecordLike)) {
+  if (
+    declaresFilesField &&
+    Array.isArray(declaredFiles) &&
+    !declaredFiles.some((file) => !isRecordLike(file))
+  ) {
     output.files = declaredFiles.map((file) => normalizeStartFile(file, workspaceId) ?? file)
   } else if (isRecordLike(workflowInput) && Object.hasOwn(workflowInput, 'files')) {
     output.files = declaresFilesField
