@@ -155,7 +155,7 @@ export default async function DesktopConnectPage({ searchParams }: DesktopConnec
     redirect(authorize.toString())
   }
 
-  if (providerId === 'quickbooks' && draftId) {
+  if ((providerId === 'quickbooks' || providerId === 'bamboohr') && draftId) {
     const authorize = new URL('/api/auth/oauth2/authorize', getBaseUrl())
     authorize.searchParams.set('draftId', draftId)
     authorize.searchParams.set('callbackURL', buildConnectCompleteUrl(state, port))

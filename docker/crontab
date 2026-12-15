@@ -76,10 +76,13 @@ SHELL=/bin/sh
 # Deletes organization adoption history past its retention
 45 4 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-activity-history"
 
+# Archives member workspaces retired more than 90 days ago
+50 4 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/archive-retired-workspaces"
+
 # Deletes workspace source blobs staged for an apply that never came
 30 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-source-staging"
 
-# Microsoft Graph subscription renewal (Teams chat triggers expire after ~3 days)
+# Subscription renewal: Teams chat triggers (Graph expires them after ~3 days) and Airtable webhooks (disabled 7 days after the last refresh)
 0 */12 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/renew-subscriptions"
 
 # Billing cycle close: final overage collection + per-period tracker reset for elapsed periods

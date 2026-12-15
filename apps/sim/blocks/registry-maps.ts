@@ -31,6 +31,7 @@ import {
   AzureDevOpsBlockMeta,
   AzureDevOpsV2Block,
 } from '@/blocks/blocks/azure_devops'
+import { BambooHRBlock } from '@/blocks/blocks/bamboohr'
 import { BitbucketBlock, BitbucketBlockMeta } from '@/blocks/blocks/bitbucket'
 import { BoxBlock, BoxBlockMeta, BoxV2Block } from '@/blocks/blocks/box'
 import { BrandfetchBlock, BrandfetchBlockMeta } from '@/blocks/blocks/brandfetch'
@@ -94,6 +95,7 @@ import { DropcontactBlock, DropcontactBlockMeta } from '@/blocks/blocks/dropcont
 import { DSPyBlock, DSPyBlockMeta } from '@/blocks/blocks/dspy'
 import { DubBlock, DubBlockMeta, DubV2Block, DubV3Block } from '@/blocks/blocks/dub'
 import { DuckDuckGoBlock, DuckDuckGoBlockMeta } from '@/blocks/blocks/duckduckgo'
+import { DuoBlock } from '@/blocks/blocks/duo'
 import { DynamoDBBlock, DynamoDBBlockMeta, DynamoDBV2Block } from '@/blocks/blocks/dynamodb'
 import { DynatraceBlock, DynatraceBlockMeta, DynatraceV2Block } from '@/blocks/blocks/dynatrace'
 import { EC2Block, EC2BlockMeta, EC2V2Block } from '@/blocks/blocks/ec2'
@@ -121,6 +123,7 @@ import {
 import { FivetranBlock, FivetranBlockMeta } from '@/blocks/blocks/fivetran'
 import { FlintBlock, FlintBlockMeta, FlintV2Block } from '@/blocks/blocks/flint'
 import { FlowBlock, FlowBlockMeta } from '@/blocks/blocks/flow'
+import { FreshserviceBlock } from '@/blocks/blocks/freshservice'
 import { FunctionBlock } from '@/blocks/blocks/function'
 import { GammaBlock, GammaBlockMeta, GammaV2Block } from '@/blocks/blocks/gamma'
 import { GaugeBlock, GaugeBlockMeta } from '@/blocks/blocks/gauge'
@@ -169,6 +172,7 @@ import {
 import { GoogleTasksBlock, GoogleTasksBlockMeta } from '@/blocks/blocks/google_tasks'
 import { GoogleTranslateBlock, GoogleTranslateBlockMeta } from '@/blocks/blocks/google_translate'
 import { GoogleVaultBlock, GoogleVaultBlockMeta } from '@/blocks/blocks/google_vault'
+import { GoogleWorkspaceAdminBlock } from '@/blocks/blocks/google_workspace_admin'
 import { GrafanaBlock, GrafanaBlockMeta, GrafanaV2Block } from '@/blocks/blocks/grafana'
 import { GrainBlock, GrainBlockMeta, GrainV2Block, GrainV3Block } from '@/blocks/blocks/grain'
 import { GranolaBlock, GranolaBlockMeta, GranolaV2Block } from '@/blocks/blocks/granola'
@@ -214,7 +218,9 @@ import {
   IntercomV3Block,
 } from '@/blocks/blocks/intercom'
 import { IntuneBlock, IntuneBlockMeta } from '@/blocks/blocks/intune'
+import { IruBlock } from '@/blocks/blocks/iru'
 import { JamaBlock, JamaBlockMeta } from '@/blocks/blocks/jama'
+import { JamfBlock } from '@/blocks/blocks/jamf'
 import { JinaBlock, JinaBlockMeta } from '@/blocks/blocks/jina'
 import { JiraBlock, JiraBlockMeta } from '@/blocks/blocks/jira'
 import {
@@ -222,6 +228,7 @@ import {
   JiraServiceManagementBlockMeta,
 } from '@/blocks/blocks/jira_service_management'
 import { JotformBlock, JotformBlockMeta, JotformV2Block } from '@/blocks/blocks/jotform'
+import { JumpCloudBlock } from '@/blocks/blocks/jumpcloud'
 import {
   JupyterBlock,
   JupyterBlockMeta,
@@ -348,6 +355,7 @@ import { ProfoundBlock, ProfoundBlockMeta, ProfoundV2Block } from '@/blocks/bloc
 import { ProspeoBlock, ProspeoBlockMeta } from '@/blocks/blocks/prospeo'
 import { PulseBlock, PulseBlockMeta, PulseV2Block, PulseV3Block } from '@/blocks/blocks/pulse'
 import { QdrantBlock, QdrantBlockMeta, QdrantV2Block } from '@/blocks/blocks/qdrant'
+import { QualysBlock } from '@/blocks/blocks/qualys'
 import { QuartrBlock, QuartrBlockMeta, QuartrV2Block } from '@/blocks/blocks/quartr'
 import { QuickBooksBlock, QuickBooksBlockMeta } from '@/blocks/blocks/quickbooks'
 import { QuiverBlock, QuiverBlockMeta, QuiverV2Block, QuiverV3Block } from '@/blocks/blocks/quiver'
@@ -531,6 +539,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   azure_data_explorer_v2: AzureDataExplorerV2Block,
   azure_devops: AzureDevOpsBlock,
   azure_devops_v2: AzureDevOpsV2Block,
+  bamboohr: BambooHRBlock,
   bitbucket: BitbucketBlock,
   box: BoxBlock,
   box_v2: BoxV2Block,
@@ -607,6 +616,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   dub_v2: DubV2Block,
   dub_v3: DubV3Block,
   duckduckgo: DuckDuckGoBlock,
+  duo: DuoBlock,
   dynamodb: DynamoDBBlock,
   dynamodb_v2: DynamoDBV2Block,
   dynatrace: DynatraceBlock,
@@ -644,6 +654,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   flint: FlintBlock,
   flint_v2: FlintV2Block,
   flow: FlowBlock,
+  freshservice: FreshserviceBlock,
   function: FunctionBlock,
   gamma: GammaBlock,
   gamma_v2: GammaV2Block,
@@ -680,6 +691,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   google_tasks: GoogleTasksBlock,
   google_translate: GoogleTranslateBlock,
   google_vault: GoogleVaultBlock,
+  google_workspace_admin: GoogleWorkspaceAdminBlock,
   grafana: GrafanaBlock,
   grafana_v2: GrafanaV2Block,
   grain: GrainBlock,
@@ -722,12 +734,15 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   intercom_v2: IntercomV2Block,
   intercom_v3: IntercomV3Block,
   intune: IntuneBlock,
+  iru: IruBlock,
   jama: JamaBlock,
+  jamf: JamfBlock,
   jina: JinaBlock,
   jira: JiraBlock,
   jira_service_management: JiraServiceManagementBlock,
   jotform: JotformBlock,
   jotform_v2: JotformV2Block,
+  jumpcloud: JumpCloudBlock,
   jupyter: JupyterBlock,
   jupyter_v2: JupyterV2Block,
   jupyter_v3: JupyterV3Block,
@@ -846,6 +861,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   pulse_v3: PulseV3Block,
   qdrant: QdrantBlock,
   qdrant_v2: QdrantV2Block,
+  qualys: QualysBlock,
   quartr: QuartrBlock,
   quartr_v2: QuartrV2Block,
   quickbooks: QuickBooksBlock,

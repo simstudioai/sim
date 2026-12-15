@@ -45,6 +45,7 @@ jobs:
       http_matrix: ${{ steps.classify.outputs.http_matrix }}
       production_matrix: ${{ steps.classify.outputs.production_matrix }}
       test_matrix: ${{ steps.classify.outputs.test_matrix }}
+      test_shards: ${{ steps.classify.outputs.test_shards }}
       test_packages: ${{ steps.classify.outputs.test_packages }}
       typecheck_packages: ${{ steps.classify.outputs.typecheck_packages }}
     steps:
@@ -105,12 +106,14 @@ jobs:
     # vitest.shared.ts). Database-package checks run alongside them, so their longest files do
     # not delay application tests. Each job has its own database, and within a job files run in
     # parallel, one worker per core, each against its own clone of that database
-    # (packages/db/testing/worker-databases.ts) and its own Redis database. Application shards run
-    # on 8 vCPU so each gets eight workers; the database shard's files are few and short.
+    # (packages/db/testing/worker-databases.ts) and its own Redis database. Every shard runs on
+    # 4 vCPU: the suite waits mostly on Postgres, so 8 vCPU finished the slowest shard ~1 min sooner
+    # (2.5 vs 3.4 min) for ~60% more runner cost, and integration ends minutes before the e2e
+    # path the queue waits on either way.
     name: integration (${{ matrix.provision }}, ${{ matrix.shard == 'db' && 'db' || format('{0}/6', matrix.shard) }})
     needs: changes
     if: needs.changes.outputs.integration == 'true'
-    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && (matrix.shard == 'db' && 'blacksmith-4vcpu-ubuntu-2404' || 'blacksmith-8vcpu-ubuntu-2404') || 'ubuntu-24.04' }}
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     timeout-minutes: 17 # serial-era p95 7.8 min, p99 9.6, slowest 14.3; parallel workers (#10884) run 2-3 min
     strategy:
       fail-fast: false
@@ -332,7 +335,7 @@ jobs:
       # apt's downloads in a cached folder means a stall only matters when the packages change.
       # Saved from staging pushes only: a merge-queue ref's cache is visible to no later run.
       - name: Keep apt downloads in a cacheable folder
-        if: matrix.group == 'markdown-viewer'
+        if: matrix.group == 'markdown-viewer-webkit'
         run: |
           mkdir -p "$HOME/apt-archives/partial"
           printf 'Dir::Cache::Archives "%s/";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME/apt-archives" |
@@ -340,12 +343,12 @@ jobs:
 
       - name: Restore apt downloads
         id: apt-cache
-        if: matrix.group == 'markdown-viewer'
+        if: matrix.group == 'markdown-viewer-webkit'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
         with:
           path: ~/apt-archives/*.deb
-          key: apt-playwright-${{ matrix.group }}-${{ hashFiles('bun.lock') }}
-          restore-keys: apt-playwright-${{ matrix.group }}-
+          key: apt-playwright-markdown-viewer-${{ hashFiles('bun.lock') }}
+          restore-keys: apt-playwright-markdown-viewer-
 
       # Installed here, inside the build wait below, instead of beside app startup in the suite step,
       # where it held the browser groups 16-140 s (about 30 s typical) after their app was ready.
@@ -356,7 +359,8 @@ jobs:
 
       # A failed or cancelled build fails this job here instead of leaving it waiting.
       # build (e2e)'s own bound.
-      - name: Wait for the production build
+      - &wait-for-e2e-build
+        name: Wait for the production build
         timeout-minutes: 9
         env:
           GH_TOKEN: ${{ github.token }}
@@ -394,7 +398,7 @@ jobs:
         if: matrix.group == 'scim'
         run: printf '127.0.0.1 scim-e2e.sim.ai\n' | sudo tee -a /etc/hosts
 
-      # p95 5.9 min (markdown-viewer, the slowest group), slowest 8.1, browser installs included.
+      # p95 5.9 min, slowest 8.1, browser installs included.
       # Cut short, it fails the step, so the report and server-log uploads below still run.
       - name: Run end-to-end suites
         timeout-minutes: 11
@@ -402,11 +406,11 @@ jobs:
         run: bash ../../.github/scripts/http-e2e.sh "${{ matrix.group }}"
 
       - name: Save apt downloads
-        if: always() && matrix.group == 'markdown-viewer' && github.ref == 'refs/heads/staging' && github.event_name == 'push' && steps.apt-cache.outputs.cache-hit != 'true'
+        if: always() && matrix.group == 'markdown-viewer-webkit' && github.ref == 'refs/heads/staging' && github.event_name == 'push' && steps.apt-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
         with:
           path: ~/apt-archives/*.deb
-          key: apt-playwright-${{ matrix.group }}-${{ hashFiles('bun.lock') }}
+          key: apt-playwright-markdown-viewer-${{ hashFiles('bun.lock') }}
 
       - name: Upload acceptance timing and coverage reports
         if: always()
@@ -417,7 +421,7 @@ jobs:
             ${{ runner.temp }}/e2e/**/*.json
             ${{ runner.temp }}/e2e/browser-extension*/**/*.png
             ${{ runner.temp }}/e2e/*-ui-report.json.artifacts/*.png
-            ${{ runner.temp }}/e2e/markdown-viewer-ui-report.json.artifacts/fixture.md
+            ${{ runner.temp }}/e2e/markdown-viewer-*-ui-report.json.artifacts/fixture.md
           if-no-files-found: ignore
           retention-days: 7
 
@@ -556,22 +560,32 @@ jobs:
 
   # Desktop tools exercise the real Electron app against the shared production build.
   # Hosted 4-vCPU runs passed both shards within 14 seconds of 8-vCPU; production peak ~4 GB.
-  # Two runners: the lease-lapse test sleeps through a long import and then a lease (~3 min), as
-  # long as the rest of the spec together, so on one runner it set the time for every run.
+  # Three runners: the lease-lapse test sleeps through a long import and then a lease (~3 min) and
+  # the long-import test through an import past the tool budget (~2 min), each as long as or longer
+  # than every other test together, so sharing a runner they set the time for every run.
+  # Starts beside build (e2e): setup, migrations, Electron's libraries and its bundle overlap the
+  # build, and the job then waits for the build's artifact.
   desktop-live:
     name: desktop-live (${{ matrix.tests }})
-    needs: [changes, e2e-build]
+    needs: changes
     if: needs.changes.outputs.desktop_live == 'true'
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 10 # p95 5.9 min, slowest 7.0
+    # Wait 9 + suite 10 + about 3 for setup, download and teardown.
+    timeout-minutes: 22
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     strategy:
       fail-fast: false
       matrix:
         include:
           - tests: lease-lapse
             filter: --grep @lease-lapse
+          - tests: long-import
+            filter: --grep @long-import
           - tests: rest
-            filter: --grep-invert @lease-lapse
+            filter: --grep-invert "@lease-lapse|@long-import"
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -618,13 +632,26 @@ jobs:
         working-directory: packages/db
         run: bun run db:migrate
 
+      # Bundle only: `bun run build` also fetches the macOS node-pty prebuilds for packaging, which a
+      # Linux run does not use.
+      - name: Install Electron's libraries and bundle the shell while the build runs
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 \
+            libxtst6 libatk-bridge2.0-0t64 libxkbcommon0 > /dev/null
+          cd apps/desktop && bun run scripts/build.ts
+
+      - *wait-for-e2e-build
+
       - *download-e2e-build
       - *extract-e2e-build
 
       # Chat switches, Stop, sign-out, approval, the dormant-executor round trip, and background
       # runs across a chat switch and a network cut. The spec runs the recording proxy (the app's
       # public origin) and the stand-in worker.
+      # Each of the two long tests allows itself 7 minutes.
       - name: Verify desktop tools in the Electron app against a local app
+        timeout-minutes: 10
         env:
           NEXT_PUBLIC_APP_URL: http://127.0.0.1:3020
           REDIS_URL: redis://127.0.0.1:6379
@@ -668,13 +695,6 @@ jobs:
             exit "$status"
           }
           trap finish EXIT
-          # The apps boot while the runner installs Electron's libraries and bundles the shell.
-          sudo apt-get update -q
-          sudo apt-get install -yq xvfb libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 \
-            libxtst6 libatk-bridge2.0-0t64 libxkbcommon0 > /dev/null
-          # Bundle only: `bun run build` also fetches the macOS node-pty prebuilds for packaging,
-          # which a Linux run does not use.
-          (cd apps/desktop && bun run scripts/build.ts)
           started=$SECONDS
           until curl --fail --silent --max-time 10 http://127.0.0.1:3021/api/health > /dev/null &&
             curl --fail --silent --max-time 10 http://127.0.0.1:3023/health > /dev/null; do
@@ -686,7 +706,7 @@ jobs:
             [ $((SECONDS - started)) -lt "$READY_TIMEOUT_SECONDS" ] || { echo '::error::Local app did not become ready'; exit 1; }
             sleep 2
           done
-          echo "Local apps ready $((SECONDS - started))s after the Electron bundle"
+          echo "Local apps ready after $((SECONDS - started))s"
           cd apps/desktop
           SIM_DESKTOP_E2E_SIM_URL=http://127.0.0.1:3021 \
           SIM_DESKTOP_E2E_PROXY_PORT=3020 \
@@ -718,10 +738,12 @@ jobs:
 
   # Lint, audits, type-check and the schema sync check: about two minutes of mostly cached work,
   # kept off the test shards so neither waits on the other.
+  # 8 vCPU: its ~78 audits are ~4 minutes of serial work, so the audit step scales with cores, and
+  # lint would otherwise be the slowest PR job beside the four unit-test shards.
   lint:
     name: lint
     needs: changes
-    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 11 # p95 5.9 min, slowest 8.3
 
     steps:
@@ -734,12 +756,14 @@ jobs:
       # audit read the resulting `git diff` failure as "no migrations changed" and
       # exited 0, so it had never actually run on a push build.
       # Same provider/trust split as the build jobs' checkout.
-      - name: Checkout code (mirror)
+      - &checkout-mirror-depth-2
+        name: Checkout code (mirror)
         if: (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 2
-      - name: Checkout code
+      - &checkout-plain-depth-2
+        name: Checkout code
         if: (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
@@ -810,7 +834,8 @@ jobs:
       #
       # In the merge queue the base is the merge group's `base_sha`, the target branch tip the
       # queued commit was built on, so the audits see every pull request in the group.
-      - name: Resolve base ref for diff-based audits
+      - &resolve-audit-base
+        name: Resolve base ref for diff-based audits
         id: audit_base
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
@@ -826,9 +851,6 @@ jobs:
           else
             echo "ref=HEAD~1" >> "$GITHUB_OUTPUT"
           fi
-
-      - name: Check block registry invariants
-        run: bun run apps/sim/scripts/check-block-registry.ts "${{ steps.audit_base.outputs.ref }}"
 
       # A pull request into staging checks only the files it changed; scripts/lint-changed.ts says
       # why that misses nothing and falls back to the whole tree when config changes. Pushes, merge
@@ -905,14 +927,20 @@ jobs:
     timeout-minutes: 8
 
     steps:
-      - *checkout-mirror
-      - *checkout-plain
+      - *checkout-mirror-depth-2
+      - *checkout-plain-depth-2
 
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
           provider: ${{ vars.CI_PROVIDER }}
           turbo-cache-key: turbo-cache
+
+      # Here rather than in lint, which it held up by ~12 s: it needs only the base ref.
+      - *resolve-audit-base
+
+      - name: Check block registry invariants
+        run: bun run apps/sim/scripts/check-block-registry.ts "${{ steps.audit_base.outputs.ref }}"
 
       # The docs type-check generates its content first; the restored cache keeps that incremental.
       # `*` is a full run, which type-checks docs too.
@@ -982,15 +1010,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The root scripts and every workspace's Vitest suite (`bun run test`), split in two. apps/sim is
-  # about 98% of the time, so only its files are sharded; shard 1 also runs the root scripts and
-  # the other workspaces. Each shard keeps its own Turbo cache: pass-through args are part of the
-  # task hash, so a shard only ever replays its own result.
+  # The root scripts and every workspace's Vitest suite (`bun run test`). Shard 0 runs the root
+  # script tests and the other workspaces; apps/sim, about 98% of the time, splits across shards
+  # 1..N (`test_shards`) so no app shard carries extra work. With no app tests affected, shard 0
+  # runs alone on a hosted runner, as before. Each shard keeps its own Turbo cache: pass-through
+  # args are part of the task hash, so a shard only ever replays its own result.
   test:
-    name: test (${{ matrix.shard }}/${{ needs.changes.outputs.test_app == 'true' && '2' || '1' }})
+    name: test (${{ matrix.shard == 0 && 'scripts' || format('{0}/{1}', matrix.shard, needs.changes.outputs.test_shards) }})
     needs: changes
     if: needs.changes.outputs.test == 'true'
-    runs-on: ${{ needs.changes.outputs.test_app == 'true' && (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    runs-on: ${{ !(matrix.shard == 0 && needs.changes.outputs.test_app != 'true') && (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && (matrix.shard == 0 && 'blacksmith-4vcpu-ubuntu-2404' || 'blacksmith-8vcpu-ubuntu-2404') || 'ubuntu-24.04' }}
     timeout-minutes: 12 # p95 7.3 min, slowest 8.9
     strategy:
       fail-fast: false
@@ -999,12 +1028,12 @@ jobs:
 
     steps:
       - name: Checkout code (mirror)
-        if: needs.changes.outputs.test_app == 'true' && (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
+        if: ${{ !(matrix.shard == 0 && needs.changes.outputs.test_app != 'true') && (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork }}
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 2
       - name: Checkout code
-        if: needs.changes.outputs.test_app != 'true' || (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+        if: (matrix.shard == 0 && needs.changes.outputs.test_app != 'true') || (vars.CI_PROVIDER != '' && vars.CI_PROVIDER != 'blacksmith') || github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 2
@@ -1012,7 +1041,7 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
-          provider: ${{ needs.changes.outputs.test_app != 'true' && 'github' || vars.CI_PROVIDER }}
+          provider: ${{ (matrix.shard == 0 && needs.changes.outputs.test_app != 'true') && 'github' || vars.CI_PROVIDER }}
           turbo-cache-key: turbo-cache-test-${{ matrix.shard }}
 
       # Vitest's transformed modules, a third of the suite's time. Their default home is inside
@@ -1021,7 +1050,7 @@ jobs:
       # config, and a lockfile change clears them. Vitest clears by removing its cache folder, which
       # fails on a mount point, so the run points it at a folder inside the mount.
       - name: Mount Vitest module cache
-        if: needs.changes.outputs.test_app == 'true'
+        if: matrix.shard != 0
         uses: ./.github/actions/cache
         with:
           provider: ${{ vars.CI_PROVIDER }}
@@ -1034,14 +1063,14 @@ jobs:
         run: command -v rg || (sudo apt-get update && sudo apt-get install -y ripgrep)
 
       - name: Verify shell placeholder compilation in Bash
-        if: matrix.shard == 1 && needs.changes.outputs.test_app == 'true'
+        if: matrix.shard == 0 && needs.changes.outputs.test_app == 'true'
         working-directory: apps/sim
         env:
           SHELL_PLACEHOLDERS_REPORT_PATH: ${{ runner.temp }}/shell-placeholders.json
         run: bun scripts/test-shell-placeholders-e2e.ts
 
       - name: Upload shell placeholder execution report
-        if: failure() && matrix.shard == 1
+        if: failure() && matrix.shard == 0
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shell-placeholders
@@ -1056,12 +1085,11 @@ jobs:
           DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/simstudio'
           ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000' # dummy key for CI only
           TURBO_CACHE_DIR: .turbo
-          TEST_APP: ${{ needs.changes.outputs.test_app }}
           TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
           SHARD: ${{ matrix.shard }}
-          RECORD_TEST_SELECTION: 'true'
+          SHARDS: ${{ needs.changes.outputs.test_shards }}
         run: |
-          if [ "$SHARD" = 1 ]; then
+          if [ "$SHARD" = 0 ]; then
             bun run test:scripts
             jq -e 'type == "array" and all(.[]; type == "string")' <<< "$TEST_PACKAGES" > /dev/null
             filters=()
@@ -1069,9 +1097,8 @@ jobs:
             if [ "${#filters[@]}" -gt 0 ]; then
               bunx turbo run test "${filters[@]}" --filter='!@sim/app'
             fi
-          fi
-          if [ "$TEST_APP" = true ]; then
-            bunx turbo run test --filter=@sim/app -- --shard="$SHARD/2" --fsModuleCachePath="$GITHUB_WORKSPACE/.vitest-cache/modules"
+          else
+            bunx turbo run test --filter=@sim/app -- --shard="$SHARD/$SHARDS" --fsModuleCachePath="$GITHUB_WORKSPACE/.vitest-cache/modules"
           fi
 
   # Next.js production build, in parallel with lint + tests. Sticky disks are

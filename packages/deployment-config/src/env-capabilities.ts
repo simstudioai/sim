@@ -16,7 +16,7 @@ import {
   SANDBOX_RELEASE_GENERATION_ERROR,
 } from '@sim/utils/sandbox-references'
 import { DEPLOYMENT_SETTINGS } from './deployment-settings'
-import { MICROSOFT_CLOUD_IDS } from './microsoft-clouds'
+import { isMicrosoftCloudId, MICROSOFT_CLOUD_IDS } from './microsoft-clouds'
 
 export type EnvCapabilityValue = string | number | boolean | null | undefined
 
@@ -1929,6 +1929,7 @@ export const OAUTH_CLIENT_CAPABILITIES = {
   linkedin: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'],
   instagram: ['INSTAGRAM_CLIENT_ID', 'INSTAGRAM_CLIENT_SECRET'],
   salesforce: ['SALESFORCE_CLIENT_ID', 'SALESFORCE_CLIENT_SECRET'],
+  bamboohr: ['BAMBOOHR_CLIENT_ID', 'BAMBOOHR_CLIENT_SECRET'],
   shopify: ['SHOPIFY_CLIENT_ID', 'SHOPIFY_CLIENT_SECRET'],
   zoom: ['ZOOM_CLIENT_ID', 'ZOOM_CLIENT_SECRET'],
   'zoom-mcp': ['ZOOM_MCP_CLIENT_ID', 'ZOOM_MCP_CLIENT_SECRET'],
@@ -2028,6 +2029,7 @@ const GOOGLE_OAUTH_SERVICES = new Set([
   'google-groups',
   'google-meet',
   'google-chat',
+  'google-workspace-admin',
   'vertex-ai',
 ])
 
@@ -2069,7 +2071,7 @@ function readTrimmed(values: EnvCapabilityValues, key: string): string {
 /** Why `MICROSOFT_CLOUD` is unusable, or `null` when it is a known cloud or unset (`global`). */
 export function getMicrosoftCloudProblem(values: EnvCapabilityValues): string | null {
   const cloud = readTrimmed(values, 'MICROSOFT_CLOUD')
-  if (!cloud || (MICROSOFT_CLOUD_IDS as readonly string[]).includes(cloud)) return null
+  if (!cloud || isMicrosoftCloudId(cloud)) return null
   return `MICROSOFT_CLOUD must be one of ${MICROSOFT_CLOUD_IDS.join(', ')}; got "${cloud}"`
 }
 

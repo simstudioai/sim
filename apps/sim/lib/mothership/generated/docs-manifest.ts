@@ -904,6 +904,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'platform/workspaces.mdx',
   'quick-reference.mdx',
   'search.mdx',
+  'search/airtable.mdx',
   'search/ask-questions.mdx',
   'search/coda.mdx',
   'search/confluence.mdx',

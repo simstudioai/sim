@@ -3529,6 +3529,20 @@
       "when": 1797301421201,
       "tag": "0504_member_workspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 505,
+      "version": "7",
+      "when": 1797309415455,
+      "tag": "0505_retired_workspaces",
+      "breakpoints": true
+    },
+    {
+      "idx": 506,
+      "version": "7",
+      "when": 1797318024639,
+      "tag": "0506_organization_managed_workspaces",
+      "breakpoints": true
     }
   ]
 }

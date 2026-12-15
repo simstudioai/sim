@@ -25,6 +25,8 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 export const FORBIDDEN_DETAIL_CODES = [
   /** The caller's workspace role is below the operation's `minimumRole`. */
   'INSUFFICIENT_WORKSPACE_ROLE',
+  /** The workspace is retired and read-only; an organization admin can transfer or delete it. */
+  'WORKSPACE_RETIRED',
   /** The workspace's organization has disabled personal API keys. */
   'PERSONAL_API_KEYS_DISABLED',
   /** The operation is not delegable to a workspace-scoped API key. */

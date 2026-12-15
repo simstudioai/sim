@@ -32,7 +32,7 @@ export function getDeploymentMicrosoftCloud(): MicrosoftCloudId {
  * The tenant a single-tenant Entra app signs in to, or `undefined` when the deployment uses a
  * multi-tenant app. Throws on a value that is neither a tenant GUID nor a domain.
  */
-function getDeploymentMicrosoftTenant(): string | undefined {
+export function getDeploymentMicrosoftTenant(): string | undefined {
   const problem = getMicrosoftTenantProblem(env)
   if (problem) throw new Error(problem)
   return env.MICROSOFT_TENANT_ID?.trim() || undefined
@@ -132,4 +132,19 @@ export function microsoftSignInProviderOptions(): { tenantId?: string } | null {
   if (getDeploymentMicrosoftCloud() !== 'global') return null
   const tenant = getDeploymentMicrosoftTenant()
   return tenant ? { tenantId: tenant } : {}
+}
+
+/** The `AADSTS` code of an Entra token-endpoint error response, when it carries one. */
+export function readAadstsCode(payload: {
+  error_codes?: unknown
+  error_description?: unknown
+}): number | undefined {
+  if (Array.isArray(payload.error_codes) && typeof payload.error_codes[0] === 'number') {
+    return payload.error_codes[0]
+  }
+  const match =
+    typeof payload.error_description === 'string'
+      ? /AADSTS(\d+)/.exec(payload.error_description)
+      : null
+  return match ? Number(match[1]) : undefined
 }

@@ -812,6 +812,7 @@ export const knowledgeOperations = {
     defineWorkspaceOperation({
       id: 'knowledge.search.personal-integrations.connect',
       minimumRole: 'read',
+      mutates: true,
       workspaceApiKey: 'deny',
       capability: 'knowledge.use',
       principalKinds: ['session'],
@@ -867,6 +868,7 @@ export const knowledgeOperations = {
     defineWorkspaceOperation({
       id: 'knowledge.connectors.members.enroll',
       minimumRole: 'read',
+      mutates: true,
       workspaceApiKey: 'deny',
       capability: 'knowledge.use',
       principalKinds: ['session'],

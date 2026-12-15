@@ -143,6 +143,7 @@ describe('loadCopilotSearchIntegrations', () => {
     expect(inventory.connectionGuidance).not.toContain('workspaceIds')
     expect(inventory.connectionGuidance).toContain('Access settings allow its provider')
     expect(inventory.connectionGuidance).toContain("a workspace's own credentials are not limited")
+    expect(inventory.connectionGuidance).toContain('credentialId only from actionAccounts')
   })
 
   it('offers an agent turn no action account when their workspaces cannot be read', async () => {
@@ -173,6 +174,7 @@ describe('loadCopilotSearchIntegrations', () => {
     )
     expect(inventory.actionAccounts).toEqual([])
     expect(inventory.connections).toHaveLength(1)
+    expect(inventory.connectionGuidance).toContain('credentialId only from actionAccounts')
   })
 
   it('stops loading when the turn is cancelled between pages', async () => {

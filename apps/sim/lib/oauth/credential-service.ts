@@ -15,6 +15,7 @@ import { waitWithAbort } from '@/lib/core/utils/concurrency'
 import { mintAtlassianServiceAccountToken } from '@/lib/credentials/atlassian-client-credentials'
 import {
   isClientCredentialAccountProviderId,
+  QUALYS_SERVICE_ACCOUNT_PROVIDER_ID,
   VANTA_SERVICE_ACCOUNT_PROVIDER_ID,
 } from '@/lib/credentials/client-credential-accounts/descriptors'
 import {
@@ -925,7 +926,8 @@ function resolveClientCredentialAccountToken(
       }
     },
     options,
-    providerId === VANTA_SERVICE_ACCOUNT_PROVIDER_ID
+    providerId === VANTA_SERVICE_ACCOUNT_PROVIDER_ID ||
+      providerId === QUALYS_SERVICE_ACCOUNT_PROVIDER_ID
   )
 }
 
@@ -1772,9 +1774,10 @@ async function performCoalescedRefresh({
               }
               quickBooksClientConfig = await decryptQuickBooksOAuthClientConfig(oauthConfig)
             }
-            const result = quickBooksClientConfig
-              ? await refreshOAuthToken(providerId, refreshTokenToUse, quickBooksClientConfig)
-              : await refreshOAuthToken(providerId, refreshTokenToUse)
+            const result = await refreshOAuthToken(providerId, refreshTokenToUse, {
+              clientOverride: quickBooksClientConfig,
+              providerAccountId,
+            })
 
             if (!result.ok) {
               const { errorCode } = result

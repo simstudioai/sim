@@ -17,6 +17,7 @@ export const authorizeComputerUse = defineAuthorizedChatUseCase({
   operation: defineWorkspaceOperation({
     id: 'desktop.computer.execute',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'computer_use.use',
     principalKinds: ['session'],

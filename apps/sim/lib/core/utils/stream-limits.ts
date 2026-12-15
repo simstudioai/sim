@@ -399,6 +399,19 @@ export async function readResponseTextWithLimit(
   ).toString('utf-8')
 }
 
+/**
+ * Parses text read with {@link readResponseTextWithLimit} as JSON, returning `fallback` when it is
+ * not JSON. For bodies a provider may send as plain text, where {@link readResponseJsonWithLimit}
+ * would throw.
+ */
+export function tryParseJson(text: string, fallback?: unknown): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return fallback
+  }
+}
+
 export async function readResponseJsonWithLimit<T = unknown>(
   response: {
     headers?: { get(name: string): string | null }

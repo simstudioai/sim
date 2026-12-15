@@ -179,7 +179,7 @@ describe('chunked workspace file search on PostgreSQL', () => {
   beforeAll(async () => {
     await connection`CREATE EXTENSION IF NOT EXISTS pgstattuple`
     await connection`CREATE SCHEMA ${connection(schema)}`
-    await connection`CREATE TABLE workspace (id text PRIMARY KEY)`
+    await connection`CREATE TABLE workspace (id text PRIMARY KEY, retired_at timestamp)`
     await connection`CREATE TABLE workspace_files (id text PRIMARY KEY, workspace_id text REFERENCES workspace(id) ON DELETE CASCADE,
       context text NOT NULL, content_updated_at timestamp NOT NULL, deleted_at timestamp,
       original_name text NOT NULL, key text NOT NULL DEFAULT 'key', user_id text NOT NULL DEFAULT 'owner', folder_id text, project_id text, organization_id text, chat_id text)`

@@ -117,6 +117,9 @@ try {
   fallback = String(error)
 }
 
+/** apps/sim's unit suite splits this many ways: each shard then finishes in about the time lint does. */
+const APP_TEST_SHARDS = 4
+
 const selected = new Set(tasks.map((task) => task.fullName))
 const affected = (task: string) => fallback !== undefined || selected.has(`@sim/app#${task}`)
 const http = suites.http.filter((suite) => affected(suite.task))
@@ -160,7 +163,11 @@ const outputs = {
   ...Object.fromEntries(Object.entries(flags).map(([key, value]) => [key, String(value)])),
   http_matrix: JSON.stringify({ include: http }),
   production_matrix: JSON.stringify({ include: production }),
-  test_matrix: JSON.stringify({ shard: appTest ? [1, 2] : [1] }),
+  // Shard 0 runs the root script tests and the other workspaces' suites; 1..N split apps/sim.
+  test_matrix: JSON.stringify({
+    shard: [0, ...(appTest ? Array.from({ length: APP_TEST_SHARDS }, (_, i) => i + 1) : [])],
+  }),
+  test_shards: String(APP_TEST_SHARDS),
   test_packages: JSON.stringify(packages),
   typecheck_packages: JSON.stringify(typecheckPackages),
   docs_matrix: JSON.stringify({ include: docsGroups.map((group) => ({ group })) }),

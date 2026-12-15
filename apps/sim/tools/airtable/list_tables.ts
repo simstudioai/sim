@@ -4,6 +4,8 @@ import type {
   AirtableListTablesResponse,
   AirtableTable,
 } from '@/tools/airtable/types'
+import { airtableBaseTablesUrl } from '@/tools/airtable/utils'
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 
 export const airtableListTablesTool: ToolConfig<
@@ -15,6 +17,7 @@ export const airtableListTablesTool: ToolConfig<
   description: 'List all tables and their schema in an Airtable base',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.AIRTABLE_ERRORS,
 
   oauth: {
     required: true,
@@ -37,7 +40,7 @@ export const airtableListTablesTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `https://api.airtable.com/v0/meta/bases/${params.baseId?.trim()}/tables`,
+    url: (params) => airtableBaseTablesUrl(params.baseId),
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

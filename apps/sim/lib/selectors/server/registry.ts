@@ -35,6 +35,7 @@ import { palantirFoundrySelectorAttachments } from '@/lib/selectors/server/provi
 import { pipedriveSelectorAttachments } from '@/lib/selectors/server/providers/pipedrive'
 import { planetScaleSelectorAttachments } from '@/lib/selectors/server/providers/planetscale'
 import { powerBISelectorAttachments } from '@/lib/selectors/server/providers/powerbi'
+import { qualysSelectorAttachments } from '@/lib/selectors/server/providers/qualys'
 import { sharepointSelectorAttachments } from '@/lib/selectors/server/providers/sharepoint'
 import { slackSelectorAttachments } from '@/lib/selectors/server/providers/slack'
 import { snowflakeSelectorAttachments } from '@/lib/selectors/server/providers/snowflake'
@@ -78,6 +79,7 @@ export const serverSelectorRegistry = {
   ...mondaySelectorAttachments,
   ...netsuiteSelectorAttachments,
   ...palantirFoundrySelectorAttachments,
+  ...qualysSelectorAttachments,
   ...notionSelectorAttachments,
   ...pipedriveSelectorAttachments,
   ...planetScaleSelectorAttachments,

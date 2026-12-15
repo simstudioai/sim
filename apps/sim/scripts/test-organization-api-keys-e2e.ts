@@ -234,7 +234,7 @@ async function run() {
     await request(keysPath(primary), {
       method: 'POST',
       session: admin,
-      body: { name: 'Unissuable', scopes: ['workspaces:create'] },
+      body: { name: 'Unissuable', scopes: ['workspaces:delete'] },
       expected: 400,
     })
   })

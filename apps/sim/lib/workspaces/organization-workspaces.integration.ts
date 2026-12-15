@@ -46,7 +46,9 @@ beforeAll(async () => {
       forked_from_workspace_id text,
       billed_account_user_id text, allow_personal_api_keys boolean DEFAULT true,
       archived_at timestamp, organization_assigned_at timestamp, updated_at timestamp,
-      storage_used_bytes bigint NOT NULL, member_user_id text
+      storage_used_bytes bigint NOT NULL, member_user_id text, retired_at timestamp,
+      managed_by_organization boolean NOT NULL DEFAULT false, external_ref text,
+      external_request_fingerprint text
     );
     CREATE TABLE permissions (
       id text PRIMARY KEY, user_id text, entity_type text, entity_id text, permission_type text,

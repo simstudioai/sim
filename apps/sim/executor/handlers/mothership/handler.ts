@@ -24,7 +24,7 @@ import {
   RESOLVED_SECRET_PROVENANCE_FIELD,
   RESOLVED_SECRET_PROVENANCE_METADATA_V1,
 } from '@/lib/execution/private-tool-metadata'
-import { discoverMcpServerToolsAsExecutor } from '@/lib/internal/mcp/discover-tools'
+import { discoverMcpToolsForOperation } from '@/lib/internal/mcp/discover-tools'
 import { assertValidMcpServerToolBindings, MCP_SERVER_ADVANCED_TOOL_TYPE } from '@/lib/mcp/shared'
 import { resolveMcpToolBinding } from '@/lib/mcp/tool-binding'
 import { resolveMothershipConversation } from '@/lib/mothership/conversation-id'
@@ -172,7 +172,7 @@ async function expandMothershipMcpTools(
 
   const expanded = await Promise.all(
     advanced.map(async ({ serverId, usageControl }) => {
-      const discovered = await discoverMcpServerToolsAsExecutor({
+      const discovered = await discoverMcpToolsForOperation({
         workspaceId,
         context: {
           workflowId,

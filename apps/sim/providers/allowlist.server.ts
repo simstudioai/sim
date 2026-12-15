@@ -14,8 +14,9 @@ const logger = createLogger('ModelProviderAllowlist')
  * Logs at boot what a set `ALLOWED_MODEL_PROVIDERS` does that the operator may not intend: ids
  * Sim does not know (ignored, since they match no provider), a list that leaves no model provider
  * usable (every model is then hidden and refused: the setting fails closed, so a typo never
- * exposes the providers it was meant to exclude), and a default model on a hidden provider (new
- * blocks would start on a model the deployment refuses). Silent when the setting is unset.
+ * exposes the providers it was meant to exclude), and a default model on a hidden provider, left
+ * when no listed provider has a default model of its own (new blocks would start on a model the
+ * deployment refuses). Silent when the setting is unset.
  */
 export function reportAllowedModelProviders(): void {
   const allowed = getAllowedModelProvidersFromEnv()

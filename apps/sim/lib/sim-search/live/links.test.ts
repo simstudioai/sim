@@ -83,6 +83,18 @@ describe('parseDocumentLinks', () => {
       { provider: 'linear', workspace: 'acme', issueKey: 'ENG-12' },
     ],
     [
+      'an Airtable record opened from a view',
+      'https://airtable.com/appAAAAAAAAAAAAAA/tblAAAAAAAAAAAAAA/viwAAAAAAAAAAAAAA/recAAAAAAAAAAAAAA?blocks=hide',
+      {
+        provider: 'airtable',
+        reference: {
+          id: 'recAAAAAAAAAAAAAA',
+          container: 'appAAAAAAAAAAAAAA/tblAAAAAAAAAAAAAA',
+          kind: 'record',
+        },
+      },
+    ],
+    [
       'a Notion page',
       'https://www.notion.so/acme/Roadmap-0123456789abcdef0123456789abcdef',
       {
@@ -174,6 +186,10 @@ describe('parseDocumentLinks', () => {
     ],
     ['an unrelated site', 'https://example.com/about'],
     ['a GitLab commit link naming a branch', 'https://git.acme.dev/platform/api/-/commit/main'],
+    [
+      'an Airtable table without a record',
+      'https://airtable.com/appAAAAAAAAAAAAAA/tblAAAAAAAAAAAAAA/viwAAAAAAAAAAAAAA',
+    ],
   ])('names nothing for %s', (_case, link) => {
     expect(parseDocumentLinks(link)).toEqual([])
   })

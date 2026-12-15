@@ -155,7 +155,7 @@ export async function listAccessibleWorkspaceRowsForUser(
     options.omitDerivedMemberWorkspaces ?? false
   )
   if (!adminOrganizationId) {
-    return explicit.map((row) => ({ ...row, viaOrgAdmin: false }))
+    return explicit.map((row) => readOnlyWhenRetired({ ...row, viaOrgAdmin: false }))
   }
 
   const seen = new Set(explicit.map((row) => row.workspace.id))
@@ -170,9 +170,16 @@ export async function listAccessibleWorkspaceRowsForUser(
     .filter((ws) => !seen.has(ws.id))
     .map((ws) => ({ workspace: ws, permissionType: 'admin' as const, viaOrgAdmin: true }))
 
-  return [...elevatedExplicit, ...derived].sort(
-    (a, b) => b.workspace.createdAt.getTime() - a.workspace.createdAt.getTime()
-  )
+  return [...elevatedExplicit, ...derived]
+    .map(readOnlyWhenRetired)
+    .sort((a, b) => b.workspace.createdAt.getTime() - a.workspace.createdAt.getTime())
+}
+
+/** A retired workspace is read-only for everyone, so lists show the role that actually applies. */
+function readOnlyWhenRetired<
+  R extends { workspace: { retiredAt: Date | null }; permissionType: PermissionType },
+>(row: R): R {
+  return row.workspace.retiredAt ? { ...row, permissionType: 'read' } : row
 }
 
 export interface ReassignBilledAccountResult {

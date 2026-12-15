@@ -51,6 +51,11 @@ interface ArchiveWorkspaceOptions {
   requestId: string
   expectedOwnerId?: string
   /**
+   * Archives only a workspace retired before this time, so a concurrent restore wins and a
+   * workspace retired again since it was read keeps its full retention window.
+   */
+  retiredBefore?: Date
+  /**
    * Starts delivering the Stop the archive committed for its live Chat runs, before the slower
    * post-commit cleanup. Injected because this module sits in page graphs that must not load
    * the delivery; without it the runs stop on run control's next read.
@@ -82,12 +87,18 @@ export async function archiveWorkspace(
     const owningProject = await lockWorkspaceProjectExclusive(tx, workspaceId)
     /** Waits out in-flight workflow creation and restore, so their rows are archived too. */
     const [current] = await tx
-      .select({ ownerId: workspace.ownerId })
+      .select({ ownerId: workspace.ownerId, retiredAt: workspace.retiredAt })
       .from(workspace)
       .where(eq(workspace.id, workspaceId))
       .for('no key update')
     if (!current) return null
     if (options.expectedOwnerId && current.ownerId !== options.expectedOwnerId) return null
+    if (
+      options.retiredBefore &&
+      !(current.retiredAt && current.retiredAt < options.retiredBefore)
+    ) {
+      return null
+    }
     const projectArchived =
       owningProject !== null &&
       (await archiveProjectWithLastEnvironment(tx, owningProject.id, workspaceId, now))

@@ -30,6 +30,7 @@ const VOICE_SESSION_MAX_MINUTES = 3
 export const speechTokenOperation = defineWorkspaceOperation({
   id: 'speech.token.create',
   minimumRole: 'read',
+  mutates: true,
   workspaceApiKey: 'deny',
   principalKinds: ['session'],
   capability: 'none',

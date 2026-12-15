@@ -117,7 +117,7 @@ export async function readDirectoryPerson({
       ...(orgSize === null ? {} : { totalOrgSize: orgSize }),
       ...(totalReports > reports.length
         ? {
-            note: `directReports lists the first ${reports.length} of ${totalReports}; search by department or title to find the others.`,
+            note: `directReports lists the first ${reports.length} of ${totalReports}; list them all with managerPersonId ${person.memberId}.`,
           }
         : {}),
     },

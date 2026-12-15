@@ -101,6 +101,7 @@ Get a specific user by ID or login from your Okta organization
 | `lastUpdated` | string | Last update timestamp |
 | `statusChanged` | string | Status change timestamp |
 | `passwordChanged` | string | Password change timestamp |
+| `profile` | json | Full user profile, including custom attributes your org defines and base attributes not listed above |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -123,6 +124,8 @@ Create a new user in your Okta organization
 | `mobilePhone` | string | No | Mobile phone number |
 | `title` | string | No | Job title |
 | `department` | string | No | Department |
+| `profileAttributes` | object | No | Any other profile attributes to set, as a JSON object of attribute name to value, including custom attributes your org defines \(e.g., \{"employeeNumber": "1042", "managerId": "00u1abc", "costCenter": "CC-42"\}\). The named fields above take precedence over the same key here |
+| `groupIds` | string | No | Comma-separated IDs of groups to add the user to when it is created |
 | `activate` | boolean | No | Whether to activate the user immediately \(default: true\) |
 
 #### Output
@@ -137,6 +140,7 @@ Create a new user in your Okta organization
 | `login` | string | Login |
 | `created` | string | Creation timestamp |
 | `lastUpdated` | string | Last update timestamp |
+| `profile` | json | Full user profile, including custom attributes |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -159,6 +163,7 @@ Update a user profile in your Okta organization
 | `mobilePhone` | string | No | Updated mobile phone number |
 | `title` | string | No | Updated job title |
 | `department` | string | No | Updated department |
+| `profileAttributes` | object | No | Any other profile attributes to change, as a JSON object of attribute name to value, including custom attributes your org defines \(e.g., \{"employeeNumber": "1042", "managerId": "00u1abc"\}\). Attributes left out keep their stored values. The named fields above take precedence over the same key here |
 
 #### Output
 
@@ -172,6 +177,7 @@ Update a user profile in your Okta organization
 | `login` | string | Login |
 | `created` | string | Creation timestamp |
 | `lastUpdated` | string | Last update timestamp |
+| `profile` | json | Full user profile after the update, including custom attributes |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -268,6 +274,31 @@ Unsuspend a previously suspended user in your Okta organization. Returns the use
 
 </ReferenceDetails>
 
+### Reactivate User in Okta
+
+Restart the activation flow for a user who never finished activating. Only works on users with PROVISIONED or RECOVERY status. Returns an activation link when the email is not sent.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | User ID or login to reactivate |
+| `sendEmail` | boolean | No | Send the activation email to the user \(default: false\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `userId` | string | Reactivated user ID |
+| `reactivated` | boolean | Whether the user was reactivated |
+| `activationUrl` | string | Activation URL \(only returned when sendEmail is false\) |
+| `activationToken` | string | Activation token \(only returned when sendEmail is false\) |
+| `success` | boolean | Operation success status |
+
+</ReferenceDetails>
+
 ### Unlock User in Okta
 
 Unlock a LOCKED_OUT user, or an ACTIVE user blocked from unknown devices, so they can sign in with their current password. Works only for Okta-sourced users, not directory-sourced accounts such as Active Directory.
@@ -302,6 +333,7 @@ Generate a one-time token to reset a user password. Can email the reset link to 
 | --------- | ---- | -------- | ----------- |
 | `userId` | string | Yes | User ID or login to reset password for |
 | `sendEmail` | boolean | No | Send password reset email to the user. Okta requires this parameter and declares no default of its own; leaving it blank sends the email |
+| `revokeSessions` | boolean | No | Also sign the user out of every existing session \(default: false\) |
 
 #### Output
 
@@ -309,6 +341,31 @@ Generate a one-time token to reset a user password. Can email the reset link to 
 | --------- | ---- | ----------- |
 | `userId` | string | User ID |
 | `resetPasswordUrl` | string | Password reset URL \(only returned when sendEmail is false\) |
+| `success` | boolean | Operation success status |
+
+</ReferenceDetails>
+
+### Expire Password in Okta
+
+Expire a user password so they must change it at their next sign-in. Can also replace it with a temporary password, which is returned, and sign the user out of every session.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | User ID or login whose password to expire |
+| `tempPassword` | boolean | No | Replace the password with a temporary one and return it \(default: false\). The user signs in with it and must then choose a new password |
+| `revokeSessions` | boolean | No | Also sign the user out of every existing session \(default: false\). Okta accepts this only together with a temporary password |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `userId` | string | User ID |
+| `expired` | boolean | Whether the password was expired |
+| `temporaryPassword` | string | Temporary password \(only returned when a temporary password was requested\) |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -1397,4 +1454,807 @@ Query the Okta System Log for sign-ins, admin changes, and security events. Supp
 
 </ReferenceDetails>
 
+
+
+## Triggers
+
+A trigger starts a workflow when a supported event occurs in this service.
+
+### Okta User Account Locked
+
+Trigger workflow when Okta locks a user account
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Account Unlocked
+
+Trigger workflow when a user account is unlocked automatically (not by an admin)
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Account Unlocked by Admin
+
+Trigger workflow when an admin unlocks a user account in Okta
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Activated
+
+Trigger workflow when a user is activated in Okta
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Added to Group
+
+Trigger workflow when a user is added to a group in Okta
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User App Assignment Updated
+
+Trigger workflow when a user app assignment is updated in Okta
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Assigned to App
+
+Trigger workflow when a user is assigned to an app in Okta
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Created
+
+Trigger workflow when a user is created in Okta
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Deactivated
+
+Trigger workflow when a user is deactivated in Okta
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Deletion Initiated
+
+Trigger workflow when deletion of a user starts in Okta
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Password Reset
+
+Trigger workflow when a user password is reset in Okta
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Password Updated
+
+Trigger workflow when an Okta user's password is updated
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Profile Updated
+
+Trigger workflow when a user profile is updated in Okta
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Reactivated
+
+Trigger workflow when a deactivated user is reactivated in Okta
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Removed from Group
+
+Trigger workflow when a user is removed from a group in Okta
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Suspended
+
+Trigger workflow when a user is suspended in Okta
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Unassigned from App
+
+Trigger workflow when a user is unassigned from an app in Okta
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User Unsuspended
+
+Trigger workflow when a suspended user is unsuspended in Okta
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
+
+### Okta User, Group, and App Events
+
+Trigger workflow on any Okta user lifecycle, account, group membership, or app assignment event Sim supports
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | ID of the Okta delivery, the same when Okta retries it |
+| `eventTime` | string | When Okta sent the delivery \(ISO 8601\) |
+| `eventType` | string | System Log event type of the earliest matching event, e.g. user.lifecycle.deactivate |
+| `uuid` | string | System Log ID of the event |
+| `published` | string | When the event happened \(ISO 8601\) |
+| `displayMessage` | string | Okta description of the event |
+| `outcome` | string | Event outcome, e.g. SUCCESS or FAILURE |
+| `actor` | object |  |
+|   ↳ `id` | string | ID of who made the change |
+|   ↳ `alternateId` | string | Actor login or email |
+|   ↳ `displayName` | string | Actor display name |
+| `user` | object |  |
+|   ↳ `id` | string | ID of the affected user in the earliest matching event. A delivery can hold several users: iterate over events to handle each. On account-lock events this is the locked user, which Okta reports as the actor. |
+|   ↳ `alternateId` | string | Login of the affected user |
+|   ↳ `displayName` | string | Display name of the affected user |
+| `group` | object |  |
+|   ↳ `id` | string | ID of the group, on group membership events |
+|   ↳ `displayName` | string | Name of the group, on group membership events |
+| `app` | object |  |
+|   ↳ `id` | string | ID of the app, on app assignment events |
+|   ↳ `displayName` | string | Name of the app, on app assignment events |
+| `eventCount` | number | Number of matching events in this delivery. More than 1 means several users or changes arrived together. |
+| `events` | json | Every matching System Log event in this delivery, earliest first \(uuid, eventType, published, displayMessage, actor, target, outcome, client, and more\). Iterate over it to handle every user in a batched delivery. |
+
+</ReferenceDetails>
 

@@ -16,6 +16,7 @@ import {
   resolveAutodeskRegion,
   toFormaProjectId,
 } from '@/tools/autodesk/shared'
+import { splitList } from '@/tools/shared/list'
 
 type QueryValue = string | number | boolean | null | undefined | readonly string[]
 
@@ -125,18 +126,6 @@ export function withQuery(url: string, query: Record<string, QueryValue>): strin
     if (text !== '') target.searchParams.set(key, text)
   }
   return target.toString()
-}
-
-/** A comma-separated list (or an array) as trimmed, non-empty strings. */
-export function splitList(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    return value.map((entry) => String(entry).trim()).filter((entry) => entry !== '')
-  }
-  if (typeof value !== 'string') return []
-  return value
-    .split(',')
-    .map((entry) => entry.trim())
-    .filter((entry) => entry !== '')
 }
 
 /** A comma-separated list joined back for ACC filters that take `a,b,c`, or undefined when empty. */

@@ -432,7 +432,7 @@ export function registerRollupFixture() {
   beforeAll(async () => {
     await connection.unsafe(`CREATE SCHEMA "${schemaName}"`)
     await connection.unsafe(`
-      CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text, archived_at timestamp);
+      CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text, archived_at timestamp, retired_at timestamp);
       CREATE TABLE workflow (id text PRIMARY KEY, name text);
       CREATE TABLE "user" (id text PRIMARY KEY, name text, image text);
       CREATE TABLE copilot_chats (id text PRIMARY KEY, workspace_id text, organization_id text);
@@ -454,7 +454,7 @@ export function registerRollupFixture() {
       CREATE TABLE activity_rollup_dirty (LIKE public.activity_rollup_dirty INCLUDING ALL);
       CREATE TABLE activity_rollup_inflight (LIKE public.activity_rollup_inflight INCLUDING ALL);
       CREATE TABLE activity_rollup_blocked (LIKE public.activity_rollup_blocked INCLUDING ALL);
-      INSERT INTO workspace VALUES ('ws1', 'Support', 'org-a', NULL), ('ws2', 'Sales', 'org-a', NULL),
+      INSERT INTO workspace (id, name, organization_id, archived_at) VALUES ('ws1', 'Support', 'org-a', NULL), ('ws2', 'Sales', 'org-a', NULL),
         ('ws3', 'Ops', 'org-a', NULL), ('ws4', 'Archive', 'org-a', now()),
         ('ws5', 'Elsewhere', 'org-b', NULL), ('ws6', 'Private', 'org-foreign', NULL);
       INSERT INTO workflow SELECT 'wf' || i, CASE WHEN i % 3 = 0 THEN 'Same name' ELSE 'Flow ' || i END

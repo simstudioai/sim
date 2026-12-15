@@ -325,9 +325,11 @@ describe('OAuth Token Refresh', () => {
 
       const result = await withMockFetch(mockFetch, () =>
         refreshOAuthToken('quickbooks', 'old-refresh-token', {
-          clientId: 'quickbooks-client-id',
-          clientSecret: 'quickbooks-client-secret',
-          environment: 'sandbox',
+          clientOverride: {
+            clientId: 'quickbooks-client-id',
+            clientSecret: 'quickbooks-client-secret',
+            environment: 'sandbox',
+          },
         })
       )
 
@@ -353,9 +355,11 @@ describe('OAuth Token Refresh', () => {
       await expect(
         withMockFetch(mockFetch, () =>
           refreshOAuthToken('quickbooks', 'old-refresh-token', {
-            clientId: 'quickbooks-client-id',
-            clientSecret: 'quickbooks-client-secret',
-            environment: 'sandbox',
+            clientOverride: {
+              clientId: 'quickbooks-client-id',
+              clientSecret: 'quickbooks-client-secret',
+              environment: 'sandbox',
+            },
           })
         )
       ).resolves.toEqual({
