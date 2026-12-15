@@ -27,7 +27,7 @@ const SOURCE: MeetingImportSource = 'glean'
 
 /**
  * PostgreSQL refuses to index a text whose distinct words pass 1 MB, counted with what it adds to
- * each. The most wordy text takes about two and a half times its own size.
+ * each: up to three times the text's own size, when it is all hyphenated words.
  */
 const PART_MAX_BYTES = 300_000
 /** The first paragraph of a summary stands alone in lists, so one longer than this stays in the body. */
@@ -46,30 +46,34 @@ interface ImportedContent {
 }
 
 /** PostgreSQL text holds neither a NUL nor half of a surrogate pair. */
-const storable = (text: string) => toWellFormed(text.replaceAll('\u0000', '')).trim()
+const storable = (text: string) => toWellFormed(text.replaceAll('\u0000', ''))
 
-const partText = (part: GleanMeetingPart | undefined) => storable(part?.markdown ?? '') || null
+/** Without the blank lines around it. The first line keeps its indent, which Markdown reads. */
+const unpadded = (markdown: string) => markdown.replace(/^(?:[ \t]*\r?\n)+/, '').trimEnd()
 
-/** What begins a block that is not a paragraph, or turns the line above it into a heading. */
-const NOT_A_PARAGRAPH = /^\s*(#{1,6}(\s|$)|[-*+]\s|\d+[.)]\s|>|```|~~~|\||<|([-=*_]\s*){2,}$)/
+const partText = (part: GleanMeetingPart | undefined) =>
+  unpadded(storable(part?.markdown ?? '')) || null
+
+/** What begins a line that is not a paragraph's, or that turns the line above it into a heading. */
+const NOT_A_PARAGRAPH = /^( {4}|\t|\s*(#{1,6}(\s|$)|[-*+]\s|\d+[.)]\s|>|~~~|\||([-=*_]\s*){2,}$))/
+/** What may mean something else in Markdown than it does in plain text. */
+const MARKDOWN = /[*_~`[\]<>\\]|https?:\/\/|&#?\w+;/
 
 /**
  * A summary as Sim keeps one: its first paragraph as the gist, the rest as the body. A gist is
- * shown as plain text, so a paragraph that would lose something that way stays in the body.
+ * shown as plain text, so a paragraph that is more than words in bold stays in the body.
  */
 function splitSummary(markdown: string): { gist: string; body: string } {
+  const whole = { gist: '', body: markdown }
   const [first] = markdown.split(/\r?\n[ \t]*\r?\n/, 1)
-  const gist = first
-    .replace(/(\*\*|__|\*|`)(\S(?:.*?\S)?)\1/g, '$2')
-    .replace(/\s*\r?\n\s*/g, ' ')
-    .trim()
-  const isPlain =
-    gist.length <= GIST_MAX_LENGTH &&
-    !first.split(/\r?\n/).some((line) => NOT_A_PARAGRAPH.test(line)) &&
-    !/\]\(|\]\[|https?:\/\/|[<`\\]|\*\*|&#?\w+;/.test(gist)
-  return isPlain
-    ? { gist, body: markdown.slice(first.length).trim() }
-    : { gist: '', body: markdown }
+  if (first.length > GIST_MAX_LENGTH) return whole
+  const lines = first.split(/\r?\n/)
+  const gist = lines
+    .map((line) => line.trim())
+    .join(' ')
+    .replace(/\*\*([^*\s](?:[^*]*[^*\s])?)\*\*/g, '$1')
+  if (MARKDOWN.test(gist) || lines.some((line) => NOT_A_PARAGRAPH.test(line))) return whole
+  return { gist, body: unpadded(markdown.slice(first.length)) }
 }
 
 function contentOf(item: GleanMeetingItem): ImportedContent | Failure {
@@ -89,10 +93,11 @@ function contentOf(item: GleanMeetingItem): ImportedContent | Failure {
   for (const { email, name } of item.attendees) {
     const address = email && normalizeEmail(email)
     if (!address || !isValidEmailSyntax(address) || attendees.has(address)) continue
-    attendees.set(address, (name && storable(name)) || null)
+    attendees.set(address, (name && storable(name).trim()) || null)
   }
   return {
-    title: truncateAtCodePoint(storable(item.title), MEETING_TITLE_MAX_LENGTH, '').trim() || null,
+    title:
+      truncateAtCodePoint(storable(item.title).trim(), MEETING_TITLE_MAX_LENGTH, '').trim() || null,
     summary: summary
       ? {
           ...splitSummary(summary),

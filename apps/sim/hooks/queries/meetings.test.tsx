@@ -36,7 +36,6 @@ function Transcript() {
     id: '8f14e45f-ceea-467f-9b1c-2d6f3f1f0a11',
     status,
     endedAt: status === 'ready' ? new Date(0).toISOString() : null,
-    imported: null,
     transcriptUnavailable: null,
   })
   shown = transcript.data?.pages.flatMap((page) => page.lines) ?? []

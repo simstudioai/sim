@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Chip, Loader, toast } from '@sim/emcn'
+import { Chip, cn, Loader, toast } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -110,7 +110,7 @@ export function MeetingSummary(props: MeetingSummaryProps) {
       )}
       {body && <SummaryMarkdown meetingPath={meetingPath}>{body}</SummaryMarkdown>}
       {notes && (
-        <section className='mt-8 first:mt-0' aria-labelledby='meeting-notes'>
+        <section className={cn(meeting.summary && 'mt-8')} aria-labelledby='meeting-notes'>
           <h2 id='meeting-notes' className='text-[var(--text-muted)] text-small'>
             Your notes
           </h2>

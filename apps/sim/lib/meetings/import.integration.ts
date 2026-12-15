@@ -329,6 +329,9 @@ describe('a past meeting comes over', () => {
     ['a list straight after its first line', 'Decisions:\n- Ship it'],
     ['an underlined heading', 'Overview\n---\n\nWe met.'],
     ['a link in its first paragraph', 'See [the plan](https://example.test/plan).\n\nWe met.'],
+    ['a link defined further down', 'See [the plan].\n\n[the plan]: https://example.test/plan'],
+    ['a name with underscores', 'Use customer__name__id.\n\nWe met.'],
+    ['an indented first line', '    npm run build\n\nWe met.'],
     ['one very long paragraph', 'word '.repeat(500).trim()],
   ])('with a summary kept whole when it has %s', async (_, summary) => {
     const { id } = await imported({ summary })
@@ -336,10 +339,30 @@ describe('a past meeting comes over', () => {
     expect((await page(id)).summary).toEqual({ gist: '', body: summary })
   })
 
-  it('with a first paragraph that reads as plain text in a list', async () => {
-    const { id } = await imported({ summary: '**Launch** moves\nto `May`.\r\n\r\nMore.' })
+  it('with a first paragraph that reads as plain text in a list, and the rest as it was', async () => {
+    const { id } = await imported({
+      summary: '**Launch** moves\nto May.\r\n\r\n  - Risks\n  - Budget\n',
+      notes: '\n  - Nested\n  - Notes',
+    })
 
-    expect((await page(id)).summary).toEqual({ gist: 'Launch moves to May.', body: 'More.' })
+    expect(await page(id)).toMatchObject({
+      summary: { gist: 'Launch moves to May.', body: '  - Risks\n  - Budget' },
+      imported: { notes: '  - Nested\n  - Notes' },
+    })
+  })
+
+  it('without holding up everyone else over a paragraph that is mostly spaces', async () => {
+    const started = performance.now()
+
+    await imported({ summary: `a${' '.repeat(290_000)}b` })
+
+    expect(performance.now() - started).toBeLessThan(2_000)
+  })
+
+  it('with a title as long as Sim allows, in UTC when the person has no time zone', async () => {
+    const { id } = await imported(undefined, { title: 'x'.repeat(400) })
+
+    expect(await page(id)).toMatchObject({ title: 'x'.repeat(300), timeZone: 'UTC' })
   })
 
   it.each([
@@ -394,9 +417,9 @@ describe('a past meeting comes over', () => {
     expect((await importOnce(recordId, item)).outcome).toBe('created')
   })
 
-  it('once, even when the record of its import is gone', async () => {
+  it('once, even when the record of its import is gone and Glean lists it by its other part', async () => {
+    const { id, key, recordId } = await imported({ notes: NOTES })
     const parts = { summary: SUMMARY, notes: NOTES }
-    const { id, key, recordId } = await imported(parts)
     await db.delete(gleanImportItem).where(eq(gleanImportItem.id, recordId))
     const skipped = { outcome: 'skipped', reason: 'already_in_sim' }
 
@@ -491,6 +514,14 @@ describe('a later run', () => {
         tx.update(meeting).set({ title: 'Mine' }).where(eq(meeting.id, id)),
     ],
     [
+      'only its summary',
+      (tx: DbTransaction, id: string) =>
+        tx
+          .update(meetingSummary)
+          .set({ body: 'Mine', version: 2 })
+          .where(eq(meetingSummary.meetingId, id)),
+    ],
+    [
       'only its notes',
       (tx: DbTransaction, id: string) =>
         tx
@@ -540,6 +571,17 @@ describe('a later run', () => {
 
     await restore(id)
     expect((await page(id)).summary?.gist).toBe('The halyard launch moves to May.')
+  })
+
+  it('says which meetings link to Glean, for as long as what links there stays', async () => {
+    const link = 'See https://example.glean.com/doc'
+    const { recordId, again } = await imported({ summary: SUMMARY, notes: link })
+    expect((await recordOf(recordId)).notes).toEqual(['glean_links'])
+
+    await again({ summary: 'It moves to June.' })
+    expect((await recordOf(recordId)).notes).toEqual(['glean_links'])
+    await again({ summary: 'It moves to June.', notes: NOTES })
+    expect((await recordOf(recordId)).notes).toEqual([])
   })
 
   it('never brings back the meetings of someone who left and came back', async () => {
