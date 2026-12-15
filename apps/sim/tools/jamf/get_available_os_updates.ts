@@ -1,4 +1,4 @@
-import { toRecord } from '@sim/utils/object'
+import { isRecordLike } from '@sim/utils/object'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   JamfGetAvailableOsUpdatesParams,
@@ -51,7 +51,8 @@ export const jamfGetAvailableOsUpdatesTool: ToolConfig<
       jamfUrl(params.instanceUrl, 'api', '/v1/managed-software-updates/available-updates'),
   },
   transformResponse: async (response) => {
-    const updates = toRecord((await readJamfRecord(response)).availableUpdates)
+    const updates = (await readJamfRecord(response)).availableUpdates
+    if (!isRecordLike(updates)) throw new Error('Jamf Pro returned an unexpected response')
     return {
       success: true,
       output: {

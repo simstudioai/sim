@@ -134,7 +134,7 @@ export const JamfBlock: BlockConfig = {
         ],
         jamf_get_policy: [{ text: 'Read policy', field: 'policyId', core: true }],
         jamf_list_scripts: ['List scripts', { text: 'named', field: 'nameFilter' }],
-        jamf_get_available_os_updates: ['List available macOS updates'],
+        jamf_get_available_os_updates: ['List available OS updates'],
       },
     },
   },
@@ -1347,7 +1347,8 @@ Return ONLY the filter.`,
     },
     unparsedVersions: {
       type: 'json',
-      description: 'With a below version: installed versions that could not be compared',
+      description:
+        'With a below version: installed versions that could not be compared (version, computerCount)',
       condition: { field: 'operation', value: ['jamf_find_computers_by_application'] },
     },
     truncated: {

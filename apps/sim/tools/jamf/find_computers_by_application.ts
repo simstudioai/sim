@@ -20,6 +20,9 @@ import {
 import type { OutputProperty, ToolConfig } from '@/tools/types'
 
 type ComputerRef = JamfFindComputersByApplicationResponse['output']['uniqueComputers'][number]
+type UnparsedVersion = NonNullable<
+  JamfFindComputersByApplicationResponse['output']['unparsedVersions']
+>[number]
 
 /** The Classic endpoint has no paging, so each list of Macs returned is cut at this length. */
 const MAX_COMPUTERS = 500
@@ -134,6 +137,9 @@ export const jamfFindComputersByApplicationTool: ToolConfig<
       const version = 'version' in item ? item.version : item
       if (!isRecordLike(version)) throw new Error('Jamf Pro returned an unexpected response')
       const { number } = version
+      if ((number === undefined || number === null) && version.computers === undefined) {
+        throw new Error('Jamf Pro returned an unexpected response')
+      }
       return {
         number: typeof number === 'number' ? String(number) : toStringOrNull(number),
         computers: computers(version.computers),
@@ -141,14 +147,17 @@ export const jamfFindComputersByApplicationTool: ToolConfig<
     })
     const limit = params ? belowLimit(params) : null
     let matchingComputers: ComputerRef[] | null = null
-    let unparsedVersions: (string | null)[] | null = null
+    let unparsedVersions: UnparsedVersion[] | null = null
     if (limit) {
       const matched = new Map<string, ComputerRef>()
       unparsedVersions = []
       for (const version of versions) {
         const parts = version.number === null ? null : versionParts(version.number)
         if (!parts) {
-          unparsedVersions.push(version.number)
+          unparsedVersions.push({
+            version: version.number,
+            computerCount: version.computers.length,
+          })
           continue
         }
         if (!isBelow(parts, limit)) continue
@@ -214,9 +223,15 @@ export const jamfFindComputersByApplicationTool: ToolConfig<
       description: 'With a below version: installed versions that could not be compared',
       nullable: true,
       items: {
-        type: 'string',
-        description: 'Version as Jamf Pro reports it, or null when it sent no version number',
-        nullable: true,
+        type: 'object',
+        properties: {
+          version: {
+            type: 'string',
+            description: 'Version as Jamf Pro reports it, or null when it sent no version number',
+            nullable: true,
+          },
+          computerCount: { type: 'number', description: 'How many Macs have this version' },
+        },
       },
     },
     truncated: {

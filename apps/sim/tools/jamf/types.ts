@@ -403,7 +403,7 @@ export interface JamfFindComputersByApplicationResponse extends ToolResponse {
     versions: { number: string | null; computerCount: number; computers?: JamfComputerRef[] }[]
     uniqueComputers: JamfComputerRef[]
     matchingComputers: JamfComputerRef[] | null
-    unparsedVersions: (string | null)[] | null
+    unparsedVersions: { version: string | null; computerCount: number }[] | null
     truncated: boolean
   }
 }

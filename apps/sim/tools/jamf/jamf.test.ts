@@ -185,10 +185,13 @@ describe('Jamf find computers by application', () => {
   }
   const matching = async (belowVersion: string) => {
     const output = await outputOf(tool, reply, { applicationName: 'App.app', belowVersion })
-    return {
-      ids: (output?.matchingComputers ?? []).map((computer: { id: number }) => computer.id),
-      unparsed: output?.unparsedVersions,
-    }
+    const ids: number[] = (output?.matchingComputers ?? []).map(
+      (computer: { id: number }) => computer.id
+    )
+    const unparsed: (string | null)[] | undefined = output?.unparsedVersions?.map(
+      (entry: { version: string | null }) => entry.version
+    )
+    return { ids, unparsed }
   }
 
   it('compares versions by number, so 9.10 is newer than 9.9 and 9.10.0 equals 9.10', async () => {
@@ -278,11 +281,15 @@ describe('Jamf find computers by application', () => {
       null,
     ])
     expect(output?.matchingComputers.map((mac: { id: number }) => mac.id)).toEqual([1])
-    expect(output?.unparsedVersions).toEqual([null, null])
+    expect(output?.unparsedVersions).toEqual([
+      { version: null, computerCount: 1 },
+      { version: null, computerCount: 1 },
+    ])
   })
 
   it.each([
     ['a version wrapper that is not a record', { version: [{ version: '9.9' }] }],
+    ['a version with neither a number nor Macs', { version: [{ name: '9.9' }] }],
     [
       'a Mac that names nothing',
       { version: [{ number: '9.9', computers: [{ computer: { udid: 'ABC' } }] }] },
@@ -462,6 +469,12 @@ describe('Jamf reference reads', () => {
     })
   })
 
+  it('refuses a policy that is not a record, rather than reading the response root', async () => {
+    await expect(
+      outputOf(jamfTools.jamfGetPolicyTool, { policy: 'Install Zoom', general: { id: 9 } })
+    ).rejects.toThrow('unexpected response')
+  })
+
   it('refuses a policy scope it cannot read, rather than reporting it as empty', async () => {
     const tool = jamfTools.jamfGetPolicyTool
     const reply = { policy: { general: { id: 9 }, scope: { computer_groups: 'Pilot' } } }
@@ -523,6 +536,15 @@ describe('Jamf unreadable responses', () => {
 })
 
 describe('Jamf available OS updates', () => {
+  it.each([
+    ['missing', {}],
+    ['not a record', { availableUpdates: ['15.2'] }],
+  ])('refuses a response whose update list is %s', async (_case, body) => {
+    await expect(outputOf(jamfTools.jamfGetAvailableOsUpdatesTool, body)).rejects.toThrow(
+      'unexpected response'
+    )
+  })
+
   it('reads a platform Jamf leaves out as none', async () => {
     const output = await outputOf(jamfTools.jamfGetAvailableOsUpdatesTool, {
       availableUpdates: { macOS: ['15.2'] },
