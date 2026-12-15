@@ -114,7 +114,7 @@ export async function createMemberWorkspace({
         billedAccountUserId: userId,
         /** The organization's setting authorizes this, not the `workspace.create` capability. */
         governingPermissionGroupOrganizationId: null,
-        memberWorkspace: true,
+        organizationGrant: { kind: 'member' },
       })
       return created.id
     })

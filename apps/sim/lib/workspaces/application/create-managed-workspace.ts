@@ -1,11 +1,11 @@
-import { createHash } from 'node:crypto'
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { member, permissionGroup, permissionGroupWorkspace, workspace } from '@sim/db/schema'
+import { member, permissionGroupWorkspace, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { sha256Hex } from '@sim/security/hash'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
-import { generateId } from '@sim/utils/id'
+import { canonicalJson } from '@sim/utils/object'
 import { and, asc, eq } from 'drizzle-orm'
 import type {
   V2CreatedOrganizationWorkspace,
@@ -20,8 +20,7 @@ import {
 } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { organizationOperations } from '@/lib/organizations/application/operations'
-import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
-import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
+import { linkNewWorkspaceToPermissionGroup } from '@/lib/permission-groups/group-manager'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
   createWorkspaceWithProjectInTransaction,
@@ -52,10 +51,7 @@ interface CreateManagedWorkspaceResult {
  */
 function fingerprintRequest(input: CreateManagedWorkspaceInput): string {
   const { name, ownerUserId, permissionGroupId, context } = input
-  /** Absent fields drop out, so a field added later leaves earlier requests' fingerprints alone. */
-  return createHash('sha256')
-    .update(JSON.stringify({ name, ownerUserId, permissionGroupId, context }))
-    .digest('hex')
+  return sha256Hex(canonicalJson({ name, ownerUserId, permissionGroupId, context }))
 }
 
 /**
@@ -112,36 +108,6 @@ async function findRequestedWorkspace(
   }
 }
 
-/** A permission group of the organization that can govern a chosen workspace. */
-async function requireTargetablePermissionGroup(
-  organizationId: string,
-  permissionGroupId: string,
-  executor: DbOrTx = db
-): Promise<void> {
-  const [group] = await executor
-    .select({ isDefault: permissionGroup.isDefault })
-    .from(permissionGroup)
-    .where(
-      and(
-        eq(permissionGroup.id, permissionGroupId),
-        eq(permissionGroup.organizationId, organizationId)
-      )
-    )
-    .limit(1)
-  if (!group) {
-    throw new OrchestrationError(
-      'validation',
-      'permissionGroupId is not a permission group of this organization'
-    )
-  }
-  if (group.isDefault) {
-    throw new OrchestrationError(
-      'validation',
-      'The default permission group governs every workspace and cannot be named'
-    )
-  }
-}
-
 /**
  * Creates a team workspace on the organization's behalf: an organization owner or admin, or an
  * organization key with `workspaces:create`, names its owner and, optionally, the permission group
@@ -162,36 +128,33 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
   }): Promise<CreateManagedWorkspaceResult> {
     const { organizationId, name, ownerUserId, permissionGroupId, context } = input
     const externalRef = context?.externalRef ?? null
-    const requestFingerprint = fingerprintRequest(input)
+    const requestFingerprint = externalRef ? fingerprintRequest(input) : null
 
-    if (externalRef) {
+    if (externalRef && requestFingerprint) {
       const existing = await findRequestedWorkspace(organizationId, externalRef, requestFingerprint)
       if (existing) return { workspace: existing, created: false }
     }
 
-    /** After the replay, so a repeat still returns its workspace once the plan has lapsed. */
-    if (!(await isOrganizationWorkspacePlanActive(organizationId))) {
+    /**
+     * After the replay, so a repeat still returns its workspace once the plan has lapsed. Both are
+     * checked again under the creation lock; these give the clear refusals.
+     */
+    const [planActive, [ownerMembership]] = await Promise.all([
+      isOrganizationWorkspacePlanActive(organizationId),
+      db
+        .select({ id: member.id })
+        .from(member)
+        .where(and(eq(member.organizationId, organizationId), eq(member.userId, ownerUserId)))
+        .limit(1),
+    ])
+    if (!planActive) {
       throw new ForbiddenOperationError(
         'ORGANIZATION_PLAN_REQUIRED',
         'Creating organization workspaces needs a Team or Enterprise plan'
       )
     }
-    const [ownerMembership] = await db
-      .select({ id: member.id })
-      .from(member)
-      .where(and(eq(member.organizationId, organizationId), eq(member.userId, ownerUserId)))
-      .limit(1)
     if (!ownerMembership) {
       throw new OrchestrationError('validation', 'ownerUserId is not a member of this organization')
-    }
-    if (permissionGroupId) {
-      if (!(await isOrganizationPermissionRegimeActive(organizationId))) {
-        throw new ForbiddenOperationError(
-          'ENTERPRISE_PLAN_REQUIRED',
-          'Permission groups are available on the Enterprise plan'
-        )
-      }
-      await requireTargetablePermissionGroup(organizationId, permissionGroupId)
     }
 
     let created: V2CreatedOrganizationWorkspace
@@ -205,29 +168,15 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
           workspaceMode: WORKSPACE_MODE.ORGANIZATION,
           /** Replaced by the organization owner under the creation lock. */
           billedAccountUserId: ownerUserId,
-          /** The organization authorizes this, not the `workspace.create` capability. */
           governingPermissionGroupOrganizationId: null,
-          organizationManaged: { externalRef, requestFingerprint },
+          organizationGrant: { kind: 'managed', externalRef, requestFingerprint },
         })
 
         if (permissionGroupId) {
-          /** A leaf lock, taken after the creation locks; the plan and group are read again under it. */
-          await acquirePermissionGroupOrgLock(tx, organizationId, {
-            lockTimeoutAlreadyBounded: true,
-          })
-          if (!(await isOrganizationPermissionRegimeActive(organizationId, tx))) {
-            throw new ForbiddenOperationError(
-              'ENTERPRISE_PLAN_REQUIRED',
-              'Permission groups are available on the Enterprise plan'
-            )
-          }
-          await requireTargetablePermissionGroup(organizationId, permissionGroupId, tx)
-          await tx.insert(permissionGroupWorkspace).values({
-            id: generateId(),
-            permissionGroupId,
+          await linkNewWorkspaceToPermissionGroup(tx, {
             organizationId,
+            groupId: permissionGroupId,
             workspaceId: createdWorkspace.id,
-            createdAt: createdWorkspace.createdAt,
           })
         }
 
@@ -269,7 +218,12 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
     } catch (error) {
       const code = getPostgresErrorCode(error)
       const constraint = getPostgresConstraintName(error) ?? ''
-      if (externalRef && code === '23505' && constraint === EXTERNAL_REF_UNIQUE_INDEX) {
+      if (
+        externalRef &&
+        requestFingerprint &&
+        code === '23505' &&
+        constraint === EXTERNAL_REF_UNIQUE_INDEX
+      ) {
         /** A concurrent call with the same reference committed first. */
         const existing = await findRequestedWorkspace(
           organizationId,

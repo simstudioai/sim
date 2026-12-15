@@ -261,23 +261,18 @@ export async function lockWorkspaceCreationContext(
     organizationId,
     observedOrganizationId,
     governingPermissionGroupOrganizationId,
-    memberWorkspace = false,
-    organizationManaged = false,
+    grant,
   }: {
     userId: string
     organizationId: string | null
     observedOrganizationId: string | null
     governingPermissionGroupOrganizationId: string | null
     /**
-     * The organization's member-workspace setting authorizes this creation, so the member's role
-     * is not checked: every member gets one, whatever their role.
+     * The organization authorizes this creation, so the member's role is not checked: `member` is
+     * the member workspace its setting gives every member, `managed` one it created through its
+     * API.
      */
-    memberWorkspace?: boolean
-    /**
-     * An organization administrator or key authorized this creation for `userId`, who owns the
-     * workspace, so the owner's role is not checked.
-     */
-    organizationManaged?: boolean
+    grant?: 'member' | 'managed'
   }
 ): Promise<{ billedAccountUserId: string }> {
   await acquireOrganizationUserMutationLocks(tx, {
@@ -297,9 +292,7 @@ export async function lockWorkspaceCreationContext(
     if (isBillingEnabled) {
       if (
         !currentMembership ||
-        (!memberWorkspace &&
-          !organizationManaged &&
-          !organizationWorkspaceCreationRoleAllowed(currentMembership.role))
+        (!grant && !organizationWorkspaceCreationRoleAllowed(currentMembership.role))
       ) {
         throw new WorkspaceCreationContextChangedError()
       }
@@ -308,12 +301,16 @@ export async function lockWorkspaceCreationContext(
         onError: 'throw',
         forUpdate: true,
       })
-      if (!subscriptionHoldsOrganizationWorkspaces(currentSubscription, { memberWorkspace })) {
+      if (
+        !subscriptionHoldsOrganizationWorkspaces(currentSubscription, {
+          memberWorkspace: grant === 'member',
+        })
+      ) {
         throw new WorkspaceCreationContextChangedError()
       }
     }
 
-    if (memberWorkspace) {
+    if (grant === 'member') {
       const [settings] = await tx
         .select({ enabled: organization.memberWorkspacesEnabled })
         .from(organization)

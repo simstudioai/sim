@@ -2,7 +2,6 @@ import { db } from '@sim/db'
 import { member, workspace } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, eq, isNull } from 'drizzle-orm'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 
 export const MANAGED_WORKSPACE_DELETION_REFUSED =
@@ -35,15 +34,4 @@ export async function isManagedWorkspaceDeletionRefused(
       )
     )
   return rows.some((row) => !isOrgAdminRole(row.role))
-}
-
-/** Refuses a deletion {@link isManagedWorkspaceDeletionRefused} refuses. */
-export async function requireManagedWorkspaceDeletionAllowed(
-  userId: string,
-  target: { workspaceId: string } | { projectId: string },
-  executor: DbOrTx = db
-): Promise<void> {
-  if (await isManagedWorkspaceDeletionRefused(userId, target, executor)) {
-    throw new OrchestrationError('forbidden', MANAGED_WORKSPACE_DELETION_REFUSED)
-  }
 }
