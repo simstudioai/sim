@@ -537,6 +537,11 @@ const groupCursorSchema = z
     capped: z.boolean(),
     /** A collection failed and was left out, so every later page is partial too. */
     skipped: z.boolean().optional(),
+    /**
+     * Each collection's share of the page, fixed for the search so its page numbers stay aligned;
+     * absent on cursors issued when every collection read a full page.
+     */
+    collectionPageSize: z.number().int().min(1).max(100).optional(),
     positions: z
       .array(
         z
@@ -668,6 +673,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       if (
         cursor.revision !== stored.revision ||
         cursor.pageSize !== search.limit ||
+        (cursor.collectionPageSize ?? cursor.pageSize) > cursor.pageSize ||
         cursor.kinds.join(',') !== kinds.join(',') ||
         cursor.positions.length !== kinds.length ||
         cursor.nextKind >= kinds.length ||
@@ -683,6 +689,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       cursor = {
         revision: stored.revision,
         pageSize: search.limit,
+        collectionPageSize: Math.max(1, Math.floor(search.limit / kinds.length)),
         kinds,
         nextKind: 0,
         capped: false,
@@ -700,6 +707,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     let firstError: unknown
     let stopped: unknown
     const documents: NativeDocument[] = []
+    /** Each collection's page size; cursors issued before shares existed read a full page each. */
+    const share = cursor.collectionPageSize ?? search.limit
     /** Searches one collection's next page and advances its position past what it read. */
     const step = async (index: number): Promise<NativeDocument[]> => {
       const position = cursor.positions[index]
@@ -707,6 +716,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       if (!position || !kind) return []
       const query: NativeSearchInput = {
         ...search,
+        limit: share,
         native: {
           provider: 'gitlab',
           query: search.query,
@@ -796,14 +806,14 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         return []
       }
     }
-    // Each round searches every remaining collection at once, starting after the last one searched,
-    // within a page's budget of four searches.
+    // Each round searches the remaining collections at once, starting after the last one searched,
+    // within a page's budget of four searches and as many collections as the page has shares for.
     while (attempts < 4 && documents.length === 0 && stopped === undefined) {
       input.signal.throwIfAborted()
       const batch = kinds
         .map((_, offset) => (cursor.nextKind + offset) % kinds.length)
         .filter((index) => cursor.positions[index])
-        .slice(0, 4 - attempts)
+        .slice(0, Math.min(4 - attempts, Math.max(1, Math.floor(search.limit / share))))
       const last = batch.at(-1)
       if (last === undefined) break
       attempts += batch.length

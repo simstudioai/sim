@@ -404,6 +404,65 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
     expect(page.documents.map((document) => document.kind).sort()).toEqual([...kinds].sort())
     expect(page.partial).toBe(false)
   })
+  /** Every collection answers with as many results as it was asked for, and more pages. */
+  const fullPages = () =>
+    mocks.search.mockImplementation(async (_client, input) => ({
+      documents: Array.from({ length: (input as { limit: number }).limit }, (_, n) => ({
+        id: `${kindOf(input)}-${n}`,
+        container: '42',
+        kind: kindOf(input),
+      })),
+      nextCursor: '2',
+    }))
+  it.each([10, 2])(
+    'never returns more than the page size (%i) and keeps every collection continuable',
+    async (limit) => {
+      fullPages()
+      const page = await (await session(groupConfig)).search({ query: 'atlas', limit, scopes: [] })
+      expect(page.documents.length).toBeGreaterThan(0)
+      expect(page.documents.length).toBeLessThanOrEqual(limit)
+      expect(page.nextCursor).toBeDefined()
+    }
+  )
+  it('refuses a cursor whose collection page size exceeds the page', async () => {
+    const forged = {
+      revision: 3,
+      pageSize: 10,
+      collectionPageSize: 100,
+      kinds: ['issues'],
+      nextKind: 0,
+      capped: false,
+      positions: [{ mode: 'group', projectIndex: 0 }],
+    }
+    await expect(
+      (await session(groupConfig)).search({
+        query: 'atlas',
+        limit: 10,
+        scopes: [],
+        native: {
+          provider: 'gitlab',
+          query: 'atlas',
+          kind: 'issues',
+          cursor: `g1.${Buffer.from(JSON.stringify(forged)).toString('base64url')}`,
+        },
+      })
+    ).rejects.toThrow('Restart the search')
+    expect(mocks.search).not.toHaveBeenCalled()
+  })
+  it('keeps each collection’s page size on later pages', async () => {
+    fullPages()
+    const sources = await session(groupConfig)
+    const first = await sources.search({ query: 'atlas', limit: 10, scopes: [] })
+    const sizes = mocks.search.mock.calls.map(([, input]) => input.limit)
+    mocks.search.mockClear()
+    await sources.search({
+      query: 'atlas',
+      limit: 10,
+      scopes: [],
+      native: { provider: 'gitlab', query: 'atlas', cursor: first.nextCursor },
+    })
+    expect(mocks.search.mock.calls.map(([, input]) => input.limit)).toEqual(sizes)
+  })
   it('keeps the other collections’ results when one group search fails', async () => {
     mocks.search.mockImplementation(async (_client, input) => {
       if (kindOf(input) === 'code')
@@ -520,8 +579,12 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       },
     })
     expect(
-      mocks.search.mock.calls.map(([, input, scope]) => [input.native.cursor, groupScope(scope)])
-    ).toEqual([['3', 7]])
+      mocks.search.mock.calls.map(([, input, scope]) => [
+        input.native.cursor,
+        input.limit,
+        groupScope(scope),
+      ])
+    ).toEqual([['3', 10, 7]])
   })
 })
 
