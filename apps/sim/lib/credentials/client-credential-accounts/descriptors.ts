@@ -13,6 +13,7 @@
 import { AUTODESK_REGION_LABELS, AUTODESK_REGIONS } from '@/tools/autodesk/shared'
 import { CROWDSTRIKE_CLOUDS } from '@/tools/crowdstrike/types'
 import { DATADOG_SITE_LABELS, DATADOG_SITES } from '@/tools/datadog/types'
+import { QUALYS_PLATFORMS } from '@/tools/qualys/platforms'
 
 /** Discriminator stored inside every encrypted client-credential secret blob. */
 export const CLIENT_CREDENTIAL_ACCOUNT_SECRET_TYPE = 'client_credential_account' as const
@@ -156,6 +157,13 @@ export const SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID = 'sailpoint-service-account'
 export const ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID = 'zoominfo-service-account' as const
 export const ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID = 'zendesk-service-account' as const
 export const AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID = 'autodesk-service-account' as const
+export const QUALYS_SERVICE_ACCOUNT_PROVIDER_ID = 'qualys-service-account' as const
+
+/** Qualys's two ways to get a token: a user-level API client, or the user's username and password. */
+export const QUALYS_AUTH_METHODS = {
+  apiClient: 'api_client',
+  password: 'password',
+} as const
 
 /**
  * Scopes an Autodesk app-only (2-legged) token can request. `user-profile:read`, `user:*`, and
@@ -226,6 +234,7 @@ export type ClientCredentialAccountProviderId =
   | typeof ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof QUALYS_SERVICE_ACCOUNT_PROVIDER_ID
 
 /**
  * Exact account-specific SuiteTalk origin accepted by NetSuite's OAuth and
@@ -893,6 +902,64 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     docsUrl: 'https://docs.sim.ai/integrations/zendesk',
     helpText: 'Sim connects only to your-company.zendesk.com; host-mapped domains are not used.',
   },
+  [QUALYS_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: QUALYS_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Qualys',
+    connectNoun: 'API credential',
+    fields: [
+      {
+        id: 'dataCenter',
+        label: 'Platform',
+        placeholder: 'Select a platform',
+        secret: false,
+        // Admins recognize a platform by its host, so each option names the gateway it calls.
+        options: QUALYS_PLATFORMS.map((platform) => ({
+          value: platform.id,
+          label: `${platform.label} (${platform.gateway})`,
+        })),
+        hint: 'The Qualys platform your subscription is on, listed at qualys.com/platform-identification.',
+      },
+      {
+        id: 'authMethod',
+        label: 'Sign-in method',
+        placeholder: 'Select a method',
+        secret: false,
+        optional: true,
+        options: [
+          { value: QUALYS_AUTH_METHODS.apiClient, label: 'API client' },
+          { value: QUALYS_AUTH_METHODS.password, label: 'Username and password' },
+        ],
+        hint: 'Every call runs as one Qualys user with API access. That user must not sign in through SAML SSO, since Qualys refuses API calls from SSO users.',
+      },
+      {
+        id: 'clientId',
+        label: 'Client ID',
+        placeholder: 'Paste the client ID',
+        secret: false,
+        optional: true,
+        requiredForAuthMethods: [QUALYS_AUTH_METHODS.apiClient],
+        hint: 'The Qualys user creates the API client under My Profile > Auth ID Client Management.',
+      },
+      {
+        id: 'username',
+        label: 'Username',
+        placeholder: 'Paste the Qualys username',
+        secret: false,
+        optional: true,
+        requiredForAuthMethods: [QUALYS_AUTH_METHODS.password],
+      },
+      {
+        id: 'clientSecret',
+        label: 'Client secret or password',
+        placeholder: 'Paste the client secret or password',
+        secret: true,
+        preserveWhitespace: true,
+        hint: 'The API client’s secret, or the user’s password when signing in with a username.',
+      },
+    ],
+    defaultAuthMethod: QUALYS_AUTH_METHODS.apiClient,
+    docsUrl: 'https://docs.sim.ai/integrations/qualys',
+  },
   [RAMP_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: RAMP_SERVICE_ACCOUNT_PROVIDER_ID,
     serviceLabel: 'Ramp',
@@ -1515,6 +1582,16 @@ export function resolveZendeskAuthMethod(authMethod: string | undefined): string
       CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS[ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID],
       authMethod
     ) ?? ZENDESK_AUTH_METHODS.clientCredentials
+  )
+}
+
+/** Resolves a stored Qualys sign-in method against the descriptor's options, for the minter. */
+export function resolveQualysAuthMethod(authMethod: string | undefined): string {
+  return (
+    resolveClientCredentialAuthMethod(
+      CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS[QUALYS_SERVICE_ACCOUNT_PROVIDER_ID],
+      authMethod
+    ) ?? QUALYS_AUTH_METHODS.apiClient
   )
 }
 

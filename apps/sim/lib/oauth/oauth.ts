@@ -140,6 +140,7 @@ import {
   ProfoundIcon,
   PulseIcon,
   QdrantIcon,
+  QualysIcon,
   QuartrIcon,
   QuickBooksIcon,
   QuiverIcon,
@@ -1973,6 +1974,24 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'vanta',
+  },
+  qualys: {
+    name: 'Qualys',
+    icon: QualysIcon,
+    services: {
+      qualys: {
+        name: 'Qualys',
+        description:
+          'Read Qualys patch jobs, vulnerabilities, threat intelligence, and asset inventory.',
+        providerId: 'qualys',
+        serviceAccountProviderId: 'qualys-service-account',
+        authType: 'service_account',
+        icon: QualysIcon,
+        baseProviderIcon: QualysIcon,
+        scopes: [],
+      },
+    },
+    defaultService: 'qualys',
   },
   helpscout: {
     name: 'Help Scout',

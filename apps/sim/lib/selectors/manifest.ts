@@ -281,6 +281,11 @@ export const selectorManifest = {
     unknownDetail: true,
   }),
   'jama.itemTypes': providerSelector(['projectId'], { listMode: 'paginated' }),
+  'qualys.jobs': providerSelector([], {
+    listMode: 'paginated',
+    detail: true,
+    unknownDetail: true,
+  }),
   'foundry.ontologies': providerSelector([], { detail: true, unknownDetail: true }),
   'foundry.objectTypes': foundrySelector(['ontology']),
   'foundry.actionTypes': foundrySelector(['ontology']),

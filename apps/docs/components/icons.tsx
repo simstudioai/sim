@@ -9428,6 +9428,17 @@ export function OnePasswordIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function QualysIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        d='M12 2.5 4 5.5v6c0 4.9 3.4 8.7 8 10 4.6-1.3 8-5.1 8-10v-6l-8-3Zm0 4.25a4.25 4.25 0 0 1 3.4 6.8l1.85 1.85-1.06 1.06-1.85-1.85A4.25 4.25 0 1 1 12 6.75Zm0 1.5a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5Z'
+        fill='currentColor'
+      />
+    </svg>
+  )
+}
+
 export function VantaIcon(props: SVGProps<SVGSVGElement>) {
   const id = useId()
   const clipId = `vanta_clip_${id}`

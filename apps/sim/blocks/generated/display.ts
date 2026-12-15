@@ -237,6 +237,7 @@ import {
   ProspeoIcon,
   PulseIcon,
   QdrantIcon,
+  QualysIcon,
   QuartrIcon,
   QuickBooksIcon,
   QuiverIcon,
@@ -2978,6 +2979,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#1A223F',
     icon: QdrantIcon,
     hideFromToolbar: false,
+  },
+  qualys: {
+    type: 'qualys',
+    name: 'Qualys',
+    category: 'tools',
+    bgColor: '#FFFFFF',
+    icon: QualysIcon,
   },
   quartr: {
     type: 'quartr',

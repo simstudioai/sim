@@ -1,0 +1,650 @@
+---
+title: Qualys
+description: Read patch jobs, vulnerabilities and asset inventory from Qualys
+integration:
+  type: "qualys"
+  color: "#FFFFFF"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Qualys](https://www.qualys.com/) is a cloud platform for vulnerability management, patch management and asset inventory.
+Its Cloud Agent reports the software, vulnerabilities and patch state of every device it runs on.
+
+With the Qualys integration in Sim, you can:
+
+- **Triage patch jobs**: List Patch Management jobs and their runs, read per-device results with each status explained, and look up the patches a job deploys.
+- **Read failure reasons**: Request a job progress report, download it as CSV, and match its patch failure reason codes against the meanings Sim returns beside the file.
+- **Find exposure**: List vulnerability detections per host with the Qualys Detection Score and the CISA Known Exploited Vulnerabilities flag and due date, then find the patch for each with remediation insights.
+- **Look up vulnerabilities**: Read KnowledgeBase entries for QIDs and Qualys Vulnerability Scores for CVEs, with CVSS, EPSS and exploit maturity.
+- **Check inventory**: Search and count CyberSecurity Asset Management assets, including Macs, with operating system and hardware lifecycle dates, agent check-ins and tags.
+- **Follow mitigation jobs**: List mitigation jobs and read their per-device results.
+
+Every operation only reads, except Create Job Progress Report, which asks Qualys to build a report.
+
+### Connect Qualys
+
+Add a Qualys credential in Sim, choose your Qualys platform, and sign in one of two ways:
+
+- **API client (recommended)**: In Qualys, create a user-level API client and enter its client ID and client secret. Tokens then come from that client rather than from a password.
+- **Username and password**: Enter a Qualys user that can use the API. Qualys does not accept SAML single sign-on users for the API.
+
+Your platform is shown in your Qualys URL, for example `qualysguard.qg2.apps.qualys.com` is US2.
+See [Qualys platform identification](https://www.qualys.com/platform-identification/).
+Sim gets a token that lasts four hours and renews it before it runs out; you never enter a token yourself.
+
+Manager users already have API access.
+Any other Qualys user behind the credential needs:
+
+- **API Access** in its Administration role, and **API** in its Vulnerability Management user role.
+- **PM API Access** in its role for Patch Management and mitigation operations.
+
+Results only include the devices inside that user's scope.
+
+### Things to know
+
+- Patch Management covers Windows and Linux only. Macs appear in host detections, hosts and asset inventory.
+- Each call returns one page. Patch Management lists page by page number, host lists by `nextIdMin`, and asset searches by `lastSeenAssetId`.
+- Qualys limits how often each API can be called. When it refuses a call, the block fails with the wait Qualys asks for.
+- Qualys documents a limit of 10 to 30 report requests an hour, so request one report per job run.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Read Qualys Patch Management jobs, per-device results and job progress reports, mitigation jobs, VMDR host detections with Qualys Detection Scores and CISA Known Exploited Vulnerabilities flags, KnowledgeBase and CVE scores, and CyberSecurity Asset Management inventory. Select a saved Qualys credential created with a Qualys API client or an API user.
+
+## Actions
+
+### Qualys List Patch Jobs
+
+List Qualys Patch Management deployment jobs for one platform, one page at a time, with status, schedule and device and patch counts.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `platform` | string | No | Windows or Linux \(default Windows\). Patch Management has no Mac API; Macs show up in host detections and asset inventory only. |
+| `filter` | string | No | QQL filter on jobs, for example status:Completed or tags.name:"cloud agent" |
+| `pageNumber` | number | No | Page to return, counting from 0 \(default 0\) |
+| `pageSize` | number | No | Rows per page, 1 to 1000 \(default 10\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `jobs` | array | Jobs in this page |
+|   ↳ `lastScheduleDateTime` | json | When the job last ran, as Qualys sends it |
+|   ↳ `nextScheduleDateTime` | json | When the job runs next, as Qualys sends it |
+| `pageNumber` | number | Page returned, counting from 0 |
+| `pageSize` | number | Rows asked for per page |
+| `count` | number | Rows in this page; fewer than pageSize means this is the last page |
+
+</ReferenceDetails>
+
+### Qualys Get Patch Job
+
+Get one Qualys Patch Management job: the devices and tags it targets, the patches it deploys and its schedule.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `jobId` | string | Yes | Patch Management job ID, from List Patch Jobs |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `job` | object | The job |
+|   ↳ `lastScheduleDateTime` | json | When the job last ran, as Qualys sends it |
+|   ↳ `nextScheduleDateTime` | json | When the job runs next, as Qualys sends it |
+
+</ReferenceDetails>
+
+### Qualys List Patch Job Runs
+
+List the runs of a Qualys Patch Management job. Pass a run's jobInstanceId to Get Patch Job Results to read that run.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `jobId` | string | Yes | Patch Management job ID, from List Patch Jobs |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `runs` | array | Runs of the job |
+|   ↳ `jobInstanceId` | number | Run ID |
+|   ↳ `scheduledDateTime` | string | When the run was scheduled |
+|   ↳ `timezoneType` | string | Time zone basis of the schedule |
+| `count` | number | Runs returned |
+
+</ReferenceDetails>
+
+### Qualys Get Patch Job Results
+
+Get per-device results of a Qualys Patch Management job run, one page at a time: which patches installed, failed or were skipped on each device, with each status explained.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `jobId` | string | Yes | Patch Management job ID, from List Patch Jobs |
+| `jobInstanceId` | number | No | Run to read, from List Patch Job Runs \(default: the latest run\) |
+| `filter` | string | No | QQL filter on device results, for example status: Completed |
+| `sort` | string | No | Sort as JSON, for example \[\{"status":"asc"\}\] |
+| `pageNumber` | number | No | Page to return, counting from 0 \(default 0\) |
+| `pageSize` | number | No | Rows per page, 1 to 1000 \(default 10\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `patchCount` | number | Patches in the job |
+
+</ReferenceDetails>
+
+### Qualys Create Job Progress Report
+
+Ask Qualys to build a CSV job progress report for a Patch Management job; it is the only place per-patch failure reason codes appear. Qualys documents a limit of 10 to 30 report requests an hour. Check List Reports until it is ready, then download it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `jobId` | string | Yes | Patch Management job ID, from List Patch Jobs |
+| `jobInstanceId` | number | No | Run to report on, from List Patch Job Runs \(default: the latest run\) |
+| `includeActionReport` | boolean | No | Include pre- and post-patch action results |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `reportId` | string | Report ID; pass it to Download Report once it is ready |
+
+</ReferenceDetails>
+
+### Qualys List Reports
+
+List recent Qualys Patch Management reports with their status, so you can tell when a requested report is ready to download.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Reports to return, 1 to 100 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `reports` | array | Reports, newest first |
+|   ↳ `reportId` | string | Report ID |
+|   ↳ `type` | string | Report type, such as JOB_PROGRESS |
+|   ↳ `name` | string | Report name |
+|   ↳ `description` | string | Report description |
+|   ↳ `status` | number | Report status code as Qualys sends it |
+|   ↳ `platform` | string | Windows or Linux |
+|   ↳ `query` | string | Query the report was built from |
+|   ↳ `createdDate` | number | When the report was requested, in epoch milliseconds |
+|   ↳ `expirationDate` | number | When the report expires, in epoch milliseconds |
+|   ↳ `fileSize` | string | File size |
+| `count` | number | Reports returned |
+
+</ReferenceDetails>
+
+### Qualys Download Report
+
+Download a ready Qualys Patch Management report as a CSV file, with the table of patch failure reason codes it can contain.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `reportId` | string | Yes | Report ID, from Create Job Progress Report or List Reports |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `reasonCodes` | array | Patch failure reason codes a job progress report can carry, with what each means \(Windows 3-15, Mac 301-314\) |
+|   ↳ `code` | number | Reason code |
+|   ↳ `platform` | string | Windows or Mac |
+|   ↳ `name` | string | Qualys name for the code |
+|   ↳ `meaning` | string | What the code means |
+| `file` | file | The report CSV, stored in execution files |
+| `reportId` | string | Report ID |
+| `name` | string | File name |
+| `size` | number | File size in bytes |
+| `compression` | string | How Qualys sent the file before Sim unpacked it: gzip, zip or none |
+
+</ReferenceDetails>
+
+### Qualys Get Patch Details
+
+Get Qualys patch catalog details for patch IDs: title, vendor severity, KB, CVEs, QIDs, reboot need and supersedence.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `patchIds` | array | Yes | Patch IDs, from a job or a device result \(an array, or comma-separated text\) |
+| `platform` | string | No | Windows or Linux \(default Windows\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `patches` | array | The patches |
+| `count` | number | Patches returned |
+
+</ReferenceDetails>
+
+### Qualys List Patch Assets
+
+List devices in Qualys Patch Management, one page at a time, with missing and installed patch counts and last scan.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `platform` | string | No | Windows or Linux \(default Windows\). Patch Management has no Mac API; Macs show up in host detections and asset inventory only. |
+| `query` | string | No | QQL filter on devices, for example name:'web-01' |
+| `havingQuery` | string | No | QQL filter on the patches the devices have, for example appFamily:Firefox |
+| `sort` | string | No | Sort as JSON, for example \[\{"name":"asc"\}\] |
+| `pageNumber` | number | No | Page to return, counting from 0 \(default 0\) |
+| `pageSize` | number | No | Rows per page, 1 to 1000 \(default 10\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `assets` | array | Devices in this page |
+| `pageNumber` | number | Page returned, counting from 0 |
+| `pageSize` | number | Rows asked for per page |
+| `count` | number | Rows in this page; fewer than pageSize means this is the last page |
+
+</ReferenceDetails>
+
+### Qualys List Patches
+
+List patches in Qualys Patch Management for your devices, one page at a time, with how many devices miss or have each.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `platform` | string | No | Windows or Linux \(default Windows\). Patch Management has no Mac API; Macs show up in host detections and asset inventory only. |
+| `query` | string | No | QQL filter on patches, for example vendorSeverity:'Critical' AND rebootRequired:true |
+| `havingQuery` | string | No | QQL filter on the devices that need the patches, for example status:Enabled |
+| `sort` | string | No | Sort as JSON, for example \[\{"vendorSeverity":"asc"\}\] |
+| `pageNumber` | number | No | Page to return, counting from 0 \(default 0\) |
+| `pageSize` | number | No | Rows per page, 1 to 1000 \(default 10\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `patches` | array | Patches in this page |
+|   ↳ `missingCount` | number | Devices missing the patch |
+|   ↳ `installedCount` | number | Devices with the patch |
+| `pageNumber` | number | Page returned, counting from 0 |
+| `pageSize` | number | Rows asked for per page |
+| `count` | number | Rows in this page; fewer than pageSize means this is the last page |
+
+</ReferenceDetails>
+
+### Qualys Get Remediation Insights
+
+Find which patches fix given vulnerabilities on given devices. Pair each host detection's assetId with its QID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `pairs` | array | Yes | Device and QID pairs, up to 100; assetId is the host detection's assetId |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `insights` | array | One entry per device and QID pair |
+|   ↳ `qid` | number | QID |
+|   ↳ `qidTitle` | string | QID title |
+|   ↳ `assetId` | number | Asset ID |
+|   ↳ `assetUuid` | string | Asset UUID |
+|   ↳ `assetName` | string | Device name |
+|   ↳ `assetPlatform` | string | Device platform |
+|   ↳ `assetOperatingSystem` | string | Operating system |
+|   ↳ `assetLicenseStatus` | string | Patch Management license status of the device |
+|   ↳ `statusMessage` | string | Why no patch was found, when none was |
+|   ↳ `patches` | array | Patches that fix the QID on the device |
+|     ↳ `id` | string | Qualys patch ID |
+|     ↳ `title` | string | Patch title |
+|     ↳ `category` | string | Patch category |
+|     ↳ `vendorSeverity` | string | Vendor severity |
+|     ↳ `kb` | string | Microsoft KB number |
+|     ↳ `bulletin` | string | Vendor bulletin |
+|     ↳ `associatedQids` | array | QIDs the patch fixes |
+|     ↳ `cve` | array | CVEs the patch fixes |
+|     ↳ `downloadMethod` | string | How the agent gets it |
+| `count` | number | Entries returned |
+
+</ReferenceDetails>
+
+### Qualys List Mitigation Jobs
+
+List Qualys mitigation jobs (configuration changes that reduce risk where no patch exists) for one platform, one page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `platform` | string | No | Windows or Linux \(default Windows\) |
+| `filter` | string | No | QQL filter on jobs, for example status: Completed |
+| `sort` | string | No | Sort as JSON, for example \[\{"status":"asc"\}\] |
+| `pageNumber` | number | No | Page to return, counting from 0 \(default 0\) |
+| `pageSize` | number | No | Rows per page, 1 to 1000 \(default 10\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `jobs` | array | Jobs in this page |
+|   ↳ `lastScheduleDateTime` | json | When the job last ran, as Qualys sends it |
+|   ↳ `nextScheduleDateTime` | json | When the job runs next, as Qualys sends it |
+|   ↳ `subCategory` | string | Mitigation job subcategory |
+|   ↳ `mitigationActionCount` | number | Mitigation actions in the job |
+| `pageNumber` | number | Page returned, counting from 0 |
+| `pageSize` | number | Rows asked for per page |
+| `count` | number | Rows in this page; fewer than pageSize means this is the last page |
+
+</ReferenceDetails>
+
+### Qualys Get Mitigation Job Results
+
+Get per-device results of a Qualys mitigation job, one page at a time, with each status explained.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `jobId` | string | Yes | Mitigation job ID, from List Mitigation Jobs |
+| `query` | string | No | QQL filter on device results, for example assetName:'web-01' |
+| `sort` | string | No | Sort as JSON, for example \[\{"status":"asc"\}\] |
+| `pageNumber` | number | No | Page to return, counting from 0 \(default 0\) |
+| `pageSize` | number | No | Rows per page, 1 to 1000 \(default 10\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `jobs` | array | Jobs in this page |
+| `job` | json | Job definition: targets, approved patches and schedule |
+| `runs` | array | Runs of the job \(jobInstanceId, scheduledDateTime\) |
+| `jobId` | string | Job ID |
+| `jobName` | string | Job name |
+| `assetCount` | number | Devices in the job |
+| `patchCount` | number | Patches in the job |
+| `createdBy` | string | User who created the job |
+| `createdOn` | number | When the job was created, in epoch milliseconds |
+| `assets` | array | Per-device job results, Patch Management devices, or CSAM assets, by operation |
+| `reportId` | string | Report ID |
+| `reports` | array | Reports with their status |
+| `file` | file | The report CSV, stored in execution files |
+| `name` | string | Report file name |
+| `size` | number | Report file size in bytes |
+| `compression` | string | How Qualys sent the report: gzip, zip or none |
+| `reasonCodes` | array | Patch failure reason codes the report can contain, with their meaning |
+| `patches` | array | Patches with severity, KB, CVEs, QIDs and supersedence |
+| `insights` | array | Patches that fix each device and QID pair |
+| `hosts` | array | Hosts in this page, with detections for List Host Detections |
+| `hostCount` | number | Hosts in this page |
+| `truncated` | boolean | Whether more hosts remain |
+| `nextIdMin` | string | Pass as idMin to get the next page of hosts |
+| `vulnerabilities` | array | KnowledgeBase entries with CVEs, CVSS and the CISA KEV flag |
+| `scores` | array | QVS scores with CVSS, EPSS and the CISA KEV flag |
+| `asset` | json | The asset, with operating system and hardware lifecycle |
+| `hasMore` | boolean | Whether more assets match |
+| `lastSeenAssetId` | string | Pass back as Start After Asset ID to get the next page |
+| `pageNumber` | number | Page returned, from 0 |
+| `pageSize` | number | Rows asked for per page |
+| `count` | number | Rows returned, or matching assets for Count Assets |
+
+</ReferenceDetails>
+
+### Qualys List Host Detections
+
+List vulnerability detections per host from Qualys VMDR, with the Qualys Detection Score, the CISA Known Exploited Vulnerabilities flag and due date, and asset IDs. Covers Windows, Linux and Mac. Returns one page; pass nextIdMin back as idMin for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `qids` | string | No | Only these QIDs, comma separated, ranges allowed \(for example 105943,90000-90010\) |
+| `severities` | string | No | Only these severities, 1 to 5, comma separated or a range \(for example 4-5\) |
+| `status` | string | No | Only these statuses, comma separated: New, Active, Fixed, Re-Opened \(default New,Active,Re-Opened\) |
+| `detectionUpdatedSince` | string | No | Only detections updated since this UTC date, YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ |
+| `osPattern` | string | No | Only hosts whose operating system matches this regular expression, for example ^Windows |
+| `hostIds` | string | No | Only these VMDR host IDs, comma separated, ranges allowed |
+| `idMin` | string | No | Start from this host ID; pass the previous page's nextIdMin |
+| `tagNames` | string | No | Only hosts with these asset tags, comma separated tag names |
+| `tagMatch` | string | No | With tagNames: any \(default\) or all |
+| `includeResults` | boolean | No | Include each detection's scan evidence \(longer output\) |
+| `truncationLimit` | number | No | Hosts per page, 1 to 1000 \(default 100\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `hosts` | array | Hosts in this page, each with its detections |
+|   ↳ `tags` | array | Asset tags on the host |
+|   ↳ `detections` | array | Detections on the host |
+|     ↳ `isIgnored` | boolean | Whether the detection is ignored |
+|     ↳ `isDisabled` | boolean | Whether the QID is disabled |
+|     ↳ `qdsFactors` | array | The factors behind the QDS |
+|       ↳ `name` | string | Factor name |
+|       ↳ `value` | string | Factor value |
+|     ↳ `cisaVuln` | boolean | Whether the vulnerability is in the CISA Known Exploited Vulnerabilities catalog |
+|     ↳ `resultsTruncated` | boolean | Whether results was cut short |
+|   ↳ `detectionCount` | number | Detections on the host in this reply |
+| `hostCount` | number | Hosts in this page |
+| `truncated` | boolean | Whether more hosts remain |
+
+</ReferenceDetails>
+
+### Qualys Get Vulnerability Details
+
+Look up QIDs in the Qualys KnowledgeBase: title, severity, CVEs, CVSS, whether a patch exists, and whether the QID is in the CISA Known Exploited Vulnerabilities catalog.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `qids` | string | Yes | QIDs, comma separated, ranges allowed \(for example 105943,90000-90010\) |
+| `details` | string | No | Basic \(default\) or All; All adds diagnosis, consequence and solution text |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `vulnerabilities` | array | One entry per QID found |
+|   ↳ `patchable` | boolean | Whether a patch exists |
+|   ↳ `threatIntel` | array | Threat intelligence flags |
+|   ↳ `isCisaKev` | boolean | Whether the QID is in the CISA Known Exploited Vulnerabilities catalog |
+| `count` | number | QIDs returned |
+
+</ReferenceDetails>
+
+### Qualys Get CVE Scores
+
+Get the Qualys Vulnerability Score (QVS) for CVEs, with CVSS, EPSS, exploit maturity, threat actors and the CISA Known Exploited Vulnerabilities flag.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `cves` | string | Yes | CVE IDs, comma separated, for example CVE-2021-44228,CVE-2023-4863 |
+| `details` | string | No | All \(default\) includes the contributing factors; Basic returns the score only |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `scores` | array | One entry per CVE Qualys scored |
+|   ↳ `cve` | string | CVE ID |
+|   ↳ `cisaVuln` | boolean | Whether the CVE is in the CISA Known Exploited Vulnerabilities catalog |
+| `count` | number | CVEs returned |
+
+</ReferenceDetails>
+
+### Qualys List Hosts
+
+List hosts from Qualys VMDR with TruRisk score, asset criticality, agent status and last scan and activity dates. Returns one page; pass nextIdMin back as idMin for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ids` | string | No | Only these VMDR host IDs, comma separated, ranges allowed |
+| `idMin` | string | No | Start from this host ID; pass the previous page's nextIdMin |
+| `osPattern` | string | No | Only hosts whose operating system matches this regular expression, for example ^Windows |
+| `tagNames` | string | No | Only hosts with these asset tags, comma separated tag names |
+| `tagMatch` | string | No | With tagNames: any \(default\) or all |
+| `truncationLimit` | number | No | Hosts per page, 1 to 1000 \(default 100\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `hosts` | array | Hosts in this page |
+|   ↳ `tags` | array | Asset tags on the host |
+| `hostCount` | number | Hosts in this page |
+| `truncated` | boolean | Whether more hosts remain |
+
+</ReferenceDetails>
+
+### Qualys Search Assets
+
+Search the Qualys CyberSecurity Asset Management inventory (Windows, Linux and Mac) by filter, with operating system and hardware lifecycle, agent check-in, tags and optionally installed software. Returns one page; pass lastSeenAssetId back for the next.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filters` | array | No | Filters using CSAM field tokens and operators, for example \[\{"field":"operatingSystem.category1","operator":"EQUALS","value":"Mac"\}\] |
+| `filterOperation` | string | No | How to combine filters: AND \(default\) or OR |
+| `pageSize` | number | No | Assets per page, 1 to 300 \(default 100\) |
+| `lastSeenAssetId` | string | No | Start after this asset ID; pass the previous page's lastSeenAssetId |
+| `includeSoftware` | boolean | No | Include installed software \(much longer output\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `assets` | array | Assets in this page |
+|   ↳ `operatingSystem` | object | Operating system and its support lifecycle |
+|     ↳ `lifecycle` | object | Support lifecycle |
+|   ↳ `hardware` | object | Hardware and its lifecycle |
+|     ↳ `lifecycle` | object | Hardware lifecycle |
+|   ↳ `agent` | object | Cloud Agent state |
+|   ↳ `tags` | array | Asset tags |
+|   ↳ `software` | array | Installed software, when includeSoftware is on |
+|     ↳ `lifecycle` | object | Support lifecycle |
+| `count` | number | Assets in this page |
+| `hasMore` | boolean | Whether more assets match |
+| `lastSeenAssetId` | string | Pass as lastSeenAssetId to get the next page |
+
+</ReferenceDetails>
+
+### Qualys Count Assets
+
+Count assets in the Qualys CyberSecurity Asset Management inventory that match a filter.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filters` | array | No | Filters using CSAM field tokens and operators; leave empty to count every asset |
+| `filterOperation` | string | No | How to combine filters: AND \(default\) or OR |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `count` | number | Assets that match |
+
+</ReferenceDetails>
+
+### Qualys Get Asset
+
+Get one asset from the Qualys CyberSecurity Asset Management inventory by its asset ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `assetId` | string | Yes | CSAM asset ID, from Search Assets or a host detection's assetId |
+| `includeSoftware` | boolean | No | Include installed software \(much longer output\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `asset` | object | The asset |
+|   ↳ `operatingSystem` | object | Operating system and its support lifecycle |
+|     ↳ `lifecycle` | object | Support lifecycle |
+|   ↳ `hardware` | object | Hardware and its lifecycle |
+|     ↳ `lifecycle` | object | Hardware lifecycle |
+|   ↳ `agent` | object | Cloud Agent state |
+|   ↳ `tags` | array | Asset tags |
+|   ↳ `software` | array | Installed software, when includeSoftware is on |
+|     ↳ `lifecycle` | object | Support lifecycle |
+
+</ReferenceDetails>
+
+

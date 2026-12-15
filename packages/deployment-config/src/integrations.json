@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-15",
   "integrations": [
     {
       "type": "onepassword",
@@ -23375,6 +23375,107 @@
       "integrationType": "databases",
       "tags": ["vector-search", "knowledge-base"],
       "updatedAt": "2026-11-12"
+    },
+    {
+      "type": "qualys",
+      "slug": "qualys",
+      "name": "Qualys",
+      "description": "Read patch jobs, vulnerabilities and asset inventory from Qualys",
+      "longDescription": "Read Qualys Patch Management jobs, per-device results and job progress reports, mitigation jobs, VMDR host detections with Qualys Detection Scores and CISA Known Exploited Vulnerabilities flags, KnowledgeBase and CVE scores, and CyberSecurity Asset Management inventory. Select a saved Qualys credential created with a Qualys API client or an API user.",
+      "bgColor": "#FFFFFF",
+      "iconName": "QualysIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/qualys",
+      "operations": [
+        {
+          "name": "List Patch Jobs",
+          "description": "List Qualys Patch Management deployment jobs for one platform, one page at a time, with status, schedule and device and patch counts."
+        },
+        {
+          "name": "Get Patch Job",
+          "description": "Get one Qualys Patch Management job: the devices and tags it targets, the patches it deploys and its schedule."
+        },
+        {
+          "name": "List Patch Job Runs",
+          "description": "List the runs of a Qualys Patch Management job. Pass a run's jobInstanceId to Get Patch Job Results to read that run."
+        },
+        {
+          "name": "Get Patch Job Results",
+          "description": "Get per-device results of a Qualys Patch Management job run, one page at a time: which patches installed, failed or were skipped on each device, with each status explained."
+        },
+        {
+          "name": "Create Job Progress Report",
+          "description": "Ask Qualys to build a CSV job progress report for a Patch Management job; it is the only place per-patch failure reason codes appear. Qualys documents a limit of 10 to 30 report requests an hour. Check List Reports until it is ready, then download it."
+        },
+        {
+          "name": "List Reports",
+          "description": "List recent Qualys Patch Management reports with their status, so you can tell when a requested report is ready to download."
+        },
+        {
+          "name": "Download Report",
+          "description": "Download a ready Qualys Patch Management report as a CSV file, with the table of patch failure reason codes it can contain."
+        },
+        {
+          "name": "Get Patch Details",
+          "description": "Get Qualys patch catalog details for patch IDs: title, vendor severity, KB, CVEs, QIDs, reboot need and supersedence."
+        },
+        {
+          "name": "List Patch Assets",
+          "description": "List devices in Qualys Patch Management, one page at a time, with missing and installed patch counts and last scan."
+        },
+        {
+          "name": "List Patches",
+          "description": "List patches in Qualys Patch Management for your devices, one page at a time, with how many devices miss or have each."
+        },
+        {
+          "name": "Get Remediation Insights",
+          "description": "Find which patches fix given vulnerabilities on given devices. Pair each host detection's assetId with its QID."
+        },
+        {
+          "name": "List Mitigation Jobs",
+          "description": "List Qualys mitigation jobs (configuration changes that reduce risk where no patch exists) for one platform, one page at a time."
+        },
+        {
+          "name": "Get Mitigation Job Results",
+          "description": "Get per-device results of a Qualys mitigation job, one page at a time, with each status explained."
+        },
+        {
+          "name": "List Host Detections",
+          "description": "List vulnerability detections per host from Qualys VMDR, with the Qualys Detection Score, the CISA Known Exploited Vulnerabilities flag and due date, and asset IDs. Covers Windows, Linux and Mac. Returns one page; pass nextIdMin back as idMin for the next."
+        },
+        {
+          "name": "Get Vulnerability Details",
+          "description": "Look up QIDs in the Qualys KnowledgeBase: title, severity, CVEs, CVSS, whether a patch exists, and whether the QID is in the CISA Known Exploited Vulnerabilities catalog."
+        },
+        {
+          "name": "Get CVE Scores",
+          "description": "Get the Qualys Vulnerability Score (QVS) for CVEs, with CVSS, EPSS, exploit maturity, threat actors and the CISA Known Exploited Vulnerabilities flag."
+        },
+        {
+          "name": "List Hosts",
+          "description": "List hosts from Qualys VMDR with TruRisk score, asset criticality, agent status and last scan and activity dates. Returns one page; pass nextIdMin back as idMin for the next."
+        },
+        {
+          "name": "Search Assets",
+          "description": "Search the Qualys CyberSecurity Asset Management inventory (Windows, Linux and Mac) by filter, with operating system and hardware lifecycle, agent check-in, tags and optionally installed software. Returns one page; pass lastSeenAssetId back for the next."
+        },
+        {
+          "name": "Count Assets",
+          "description": "Count assets in the Qualys CyberSecurity Asset Management inventory that match a filter."
+        },
+        {
+          "name": "Get Asset",
+          "description": "Get one asset from the Qualys CyberSecurity Asset Management inventory by its asset ID."
+        }
+      ],
+      "operationCount": 20,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "qualys",
+      "category": "tools",
+      "integrationType": "security",
+      "tags": ["monitoring", "automation"],
+      "updatedAt": "2026-12-15"
     },
     {
       "type": "quartr_v2",
