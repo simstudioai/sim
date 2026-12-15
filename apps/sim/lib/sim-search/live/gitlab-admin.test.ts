@@ -469,11 +469,33 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
     expect(page.partial).toBe(true)
     expect(page.message).toContain('GitLab merge request search failed.')
   })
-  it('fails the whole search when any collection is rate limited', async () => {
+  it('keeps the other collections’ results when one is rate limited, and retries it on the next page', async () => {
     mocks.search.mockImplementation(async (_client, input) => {
       if (kindOf(input) === 'merge_requests')
         throw new NativeSearchError('rate_limited', 'Slow down.', 60)
       return hit(kindOf(input))
+    })
+    const sources = await session(groupConfig)
+    const first = await sources.search({ query: 'atlas', limit: 10, scopes: [] })
+    expect(first.documents.length).toBeGreaterThan(0)
+    expect(first.partial).toBe(true)
+    expect(first.message).toContain('Slow down.')
+    mocks.search.mockClear()
+    await expect(
+      sources.search({
+        query: 'atlas',
+        limit: 10,
+        scopes: [],
+        native: { provider: 'gitlab', query: 'atlas', cursor: first.nextCursor },
+      })
+    ).rejects.toThrow('Slow down.')
+    expect(mocks.search.mock.calls.map(([, input]) => kindOf(input))).toEqual(['merge_requests'])
+  })
+  it('fails the search when a rate limit leaves the page with nothing found', async () => {
+    mocks.search.mockImplementation(async (_client, input) => {
+      if (kindOf(input) === 'merge_requests')
+        throw new NativeSearchError('rate_limited', 'Slow down.', 60)
+      return { documents: [] }
     })
     await expect(groupSearch()).rejects.toThrow('Slow down.')
   })

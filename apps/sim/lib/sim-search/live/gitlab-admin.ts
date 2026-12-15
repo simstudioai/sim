@@ -515,10 +515,13 @@ async function createProjectSession(
   }
 }
 
-/** Failures that end a whole group search: the token, the rate limit or the deadline. */
-const isFatalGroupError = (error: unknown) =>
-  error instanceof NativeSearchError &&
-  ['reconnect', 'rate_limited', 'timeout'].includes(error.status)
+/** A refused token fails the whole group search. */
+const isReconnect = (error: unknown) =>
+  error instanceof NativeSearchError && error.status === 'reconnect'
+
+/** A rate limit or deadline stops the page's searches; the collection is retried on the next page. */
+const isTransientGroupError = (error: unknown) =>
+  error instanceof NativeSearchError && ['rate_limited', 'timeout'].includes(error.status)
 
 const failureMessage = (error: unknown) =>
   error instanceof NativeSearchError
@@ -695,6 +698,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     let attempts = 0
     let searched = false
     let firstError: unknown
+    let stopped: unknown
     const documents: NativeDocument[] = []
     /** Searches one collection's next page and advances its position past what it read. */
     const step = async (index: number): Promise<NativeDocument[]> => {
@@ -779,7 +783,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           attempts -= 1
           return []
         }
-        if (position.mode === 'group' || isFatalGroupError(error)) {
+        if (isTransientGroupError(error)) throw error
+        if (position.mode === 'group' || isReconnect(error)) {
           // A collection whose group search failed is left out of the rest of the search.
           cursor.positions[index] = null
           throw error
@@ -793,7 +798,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     }
     // Each round searches every remaining collection at once, starting after the last one searched,
     // within a page's budget of four searches.
-    while (attempts < 4 && documents.length === 0) {
+    while (attempts < 4 && documents.length === 0 && stopped === undefined) {
       input.signal.throwIfAborted()
       const batch = kinds
         .map((_, offset) => (cursor.nextKind + offset) % kinds.length)
@@ -811,13 +816,18 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       const errors = settled.flatMap((result) =>
         result.status === 'rejected' ? [result.reason] : []
       )
-      const fatal = errors.find(isFatalGroupError)
-      if (fatal) throw fatal
-      firstError ??= errors[0]
-      if (errors.length) cursor.skipped = true
+      const reconnect = errors.find(isReconnect)
+      if (reconnect) throw reconnect
+      const failed = errors.filter((error) => !isTransientGroupError(error))
+      stopped ??= errors.find(isTransientGroupError)
+      firstError ??= failed[0]
+      if (failed.length) cursor.skipped = true
+      partial ||= errors.length > failed.length
       failures.push(...errors.map(failureMessage))
       documents.push(...interleaveByRank(pages))
     }
+    // A rate limit or deadline with nothing found is the page's answer; otherwise it is partial.
+    if (stopped !== undefined && !documents.length) throw stopped
     // Refused collections had their project searches first; only then is a failure the page's answer.
     if (firstError !== undefined && !searched) throw firstError
     return {
