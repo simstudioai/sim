@@ -24,7 +24,7 @@ If the block uses an operation dropdown, add an option for each new tool:
   type: 'dropdown',
   options: [
     // existing options...
-    { label: 'New Action', id: 'new_action' },   // id maps to what tools.config.tool returns
+    { label: 'New Action', id: 'new_action' },   // tools.config.tool maps this id to 'service_new_action'
   ],
 }
 ```
@@ -59,10 +59,10 @@ Ensure the tool selector returns the correct tool ID for every new operation. Th
 
 ```typescript
 tool: (params) => `service_${params.operation}`,
-// If operation dropdown IDs already match tool IDs, this requires no change.
+// Works when each dropdown ID is its tool ID without the `service_` prefix.
 ```
 
-If the dropdown IDs differ from tool IDs, add explicit mappings:
+If a dropdown ID doesn't follow that pattern, map it to the full tool ID explicitly:
 
 ```typescript
 tool: (params) => {

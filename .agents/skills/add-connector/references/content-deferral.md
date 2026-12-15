@@ -17,7 +17,7 @@ contentHash: `gitsha:${item.sha}`
 contentHash: `dropbox:${entry.id}:${entry.content_hash ?? entry.server_modified}`
 
 // Confluence: version number increments on edit
-contentHash: `confluence:${page.id}:${page.version.number}`
+contentHash: `confluence:${page.id}:${page.version?.number ?? page.version?.createdAt ?? ''}`
 ```
 
 ## Implementation Pattern
@@ -40,6 +40,8 @@ function fileToStub(file: ServiceFile): ExternalDocument {
 // 2. listDocuments returns stubs (fast, metadata only)
 listDocuments: async (accessToken, sourceConfig, cursor) => {
   const response = await fetchWithRetry(listUrl, { ... })
+  // fetchWithRetry returns non-retryable errors (e.g. 401, 404) instead of throwing
+  if (!response.ok) throw new Error(`List failed: ${response.status}`)
   const files = (await response.json()).files
   const documents = files.map(fileToStub)
   return { documents, nextCursor, hasMore }

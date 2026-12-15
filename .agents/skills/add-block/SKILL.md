@@ -197,32 +197,33 @@ tools: {
 
 ## Outputs Definition
 
-Block outputs have a simpler schema than tool outputs. They support only `type` ('string', 'number', 'boolean', 'json', 'array', 'file', 'file[]', 'any'), `description`, an optional visibility `condition`, and an optional `hiddenFromDisplay` flag. `optional: true` and `items` (for array types) are tool-output-only.
+Block outputs (`OutputFieldDefinition` in `packages/workflow-types/src/blocks.ts`) support `type` ('string', 'number', 'boolean', 'json', 'array', 'file', 'file[]', 'any'), `description`, an optional visibility `condition`, an optional `hiddenFromDisplay` flag, `properties` (the members of a `json` output), and `items` (the element shape of an `array` output). `optional: true` is tool-output-only.
 
-**Nested object/`properties` outputs are tool-output-only and will fail TypeScript at build time on block outputs.** For complex objects or arrays use `type: 'json'` (NOT `type: 'array'` with `items`) and describe the inner fields in the `description` string:
+### Typed JSON and Array Outputs
 
-```typescript
-outputs: {
-  id: { type: 'string', description: 'Resource ID' },
-  success: { type: 'boolean', description: 'Whether operation succeeded' },
-  items: { type: 'json', description: 'List of items' },
-  metadata: { type: 'json', description: 'Response metadata' },
-}
-```
-
-### Typed JSON Outputs
-
-When using `type: 'json'` and you know the object shape in advance, **describe the inner fields in the description** so downstream blocks know what properties are available. Keep the output flat and put the shape in the `description`:
+When you know the shape in advance, declare it with `properties` (for `json`) or `items` (for `array`) so downstream blocks know which fields are available. Use a bare `json` with the fields named in the `description` only when the shape is dynamic:
 
 ```typescript
 outputs: {
   // BAD: Opaque json with no info about what's inside
   plan: { type: 'json', description: 'Zone plan information' },
 
-  // GOOD: Describe the known fields in the description
+  // GOOD: Declare the known fields
   plan: {
     type: 'json',
-    description: 'Zone plan information (id, name, price, currency, frequency, is_subscribed)',
+    description: 'Zone plan information',
+    properties: {
+      id: { type: 'string', description: 'Plan ID' },
+      name: { type: 'string', description: 'Plan name' },
+    },
+  },
+  buckets: {
+    type: 'array',
+    description: 'Buckets in the region',
+    items: {
+      type: 'json',
+      properties: { bucketKey: { type: 'string', description: 'Bucket key' } },
+    },
   },
 }
 ```

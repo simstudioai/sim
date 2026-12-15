@@ -110,7 +110,7 @@ If response schemas are missing or incomplete, do one of the following before pr
 
 ### Files
 
-Tools live in `apps/sim/tools/{service}/`: an `index.ts` barrel, a `types.ts`, and one `{action}.ts` per operation (layout and the `types.ts` template in `add-tools` → Directory Structure and Types File Pattern). Params take `accessToken` for OAuth and saved-credential services, `apiKey` for inline API key services.
+Tools live in `apps/sim/tools/{service}/`: an `index.ts` barrel, a `types.ts`, and one `{action}.ts` per operation (layout and the `types.ts` template in `add-tools` → Directory Structure and `add-tools` → Types File Pattern). Params take `accessToken` for OAuth and saved-credential services, `apiKey` for inline API key services.
 
 ### Key Patterns
 

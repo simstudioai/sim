@@ -27,7 +27,7 @@ What belongs in each severity tier of the validation report (Step 10).
   boundary
 
 **Warning** (follows conventions incorrectly or has usability issues):
-- Optional field not set to `mode: 'advanced'`
+- Optional, rarely-used field not set to `mode: 'advanced'`
 - Missing `wandConfig` on timestamp/complex fields
 - Wrong `visibility` on params (e.g., `'hidden'` instead of `'user-or-llm'`)
 - Missing `optional: true` on nullable outputs

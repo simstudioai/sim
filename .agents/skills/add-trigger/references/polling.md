@@ -31,7 +31,7 @@ export const {service}PollingHandler: PollingProviderHandler = {
     const pollStartedAt = Date.now()
 
     try {
-      // For OAuth services: the OAuth provider ID, which can differ from the polling provider (Gmail polls as `gmail` but passes `google-email`)
+      // OAuth services only; RSS and IMAP omit this and read their own config. The OAuth provider ID can differ from the polling provider (Gmail polls as `gmail` but passes `google-email`)
       const accessToken = await resolveOAuthCredential(webhookData, '{oauthProviderId}', requestId)
       const config = getProviderConfig<{Service}WebhookConfig>(webhookData.providerConfig)
 
@@ -64,7 +64,7 @@ export const {service}PollingHandler: PollingProviderHandler = {
 - Use `processPolledWebhookEvent(webhookData, workflowData, payload, requestId)` to fire the workflow
 - Log through `ctx.logger` (already bound with `webhookId` and `pollId`, which equals `ctx.requestId`). Never add `{ requestId }` to a log line; the poll route's request context owns that field and overwrites it
 - Use `updateWebhookProviderConfig(webhookId, partialConfig, logger)` for read-merge-write on state
-- Use the latest server-side timestamp from API responses (not wall clock) to avoid clock skew
+- Advance state from a provider cursor (Drive `pageToken`, IMAP UIDs) or the latest server-side timestamp in responses (Calendar `updated`) when one exists, to avoid clock skew. Otherwise checkpoint the poll time and dedupe the overlap by item ID (RSS keeps `lastSeenGuids`)
 
 ## Trigger Config (`apps/sim/triggers/{service}/poller.ts`)
 
