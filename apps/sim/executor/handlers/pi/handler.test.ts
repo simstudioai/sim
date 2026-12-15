@@ -160,26 +160,66 @@ describe('PiBlockHandler', () => {
     mockLoadMemory.mockResolvedValue([])
     mockAppendMemory.mockResolvedValue(undefined)
     mockRunLocal.mockResolvedValue({
-      totals: { finalText: 'hi', inputTokens: 1, outputTokens: 2, toolCalls: [] },
+      totals: {
+        finalText: 'hi',
+        inputTokens: 1,
+        outputTokens: 2,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        turns: [],
+        toolCalls: [],
+      },
     })
     mockRunCloud.mockResolvedValue({
-      totals: { finalText: 'done', inputTokens: 0, outputTokens: 0, toolCalls: [] },
+      totals: {
+        finalText: 'done',
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        turns: [],
+        toolCalls: [],
+      },
       prUrl: 'https://github.com/o/r/pull/1',
       branch: 'pi/abc',
       changedFiles: ['a.ts'],
       diff: 'diff',
     })
     mockRunCloudBranch.mockResolvedValue({
-      totals: { finalText: 'updated', inputTokens: 0, outputTokens: 0, toolCalls: [] },
+      totals: {
+        finalText: 'updated',
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        turns: [],
+        toolCalls: [],
+      },
       branch: 'feature/existing',
       changedFiles: ['b.ts'],
       diff: 'branch diff',
     })
     mockRunCloudPlan.mockResolvedValue({
-      totals: { finalText: '# Plan\nDo it', inputTokens: 3, outputTokens: 4, toolCalls: [] },
+      totals: {
+        finalText: '# Plan\nDo it',
+        inputTokens: 3,
+        outputTokens: 4,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        turns: [],
+        toolCalls: [],
+      },
     })
     mockRunCloudReview.mockResolvedValue({
-      totals: { finalText: 'looks good', inputTokens: 0, outputTokens: 0, toolCalls: [] },
+      totals: {
+        finalText: 'looks good',
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        turns: [],
+        toolCalls: [],
+      },
       reviewUrl: 'https://github.com/o/r/pull/7#pullrequestreview-1',
       commentsPosted: 2,
     })
@@ -306,7 +346,16 @@ describe('PiBlockHandler', () => {
     // otherwise report no cost at all for tens of minutes of paid compute.
     mockRunCloud.mockImplementation(async (_params: unknown, context: PiRunContext) => {
       if (context.sandboxCost) context.sandboxCost.total += 0.0842
-      return { totals: { finalText: 'done', inputTokens: 0, outputTokens: 0 } }
+      return {
+        totals: {
+          finalText: 'done',
+          inputTokens: 0,
+          outputTokens: 0,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          turns: [],
+        },
+      }
     })
 
     const output = (await handler.execute(ctx(), block, {
@@ -328,7 +377,15 @@ describe('PiBlockHandler', () => {
     mockRunCloud.mockImplementation(async (_params: unknown, context: PiRunContext) => {
       if (context.sandboxCost) context.sandboxCost.total += 0.0631
       return {
-        totals: { finalText: '', inputTokens: 0, outputTokens: 0, errorMessage: 'agent gave up' },
+        totals: {
+          finalText: '',
+          inputTokens: 0,
+          outputTokens: 0,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          turns: [],
+          errorMessage: 'agent gave up',
+        },
       }
     })
 
@@ -559,7 +616,17 @@ describe('PiBlockHandler', () => {
     )
     mockRunLocal.mockImplementation(async (_params, runCtx) => {
       runCtx.onEvent({ type: 'text', text: 'streamed' })
-      return { totals: { finalText: 'streamed', inputTokens: 0, outputTokens: 0, toolCalls: [] } }
+      return {
+        totals: {
+          finalText: 'streamed',
+          inputTokens: 0,
+          outputTokens: 0,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          turns: [],
+          toolCalls: [],
+        },
+      }
     })
 
     const result = (await handler.execute(

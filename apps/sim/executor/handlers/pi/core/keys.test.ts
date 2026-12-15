@@ -24,9 +24,19 @@ beforeAll(() => {
 
 afterAll(resetEnvFlagsMock)
 
+function turn(inputTokens: number, outputTokens: number) {
+  return {
+    inputTokens,
+    outputTokens,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    cacheWriteOneHourTokens: 0,
+  }
+}
+
 describe('computePiCost', () => {
   it('returns zero cost for BYOK keys without billing', () => {
-    expect(computePiCost('claude', 100, 200, true)).toMatchObject({
+    expect(computePiCost('claude', [turn(100, 200)], true)).toMatchObject({
       input: 0,
       output: 0,
       total: 0,
@@ -37,7 +47,11 @@ describe('computePiCost', () => {
   it('computes billed cost with the cost multiplier', () => {
     mockShouldBill.mockReturnValue(true)
     mockCalculateCost.mockReturnValue({ input: 1, output: 2, total: 3 })
-    expect(computePiCost('claude', 10, 20, false)).toEqual({ input: 1, output: 2, total: 3 })
+    expect(computePiCost('claude', [turn(10, 20)], false)).toEqual({
+      input: 1,
+      output: 2,
+      total: 3,
+    })
     expect(mockCalculateCost).toHaveBeenCalledWith('claude', 10, 20, false, 2, 2)
   })
 })

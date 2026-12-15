@@ -179,7 +179,7 @@ function buildPiCost(
   totals: PiRunTotals,
   sandboxCost: number
 ): ModelCost {
-  const modelCost = computePiCost(model, totals.inputTokens, totals.outputTokens, isBYOK)
+  const modelCost = computePiCost(model, totals.turns, isBYOK)
   if (sandboxCost <= 0) return modelCost
 
   return {
@@ -552,7 +552,13 @@ export class PiBlockHandler implements BlockHandler {
       tokens: {
         input: totals.inputTokens,
         output: totals.outputTokens,
-        total: totals.inputTokens + totals.outputTokens,
+        total:
+          totals.inputTokens +
+          totals.outputTokens +
+          totals.cacheReadTokens +
+          totals.cacheWriteTokens,
+        cacheRead: totals.cacheReadTokens,
+        cacheWrite: totals.cacheWriteTokens,
       },
       cost,
       providerTiming: {
