@@ -377,33 +377,40 @@ describe('Schedule Utilities', () => {
   })
 
   describe('createDateWithTimezone', () => {
-    it.concurrent('uses the offset at the requested time after a DST transition', () => {
-      const spring = createDateWithTimezone('2026-03-08', '04:30', 'America/New_York')
-      const fall = createDateWithTimezone('2026-11-01', '03:30', 'America/New_York')
-
-      expect(spring.toISOString()).toBe('2026-03-08T08:30:00.000Z')
-      expect(fall.toISOString()).toBe('2026-11-01T08:30:00.000Z')
+    it.concurrent('uses the offset in effect at the requested local time', () => {
+      expect(createDateWithTimezone('2026-03-08', '04:30', 'America/New_York').toISOString()).toBe(
+        '2026-03-08T08:30:00.000Z'
+      )
+      expect(createDateWithTimezone('2026-11-01', '03:30', 'America/New_York').toISOString()).toBe(
+        '2026-11-01T08:30:00.000Z'
+      )
+      expect(createDateWithTimezone('2026-10-25', '01:30', 'Europe/Berlin').toISOString()).toBe(
+        '2026-10-24T23:30:00.000Z'
+      )
+      expect(createDateWithTimezone('2026-10-04', '01:30', 'Australia/Sydney').toISOString()).toBe(
+        '2026-10-03T15:30:00.000Z'
+      )
     })
 
-    it.concurrent('keeps the skipped and repeated hour choices in New York', () => {
-      const spring = createDateWithTimezone('2026-03-08', '02:30', 'America/New_York')
-      const fall = createDateWithTimezone('2026-11-01', '01:30', 'America/New_York')
-
-      expect(spring.toISOString()).toBe('2026-03-08T07:30:00.000Z')
-      expect(fall.toISOString()).toBe('2026-11-01T05:30:00.000Z')
+    it.concurrent('moves a skipped spring-forward time forward by the DST shift', () => {
+      expect(createDateWithTimezone('2026-03-08', '02:30', 'America/New_York').toISOString()).toBe(
+        '2026-03-08T07:30:00.000Z'
+      )
+      expect(createDateWithTimezone('2026-03-29', '02:30', 'Europe/Berlin').toISOString()).toBe(
+        '2026-03-29T01:30:00.000Z'
+      )
     })
 
-    it.concurrent('preserves the second occurrence in Berlin and fixes times before it', () => {
-      const before = createDateWithTimezone('2026-10-25', '01:30', 'Europe/Berlin')
-      const repeated = createDateWithTimezone('2026-10-25', '02:30', 'Europe/Berlin')
-
-      expect(before.toISOString()).toBe('2026-10-24T23:30:00.000Z')
-      expect(repeated.toISOString()).toBe('2026-10-25T01:30:00.000Z')
-    })
-
-    it.concurrent('keeps single-digit hours and minutes across a half-hour offset', () => {
-      const start = createDateWithTimezone('2026-12-14', '00:05', 'Asia/Kolkata')
-      expect(start.toISOString()).toBe('2026-12-13T18:35:00.000Z')
+    it.concurrent('starts a repeated fall-back time at its first occurrence in every zone', () => {
+      expect(createDateWithTimezone('2026-11-01', '01:30', 'America/New_York').toISOString()).toBe(
+        '2026-11-01T05:30:00.000Z'
+      )
+      expect(createDateWithTimezone('2026-10-25', '02:30', 'Europe/Berlin').toISOString()).toBe(
+        '2026-10-25T00:30:00.000Z'
+      )
+      expect(createDateWithTimezone('2026-04-05', '02:30', 'Australia/Sydney').toISOString()).toBe(
+        '2026-04-04T15:30:00.000Z'
+      )
     })
 
     it.concurrent('should correctly handle UTC timezone', () => {

@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { getTimezoneAbbreviation } from '@sim/utils/formatting'
-import { zonedWallClock, zonedWallClockToUtc } from '@sim/utils/timezone'
+import { zonedWallClockToUtc } from '@sim/utils/timezone'
 import { Cron } from 'croner'
 import cronstrue from 'cronstrue'
 
@@ -161,7 +161,8 @@ export function getScheduleTimeValues(starterBlock: BlockState): {
 /**
  * Helper function to create a date with the specified time in the correct timezone.
  * This function calculates the corresponding UTC time for a given local date,
- * local time, and IANA timezone name, correctly handling DST.
+ * local time, and IANA timezone name, correctly handling DST: a repeated local
+ * time resolves to its first occurrence, and a skipped one moves forward.
  *
  * @param dateInput Date string or Date object representing the local date.
  * @param timeStr Time string in format "HH:MM" representing the local time.
@@ -179,16 +180,9 @@ export function createDateWithTimezone(
     target.setUTCHours(hours, minutes, 0, 0)
     if (timezone === 'UTC') return target
 
-    // Keep the existing choice when the local hour occurs twice. The offset at the
-    // tentative UTC instant can select either occurrence, depending on the zone.
-    const wallClock = target.toISOString().slice(0, 16)
-    const projected = zonedWallClock(target, timezone)
-    const offset = Date.parse(`${projected}:00Z`) - target.getTime()
-    const candidate = new Date(target.getTime() - offset)
-    if (zonedWallClock(candidate, timezone) === wallClock) return candidate
-
-    // The offset crossed a transition. Resolve the requested wall clock directly.
-    return zonedWallClockToUtc(wallClock, timezone)
+    return zonedWallClockToUtc(target.toISOString().slice(0, 16), timezone, {
+      ambiguousTime: 'earlier',
+    })
   } catch (e) {
     logger.error('Error creating date with timezone:', e, { dateInput, timeStr, timezone })
     // Fallback to a simple UTC interpretation on error
