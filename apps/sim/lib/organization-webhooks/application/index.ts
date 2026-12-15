@@ -1,7 +1,7 @@
 export {
   listOrganizationWebhookDeliveries,
   redeliverOrganizationWebhook,
-} from './deliveries'
+} from '@/lib/organization-webhooks/application/deliveries'
 export {
   createOrganizationWebhook,
   deleteOrganizationWebhook,
@@ -9,5 +9,4 @@ export {
   listOrganizationWebhooks,
   rotateOrganizationWebhookSecret,
   updateOrganizationWebhook,
-} from './endpoints'
-export { organizationWebhookOperations } from './operations'
+} from '@/lib/organization-webhooks/application/endpoints'

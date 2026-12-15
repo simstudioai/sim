@@ -7,8 +7,8 @@ import { v2OrganizationErrorPolicy } from '@/lib/api/server/routes/organizations
 import {
   createOrganizationWebhook,
   listOrganizationWebhooks,
-  organizationWebhookOperations,
 } from '@/lib/organization-webhooks/application'
+import { organizationWebhookOperations } from '@/lib/organization-webhooks/application/operations'
 
 export const GET = defineV2JsonRoute({
   contract: v2ListOrganizationWebhooksContract,

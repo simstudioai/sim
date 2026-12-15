@@ -2,10 +2,8 @@ import { v2ListOrganizationWebhookDeliveriesContract } from '@/lib/api/contracts
 import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2OrganizationErrorPolicy } from '@/lib/api/server/routes/organizations'
-import {
-  listOrganizationWebhookDeliveries,
-  organizationWebhookOperations,
-} from '@/lib/organization-webhooks/application'
+import { listOrganizationWebhookDeliveries } from '@/lib/organization-webhooks/application'
+import { organizationWebhookOperations } from '@/lib/organization-webhooks/application/operations'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
 export const GET = defineV2JsonRoute({

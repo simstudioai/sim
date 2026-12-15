@@ -8,5 +8,5 @@
  *   it only when a webhook event is due.
  * - The application use cases and operations have their own barrel, `./application`.
  */
-export { emitOrganizationWebhookEventTx } from './emit'
-export { pruneOrganizationWebhookHistory } from './retention'
+export { emitOrganizationWebhookEventTx } from '@/lib/organization-webhooks/emit'
+export { pruneOrganizationWebhookHistory } from '@/lib/organization-webhooks/retention'
