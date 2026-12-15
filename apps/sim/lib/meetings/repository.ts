@@ -1,5 +1,12 @@
 import { db } from '@sim/db'
-import { meeting, meetingSegment, meetingSummary, organization, user } from '@sim/db/schema'
+import {
+  meeting,
+  meetingNote,
+  meetingSegment,
+  meetingSummary,
+  organization,
+  user,
+} from '@sim/db/schema'
 import { and, asc, eq, gt, gte, isNotNull, isNull } from 'drizzle-orm'
 import {
   type CursorKey,
@@ -108,10 +115,20 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
       transcriptFullAtMs: meeting.transcriptFullAtMs,
       gist: meetingSummary.gist,
       body: meetingSummary.body,
+      importSource: meeting.importSource,
+      importedNotes: meetingNote.content,
     })
     .from(meeting)
     .innerJoin(user, eq(user.id, meeting.ownerUserId))
     .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
+    .leftJoin(
+      meetingNote,
+      and(
+        eq(meetingNote.meetingId, meeting.id),
+        eq(meeting.ownerUserId, reader.userId),
+        isNotNull(meeting.importSource)
+      )
+    )
     .where(and(eq(meeting.id, meetingId), readableMeetings(reader)))
   if (!row) throw new MeetingNotFoundError()
   return { ...row, isOwner: row.ownerUserId === reader.userId }

@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
+import { MEETING_IMPORT_SOURCE_NAMES } from '@/lib/meetings/constants'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PAGE_COLUMN_CLASS } from '@/app/o/[organizationId]/components/organization-page'
 import { AskPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
@@ -41,12 +42,23 @@ import {
 } from '@/hooks/queries/meetings'
 import { useInlineRename } from '@/hooks/use-inline-rename'
 
-/** "Dec 8 · 32 min", led by the owner's name on a meeting someone shared. */
-function describeMeeting({ isOwner, owner, startedAt, endedAt, status }: Meeting): string {
+/**
+ * "Dec 8 · 32 min", led by the owner's name on a meeting someone shared, and ending with where an
+ * imported one came from.
+ */
+function describeMeeting({
+  isOwner,
+  owner,
+  startedAt,
+  endedAt,
+  status,
+  imported,
+}: Meeting): string {
   return [
     !isOwner && owner.name,
     formatMeetingDate(startedAt),
     !isRecording(status) && formatMeetingLength(startedAt, endedAt),
+    imported && `Imported from ${MEETING_IMPORT_SOURCE_NAMES[imported.source]}`,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -167,15 +179,19 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
           </span>
         }
         actions={[
-          {
-            id: 'transcript',
-            text: 'Transcript',
-            icon: FileText,
-            active: transcriptOpen,
-            onSelect: transcriptOpen
-              ? closeTranscript
-              : () => void setPanel({ panel: 'transcript', line: null }),
-          },
+          ...(meeting.imported
+            ? []
+            : [
+                {
+                  id: 'transcript',
+                  text: 'Transcript',
+                  icon: FileText,
+                  active: transcriptOpen,
+                  onSelect: transcriptOpen
+                    ? closeTranscript
+                    : () => void setPanel({ panel: 'transcript', line: null }),
+                },
+              ]),
           ...(canAsk
             ? [
                 {

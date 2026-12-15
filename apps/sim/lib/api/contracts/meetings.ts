@@ -1,3 +1,4 @@
+import { MEETING_IMPORT_SOURCES } from '@sim/db/constants'
 import { toWellFormed } from '@sim/utils/string'
 import { isValidTimezone } from '@sim/utils/timezone'
 import { z } from 'zod'
@@ -222,8 +223,16 @@ const meetingDetailSchema = z.object({
   owner: ownerSchema,
   isOwner: z.boolean(),
   summary: z.object({ gist: z.string(), body: z.string() }).nullable(),
+  /** For a meeting brought in from another product; null for one recorded in Sim. */
+  imported: z
+    .object({
+      source: z.enum(MEETING_IMPORT_SOURCES),
+      /** What its owner typed in that product; null for everyone else. */
+      notes: z.string().nullable(),
+    })
+    .nullable(),
   /** Why this reader cannot open the transcript; null when they can. */
-  transcriptUnavailable: z.enum(['sharing_off', 'retention']).nullable(),
+  transcriptUnavailable: z.enum(['imported', 'sharing_off', 'retention']).nullable(),
   /** Where the transcript reached its size limit and ends; null when it did not. */
   transcriptFullAtMs: z.number().int().nullable(),
   /** For the owner's Mac to offer Resume; null for everyone else. */
