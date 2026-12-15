@@ -424,7 +424,7 @@ Rename an Airtable table or change its description
 | `baseId` | string | Yes | Airtable base ID \(starts with "app", e.g., "appXXXXXXXXXXXXXX"\) |
 | `tableId` | string | Yes | Table ID \(starts with "tbl"\) or table name |
 | `name` | string | No | New table name |
-| `description` | string | No | New table description \(up to 20,000 characters\) |
+| `description` | string | No | New table description \(up to 20,000 characters\); an empty string clears it |
 
 #### Output
 
@@ -473,7 +473,7 @@ Rename an Airtable field, or change its description or a formula field's formula
 | `tableId` | string | Yes | Table ID \(starts with "tbl"\) |
 | `fieldId` | string | Yes | ID of the field to update \(starts with "fld"\) |
 | `name` | string | No | New field name |
-| `description` | string | No | New field description \(up to 20,000 characters\) |
+| `description` | string | No | New field description \(up to 20,000 characters\); an empty string clears it |
 | `options` | json | No | Options to update. Only a formula field's formula is documented: \{ "formula": "\{Price\} * 2" \} |
 
 #### Output

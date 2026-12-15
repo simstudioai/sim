@@ -822,8 +822,7 @@ Return ONLY the valid JSON object - no explanations, no markdown.`,
             return {
               ...baseParams,
               name: blockFieldOrToolArg(context, tableName, rest.name) || undefined,
-              description:
-                blockFieldOrToolArg(context, tableDescription, rest.description) || undefined,
+              description: blockFieldOrToolArg(context, tableDescription, rest.description),
               ...(operation === 'createTable'
                 ? {
                     fields: parseJsonParam(
@@ -839,8 +838,7 @@ Return ONLY the valid JSON object - no explanations, no markdown.`,
               ...baseParams,
               name: blockFieldOrToolArg(context, fieldName, rest.name) || undefined,
               type: blockFieldOrToolArg(context, fieldType, rest.type) || undefined,
-              description:
-                blockFieldOrToolArg(context, fieldDescription, rest.description) || undefined,
+              description: blockFieldOrToolArg(context, fieldDescription, rest.description),
               options: parseJsonParam(
                 blockFieldOrToolArg(context, fieldOptions, rest.options),
                 'Field Options'

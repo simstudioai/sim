@@ -56,7 +56,7 @@ export const airtableUpdateTableTool: ToolConfig<AirtableUpdateTableParams, Airt
         type: 'string',
         required: false,
         visibility: 'user-or-llm',
-        description: 'New table description (up to 20,000 characters)',
+        description: 'New table description (up to 20,000 characters); an empty string clears it',
       },
     },
 
@@ -70,7 +70,7 @@ export const airtableUpdateTableTool: ToolConfig<AirtableUpdateTableParams, Airt
       body: (params) => {
         const body: Record<string, unknown> = {}
         if (params.name) body.name = params.name
-        if (params.description) body.description = params.description
+        if (typeof params.description === 'string') body.description = params.description
         if (Object.keys(body).length === 0) {
           throw new Error('Provide a new name or description to update the Airtable table')
         }

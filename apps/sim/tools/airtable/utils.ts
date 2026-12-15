@@ -16,10 +16,12 @@ const AIRTABLE_API = 'https://api.airtable.com/v0'
  * in a table name is encoded as `%2F`, as airtable.js does; dot segments are still refused.
  */
 function airtableTableSegment(tableId: string): string {
-  let value = String(tableId)
-  try {
-    value = decodeURIComponent(value)
-  } catch {}
+  let value = tableId
+  if (typeof value === 'string') {
+    try {
+      value = decodeURIComponent(value)
+    } catch {}
+  }
   return safeUrlPathSegment(value, 'tableId', { allowSeparators: true })
 }
 

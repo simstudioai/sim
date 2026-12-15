@@ -65,7 +65,7 @@ export const airtableUpdateFieldTool: ToolConfig<AirtableUpdateFieldParams, Airt
         type: 'string',
         required: false,
         visibility: 'user-or-llm',
-        description: 'New field description (up to 20,000 characters)',
+        description: 'New field description (up to 20,000 characters); an empty string clears it',
       },
       options: {
         type: 'json',
@@ -87,7 +87,7 @@ export const airtableUpdateFieldTool: ToolConfig<AirtableUpdateFieldParams, Airt
       body: (params) => {
         const body: Record<string, unknown> = {}
         if (params.name) body.name = params.name
-        if (params.description) body.description = params.description
+        if (typeof params.description === 'string') body.description = params.description
         const options = readJsonObject(
           params.options,
           'Airtable field options must be a JSON object'
