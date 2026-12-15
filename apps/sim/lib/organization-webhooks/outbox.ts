@@ -24,7 +24,7 @@ const disabledNoticePayloadSchema = z.object({
 /**
  * Fan-out, each endpoint's drain, and the disabled notice. The delivery rows own every retry:
  * the drain's outbox row only says when to look at the endpoint again, so its waits spend no
- * outbox attempt, and only an unexpected error does.
+ * outbox attempt, and only consecutive unexpected errors can dead-letter it.
  */
 export const organizationWebhookOutboxHandlers = {
   [ORGANIZATION_WEBHOOK_FANOUT_EVENT]: async (rawPayload) => {
@@ -33,11 +33,22 @@ export const organizationWebhookOutboxHandlers = {
   },
   [ORGANIZATION_WEBHOOK_DRAIN_EVENT]: async (rawPayload, context) => {
     const { endpointId } = drainPayloadSchema.parse(rawPayload)
-    const outcome = await drainOrganizationWebhookEndpoint(endpointId, context.signal)
+    const outcome = await drainOrganizationWebhookEndpoint(
+      endpointId,
+      context.signal,
+      context.eventId
+    )
+    // A run that returns ran cleanly, so the row's attempt budget counts consecutive errors
+    // rather than every error over the life of a long-lived drain.
     if (outcome.kind === 'continue') {
-      return continueOutboxHandler('Continue draining an organization webhook endpoint')
+      return {
+        ...continueOutboxHandler('Continue draining an organization webhook endpoint'),
+        resetAttempts: true,
+      }
     }
-    if (outcome.kind === 'wait') return deferOutboxHandler(outcome.reason, outcome.ms, false)
+    if (outcome.kind === 'wait') {
+      return { ...deferOutboxHandler(outcome.reason, outcome.ms, false), resetAttempts: true }
+    }
   },
   [ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT]: async (rawPayload, context) => {
     return sendOrganizationWebhookDisabledNotice(

@@ -51,7 +51,7 @@ vi.mock('@/lib/billing/core/subscription', async (importOriginal) => ({
 }))
 
 import { generateOrganizationApiKey, hashApiKey } from '@/lib/api-key/crypto'
-import { processOutboxEventById } from '@/lib/core/outbox/service'
+import { enqueueOutboxEvent, processOutboxEventById } from '@/lib/core/outbox/service'
 import { decryptSecret } from '@/lib/core/security/encryption'
 import {
   listOrganizationWebhookDeliveries,
@@ -875,6 +875,77 @@ describe('organization webhooks in PostgreSQL', () => {
 
       expect(await drain(endpoint.id)).toBe('completed')
       expect(received.map(({ headers }) => headers['x-sim-event-id'])).toEqual([first, second])
+    })
+
+    it('delivers on the next run after a failing endpoint is turned off and on again', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(503).end()
+      await emitAndFanOut()
+      expect(await drain(endpoint.id)).toBe('pending')
+      const [waiting] = await pendingDrains(endpoint.id)
+      await db
+        .update(outboxEvent)
+        .set({ availableAt: new Date(Date.now() + 4 * HOUR_MS) })
+        .where(eq(outboxEvent.id, waiting.id))
+      const update = (enabled: boolean) =>
+        updateOrganizationWebhook.execute({
+          principal: session(ownerId),
+          input: { organizationId, webhookId: endpoint.id, enabled },
+        })
+      await update(false)
+      await update(true)
+
+      respond = (response) => response.writeHead(200).end()
+      const { deliveryIds } = await emitAndFanOut()
+      const drains = await pendingDrains(endpoint.id)
+      expect(drains).toHaveLength(1)
+      expect(drains[0].availableAt.getTime()).toBeLessThanOrEqual(Date.now())
+      expect(await processOutboxEventById(drains[0].id, organizationWebhookOutboxHandlers)).toBe(
+        'completed'
+      )
+      expect((await readDelivery(deliveryIds[0])).status).toBe('succeeded')
+    })
+
+    it("resets the drain row's attempt budget after a run that returns cleanly", async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(503).end()
+      await emitAndFanOut()
+      const [row] = await pendingDrains(endpoint.id)
+      await db.update(outboxEvent).set({ attempts: 7 }).where(eq(outboxEvent.id, row.id))
+
+      expect(await drain(endpoint.id)).toBe('pending')
+      const [after] = await pendingDrains(endpoint.id)
+      expect(after).toMatchObject({ id: row.id, attempts: 0 })
+    })
+
+    it('merges a drain that finds the endpoint leased into another pending drain', async () => {
+      const endpoint = await createEndpoint()
+      const { deliveryIds } = await emitAndFanOut()
+      const [first] = await pendingDrains(endpoint.id)
+      const secondId = await enqueueOutboxEvent(db, ORGANIZATION_WEBHOOK_DRAIN_EVENT, {
+        endpointId: endpoint.id,
+      })
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({ drainLockedUntil: new Date(Date.now() + 60_000) })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+      await db
+        .update(outboxEvent)
+        .set({ availableAt: new Date(Date.now() - 1_000) })
+        .where(eq(outboxEvent.id, first.id))
+
+      expect(await processOutboxEventById(first.id, organizationWebhookOutboxHandlers)).toBe(
+        'completed'
+      )
+      expect((await pendingDrains(endpoint.id)).map(({ id }) => id)).toEqual([secondId])
+      expect(received).toHaveLength(0)
+
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({ drainLockedUntil: null })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+      expect(await drain(endpoint.id)).toBe('completed')
+      expect((await readDelivery(deliveryIds[0])).status).toBe('succeeded')
     })
 
     it('never sends a delivery from two drains running at once', async () => {

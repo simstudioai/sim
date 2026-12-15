@@ -3,12 +3,13 @@ import {
   organizationWebhookDelivery,
   organizationWebhookEndpoint,
   organizationWebhookEvent,
+  outboxEvent,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { truncate } from '@sim/utils/string'
-import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { decryptSecret } from '@/lib/core/security/encryption'
@@ -18,7 +19,10 @@ import {
 } from '@/lib/core/security/input-validation.server'
 import type { DbTransaction } from '@/lib/db/types'
 import { cancelPendingDeliveriesTx } from '@/lib/organization-webhooks/deliveries'
-import { ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT } from '@/lib/organization-webhooks/events'
+import {
+  ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+  ORGANIZATION_WEBHOOK_DRAIN_EVENT,
+} from '@/lib/organization-webhooks/events'
 import {
   ORGANIZATION_WEBHOOK_SIGNATURE_VERSION,
   signOrganizationWebhookBody,
@@ -40,6 +44,7 @@ const RETRY_DELAYS_MS = [
 ]
 /** Kept short: drains run in the shared outbox worker, one attempt at a time. */
 const ATTEMPT_TIMEOUT_MS = 5_000
+const TIMEOUT_ERROR = `The endpoint did not respond within ${ATTEMPT_TIMEOUT_MS / 1000} seconds`
 /** How long one drain run sends before yielding the worker; the next run picks up the backlog. */
 const DRAIN_BUDGET_MS = 45_000
 /** Longer than a run can take, so a live drain never loses it; a dead one's lapses on its own. */
@@ -47,6 +52,8 @@ const DRAIN_LEASE_MS = 120_000
 const DRAIN_BATCH_SIZE = 50
 /** How soon a run that found the endpoint leased looks again once the lease is gone. */
 const LEASE_RETRY_MS = 1_000
+/** The longest a run that lost the lease waits: the holder releases it as soon as it finishes. */
+const LEASE_WAIT_MAX_MS = 5_000
 const MAX_RESPONSE_BYTES = 64 * 1024
 const MAX_ERROR_LENGTH = 500
 const USER_AGENT = 'Sim-Webhooks/1.0'
@@ -142,8 +149,7 @@ async function sendAttempt(
     })
     handlerSignal.throwIfAborted()
     if (!resolved.isValid) {
-      if (signal.aborted) throw signal.reason
-      return { ok: false, status: null, error: resolved.error }
+      return { ok: false, status: null, error: signal.aborted ? TIMEOUT_ERROR : resolved.error }
     }
     const timestamp = Math.floor(Date.now() / 1000)
     const response = await secureFetchWithPinnedIP(endpoint.url, resolved.resolvedIP, {
@@ -177,13 +183,7 @@ async function sendAttempt(
     }
   } catch (error) {
     handlerSignal.throwIfAborted()
-    if (signal.aborted) {
-      return {
-        ok: false,
-        status: null,
-        error: `The endpoint did not respond within ${ATTEMPT_TIMEOUT_MS / 1000} seconds`,
-      }
-    }
+    if (signal.aborted) return { ok: false, status: null, error: TIMEOUT_ERROR }
     return { ok: false, status: null, error: toError(error).message }
   }
 }
@@ -426,16 +426,14 @@ async function drainLeased(
   signal: AbortSignal
 ): Promise<DrainOutcome> {
   const secrets = await signingSecrets(endpoint, new Date(startedAt))
-  for (;;) {
+  batches: for (;;) {
     await failExpiredDeliveries(endpoint.id, new Date())
     const batch = await nextBatch(endpoint.id)
     if (batch.length === 0) return { kind: 'done' }
     for (const delivery of batch) {
       const now = new Date()
-      if (delivery.expiresAt <= now) {
-        await failExpiredDeliveries(endpoint.id, now)
-        continue
-      }
+      // One sweep settles every delivery of the batch that has expired since it was read.
+      if (delivery.expiresAt <= now) continue batches
       if (delivery.nextAttemptAt && delivery.nextAttemptAt > now) {
         return {
           kind: 'wait',
@@ -467,6 +465,23 @@ async function drainLeased(
   }
 }
 
+/** Whether a drain row of the endpoint other than `drainEventId` is waiting to run. */
+async function hasOtherPendingDrain(endpointId: string, drainEventId: string): Promise<boolean> {
+  const [other] = await db
+    .select({ id: outboxEvent.id })
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, ORGANIZATION_WEBHOOK_DRAIN_EVENT),
+        eq(outboxEvent.status, 'pending'),
+        ne(outboxEvent.id, drainEventId),
+        sql`${outboxEvent.payload} ->> 'endpointId' = ${endpointId}`
+      )
+    )
+    .limit(1)
+  return Boolean(other)
+}
+
 /**
  * Sends one endpoint's pending deliveries in event order, one at a time, until one fails, none is
  * due, or the run's budget is spent. A failure stops the run: that delivery records the attempt
@@ -476,7 +491,8 @@ async function drainLeased(
  */
 export async function drainOrganizationWebhookEndpoint(
   endpointId: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  drainEventId?: string
 ): Promise<DrainOutcome> {
   const startedAt = Date.now()
   const now = new Date(startedAt)
@@ -492,12 +508,16 @@ export async function drainOrganizationWebhookEndpoint(
       .where(eq(organizationWebhookEndpoint.id, endpointId))
       .limit(1)
     if (!current || current.status !== 'active') return { kind: 'done' }
-    // The lease was released or lapsed after the attempt to take it: the holder may have finished
-    // before this run's work was visible to it, so this run waits a moment and drains it.
+    // Another pending drain of the endpoint will run anyway, so this one merges into it.
+    if (drainEventId && (await hasOtherPendingDrain(endpointId, drainEventId))) {
+      return { kind: 'done' }
+    }
+    // The holder may finish before work queued behind its last read is visible to it, so this
+    // run comes back shortly to drain it, even if the lease was released in between.
     const heldFor = (current.drainLockedUntil?.getTime() ?? 0) - Date.now()
     return {
       kind: 'wait',
-      ms: Math.max(heldFor, LEASE_RETRY_MS),
+      ms: Math.max(Math.min(heldFor, LEASE_WAIT_MAX_MS), LEASE_RETRY_MS),
       reason: 'Another drain of this organization webhook endpoint is running',
     }
   }

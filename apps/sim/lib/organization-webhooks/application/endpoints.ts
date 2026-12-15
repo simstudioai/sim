@@ -202,7 +202,7 @@ export const updateOrganizationWebhook = defineAuthorizedOrganizationUseCase({
         .where(eq(organizationWebhookEndpoint.id, current.id))
         .returning()
       if (disabling) await cancelPendingDeliveriesTx(tx, current.id, now)
-      if (enabling) await enqueueEndpointDrainTx(tx, current.id)
+      if (enabling) await enqueueEndpointDrainTx(tx, current.id, { now: true })
       else if (urlChanged && updated.status === 'active') {
         await restartEndpointQueueTx(tx, current.id, now)
       }
