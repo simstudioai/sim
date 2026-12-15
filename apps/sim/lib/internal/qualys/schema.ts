@@ -57,18 +57,27 @@ const truncationLimit = z.coerce
   .min(1, 'truncationLimit must be at least 1')
   .max(1000, 'truncationLimit must be at most 1000')
   .optional()
+/** An agent may send an ID as a number or a list as an array; Qualys takes comma-separated text. */
+const asText = (value: unknown) =>
+  typeof value === 'number' ? String(value) : Array.isArray(value) ? value.join(',') : value
 /** Comma-separated numbers and ranges, as the `/api/` host filters take them (`1-3,5`). */
 const idRanges = (label: string) =>
-  z
-    .string()
-    .trim()
-    .regex(/^\d+(-\d+)?(,\s*\d+(-\d+)?)*$/, `${label} must be numbers or ranges, comma separated`)
-    .transform((value) => value.replace(/\s+/g, ''))
+  z.preprocess(
+    asText,
+    z
+      .string()
+      .trim()
+      .regex(/^\d+(-\d+)?(,\s*\d+(-\d+)?)*$/, `${label} must be numbers or ranges, comma separated`)
+      .transform((value) => value.replace(/\s+/g, ''))
+  )
 const numericId = (label: string) =>
-  z
-    .string()
-    .trim()
-    .regex(/^\d{1,20}$/, `${label} must be a number`)
+  z.preprocess(
+    asText,
+    z
+      .string()
+      .trim()
+      .regex(/^\d{1,20}$/, `${label} must be a number`)
+  )
 const vmdrDate = z
   .string()
   .trim()
@@ -235,14 +244,17 @@ const getKbVulnerabilities = credentialSchema.extend({
 
 const getCveScores = credentialSchema.extend({
   operation: z.literal('qualys_get_cve_scores'),
-  cves: z
-    .string()
-    .trim()
-    .regex(
-      /^CVE-\d{4}-\d{4,}(,\s*CVE-\d{4}-\d{4,})*$/i,
-      'cves must be CVE IDs such as CVE-2021-44228, comma separated'
-    )
-    .transform((value) => value.replace(/\s+/g, '').toUpperCase()),
+  cves: z.preprocess(
+    asText,
+    z
+      .string()
+      .trim()
+      .regex(
+        /^CVE-\d{4}-\d{4,}(,\s*CVE-\d{4}-\d{4,})*$/i,
+        'cves must be CVE IDs such as CVE-2021-44228, comma separated'
+      )
+      .transform((value) => value.replace(/\s+/g, '').toUpperCase())
+  ),
   details: z.enum(['Basic', 'All']).optional(),
 })
 

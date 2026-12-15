@@ -12,6 +12,7 @@ const API_CLIENT = {
   authMethod: 'api_client',
   clientId: 'qualys-client',
   clientSecret: 'qualys-secret',
+  orgId: '',
   dataCenter: 'us2',
 }
 const PASSWORD = {
@@ -19,6 +20,7 @@ const PASSWORD = {
   clientId: '',
   username: 'api_user',
   clientSecret: 'user-password',
+  orgId: '',
   dataCenter: 'eu1',
 }
 

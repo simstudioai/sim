@@ -153,6 +153,36 @@ describe('executeQualysTool', () => {
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
+  it.each([
+    [
+      'qualys_list_host_detections',
+      { qids: [91541, '90000-90010'], hostIds: 6885818 },
+      { qids: '91541,90000-90010', ids: '6885818' },
+    ],
+    ['qualys_get_asset', { assetId: 12345678 }, { assetId: '12345678' }],
+    [
+      'qualys_get_cve_scores',
+      { cves: ['CVE-2021-44228', 'cve-2023-4863'] },
+      { cve: 'CVE-2021-44228,CVE-2023-4863' },
+    ],
+  ])(
+    'sends the numbers and arrays an agent passes to %s as Qualys text',
+    async (toolId, input, sent) => {
+      let request: Request | undefined
+      mockFetch.mockImplementation(async (url, init) => {
+        request = new Request(url, init)
+        return new Response('{}', { headers: { 'Content-Type': 'application/json' } })
+      })
+
+      await executeQualysTool(call(toolId, input))
+
+      const query = new URL(request?.url ?? 'https://not-sent.invalid').searchParams
+      expect(Object.fromEntries(Object.keys(sent).map((key) => [key, query.get(key)]))).toEqual(
+        sent
+      )
+    }
+  )
+
   it('refuses a platform outside the fixed list before calling Qualys', async () => {
     const { status } = await json(
       await executeQualysTool(call('qualys_list_hosts', { domain: 'evil.example' }))
