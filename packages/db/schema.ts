@@ -1720,6 +1720,46 @@ export const apiKey = pgTable(
   })
 )
 
+/** Scopes an organization API key may be granted; each operation that admits keys adds its own. */
+export type OrganizationApiKeyScope = 'org-members:read'
+
+/**
+ * An API key the organization owns, for its own automation.
+ *
+ * Kept apart from `api_key` on purpose: every `api_key` row belongs to a person
+ * and is deleted with them, and every surface that reads `api_key` treats a row
+ * as a personal or workspace key. An organization key has no person behind it
+ * and reaches only the v2 operations that admit it, so no reader of `api_key`
+ * can mistake it for either. Only the hash is stored, so the secret is shown
+ * once at creation.
+ */
+export const organizationApiKey = pgTable(
+  'organization_api_key',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    keyHash: text('key_hash').notNull(),
+    /** The key's prefix and last four characters, for telling keys apart in the settings list. */
+    displayKey: text('display_key').notNull(),
+    scopes: jsonb('scopes').$type<OrganizationApiKeyScope[]>().notNull(),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    lastUsed: timestamp('last_used'),
+    expiresAt: timestamp('expires_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    keyHashUnique: uniqueIndex('organization_api_key_key_hash_unique').on(table.keyHash),
+    organizationNameUnique: uniqueIndex('organization_api_key_organization_name_unique').on(
+      table.organizationId,
+      table.name
+    ),
+  })
+)
+
 export const billingBlockedReasonEnum = pgEnum('billing_blocked_reason', [
   'payment_failed',
   'dispute',

@@ -56,7 +56,7 @@ let answerConsent: (signal: AbortSignal) => Promise<boolean>
 let service: MeetingService
 
 async function simFetch(url: string, init?: RequestInit): Promise<Response> {
-  if (url.endsWith('/get-session')) {
+  if (new URL(url).pathname.endsWith('/get-session')) {
     const asked = userId
     sessionReads += 1
     await sessionGate

@@ -18,17 +18,17 @@ function describe(busy: BusyPort): string {
 /**
  * Resolve any listeners on `ports` before Sim tries to bind them. Loops offering
  * to kill non-docker owners (or pointing at docker ones) until every port is
- * free. Returns true when all are free, false if the user left them alone — the
- * caller decides whether that's fatal (compose can't start) or just skips an
- * optional auto-start (dev).
+ * free. Returns the ports still held: empty when all are free, the busy ones if the
+ * user left them alone. The caller decides whether that's fatal (compose can't
+ * start) or just skips an optional auto-start (dev).
  */
-export async function ensurePortsFree(ports: number[]): Promise<boolean> {
+export async function ensurePortsFree(ports: number[]): Promise<number[]> {
   for (;;) {
     const busy: BusyPort[] = []
     for (const port of ports) {
       if (await portOpen(port)) busy.push({ port, owner: portOwner(port) })
     }
-    if (busy.length === 0) return true
+    if (busy.length === 0) return []
 
     p.log.warn(`Sim needs ports ${ports.join(' and ')}, but ${busy.map(describe).join(' and ')}.`)
     const dockerOwned = busy.filter((b) => b.owner?.isDocker)
@@ -53,7 +53,7 @@ export async function ensurePortsFree(ports: number[]): Promise<boolean> {
     options.push({ value: 'abort', label: 'Leave the ports alone' })
     const choice = await p.select({ message: 'How do you want to handle it?', options })
 
-    if (choice === 'abort') return false
+    if (choice === 'abort') return busy.map((b) => b.port)
     if (choice === 'kill') {
       const killed: string[] = []
       for (const b of killable) {

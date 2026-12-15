@@ -6447,6 +6447,13 @@
         {
           "lang": "bash",
           "meta": null,
+          "sha256": "8b649aa8c54e453ad7464033fa7248c83314e723f2a4fb38ae01fa989e4d8347",
+          "bytes": 72,
+          "line": 1271
+        },
+        {
+          "lang": "bash",
+          "meta": null,
           "sha256": "34378bac1290005ec4e6a46fc968c097307dc2dd27dffd2ed275b885dcc8502b",
           "bytes": 57,
           "line": 1268
@@ -6471,6 +6478,13 @@
           "sha256": "e57bccfdde20412a95b0aeb601448b791eb566d28af3b17bbc16d1e62bbcfb4c",
           "bytes": 60,
           "line": 1357
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "6a115cea44e7321a562cfd2d3e45802dd28dedcaf3c44f3a54487307b141da08",
+          "bytes": 60,
+          "line": 1417
         },
         {
           "lang": "bash",
@@ -12124,6 +12138,20 @@
           "sha256": "34378bac1290005ec4e6a46fc968c097307dc2dd27dffd2ed275b885dcc8502b",
           "bytes": null,
           "line": null
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "8b649aa8c54e453ad7464033fa7248c83314e723f2a4fb38ae01fa989e4d8347",
+          "bytes": 72,
+          "line": 4297
+        },
+        {
+          "lang": "bash",
+          "meta": null,
+          "sha256": "6a115cea44e7321a562cfd2d3e45802dd28dedcaf3c44f3a54487307b141da08",
+          "bytes": 60,
+          "line": 4327
         },
         {
           "lang": "bash",
@@ -171118,20 +171146,6 @@
           "line": 193
         },
         {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "7d97a6b426ef74cb32e0ffa6e79ca0077d52c7310571598a2c5afd90294fdb8c",
-          "bytes": 20,
-          "line": 202
-        },
-        {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "17cfc882579b166a330ba3db25658c49df1a0a7da7da42cfa5ffd4b8e6395f9e",
-          "bytes": 89,
-          "line": 221
-        },
-        {
           "lang": "sql",
           "meta": null,
           "sha256": "02adf60c53b082d7301da96b4dea3399fb5c723b985b00b357bc77a428130494",
@@ -172850,13 +172864,6 @@
           "line": 113
         },
         {
-          "lang": "bash",
-          "meta": null,
-          "sha256": "5463268668f4b9a637aa9c12f0c2b35659ca0eddad9235db7609ad92e678adad",
-          "bytes": 74,
-          "line": 124
-        },
-        {
           "lang": "yaml",
           "meta": null,
           "sha256": "5c1c2d0bc9b89855f90fd52999f40255f384957408f7f2fa9cc21a81d0cf6d65",
@@ -173782,21 +173789,21 @@
         {
           "lang": null,
           "meta": null,
-          "sha256": "57272f564e9f8df27666b97601aa83289d7ca6df712285cf1170be56c945b7c4",
-          "bytes": 208,
+          "sha256": "3de1f0d92b6fc66b6036bf709f5e2c3429c09c875be0e9fed71fc4f7c041f78a",
+          "bytes": 209,
           "line": 56
         },
         {
           "lang": "nginx",
           "meta": null,
-          "sha256": "ce33dec7445b0132a1d085113889462dbd44a3e6591f5827fcd005a238e9dc65",
-          "bytes": 1217,
+          "sha256": "92f6b5107b6579b1ea218dc6f36b81c238dd03a3195c0d1bc35fef734e98ddc9",
+          "bytes": 1231,
           "line": 79
         },
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "679a4fd577f981ba443a011d8a7c169aee91f1190c99d7204111edd1687d8d77",
+          "sha256": "527385370534168d1ff0dee48ef6974c250be4833e44e959940db7bd6724dd4e",
           "bytes": 252,
           "line": 123
         },
@@ -174876,6 +174883,13 @@
           "line": 112
         },
         {
+          "lang": "dotenv",
+          "meta": null,
+          "sha256": "cd77e6db52271afc4244df5a9b3cac58fba1aa0f3ba79415982adb7557e8d5c6",
+          "bytes": 139,
+          "line": 122
+        },
+        {
           "lang": "yaml",
           "meta": null,
           "sha256": "dc91b217c082194d6802980dc7c39f325735161841671c08f2ce5a3039eeac64",
@@ -175063,9 +175077,9 @@
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "20f59802946b441e81274835443e91b2c24107660e375c31b21ea7f74976ea92",
-          "bytes": 475,
-          "line": 129
+          "sha256": "c9c13d672d61503cefa87f564b69639b616f8d40025c1fe4bee7d7419cee09ac",
+          "bytes": 477,
+          "line": 131
         }
       ],
       "links": [
@@ -175261,9 +175275,9 @@
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "1286f5b957d8aae8c5e5ba37b8deaa088e40642bd303c6ba0a4a4e6ef1a8c658",
-          "bytes": 295,
-          "line": 105
+          "sha256": "c7eafa17557a907301c356e29825c7d8aec106fee20fc55d7346411eced8545d",
+          "bytes": 297,
+          "line": 103
         },
         {
           "lang": "bash",

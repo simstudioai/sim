@@ -1,8 +1,8 @@
 # values-copilot.yaml
 #
-# When to use: run the Sim Copilot service (Mothership, the backend for Chat — the Sim
-# agent) in your cluster alongside the main app. Provisions a dedicated Copilot
-# Deployment, its own Postgres StatefulSet, and a migration Job for the Copilot schema,
+# When to use: run the Mothership (the backend for Chat — the Sim agent) in your
+# cluster alongside the main app. Provisions the Mothership Deployment (the `copilot`
+# keys), its own PostgreSQL StatefulSet, and a migration Job for its schema,
 # and points the app at it (SIM_AGENT_API_URL, MOTHERSHIP_SIM_TRANSPORT=direct, and
 # COPILOT_API_KEY read from the copilot Secret).
 #
@@ -10,8 +10,8 @@
 # the image tag from the Mothership release notes, and a registry token for the private
 # docker.io/simstudioai/copilot repository. Create the pull Secret first:
 #
-#   kubectl create namespace sim --dry-run=client -o yaml | kubectl apply -f -
-#   kubectl create secret docker-registry sim-copilot-registry --namespace sim \
+#   kubectl create namespace simstudio --dry-run=client -o yaml | kubectl apply -f -
+#   kubectl create secret docker-registry sim-copilot-registry --namespace simstudio \
 #     --docker-server=docker.io --docker-username=simstudioai \
 #     --docker-password="$COPILOT_REGISTRY_TOKEN"
 #
@@ -20,7 +20,7 @@
 #   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-production.yaml"
 #   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-copilot.yaml"
 #   helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
-#     --namespace sim --create-namespace \
+#     --namespace simstudio --create-namespace \
 #     --values values-production.yaml \
 #     --values values-copilot.yaml \
 #     --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
@@ -72,7 +72,7 @@ copilot:
   # The bundled copilot Postgres is on by default. To use an external database instead, set
   # copilot.postgresql.enabled=false and copilot.database.url (or copilot.database.existingSecretName).
 
-# Optional: Configure ingress to expose copilot service
+# Optional: Configure ingress to expose the Mothership
 # Uncomment if you need external access to copilot
 # ingress:
 #   enabled: true

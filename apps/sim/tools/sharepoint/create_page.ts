@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   SharepointCreatePageResponse,
   SharepointPage,
@@ -63,7 +64,7 @@ export const createPageTool: ToolConfig<SharepointToolParams, SharepointCreatePa
   request: {
     url: (params) => {
       const siteId = optionalTrim(params.siteId) || optionalTrim(params.siteSelector) || 'root'
-      return `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/pages`
+      return microsoftGraphUrl(`/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/pages`)
     },
     method: 'POST',
     headers: (params) => ({

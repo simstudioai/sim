@@ -3,6 +3,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage } from '@sim/utils/errors'
 import { pollingIdempotency } from '@/lib/core/idempotency/service'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import {
   getProviderConfig,
   type PollingProviderHandler,
@@ -24,7 +25,6 @@ import {
 import { processPolledWebhookEvent } from '@/lib/webhooks/processor'
 import { assertGraphNextPageUrl, getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 
-const GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0'
 const MAX_PAGES = 10
 /** Stop reading pages once a poll has started this many runs; the rest wait for the next poll. */
 const MAX_EVENTS_PER_POLL = 50
@@ -154,7 +154,9 @@ async function startFromNow(
   now: number,
   logger: Logger
 ): Promise<void> {
-  const url = `${GRAPH_BASE_URL}/${resource}/delta?$deltatoken=latest&$select=${SELECT_BY_RESOURCE[resource]}`
+  const url = microsoftGraphUrl(
+    `/v1.0/${resource}/delta?$deltatoken=latest&$select=${SELECT_BY_RESOURCE[resource]}`
+  )
   const { nextCursor } = await fetchDeltaPage(url, accessToken)
   const startedAt = new Date(now).toISOString()
   await updateWebhookProviderConfig(

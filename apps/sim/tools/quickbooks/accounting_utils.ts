@@ -233,16 +233,9 @@ function transactionHeader(params: {
   })
 }
 
-function requirePostingConfirmation(confirmPosting: boolean): void {
-  if (confirmPosting !== true) {
-    throw new Error('Confirm posting must be yes before posting a journal entry')
-  }
-}
-
 export function buildQuickBooksCreateJournalEntryBody(
   params: QuickBooksCreateJournalEntryParams
 ): Record<string, unknown> {
-  requirePostingConfirmation(params.confirmPosting)
   return filterUndefined({
     ...transactionHeader(params),
     GlobalTaxCalculation: quickBooksGlobalTaxCalculation(
@@ -256,7 +249,6 @@ export function buildQuickBooksCreateJournalEntryBody(
 export function buildQuickBooksUpdateJournalEntryBody(
   params: QuickBooksUpdateJournalEntryParams
 ): Record<string, unknown> {
-  requirePostingConfirmation(params.confirmPosting)
   const body = {
     Id: requiredQuickBooksString(params.journalEntryId, 'journalEntryId'),
     SyncToken: requiredQuickBooksString(params.syncToken, 'syncToken'),

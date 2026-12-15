@@ -54,9 +54,7 @@ connectors/{service}/
 
 ## Authentication
 
-Connectors use a discriminated union for auth config (`ConnectorAuthConfig` in `connectors/types.ts`):
-
-See `ConnectorAuthConfig` in `apps/sim/connectors/types.ts`: `oauth` takes `provider`, `requiredScopes`, and optional service-account/admin scopes; `apiKey` takes `label`, `placeholder`, and `optional`.
+Auth config is a discriminated union, `ConnectorAuthConfig` in `apps/sim/connectors/types.ts`: `oauth` takes `provider`, `requiredScopes`, and optional service-account/admin scopes; `apiKey` takes `label`, `placeholder`, and `optional`.
 
 ### OAuth mode
 For services with existing OAuth providers in `apps/sim/lib/oauth/types.ts`. The `provider` must match an `OAuthService`. The modal shows a credential picker and handles token refresh automatically.
@@ -65,8 +63,6 @@ For services with existing OAuth providers in `apps/sim/lib/oauth/types.ts`. The
 For services that use API key / Bearer token auth. The modal shows a password input with the configured `label` and `placeholder`. The API key is encrypted at rest using AES-256-GCM and stored in a dedicated `encryptedApiKey` column on the connector record. The sync engine decrypts it automatically — connectors receive the raw access token in `listDocuments`, `getDocument`, and `validateConfig`.
 
 ## Connector Structure (meta.ts + runtime)
-
-The declarative metadata lives in `meta.ts` (`ConnectorMeta`). The runtime functions live in `{service}.ts` (`ConnectorConfig`), which spreads the meta as its first property.
 
 ### `meta.ts` — client-safe metadata
 
@@ -96,8 +92,6 @@ export const {service}ConnectorMeta: ConnectorMeta = {
   // tagDefinitions: [ ... ],
 }
 ```
-
-Keep `meta.ts` free of any server/runtime import. Only the icon, the `ConnectorMeta` type, and pure-data constants belong here.
 
 ### `{service}.ts` — runtime (OAuth example)
 
@@ -138,34 +132,7 @@ Only map fields in `listDocuments`, `getDocument`, `validateConfig`, and `mapTag
 
 ### API key connector example
 
-The split is identical — `auth` lives in `meta.ts`, runtime functions in `{service}.ts`.
-
-```typescript
-// meta.ts
-export const {service}ConnectorMeta: ConnectorMeta = {
-  id: '{service}',
-  name: '{Service}',
-  description: 'Sync documents from {Service} into your knowledge base',
-  version: '1.0.0',
-  icon: {Service}Icon,
-
-  auth: {
-    mode: 'apiKey',
-    label: 'API Key',                       // Shown above the input field
-    placeholder: 'Enter your {Service} API key',  // Input placeholder
-  },
-
-  configFields: [ /* ... */ ],
-}
-
-// {service}.ts
-export const {service}Connector: ConnectorConfig = {
-  ...{service}ConnectorMeta,
-  listDocuments: async (accessToken, sourceConfig, cursor) => { /* ... */ },
-  getDocument: async (accessToken, sourceConfig, externalId) => { /* ... */ },
-  validateConfig: async (accessToken, sourceConfig) => { /* ... */ },
-}
-```
+Before writing an `apiKey` connector, read `references/api-key-connector.md`. The split is identical: `auth` (`mode: 'apiKey'`, `label`, `placeholder`) lives in `meta.ts`, runtime functions in `{service}.ts`.
 
 ## ConnectorConfigField Types
 
@@ -217,124 +184,7 @@ The user sees a toggle button (ArrowLeftRight) to switch between the selector dr
 3. **`canonicalParamId` must match the key the connector expects in `sourceConfig`** (e.g. `baseId`, `channel`, `teamId`). The advanced field's `id` should typically match `canonicalParamId` (connector config fields differ from block subBlocks here; the block rule that `canonicalParamId` must not equal the id of a subblock without a `canonicalParamId` does not apply).
 4. **`dependsOn` references the selector field's `id`**, not the `canonicalParamId`. The modal propagates dependency clearing across canonical siblings automatically — changing either field in a parent pair clears dependent children.
 
-### Selector canonical pair example (Airtable base → table cascade)
-
-```typescript
-configFields: [
-  // Base: selector (basic) + manual (advanced)
-  {
-    id: 'baseSelector',
-    title: 'Base',
-    type: 'selector',
-    selectorKey: 'airtable.bases',     // Must exist in lib/selectors/manifest.ts
-    canonicalParamId: 'baseId',
-    mode: 'basic',
-    placeholder: 'Select a base',
-    required: true,
-  },
-  {
-    id: 'baseId',
-    title: 'Base ID',
-    type: 'short-input',
-    canonicalParamId: 'baseId',
-    mode: 'advanced',
-    placeholder: 'e.g. appXXXXXXXXXXXXXX',
-    required: true,
-  },
-  // Table: selector depends on base (basic) + manual (advanced)
-  {
-    id: 'tableSelector',
-    title: 'Table',
-    type: 'selector',
-    selectorKey: 'airtable.tables',
-    canonicalParamId: 'tableIdOrName',
-    mode: 'basic',
-    dependsOn: ['baseSelector'],       // References the selector field ID
-    placeholder: 'Select a table',
-    required: true,
-  },
-  {
-    id: 'tableIdOrName',
-    title: 'Table Name or ID',
-    type: 'short-input',
-    canonicalParamId: 'tableIdOrName',
-    mode: 'advanced',
-    placeholder: 'e.g. Tasks',
-    required: true,
-  },
-  // Non-selector fields stay as-is
-  { id: 'maxRecords', title: 'Max Records', type: 'short-input', ... },
-]
-```
-
-### Selector with domain dependency (Jira/Confluence pattern)
-
-When a selector depends on a plain `short-input` field (no canonical pair), `dependsOn` references
-that field's `id` directly. Exact references such as `{{JIRA_DOMAIN}}` remain unresolved in the
-browser and are resolved only after workspace authorization on the server.
-
-```typescript
-configFields: [
-  {
-    id: 'domain',
-    title: 'Jira Domain',
-    type: 'short-input',
-    placeholder: 'yoursite.atlassian.net',
-    required: true,
-  },
-  {
-    id: 'projectSelector',
-    title: 'Project',
-    type: 'selector',
-    selectorKey: 'jira.projects',
-    canonicalParamId: 'projectKey',
-    mode: 'basic',
-    dependsOn: ['domain'],
-    placeholder: 'Select a project',
-    required: true,
-  },
-  {
-    id: 'projectKey',
-    title: 'Project Key',
-    type: 'short-input',
-    canonicalParamId: 'projectKey',
-    mode: 'advanced',
-    placeholder: 'e.g. ENG, PROJ',
-    required: true,
-  },
-]
-```
-
-### How `dependsOn` maps to `SelectorContext`
-
-The shared connector context builder projects only active dependencies. A canonical dependency uses
-its active basic or advanced value under `canonicalParamId`; a non-canonical dependency uses its
-field `id`. The resulting key must be a `SelectorContextKey` in
-`apps/sim/lib/selectors/types.ts` and must be explicitly allowed by that selector's manifest entry.
-The browser sends the connector's workspace scope, not the complete connector configuration.
-
-### Available selector keys
-
-Check `apps/sim/lib/selectors/manifest.ts` for the exhaustive selector keys. Common ones for
-connectors:
-
-| SelectorKey | Context Deps | Returns |
-|-------------|-------------|---------|
-| `airtable.bases` | credential | Base ID + name |
-| `airtable.tables` | credential, `baseId` | Table ID + name |
-| `slack.channels` | credential | Channel ID + name |
-| `gmail.labels` | credential | Label ID + name |
-| `google.calendar` | credential | Calendar ID + name |
-| `linear.teams` | credential | Team ID + name |
-| `linear.projects` | credential, `teamId` | Project ID + name |
-| `jira.projects` | credential, `domain` | Project key + name |
-| `confluence.spaces` | credential, `domain` | Space key + name |
-| `notion.databases` | credential | Database ID + name |
-| `asana.workspaces` | credential | Workspace GID + name |
-| `microsoft.teams` | credential | Team ID + name |
-| `microsoft.channels` | credential, `teamId` | Channel ID + name |
-| `webflow.sites` | credential | Site ID + name |
-| `outlook.folders` | credential | Folder ID + name |
+Before writing selector fields, read `references/selectors.md`: the Airtable base → table cascade, the Jira/Confluence pattern where a selector depends on a plain `short-input` (exact references such as `{{JIRA_DOMAIN}}` stay unresolved in the browser), how `dependsOn` maps to `SelectorContext`, and the common selector keys (the exhaustive list is `apps/sim/lib/selectors/manifest.ts`).
 
 ## ExternalDocument Shape
 
@@ -380,73 +230,13 @@ Good metadata hash sources:
 - API-provided content hash (e.g., Dropbox `content_hash`)
 - Version number (e.g., Confluence page version)
 
-Format: `{service}:{id}:{changeIndicator}`
-
-```typescript
-// Google Drive: modifiedTime changes on edit
-contentHash: `gdrive:${file.id}:${file.modifiedTime ?? ''}`
-
-// GitHub: blob SHA is a content-addressable hash
-contentHash: `gitsha:${item.sha}`
-
-// Dropbox: API provides content_hash
-contentHash: `dropbox:${entry.id}:${entry.content_hash ?? entry.server_modified}`
-
-// Confluence: version number increments on edit
-contentHash: `confluence:${page.id}:${page.version.number}`
-```
+Format: `{service}:{id}:{changeIndicator}`. Per-service examples are in `references/content-deferral.md`.
 
 **Critical invariant:** The `contentHash` MUST be identical whether produced by `listDocuments` (stub) or `getDocument` (full doc). Both should use the same stub function to guarantee this.
 
 ### Implementation Pattern
 
-```typescript
-// 1. Create a stub function (sync, no API calls)
-function fileToStub(file: ServiceFile): ExternalDocument {
-  return {
-    externalId: file.id,
-    title: file.name || 'Untitled',
-    content: '',
-    contentDeferred: true,
-    mimeType: 'text/plain',
-    sourceUrl: `https://service.com/file/${file.id}`,
-    contentHash: `service:${file.id}:${file.modifiedTime ?? ''}`,
-    metadata: { /* fields needed by mapTags */ },
-  }
-}
-
-// 2. listDocuments returns stubs (fast, metadata only)
-listDocuments: async (accessToken, sourceConfig, cursor) => {
-  const response = await fetchWithRetry(listUrl, { ... })
-  const files = (await response.json()).files
-  const documents = files.map(fileToStub)
-  return { documents, nextCursor, hasMore }
-}
-
-// 3. getDocument fetches content and returns full doc with SAME contentHash
-getDocument: async (accessToken, sourceConfig, externalId) => {
-  const metadata = await fetchWithRetry(metadataUrl, { ... })
-  const file = await metadata.json()
-  if (file.trashed) return null
-
-  try {
-    const content = await fetchContent(accessToken, file)
-    if (!content.trim()) return null
-    const stub = fileToStub(file)
-    return { ...stub, content, contentDeferred: false }
-  } catch (error) {
-    logger.warn(`Failed to fetch content for: ${file.name}`, { error })
-    return null
-  }
-}
-```
-
-### Reference Implementations
-
-- **Google Drive**: `connectors/google-drive/google-drive.ts` — file download/export with `modifiedTime` hash
-- **GitHub**: `connectors/github/github.ts` — git blob SHA hash
-- **Notion**: `connectors/notion/notion.ts` — blocks API with `last_edited_time` hash
-- **Confluence**: `connectors/confluence/confluence.ts` — version number hash
+Before writing a deferred-content connector, read `references/content-deferral.md`: the stub function, `listDocuments` returning stubs, `getDocument` returning the full doc with the same `contentHash`, and the reference implementations (Google Drive, GitHub, Notion, Confluence).
 
 ## tagDefinitions — Declared Tag Definitions
 

@@ -1,5 +1,6 @@
 import { toBooleanOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { toArray, toRecord, toRecordOrNull } from '@sim/utils/object'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   CleanedOutlookCalendar,
   OutlookAccessTokenParams,
@@ -63,7 +64,9 @@ export const outlookListCalendarsTool: ToolConfig<
     url: (params) =>
       params.pageToken
         ? assertGraphNextPageUrlForCollection(params.pageToken, ['calendars'])
-        : 'https://graph.microsoft.com/v1.0/me/calendars?$select=id,name,color,isDefaultCalendar,canEdit,owner&$top=100',
+        : microsoftGraphUrl(
+            '/v1.0/me/calendars?$select=id,name,color,isDefaultCalendar,canEdit,owner&$top=100'
+          ),
     method: 'GET',
     headers: (params) => outlookGraphHeaders(params.accessToken),
   },

@@ -1,5 +1,5 @@
 {
-  "id": "0120f0a8-fa84-4f4a-93c3-6f91b0ff2a18",
+  "id": "09ce469d-41e4-4f95-881f-cc3c84fd43e8",
   "prevId": "f1b9ac1c-58d7-4f77-9c4d-408a1f5352b6",
   "version": "7",
   "dialect": "postgresql",
@@ -19639,6 +19639,151 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.organization_api_key": {
+      "name": "organization_api_key",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_hash": {
+          "name": "key_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_key": {
+          "name": "display_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scopes": {
+          "name": "scopes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_used": {
+          "name": "last_used",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "organization_api_key_key_hash_unique": {
+          "name": "organization_api_key_key_hash_unique",
+          "columns": [
+            {
+              "expression": "key_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "organization_api_key_organization_name_unique": {
+          "name": "organization_api_key_organization_name_unique",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organization_api_key_organization_id_organization_id_fk": {
+          "name": "organization_api_key_organization_id_organization_id_fk",
+          "tableFrom": "organization_api_key",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "organization_api_key_created_by_user_id_fk": {
+          "name": "organization_api_key_created_by_user_id_fk",
+          "tableFrom": "organization_api_key",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.organization_byok_keys": {
       "name": "organization_byok_keys",
       "schema": "",
@@ -35405,8 +35550,8 @@
         }
       },
       "indexes": {
-        "file_search_chunk_owner_build_content_idx": {
-          "name": "file_search_chunk_owner_build_content_idx",
+        "file_search_chunk_owner_content_idx": {
+          "name": "file_search_chunk_owner_content_idx",
           "columns": [
             {
               "expression": "entity_type",
@@ -35421,20 +35566,6 @@
               "asc": true,
               "nulls": "last",
               "opclass": "text_ops"
-            },
-            {
-              "expression": "build_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last",
-              "opclass": "text_ops"
-            },
-            {
-              "expression": "fragment",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last",
-              "opclass": "bool_ops"
             },
             {
               "expression": "content",
@@ -35479,8 +35610,8 @@
           "method": "btree",
           "with": {}
         },
-        "workspace_file_search_chunk_build_content_idx": {
-          "name": "workspace_file_search_chunk_build_content_idx",
+        "workspace_file_search_chunk_content_idx": {
+          "name": "workspace_file_search_chunk_content_idx",
           "columns": [
             {
               "expression": "workspace_id",
@@ -35488,20 +35619,6 @@
               "asc": true,
               "nulls": "last",
               "opclass": "text_ops"
-            },
-            {
-              "expression": "build_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last",
-              "opclass": "text_ops"
-            },
-            {
-              "expression": "fragment",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last",
-              "opclass": "bool_ops"
             },
             {
               "expression": "content",

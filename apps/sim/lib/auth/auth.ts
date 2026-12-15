@@ -3,6 +3,7 @@ import { oauthProvider } from '@better-auth/oauth-provider'
 import { stripe } from '@better-auth/stripe'
 import { db } from '@sim/db'
 import * as schema from '@sim/db/schema'
+import { getOAuthServiceCloudRestriction } from '@sim/deployment-config/env-capabilities'
 import { createLogger, setRequestAuth } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
@@ -75,7 +76,7 @@ import {
 } from '@/lib/auth/oauth-provider'
 import { bindOAuthIssuedResource, oauthResourcePlugin } from '@/lib/auth/oauth-resource'
 import { getMemberOrganizationId } from '@/lib/auth/security-policy'
-import { prepareSessionForCreation } from '@/lib/auth/session-hooks'
+import { prepareSessionForCreation, wasSessionRefreshedRecently } from '@/lib/auth/session-hooks'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { assertSignInNotLocked, clearFailedSignIns } from '@/lib/auth/sign-in-lockout'
@@ -166,6 +167,7 @@ import {
   processCredentialDraft,
   refuseConflictingCredentialReconnect,
 } from '@/lib/credentials/draft-processor'
+import { microsoftSignInProviderOptions } from '@/lib/credentials/microsoft-endpoints'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress, getPersonalEmailFrom } from '@/lib/messaging/email/utils'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
@@ -209,6 +211,9 @@ import { disableUserResources } from '@/lib/workflows/lifecycle'
 import { SSO_TRUSTED_PROVIDERS } from '@/ee/sso/constants'
 
 const logger = createLogger('Auth')
+
+/** Providers whose token response omits `scope`; the account records the requested set instead. */
+const SCOPELESS_TOKEN_RESPONSE_PROVIDERS: ReadonlySet<string> = new Set(['box', 'autodesk'])
 
 function buildSsoAdmissionErrorUrl(code: string, callbackLocation?: string | null): string {
   const callbackUrl =
@@ -314,6 +319,8 @@ async function propagateFreshSlackConnect(account: {
     logger.error('Failed to propagate Slack token chain', { userId: account.userId, error })
   }
 }
+
+const microsoftSignInOptions = microsoftSignInProviderOptions()
 
 export const auth = betterAuth({
   baseURL: getBaseUrl(),
@@ -539,11 +546,11 @@ export const auth = betterAuth({
             modifiedAccount.refreshTokenExpiresAt = getMicrosoftRefreshTokenExpiry()
           }
 
-          // Box token response does not include a scope field, so Better Auth
+          // Box and Autodesk token responses include no scope field, so Better Auth
           // stores nothing. Populate it from the requested scopes so the
           // credential-selector can verify permissions.
-          if (account.providerId === 'box' && !account.scope) {
-            const requestedScopes = getCanonicalScopesForProvider('box')
+          if (SCOPELESS_TOKEN_RESPONSE_PROVIDERS.has(account.providerId) && !account.scope) {
+            const requestedScopes = getCanonicalScopesForProvider(account.providerId)
             if (requestedScopes.length > 0) {
               modifiedAccount.scope = requestedScopes.join(' ')
             }
@@ -864,7 +871,8 @@ export const auth = betterAuth({
       }),
       ...(!isMicrosoftAuthDisabled &&
         env.MICROSOFT_CLIENT_ID &&
-        env.MICROSOFT_CLIENT_SECRET && {
+        env.MICROSOFT_CLIENT_SECRET &&
+        microsoftSignInOptions && {
           microsoft: {
             clientId: env.MICROSOFT_CLIENT_ID,
             clientSecret: env.MICROSOFT_CLIENT_SECRET,
@@ -876,6 +884,7 @@ export const auth = betterAuth({
              */
             prompt: 'select_account' as const,
             mapProfileToUser: mapMicrosoftProfileToUser,
+            ...microsoftSignInOptions,
           },
         }),
     },
@@ -1048,6 +1057,15 @@ export const auth = betterAuth({
          */
         if (ctx.path === '/oauth2/authorize') await setShouldSkipSessionRefresh(true)
 
+        /** Any request that reads the session may slide it, so each one checks when it last slid. */
+        const sessionToken = await ctx.getSignedCookie(
+          ctx.context.authCookies.sessionToken.name,
+          ctx.context.secret
+        )
+        if (sessionToken && (await wasSessionRefreshedRecently(sessionToken))) {
+          await setShouldSkipSessionRefresh(true)
+        }
+
         /**
          * Restrict the unauthenticated sign-in endpoints to first-party login
          * providers. Better Auth registers every generic-OAuth integration
@@ -1110,6 +1128,13 @@ export const auth = betterAuth({
                 })
               }
             }
+          }
+        }
+
+        if (ctx.path === '/oauth2/link' && typeof ctx.body?.providerId === 'string') {
+          const cloudRestriction = getOAuthServiceCloudRestriction(ctx.body.providerId, env)
+          if (cloudRestriction) {
+            throw new APIError('BAD_REQUEST', { message: cloudRestriction })
           }
         }
 

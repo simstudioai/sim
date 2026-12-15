@@ -1,8 +1,9 @@
 # Background jobs for the Docker Compose deployment.
 #
 # These mirror helm/sim/values.yaml `cronjobs.jobs` one-for-one — same paths,
-# same schedules — so Compose and Kubernetes deployments behave identically.
-# Keep the two in sync when adding or changing a job.
+# same schedules, and each curl -m matches the job's requestTimeoutSeconds
+# (60 when unset) — so Compose and Kubernetes deployments behave identically.
+# Keep the two in sync when adding or changing a job (bun run check:cron-parity).
 #
 # Every endpoint authenticates with CRON_SECRET as a bearer token and is a GET.
 # The application does its own overlap prevention (advisory locks / SKIP LOCKED),

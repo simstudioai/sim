@@ -1,0 +1,54 @@
+{
+  "namespace": "autodeskPlatformServices",
+  "methods": {
+    "cancel_work_item": "cancelWorkItem",
+    "check_derivative": "checkDerivative",
+    "copy_object": "copyObject",
+    "create_bucket": "createBucket",
+    "create_signed_url": "createSignedUrl",
+    "delete_bucket": "deleteBucket",
+    "delete_manifest": "deleteManifest",
+    "delete_object": "deleteObject",
+    "download_derivative": "downloadDerivative",
+    "download_object": "downloadObject",
+    "get_activity": "getActivity",
+    "get_bucket": "getBucket",
+    "get_engine": "getEngine",
+    "get_manifest": "getManifest",
+    "get_nickname": "getAppNickname",
+    "get_object": "getObject",
+    "get_object_tree": "getObjectTree",
+    "get_properties": "getProperties",
+    "get_service_limits": "getServiceLimits",
+    "get_thumbnail": "getThumbnail",
+    "get_work_item": "getWorkItemStatus",
+    "get_work_item_report": "getWorkItemReport",
+    "get_work_items_status": "getWorkItemsStatusBatch",
+    "list_activities": "listActivities",
+    "list_activity_aliases": "listActivityAliases",
+    "list_activity_versions": "listActivityVersions",
+    "list_app_bundles": "listAppBundles",
+    "list_buckets": "listBuckets",
+    "list_engines": "listEngines",
+    "list_formats": "listSupportedFormats",
+    "list_model_views": "listModelViews",
+    "list_objects": "listObjects",
+    "query_properties": "queryProperties",
+    "run_work_item": "runWorkItem",
+    "specify_references": "specifyReferences",
+    "translate": "translate",
+    "upload_object": "uploadObject"
+  },
+  "triggers": {
+    "autodesk_model_derivative_translation_finished": "translationFinished",
+    "autodesk_model_derivative_translation_updated": "translationUpdated"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    },
+    "trigger": {
+      "oauthCredential": "credential"
+    }
+  }
+}

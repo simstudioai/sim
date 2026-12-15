@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   CleanedOutlookRule,
@@ -49,7 +50,9 @@ export const outlookUpdateRuleTool: ToolConfig<
 
   request: {
     url: (params) =>
-      `https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messageRules/${safeUrlPathSegment(params.ruleId?.trim() ?? '', 'ruleId', { allowSeparators: true })}`,
+      microsoftGraphUrl(
+        `/v1.0/me/mailFolders/inbox/messageRules/${safeUrlPathSegment(params.ruleId?.trim() ?? '', 'ruleId', { allowSeparators: true })}`
+      ),
     method: 'PATCH',
     headers: (params) => outlookGraphHeaders(params.accessToken, true),
     body: (params) => {

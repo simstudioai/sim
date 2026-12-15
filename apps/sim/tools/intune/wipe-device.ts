@@ -11,8 +11,7 @@ import type { ToolConfig } from '@/tools/types'
 export const intuneWipeDeviceTool: ToolConfig<IntuneWipeDeviceParams, IntuneWipeDeviceResponse> = {
   id: 'intune_wipe_device',
   name: 'Microsoft Intune Wipe Device',
-  description:
-    'Factory reset a device after explicit confirmation, erasing its data and settings. This cannot be undone',
+  description: 'Factory reset a device, erasing its data and settings. This cannot be undone',
   version: '1.0.0',
   effect: 'write',
   oauth: { required: true, provider: 'microsoft-intune' },
@@ -23,13 +22,6 @@ export const intuneWipeDeviceTool: ToolConfig<IntuneWipeDeviceParams, IntuneWipe
       required: true,
       visibility: 'user-or-llm',
       description: 'Intune managed device ID (not the Microsoft Entra device ID)',
-    },
-    confirmAction: {
-      type: 'boolean',
-      required: true,
-      visibility: 'user-only',
-      requiresHumanConfirmation: true,
-      description: 'Explicit user confirmation to erase this device',
     },
     keepEnrollmentData: {
       type: 'boolean',
@@ -64,7 +56,7 @@ export const intuneWipeDeviceTool: ToolConfig<IntuneWipeDeviceParams, IntuneWipe
     },
   },
   request: {
-    url: (params) => buildIntuneActionUrl(params.managedDeviceId, 'wipe', params.confirmAction),
+    url: (params) => buildIntuneActionUrl(params.managedDeviceId, 'wipe'),
     method: 'POST',
     headers: intuneHeaders,
     body: buildIntuneWipeBody,

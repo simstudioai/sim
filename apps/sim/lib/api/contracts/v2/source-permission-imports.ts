@@ -97,7 +97,12 @@ export const v2CreateSourcePermissionImportContract = defineRouteContract({
   path,
   params,
   query: noInputSchema,
-  body: permissionImportManifestSchema,
+  body: permissionImportManifestSchema.safeExtend({
+    discoveryId: z
+      .uuid()
+      .optional()
+      .describe('Completed permission discovery for this source and revision.'),
+  }),
   response: {
     mode: 'json',
     status: 201,
@@ -144,7 +149,14 @@ export const v2CompleteSourcePermissionImportContract = defineRouteContract({
   path: `${path}/[importId]/complete`,
   params: importParams,
   query: noInputSchema,
-  body: noInputSchema,
+  body: z
+    .strictObject({
+      discoveryId: z
+        .uuid()
+        .optional()
+        .describe('Fresh discovery started after the final part for this import.'),
+    })
+    .default({}),
   response: {
     mode: 'json',
     schema: v2DataResponse(

@@ -976,6 +976,7 @@ export function validateOktaDomain(rawDomain: string): string {
 const MICROSOFT_CONTENT_SUFFIXES = [
   'sharepoint.com',
   'sharepoint.us',
+  'sharepoint-mil.us',
   'sharepoint.de',
   'sharepoint.cn',
   'sharepointonline.com',
@@ -986,21 +987,6 @@ const MICROSOFT_CONTENT_SUFFIXES = [
   'microsoftpersonalcontent.com',
 ] as const
 
-/**
- * Returns true if the given URL is hosted on a trusted Microsoft SharePoint or
- * OneDrive domain. Validates the parsed hostname against an allowlist using exact
- * match or subdomain suffix, preventing incomplete-substring bypasses.
- *
- * Covers SharePoint Online (commercial, GCC/GCC High/DoD, Germany, China),
- * OneDrive business and consumer, OneDrive short-link and CDN domains,
- * and Microsoft personal content CDN.
- *
- * @see https://learn.microsoft.com/en-us/sharepoint/required-urls-and-ports
- * @see https://learn.microsoft.com/en-us/microsoft-365/enterprise/microsoft-365-u-s-government-gcc-high-endpoints
- *
- * @param url - The URL to check
- * @returns Whether the URL belongs to a trusted Microsoft content host
- */
 /**
  * Validates a Monday.com numeric ID (board, item, webhook, workspace, user IDs).
  *
@@ -1095,6 +1081,22 @@ export function validateSupabaseProjectId(
   return { isValid: true, sanitized: value }
 }
 
+/**
+ * Returns true if the given URL is hosted on a trusted Microsoft SharePoint or
+ * OneDrive domain. Validates the parsed hostname against an allowlist using exact
+ * match or subdomain suffix, preventing incomplete-substring bypasses.
+ *
+ * Covers SharePoint Online (commercial and GCC, GCC High, DoD, Germany, China),
+ * OneDrive business and consumer, OneDrive short-link and CDN domains,
+ * and Microsoft personal content CDN.
+ *
+ * @see https://learn.microsoft.com/en-us/sharepoint/required-urls-and-ports
+ * @see https://learn.microsoft.com/en-us/microsoft-365/enterprise/microsoft-365-u-s-government-gcc-high-endpoints
+ * @see https://learn.microsoft.com/en-us/microsoft-365/enterprise/microsoft-365-u-s-government-dod-endpoints
+ *
+ * @param url - The URL to check
+ * @returns Whether the URL belongs to a trusted Microsoft content host
+ */
 export function isMicrosoftContentUrl(url: string): boolean {
   let hostname: string
   try {

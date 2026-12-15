@@ -117,7 +117,7 @@ describe('chunked workspace file search on PostgreSQL', () => {
     }
   }
 
-  /** 0364's pending-list maintenance, replayed against the search index that 0501 replaced it with. */
+  /** 0364's pending-list maintenance, replayed against the search index that 0502 replaced it with. */
   const replayGinWriteMigration = () =>
     applyMigration(ginWriteMigration, undefined, (source) =>
       source.replaceAll('workspace_file_search_chunk_content_idx', searchIndex)
@@ -202,7 +202,7 @@ describe('chunked workspace file search on PostgreSQL', () => {
         /\bDROP TABLE IF EXISTS "workspace_file_search_/.test(statement)
     )
     await applyMigration('0485_file_search_killed_builds.sql')
-    await applyMigration('0501_file_search_chunk_build_index.sql')
+    await applyMigration('0502_file_search_chunk_build_index.sql')
     database.current = drizzle(connection)
     database.search = drizzle(searchConnection, {
       logger: {

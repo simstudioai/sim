@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type { SharepointAddListItemResponse, SharepointToolParams } from '@/tools/sharepoint/types'
 import { graphPathSegment, optionalTrim, sanitizeListItemFields } from '@/tools/sharepoint/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -78,7 +79,9 @@ export const addListItemTool: ToolConfig<SharepointToolParams, SharepointAddList
         throw new Error('listId must be provided')
       }
       const listSegment = graphPathSegment(listId, 'listId')
-      return `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/lists/${listSegment}/items`
+      return microsoftGraphUrl(
+        `/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/lists/${listSegment}/items`
+      )
     },
     method: 'POST',
     headers: (params) => ({

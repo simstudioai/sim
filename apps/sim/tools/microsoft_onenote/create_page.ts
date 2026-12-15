@@ -6,7 +6,7 @@ import type {
 import {
   assertWithinRequestLimit,
   mapPage,
-  ONENOTE_BASE_URL,
+  oneNoteBaseUrl,
   oneNoteHeaders,
   oneNoteIdSegment,
   PAGE_OUTPUT_PROPERTIES,
@@ -99,7 +99,7 @@ export const createPageTool: ToolConfig<OneNoteCreatePageParams, OneNoteCreatePa
 
   request: {
     url: (params) =>
-      `${ONENOTE_BASE_URL}/sections/${oneNoteIdSegment(params.sectionId, 'sectionId')}/pages`,
+      `${oneNoteBaseUrl()}/sections/${oneNoteIdSegment(params.sectionId, 'sectionId')}/pages`,
     method: 'POST',
     headers: (params) => oneNoteHeaders(params.accessToken, 'text/html'),
     body: (params) => buildOneNotePageHtml(params),

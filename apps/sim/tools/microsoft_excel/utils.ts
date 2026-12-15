@@ -3,6 +3,7 @@ import { toRecord } from '@sim/utils/object'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { validatePathSegment } from '@/lib/core/security/input-validation'
 import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type { ExcelCellValue } from '@/tools/microsoft_excel/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -214,9 +215,13 @@ export function getItemBasePath(spreadsheetId: string, driveId?: string | null):
     if (!driveValidation.isValid) {
       throw new Error(driveValidation.error)
     }
-    return `https://graph.microsoft.com/v1.0/drives/${safeUrlPathSegment(driveId, 'driveId')}/items/${safeUrlPathSegment(spreadsheetId, 'spreadsheetId')}`
+    return microsoftGraphUrl(
+      `/v1.0/drives/${safeUrlPathSegment(driveId, 'driveId')}/items/${safeUrlPathSegment(spreadsheetId, 'spreadsheetId')}`
+    )
   }
-  return `https://graph.microsoft.com/v1.0/me/drive/items/${safeUrlPathSegment(spreadsheetId, 'spreadsheetId')}`
+  return microsoftGraphUrl(
+    `/v1.0/me/drive/items/${safeUrlPathSegment(spreadsheetId, 'spreadsheetId')}`
+  )
 }
 
 /**

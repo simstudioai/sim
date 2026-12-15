@@ -136,23 +136,31 @@ export async function requireOrganizationMemberDirectory(organizationId: string,
     refuseCapability('organization.member_directory')
 }
 
+/**
+ * An organization key reads the directory because an administrator granted it
+ * `org-members:read`, so the member-directory restriction for ordinary members
+ * does not apply to it. It is not an administrator, so it never reads usage.
+ */
 export const listOrganizationMembers = defineAuthorizedOrganizationUseCase({
   operation: organizationOperations.listMembers,
   authorizeResource: ({ input, context }) =>
-    requireOrganizationMemberDirectory(input.organizationId, context.role),
+    'role' in context
+      ? requireOrganizationMemberDirectory(input.organizationId, context.role)
+      : undefined,
   async execute({
     input,
     context,
   }: {
     input: OrganizationInput & OrganizationMemberPageInput
-    context: { role: string }
+    context: { role: string } | { organizationId: string }
   }) {
-    const hasAdminAccess = isOrgAdminRole(context.role)
+    const role = 'role' in context ? context.role : null
+    const hasAdminAccess = role !== null && isOrgAdminRole(role)
     const page = await readOrganizationMemberPage(input.organizationId, {
       ...input,
       includeUsage: Boolean(input.includeUsage && hasAdminAccess),
     })
-    return { ...page, userRole: context.role, hasAdminAccess }
+    return { ...page, userRole: role, hasAdminAccess }
   },
 })
 

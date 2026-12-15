@@ -5,17 +5,21 @@ import {
   type WorkspaceUseCaseAuditEntry,
 } from '@/lib/core/application/authorized-workspace-use-case'
 import {
-  authorizeOrganizationOperation,
+  authorizeOrganizationAuthority,
+  type OrganizationContextFor,
   type OrganizationMembershipContext,
 } from '@/lib/core/application/organization-authorization'
 import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
 
-export interface OrganizationUseCaseContext<I> {
+export interface OrganizationUseCaseContext<
+  I,
+  C extends OrganizationContextFor<OrganizationOperation> = OrganizationMembershipContext,
+> {
   principal: Principal
   input: I
-  context: OrganizationMembershipContext
+  context: C
   request?: OrchestrationRequestContext
 }
 
@@ -26,23 +30,28 @@ export function defineAuthorizedOrganizationUseCase<
   R,
 >(definition: {
   operation: O
-  authorizeResource?(args: OrganizationUseCaseContext<I>): void | Promise<void>
-  execute(args: OrganizationUseCaseContext<I>): Promise<R>
+  authorizeResource?(
+    args: OrganizationUseCaseContext<I, OrganizationContextFor<O>>
+  ): void | Promise<void>
+  execute(args: OrganizationUseCaseContext<I, OrganizationContextFor<O>>): Promise<R>
   projectAudit?(
-    args: OrganizationUseCaseContext<I> & { result: NoInfer<R> }
+    args: OrganizationUseCaseContext<I, OrganizationContextFor<O>> & { result: NoInfer<R> }
   ): WorkspaceUseCaseAuditEntry | WorkspaceUseCaseAuditEntry[]
-  afterSuccess?(args: OrganizationUseCaseContext<I> & { result: NoInfer<R> }): void | Promise<void>
+  afterSuccess?(
+    args: OrganizationUseCaseContext<I, OrganizationContextFor<O>> & { result: NoInfer<R> }
+  ): void | Promise<void>
 }): AuthorizingUseCase<O, I, R> {
   async function authorizePhase(args: {
     principal: Principal
     input: I
     request?: OrchestrationRequestContext
-  }): Promise<OrganizationUseCaseContext<I>> {
-    const context = await authorizeOrganizationOperation(
+  }): Promise<OrganizationUseCaseContext<I, OrganizationContextFor<O>>> {
+    /** Only an operation that admits organization keys can authorize one, which is what `OrganizationContextFor` states. */
+    const context = (await authorizeOrganizationAuthority(
       args.principal,
       definition.operation,
       args.input
-    )
+    )) as OrganizationContextFor<O>
     const executionContext = { ...args, context }
     await definition.authorizeResource?.(executionContext)
     return executionContext

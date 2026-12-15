@@ -6,8 +6,8 @@ import type {
 import {
   listQuery,
   mapPage,
-  ONENOTE_BASE_URL,
   ONENOTE_READ_RETRY,
+  oneNoteBaseUrl,
   oneNoteHeaders,
   oneNoteIdSegment,
   PAGE_OUTPUT_PROPERTIES,
@@ -64,7 +64,7 @@ export const listPagesTool: ToolConfig<OneNoteListPagesParams, OneNoteListPagesR
 
   request: {
     url: (params) =>
-      `${ONENOTE_BASE_URL}/sections/${oneNoteIdSegment(params.sectionId, 'sectionId')}/pages${listQuery(params, 'pagelevel=true')}`,
+      `${oneNoteBaseUrl()}/sections/${oneNoteIdSegment(params.sectionId, 'sectionId')}/pages${listQuery(params, 'pagelevel=true')}`,
     method: 'GET',
     headers: (params) => oneNoteHeaders(params.accessToken),
     retry: ONENOTE_READ_RETRY,

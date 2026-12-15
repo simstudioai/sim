@@ -194,6 +194,13 @@ Skip validation when using existing secrets or External Secrets Operator
 {{- if and .Values.externalDatabase.enabled $useExistingExternalDbSecret (not .Values.externalDatabase.existingSecret.name) }}
 {{- fail "externalDatabase.existingSecret.enabled=true but externalDatabase.existingSecret.name is empty. Set it to the name of your pre-created Secret holding EXTERNAL_DB_PASSWORD." }}
 {{- end }}
+{{- /* Under ESO the database password Secret exists only when its remoteRef is mapped. */ -}}
+{{- if and $useExternalSecrets .Values.postgresql.enabled (not $useExistingPostgresSecret) (not .Values.externalSecrets.remoteRefs.postgresql.password) }}
+{{- fail "externalSecrets.enabled=true with the bundled PostgreSQL, but externalSecrets.remoteRefs.postgresql.password is empty: nothing would create the PostgreSQL password Secret the pods read. Set externalSecrets.remoteRefs.postgresql.password to the password's path in your secret store, or use postgresql.auth.existingSecret." }}
+{{- end }}
+{{- if and $useExternalSecrets .Values.externalDatabase.enabled (not $useExistingExternalDbSecret) (not .Values.externalSecrets.remoteRefs.externalDatabase.password) }}
+{{- fail "externalSecrets.enabled=true with externalDatabase.enabled=true, but externalSecrets.remoteRefs.externalDatabase.password is empty: nothing would create the external database password Secret the pods read. Set externalSecrets.remoteRefs.externalDatabase.password to the password's path in your secret store, or use externalDatabase.existingSecret." }}
+{{- end }}
 {{- /* App secrets validation - skip if using existing secret or ESO */ -}}
 {{- if not (or $useExistingAppSecret $useExternalSecrets) }}
 {{- if and .Values.app.enabled (not .Values.app.env.BETTER_AUTH_SECRET) }}
@@ -730,6 +737,10 @@ Validate Copilot configuration
       {{- fail "copilot.postgresql.auth.password is required when copilot.postgresql.enabled=true" -}}
     {{- end -}}
     {{- include "sim.rejectPlaceholderSecret" (list "copilot.postgresql.auth.password" .Values.copilot.postgresql.auth.password) -}}
+    {{- /* The password is written unescaped into DATABASE_URL, a double-quoted YAML string: these characters end or corrupt its userinfo part or the string. */ -}}
+    {{- if regexMatch "[@/:?#%\\[\\]\\s\"\\\\]" (toString .Values.copilot.postgresql.auth.password) -}}
+      {{- fail "copilot.postgresql.auth.password must not contain @ / : ? # % [ ] \" \\ or whitespace: it is written into the Mothership's DATABASE_URL unescaped. Generate one with: openssl rand -hex 24" -}}
+    {{- end -}}
   {{- else -}}
     {{- if and (or (not .Values.copilot.database.existingSecretName) (eq .Values.copilot.database.existingSecretName "")) (or (not .Values.copilot.database.url) (eq .Values.copilot.database.url "")) -}}
       {{- fail "Provide copilot.database.existingSecretName or copilot.database.url when copilot.postgresql.enabled=false" -}}
@@ -1483,4 +1494,118 @@ pg_hba.conf: |
   local replication all               scram-sha-256
   host  replication all 127.0.0.1/32  scram-sha-256
   host  replication all ::1/128       scram-sha-256
+{{- end }}
+
+{{/*
+The OpenTelemetry Collector ConfigMap's data. The collector pod hashes it, so a change rolls the pod.
+*/}}
+{{- define "sim.telemetry.configData" -}}
+otel-config.yaml: |
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+  processors:
+    batch:
+      timeout: 1s
+      send_batch_size: 1024
+    memory_limiter:
+      check_interval: 1s
+      limit_mib: 512
+
+  exporters:
+    {{- if .Values.telemetry.jaeger.enabled }}
+    {{- /* The dedicated jaeger exporter was removed from collector-contrib in
+         v0.86; Jaeger >=1.35 ingests OTLP natively, so export via OTLP. */}}
+    otlp/jaeger:
+      endpoint: {{ .Values.telemetry.jaeger.endpoint }}
+      tls:
+        insecure: {{ not .Values.telemetry.jaeger.tls.enabled }}
+    {{- end }}
+    {{- if .Values.telemetry.prometheus.enabled }}
+    prometheusremotewrite:
+      endpoint: {{ .Values.telemetry.prometheus.endpoint }}
+      {{- with .Values.telemetry.prometheus.auth }}
+      headers:
+        Authorization: {{ . | quote }}
+      {{- end }}
+    {{- end }}
+    {{- if .Values.telemetry.otlp.enabled }}
+    otlp:
+      endpoint: {{ .Values.telemetry.otlp.endpoint }}
+      tls:
+        insecure: {{ not .Values.telemetry.otlp.tls.enabled }}
+    {{- end }}
+    logging:
+      loglevel: info
+
+  extensions:
+    health_check:
+      endpoint: 0.0.0.0:13133
+    pprof:
+      endpoint: 0.0.0.0:1777
+    zpages:
+      endpoint: 0.0.0.0:55679
+
+  service:
+    extensions: [health_check, pprof, zpages]
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, batch]
+        exporters:
+          - logging
+          {{- if .Values.telemetry.jaeger.enabled }}
+          - otlp/jaeger
+          {{- end }}
+          {{- if .Values.telemetry.otlp.enabled }}
+          - otlp
+          {{- end }}
+      metrics:
+        receivers: [otlp]
+        processors: [memory_limiter, batch]
+        exporters:
+          - logging
+          {{- if .Values.telemetry.prometheus.enabled }}
+          - prometheusremotewrite
+          {{- end }}
+          {{- if .Values.telemetry.otlp.enabled }}
+          - otlp
+          {{- end }}
+      logs:
+        receivers: [otlp]
+        processors: [memory_limiter, batch]
+        exporters:
+          - logging
+          {{- if .Values.telemetry.otlp.enabled }}
+          - otlp
+          {{- end }}
+{{- end }}
+
+{{/*
+The NVIDIA device plugin ConfigMap's data. The plugin pod hashes it, so a change rolls the pod.
+*/}}
+{{- define "sim.nvidiaDevicePlugin.configData" -}}
+config.yaml: |
+  version: v1
+  flags:
+    {{- if eq .Values.ollama.gpu.strategy "mig" }}
+    migStrategy: "single"
+    {{- else }}
+    migStrategy: "none"
+    {{- end }}
+    failOnInitError: false
+  plugin:
+    passDeviceSpecs: true
+    deviceListStrategy: envvar
+  {{- if eq .Values.ollama.gpu.strategy "time-slicing" }}
+  sharing:
+    timeSlicing:
+      resources:
+        - name: nvidia.com/gpu
+          replicas: {{ .Values.ollama.gpu.timeSlicingReplicas | default 5 }}
+  {{- end }}
 {{- end }}

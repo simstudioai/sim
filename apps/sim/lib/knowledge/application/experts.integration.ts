@@ -174,8 +174,8 @@ beforeAll(async () => {
   await db
     .insert(peopleDirectoryEntry)
     .values([
-      entry(billingLead, 'Billing Lead', 'Payments'),
-      entry(billingDev, 'Pat Developer', 'Platform'),
+      { ...entry(billingLead, 'Billing Lead', 'Payments'), managerExternalId: billingLead },
+      { ...entry(billingDev, 'Pat Developer', 'Platform'), managerExternalId: billingLead },
       entry(namesake, 'Sam Same', 'Payments'),
       { ...entry(generateId(), 'Sam Same', 'Design') },
     ])
@@ -247,6 +247,19 @@ it('ranks people by their contributions across sources, with profiles and eviden
   ])
   expect(result.coverage).toBe('partial')
   expect(result).not.toHaveProperty('retrieval')
+})
+
+it('names each expert’s direct manager, but never a person as their own', async () => {
+  const result = await search()
+  const [lead, dev] = result.experts
+  expect(dev).toMatchObject({
+    personId: billingDev,
+    manager: 'Billing Lead',
+    managerPersonId: billingLead,
+    managerEmail: email(billingLead),
+  })
+  expect(lead).not.toHaveProperty('manager')
+  expect(lead).not.toHaveProperty('managerPersonId')
 })
 
 it('limits the sources it asks to connect to the source filter', async () => {

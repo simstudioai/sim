@@ -1,5 +1,6 @@
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import {
   AttachmentDownloadBudget,
   readAttachmentJson,
@@ -50,7 +51,7 @@ export async function downloadAttachments(
   const fetchImpl =
     options.fetchImpl ?? ((url: string, init: RequestInit) => outboundFetch(url, init))
   const attachments: OutlookAttachment[] = []
-  const path = `https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(messageId)}/attachments`
+  const path = microsoftGraphUrl(`/v1.0/me/messages/${encodeURIComponent(messageId)}/attachments`)
   const handleError = (error: unknown, attachment?: OutlookDownloadAttachmentMetadata) => {
     if (options.keepPartialOnLimit && isPayloadSizeLimitError(error)) {
       budget.signal?.throwIfAborted()
@@ -174,11 +175,13 @@ export const outlookReadTool: ToolConfig<OutlookReadParams, OutlookReadResponse>
 
       // If folder is provided, read from that specific folder
       if (params.folder) {
-        return `https://graph.microsoft.com/v1.0/me/mailFolders/${safeUrlPathSegment(params.folder, 'folder', { allowSeparators: true })}/messages?$top=${maxResults}&$orderby=createdDateTime desc`
+        return microsoftGraphUrl(
+          `/v1.0/me/mailFolders/${safeUrlPathSegment(params.folder, 'folder', { allowSeparators: true })}/messages?$top=${maxResults}&$orderby=createdDateTime desc`
+        )
       }
 
       // Otherwise fetch from all messages (default behavior)
-      return `https://graph.microsoft.com/v1.0/me/messages?$top=${maxResults}&$orderby=createdDateTime desc`
+      return microsoftGraphUrl(`/v1.0/me/messages?$top=${maxResults}&$orderby=createdDateTime desc`)
     },
     method: 'GET',
     headers: (params) => {

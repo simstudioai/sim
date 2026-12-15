@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftTeamsReplyParams,
   MicrosoftTeamsWriteResponse,
@@ -83,7 +84,9 @@ export const replyToMessageTool: ToolConfig<
       const teamId = safeUrlPathSegment(params.teamId, 'Team ID')
       const channelId = safeUrlPathSegment(params.channelId, 'Channel ID')
       const messageId = safeUrlPathSegment(params.messageId, 'Message ID')
-      return `https://graph.microsoft.com/v1.0/teams/${teamId}/channels/${channelId}/messages/${messageId}/replies`
+      return microsoftGraphUrl(
+        `/v1.0/teams/${teamId}/channels/${channelId}/messages/${messageId}/replies`
+      )
     },
     method: 'POST',
     headers: (params) => {
