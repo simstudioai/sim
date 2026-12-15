@@ -5,11 +5,20 @@
  * in a body) has nothing to store as. When the const holds only literals and its name binds
  * nothing else in the file, each read of it compiles exactly as the literal written there would,
  * and the declaration itself is dropped: the stored workflow is the one the file means, and the
- * printed source writes the value at each use. Any other value declaration is left for the
- * compile to refuse with its usual hint.
+ * printed source writes the value at each use. A read inside a template's `${}` is written there
+ * only when the template can splice the value as text, and refused otherwise. Any other value
+ * declaration is left for the compile to refuse with its usual hint.
  */
 
-import type { Comment, Expression, File, Node, Statement } from '@babel/types'
+import type {
+  Comment,
+  Expression,
+  File,
+  Identifier,
+  Node,
+  Statement,
+  StringLiteral,
+} from '@babel/types'
 import { utf8ByteLengthRange } from '@sim/utils/paste'
 import {
   boundNames,
@@ -133,17 +142,28 @@ function copyOf<T>(value: T): T {
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copyOf(item)])) as T
 }
 
+/** A string literal holding `value`, spanning `at`. */
+function stringAt(value: string, at: Node): StringLiteral {
+  return { type: 'StringLiteral', value, start: at.start, end: at.end, loc: at.loc }
+}
+
+/**
+ * Whether a template's `${}` takes `value` as text, as the template compile does: a string, a
+ * backtick string, or a number written without a sign.
+ */
+function isSpliceable(value: Expression): boolean {
+  return (
+    value.type === 'StringLiteral' ||
+    value.type === 'TemplateLiteral' ||
+    value.type === 'NumericLiteral'
+  )
+}
+
 /** A copy of `value` for one use: inside a template's `${}`, a backtick string becomes a string. */
 function useOf(value: Expression, inTemplate: boolean): Expression {
   const copy = copyOf(value)
   if (!inTemplate || copy.type !== 'TemplateLiteral') return copy
-  return {
-    type: 'StringLiteral',
-    value: literalText(copy) ?? '',
-    start: copy.start,
-    end: copy.end,
-    loc: copy.loc,
-  }
+  return stringAt(literalText(copy) ?? '', copy)
 }
 
 /**
@@ -185,6 +205,12 @@ function scan(ast: File): { counts: Map<string, number>; tags: Set<string>; cand
   return { counts, tags, candidates }
 }
 
+/** A declaration {@link inlineLiteralConsts} removed, with the statement before it in its body. */
+interface RemovedConst {
+  statement: Statement
+  previous: Statement | null
+}
+
 /**
  * Replaces every read of an inlinable literal const with its value and removes the declaration,
  * in place. A const is inlinable when every declarator of its `const` statement binds one name to
@@ -193,17 +219,20 @@ function scan(ast: File): { counts: Map<string, number>; tags: Set<string>; cand
  *
  * With its values written in place, `text` (what `ast` was parsed from) may be at most `maxBytes`
  * of UTF-8: a const read many times, or one that reads another, cannot turn a small file into an
- * unbounded one. Returns the read past that limit (`over`; the walk stops there) and the
- * declarations removed, whose comments lose their place.
+ * unbounded one. Returns the read past that limit (`over`; the walk stops there), the
+ * declarations removed, whose comments may lose their place, and the reads inside a template's
+ * `${}` of a value it cannot splice (`unspliced`), each replaced by its name as text so that only
+ * {@link reportUnsplicedReads} refuses it.
  */
 export function inlineLiteralConsts(
   ast: File,
   text: string,
   maxBytes: number
-): { over: Node | null; removed: Statement[] } {
-  const removed: Statement[] = []
+): { over: Node | null; removed: RemovedConst[]; unspliced: Identifier[] } {
+  const removed: RemovedConst[] = []
+  const unspliced: Identifier[] = []
   const { counts, tags, candidates } = scan(ast)
-  if (!candidates) return { over: null, removed }
+  if (!candidates) return { over: null, removed, unspliced }
   const bytesOf = (node: Node) => utf8ByteLengthRange(text, node.start ?? 0, node.end ?? 0)
   let room = maxBytes - utf8ByteLengthRange(text)
   // The values written at least once: the first copy takes the declaration's place in the size.
@@ -223,16 +252,17 @@ export function inlineLiteralConsts(
     return values
   }
 
-  const visit = (node: Node, scope: ReadonlyMap<string, Expression>) => {
+  // `quasi`: whether `node` is a tagged template's text, whose `${}` the template compile reads.
+  const visit = (node: Node, scope: ReadonlyMap<string, Expression>, quasi = false) => {
     if (over) return
     let inner = scope
     if (node.type === 'Program' || node.type === 'BlockStatement') {
       const own = new Map<string, Expression>()
-      const kept = node.body.filter((statement) => {
+      const kept = node.body.filter((statement, index, body) => {
         const values = inlinable(statement, node.type === 'BlockStatement')
         if (values === null) return true
         for (const [name, value] of values) own.set(name, value)
-        removed.push(statement)
+        removed.push({ statement, previous: body[index - 1] ?? null })
         return false
       })
       if (own.size > 0) {
@@ -250,7 +280,13 @@ export function inlineLiteralConsts(
           ? inner.get(child.name)
           : undefined
       if (child.type !== 'Identifier' || !value) {
-        visit(child, inner)
+        visit(child, inner, node.type === 'TaggedTemplateExpression' && key === 'quasi')
+        continue
+      }
+      const inTemplate = quasi && key === 'expressions'
+      if (inTemplate && !isSpliceable(value)) {
+        unspliced.push(child)
+        replace(stringAt(child.name, child))
         continue
       }
       // A shorthand property's name stays, as its key.
@@ -262,7 +298,7 @@ export function inlineLiteralConsts(
         return
       }
       if (node.type === 'ObjectProperty') node.shorthand = false
-      const use = useOf(value, node.type === 'TemplateLiteral' && key === 'expressions')
+      const use = useOf(value, inTemplate)
       replace(use)
       // A value may read another inlined const; never its own name, which would not end.
       expanding.add(child.name)
@@ -271,31 +307,62 @@ export function inlineLiteralConsts(
     }
   }
   visit(ast.program, new Map())
-  return { over, removed }
+  return { over, removed, unspliced }
 }
 
 /**
- * Warns on each comment a removed declaration carried, above it, on its line or inside its value:
- * with the declaration gone, the comment moves to the nearest anchor on the next print.
+ * Refuses each read of a const inside a template's `${}` whose value the template cannot splice
+ * as text. A read copied with the const that holds it is reported once, where it is written.
+ */
+export function reportUnsplicedReads(
+  file: string,
+  reporter: Reporter,
+  reads: readonly Identifier[]
+): void {
+  const reported = new Set<number | null | undefined>()
+  for (const read of reads) {
+    if (reported.has(read.start)) continue
+    reported.add(read.start)
+    reporter.report(
+      'E_UNSUPPORTED_SYNTAX',
+      `${read.name} holds a value a template's \${} cannot take: only a string or an unsigned number is spliced as text.`,
+      { file, start: read.start ?? 0, end: read.end ?? 0 },
+      { hint: "Write the value into the template's text." }
+    )
+  }
+}
+
+/**
+ * Warns on each comment that was on a removed declaration as the comment collector places one:
+ * inside its value, after it on its last line, or above it with no statement ending on the
+ * comment's line. With the declaration gone, such a comment moves to the nearest anchor on the next
+ * print. Babel also attaches the comments around a declaration that sit on its neighbours (one
+ * after the statement above, on its line; one on its own line below): those stay put.
  */
 export function reportRemovedComments(
   file: string,
   reporter: Reporter,
   comments: readonly Comment[],
-  removed: readonly Statement[]
+  removed: readonly RemovedConst[]
 ): void {
   if (removed.length === 0) return
-  const attached = new Set(
-    removed.flatMap((statement) =>
-      [...(statement.leadingComments ?? []), ...(statement.trailingComments ?? [])].map(
-        (comment) => comment.start
-      )
-    )
-  )
+  const lineOf = (offset: number | null | undefined) =>
+    reporter.span({ file, start: offset ?? 0, end: offset ?? 0 }).line
+  const carried = new Set<number | null | undefined>()
+  for (const { statement, previous } of removed) {
+    const previousEnd = previous === null ? null : lineOf(previous.end)
+    for (const comment of statement.leadingComments ?? []) {
+      if (lineOf(comment.start) !== previousEnd) carried.add(comment.start)
+    }
+    const end = lineOf(statement.end)
+    for (const comment of statement.trailingComments ?? []) {
+      if (lineOf(comment.start) === end) carried.add(comment.start)
+    }
+  }
   // Removed declarations never overlap and comments come in source order, so one forward pass
   // over both finds the declaration around each comment.
   const ranges = removed
-    .map((statement) => ({ start: statement.start ?? 0, end: statement.end ?? 0 }))
+    .map(({ statement }) => ({ start: statement.start ?? 0, end: statement.end ?? 0 }))
     .sort((a, b) => a.start - b.start)
   let next = 0
   for (const comment of comments) {
@@ -303,7 +370,7 @@ export function reportRemovedComments(
     const end = comment.end ?? start
     while (next < ranges.length && ranges[next].end < end) next++
     const inside = next < ranges.length && ranges[next].start <= start
-    if (!inside && !attached.has(comment.start)) continue
+    if (!inside && !carried.has(comment.start)) continue
     reporter.report(
       'W_COMMENT_MOVED',
       'This comment was on a const written where it is read; it moves to the nearest anchor on the next print.',

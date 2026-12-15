@@ -53,14 +53,19 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
   dotted catalog path: `agent`, `slack.sendMessage`, `table.insertRow`, `trigger.gmail.poller`,
   `legacy.<path>` for hidden legacy versions. An unknown path is `E_UNKNOWN_BUILDER` with a
   did-you-mean.
-- A `const` holding only literals (a string, a backtick string with no `${}`, a number, a boolean,
-  `null`, an SDK template with no `${}`, or arrays and objects of those; `as const`, `satisfies T` and a `: T` annotation are ignored),
-  whose name binds nothing else in the file, compiles as that value written at each read of it
-  (inside a template, a string is spliced as text), and the declaration is dropped: the printed
-  source writes the value there; a comment on the declaration moves to the nearest anchor
-  (`W_COMMENT_MOVED`). In a body (not at the top level, which sees no block), an SDK
-  template may also read outputs (`` const ask = t`Answer ${start.question}` ``). Any other value
-  const is `E_UNSUPPORTED_SYNTAX`, and each read of it `E_UNKNOWN_IDENTIFIER`.
+- A `const` holding only literals compiles as that value written at each read of it, and the
+  declaration is dropped: the printed source writes the value there. A literal is a string, a
+  number (`-1` too), a boolean, `null`, a backtick string or SDK template (`t`, `js`, `py`, `sh`,
+  `json`, `md`, aliases too) with no `${}`, or arrays and objects of those (plain keys, no
+  spread); `as const`, `satisfies T` and a `: T` annotation are ignored. In a body (not at the top
+  level, which sees no block), an SDK template's `${}` may also read outputs
+  (`` const ask = t`Answer ${start.question}` ``). Every declarator of the statement must qualify,
+  and its name must be bound nowhere else in the file (no other declaration, param or import, in
+  any scope). Inside a template's `${}`, only a const holding a string, backtick string or
+  unsigned number is spliced, as text; a read of any other there is `E_UNSUPPORTED_SYNTAX` at the
+  read. A comment on its own line above the declaration, after it on its last line, or inside it
+  moves to the nearest anchor (`W_COMMENT_MOVED`). Any other value const is
+  `E_UNSUPPORTED_SYNTAX`, and each read of it `E_UNKNOWN_IDENTIFIER`.
 - `block(type, 'Name', params?, meta?)` writes any type: unknown, legacy, custom, or a block that
   does not fit a builder. With a catalog type, params are checked against its fields; without one,
   they are kept verbatim.
