@@ -2,7 +2,11 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { truncate } from '@sim/utils/string'
 import { EMAIL_SETUP, JOBS_SETUP, STORAGE_SETUP } from '../capability-config'
-import { promptCapabilitySetup, stageCapabilitySetupTransition } from '../capability-setup'
+import {
+  type EnvCapabilitySetupTransition,
+  promptCapabilitySetup,
+  stageCapabilitySetupTransition,
+} from '../capability-setup'
 import { resolveDatabase } from '../db'
 import { type Detection, exposedManagedContainers, LOOPBACK_HOST } from '../detect'
 import {
@@ -105,6 +109,7 @@ export async function runDevMode(
   const simAfter = readEnvFile('sim')
   const values: Record<string, string> = {}
   const remove = new Set<string>()
+  let realtimeAuth: EnvCapabilitySetupTransition | null = null
   // Before the key is minted: a half-set override mints against one environment
   // and validates against the other, and warning afterwards is too late — the
   // bad key is already stored, and the next run offers to keep it.
@@ -136,17 +141,29 @@ export async function runDevMode(
       })
       stageCapabilitySetupTransition(stagedVars, values, remove, transition)
     }
-    Object.assign(values, await promptSignInProviders(stagedVars, APP_URL))
+    stageCapabilitySetupTransition(
+      stagedVars,
+      values,
+      remove,
+      await promptSignInProviders(stagedVars, APP_URL)
+    )
     const security = await promptSecurity(simAfter.vars)
-    Object.assign(values, security.sim)
-    if (Object.keys(security.mirrorToRealtime).length > 0) {
-      writeEnvValues('realtime', security.mirrorToRealtime)
-    }
-    Object.assign(values, await promptUnlocks(simAfter.vars))
+    stageCapabilitySetupTransition(stagedVars, values, remove, security.sim)
+    realtimeAuth = security.realtime
+    stageCapabilitySetupTransition(stagedVars, values, remove, await promptUnlocks(simAfter.vars))
   }
   for (const key of Object.keys(values)) remove.delete(key)
+  // Realtime must never be looser than the app: it turns auth back on before the app's file is
+  // written, and off only after it, so a run stopped between the two writes stays safe.
+  const realtimeTightens = realtimeAuth?.remove.includes('DISABLE_AUTH') ?? false
+  if (realtimeAuth && realtimeTightens) {
+    reconcileEnvValues('realtime', realtimeAuth.remove, realtimeAuth.values)
+  }
   if (remove.size > 0 || Object.keys(values).length > 0) {
     reconcileEnvValues('sim', [...remove], values)
+  }
+  if (realtimeAuth && !realtimeTightens) {
+    reconcileEnvValues('realtime', realtimeAuth.remove, realtimeAuth.values)
   }
 
   let script = 'dev:full'

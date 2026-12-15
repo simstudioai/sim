@@ -3,7 +3,6 @@
  */
 import {
   authOAuthUtilsMock,
-  authOAuthUtilsMockFns,
   createMockRequest,
   dbChainMockFns,
   queueTableRows,
@@ -20,8 +19,8 @@ import {
 } from '@sim/testing/mocks/workspace-context.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGetCredentialOwner } = vi.hoisted(() => ({
-  mockGetCredentialOwner: vi.fn(),
+const { mockGetCredentialAccessToken } = vi.hoisted(() => ({
+  mockGetCredentialAccessToken: vi.fn(),
 }))
 const { mockLoadWorkspaceApplicationContext } = workspaceContextMockFns
 
@@ -30,8 +29,32 @@ vi.mock('@/lib/oauth/credential-service', () => authOAuthUtilsMock)
 vi.mock('@/lib/core/network/config.server', () => networkConfigMock)
 vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 vi.mock('@/lib/webhooks/provider-subscription-utils', () => ({
-  getCredentialOwner: mockGetCredentialOwner,
+  getCredentialAccessToken: mockGetCredentialAccessToken,
   getNotificationUrl: vi.fn(() => 'https://sim.test/api/webhooks/trigger/hook-1'),
+}))
+vi.mock('@/lib/webhooks/env-resolver', () => ({
+  resolveBackgroundWebhookEnv: vi.fn(async () => ({
+    AIRTABLE_TABLE: 'tblRESOLVEDTABLE1',
+    TEAMS_CHAT: '19:resolved-chat',
+  })),
+  resolveWebhookRecordProviderConfig: vi.fn(
+    async (
+      record: { providerConfig: Record<string, unknown> },
+      _userId: string,
+      _workspaceId: string | undefined,
+      { envVars }: { envVars: Record<string, string> }
+    ) => ({
+      ...record,
+      providerConfig: Object.fromEntries(
+        Object.entries(record.providerConfig).map(([key, value]) => [
+          key,
+          typeof value === 'string'
+            ? value.replace(/\{\{(\w+)\}\}/g, (_, name) => envVars[name])
+            : value,
+        ])
+      ),
+    })
+  ),
 }))
 
 import { GET } from './route'
@@ -84,8 +107,7 @@ describe('Teams subscription renewal route (fire-and-forget)', () => {
           workspaceOrganizationId: 'org-1',
         })
       )
-      mockGetCredentialOwner.mockResolvedValue({ accountId: 'account-1', userId: 'user-1' })
-      authOAuthUtilsMockFns.mockRefreshAccessTokenIfNeeded.mockResolvedValue('graph-token')
+      mockGetCredentialAccessToken.mockResolvedValue('graph-token')
       vi.stubGlobal(
         'fetch',
         vi.fn(async (url: string) => {
@@ -122,6 +144,123 @@ describe('Teams subscription renewal route (fire-and-forget)', () => {
       expect(graphCalls[0]).toEqual({
         url: 'https://graph.microsoft.com/v1.0/subscriptions/subscription-1',
         organizationId: 'org-1',
+      })
+    })
+
+    it('recreates an expired Teams subscription with its {{VAR}} chat ID resolved', async () => {
+      const bodies: string[] = []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (_url: string, init?: RequestInit) => {
+          if (init?.method === 'PATCH') return new Response(JSON.stringify({}), { status: 404 })
+          bodies.push(String(init?.body))
+          return new Response(
+            JSON.stringify({ id: 'subscription-2', expirationDateTime: '2030-01-01T00:00:00Z' })
+          )
+        })
+      )
+      queueTableRows(schemaMock.webhook, [
+        {
+          workspaceId: 'workspace-1',
+          userId: 'user-1',
+          webhook: {
+            id: 'hook-1',
+            providerConfig: {
+              triggerId: 'microsoftteams_chat_subscription',
+              subscriptionExpiration: new Date(Date.now() + 60_000).toISOString(),
+              credentialId: 'credential-1',
+              externalSubscriptionId: 'subscription-1',
+              chatId: '{{TEAMS_CHAT}}',
+            },
+          },
+        },
+      ])
+
+      await GET(createRequest(), { params: Promise.resolve({}) })
+
+      await vi.waitFor(() => expect(bodies).toHaveLength(1))
+      expect(JSON.parse(bodies[0]).resource).toBe('/chats/19:resolved-chat/messages')
+    })
+
+    it("checks every Airtable webhook each run through its workspace organization's route", async () => {
+      const airtableRow = (id: string, subscriptionExpiration?: string) => ({
+        workspaceId: 'workspace-1',
+        userId: 'user-1',
+        webhook: {
+          id,
+          provider: 'airtable',
+          path: id,
+          providerConfig: {
+            baseId: 'appAAAAAAAAAAAAAA',
+            tableId: 'tblAAAAAAAAAAAAAA',
+            externalId: `ach${id.toUpperCase().padEnd(14, 'X')}`,
+            credentialId: 'credential-1',
+            subscriptionExpiration,
+          },
+        },
+      })
+      queueTableRows(schemaMock.webhook, [
+        airtableRow('legacy'),
+        airtableRow('fresh', new Date(Date.now() + 6 * 24 * 60 * 60 * 1000).toISOString()),
+      ])
+
+      const response = await GET(createRequest(), { params: Promise.resolve({}) })
+      expect(response.status).toBe(202)
+
+      await vi.waitFor(() => expect(graphCalls).toHaveLength(2))
+      expect(graphCalls).toEqual([
+        {
+          url: 'https://api.airtable.com/v0/bases/appAAAAAAAAAAAAAA/webhooks',
+          organizationId: 'org-1',
+        },
+        {
+          url: 'https://api.airtable.com/v0/bases/appAAAAAAAAAAAAAA/webhooks',
+          organizationId: 'org-1',
+        },
+      ])
+    })
+
+    it('recreates a lapsed Airtable webhook with its {{VAR}} table ID resolved', async () => {
+      const createBodies: unknown[] = []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, init?: RequestInit) => {
+          if (url.endsWith('/webhooks') && !init?.method) {
+            return new Response(JSON.stringify({ webhooks: [] }))
+          }
+          if (init?.method === 'POST') {
+            createBodies.push(JSON.parse(String(init.body)))
+            return new Response(
+              JSON.stringify({ id: 'achNEWNEWNEWNEWNE', macSecretBase64: 'c2s=' })
+            )
+          }
+          return new Response('{}')
+        })
+      )
+      dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'hook-1' }])
+      queueTableRows(schemaMock.webhook, [
+        {
+          workspaceId: 'workspace-1',
+          userId: 'user-1',
+          webhook: {
+            id: 'hook-1',
+            provider: 'airtable',
+            path: 'hook-1',
+            providerConfig: {
+              baseId: 'appAAAAAAAAAAAAAA',
+              tableId: '{{AIRTABLE_TABLE}}',
+              externalId: 'achOLDOLDOLDOLDOL',
+              credentialId: 'credential-1',
+            },
+          },
+        },
+      ])
+
+      await GET(createRequest(), { params: Promise.resolve({}) })
+
+      await vi.waitFor(() => expect(createBodies).toHaveLength(1))
+      expect(createBodies[0]).toMatchObject({
+        specification: { options: { filters: { recordChangeScope: 'tblRESOLVEDTABLE1' } } },
       })
     })
   })

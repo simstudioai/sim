@@ -537,6 +537,179 @@
       }
     },
     "/api/v2/workspaces/{workspaceId}/members/{userId}": {
+      "put": {
+        "operationId": "setWorkspaceMember",
+        "summary": "Set workspace member",
+        "description": "Give a member of the workspace’s organization exactly this workspace role, without an invitation or email. Answers `201` when it adds them and `200` when they already had access, changing the role if it differs; repeating the call changes nothing and records no audit entry. Requires organization Owner or Admin access, or an organization API key with `workspace-members:write`; a workspace Admin who is not an organization Admin is refused. The person must already belong to the organization; anyone else is Not found. Organization Admins already hold Admin through their organization role, so setting them to Admin changes nothing and a lower role is refused. The workspace owner and billing account keep Admin, and the last explicit Admin cannot be lowered. Access managed by an identity provider’s group mapping cannot be changed here. Member workspaces return `409`, and retired workspaces are read-only. When access is added or changed, the person’s pending invitations stop granting this workspace. `context` is stored with the audit record. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "workspaces.members.set",
+        "x-oauth-scope": "api:write",
+        "tags": ["Workspaces"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "description": "Workspace to grant access to.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Workspace to grant access to."
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "User identifier of a member of the workspace's organization, as returned by List organization members.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "User identifier of a member of the workspace's organization, as returned by List organization members."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The workspace role to grant and the request it fulfils.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkspaceMemberBody"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "role": "write",
+                    "context": {
+                      "externalRef": "REQ-4821",
+                      "reason": "Joining the finance analytics project",
+                      "approvedBy": "jane.doe@example.com",
+                      "evidence": ["https://example.com/requests/4821"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The member with their workspace role: `201` when access was added, `200` when they already had access.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetWorkspaceMemberResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "userId": "user-123",
+                        "email": "jane@example.com",
+                        "name": "Jane Smith",
+                        "image": null,
+                        "role": "write",
+                        "isExternal": false,
+                        "joinedAt": "2026-01-15T10:30:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The member with their workspace role: `201` when access was added, `200` when they already had access.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetWorkspaceMemberResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "userId": "user-123",
+                        "email": "jane@example.com",
+                        "name": "Jane Smith",
+                        "image": null,
+                        "role": "write",
+                        "isExternal": false,
+                        "joinedAt": "2026-01-15T10:30:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
       "patch": {
         "operationId": "updateWorkspaceMember",
         "summary": "Update workspace member",
@@ -670,7 +843,7 @@
       "delete": {
         "operationId": "removeWorkspaceMember",
         "summary": "Remove workspace member",
-        "description": "Remove a member’s workspace access, or leave the workspace by naming yourself. Removing someone else requires workspace Admin access; any member may leave. The last Admin cannot leave, organization Admins hold access through their organization role and cannot be removed here, and the workspace billing account cannot be removed until billing is reassigned. Removing the workspace owner transfers ownership to the billing account. When this was the member’s last workspace in its organization, their organization membership and seat are removed too and all of their sessions end, since this endpoint is called with an API key or OAuth token rather than from a signed-in browser session. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Remove a member’s workspace access, or leave the workspace by naming yourself. Removing someone else requires workspace Admin access, or an organization API key with `workspace-members:write` for the organization’s workspaces; any member may leave. The last explicit Admin cannot leave or be removed, organization Admins hold access through their organization role and cannot be removed here, the workspace billing account cannot be removed until billing is reassigned, and a member workspace’s member cannot be removed from it (`409`). Removing the workspace owner transfers ownership to the billing account. `context` is stored with the audit record. When this was the member’s last workspace in its organization, their organization membership and seat are removed too and all of their sessions end, since this endpoint is called with an API key or OAuth token rather than from a signed-in browser session. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "workspaces.members.remove",
         "x-oauth-scope": "api:write",
         "tags": ["Workspaces"],
@@ -708,6 +881,28 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "description": "Optional: the request this removal fulfils. The body may be omitted.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveWorkspaceMemberBody"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "context": {
+                      "externalRef": "REQ-4822",
+                      "reason": "Left the project"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Acknowledgement that workspace access was removed.",
@@ -756,6 +951,12 @@
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -13384,7 +13585,7 @@
       "get": {
         "operationId": "getOrganizationMemberUsageLimit",
         "summary": "Get organization member credit limit",
-        "description": "Read a person’s credit cap and credits consumed in the organization billing period. Hosted deployments only. The `userId` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. Null means no per-person cap, while organization limits still apply. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Read a person’s credit cap and credits consumed in the organization billing period. Hosted deployments only. The `userId` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. Null means no per-person cap, while organization limits still apply. Requires organization Admin access, or an organization API key with `usage:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization_member_usage_limits.read",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -13607,7 +13808,7 @@
       "get": {
         "operationId": "getOrganizationUsageSummary",
         "summary": "Get organization usage summary",
-        "description": "Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization_usage.summary.read",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -13768,7 +13969,7 @@
       "get": {
         "operationId": "getOrganizationUsageBreakdown",
         "summary": "Get organization usage breakdown",
-        "description": "Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access and Usage Monitoring. `other` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns `413`; narrow the window or workspace. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring. `other` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns `413`; narrow the window or workspace. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization_usage.breakdown.read",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -13956,7 +14157,7 @@
       "get": {
         "operationId": "listOrganizationUsageEvents",
         "summary": "List organization usage events",
-        "description": "List usage events, including zero-cost activity. Requires organization Admin access and Usage Monitoring. Defaults to 30 days. Cursors retain the initial reporting window; keep filters and sort unchanged while paging. `sim-chat` covers both chat surfaces. Per-event rounding can yield `credits: 0` with `hasCost: true`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "List usage events, including zero-cost activity. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring. Defaults to 30 days. Cursors retain the initial reporting window; keep filters and sort unchanged while paging. `sim-chat` covers both chat surfaces. Per-event rounding can yield `credits: 0` with `hasCost: true`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization_usage.events.list",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -14168,7 +14369,7 @@
       "get": {
         "operationId": "discoverWorkspaceAccessRequests",
         "summary": "Discover workspace access requests",
-        "description": "Discover the acting user’s access to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires access to the workspace; external collaborators use their workspace grant. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Discover the access of the acting user, or with `forUserId` the named member, to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires access to the workspace; external collaborators use their workspace grant. Organization owners and Admins, and organization API keys with `access-requests:create`, can pass `forUserId` to see what one of the organization’s members can request. States and reasons are the member’s own, worded as the member sees them in Sim; a key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "access_requests.discover",
         "x-oauth-scope": "api:read",
         "tags": ["Access Requests"],
@@ -14230,11 +14431,22 @@
             "name": "state",
             "in": "query",
             "required": false,
-            "description": "Filter by the acting user’s current access. Requestable items can be submitted for review.",
+            "description": "Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.",
             "schema": {
-              "description": "Filter by the acting user’s current access. Requestable items can be submitted for review.",
+              "description": "Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.",
               "type": "string",
               "enum": ["allowed", "requestable", "unavailable"]
+            }
+          },
+          {
+            "name": "forUserId",
+            "in": "query",
+            "required": false,
+            "description": "User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.",
+            "schema": {
+              "description": "User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.",
+              "type": "string",
+              "minLength": 1
             }
           },
           {
@@ -14288,7 +14500,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A page of access targets and the acting user’s current access state.",
+            "description": "A page of access targets and the current access state of the acting user, or of the member named by `forUserId`.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -14487,7 +14699,9 @@
                             "id": "user-123",
                             "name": "Alex Example",
                             "email": "alex@example.com"
-                          }
+                          },
+                          "filedBy": null,
+                          "context": null
                         }
                       ],
                       "nextCursor": null
@@ -14526,7 +14740,7 @@
       "post": {
         "operationId": "createWorkspaceAccessRequest",
         "summary": "Create workspace access request",
-        "description": "Request access using a target from Discover workspace access requests. Requires access to an organization-owned workspace with requests enabled; external collaborators use their workspace grant. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Request access using a target from Discover workspace access requests. Requires access to an organization-owned workspace with requests enabled; external collaborators use their workspace grant. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "access_requests.create",
         "x-oauth-scope": "api:write",
         "tags": ["Access Requests"],
@@ -14554,7 +14768,7 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "A discovered access target and an optional reason for the request.",
+          "description": "A discovered access target, an optional reason, and, when filing for a member, `requesterUserId` and `context`.",
           "content": {
             "application/json": {
               "schema": {
@@ -14570,6 +14784,22 @@
                     },
                     "reason": "Maintain team data"
                   }
+                },
+                "example2": {
+                  "summary": "Request example 2",
+                  "value": {
+                    "target": {
+                      "kind": "feature",
+                      "configKey": "hideTablesTab"
+                    },
+                    "reason": "Maintain team data",
+                    "requesterUserId": "user-123",
+                    "context": {
+                      "externalRef": "REQ-4821",
+                      "approvedBy": "jane.doe@example.com",
+                      "evidence": ["https://example.com/requests/4821"]
+                    }
+                  }
                 }
               }
             }
@@ -14577,7 +14807,7 @@
         },
         "responses": {
           "200": {
-            "description": "The new request, matching pending request, or existing request closed because access became available.",
+            "description": "The request: `201` when a new one was filed, `200` for the member’s matching pending request (returned unchanged, without this call’s `context`) or an existing request closed because access became available.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -14617,7 +14847,60 @@
                           "id": "user-123",
                           "name": "Alex Example",
                           "email": "alex@example.com"
-                        }
+                        },
+                        "filedBy": null,
+                        "context": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The request: `201` when a new one was filed, `200` for the member’s matching pending request (returned unchanged, without this call’s `context`) or an existing request closed because access became available.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateWorkspaceAccessRequestResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "request-123",
+                        "organizationId": "org-123",
+                        "workspaceId": "workspace-123",
+                        "target": {
+                          "kind": "feature",
+                          "configKey": "hideTablesTab"
+                        },
+                        "targetLabel": "Tables",
+                        "reason": "Maintain team data",
+                        "status": "pending",
+                        "decisionReason": null,
+                        "createdAt": "2026-06-01T09:00:00.000Z",
+                        "decidedAt": null,
+                        "groupName": "Engineering",
+                        "requester": {
+                          "id": "user-123",
+                          "name": "Alex Example",
+                          "email": "alex@example.com"
+                        },
+                        "filedBy": null,
+                        "context": null
                       }
                     }
                   }
@@ -14742,7 +15025,9 @@
                           "id": "user-123",
                           "name": "Alex Example",
                           "email": "alex@example.com"
-                        }
+                        },
+                        "filedBy": null,
+                        "context": null
                       }
                     }
                   }
@@ -14781,7 +15066,7 @@
       "get": {
         "operationId": "discoverOrganizationAccessRequests",
         "summary": "Discover organization access requests",
-        "description": "Discover the acting user’s access to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires organization membership. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Discover the access of the acting user, or with `forUserId` the named member, to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires organization membership. Organization owners and Admins, and organization API keys with `access-requests:create`, can pass `forUserId` to see what one of the organization’s members can request. States and reasons are the member’s own, worded as the member sees them in Sim; a key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "access_requests.discover",
         "x-oauth-scope": "api:read",
         "tags": ["Access Requests"],
@@ -14842,11 +15127,22 @@
             "name": "state",
             "in": "query",
             "required": false,
-            "description": "Filter by the acting user’s current access. Requestable items can be submitted for review.",
+            "description": "Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.",
             "schema": {
-              "description": "Filter by the acting user’s current access. Requestable items can be submitted for review.",
+              "description": "Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.",
               "type": "string",
               "enum": ["allowed", "requestable", "unavailable"]
+            }
+          },
+          {
+            "name": "forUserId",
+            "in": "query",
+            "required": false,
+            "description": "User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.",
+            "schema": {
+              "description": "User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.",
+              "type": "string",
+              "minLength": 1
             }
           },
           {
@@ -14900,7 +15196,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A page of access targets and the acting user’s current access state.",
+            "description": "A page of access targets and the current access state of the acting user, or of the member named by `forUserId`.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -15098,7 +15394,9 @@
                             "id": "user-123",
                             "name": "Alex Example",
                             "email": "alex@example.com"
-                          }
+                          },
+                          "filedBy": null,
+                          "context": null
                         }
                       ],
                       "nextCursor": null
@@ -15139,7 +15437,7 @@
       "post": {
         "operationId": "createOrganizationAccessRequest",
         "summary": "Create organization access request",
-        "description": "Request access using a target from Discover organization access requests. Requires organization membership and requests enabled. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Request access using a target from Discover organization access requests. Requires organization membership and requests enabled. Each requester can have 100 pending requests and submit 100 in 24 hours within the organization. Matching pending requests are reused; an existing request may be closed if access is already available. Permission approvals change the governing group for all affected members. Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "access_requests.create",
         "x-oauth-scope": "api:write",
         "tags": ["Access Requests"],
@@ -15166,7 +15464,7 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "A discovered access target and an optional reason for the request.",
+          "description": "A discovered access target, an optional reason, and, when filing for a member, `requesterUserId` and `context`.",
           "content": {
             "application/json": {
               "schema": {
@@ -15182,6 +15480,22 @@
                     },
                     "reason": "Maintain team data"
                   }
+                },
+                "example2": {
+                  "summary": "Request example 2",
+                  "value": {
+                    "target": {
+                      "kind": "feature",
+                      "configKey": "hideTablesTab"
+                    },
+                    "reason": "Maintain team data",
+                    "requesterUserId": "user-123",
+                    "context": {
+                      "externalRef": "REQ-4821",
+                      "approvedBy": "jane.doe@example.com",
+                      "evidence": ["https://example.com/requests/4821"]
+                    }
+                  }
                 }
               }
             }
@@ -15189,7 +15503,7 @@
         },
         "responses": {
           "200": {
-            "description": "The new request, matching pending request, or existing request closed because access became available.",
+            "description": "The request: `201` when a new one was filed, `200` for the member’s matching pending request (returned unchanged, without this call’s `context`) or an existing request closed because access became available.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -15229,7 +15543,60 @@
                           "id": "user-123",
                           "name": "Alex Example",
                           "email": "alex@example.com"
-                        }
+                        },
+                        "filedBy": null,
+                        "context": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The request: `201` when a new one was filed, `200` for the member’s matching pending request (returned unchanged, without this call’s `context`) or an existing request closed because access became available.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateOrganizationAccessRequestResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "id": "request-123",
+                        "organizationId": "org-123",
+                        "workspaceId": null,
+                        "target": {
+                          "kind": "feature",
+                          "configKey": "hideTablesTab"
+                        },
+                        "targetLabel": "Tables",
+                        "reason": "Maintain team data",
+                        "status": "pending",
+                        "decisionReason": null,
+                        "createdAt": "2026-06-01T09:00:00.000Z",
+                        "decidedAt": null,
+                        "groupName": "Engineering",
+                        "requester": {
+                          "id": "user-123",
+                          "name": "Alex Example",
+                          "email": "alex@example.com"
+                        },
+                        "filedBy": null,
+                        "context": null
                       }
                     }
                   }
@@ -15272,7 +15639,7 @@
       "get": {
         "operationId": "listOrganizationAccessRequests",
         "summary": "List organization access requests",
-        "description": "List requests across the organization for administrator review. Includes requests from organization members and external workspace collaborators; history remains available while requests are disabled. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "List requests across the organization for administrator review. Includes requests from organization members and external workspace collaborators; history remains available while requests are disabled. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "access_requests.list_organization",
         "x-oauth-scope": "api:read",
         "tags": ["Access Requests"],
@@ -15411,7 +15778,9 @@
                             "id": "user-123",
                             "name": "Alex Example",
                             "email": "alex@example.com"
-                          }
+                          },
+                          "filedBy": null,
+                          "context": null
                         }
                       ],
                       "nextCursor": null
@@ -15531,7 +15900,9 @@
                           "id": "user-123",
                           "name": "Alex Example",
                           "email": "alex@example.com"
-                        }
+                        },
+                        "filedBy": null,
+                        "context": null
                       }
                     }
                   }
@@ -15570,7 +15941,7 @@
       "get": {
         "operationId": "previewOrganizationAccessRequest",
         "summary": "Preview organization access request",
-        "description": "Preview the current permission changes, affected group and audience, or member credit cap. Review `canApply`, `changes`, `impact`, and `fingerprint` before resolving. Permission changes affect the entire governing group, not only the requester. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Preview the current permission changes, affected group and audience, or member credit cap. Review `canApply`, `changes`, `impact`, and `fingerprint` before resolving. Permission changes affect the entire governing group, not only the requester. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "access_requests.preview",
         "x-oauth-scope": "api:read",
         "tags": ["Access Requests"],
@@ -15651,7 +16022,9 @@
                             "id": "user-123",
                             "name": "Alex Example",
                             "email": "alex@example.com"
-                          }
+                          },
+                          "filedBy": null,
+                          "context": null
                         },
                         "group": {
                           "id": "group-123",
@@ -15714,7 +16087,7 @@
       "post": {
         "operationId": "resolveOrganizationAccessRequest",
         "summary": "Resolve organization access request",
-        "description": "Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Credit requests also require a higher `newLimitCredits`. Already resolved requests are returned unchanged. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Credit requests also require a higher `newLimitCredits`. Already resolved requests are returned unchanged. Requires organization Admin access, or an organization API key with `access-requests:review`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "access_requests.resolve",
         "x-oauth-scope": "api:write",
         "tags": ["Access Requests"],
@@ -15813,7 +16186,9 @@
                           "id": "user-123",
                           "name": "Alex Example",
                           "email": "alex@example.com"
-                        }
+                        },
+                        "filedBy": null,
+                        "context": null
                       }
                     }
                   }
@@ -16868,6 +17243,90 @@
           }
         ]
       },
+      "SetWorkspaceMemberResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2WorkspaceMember"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Set workspace member response",
+        "description": "The member with their workspace role.",
+        "examples": [
+          {
+            "data": {
+              "userId": "user-123",
+              "email": "jane@example.com",
+              "name": "Jane Smith",
+              "image": null,
+              "role": "write",
+              "isExternal": false,
+              "joinedAt": "2026-01-15T10:30:00.000Z"
+            }
+          }
+        ]
+      },
+      "SetWorkspaceMemberBody": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": ["admin", "write", "read"],
+            "description": "Workspace role to grant. The workspace owner and the workspace billing account keep Admin."
+          },
+          "context": {
+            "type": "object",
+            "properties": {
+              "externalRef": {
+                "description": "Your reference for the request this fulfils, such as an approval or ticket identifier. Stored with the audit record.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "reason": {
+                "description": "Why the access is changing. Stored with the audit record.",
+                "type": "string",
+                "maxLength": 2000
+              },
+              "approvedBy": {
+                "description": "Who approved the request, as your system names them. Stored with the audit record.",
+                "type": "string",
+                "maxLength": 320
+              },
+              "evidence": {
+                "description": "Links or notes supporting the request. Stored with the audit record.",
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "additionalProperties": false,
+            "description": "The request this change fulfils, stored with the audit record. Every field is optional."
+          }
+        },
+        "required": ["role"],
+        "additionalProperties": false,
+        "title": "Set workspace member body",
+        "description": "The workspace role to grant and the request it fulfils.",
+        "examples": [
+          {
+            "role": "write",
+            "context": {
+              "externalRef": "REQ-4821",
+              "reason": "Joining the finance analytics project",
+              "approvedBy": "jane.doe@example.com",
+              "evidence": ["https://example.com/requests/4821"]
+            }
+          }
+        ]
+      },
       "UpdateWorkspaceMemberResponse": {
         "type": "object",
         "properties": {
@@ -16956,6 +17415,56 @@
             }
           }
         ]
+      },
+      "RemoveWorkspaceMemberBody": {
+        "default": {},
+        "title": "Remove workspace member body",
+        "description": "Optional: the request this removal fulfils. The body may be omitted.",
+        "examples": [
+          {
+            "context": {
+              "externalRef": "REQ-4822",
+              "reason": "Left the project"
+            }
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "context": {
+            "type": "object",
+            "properties": {
+              "externalRef": {
+                "description": "Your reference for the request this fulfils, such as an approval or ticket identifier. Stored with the audit record.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "reason": {
+                "description": "Why the access is changing. Stored with the audit record.",
+                "type": "string",
+                "maxLength": 2000
+              },
+              "approvedBy": {
+                "description": "Who approved the request, as your system names them. Stored with the audit record.",
+                "type": "string",
+                "maxLength": 320
+              },
+              "evidence": {
+                "description": "Links or notes supporting the request. Stored with the audit record.",
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "additionalProperties": false,
+            "description": "The request this change fulfils, stored with the audit record. Every field is optional."
+          }
+        },
+        "additionalProperties": false
       },
       "V2McpServer": {
         "type": "object",
@@ -30356,7 +30865,7 @@
         "required": ["data", "nextCursor"],
         "additionalProperties": false,
         "title": "Discover workspace access requests response",
-        "description": "A page of access targets and the acting user’s current access state.",
+        "description": "A page of access targets and the current access state of the acting user, or of the member named by `forUserId`.",
         "examples": [
           {
             "data": [
@@ -30689,7 +31198,75 @@
             },
             "required": ["id", "name", "email"],
             "additionalProperties": false,
-            "description": "User who submitted the request."
+            "description": "User the request is for."
+          },
+          "filedBy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["user", "organization_api_key"],
+                    "description": "Whether an organization owner or admin, or an organization API key, filed it."
+                  },
+                  "id": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "User or organization API key identifier; null once it has been deleted."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Name of the user or key when the request was filed."
+                  }
+                },
+                "required": ["kind", "id", "name"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who filed the request for the requester; null when the requester filed it."
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "externalRef": {
+                    "description": "The filer’s reference for the request.",
+                    "type": "string"
+                  },
+                  "reason": {
+                    "description": "Why the filer filed the request.",
+                    "type": "string"
+                  },
+                  "approvedBy": {
+                    "description": "Who approved the request, as the filer names them.",
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "description": "Links or notes supporting the request.",
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The request context the filer recorded; null when none was given."
           }
         },
         "required": [
@@ -30704,7 +31281,9 @@
           "createdAt",
           "decidedAt",
           "groupName",
-          "requester"
+          "requester",
+          "filedBy",
+          "context"
         ],
         "additionalProperties": false
       },
@@ -30756,7 +31335,9 @@
                   "id": "user-123",
                   "name": "Alex Example",
                   "email": "alex@example.com"
-                }
+                },
+                "filedBy": null,
+                "context": null
               }
             ],
             "nextCursor": null
@@ -30796,7 +31377,9 @@
                 "id": "user-123",
                 "name": "Alex Example",
                 "email": "alex@example.com"
-              }
+              },
+              "filedBy": null,
+              "context": null
             }
           }
         ]
@@ -31006,15 +31589,53 @@
           },
           "reason": {
             "default": "",
-            "description": "Why the acting user needs this access.",
+            "description": "Why the requester needs this access. Shown to reviewers.",
             "type": "string",
             "maxLength": 1000
+          },
+          "requesterUserId": {
+            "description": "User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.",
+            "type": "string",
+            "minLength": 1
+          },
+          "context": {
+            "type": "object",
+            "properties": {
+              "externalRef": {
+                "description": "Your reference for the request, such as an approval or ticket identifier.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "reason": {
+                "description": "Why your system filed the request. Stored with the request and its audit record.",
+                "type": "string",
+                "maxLength": 2000
+              },
+              "approvedBy": {
+                "description": "Who approved the request, as your system names them. Stored with the audit record.",
+                "type": "string",
+                "maxLength": 320
+              },
+              "evidence": {
+                "description": "Links or notes supporting the request. Stored with the audit record.",
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "additionalProperties": false,
+            "description": "Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`."
           }
         },
         "required": ["target"],
         "additionalProperties": false,
         "title": "Create workspace access request body",
-        "description": "A discovered access target and an optional reason for the request.",
+        "description": "A discovered access target, an optional reason, and, when filing for a member, `requesterUserId` and `context`.",
         "examples": [
           {
             "target": {
@@ -31022,6 +31643,19 @@
               "configKey": "hideTablesTab"
             },
             "reason": "Maintain team data"
+          },
+          {
+            "target": {
+              "kind": "feature",
+              "configKey": "hideTablesTab"
+            },
+            "reason": "Maintain team data",
+            "requesterUserId": "user-123",
+            "context": {
+              "externalRef": "REQ-4821",
+              "approvedBy": "jane.doe@example.com",
+              "evidence": ["https://example.com/requests/4821"]
+            }
           }
         ]
       },
@@ -31058,7 +31692,9 @@
                 "id": "user-123",
                 "name": "Alex Example",
                 "email": "alex@example.com"
-              }
+              },
+              "filedBy": null,
+              "context": null
             }
           }
         ]
@@ -31088,7 +31724,7 @@
         "required": ["data", "nextCursor"],
         "additionalProperties": false,
         "title": "Discover organization access requests response",
-        "description": "A page of access targets and the acting user’s current access state.",
+        "description": "A page of access targets and the current access state of the acting user, or of the member named by `forUserId`.",
         "examples": [
           {
             "data": [
@@ -31155,7 +31791,9 @@
                   "id": "user-123",
                   "name": "Alex Example",
                   "email": "alex@example.com"
-                }
+                },
+                "filedBy": null,
+                "context": null
               }
             ],
             "nextCursor": null
@@ -31195,7 +31833,9 @@
                 "id": "user-123",
                 "name": "Alex Example",
                 "email": "alex@example.com"
-              }
+              },
+              "filedBy": null,
+              "context": null
             }
           }
         ]
@@ -31405,15 +32045,53 @@
           },
           "reason": {
             "default": "",
-            "description": "Why the acting user needs this access.",
+            "description": "Why the requester needs this access. Shown to reviewers.",
             "type": "string",
             "maxLength": 1000
+          },
+          "requesterUserId": {
+            "description": "User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.",
+            "type": "string",
+            "minLength": 1
+          },
+          "context": {
+            "type": "object",
+            "properties": {
+              "externalRef": {
+                "description": "Your reference for the request, such as an approval or ticket identifier.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "reason": {
+                "description": "Why your system filed the request. Stored with the request and its audit record.",
+                "type": "string",
+                "maxLength": 2000
+              },
+              "approvedBy": {
+                "description": "Who approved the request, as your system names them. Stored with the audit record.",
+                "type": "string",
+                "maxLength": 320
+              },
+              "evidence": {
+                "description": "Links or notes supporting the request. Stored with the audit record.",
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "additionalProperties": false,
+            "description": "Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`."
           }
         },
         "required": ["target"],
         "additionalProperties": false,
         "title": "Create organization access request body",
-        "description": "A discovered access target and an optional reason for the request.",
+        "description": "A discovered access target, an optional reason, and, when filing for a member, `requesterUserId` and `context`.",
         "examples": [
           {
             "target": {
@@ -31421,6 +32099,19 @@
               "configKey": "hideTablesTab"
             },
             "reason": "Maintain team data"
+          },
+          {
+            "target": {
+              "kind": "feature",
+              "configKey": "hideTablesTab"
+            },
+            "reason": "Maintain team data",
+            "requesterUserId": "user-123",
+            "context": {
+              "externalRef": "REQ-4821",
+              "approvedBy": "jane.doe@example.com",
+              "evidence": ["https://example.com/requests/4821"]
+            }
           }
         ]
       },
@@ -31457,7 +32148,9 @@
                 "id": "user-123",
                 "name": "Alex Example",
                 "email": "alex@example.com"
-              }
+              },
+              "filedBy": null,
+              "context": null
             }
           }
         ]
@@ -31510,7 +32203,9 @@
                   "id": "user-123",
                   "name": "Alex Example",
                   "email": "alex@example.com"
-                }
+                },
+                "filedBy": null,
+                "context": null
               }
             ],
             "nextCursor": null
@@ -31846,7 +32541,75 @@
                 },
                 "required": ["id", "name", "email"],
                 "additionalProperties": false,
-                "description": "User who submitted the request."
+                "description": "User the request is for."
+              },
+              "filedBy": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": ["user", "organization_api_key"],
+                        "description": "Whether an organization owner or admin, or an organization API key, filed it."
+                      },
+                      "id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "User or organization API key identifier; null once it has been deleted."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of the user or key when the request was filed."
+                      }
+                    },
+                    "required": ["kind", "id", "name"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Who filed the request for the requester; null when the requester filed it."
+              },
+              "context": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "externalRef": {
+                        "description": "The filer’s reference for the request.",
+                        "type": "string"
+                      },
+                      "reason": {
+                        "description": "Why the filer filed the request.",
+                        "type": "string"
+                      },
+                      "approvedBy": {
+                        "description": "Who approved the request, as the filer names them.",
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "description": "Links or notes supporting the request.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The request context the filer recorded; null when none was given."
               }
             },
             "required": [
@@ -31861,7 +32624,9 @@
               "createdAt",
               "decidedAt",
               "groupName",
-              "requester"
+              "requester",
+              "filedBy",
+              "context"
             ],
             "additionalProperties": false,
             "description": "Access request being reviewed."
@@ -32412,7 +33177,75 @@
                 },
                 "required": ["id", "name", "email"],
                 "additionalProperties": false,
-                "description": "User who submitted the request."
+                "description": "User the request is for."
+              },
+              "filedBy": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": ["user", "organization_api_key"],
+                        "description": "Whether an organization owner or admin, or an organization API key, filed it."
+                      },
+                      "id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "User or organization API key identifier; null once it has been deleted."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of the user or key when the request was filed."
+                      }
+                    },
+                    "required": ["kind", "id", "name"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Who filed the request for the requester; null when the requester filed it."
+              },
+              "context": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "externalRef": {
+                        "description": "The filer’s reference for the request.",
+                        "type": "string"
+                      },
+                      "reason": {
+                        "description": "Why the filer filed the request.",
+                        "type": "string"
+                      },
+                      "approvedBy": {
+                        "description": "Who approved the request, as the filer names them.",
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "description": "Links or notes supporting the request.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The request context the filer recorded; null when none was given."
               }
             },
             "required": [
@@ -32427,7 +33260,9 @@
               "createdAt",
               "decidedAt",
               "groupName",
-              "requester"
+              "requester",
+              "filedBy",
+              "context"
             ],
             "additionalProperties": false,
             "description": "Access request being reviewed."
@@ -32679,7 +33514,9 @@
                   "id": "user-123",
                   "name": "Alex Example",
                   "email": "alex@example.com"
-                }
+                },
+                "filedBy": null,
+                "context": null
               },
               "group": {
                 "id": "group-123",
@@ -32741,7 +33578,9 @@
                 "id": "user-123",
                 "name": "Alex Example",
                 "email": "alex@example.com"
-              }
+              },
+              "filedBy": null,
+              "context": null
             }
           }
         ]

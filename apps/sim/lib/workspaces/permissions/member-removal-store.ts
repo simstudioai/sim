@@ -6,113 +6,128 @@ import { removeUserFromOrganization } from '@/lib/billing/organizations/membersh
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { lockProjectsForResourceDepartureTx } from '@/lib/projects/resource-handoff'
 import { revokeWorkspaceAccessTx } from '@/lib/workspaces/access/workspace-access'
+import {
+  assertAnotherExplicitWorkspaceAdmin,
+  withWorkspacePermissionTransaction,
+} from '@/lib/workspaces/permissions/management-store'
+import type { WorkspaceMembershipActor } from '@/lib/workspaces/permissions/membership-store'
 import { isOrganizationAdminOrOwner } from '@/lib/workspaces/permissions/utils'
 import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
 
 const logger = createLogger('WorkspaceMemberRemoval')
 
-/** Removes workspace access and best-effort reconciles the remaining organization membership. */
+/**
+ * Removes workspace access and best-effort reconciles the remaining organization membership.
+ * Every guard reads under the workspace row lock, in the transaction that revokes, so two
+ * concurrent writers cannot each leave the other as the last explicit admin.
+ */
 export async function removeWorkspaceMemberRecord(
   workspaceId: string,
   userId: string,
-  actorId: string,
+  actor: WorkspaceMembershipActor,
   spareSessionId?: string
 ) {
-  const workspaceRow = await db
-    .select({
-      ownerId: workspace.ownerId,
-      billedAccountUserId: workspace.billedAccountUserId,
-      organizationId: workspace.organizationId,
-    })
-    .from(workspace)
-    .where(eq(workspace.id, workspaceId))
-    .limit(1)
+  const isSelf = actor.kind === 'user' && actor.userId === userId
 
-  if (!workspaceRow.length) {
-    throw new OrchestrationError('not_found', 'Workspace not found')
-  }
+  const { workspaceRow, userPermission, revocation } = await withWorkspacePermissionTransaction(
+    workspaceId,
+    async (tx) => {
+      /** Projects before the workspace row, the order `revokeWorkspaceAccessTx` takes them in. */
+      await lockProjectsForResourceDepartureTx(tx, [workspaceId])
+      const [workspaceRow] = await tx
+        .select({
+          ownerId: workspace.ownerId,
+          billedAccountUserId: workspace.billedAccountUserId,
+          organizationId: workspace.organizationId,
+          memberUserId: workspace.memberUserId,
+        })
+        .from(workspace)
+        .where(eq(workspace.id, workspaceId))
+        .for('update')
+        .limit(1)
 
-  const organizationId = workspaceRow[0].organizationId
+      /** The organization's authority holds only while the locked workspace is still its own. */
+      if (
+        !workspaceRow ||
+        (actor.kind === 'organization' && workspaceRow.organizationId !== actor.organizationId)
+      ) {
+        throw new OrchestrationError('not_found', 'Workspace not found')
+      }
 
-  const isSelf = userId === actorId
-
-  if (workspaceRow[0].billedAccountUserId === userId) {
-    throw new OrchestrationError(
-      'validation',
-      'Cannot remove the workspace billing account. Please reassign billing first.'
-    )
-  }
-
-  /**
-   * Organization admins hold workspace admin across the whole organization
-   * through `member.role`, not through a `permissions` row, so removal has
-   * nothing to revoke. Left to fall through, the two shapes failed in two
-   * different ways: with no row it answered "user not found in workspace"
-   * about someone listed as an Admin on the very screen the caller clicked
-   * from, and with a row it deleted a grant the derived one immediately
-   * replaced — while the seat reconciliation below counts rows only, so
-   * that no-op could still drop the admin's organization membership.
-   *
-   * Mirrored by `workspaceMemberRemovalLockReason` on the client, and by the
-   * same guard on `PATCH /api/workspaces/[id]/permissions`, which refuses to
-   * re-role an organization admin for the same reason.
-   */
-  if (organizationId && (await isOrganizationAdminOrOwner(userId, organizationId))) {
-    throw new OrchestrationError(
-      'validation',
-      isSelf
-        ? 'Organization admins are automatically workspace admins. Change your organization role to leave this workspace.'
-        : 'Organization admins are automatically workspace admins. Change their organization role to remove them from this workspace.'
-    )
-  }
-
-  /** Only an existing collaborator or the workspace owner can be removed. */
-  const userPermission = await db
-    .select()
-    .from(permissions)
-    .where(
-      and(
-        eq(permissions.userId, userId),
-        eq(permissions.entityType, 'workspace'),
-        eq(permissions.entityId, workspaceId)
-      )
-    )
-    .then((rows) => rows[0])
-
-  const isRemovingWorkspaceOwner = workspaceRow[0].ownerId === userId
-  const isOwnerOnlyRemoval = isRemovingWorkspaceOwner && !userPermission
-
-  if (!userPermission && !isOwnerOnlyRemoval) {
-    throw new OrchestrationError('not_found', 'User not found in workspace')
-  }
-
-  /** An owner removal transfers ownership to the protected billing account in the transaction. */
-
-  /** A non-owner admin cannot leave the workspace without another admin. */
-  if (isSelf && userPermission?.permissionType === 'admin' && !isRemovingWorkspaceOwner) {
-    const otherAdmins = await db
-      .select()
-      .from(permissions)
-      .where(
-        and(
-          eq(permissions.entityType, 'workspace'),
-          eq(permissions.entityId, workspaceId),
-          eq(permissions.permissionType, 'admin')
+      if (workspaceRow.billedAccountUserId === userId) {
+        throw new OrchestrationError(
+          'validation',
+          'Cannot remove the workspace billing account. Please reassign billing first.'
         )
-      )
-      .then((rows) => rows.filter((row) => row.userId !== actorId))
+      }
 
-    if (otherAdmins.length === 0) {
-      throw new OrchestrationError('validation', 'Cannot remove the last admin from a workspace')
+      /** A member workspace follows its member's organization membership; nobody else removes them. */
+      if (!isSelf && workspaceRow.memberUserId === userId) {
+        throw new OrchestrationError(
+          'conflict',
+          "A member workspace's member cannot be removed from it. Remove them from the organization instead."
+        )
+      }
+
+      /**
+       * Organization admins hold workspace admin across the whole organization
+       * through `member.role`, not through a `permissions` row, so removal has
+       * nothing to revoke. Left to fall through, the two shapes failed in two
+       * different ways: with no row it answered "user not found in workspace"
+       * about someone listed as an Admin on the very screen the caller clicked
+       * from, and with a row it deleted a grant the derived one immediately
+       * replaced — while the seat reconciliation below counts rows only, so
+       * that no-op could still drop the admin's organization membership.
+       *
+       * Mirrored by `workspaceMemberRemovalLockReason` on the client, and by the
+       * same guard on `PATCH /api/workspaces/[id]/permissions`, which refuses to
+       * re-role an organization admin for the same reason. The role is read under a
+       * shared lock, so a concurrent promotion waits for this removal or is seen by it.
+       */
+      if (
+        workspaceRow.organizationId &&
+        (await isOrganizationAdminOrOwner(userId, workspaceRow.organizationId, tx, 'share'))
+      ) {
+        throw new OrchestrationError(
+          'validation',
+          isSelf
+            ? 'Organization admins are automatically workspace admins. Change your organization role to leave this workspace.'
+            : 'Organization admins are automatically workspace admins. Change their organization role to remove them from this workspace.'
+        )
+      }
+
+      /** Only an existing collaborator or the workspace owner can be removed. */
+      const [userPermission] = await tx
+        .select({ permissionType: permissions.permissionType })
+        .from(permissions)
+        .where(
+          and(
+            eq(permissions.userId, userId),
+            eq(permissions.entityType, 'workspace'),
+            eq(permissions.entityId, workspaceId)
+          )
+        )
+        .for('update')
+        .limit(1)
+
+      const isRemovingWorkspaceOwner = workspaceRow.ownerId === userId
+      if (!userPermission && !isRemovingWorkspaceOwner) {
+        throw new OrchestrationError('not_found', 'User not found in workspace')
+      }
+
+      /** An owner removal hands the workspace to the billing account, which keeps Admin. */
+      if (userPermission?.permissionType === 'admin' && !isRemovingWorkspaceOwner) {
+        await assertAnotherExplicitWorkspaceAdmin(tx, workspaceId, [userId])
+      }
+
+      const revocation = await revokeWorkspaceAccessTx(tx, { workspaceId, userId })
+      if (!revocation.revoked) throw new WorkspaceBillingAccountRemovalError()
+      return { workspaceRow, userPermission, revocation }
     }
-  }
-
-  const revocation = await db.transaction(async (tx) => {
-    const result = await revokeWorkspaceAccessTx(tx, { workspaceId, userId })
-    if (!result.revoked) throw new WorkspaceBillingAccountRemovalError()
-    return result
-  })
+  )
+  const organizationId = workspaceRow.organizationId
   const { ownershipTransferred } = revocation
   deliverRunStops(revocation.stoppedRuns)
 
@@ -128,7 +143,7 @@ export async function removeWorkspaceMemberRecord(
 
   let reconciliationPending = false
   try {
-    if (organizationId && userId !== workspaceRow[0].billedAccountUserId) {
+    if (organizationId && userId !== workspaceRow.billedAccountUserId) {
       const [orgMembership] = await db
         .select({ id: member.id })
         .from(member)
@@ -162,7 +177,7 @@ export async function removeWorkspaceMemberRecord(
             seatReduction = await reconcileOrganizationSeats({
               organizationId,
               reason: 'member-removed',
-              actorId: actorId,
+              actorId: actor.kind === 'user' ? actor.userId : undefined,
             })
           } catch (seatError) {
             reconciliationPending = true

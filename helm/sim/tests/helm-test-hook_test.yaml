@@ -86,3 +86,85 @@ tests:
           path: spec.imagePullSecrets
           value:
             - name: test-registry
+
+  - it: test pods schedule like the cron pods (app.nodeSelector, top-level affinity and tolerations)
+    templates:
+      - tests/test-connection.yaml
+      - tests/test-self-check.yaml
+    set:
+      <<: *defaults
+      app.nodeSelector:
+        pool: sim
+      tolerations:
+        - key: dedicated
+          operator: Equal
+          value: sim
+          effect: NoSchedule
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: zone
+                    operator: In
+                    values: [a]
+    asserts:
+      - equal:
+          path: spec.nodeSelector
+          value:
+            pool: sim
+      - equal:
+          path: spec.tolerations[0].key
+          value: dedicated
+      - equal:
+          path: spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key
+          value: zone
+
+  - it: test pods set no scheduling fields by default
+    templates:
+      - tests/test-connection.yaml
+      - tests/test-self-check.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - notExists:
+          path: spec.nodeSelector
+      - notExists:
+          path: spec.tolerations
+      - notExists:
+          path: spec.affinity
+
+  - it: with app.enabled=false, probes only realtime and skips the self-check
+    templates:
+      - tests/test-connection.yaml
+      - tests/test-self-check.yaml
+    set:
+      <<: *defaults
+      app.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: tests/test-connection.yaml
+      - notMatchRegex:
+          path: spec.containers[0].command[2]
+          pattern: 't-sim-app:'
+        template: tests/test-connection.yaml
+      - matchRegex:
+          path: spec.containers[0].command[2]
+          pattern: 'probe "http://t-sim-realtime:3002/health"'
+        template: tests/test-connection.yaml
+      - hasDocuments:
+          count: 0
+        template: tests/test-self-check.yaml
+
+  - it: with app and realtime both disabled, renders no test pod
+    templates:
+      - tests/test-connection.yaml
+      - tests/test-self-check.yaml
+    set:
+      <<: *defaults
+      app.enabled: false
+      realtime.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

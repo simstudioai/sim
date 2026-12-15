@@ -1,5 +1,5 @@
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
-import { resetEnvFlagsMock } from '@sim/testing/mocks/env-flags.mock'
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -79,6 +79,21 @@ describe('DesktopAuthPage', () => {
     await expect(
       DesktopAuthPage(pageProps({ state: VALID_STATE, port: '54321', provider }))
     ).rejects.toThrow('NEXT_REDIRECT:/login?callbackUrl=')
+  })
+
+  it.each([
+    ['fills in the email the app was given', 'ana@acme.com', '&email=ana%40acme.com'],
+    ['drops an email that is not one', 'not an email', ''],
+  ])('sends a signed-out SSO sign-in to the SSO form and %s', async (_case, email, emailQuery) => {
+    setEnvFlags({ isSsoEnabled: true })
+    mockGetSession.mockResolvedValue(null)
+    await expect(
+      DesktopAuthPage(pageProps({ state: VALID_STATE, port: '54321', provider: 'sso', email }))
+    ).rejects.toMatchObject({
+      message: `NEXT_REDIRECT:/sso?callbackUrl=${encodeURIComponent(
+        `/desktop/auth?state=${VALID_STATE}&port=54321`
+      )}${emailQuery}`,
+    })
   })
 
   it('renders the confirm screen for a signed-in browser WITHOUT minting a token', async () => {

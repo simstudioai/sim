@@ -9,10 +9,17 @@ export const memberUsageLimitOperations = {
     contentDelivery: 'none',
     minimumRole: 'admin',
     capability: 'none',
-    principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'organization_delegated'],
+    principalKinds: [
+      'session',
+      'personal_api_key',
+      'oauth_access_token',
+      'organization_delegated',
+      'organization_api_key',
+    ],
     delegationAudience: 'sim:settings',
     delegatedServices: ['copilot'],
     oauthScope: 'api:read',
+    organizationApiKeyScope: 'usage:read',
   }),
   /**
    * permission-group-exempt: administrators set organization-funded credit caps independently of workspace capabilities.
