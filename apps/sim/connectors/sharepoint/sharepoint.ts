@@ -173,15 +173,15 @@ function graphGet(
   )
 }
 
+/** A DNS hostname such as `contoso.sharepoint.com`, the only form Graph's `/sites/{hostname}` takes. */
+const SITE_HOSTNAME_PATTERN =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i
+
 /**
  * Splits a SharePoint site URL into its hostname and server-relative site path,
  * e.g. "contoso.sharepoint.com/sites/hr" → { hostname, serverRelativePath: "/sites/hr" }.
  * A root site yields an empty server-relative path.
  */
-/** A DNS hostname such as `contoso.sharepoint.com`, the only form Graph's `/sites/{hostname}` takes. */
-const SITE_HOSTNAME_PATTERN =
-  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i
-
 function splitSiteUrl(siteUrl: string): { hostname: string; serverRelativePath: string } {
   const cleaned = siteUrl
     .trim()

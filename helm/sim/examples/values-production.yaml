@@ -201,11 +201,14 @@ podDisruptionBudget:
 # Network policies (restricts pod-to-pod communication for security)
 networkPolicy:
   enabled: true
-  # The telemetry collector below exports to in-cluster Prometheus (port 80) and Jaeger (4317);
-  # pods are otherwise limited to DNS and HTTPS. Narrow the selector to your monitoring namespace.
+  # The telemetry collector below exports to in-cluster Prometheus (port 80) and Jaeger (4317).
+  # These rules apply to the app and realtime pods too, so keep them scoped to the namespace
+  # that runs your monitoring stack (here `monitoring`).
   egress:
     - to:
-        - namespaceSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
       ports:
         - protocol: TCP
           port: 80
