@@ -585,15 +585,26 @@ export async function preprocessExecution(
     })
   } catch (error) {
     logger.error('Error reading workspace retirement', { requestId, error, workflowId })
-    return {
-      success: false,
-      error: {
-        message: 'Internal error while fetching workflow',
-        statusCode: 500,
-        retryable: isRetryableInfrastructureError(error),
-        cause: describeRetryableInfrastructureError(error),
-      },
+    const failure: PreprocessExecutionError = {
+      message: 'Internal error while fetching workflow',
+      statusCode: 500,
+      retryable: isRetryableInfrastructureError(error),
+      cause: describeRetryableInfrastructureError(error),
     }
+    if (!isFailureLogSuppressed(failure)) {
+      await recordPreprocessingError({
+        workflowId,
+        executionId,
+        triggerType,
+        requestId,
+        userId: userId || 'unknown',
+        workspaceId,
+        errorMessage: 'Internal error while fetching workflow',
+        loggingSession: providedLoggingSession,
+        triggerData,
+      })
+    }
+    return { success: false, error: failure }
   }
   if (workspaceRetired) {
     logger.info('Workflow is in a retired workspace; execution refused', { requestId, workflowId })

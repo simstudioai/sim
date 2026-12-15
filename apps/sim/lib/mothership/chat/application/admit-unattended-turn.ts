@@ -45,6 +45,7 @@ export const admitUnattendedTurn = defineAuthorizedChatUseCase({
   operation: defineWorkspaceOperation({
     id: 'mothership.chats.admit_unattended_turn',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'copilot.use',
     contentDelivery: 'none',

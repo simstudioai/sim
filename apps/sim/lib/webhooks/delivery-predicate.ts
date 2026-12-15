@@ -19,8 +19,8 @@ export function deliverableWebhookPredicate(
   policy: LegacyWebhookDeliveryPolicy = 'active_unarchived',
   options: {
     /**
-     * Push deliveries still resolve a retired workspace's webhooks: admission then refuses them
-     * with a code each provider's `acknowledgeAdmissionRejections` answers, as for a usage limit.
+     * Push deliveries still resolve a retired workspace's webhooks: admission refuses them with
+     * `WORKSPACE_RETIRED`, which the processor acknowledges after the provider's authentication.
      */
     includeRetiredWorkspaces?: boolean
   } = {}

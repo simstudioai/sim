@@ -542,19 +542,16 @@ async function runWorkflowAndWriteTerminal(
 
       /**
        * Nothing runs in a retired workspace, workflows and enrichments alike. The cell reverts to
-       * un-run rather than being marked failed, so it runs normally if the workspace is restored.
+       * un-run rather than being marked failed, so it can simply be run again after a restore.
        */
       if (await isWorkspaceRetired(workspaceId)) {
         logger.info('Workspace is retired; halting the cell', { tableId, rowId, groupId })
         const { updateRow } = await import('@/lib/table/rows/service')
+        /** Not swallowed: a failed clear retries the job rather than leaving the cell pending. */
         await updateRow(
           buildTableUsageLimitClear({ tableId, rowId, workspaceId, groupId, executionId }),
           table,
           requestId
-        ).catch((err) =>
-          logger.warn(`Failed to clear cell pre-stamp in a retired workspace`, {
-            error: toError(err).message,
-          })
         )
         if (dispatchId) {
           const { completeDispatchFromCell } = await import('@/lib/table/dispatcher')

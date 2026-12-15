@@ -16,8 +16,7 @@ export const dueJob = (now: Date) =>
     lte(workflowSchedule.nextRunAt, now),
     isNotNull(workflowSchedule.sourceUserId),
     isNotNull(workflowSchedule.sourceWorkspaceId),
-    isNotNull(workflowSchedule.sourceChatId),
-    workspaceNotRetired(workflowSchedule.sourceWorkspaceId)
+    isNotNull(workflowSchedule.sourceChatId)
   )
 
 interface ClaimedOccurrence {
@@ -55,7 +54,8 @@ export async function claimDueJobOccurrences(
         sourceWorkspaceId: workflowSchedule.sourceWorkspaceId,
       })
       .from(workflowSchedule)
-      .where(dueJob(now))
+      /** Retirement is checked at the claim, not in `dueJob`, so the lane's probe stays index-only. */
+      .where(and(dueJob(now), workspaceNotRetired(workflowSchedule.sourceWorkspaceId)))
       .orderBy(workflowSchedule.nextRunAt)
       .limit(limit)
       .for('update', { skipLocked: true })

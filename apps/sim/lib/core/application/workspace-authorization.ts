@@ -389,11 +389,15 @@ export async function requireCurrentHumanRole<C extends WorkspaceAuthorizationCo
 
 /**
  * Whether an operation changes anything. Most say so through a role stricter than `read`; a few
- * need only `read` (a member's own secrets or skills, a chat message) and declare `api:write`, the
- * marker read-only API keys go by.
+ * need only `read` and say so with `api:write`, the marker read-only API keys go by, or with
+ * `mutates` when they admit no OAuth.
  */
 function operationMutates(operation: WorkspaceOperation): boolean {
-  return operation.minimumRole !== 'read' || operation.oauthScope === 'api:write'
+  return (
+    operation.minimumRole !== 'read' ||
+    operation.oauthScope === 'api:write' ||
+    operation.mutates === true
+  )
 }
 
 /** For principals with no person to resolve a role for: a retired workspace refuses every write. */
