@@ -66,11 +66,14 @@ function reportFacts(report: PersonSummary & { department: string | null; report
   }
 }
 
-/** A person's directory profile, as `search_people` and `search_experts` describe them. */
+/**
+ * A person's directory profile, as `search_people` and `search_experts` describe them, with the
+ * direct manager the organization chart shows, so any profile answers "who is their manager".
+ */
 export function personFacts(
   person: DirectoryIdentity & Partial<Pick<PersonRecord, 'startDate' | 'timezone'>>
 ) {
-  const { department, location, startDate, timezone, slackUserId, slackTeamId } = person
+  const { department, location, startDate, timezone, slackUserId, slackTeamId, manager } = person
   return {
     ...summaryFacts(person),
     email: person.email,
@@ -79,6 +82,9 @@ export function personFacts(
     ...(startDate ? { startDate } : {}),
     ...(timezone ? { timezone } : {}),
     ...(slackUserId ? { slackUserId, slackTeamId } : {}),
+    ...(manager
+      ? { manager: manager.name, managerPersonId: manager.memberId, managerEmail: manager.email }
+      : {}),
   }
 }
 
@@ -148,13 +154,6 @@ export async function findDirectoryPeople({
   return {
     people: page.data.map((person) => ({
       ...personFacts(person),
-      ...(person.manager
-        ? {
-            manager: person.manager.name,
-            managerPersonId: person.manager.memberId,
-            managerEmail: person.manager.email,
-          }
-        : {}),
       totalDirectReports: person.reportCount ?? 0,
     })),
     ...(nextCursor ? { nextCursor } : {}),

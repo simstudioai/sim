@@ -132,10 +132,14 @@ export const ORGANIZATION_TOOL_CATALOG = {
     inputSchema: searchExpertsMcpSchema,
     modelInputPaths: ['query', 'source', 'startDate', 'endDate', 'department', 'location'],
     requires: 'person',
-    description: ({ surface }): string =>
-      surface === 'mcp'
-        ? SEARCH_EXPERTS_DESCRIPTION
-        : `${SEARCH_EXPERTS_DESCRIPTION.replace('items you can read', 'items the person running the workflow can read').replace('your own access', 'their own access').replace('read_document', nameOn(surface, 'read_document'))}${RUN_LOGS}`,
+    description: ({ surface, offers }): string => {
+      const reportingLine = offers('search_people')
+        ? ` For an expert’s full reporting line or direct reports, use ${nameOn(surface, 'search_people')} with their personId.`
+        : ''
+      return surface === 'mcp'
+        ? `${SEARCH_EXPERTS_DESCRIPTION}${reportingLine}`
+        : `${SEARCH_EXPERTS_DESCRIPTION.replace('items you can read', 'items the person running the workflow can read').replace('your own access', 'their own access').replace('read_document', nameOn(surface, 'read_document'))}${reportingLine}${RUN_LOGS}`
+    },
   },
   list_my_activity: {
     label: 'List My Activity',

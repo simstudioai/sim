@@ -68,6 +68,9 @@ export const searchExpertsServerTool: BaseServerTool = {
         success: true,
         message: [
           `Found ${data.experts.length} experts in the directory, highest score first.`,
+          data.experts.length
+            ? 'For an expert’s full reporting line or direct reports, call search_people with their personId.'
+            : '',
           data.otherContributors?.length
             ? `otherContributors lists ${data.otherContributors.length} more people the sources name who are not matched to the directory.`
             : '',
