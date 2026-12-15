@@ -44,6 +44,7 @@ import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/componen
 import { CredentialGroupProviderTile } from '@/ee/credential-groups/components/credential-group-provider-tile'
 import { DatabricksMcpConnectorModal } from '@/ee/credential-groups/components/databricks-mcp-connector-modal'
 import {
+  type OrganizationAccountProviderAddChoice,
   OrganizationAccountProviderCatalog,
   type OrganizationAccountProviderChoice,
 } from '@/ee/credential-groups/components/organization-account-provider-catalog'
@@ -114,14 +115,13 @@ export function OrganizationAccountProviders({
       }
     )
   }
-  const addProvider = (choice: OrganizationAccountProviderChoice) => {
+  const addProvider = (choice: OrganizationAccountProviderAddChoice) => {
     if (choice.kind === 'mcp') {
       if (choice.connectorId === 'databricks') {
         setCatalogOpen(false)
         setDatabricksOpen(true)
         return
       }
-      if (choice.connectorId === 'glean') return
       addMcp.mutate(
         { organizationId, connectorId: choice.connectorId },
         {

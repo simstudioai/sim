@@ -191,10 +191,9 @@ export function organizationAccountPolicyAllowsWorkspace(
   workspaceId: string,
   credentialType?: OrganizationCredentialType
 ): boolean {
-  const types = credentialType ? [credentialType] : WORKSPACE_GRANTABLE_CREDENTIAL_TYPES
-  return types.some(
+  return WORKSPACE_GRANTABLE_CREDENTIAL_TYPES.some(
     (type) =>
-      WORKSPACE_GRANTABLE_CREDENTIAL_TYPES.includes(type) &&
+      (!credentialType || type === credentialType) &&
       evaluateResourcePolicy({
         document,
         action: CREDENTIAL_GROUP_CREDENTIAL_USE_ACTION,

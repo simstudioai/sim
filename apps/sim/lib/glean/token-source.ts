@@ -8,6 +8,7 @@ import {
   InvalidGrantError,
   UnauthorizedClientError,
 } from '@modelcontextprotocol/sdk/server/auth/errors.js'
+import type { FetchLike } from '@modelcontextprotocol/sdk/shared/transport.js'
 import { db } from '@sim/db'
 import { credential, credentialGroup, credentialGroupEnrollment, mcpServers } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -112,10 +113,6 @@ export class GleanTokenRefreshConflictError extends Error {
 
 type OwnGleanGrant = Omit<ManagedMcpRuntimeCredential, 'workspaceId'>
 
-function organizationScope(owner: GleanTokenOwner): ResourceScope {
-  return { kind: 'organization', organizationId: owner.organizationId }
-}
-
 /**
  * Loads the caller's own Glean sign-in for an audience and nobody else's: the grant must hang off
  * an enrollment whose user is the caller, on the organization's live Glean registration. There is
@@ -126,7 +123,7 @@ export async function loadOwnGleanGrant(
   owner: GleanTokenOwner,
   audience: GleanTokenAudience
 ): Promise<OwnGleanGrant> {
-  const scope = organizationScope(owner)
+  const scope: ResourceScope = { kind: 'organization', organizationId: owner.organizationId }
   const [server] = await db
     .select({ id: mcpServers.id })
     .from(mcpServers)
@@ -189,14 +186,8 @@ function toToken(grant: OwnGleanGrant): GleanToken {
 }
 
 /** A token with no recorded deadline is used until Glean refuses it. */
-function isUsable(grant: OwnGleanGrant, now: number): boolean {
-  return !grant.accessTokenExpiresAt || grant.accessTokenExpiresAt.getTime() > now
-}
-
-function isFresh(grant: OwnGleanGrant, now: number): boolean {
-  return (
-    !grant.accessTokenExpiresAt || grant.accessTokenExpiresAt.getTime() - now > REFRESH_AHEAD_MS
-  )
+function isUsable(grant: OwnGleanGrant, at: number): boolean {
+  return !grant.accessTokenExpiresAt || grant.accessTokenExpiresAt.getTime() > at
 }
 
 function isGrantChanged(error: unknown): boolean {
@@ -208,13 +199,6 @@ interface HeldToken {
   accessToken: string
   /** Absent when Glean refused the token itself, which makes its recorded deadline meaningless. */
   expiresAt?: number | null
-}
-
-function heldToken(grant: OwnGleanGrant): HeldToken {
-  return {
-    accessToken: grant.tokens.access_token,
-    expiresAt: grant.accessTokenExpiresAt?.getTime() ?? null,
-  }
 }
 
 export function createGleanTokenSource(owner: GleanTokenOwner): GleanTokenSource {
@@ -248,8 +232,10 @@ export function createGleanTokenSource(owner: GleanTokenOwner): GleanTokenSource
 
         const provider = await createManagedMcpAuthProvider(current)
         // Without the hook nothing holds the token request to the tenant, so nothing is sent.
-        const addClientAuthentication = provider.addClientAuthentication
-        if (!addClientAuthentication) throw new GleanSignInRequiredError('not_registered')
+        const { addClientAuthentication } = provider
+        const clientInformation = await provider.clientInformation()
+        if (!addClientAuthentication || !clientInformation)
+          throw new GleanSignInRequiredError('not_registered')
         const markNeedsReauth = async (): Promise<OwnGleanGrant> => {
           // An uncoordinated refresh elsewhere may have just rotated this token and saved it.
           const latest = await loadOwnGleanGrant(owner, audience)
@@ -275,10 +261,12 @@ export function createGleanTokenSource(owner: GleanTokenOwner): GleanTokenSource
         if (!tokens?.refresh_token) return markNeedsReauth()
 
         const guardedFetch = createSsrfGuardedMcpFetch({ serverUrl: current.mcpServerUrl })
+        const tenantFetch: FetchLike = (url, init) =>
+          guardedFetch(url, { ...init, ...(signal ? { signal } : {}) })
         const discovered = await discoverOAuthServerInfo(current.mcpServerUrl, {
-          fetchFn: guardedFetch,
+          fetchFn: tenantFetch,
         })
-        const discoveredIssuer = String(discovered.authorizationServerUrl)
+        const discoveredIssuer = discovered.authorizationServerUrl
         // Compared by origin, which is what the registration is held to. While a tenant fails to
         // serve its resource metadata, discovery names the bare origin instead of the issuer.
         if (tokens.issuer && new URL(tokens.issuer).origin !== new URL(discoveredIssuer).origin) {
@@ -290,17 +278,8 @@ export function createGleanTokenSource(owner: GleanTokenOwner): GleanTokenSource
         const issuer = discovered.resourceMetadata?.authorization_servers?.length
           ? discoveredIssuer
           : (tokens.issuer ?? discoveredIssuer)
-        const clientInformation = await provider.clientInformation()
-        if (!clientInformation) throw new GleanSignInRequiredError('not_registered')
-        const selectedResource = await selectResourceURL(
-          current.mcpServerUrl,
-          provider,
-          discovered.resourceMetadata
-        )
-        const resource =
-          selectedResource && discovered.resourceMetadata && !provider.validateResourceURL
-            ? discovered.resourceMetadata.resource
-            : selectedResource
+        // Throws when the metadata names a resource other than this MCP server.
+        await selectResourceURL(current.mcpServerUrl, provider, discovered.resourceMetadata)
 
         signal?.throwIfAborted()
         let refreshed: Awaited<ReturnType<typeof refreshAuthorization>>
@@ -309,11 +288,9 @@ export function createGleanTokenSource(owner: GleanTokenOwner): GleanTokenSource
             metadata: discovered.authorizationServerMetadata,
             clientInformation,
             refreshToken: tokens.refresh_token,
-            resource,
+            resource: discovered.resourceMetadata?.resource,
             addClientAuthentication,
-            fetchFn: guardPinnedTokenResponses((url, init) =>
-              guardedFetch(url, { ...init, ...(signal ? { signal } : {}) })
-            ),
+            fetchFn: guardPinnedTokenResponses(provider, tenantFetch),
           })
         } catch (error) {
           if (error instanceof InvalidGrantError) return markNeedsReauth()
@@ -342,12 +319,15 @@ export function createGleanTokenSource(owner: GleanTokenOwner): GleanTokenSource
     async getToken(audience, signal) {
       signal?.throwIfAborted()
       const grant = await loadOwnGleanGrant(owner, audience)
-      const now = Date.now()
-      if (isFresh(grant, now)) return toToken(grant)
-      // Nothing can renew it, so it is used until its last moment and only then given up.
-      if (!grant.tokens.refresh_token && isUsable(grant, now)) return toToken(grant)
+      // A token nothing can renew is used until its last moment and only then given up.
+      const refreshAhead = grant.tokens.refresh_token ? REFRESH_AHEAD_MS : 0
+      if (isUsable(grant, Date.now() + refreshAhead)) return toToken(grant)
+      const held: HeldToken = {
+        accessToken: grant.tokens.access_token,
+        expiresAt: grant.accessTokenExpiresAt?.getTime() ?? null,
+      }
       try {
-        return toToken(await refresh(audience, grant.credentialId, heldToken(grant), signal))
+        return toToken(await refresh(audience, grant.credentialId, held, signal))
       } catch (error) {
         if (
           error instanceof GleanSignInRequiredError ||

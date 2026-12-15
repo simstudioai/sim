@@ -53,17 +53,7 @@ export class ManagedMcpOauthProvider implements OAuthClientProvider {
     this.currentTokens = tokens
     this.currentCodeVerifier = codeVerifier
     this.onSaveTokens = onSaveTokens
-    const origin = preregistered?.authorizationOrigin
-    if (preregistered && origin) {
-      this.addClientAuthentication = pinnedClientAuthentication({
-        ...preregistered,
-        authorizationOrigin: origin,
-      })
-    }
-  }
-
-  get isPinnedToAuthorizationOrigin(): boolean {
-    return Boolean(this.preregistered?.authorizationOrigin)
+    this.addClientAuthentication = pinnedClientAuthentication(preregistered)
   }
 
   /** Deployment registrations may restrict consent even when discovery advertises more tools. */
@@ -139,13 +129,11 @@ export class ManagedMcpOauthProvider implements OAuthClientProvider {
   }
 
   async redirectToAuthorization(authorizationUrl: URL): Promise<void> {
-    if (this.preregistered?.authorizationOrigin) {
-      assertPinnedOauthOrigin(
-        authorizationUrl,
-        this.preregistered.authorizationOrigin,
-        'authorization endpoint'
-      )
-    }
+    assertPinnedOauthOrigin(
+      authorizationUrl,
+      this.preregistered?.authorizationOrigin,
+      'authorization endpoint'
+    )
     throw new McpOauthRedirectRequired(authorizationUrl.toString())
   }
 

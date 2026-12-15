@@ -17,6 +17,7 @@ import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import {
   getManagedMcpConnector,
+  isCatalogManagedMcpConnector,
   type ManagedMcpConnectorId,
   requireManagedMcpConnectorUrl,
   type TenantRegisteredManagedMcpConnectorId,
@@ -243,9 +244,9 @@ export async function createManagedMcpConnector(
       'Zoom Search is not available for this organization',
       'forbidden'
     )
-  if (requested.connectorId === 'glean' && scope.kind !== 'organization')
+  if (!isCatalogManagedMcpConnector(requested.connectorId) && scope.kind !== 'organization')
     throw new ManagedMcpConnectorError(
-      'Glean can only be registered for an organization',
+      `${getManagedMcpConnector(requested.connectorId).name} can only be registered for an organization`,
       'validation'
     )
   const { input, url } =

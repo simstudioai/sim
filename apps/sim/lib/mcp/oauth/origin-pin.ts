@@ -11,7 +11,13 @@ export class McpOauthOriginPinError extends Error {
   }
 }
 
-export function assertPinnedOauthOrigin(url: string | URL, origin: string, step: string): void {
+/** Throws when the registration is pinned to an origin and `url` is not on it over https. */
+export function assertPinnedOauthOrigin(
+  url: string | URL,
+  origin: string | undefined,
+  step: string
+): void {
+  if (!origin) return
   const target = new URL(url)
   if (target.protocol !== 'https:' || target.origin !== origin) {
     throw new McpOauthOriginPinError(step)
@@ -22,17 +28,19 @@ interface PinnedClient {
   clientId: string
   clientSecret?: string
   tokenEndpointAuthMethod?: 'client_secret_basic' | 'client_secret_post'
-  authorizationOrigin: string
+  authorizationOrigin?: string
 }
 
 /**
  * The SDK calls this for every token request with the endpoint it is about to post to, on every
  * path that reaches the provider. Refusing here keeps the client secret, the authorization code
- * and the refresh token off any other origin, whatever the server's metadata names.
+ * and the refresh token off any other origin, whatever the server's metadata names. Undefined for a
+ * registration with no pinned origin, which keeps the SDK's own handling.
  */
 export function pinnedClientAuthentication(
-  client: PinnedClient
-): NonNullable<OAuthClientProvider['addClientAuthentication']> {
+  client: PinnedClient | undefined
+): OAuthClientProvider['addClientAuthentication'] {
+  if (!client?.authorizationOrigin) return undefined
   return (headers, params, url) => {
     assertPinnedOauthOrigin(url, client.authorizationOrigin, 'token endpoint')
     if (client.clientSecret && client.tokenEndpointAuthMethod === 'client_secret_basic') {
@@ -65,8 +73,9 @@ function oauthErrorCode(body: unknown): string {
 }
 
 /**
- * Wraps the fetch a pinned registration's token requests go through. Every other request passes
- * untouched: the SDK sends only token requests as a form.
+ * Wraps the fetch a provider's token requests go through, when its registration is pinned; only
+ * those providers define `addClientAuthentication`. Every other request passes untouched: the SDK
+ * sends only token requests as a form.
  *
  * A 5xx is an outage whatever its body says. The SDK picks its error class from the body alone, so
  * a 503 carrying `invalid_grant` would otherwise discard a working grant.
@@ -74,7 +83,11 @@ function oauthErrorCode(body: unknown): string {
  * Anything but a JSON success is reduced to its error code. The SDK quotes the body in its error's
  * message, which callers log, and a server can echo the client secret, the code or a token in it.
  */
-export function guardPinnedTokenResponses(fetchFn: FetchLike): FetchLike {
+export function guardPinnedTokenResponses(
+  provider: OAuthClientProvider | undefined,
+  fetchFn: FetchLike
+): FetchLike {
+  if (!provider?.addClientAuthentication) return fetchFn
   return async (url, init) => {
     const response = await fetchFn(url, init)
     if (!(init?.body instanceof URLSearchParams)) return response

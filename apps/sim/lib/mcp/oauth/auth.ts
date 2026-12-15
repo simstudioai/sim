@@ -6,14 +6,6 @@ import { createSsrfGuardedMcpFetch } from '@/lib/mcp/pinned-fetch'
 
 type McpAuthOptions = Parameters<typeof auth>[1]
 
-/** Whether the provider's registration may only authenticate at its own origin. */
-export function isPinnedOauthProvider(provider: OAuthClientProvider): boolean {
-  return (
-    (provider instanceof ManagedMcpOauthProvider || provider instanceof SimMcpOauthProvider) &&
-    provider.isPinnedToAuthorizationOrigin
-  )
-}
-
 /**
  * Wraps the MCP SDK's `auth()` and defaults `fetchFn` to the SSRF-guarded
  * fetch. Every URL touched during an MCP OAuth exchange — discovery,
@@ -34,6 +26,6 @@ export function mcpAuthGuarded(
     provider.authorizationScope
       ? { scope: provider.authorizationScope }
       : {}),
-    fetchFn: isPinnedOauthProvider(provider) ? guardPinnedTokenResponses(fetchFn) : fetchFn,
+    fetchFn: guardPinnedTokenResponses(provider, fetchFn),
   })
 }

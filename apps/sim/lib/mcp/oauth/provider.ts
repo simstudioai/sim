@@ -58,7 +58,9 @@ export interface PreregisteredClient {
   issuer?: string
   /**
    * The only origin the token and authorization endpoints may be on. Set for a registration
-   * whose authorization server is known to share its MCP server's host.
+   * whose authorization server is known to share its MCP server's host. It also reduces a token
+   * refusal to its error code, treats a 5xx as an outage, keeps the recorded scopes when a
+   * response omits them, and keeps a person's grant when the server refuses the client.
    */
   authorizationOrigin?: string
 }
@@ -123,21 +125,11 @@ export class SimMcpOauthProvider implements OAuthClientProvider {
     this.scope = preregistered?.scope ?? scope
     this.preregistered = preregistered
     this.preserveGrant = preserveGrant
-    const origin = preregistered?.authorizationOrigin
-    if (preregistered && origin) {
-      this.addClientAuthentication = pinnedClientAuthentication({
-        ...preregistered,
-        authorizationOrigin: origin,
-      })
-    }
+    this.addClientAuthentication = pinnedClientAuthentication(preregistered)
   }
 
   private assertMayChangeGrant(step: string): void {
     if (this.preserveGrant) throw new McpOauthGrantPreservedError(step)
-  }
-
-  get isPinnedToAuthorizationOrigin(): boolean {
-    return Boolean(this.preregistered?.authorizationOrigin)
   }
 
   /** Deployment registrations may restrict consent even when discovery advertises more tools. */
@@ -213,13 +205,11 @@ export class SimMcpOauthProvider implements OAuthClientProvider {
   }
 
   async redirectToAuthorization(authorizationUrl: URL): Promise<void> {
-    if (this.preregistered?.authorizationOrigin) {
-      assertPinnedOauthOrigin(
-        authorizationUrl,
-        this.preregistered.authorizationOrigin,
-        'authorization endpoint'
-      )
-    }
+    assertPinnedOauthOrigin(
+      authorizationUrl,
+      this.preregistered?.authorizationOrigin,
+      'authorization endpoint'
+    )
     throw new McpOauthRedirectRequired(authorizationUrl.toString())
   }
 

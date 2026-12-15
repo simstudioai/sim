@@ -19,6 +19,11 @@ interface ManagedMcpConnectorMetadata {
   name: string
   description: string
   bgColor?: string
+  /**
+   * Sign-ins serve the organization's import alone: registered for an organization from the
+   * import's settings, never offered in the catalog, and never grantable to a workspace.
+   */
+  importOnly?: true
 }
 
 interface FixedManagedMcpConnector extends ManagedMcpConnectorMetadata {
@@ -118,6 +123,7 @@ export const MANAGED_MCP_CONNECTORS = {
     id: 'glean',
     name: 'Glean',
     description: 'Let each person connect their own Glean account',
+    importOnly: true,
     oauthClientRegistration: 'preregistered',
   },
 } as const satisfies Record<ManagedMcpConnectorId, ManagedMcpConnector>
@@ -193,6 +199,24 @@ export function getManagedMcpConnector(connectorId: string): ManagedMcpConnector
     throw new Error(`Unsupported managed MCP connector: ${connectorId}`)
   }
   return MANAGED_MCP_CONNECTORS[connectorId]
+}
+
+type ImportOnlyManagedMcpConnectorId = {
+  [Id in ManagedMcpConnectorId]: (typeof MANAGED_MCP_CONNECTORS)[Id] extends { importOnly: true }
+    ? Id
+    : never
+}[ManagedMcpConnectorId]
+
+/** A connector the general catalog can add. */
+export type CatalogManagedMcpConnectorId = Exclude<
+  ManagedMcpConnectorId,
+  ImportOnlyManagedMcpConnectorId
+>
+
+export function isCatalogManagedMcpConnector(
+  connectorId: ManagedMcpConnectorId
+): connectorId is CatalogManagedMcpConnectorId {
+  return !getManagedMcpConnector(connectorId).importOnly
 }
 
 export function getManagedMcpConnectorBgColor(

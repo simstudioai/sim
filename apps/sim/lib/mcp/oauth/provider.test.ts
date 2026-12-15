@@ -1,5 +1,5 @@
 import { auth, refreshAuthorization } from '@modelcontextprotocol/sdk/client/auth.js'
-import { dbChainMockFns, encryptionMock, resetDbChainMock } from '@sim/testing'
+import { dbChainMockFns, encryptionMock, jsonResponse, resetDbChainMock } from '@sim/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
@@ -136,12 +136,10 @@ function tenant(endpoints: { authorize?: string; token?: string; answer?: () => 
       body: String(init?.body ?? ''),
       authorization: new Headers(init?.headers).get('authorization'),
     })
-    const json = (body: unknown) =>
-      new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
     if (url.includes('/.well-known/oauth-protected-resource'))
-      return json({ resource: TENANT_MCP, authorization_servers: [TENANT] })
+      return jsonResponse({ resource: TENANT_MCP, authorization_servers: [TENANT] })
     if (url.includes('/.well-known/'))
-      return json({
+      return jsonResponse({
         issuer: TENANT,
         authorization_endpoint: endpoints.authorize ?? `${TENANT}/oauth/authorize`,
         token_endpoint: endpoints.token ?? `${TENANT}/oauth/token`,
@@ -150,7 +148,7 @@ function tenant(endpoints: { authorize?: string; token?: string; answer?: () => 
       })
     return (
       endpoints.answer?.() ??
-      json({ access_token: 'issued', token_type: 'bearer', refresh_token: 'rotated' })
+      jsonResponse({ access_token: 'issued', token_type: 'bearer', refresh_token: 'rotated' })
     )
   }
   const posts = () => requests.filter((request) => request.method === 'POST')
@@ -294,11 +292,7 @@ describe('a registration pinned to its authorization origin', () => {
       async (error) => {
         const { provider, saves } = personalGrant()
         const server = tenant({
-          answer: () =>
-            new Response(JSON.stringify({ error }), {
-              status: 401,
-              headers: { 'content-type': 'application/json' },
-            }),
+          answer: () => jsonResponse({ error }, 401),
         })
         await expect(
           auth(provider, { serverUrl: TENANT_MCP, fetchFn: server.fetchFn })
@@ -311,11 +305,7 @@ describe('a registration pinned to its authorization origin', () => {
     it('survives a token endpoint outage whose body names a terminal OAuth error', async () => {
       const { provider, saves } = personalGrant()
       const server = tenant({
-        answer: () =>
-          new Response(JSON.stringify({ error: 'invalid_grant' }), {
-            status: 503,
-            headers: { 'content-type': 'application/json' },
-          }),
+        answer: () => jsonResponse({ error: 'invalid_grant' }, 503),
       })
       await expect(
         mcpAuthGuarded(provider, { serverUrl: TENANT_MCP, fetchFn: server.fetchFn })
