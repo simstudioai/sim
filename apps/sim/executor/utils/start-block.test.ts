@@ -704,25 +704,47 @@ describe('start-block utilities', () => {
         })
 
         expect(output.files).toEqual([resolvedFile])
+
+        const emptyNested = buildStartBlockOutput({
+          resolution,
+          workspaceId: WORKSPACE_ID,
+          workflowInput: { input: { files: '' }, files: [resolvedFile] },
+        })
+        expect(emptyNested.files).toBeUndefined()
       }
     )
 
-    it.concurrent(
-      'fails the run at start when a Files field receives a value that cannot be a file list',
-      () => {
-        const resolution = unifiedResolution([{ name: 'docs', type: 'file[]' }])
+    /**
+     * Parents also hand a child's Files field a workspace file id or a URL, which
+     * the child passes to a File block or a function. Those values are not file
+     * lists, so they reach the field as passed, as they did before JSON parsing,
+     * and a declared `files` field given one leaves the file channel empty.
+     */
+    it.concurrent('keeps a Files field value that is not a file list as passed', () => {
+      const resolution = unifiedResolution([
+        { name: 'docs', type: 'file[]' },
+        { name: 'files', type: 'file[]' },
+      ])
 
-        for (const docs of ['sample.txt', '42', '["sample.txt"]']) {
-          expect(() => buildStartBlockOutput({ resolution, workflowInput: { docs } })).toThrow(
-            StartInputValidationError
-          )
-        }
-        expect(() =>
-          buildStartBlockOutput({ resolution, workflowInput: { docs: 'sample.txt' } })
-        ).toThrow(
-          'Start block "block-start_trigger" field "docs" expects a list of files but received "sample.txt"'
-        )
+      for (const docs of ['wf_Yz5sBbEBqmAWQCcFaerLD', 'https://example.com/a.pdf', '42', '']) {
+        const output = buildStartBlockOutput({
+          resolution,
+          workspaceId: WORKSPACE_ID,
+          workflowInput: { docs, files: docs },
+        })
+        expect(output.docs).toBe(docs)
+        expect(output.files).toBeUndefined()
       }
-    )
+
+      for (const docs of ['["wf_a","wf_b"]', '[null]']) {
+        const listed = buildStartBlockOutput({
+          resolution,
+          workspaceId: WORKSPACE_ID,
+          workflowInput: { docs, files: docs },
+        })
+        expect(listed.docs).toBe(docs)
+        expect(listed.files).toBeUndefined()
+      }
+    })
   })
 })
