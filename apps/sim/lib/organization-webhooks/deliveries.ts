@@ -1,0 +1,398 @@
+import { db } from '@sim/db'
+import {
+  organizationWebhookDelivery,
+  organizationWebhookEndpoint,
+  organizationWebhookEvent,
+} from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
+import { toError } from '@sim/utils/errors'
+import { generateId } from '@sim/utils/id'
+import { backoffWithJitter } from '@sim/utils/retry'
+import { truncate } from '@sim/utils/string'
+import { and, arrayContains, eq, sql } from 'drizzle-orm'
+import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
+import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
+import { decryptSecret } from '@/lib/core/security/encryption'
+import {
+  secureFetchWithPinnedIP,
+  validateUrlWithDNS,
+} from '@/lib/core/security/input-validation.server'
+import type { DbOrTx } from '@/lib/db/types'
+import {
+  ORGANIZATION_WEBHOOK_DELIVER_EVENT,
+  ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+} from '@/lib/organization-webhooks/events'
+import { signOrganizationWebhookBody } from '@/lib/organization-webhooks/signing'
+
+const logger = createLogger('OrganizationWebhookDelivery')
+
+/** How long a delivery keeps retrying after it is created. */
+const DELIVERY_WINDOW_MS = 24 * 60 * 60_000
+/** How long an endpoint may keep failing before Sim turns it off. */
+const DISABLE_AFTER_FAILING_MS = 72 * 60 * 60_000
+/** Wait before each retry; the last repeats until the delivery window ends. */
+const RETRY_DELAYS_MS = [
+  60_000,
+  5 * 60_000,
+  15 * 60_000,
+  30 * 60_000,
+  60 * 60_000,
+  2 * 60 * 60_000,
+  4 * 60 * 60_000,
+]
+/** A backstop only: the delivery window ends every delivery long before this many attempts. */
+const DELIVER_MAX_ATTEMPTS = 50
+const ATTEMPT_TIMEOUT_MS = 10_000
+const MAX_RESPONSE_BYTES = 64 * 1024
+const MAX_ERROR_LENGTH = 500
+const USER_AGENT = 'Sim-Webhooks/1.0'
+
+type DeliveryExecutor = Pick<typeof db, 'insert' | 'update'>
+
+/** When a delivery created at `from` stops retrying. */
+export function deliveryWindowEnd(from: Date): Date {
+  return new Date(from.getTime() + DELIVERY_WINDOW_MS)
+}
+
+/** Queues the first attempt of a delivery, in the transaction that created it. */
+export async function enqueueDeliveryAttemptTx(
+  executor: DeliveryExecutor,
+  deliveryId: string
+): Promise<void> {
+  await enqueueOutboxEvent(
+    executor,
+    ORGANIZATION_WEBHOOK_DELIVER_EVENT,
+    { deliveryId },
+    { id: `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${deliveryId}`, maxAttempts: DELIVER_MAX_ATTEMPTS }
+  )
+}
+
+/**
+ * Cancels every pending delivery to an endpoint that is no longer active. Callers hold the
+ * endpoint row lock first, the same order the delivery handler takes them in.
+ */
+export async function cancelPendingDeliveriesTx(
+  executor: DeliveryExecutor,
+  endpointId: string,
+  now: Date
+): Promise<void> {
+  await executor
+    .update(organizationWebhookDelivery)
+    .set({ status: 'cancelled', nextAttemptAt: null, completedAt: now })
+    .where(
+      and(
+        eq(organizationWebhookDelivery.endpointId, endpointId),
+        eq(organizationWebhookDelivery.status, 'pending')
+      )
+    )
+}
+
+/**
+ * Creates one delivery per active endpoint subscribed to the event, each with its first attempt
+ * queued. A replay inserts nothing, because each event has at most one fan-out delivery per
+ * endpoint. Returns how many deliveries it created.
+ */
+export async function fanOutOrganizationWebhookEvent(eventId: string): Promise<number> {
+  const [event] = await db
+    .select({
+      organizationId: organizationWebhookEvent.organizationId,
+      type: organizationWebhookEvent.type,
+    })
+    .from(organizationWebhookEvent)
+    .where(eq(organizationWebhookEvent.id, eventId))
+    .limit(1)
+  if (!event) return 0
+
+  const endpoints = await db
+    .select({ id: organizationWebhookEndpoint.id })
+    .from(organizationWebhookEndpoint)
+    .where(
+      and(
+        eq(organizationWebhookEndpoint.organizationId, event.organizationId),
+        eq(organizationWebhookEndpoint.status, 'active'),
+        arrayContains(organizationWebhookEndpoint.eventTypes, [event.type])
+      )
+    )
+  if (endpoints.length === 0) return 0
+
+  const now = new Date()
+  return db.transaction(async (tx) => {
+    const created = await tx
+      .insert(organizationWebhookDelivery)
+      .values(
+        endpoints.map((endpoint) => ({
+          id: generateId(),
+          eventId,
+          endpointId: endpoint.id,
+          organizationId: event.organizationId,
+          nextAttemptAt: now,
+          expiresAt: deliveryWindowEnd(now),
+        }))
+      )
+      .onConflictDoNothing()
+      .returning({ id: organizationWebhookDelivery.id })
+    for (const delivery of created) await enqueueDeliveryAttemptTx(tx, delivery.id)
+    return created.length
+  })
+}
+
+async function loadDeliveryTarget(deliveryId: string) {
+  const [target] = await db
+    .select({
+      id: organizationWebhookDelivery.id,
+      status: organizationWebhookDelivery.status,
+      attempts: organizationWebhookDelivery.attempts,
+      expiresAt: organizationWebhookDelivery.expiresAt,
+      eventId: organizationWebhookDelivery.eventId,
+      endpointId: organizationWebhookDelivery.endpointId,
+      organizationId: organizationWebhookDelivery.organizationId,
+      eventType: organizationWebhookEvent.type,
+      payload: organizationWebhookEvent.payload,
+      url: organizationWebhookEndpoint.url,
+      endpointStatus: organizationWebhookEndpoint.status,
+      encryptedSecret: organizationWebhookEndpoint.encryptedSecret,
+      previousEncryptedSecret: organizationWebhookEndpoint.previousEncryptedSecret,
+      previousSecretExpiresAt: organizationWebhookEndpoint.previousSecretExpiresAt,
+    })
+    .from(organizationWebhookDelivery)
+    .innerJoin(
+      organizationWebhookEvent,
+      eq(organizationWebhookEvent.id, organizationWebhookDelivery.eventId)
+    )
+    .innerJoin(
+      organizationWebhookEndpoint,
+      eq(organizationWebhookEndpoint.id, organizationWebhookDelivery.endpointId)
+    )
+    .where(eq(organizationWebhookDelivery.id, deliveryId))
+    .limit(1)
+  return target ?? null
+}
+
+type DeliveryTarget = NonNullable<Awaited<ReturnType<typeof loadDeliveryTarget>>>
+
+type AttemptOutcome =
+  | { ok: true; status: number }
+  | { ok: false; status: number | null; error: string }
+
+/** The current secret, then the rotated-out one while it is still valid. */
+async function signingSecrets(target: DeliveryTarget, now: Date): Promise<string[]> {
+  const { decrypted: current } = await decryptSecret(target.encryptedSecret)
+  if (
+    !target.previousEncryptedSecret ||
+    !target.previousSecretExpiresAt ||
+    target.previousSecretExpiresAt <= now
+  ) {
+    return [current]
+  }
+  const { decrypted: previous } = await decryptSecret(target.previousEncryptedSecret)
+  return [current, previous]
+}
+
+/**
+ * One signed POST. The address is resolved and checked against the egress policy on every
+ * attempt, redirects are refused, and only the status is kept from the response.
+ */
+async function sendAttempt(target: DeliveryTarget, signal: AbortSignal): Promise<AttemptOutcome> {
+  const resolved = await validateUrlWithDNS(target.url, 'url', 'configuredEndpoint')
+  if (!resolved.isValid) return { ok: false, status: null, error: resolved.error }
+
+  const body = JSON.stringify(target.payload)
+  const timestamp = Math.floor(Date.now() / 1000)
+  const secrets = await signingSecrets(target, new Date())
+  try {
+    const response = await secureFetchWithPinnedIP(target.url, resolved.resolvedIP, {
+      profile: 'configuredEndpoint',
+      method: 'POST',
+      body,
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': USER_AGENT,
+        'Sim-Event-Id': target.eventId,
+        'Sim-Event-Type': target.eventType,
+        'Sim-Delivery-Id': target.id,
+        'Sim-Signature': signOrganizationWebhookBody(body, secrets, timestamp),
+      },
+      signal,
+      timeout: ATTEMPT_TIMEOUT_MS,
+      maxRedirects: 0,
+      maxResponseBytes: MAX_RESPONSE_BYTES,
+    })
+    await response.body?.cancel().catch(() => undefined)
+    if (response.status >= 200 && response.status < 300) {
+      return { ok: true, status: response.status }
+    }
+    return {
+      ok: false,
+      status: response.status,
+      error: `The endpoint responded with HTTP ${response.status}`,
+    }
+  } catch (error) {
+    return { ok: false, status: null, error: toError(error).message }
+  }
+}
+
+async function closeDelivery(
+  deliveryId: string,
+  status: 'failed' | 'cancelled',
+  now: Date
+): Promise<void> {
+  await db
+    .update(organizationWebhookDelivery)
+    .set({ status, nextAttemptAt: null, completedAt: now })
+    .where(
+      and(
+        eq(organizationWebhookDelivery.id, deliveryId),
+        eq(organizationWebhookDelivery.status, 'pending')
+      )
+    )
+}
+
+async function recordSuccessfulAttempt(
+  target: DeliveryTarget,
+  status: number,
+  attemptedAt: Date
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx
+      .update(organizationWebhookEndpoint)
+      .set({ lastSuccessAt: attemptedAt, failingSince: null })
+      .where(eq(organizationWebhookEndpoint.id, target.endpointId))
+    await tx
+      .update(organizationWebhookDelivery)
+      .set({
+        status: 'succeeded',
+        attempts: sql`${organizationWebhookDelivery.attempts} + 1`,
+        lastAttemptAt: attemptedAt,
+        lastResponseStatus: status,
+        lastError: null,
+        nextAttemptAt: null,
+        completedAt: attemptedAt,
+      })
+      .where(eq(organizationWebhookDelivery.id, target.id))
+  })
+}
+
+/** The wait before the retry after `attempts` attempts, jittered by ±20%. */
+function retryDelayMs(attempts: number): number {
+  const delay = RETRY_DELAYS_MS[Math.min(attempts, RETRY_DELAYS_MS.length) - 1]
+  return backoffWithJitter(1, null, { baseMs: delay, maxMs: delay * 1.2 })
+}
+
+/**
+ * Records a failed attempt and returns how long to wait before the next, or null when the
+ * delivery is over: its window has ended, the endpoint is no longer active, or this failure
+ * turned the endpoint off. The endpoint row is locked before the delivery rows, the order every
+ * writer of both takes, so concurrent failures cannot deadlock and exactly one of them turns a
+ * failing endpoint off and queues the notice.
+ */
+async function recordFailedAttempt(
+  target: DeliveryTarget,
+  outcome: Extract<AttemptOutcome, { ok: false }>,
+  attemptedAt: Date
+): Promise<number | null> {
+  return db.transaction(async (tx) => {
+    const [endpoint] = await tx
+      .update(organizationWebhookEndpoint)
+      .set({
+        failingSince: sql`coalesce(${organizationWebhookEndpoint.failingSince}, ${attemptedAt.toISOString()}::timestamp)`,
+      })
+      .where(
+        and(
+          eq(organizationWebhookEndpoint.id, target.endpointId),
+          eq(organizationWebhookEndpoint.status, 'active')
+        )
+      )
+      .returning({ failingSince: organizationWebhookEndpoint.failingSince })
+
+    const attempts = target.attempts + 1
+    const retryAt = new Date(attemptedAt.getTime() + retryDelayMs(attempts))
+    const retrying = Boolean(endpoint) && retryAt < target.expiresAt
+    const [recorded] = await tx
+      .update(organizationWebhookDelivery)
+      .set({
+        status: retrying ? 'pending' : endpoint ? 'failed' : 'cancelled',
+        attempts,
+        lastAttemptAt: attemptedAt,
+        lastResponseStatus: outcome.status,
+        lastError: truncate(outcome.error, MAX_ERROR_LENGTH, ''),
+        nextAttemptAt: retrying ? retryAt : null,
+        completedAt: retrying ? null : attemptedAt,
+      })
+      .where(
+        and(
+          eq(organizationWebhookDelivery.id, target.id),
+          eq(organizationWebhookDelivery.status, 'pending')
+        )
+      )
+      .returning({ id: organizationWebhookDelivery.id })
+    if (!recorded || !endpoint?.failingSince) return null
+
+    if (attemptedAt.getTime() - endpoint.failingSince.getTime() >= DISABLE_AFTER_FAILING_MS) {
+      await disableFailingEndpointTx(tx, target, attemptedAt)
+      return null
+    }
+    return retrying ? retryAt.getTime() - Date.now() : null
+  })
+}
+
+async function disableFailingEndpointTx(
+  tx: DbOrTx,
+  target: DeliveryTarget,
+  disabledAt: Date
+): Promise<void> {
+  await tx
+    .update(organizationWebhookEndpoint)
+    .set({ status: 'disabled', disabledReason: 'failing', disabledAt, updatedAt: disabledAt })
+    .where(eq(organizationWebhookEndpoint.id, target.endpointId))
+  await cancelPendingDeliveriesTx(tx, target.endpointId, disabledAt)
+  await enqueueOutboxEvent(
+    tx,
+    ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+    { endpointId: target.endpointId, disabledAt: disabledAt.toISOString() },
+    {
+      id: `${ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT}:${target.endpointId}:${disabledAt.getTime()}`,
+    }
+  )
+  logger.warn('Disabled a failing organization webhook endpoint', {
+    endpointId: target.endpointId,
+    organizationId: target.organizationId,
+  })
+}
+
+/**
+ * Makes one attempt of a pending delivery and records it. Returns how long to wait before the
+ * next attempt, or null when the delivery is settled or no longer pending.
+ */
+export async function attemptOrganizationWebhookDelivery(
+  deliveryId: string,
+  signal: AbortSignal
+): Promise<number | null> {
+  const target = await loadDeliveryTarget(deliveryId)
+  if (!target || target.status !== 'pending') return null
+
+  const now = new Date()
+  if (target.endpointStatus !== 'active') {
+    await closeDelivery(target.id, 'cancelled', now)
+    return null
+  }
+  if (now >= target.expiresAt) {
+    await closeDelivery(target.id, 'failed', now)
+    return null
+  }
+
+  signal.throwIfAborted()
+  const outcome = await runWithOutboundOrganization(target.organizationId, () =>
+    sendAttempt(target, signal)
+  )
+  const attemptedAt = new Date()
+  if (outcome.ok) {
+    await recordSuccessfulAttempt(target, outcome.status, attemptedAt)
+    return null
+  }
+  logger.info('Organization webhook delivery attempt failed', {
+    deliveryId: target.id,
+    endpointId: target.endpointId,
+    status: outcome.status,
+  })
+  return recordFailedAttempt(target, outcome, attemptedAt)
+}

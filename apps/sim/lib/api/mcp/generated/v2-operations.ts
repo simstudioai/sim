@@ -167,6 +167,16 @@ import {
   v2UpdateOrganizationMemberUsageLimitContract,
 } from '@/lib/api/contracts/v2/organization-usage'
 import {
+  v2CreateOrganizationWebhookContract,
+  v2DeleteOrganizationWebhookContract,
+  v2GetOrganizationWebhookContract,
+  v2ListOrganizationWebhookDeliveriesContract,
+  v2ListOrganizationWebhooksContract,
+  v2RedeliverOrganizationWebhookContract,
+  v2RotateOrganizationWebhookSecretContract,
+  v2UpdateOrganizationWebhookContract,
+} from '@/lib/api/contracts/v2/organization-webhooks'
+import {
   v2CreateOrganizationInvitationContract,
   v2CreateOrganizationWorkspaceContract,
   v2GetOrganizationContract,
@@ -874,6 +884,17 @@ export const V2_MCP_OPERATIONS = {
         (route) => route.POST
       ),
   },
+  createOrganizationWebhook: {
+    contract: v2CreateOrganizationWebhookContract,
+    summary: 'Create organization webhook',
+    description:
+      'Register an endpoint to receive signed organization events; an organization can register at most 10 (`409` past that). The signing secret is returned only here and by Rotate organization webhook secret. Requires organization Admin access, or an organization API key with `webhooks:manage`. Requires the Enterprise plan. See the [organization webhooks guide](/api-reference/organization-webhooks). Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/webhooks/route').then(
+        (route) => route.POST
+      ),
+  },
   createOrganizationWorkspace: {
     contract: v2CreateOrganizationWorkspaceContract,
     summary: 'Create organization workspace',
@@ -1165,6 +1186,17 @@ export const V2_MCP_OPERATIONS = {
       'Remove an external MCP server and revoke its OAuth tokens. Workflow blocks retain references to its tools, but those tools can no longer be called. Requires workspace write access.\n\nOAuth scope: `api:write`.',
     handler: () =>
       import('@/app/api/v2/mcp-servers/[mcpServerId]/route').then((route) => route.DELETE),
+  },
+  deleteOrganizationWebhook: {
+    contract: v2DeleteOrganizationWebhookContract,
+    summary: 'Delete organization webhook',
+    description:
+      'Permanently delete an endpoint and its delivery history. Pending deliveries to it stop. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/route').then(
+        (route) => route.DELETE
+      ),
   },
   deletePermissionGroup: {
     contract: v2DeletePermissionGroupContract,
@@ -1617,6 +1649,17 @@ export const V2_MCP_OPERATIONS = {
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/usage/summary/route').then(
+        (route) => route.GET
+      ),
+  },
+  getOrganizationWebhook: {
+    contract: v2GetOrganizationWebhookContract,
+    summary: 'Get organization webhook',
+    description:
+      "Get one of the organization's webhook endpoints, including whether it is failing or turned off. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/route').then(
         (route) => route.GET
       ),
   },
@@ -2230,6 +2273,28 @@ export const V2_MCP_OPERATIONS = {
         (route) => route.GET
       ),
   },
+  listOrganizationWebhookDeliveries: {
+    contract: v2ListOrganizationWebhookDeliveriesContract,
+    summary: 'List organization webhook deliveries',
+    description:
+      "List an endpoint's deliveries, newest first, with each one's attempts and last result. Deliveries are kept for 30 days. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/route'
+      ).then((route) => route.GET),
+  },
+  listOrganizationWebhooks: {
+    contract: v2ListOrganizationWebhooksContract,
+    summary: 'List organization webhooks',
+    description:
+      "List the organization's webhook endpoints. Signing secrets are never returned. Requires organization Admin access, or an organization API key with `webhooks:manage`. Returns one page; `nextCursor` is always null. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/webhooks/route').then(
+        (route) => route.GET
+      ),
+  },
   listOrganizationWorkspaces: {
     contract: v2ListOrganizationWorkspacesContract,
     summary: 'List organization workspaces',
@@ -2645,6 +2710,17 @@ export const V2_MCP_OPERATIONS = {
         (route) => route.GET
       ),
   },
+  redeliverOrganizationWebhook: {
+    contract: v2RedeliverOrganizationWebhookContract,
+    summary: 'Redeliver organization webhook',
+    description:
+      "Send a delivery's event to its endpoint again, as a new delivery with the same event `id` and a fresh 24 hours of retries. Returns `409` while the endpoint is turned off or the event already has a pending delivery to it. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/[deliveryId]/redeliver/route'
+      ).then((route) => route.POST),
+  },
   relocateFileFolder: {
     contract: v2RelocateFileFolderContract,
     summary: 'Rename or move folder',
@@ -2903,6 +2979,17 @@ export const V2_MCP_OPERATIONS = {
       import('@/app/api/v2/workspaces/[workspaceId]/fork/rollback/route').then(
         (route) => route.POST
       ),
+  },
+  rotateOrganizationWebhookSecret: {
+    contract: v2RotateOrganizationWebhookSecretContract,
+    summary: 'Rotate organization webhook secret',
+    description:
+      "Replace an endpoint's signing secret and return the new one. For 24 hours deliveries carry a signature from each secret, so receivers can switch over; set `expirePreviousNow` to stop using the old secret at once. Rotating again drops the older secret. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/rotate-secret/route'
+      ).then((route) => route.POST),
   },
   runRowEnrichment: {
     contract: v2RunRowEnrichmentContract,
@@ -3169,6 +3256,17 @@ export const V2_MCP_OPERATIONS = {
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/members/[userId]/usage-limit/route').then(
+        (route) => route.PATCH
+      ),
+  },
+  updateOrganizationWebhook: {
+    contract: v2UpdateOrganizationWebhookContract,
+    summary: 'Update organization webhook',
+    description:
+      "Change an endpoint's URL, event types or description, or turn it off or on. Omitted fields remain unchanged. Turning it off cancels its pending deliveries; turning it back on requires the Enterprise plan. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/route').then(
         (route) => route.PATCH
       ),
   },

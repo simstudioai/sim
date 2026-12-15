@@ -1,0 +1,102 @@
+---
+title: Organization webhooks
+description: Receive signed events when access requests and workspace memberships change.
+---
+
+Register an HTTPS endpoint and Sim sends it a signed `POST` whenever an access request is created or decided, or a workspace member is added or removed. Your approval or provisioning automation reacts to the event instead of polling.
+
+## Set up an endpoint [#set-up]
+
+Organization webhooks are on the Enterprise plan. Organization Owners and Admins manage them with their own API key or an OAuth token, and automation can use an [organization API key](/api-reference/authentication#organization-keys) with the **Manage webhooks** (`webhooks:manage`) scope.
+
+```bash
+curl -X POST "$BASE_URL/api/v2/organizations/$ORGANIZATION_ID/webhooks" \
+  -H "X-API-Key: $SIM_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://approvals.example.com/sim-events",
+    "eventTypes": ["access_request.created", "access_request.decided"],
+    "description": "Approval automation"
+  }'
+```
+
+The response includes the endpoint's signing secret, `whsec_…`. Sim shows it only here and when you rotate it, so store it now. An organization can register up to 10 endpoints.
+
+The URL must resolve to a public address. Sim checks it when you save it and again before every delivery, and never follows a redirect.
+
+## Events [#events]
+
+Every event arrives as one JSON object:
+
+```json
+{
+  "id": "evt_4b1e8f2a9c3d4e5f8a7b6c5d4e3f2a1b",
+  "type": "access_request.decided",
+  "createdAt": "2026-06-01T09:00:00.000Z",
+  "organizationId": "org-123",
+  "data": {
+    "accessRequest": {
+      "id": "request-123",
+      "requesterId": "user-123",
+      "workspaceId": "workspace-123",
+      "status": "fulfilled",
+      "decidedBy": "user-456",
+      "decidedAt": "2026-06-01T09:00:00.000Z"
+    }
+  }
+}
+```
+
+Payloads carry ids and fixed values only. Look up names and details through the API.
+
+| Type | Sent when | `data` |
+| --- | --- | --- |
+| `access_request.created` | A member requests access | `accessRequest`: `id`, `requesterId`, `workspaceId` (null for an organization request), `target` (`kind` and the ids of what is requested), `status` (`pending`), `createdAt` |
+| `access_request.decided` | A request stops being pending: fulfilled, declined, cancelled by the requester, or closed because it no longer applies | `accessRequest`: `id`, `requesterId`, `workspaceId`, `status`, `decidedBy` (null when Sim closed it), `decidedAt` |
+| `workspace.member.added` | Someone gains access to a workspace of the organization | `workspaceId`, `userId`, `permission` (`read`, `write` or `admin`) |
+| `workspace.member.removed` | Someone loses access to a workspace of the organization, including when their account is deleted | `workspaceId`, `userId` |
+
+Changing an existing member's permission sends no event. A change that is rolled back sends nothing.
+
+## Headers [#headers]
+
+| Header | Value |
+| --- | --- |
+| `Sim-Event-Id` | The event `id` |
+| `Sim-Event-Type` | The event `type` |
+| `Sim-Delivery-Id` | This delivery; a redelivery gets a new one |
+| `Sim-Signature` | `t=<unix seconds>,v1=<hex>` |
+
+## Verify the signature [#verify]
+
+`v1` is an HMAC-SHA256, keyed with the whole secret string, of the timestamp, a period, and the raw request body. Compute it over the exact bytes you received, before parsing the JSON, and reject a request whose timestamp is more than a few minutes old.
+
+```ts
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+function verify(rawBody: string, header: string, secret: string): boolean {
+  const parts = header.split(',').map((part) => part.split('='))
+  const timestamp = parts.find(([key]) => key === 't')?.[1]
+  if (!timestamp || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false
+  const expected = createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest()
+  return parts
+    .filter(([key]) => key === 'v1')
+    .some(([, value]) => {
+      const signature = Buffer.from(value, 'hex')
+      return signature.length === expected.length && timingSafeEqual(signature, expected)
+    })
+}
+```
+
+After you rotate the secret, deliveries carry a `v1` for the new secret and one for the old secret for 24 hours, so accept a match on either while you switch over.
+
+## Delivery and retries [#delivery]
+
+Reply with any `2xx` status within 10 seconds. Anything else, including a redirect, is a failure.
+
+- Delivery is **at least once** and events can arrive **in any order**. Use `id` to drop duplicates, and `createdAt` to order events.
+- A failed delivery is retried after about 1, 5, 15 and 30 minutes, 1 and 2 hours, then every 4 hours, for 24 hours. Each retry is signed again with a fresh timestamp.
+- List an endpoint's deliveries, with each one's attempts, last status and error, for 30 days. Redeliver any of them: the event keeps its `id`, and gets another 24 hours of retries.
+- When every delivery to an endpoint has failed for 72 hours, Sim turns it off, cancels its pending deliveries and emails the organization's Owners and Admins. Fix the endpoint, then update it with `"enabled": true`.
+
+The [endpoint reference](/api-reference/organizations/createOrganizationWebhook) documents every operation and field.

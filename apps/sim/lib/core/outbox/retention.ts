@@ -21,6 +21,11 @@ import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
 import {
+  ORGANIZATION_WEBHOOK_DELIVER_EVENT,
+  ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+  ORGANIZATION_WEBHOOK_FANOUT_EVENT,
+} from '@/lib/organization-webhooks/events'
+import {
   WORKSPACE_FILE_LIVE_DOC_OUTBOX_EVENT,
   WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT,
 } from '@/lib/uploads/contexts/workspace/file-outbox-events'
@@ -64,6 +69,9 @@ const PRUNABLE_OUTBOX_EVENT_TYPES = [
   CONNECTION_REQUEST_EMAIL_EVENT,
   MEETING_SUMMARY_EVENT,
   MEETING_USAGE_EVENT,
+  ORGANIZATION_WEBHOOK_FANOUT_EVENT,
+  ORGANIZATION_WEBHOOK_DELIVER_EVENT,
+  ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
 ] as const
 
 /**
