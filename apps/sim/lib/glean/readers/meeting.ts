@@ -114,7 +114,7 @@ function joinByTranscript(parts: Part[], transcript: Transcript): MeetingParts[]
   if (parts.length === 2) {
     const [first, second] = [...parts].sort((a, b) => timeOf(a) - timeOf(b))
     // The notes are opened as the meeting starts, and the summary is written once it has ended.
-    const writtenAfter = timeOf(second) >= transcript.updatedAt.getTime()
+    const writtenAfter = second.createdAt && second.createdAt >= transcript.updatedAt
     if (openedWithRecording(first, transcript) && writtenAfter) {
       return [{ notes: first, summary: second }]
     }
@@ -203,28 +203,30 @@ function partsOf<T>(summary: T | undefined, notes: T | undefined): GleanMeetingP
 }
 
 export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
-  /** Which parts each transcript has. The transcript's text goes no further than this function. */
-  const readTranscripts = async (): Promise<Transcript[]> => {
+  /**
+   * Which parts each transcript has, and nothing in place of one that could not be read. The
+   * transcript's text goes no further than this function.
+   */
+  const readTranscripts = async (): Promise<(Transcript | undefined)[]> => {
     const listed = await searchAllOfGlean(mcp, {
       owner: 'me',
       filter: 'app:meetingnotes',
       sources: ['scribe', 'meetingnotes'],
     })
-    const readBatch = async (batch: GleanSearchResult[]): Promise<Transcript[]> => {
+    const readBatch = async (batch: GleanSearchResult[]) => {
       const { documents } = parseGleanAnswer(
         'read_document',
         gleanDocumentsSchema,
         await mcp.call('read_document', { urls: batch.map(({ link }) => link) })
       )
-      return batch.flatMap(({ title, link, createdAt, updatedAt }) => {
+      return batch.map(({ title, link, createdAt, updatedAt }): Transcript | undefined => {
         const document = documents.find(({ url }) => url === link)
         if (!document) throw new GleanUnreadableError('unexpected_shape', 'read_document: url')
-        // One that cannot be read joins nothing, and says nothing about having no parts.
-        if (document.problemType) return []
+        if (document.problemType) return undefined
         const partIds = (document.attachments ?? []).flatMap(
           ({ fileId }) => PART_ATTACHMENT.exec(fileId ?? '')?.[1] ?? []
         )
-        return [{ title, link, createdAt, updatedAt, partIds }]
+        return { title, link, createdAt, updatedAt, partIds }
       })
     }
     const batches = chunkArray(listed, TRANSCRIPTS_PER_READ)
@@ -234,19 +236,23 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
   /**
    * A part that a transcript names and search does not find, such as short notes. Its history has
    * its dates and not its text; its title is the transcript's, as a listed part's is.
+   * Where Glean will not give the history, the transcript's date stands in, so that reading the
+   * part tells what is wrong with it.
+   *
+   * @returns Nothing for one that is deleted or empty.
    */
-  const findPart = async (transcript: Transcript, id: string): Promise<Part[]> => {
+  const findPart = async (transcript: Transcript, id: string): Promise<Part | undefined> => {
     try {
       const { value } = await unlessRefused(() => readGleanArtifactHistory(mcp, id))
       const latest = value?.at(-1)
-      const updatedAt = latest?.updatedAt ?? latest?.createdAt
-      if (!updatedAt || latest?.contentSize === 0) return []
+      if (latest?.contentSize === 0) return undefined
+      const updatedAt = latest?.updatedAt ?? latest?.createdAt ?? transcript.updatedAt
       const link = new URL(`/library/${id}`, transcript.link).href
       const { title } = transcript
       const createdAt = value?.[0].createdAt
-      return [{ id, title, link, createdAt, updatedAt, readsAsSummary: false }]
+      return { id, title, link, createdAt, updatedAt, readsAsSummary: false }
     } catch (error) {
-      if (error instanceof GleanGoneError) return []
+      if (error instanceof GleanGoneError) return undefined
       throw error
     }
   }
@@ -318,19 +324,21 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       })
       const found = listed.map(partOf)
       const foundIds = new Set(found.map(({ id }) => id))
-      const transcripts = await readTranscripts()
+      const read = await readTranscripts()
+      const transcripts = read.filter(isDefined)
       const unlisted = transcripts.flatMap((transcript) =>
         transcript.partIds.filter((id) => !foundIds.has(id)).map((id) => [transcript, id] as const)
       )
-      const added = await mapWithConcurrency(unlisted, LOOKUPS_AT_ONCE, ([transcript, id]) =>
+      const lookedUp = await mapWithConcurrency(unlisted, LOOKUPS_AT_ONCE, ([transcript, id]) =>
         findPart(transcript, id)
       )
-      const parts = [...found, ...added.flat()]
+      const parts = [...found, ...lookedUp.filter(isDefined)]
       const ids = new Set(parts.map(({ id }) => id))
       return {
         refs: groupIntoMeetings(parts, transcripts).map(refOf),
         hasMore: false,
-        coverage: 'full',
+        // What an unread transcript would have named must not be taken for gone from Glean.
+        coverage: read.every(isDefined) ? 'full' : 'since',
         notImportable: transcripts.filter(({ partIds }) => !partIds.some((id) => ids.has(id)))
           .length,
       }

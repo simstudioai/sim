@@ -450,6 +450,51 @@ describe('meetings', () => {
     })
   })
 
+  it('still lists an attached part that Glean cannot describe, and not as the summary', async () => {
+    glean.artifacts = [summaryPart(), { ...notesPart(), unlisted: true }]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    glean.overrides.set('list_artifact_versions', () => toolText('something: else'))
+    const both = await openSession().discover('meeting', {})
+    expect(both).toMatchObject({ coverage: 'full', notImportable: 0 })
+    expect(both.refs.map((ref) => asMeeting(ref).parts.notes?.externalId)).toEqual([NOTES])
+
+    glean.artifacts = [
+      notesPart(),
+      { ...scribe(SUMMARY, '2026-03-02T10:30:10Z', 'x'), unlisted: true },
+    ]
+    const { refs } = await openSession().discover('meeting', {})
+    expect(refs).toHaveLength(2)
+    expect(refs.every((ref) => asMeeting(ref).parts.summary === undefined)).toBe(true)
+  })
+
+  it('does not call a listing whole when it could not read a transcript', async () => {
+    glean.artifacts = [summaryPart()]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    glean.overrides.set('read_document', (args) =>
+      toolText(
+        `documents[1]{problemType,url}:\n  UNKNOWN_ERROR_LINK,${JSON.stringify((args.urls as string[])[0])}`
+      )
+    )
+    const unread = await openSession().discover('meeting', {})
+    expect(unread.refs).toHaveLength(1)
+    expect(unread.coverage).toBe('since')
+  })
+
+  it('keeps the parts a transcript told apart, whatever heading the notes have', async () => {
+    glean.artifacts = [
+      scribe(NOTES, '2026-03-02T10:00:00Z', '# Meeting Flow\nPrivate thought'),
+      scribe(SUMMARY, '2026-03-02T10:30:10Z', 'Decisions: blue'),
+    ]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+
+    expect(await session.read(ref)).toMatchObject({
+      status: 'ok',
+      item: { parts: { summary: { externalId: SUMMARY }, notes: { externalId: NOTES } } },
+    })
+  })
+
   it('refuses the listing when it cannot look an attached part up', async () => {
     glean.transcripts = [transcript([NOTES])]
     glean.overrides.set('list_artifact_versions', () => toolFailure('Internal error'))
